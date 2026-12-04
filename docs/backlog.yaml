@@ -10,6 +10,8 @@ epics:
       - {id: S00.2, titre: "Environnement Claude Code cloud (script de setup, réglages)", priorite: mvp, mode: tous, ca: ["scripts/cloud-setup.sh installe Rust stable, wasm32, clippy", "Une session cloud passe cargo test"]}
       - {id: S00.3, titre: "Charte clean-room et modèle de PR", priorite: mvp, mode: tous, ca: ["CONTRIBUTING.md décrit les règles", "Case clean-room obligatoire dans le modèle de PR"]}
       - {id: S00.4, titre: "Génération des tickets depuis le backlog", priorite: mvp, mode: tous, ca: ["scripts/backlog.py crée épiques, stories, étiquettes", "Idempotent : ne duplique pas un ticket existant"]}
+      - {id: S00.5, titre: "Banc de performance : ouverture d'une maison en moins de 2 s", priorite: mvp, mode: tous, ca: ["Projet de référence ~90 m² ouvert en moins de 2 s sur la machine de CI", "Régression signalée en CI"]}
+      - {id: S00.6, titre: "Sécurité de la chaîne logicielle (SECURITY.md, SBOM, binaires signés)", priorite: v1, mode: tous, ca: ["SECURITY.md et procédure de signalement", "SBOM publié à chaque version", "Binaires signés", "Applicabilité du règlement européen sur la cyber-résilience évaluée"]}
   - id: E01
     titre: Modèle de bâtiment et format de projet
     but: Représenter un projet (niveaux, objets, ressources) dans un format ouvert, versionné, annulable.
@@ -18,7 +20,10 @@ epics:
       - {id: S01.2, titre: "Fichier .plancraft (ZIP + ressources)", priorite: mvp, mode: tous, ca: ["Ouvrir/enregistrer un projet", "Ressources (images, textures) embarquées"]}
       - {id: S01.3, titre: "Historique d'opérations, annuler/rétablir", priorite: mvp, mode: tous, ca: ["Toute commande est annulable", "Historique rejouable depuis un projet vide"]}
       - {id: S01.4, titre: "Niveaux : création, hauteurs, altitudes, cave/combles", priorite: mvp, mode: tous, ca: ["Hauteur sous plafond et épaisseur de plancher par niveau", "Niveau enterré possible"]}
-      - {id: S01.5, titre: "Calques et catégories (existant, démoli, projeté)", priorite: mvp, mode: avance, ca: ["Chaque objet porte une phase", "Filtrage par phase dans les vues"]}
+      - {id: S01.5, titre: "Calques et catégories d'objets", priorite: mvp, mode: avance, ca: ["Chaque objet porte un calque et une catégorie", "Calques masquables et verrouillables par vue", "La phase (existant, démoli, projeté) est gérée par E16"]}
+      - {id: S01.6, titre: "Gabarits de projet et fiche client / concepteur", priorite: mvp, mode: tous, ca: ["Projet créé depuis un gabarit", "Un projet peut devenir gabarit", "Fiche client et concepteur reprise par le cartouche (S11.2)"]}
+      - {id: S01.7, titre: "Sauvegarde automatique et archives datées", priorite: mvp, mode: tous, ca: ["Sauvegarde automatique à intervalle réglable", "Archives datées restaurables", "Aucune perte après un arrêt brutal"]}
+      - {id: S01.8, titre: "Niveau voisin affiché en fantôme", priorite: mvp, mode: tous, ca: ["Niveau inférieur ou supérieur affiché en grisé", "Accrochage possible sur le niveau fantôme"]}
   - id: E02
     titre: Registre de commandes, CLI et serveur MCP
     but: Une seule API de commandes pour l'interface, la CLI et l'IA.
@@ -43,6 +48,9 @@ epics:
       - {id: S03.5, titre: "Fenêtres, portes-fenêtres, volets roulants, allèges", priorite: mvp, mode: tous, ca: ["Hauteur d'allège et linteau", "Coffre de volet roulant optionnel"]}
       - {id: S03.6, titre: "Ouvertures libres, niches, trémies murales", priorite: v1, mode: avance, ca: ["Ouverture sans menuiserie", "Linteau indiqué en coupe"]}
       - {id: S03.7, titre: "Existant ancien : murs d'épaisseur variable, faux aplombs, angles non droits", priorite: v1, mode: avance, ca: ["Mur à épaisseur différente à chaque extrémité", "Pièce aux angles non droits fermée sans erreur", "Surfaces et métrés justes sur un relevé non orthogonal"]}
+      - {id: S03.8, titre: "Garde-corps, rambardes et clôtures paramétriques", priorite: v1, mode: tous, ca: ["Poteaux, barreaux ou panneaux, espacement ou nombre imposé", "Hauteur contrôlée selon les règles vérifiées par S18.6"]}
+      - {id: S03.9, titre: "Revêtements muraux et zones de matériau (faïence, crédence, soubassement)", priorite: v1, mode: tous, ca: ["Zone de revêtement posée sur une partie de mur", "Surfaces versées au moteur de métrés (E17)"]}
+      - {id: S03.10, titre: "Murs rampants et pignons qui suivent la toiture", priorite: v1, mode: avance, ca: ["Haut de mur suivant la pente du toit", "Pignon généré depuis le toit"]}
   - id: E04
     titre: Sols, plafonds, escaliers
     but: Planchers, trémies et escaliers entre niveaux.
@@ -50,15 +58,17 @@ epics:
       - {id: S04.1, titre: "Dalles et planchers par pièce", priorite: mvp, mode: tous, ca: ["Composition du plancher (hourdis, bois, chape)", "Altitude par niveau"]}
       - {id: S04.2, titre: "Trémies", priorite: mvp, mode: tous, ca: ["Trémie traversant le plancher", "Garde-corps optionnel"]}
       - {id: S04.3, titre: "Escaliers droits, quart tournant, demi-tour", priorite: mvp, mode: tous, ca: ["Calcul de la loi de Blondel", "Échappée contrôlée avec la trémie"]}
-      - {id: S04.4, titre: "Plafonds et faux plafonds", priorite: v1, mode: avance, ca: ["Faux plafond à hauteur donnée", "Rampant sous toiture"]}
+      - {id: S04.4, titre: "Plafonds rampants et hauteur variable par pièce", priorite: mvp, mode: tous, ca: ["Plafond rampant sous toiture ou défini par deux hauteurs", "Hauteur sous plafond calculée en tout point pour S05.2 et S05.6", "Lignes 1,80 m tracées en plan"]}
+      - {id: S04.5, titre: "Calepinage des sols (carrelage, parquet)", priorite: v1, mode: avance, ca: ["Format, joint, pose droite, décalée ou en chevrons", "Quantités avec chutes versées aux métrés"]}
+      - {id: S04.6, titre: "Faux plafonds et coffrages", priorite: v1, mode: avance, ca: ["Faux plafond à hauteur donnée", "Coffrage et retombée dessinés"]}
   - id: E05
     titre: Pièces et surfaces
     but: Détection des pièces, surfaces réglementaires françaises, étiquettes.
     stories:
       - {id: S05.1, titre: "Détection automatique des pièces", priorite: mvp, mode: tous, ca: ["Pièce créée à la fermeture des murs", "Nom et usage modifiables"]}
-      - {id: S05.2, titre: "Surfaces : au sol, habitable (R.156-1 CCH), SDP", priorite: mvp, mode: tous, ca: ["Exclusion < 1,80 m, escaliers, annexes non chauffées", "Tableau récapitulatif par niveau"]}
+      - {id: S05.2, titre: "Surfaces : au sol et habitable (R.156-1 CCH)", priorite: mvp, mode: tous, ca: ["Exclusion < 1,80 m, escaliers, annexes non chauffées", "Tableau récapitulatif par niveau", "La surface de plancher est traitée par S05.7"]}
       - {id: S05.3, titre: "Étiquettes de pièces (nom, surface, hauteur)", priorite: mvp, mode: tous, ca: ["Mise à jour automatique", "Style paramétrable"]}
-      - {id: S05.4, titre: "Contrôles d'habitabilité (hauteur 2,20/2,30 m, éclairement)", priorite: v1, mode: avance, ca: ["Alerte si une pièce ne peut pas être déclarée habitable"]}
+      - {id: S05.4, titre: "Contrôles de décence et d'habitabilité", priorite: v1, mode: avance, ca: ["Pièce principale d'au moins 9 m² avec 2,20 m sous plafond, ou 20 m³ (décret 2002-120)", "Règles plus strictes du règlement sanitaire départemental paramétrables", "Alerte si une pièce ne peut pas être déclarée habitable", "Règles vérifiées sur Légifrance (S18.2)"]}
       - {id: S05.5, titre: "Lots : regrouper des pièces (privatif, annexe, partie commune)", priorite: mvp, mode: tous, ca: ["Commandes lot.create et lot.assign_rooms (CLI + MCP)", "Une pièce appartient à un seul lot", "Tableau des surfaces par lot et par niveau"]}
       - {id: S05.6, titre: "Surface Carrez par lot et attestation de mesurage", priorite: mvp, mode: tous, ca: ["Exclusion des parties de hauteur < 1,80 m, des lots ou fractions < 8 m², des caves, garages et emplacements de stationnement", "Justification pièce par pièce (incluse, exclue, motif)", "Attestation PDF par lot", "Règles vérifiées sur Légifrance (S18.2) avant fusion"]}
       - {id: S05.7, titre: "Surface de plancher et emprise au sol pour les formulaires DP / PC", priorite: v1, mode: avance, ca: ["Calcul au nu intérieur des façades avec déductions (trémies, h < 1,80 m, stationnement…)", "Tableau surfaces existantes / créées / supprimées tiré des phases", "Règles vérifiées sur Légifrance (S18.2)"]}
@@ -71,7 +81,10 @@ epics:
       - {id: S06.2, titre: "Vue 3D temps réel (orbite, visite)", priorite: mvp, mode: tous, ca: ["Matériaux de base", "Navigation à la souris et au clavier"]}
       - {id: S06.3, titre: "Élévations intérieures et extérieures", priorite: mvp, mode: tous, ca: ["Élévation d'un mur de cuisine cotée", "Façades"]}
       - {id: S06.4, titre: "Coupes", priorite: mvp, mode: avance, ca: ["Ligne de coupe en plan", "Hachures des matériaux coupés"]}
-      - {id: S06.5, titre: "Rendus images haute définition et panoramas 360°", priorite: v1, mode: tous, ca: ["Export PNG jusqu'à 8K", "Panorama équirectangulaire"]}
+      - {id: S06.5, titre: "Rendus images haute définition et panoramas 360°", priorite: v1, mode: tous, ca: ["Export PNG jusqu'à 8K", "Panorama équirectangulaire", "Image produite ou retouchée par un modèle génératif marquée dans ses métadonnées (AI Act, article 50)", "Mention « image non contractuelle » optionnelle"]}
+      - {id: S06.6, titre: "Vues enregistrées (calques, échelle, style) : électricité, démolition, plomberie", priorite: mvp, mode: tous, ca: ["Commande view.save (CLI + MCP)", "Vue = jeu de calques + phase + échelle + style", "Vue réutilisée sur une planche"]}
+      - {id: S06.7, titre: "Matériaux et finitions : bibliothèque, pipette et pinceau", priorite: mvp, mode: tous, ca: ["Matériau appliqué à un objet, une pièce, un niveau ou au projet", "Pipette pour reprendre un matériau", "Matériaux sous licence libre"]}
+      - {id: S06.8, titre: "Nord, géolocalisation et ensoleillement", priorite: v1, mode: tous, ca: ["Flèche nord et position géographique", "Ombres à une date et une heure données"]}
   - id: E07
     titre: Cotation et annotations
     but: Plans cotés à la française.
@@ -79,15 +92,17 @@ epics:
       - {id: S07.1, titre: "Cotation automatique des murs et ouvertures", priorite: mvp, mode: tous, ca: ["Chaînes extérieures et intérieures", "Mise à jour automatique"]}
       - {id: S07.2, titre: "Cotes manuelles, de niveau, d'altitude", priorite: mvp, mode: avance, ca: ["Cote associative accrochée aux objets"]}
       - {id: S07.3, titre: "Textes, repères, flèches, légendes", priorite: mvp, mode: tous, ca: ["Légende générée depuis les symboles utilisés"]}
+      - {id: S07.4, titre: "Cotes temporaires pilotantes", priorite: mvp, mode: tous, ca: ["Cotes provisoires affichées à la sélection", "Saisir une valeur déplace l'objet"]}
   - id: E08
     titre: Électricité
     but: Implantation électrique conforme NF C 15-100.
     stories:
-      - {id: S08.1, titre: "Symboles électriques (prises, interrupteurs, points lumineux, spécialisés)", priorite: mvp, mode: tous, ca: ["Bibliothèque de symboles originaux (normalisés NF EN 60617)", "Hauteur de pose"]}
+      - {id: S08.1, titre: "Symboles électriques (prises, interrupteurs, points lumineux, spécialisés)", priorite: mvp, mode: tous, ca: ["Bibliothèque de symboles originaux (normalisés NF EN 60617)", "Hauteur de pose", "Référence exacte de la norme des symboles confirmée par S18.5 (CEI 60617 publiée en base de données)"]}
       - {id: S08.2, titre: "Liaisons de commande (va-et-vient, télérupteur)", priorite: mvp, mode: avance, ca: ["Trait de liaison interrupteur → point lumineux"]}
-      - {id: S08.3, titre: "Circuits et tableau (GTL, disjoncteurs, différentiels)", priorite: mvp, mode: avance, ca: ["Affectation des points aux circuits", "Schéma unifilaire généré"]}
-      - {id: S08.4, titre: "Contrôles NF C 15-100 (nombre de prises par pièce, circuits spécialisés)", priorite: v1, mode: avance, ca: ["Rapport de non-conformités par pièce"]}
+      - {id: S08.3, titre: "Circuits et tableau (GTL, disjoncteurs, différentiels)", priorite: mvp, mode: avance, ca: ["Affectation des points aux circuits", "Schéma unifilaire généré", "Différentiel type F, parafoudre, circuit de recharge de véhicule et réseau de communication représentés"]}
+      - {id: S08.4, titre: "Contrôles NF C 15-100 (nombre de prises par pièce, circuits spécialisés)", priorite: v1, mode: avance, ca: ["Rapport de non-conformités par pièce", "Règles par édition (NF C 15-100 2002 et série 2024) choisies par la date de référence du projet (S18.9)"]}
       - {id: S08.5, titre: "Nomenclature électrique pour le chiffrage", priorite: v1, mode: avance, ca: ["Quantités par type d'appareil"]}
+      - {id: S08.6, titre: "Placement automatique des prises et points lumineux selon la NF C 15-100", priorite: v1, mode: tous, ca: ["Nombre minimal par pièce posé automatiquement", "Règles issues de S18.5, choisies par la date de référence (S18.9)"]}
   - id: E09
     titre: Plomberie et eau
     but: Arrivées, évacuations, appareils sanitaires et production d'eau chaude.
@@ -101,30 +116,33 @@ epics:
     stories:
       - {id: S10.1, titre: "Meubles bas, hauts, colonnes (modules 60/45/30…)", priorite: mvp, mode: tous, ca: ["Alignement et accrochage aux murs", "Fileurs automatiques"]}
       - {id: S10.2, titre: "Plan de travail, crédence, découpes évier/plaque", priorite: mvp, mode: tous, ca: ["Plan de travail continu sur plusieurs modules"]}
-      - {id: S10.3, titre: "Électroménager et contraintes (triangle d'activité, dégagements)", priorite: mvp, mode: tous, ca: ["Alerte si dégagement < 90 cm"]}
+      - {id: S10.3, titre: "Électroménager et contraintes (triangle d'activité, dégagements)", priorite: mvp, mode: tous, ca: ["Alerte si dégagement < 90 cm (recommandation d'ergonomie paramétrable, hors rules.check réglementaire)"]}
       - {id: S10.4, titre: "Élévations de cuisine cotées et liaison élec/plomberie", priorite: mvp, mode: avance, ca: ["Prises plan de travail et arrivées d'eau reportées"]}
-      - {id: S10.5, titre: "Salle de bain (douche italienne, meuble vasque, PMR)", priorite: v1, mode: tous, ca: ["Aire de rotation PMR 1,50 m contrôlée"]}
+      - {id: S10.5, titre: "Salle de bain (douche italienne, meuble vasque, PMR)", priorite: v1, mode: tous, ca: ["Aire de rotation PMR 1,50 m contrôlée", "Contrôles PMR actifs selon le profil réglementaire du projet (S18.9)", "Contrôle du logement évolutif (travaux simples) en plus du logement accessible"]}
   - id: E11
     titre: Mise en page et impression
     but: Feuilles A4 à A0, cartouche, export PDF.
     stories:
-      - {id: S11.1, titre: "Feuilles de mise en page (A4 → A0) et fenêtres de vue à l'échelle", priorite: mvp, mode: tous, ca: ["Échelles 1/20, 1/50, 1/100", "Plusieurs vues par feuille"]}
+      - {id: S11.1, titre: "Feuilles de mise en page (A4 → A0) et fenêtres de vue à l'échelle", priorite: mvp, mode: tous, ca: ["Échelles 1/5, 1/10, 1/20, 1/50, 1/100, 1/200, 1/500", "Plusieurs vues par feuille"]}
       - {id: S11.2, titre: "Cartouche paramétrable (société, projet, indice, date)", priorite: mvp, mode: tous, ca: ["Champs remplis depuis le projet", "Logo"]}
       - {id: S11.3, titre: "Export PDF vectoriel multi-pages", priorite: mvp, mode: tous, ca: ["PDF A0 imprimable à l'échelle exacte"]}
-      - {id: S11.4, titre: "Dossier acquéreur (plans, rendus, surfaces) en un clic", priorite: v1, mode: simple, ca: ["PDF assemblé avec page de garde", "Commande dossier.generate (CLI + MCP)", "Plans avant / après tirés des vues de phase (E16)", "Tableau des surfaces par lot (habitable, Carrez)", "Descriptif et visuels inclus"]}
+      - {id: S11.4, titre: "Dossier acquéreur (plans, rendus, surfaces) en un clic", priorite: v1, mode: simple, ca: ["PDF assemblé avec page de garde", "Commande dossier.generate (CLI + MCP)", "Plans avant / après tirés des vues de phase (E16)", "Tableau des surfaces par lot (habitable, Carrez)", "Descriptif et visuels inclus", "Visuels générés par IA signalés dans le dossier", "Diagnostics et dates de validité repris (S21.1)"]}
       - {id: S11.5, titre: "Descriptif des travaux et notice descriptive générés depuis le modèle", priorite: v1, mode: tous, ca: ["Texte par pièce : finitions, équipements, travaux (démoli / neuf)", "Modifiable puis régénérable sans perdre les corrections"]}
       - {id: S11.6, titre: "Dossier web statique de consultation (plans, 3D, panorama 360°)", priorite: v1, mode: simple, ca: ["Export d'un dossier HTML autonome, sans serveur ni compte", "Ouvre plans, surfaces, visite 3D et panoramas dans un navigateur"]}
       - {id: S11.7, titre: "Variantes de finitions présentées à l'acquéreur (palettes de style)", priorite: v1, mode: simple, ca: ["Palette appliquée à une pièce ou au projet en un geste", "Variantes comparées côte à côte dans le dossier"]}
+      - {id: S11.8, titre: "Indices de révision et table des révisions", priorite: v1, mode: avance, ca: ["Indice dans le cartouche", "Table des révisions générée sur la planche"]}
+      - {id: S11.9, titre: "Export anonymisé (sans nom ni adresse du client)", priorite: v1, mode: tous, ca: ["Option d'export qui retire les données personnelles du client (RGPD)"]}
   - id: E12
     titre: Import / export
     but: Interopérabilité.
     stories:
       - {id: S12.1, titre: "Calque image/PDF calé à l'échelle (décalque)", priorite: mvp, mode: tous, ca: ["Calibration par deux points et une distance"]}
-      - {id: S12.2, titre: "Export IFC 4 (murs, dalles, ouvertures, espaces)", priorite: mvp, mode: avance, ca: ["Fichier validé par un visualiseur IFC libre"]}
-      - {id: S12.3, titre: "Import IFC", priorite: v1, mode: avance, ca: ["Murs, dalles, ouvertures et espaces reconstruits"]}
-      - {id: S12.4, titre: "Export/import DXF (et DWG via bibliothèque libre)", priorite: mvp, mode: avance, ca: ["Calques par catégorie"]}
+      - {id: S12.2, titre: "Export IFC (IFC4, lecture 4.3 prévue)", priorite: mvp, mode: avance, ca: ["Murs, dalles, ouvertures et espaces exportés en IFC4", "Fichier validé par un visualiseur IFC libre", "Contrôle par une spécification IDS (buildingSMART) dans la CI"]}
+      - {id: S12.3, titre: "Import IFC", priorite: v1, mode: avance, ca: ["Murs, dalles, ouvertures et espaces reconstruits", "Lecture des fichiers IFC4 et IFC 4.3 (ISO 16739-1:2024)"]}
+      - {id: S12.4, titre: "Export/import DXF (DWG via outil externe)", priorite: mvp, mode: avance, ca: ["Calques par catégorie", "DWG seulement par un outil externe appelé en processus séparé : aucune bibliothèque GPL liée (LibreDWG est GPLv3+)"]}
       - {id: S12.5, titre: "Export glTF/OBJ, import de meubles glTF/OBJ", priorite: mvp, mode: tous, ca: ["Objets importés posables et redimensionnables"]}
       - {id: S12.6, titre: "Import de projets Sweet Home 3D (format ouvert)", priorite: v1, mode: tous, ca: ["Murs, pièces, portes et fenêtres repris"]}
+      - {id: S12.7, titre: "Import de relevé mobile (pièces scannées, nuage de points E57)", priorite: v1, mode: avance, ca: ["Pièces scannées importées en murs et ouvertures", "Nuage de points E57 affiché comme référence"]}
   - id: E13
     titre: Pilotage IA de bout en bout
     but: L'IA construit et modifie un projet à partir de croquis, photos, scans, PDF ou demandes.
@@ -134,6 +152,7 @@ epics:
       - {id: S13.3, titre: "Variantes d'aménagement (options A/B/C)", priorite: v1, mode: simple, ca: ["Variantes comparables côte à côte"]}
       - {id: S13.4, titre: "Scan LiDAR → modèle", priorite: v2, mode: avance, ca: ["Import d'un scan pièce par pièce"]}
       - {id: S13.5, titre: "Cas de référence : maison R+1 avec cave (~90 m²)", priorite: mvp, mode: tous, ca: ["Projet complet généré par l'IA : plans cotés, élec, eau, cuisine, A0, IFC"]}
+      - {id: S13.6, titre: "Esquisse par blocs de pièces convertis en murs", priorite: v1, mode: simple, ca: ["Blocs de pièces dimensionnés puis assemblés", "Conversion en murs et pièces en une commande"]}
   - id: E14
     titre: Modes simple et avancé, interface
     but: Une interface qui s'adapte au niveau de l'utilisateur.
@@ -142,6 +161,8 @@ epics:
       - {id: S14.2, titre: "Application navigateur (WASM)", priorite: v1, mode: tous, ca: ["Ouvre et édite un projet sans installation"]}
       - {id: S14.3, titre: "Profils de mode simple/avancé", priorite: mvp, mode: tous, ca: ["Bascule sans perte de données", "Outils et paramètres masqués en mode simple"]}
       - {id: S14.4, titre: "Bibliothèque d'objets libre (meubles, sanitaires, électroménager)", priorite: mvp, mode: tous, ca: ["Objets sous licence libre, provenance documentée"]}
+      - {id: S14.5, titre: "Bibliothèque utilisateur (objets, blocs, cuisines)", priorite: mvp, mode: tous, ca: ["Sélection enregistrée comme bloc réutilisable", "Blocs disponibles d'un projet à l'autre"]}
+      - {id: S14.6, titre: "Remplacer un objet partout dans le projet", priorite: v1, mode: tous, ca: ["Commande object.replace_all (CLI + MCP)", "Remplacement annulable"]}
   - id: E15
     titre: Toiture et charpente (après MVP)
     but: Toitures, charpente bois et leurs quantitatifs (les métrés généraux sont dans E17).
@@ -149,6 +170,7 @@ epics:
       - {id: S15.1, titre: "Toitures par pans (pente, débords, lucarnes)", priorite: v1, mode: tous, ca: ["Toit généré depuis les murs"]}
       - {id: S15.2, titre: "Charpente (fermes, pannes, chevrons)", priorite: v2, mode: avance, ca: ["Nomenclature des bois"]}
       - {id: S15.3, titre: "Métrés de toiture et charpente (bois, couverture)", priorite: v2, mode: avance, ca: ["Quantités de bois, couverture et zinguerie versées au moteur de métrés (E17)"]}
+      - {id: S15.4, titre: "Toiture simple générée (2 ou 4 pans, débords)", priorite: mvp, mode: tous, ca: ["Toit généré depuis les murs extérieurs", "Visible en façades, coupes et 3D", "Lucarnes et toits complexes restent dans S15.1"]}
   - id: E16
     titre: Phasage de rénovation (existant, démoli, projeté)
     but: Produire les plans d'état des lieux, de démolition et de projet depuis un seul modèle, et compter séparément ce qui est démoli et construit.
@@ -156,7 +178,7 @@ epics:
       - {id: S16.1, titre: "Vues de phase : état des lieux, démolition, projet, superposé", priorite: mvp, mode: tous, ca: ["Commande phase.view (CLI + MCP)", "Code graphique paramétrable, par défaut l'usage français (démoli en jaune, neuf en rouge)", "Légende des phases générée sur la planche"]}
       - {id: S16.2, titre: "Changer la phase d'un objet, démolition partielle, phase provisoire", priorite: mvp, mode: avance, ca: ["Commande phase.set annulable", "Ouverture créée dans un mur existant comptée comme démolition partielle", "Objets provisoires (étaiement) masqués dans la vue projet"]}
       - {id: S16.3, titre: "Métrés séparés existant conservé / démoli / neuf", priorite: mvp, mode: tous, ca: ["Chaque ligne de métré porte sa phase", "Totaux par phase et par lot de travaux"]}
-      - {id: S16.4, titre: "Volume de gravats estimé par matériau", priorite: v1, mode: tous, ca: ["Volume en place et foisonné par matériau démoli", "Export CSV pour le suivi des évacuations"]}
+      - {id: S16.4, titre: "Volume de gravats estimé par matériau", priorite: v1, mode: tous, ca: ["Volume en place et foisonné par matériau démoli", "Volumes ventilés par flux de tri obligatoire (métal, plastique, bois, verre, papier-carton, minéral, plâtre, textile)", "Export CSV pour le suivi des évacuations"]}
   - id: E17
     titre: Métrés, nomenclatures et chiffrage
     but: Tirer du modèle les quantités, nomenclatures et une première estimation de travaux, reliées à Dolibarr.
@@ -165,7 +187,7 @@ epics:
       - {id: S17.2, titre: "Polylignes de métré (surfaces et longueurs dessinées)", priorite: mvp, mode: tous, ca: ["Surface ou longueur dessinée, nommée et totalisée", "Rattachée à une pièce, un lot et une phase"]}
       - {id: S17.3, titre: "Nomenclatures paramétrables (pièces, portes, fenêtres, appareils, meubles)", priorite: mvp, mode: avance, ca: ["Colonnes libres, tri, numérotation automatique", "Nomenclature posable sur une planche et mise à jour", "Une ligne sélectionne l'objet dans le plan"]}
       - {id: S17.4, titre: "Bordereau de prix unitaires et estimation", priorite: mvp, mode: tous, ca: ["Commande estimate.build", "Prix unitaire, marge et total par ligne de métré", "Prix mémorisés d'un projet à l'autre"]}
-      - {id: S17.5, titre: "Ouvrages composés (fourniture + pose) et lots de travaux, TVA", priorite: v1, mode: avance, ca: ["Ouvrage = composants, main-d'œuvre, rendement", "Regroupement par lot de travaux (corps d'état)", "Taux de TVA 20 / 10 / 5,5 % par ligne, vérifiés (S18.7)"]}
+      - {id: S17.5, titre: "Ouvrages composés (fourniture + pose) et lots de travaux, TVA", priorite: v1, mode: avance, ca: ["Ouvrage = composants, main-d'œuvre, rendement", "Regroupement par lot de travaux (corps d'état)", "Taux de TVA 20 / 10 / 5,5 % par ligne, vérifiés (S18.7)", "Mention client pour la TVA à taux réduit ajoutée au devis exporté (attestation Cerfa supprimée par la loi de finances 2025)"]}
       - {id: S17.6, titre: "Export CSV / XLSX des métrés et estimations", priorite: mvp, mode: tous, ca: ["Commande estimate.export", "Fichiers ouverts sans retouche dans un tableur"]}
       - {id: S17.7, titre: "Synchronisation avec Dolibarr (prix et devis)", priorite: v1, mode: avance, ca: ["Commande pricebook.sync : produits et services importés depuis l'API Dolibarr", "Estimation envoyée en devis brouillon", "Aucun identifiant stocké en clair dans le projet"]}
       - {id: S17.8, titre: "Instantanés de métré comparables", priorite: v1, mode: avance, ca: ["Instantané figé et daté", "Écart de quantités et de coût entre deux instantanés"]}
@@ -174,10 +196,41 @@ epics:
     but: Ne coder une règle française qu'après l'avoir vérifiée sur sa source officielle, et garder la trace de cette vérification.
     stories:
       - {id: S18.1, titre: "Référentiel de règles sourcées (rules.check, rules.explain)", priorite: mvp, mode: tous, ca: ["Chaque règle porte sa source (texte, article, version, lien Légifrance ou référence AFNOR) et sa date de vérification", "Une règle non vérifiée produit un avertissement explicite", "Règles reformulées avec nos mots : aucun extrait de norme payante recopié", "Commandes rules.check et rules.explain (CLI + MCP)"]}
-      - {id: S18.2, titre: "Vérifier sur Légifrance les règles de surfaces (habitable, Carrez, plancher, emprise)", priorite: mvp, mode: tous, ca: ["Articles à contrôler : R156-1 CCH, art. 46 loi 65-557 et décret 67-223 (Carrez), R111-22 et R420-1 code de l'urbanisme", "Version en vigueur et date de consultation notées dans le référentiel", "Cas de test chiffrés tirés des textes"]}
+      - {id: S18.2, titre: "Vérifier sur Légifrance les règles de surfaces (habitable, Carrez, plancher, emprise)", priorite: mvp, mode: tous, ca: ["Articles à contrôler : R156-1 CCH, art. 46 loi 65-557 et décret 67-223 (Carrez), R111-22 et R420-1 code de l'urbanisme", "Version en vigueur et date de consultation notées dans le référentiel", "Cas de test chiffrés tirés des textes", "Décret 2002-120 (logement décent) ajouté aux textes contrôlés"]}
       - {id: S18.3, titre: "Vérifier sur Légifrance les seuils et pièces des dossiers DP / PC", priorite: v1, mode: tous, ca: ["Seuils 20 / 40 / 150 m² et liste des pièces PCMI et DP confirmés", "Version en vigueur et date de consultation notées"]}
-      - {id: S18.4, titre: "Vérifier sur Légifrance les règles d'accessibilité PMR du logement", priorite: v1, mode: tous, ca: ["Largeurs de passage, aire de rotation, pentes, hauteurs de commande confirmées", "Contrôles de S10.5 alignés sur le texte vérifié"]}
-      - {id: S18.5, titre: "Vérifier auprès de l'AFNOR la NF C 15-100 en vigueur", priorite: v1, mode: tous, ca: ["Édition et amendements en vigueur identifiés", "Exigences par pièce (prises, points lumineux, circuits spécialisés, volumes) reformulées pour S08.4", "Accès à la norme documenté (achat, consultation) sans copie du texte"]}
+      - {id: S18.4, titre: "Vérifier sur Légifrance les règles d'accessibilité PMR du logement", priorite: v1, mode: tous, ca: ["Largeurs de passage, aire de rotation, pentes, hauteurs de commande confirmées", "Contrôles de S10.5 alignés sur le texte vérifié", "Arrêté du 24 décembre 2015 dans sa version modifiée (logement évolutif, arrêtés de 2019 et 2020)"]}
+      - {id: S18.5, titre: "Vérifier auprès de l'AFNOR la NF C 15-100 en vigueur", priorite: v1, mode: tous, ca: ["Série NF C 15-100 de 2024 (partie 10 pour le logement) et ancienne édition 2002 : versions et dates d'application identifiées", "Exigences par pièce (prises, points lumineux, circuits spécialisés, volumes) reformulées pour S08.4 et S08.6", "Nouveautés reprises : différentiel type F, parafoudre, réseau de communication, recharge de véhicule", "Accès à la norme documenté (achat, consultation) sans copie du texte"]}
       - {id: S18.6, titre: "Vérifier auprès de l'AFNOR escaliers, garde-corps et DTU utiles", priorite: v1, mode: avance, ca: ["NF P01-012 (garde-corps) et règles d'escalier utilisées par S04.3", "DTU 20.1, 25.41, 36.5, 40.x, 52.x, 60.11, 68.3 : règles retenues listées avec leur version"]}
-      - {id: S18.7, titre: "Vérifier les taux de TVA travaux et les données utiles au DPE", priorite: v1, mode: avance, ca: ["Taux réduits et conditions confirmés sur Légifrance (code général des impôts)", "Données thermiques attendues par la méthode DPE listées pour un export futur"]}
+      - {id: S18.7, titre: "Vérifier les taux de TVA travaux et les données utiles au DPE", priorite: v1, mode: avance, ca: ["Taux réduits et conditions confirmés sur Légifrance (code général des impôts)", "Données thermiques attendues par la méthode DPE listées pour un export futur", "Coefficients du DPE (électricité 1,9 depuis le 1er janvier 2026, 1,7 annoncé en 2027) stockés comme paramètres datés, jamais codés en dur"]}
       - {id: S18.8, titre: "Veille réglementaire : alerte sur les règles à revérifier", priorite: v2, mode: tous, ca: ["La CI signale toute règle vérifiée depuis plus de 12 mois", "Journal des changements de règles dans docs/"]}
+      - {id: S18.9, titre: "Profil réglementaire et date de référence du projet", priorite: mvp, mode: tous, ca: ["Profil : neuf vendu, neuf pour soi, rénovation, location", "Date de référence (dépôt DP ou PC) qui choisit la version des règles", "rules.check n'applique que les règles du profil"]}
+      - {id: S18.10, titre: "Vérifier les règles de ventilation, gaz et détecteurs de fumée", priorite: v1, mode: tous, ca: ["Arrêté du 24 mars 1982 (aération), règles gaz et détecteur de fumée confirmés sur Légifrance", "Version et date de consultation notées"]}
+      - {id: S18.11, titre: "Vérifier la réglementation thermique par élément (bâtiments existants)", priorite: v1, mode: tous, ca: ["Arrêté du 3 mai 2007 modifié : valeurs R minimales par zone climatique relues sur Légifrance", "Version et date de consultation notées"]}
+  - id: E19
+    titre: Chauffage, ventilation et énergie
+    but: Représenter les équipements, contrôler la ventilation et les exigences thermiques de la rénovation, préparer les données du DPE.
+    stories:
+      - {id: S19.1, titre: "Équipements : radiateurs, PAC, chaudière, ballon, VMC, entrées d'air", priorite: v1, mode: tous, ca: ["Pose sur mur, sol ou plafond", "Nomenclature versée aux métrés (E17)"]}
+      - {id: S19.2, titre: "Contrôle de ventilation par pièce", priorite: v1, mode: avance, ca: ["Extraction dans chaque pièce humide, entrées d'air dans les pièces sèches", "Débits contrôlés selon les règles vérifiées (S18.10)"]}
+      - {id: S19.3, titre: "Caractéristiques thermiques des parois et menuiseries", priorite: v1, mode: avance, ca: ["R des parois calculé depuis les types multicouches (S03.2)", "U des menuiseries", "Pièce chauffée ou non"]}
+      - {id: S19.4, titre: "Contrôle de la réglementation thermique par élément", priorite: v1, mode: avance, ca: ["R minimal selon la zone climatique lors d'une isolation ou d'un remplacement", "Règles vérifiées par S18.11"]}
+      - {id: S19.5, titre: "Export des données utiles au DPE et à l'audit énergétique", priorite: v2, mode: avance, ca: ["Parois déperditives, orientations, menuiseries, volumes", "Aucun coefficient codé en dur"]}
+      - {id: S19.6, titre: "Données pour l'étude RE2020 d'une extension", priorite: v2, mode: avance, ca: ["Seuil d'application vérifié sur la fiche officielle", "Export des surfaces et parois de la partie neuve"]}
+  - id: E20
+    titre: Terrain, plan de masse et dossier d'urbanisme
+    but: Situer le projet sur sa parcelle et produire les planches d'une déclaration préalable ou d'un permis de construire.
+    stories:
+      - {id: S20.1, titre: "Terrain simple : contour de parcelle, altitude, nord", priorite: mvp, mode: tous, ca: ["Parcelle dessinée ou saisie par cotes", "Altitude du terrain et flèche nord"]}
+      - {id: S20.2, titre: "Import de la parcelle depuis le cadastre ouvert", priorite: v1, mode: tous, ca: ["Parcelle importée depuis les données publiques", "Aucune clé d'API stockée en clair"]}
+      - {id: S20.3, titre: "Plan de masse coté (implantation, retraits, accès, raccordements)", priorite: v1, mode: tous, ca: ["Retraits aux limites cotés", "Échelles 1/200 et 1/500"]}
+      - {id: S20.4, titre: "Aide au choix DP ou PC et au recours à l'architecte", priorite: v1, mode: simple, ca: ["Seuils vérifiés par S18.3", "Calcul tiré du tableau des surfaces de S05.7"]}
+      - {id: S20.5, titre: "Planches du dossier DP / PC", priorite: v1, mode: tous, ca: ["Situation, masse, coupe, façades et toitures, notice", "PDF prêt pour le dépôt en ligne, pièces numérotées"]}
+      - {id: S20.6, titre: "Insertion du projet dans une photo du site", priorite: v2, mode: tous, ca: ["Perspective calée sur la photo", "Image marquée si un modèle génératif intervient"]}
+  - id: E21
+    titre: Diagnostics et état de l'existant
+    but: "Rattacher au modèle ce que l'on sait de l'existant avant d'y toucher : diagnostics, zones à risque, désordres."
+    stories:
+      - {id: S21.1, titre: "Diagnostics rattachés au projet avec dates de validité", priorite: v1, mode: tous, ca: ["Amiante, plomb, termites, électricité, gaz, DPE, état des risques", "Alerte à l'expiration", "Repris dans le dossier acquéreur (S11.4)"]}
+      - {id: S21.2, titre: "Zones amiante et plomb repérées sur le modèle", priorite: v1, mode: avance, ca: ["Zones reportées sur les plans de démolition (E16)", "Quantités séparées dans les métrés", "Rappel du repérage avant travaux pour les bâtiments d'avant 1997 (Code du travail R. 4412-97)"]}
+      - {id: S21.3, titre: "Photos et désordres placés dans le plan", priorite: v1, mode: tous, ca: ["Fissure, humidité, défaut d'aplomb repérés", "Photo ouverte depuis son repère", "Export dans un rapport de visite"]}
+      - {id: S21.4, titre: "Contrôle « louable » par lot (décence et classe DPE)", priorite: v1, mode: tous, ca: ["Lit S05.4 et S21.1", "Seuils datés (classe G exclue depuis 2025)"]}
