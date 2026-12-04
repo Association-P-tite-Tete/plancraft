@@ -1,0 +1,139 @@
+# Backlog PlanCraft (BMAD) — source unique des épiques et stories.
+# scripts/backlog.py génère docs/epics/, docs/stories/ et les tickets GitHub.
+# priorite : mvp | v1 | v2 ; mode : simple | avance | tous
+epics:
+  - id: E00
+    titre: Socle du projet et outillage
+    but: Dépôt, CI, environnement Claude Code local et cloud, conventions clean-room.
+    stories:
+      - {id: S00.1, titre: "Workspace Rust, CI fmt/clippy/test", priorite: mvp, mode: tous, ca: ["Workspace compile sur macOS, Windows, Linux", "CI verte sur PR"]}
+      - {id: S00.2, titre: "Environnement Claude Code cloud (script de setup, réglages)", priorite: mvp, mode: tous, ca: ["scripts/cloud-setup.sh installe Rust stable, wasm32, clippy", "Une session cloud passe cargo test"]}
+      - {id: S00.3, titre: "Charte clean-room et modèle de PR", priorite: mvp, mode: tous, ca: ["CONTRIBUTING.md décrit les règles", "Case clean-room obligatoire dans le modèle de PR"]}
+      - {id: S00.4, titre: "Génération des tickets depuis le backlog", priorite: mvp, mode: tous, ca: ["scripts/backlog.py crée épiques, stories, étiquettes", "Idempotent : ne duplique pas un ticket existant"]}
+  - id: E01
+    titre: Modèle de bâtiment et format de projet
+    but: Représenter un projet (niveaux, objets, ressources) dans un format ouvert, versionné, annulable.
+    stories:
+      - {id: S01.1, titre: "Schéma project.json versionné (projet, niveaux, unités)", priorite: mvp, mode: tous, ca: ["Schéma JSON publié dans docs/format/", "Lecture/écriture aller-retour sans perte"]}
+      - {id: S01.2, titre: "Fichier .plancraft (ZIP + ressources)", priorite: mvp, mode: tous, ca: ["Ouvrir/enregistrer un projet", "Ressources (images, textures) embarquées"]}
+      - {id: S01.3, titre: "Historique d'opérations, annuler/rétablir", priorite: mvp, mode: tous, ca: ["Toute commande est annulable", "Historique rejouable depuis un projet vide"]}
+      - {id: S01.4, titre: "Niveaux : création, hauteurs, altitudes, cave/combles", priorite: mvp, mode: tous, ca: ["Hauteur sous plafond et épaisseur de plancher par niveau", "Niveau enterré possible"]}
+      - {id: S01.5, titre: "Calques et catégories (existant, démoli, projeté)", priorite: mvp, mode: avance, ca: ["Chaque objet porte une phase", "Filtrage par phase dans les vues"]}
+  - id: E02
+    titre: Registre de commandes, CLI et serveur MCP
+    but: Une seule API de commandes pour l'interface, la CLI et l'IA.
+    stories:
+      - {id: S02.1, titre: "Registre de commandes typées (schéma entrée/sortie)", priorite: mvp, mode: tous, ca: ["Chaque commande déclare un schéma JSON", "Erreurs explicites et localisées en français"]}
+      - {id: S02.2, titre: "plancraft-cli : exécuter des commandes et scripts", priorite: mvp, mode: tous, ca: ["plancraft-cli run script.json applique une suite de commandes", "Sortie JSON lisible par une machine"]}
+      - {id: S02.3, titre: "Serveur MCP (outils = commandes)", priorite: mvp, mode: tous, ca: ["plancraft-cli mcp expose toutes les commandes", "Mode --connect pour piloter l'application ouverte"]}
+      - {id: S02.4, titre: "Lecture d'état pour l'IA (project.describe, view.render)", priorite: mvp, mode: tous, ca: ["Description textuelle structurée du projet", "Rendu image d'une vue renvoyé à l'agent"]}
+      - {id: S02.5, titre: "Catalogue des commandes généré (docs/commands.md)", priorite: mvp, mode: tous, ca: ["Généré depuis le registre", "Vérifié en CI"]}
+  - id: E03
+    titre: Murs, cloisons et ouvertures
+    but: Tracer l'enveloppe et le cloisonnement, poser portes et fenêtres.
+    stories:
+      - {id: S03.1, titre: "Tracer des murs (axe, épaisseur, hauteur, alignement)", priorite: mvp, mode: tous, ca: ["Raccords automatiques en L, T, X", "Saisie des longueurs au clavier"]}
+      - {id: S03.2, titre: "Types de murs multicouches (maçonnerie, doublage, isolant)", priorite: mvp, mode: avance, ca: ["Bibliothèque de compositions françaises (parpaing, brique, pierre, placo sur rail)", "Épaisseur totale calculée"]}
+      - {id: S03.3, titre: "Cloisons et doublages", priorite: mvp, mode: tous, ca: ["Cloison 72/48 et doublage collé ou sur ossature", "Accrochage aux murs existants"]}
+      - {id: S03.4, titre: "Portes (simple, double, coulissante, galandage)", priorite: mvp, mode: tous, ca: ["Sens d'ouverture et débattement en plan", "Cotes de tableau et de passage"]}
+      - {id: S03.5, titre: "Fenêtres, portes-fenêtres, volets roulants, allèges", priorite: mvp, mode: tous, ca: ["Hauteur d'allège et linteau", "Coffre de volet roulant optionnel"]}
+      - {id: S03.6, titre: "Ouvertures libres, niches, trémies murales", priorite: v1, mode: avance, ca: ["Ouverture sans menuiserie", "Linteau indiqué en coupe"]}
+  - id: E04
+    titre: Sols, plafonds, escaliers
+    but: Planchers, trémies et escaliers entre niveaux.
+    stories:
+      - {id: S04.1, titre: "Dalles et planchers par pièce", priorite: mvp, mode: tous, ca: ["Composition du plancher (hourdis, bois, chape)", "Altitude par niveau"]}
+      - {id: S04.2, titre: "Trémies", priorite: mvp, mode: tous, ca: ["Trémie traversant le plancher", "Garde-corps optionnel"]}
+      - {id: S04.3, titre: "Escaliers droits, quart tournant, demi-tour", priorite: mvp, mode: tous, ca: ["Calcul de la loi de Blondel", "Échappée contrôlée avec la trémie"]}
+      - {id: S04.4, titre: "Plafonds et faux plafonds", priorite: v1, mode: avance, ca: ["Faux plafond à hauteur donnée", "Rampant sous toiture"]}
+  - id: E05
+    titre: Pièces et surfaces
+    but: Détection des pièces, surfaces réglementaires françaises, étiquettes.
+    stories:
+      - {id: S05.1, titre: "Détection automatique des pièces", priorite: mvp, mode: tous, ca: ["Pièce créée à la fermeture des murs", "Nom et usage modifiables"]}
+      - {id: S05.2, titre: "Surfaces : au sol, habitable (R.156-1 CCH), SDP", priorite: mvp, mode: tous, ca: ["Exclusion < 1,80 m, escaliers, annexes non chauffées", "Tableau récapitulatif par niveau"]}
+      - {id: S05.3, titre: "Étiquettes de pièces (nom, surface, hauteur)", priorite: mvp, mode: tous, ca: ["Mise à jour automatique", "Style paramétrable"]}
+      - {id: S05.4, titre: "Contrôles d'habitabilité (hauteur 2,20/2,30 m, éclairement)", priorite: v1, mode: avance, ca: ["Alerte si une pièce ne peut pas être déclarée habitable"]}
+  - id: E06
+    titre: Vues et rendu
+    but: Plan, élévations, coupes, 3D.
+    stories:
+      - {id: S06.1, titre: "Vue plan 2D (wgpu) avec épaisseurs et hachures", priorite: mvp, mode: tous, ca: ["Zoom/pan fluides", "Styles de trait par catégorie"]}
+      - {id: S06.2, titre: "Vue 3D temps réel (orbite, visite)", priorite: mvp, mode: tous, ca: ["Matériaux de base", "Navigation à la souris et au clavier"]}
+      - {id: S06.3, titre: "Élévations intérieures et extérieures", priorite: mvp, mode: tous, ca: ["Élévation d'un mur de cuisine cotée", "Façades"]}
+      - {id: S06.4, titre: "Coupes", priorite: mvp, mode: avance, ca: ["Ligne de coupe en plan", "Hachures des matériaux coupés"]}
+      - {id: S06.5, titre: "Rendus images haute définition et panoramas 360°", priorite: v1, mode: tous, ca: ["Export PNG jusqu'à 8K", "Panorama équirectangulaire"]}
+  - id: E07
+    titre: Cotation et annotations
+    but: Plans cotés à la française.
+    stories:
+      - {id: S07.1, titre: "Cotation automatique des murs et ouvertures", priorite: mvp, mode: tous, ca: ["Chaînes extérieures et intérieures", "Mise à jour automatique"]}
+      - {id: S07.2, titre: "Cotes manuelles, de niveau, d'altitude", priorite: mvp, mode: avance, ca: ["Cote associative accrochée aux objets"]}
+      - {id: S07.3, titre: "Textes, repères, flèches, légendes", priorite: mvp, mode: tous, ca: ["Légende générée depuis les symboles utilisés"]}
+  - id: E08
+    titre: Électricité
+    but: Implantation électrique conforme NF C 15-100.
+    stories:
+      - {id: S08.1, titre: "Symboles électriques (prises, interrupteurs, points lumineux, spécialisés)", priorite: mvp, mode: tous, ca: ["Bibliothèque de symboles originaux (normalisés NF EN 60617)", "Hauteur de pose"]}
+      - {id: S08.2, titre: "Liaisons de commande (va-et-vient, télérupteur)", priorite: mvp, mode: avance, ca: ["Trait de liaison interrupteur → point lumineux"]}
+      - {id: S08.3, titre: "Circuits et tableau (GTL, disjoncteurs, différentiels)", priorite: mvp, mode: avance, ca: ["Affectation des points aux circuits", "Schéma unifilaire généré"]}
+      - {id: S08.4, titre: "Contrôles NF C 15-100 (nombre de prises par pièce, circuits spécialisés)", priorite: v1, mode: avance, ca: ["Rapport de non-conformités par pièce"]}
+      - {id: S08.5, titre: "Nomenclature électrique pour le chiffrage", priorite: v1, mode: avance, ca: ["Quantités par type d'appareil"]}
+  - id: E09
+    titre: Plomberie et eau
+    but: Arrivées, évacuations, appareils sanitaires et production d'eau chaude.
+    stories:
+      - {id: S09.1, titre: "Appareils sanitaires et points d'eau", priorite: mvp, mode: tous, ca: ["Lavabo, douche, WC, évier, lave-linge, ballon ECS"]}
+      - {id: S09.2, titre: "Réseaux EF/EC et évacuations (tracé, diamètres, pentes)", priorite: mvp, mode: avance, ca: ["Pente d'évacuation contrôlée", "Diamètres par appareil (DTU 60.11)"]}
+      - {id: S09.3, titre: "Nomenclature plomberie", priorite: v1, mode: avance, ca: ["Longueurs de tubes et raccords"]}
+  - id: E10
+    titre: Cuisine et salle de bain
+    but: Concevoir une cuisine cotée, prête à commander.
+    stories:
+      - {id: S10.1, titre: "Meubles bas, hauts, colonnes (modules 60/45/30…)", priorite: mvp, mode: tous, ca: ["Alignement et accrochage aux murs", "Fileurs automatiques"]}
+      - {id: S10.2, titre: "Plan de travail, crédence, découpes évier/plaque", priorite: mvp, mode: tous, ca: ["Plan de travail continu sur plusieurs modules"]}
+      - {id: S10.3, titre: "Électroménager et contraintes (triangle d'activité, dégagements)", priorite: mvp, mode: tous, ca: ["Alerte si dégagement < 90 cm"]}
+      - {id: S10.4, titre: "Élévations de cuisine cotées et liaison élec/plomberie", priorite: mvp, mode: avance, ca: ["Prises plan de travail et arrivées d'eau reportées"]}
+      - {id: S10.5, titre: "Salle de bain (douche italienne, meuble vasque, PMR)", priorite: v1, mode: tous, ca: ["Aire de rotation PMR 1,50 m contrôlée"]}
+  - id: E11
+    titre: Mise en page et impression
+    but: Feuilles A4 à A0, cartouche, export PDF.
+    stories:
+      - {id: S11.1, titre: "Feuilles de mise en page (A4 → A0) et fenêtres de vue à l'échelle", priorite: mvp, mode: tous, ca: ["Échelles 1/20, 1/50, 1/100", "Plusieurs vues par feuille"]}
+      - {id: S11.2, titre: "Cartouche paramétrable (société, projet, indice, date)", priorite: mvp, mode: tous, ca: ["Champs remplis depuis le projet", "Logo"]}
+      - {id: S11.3, titre: "Export PDF vectoriel multi-pages", priorite: mvp, mode: tous, ca: ["PDF A0 imprimable à l'échelle exacte"]}
+      - {id: S11.4, titre: "Dossier acquéreur (plans, rendus, surfaces) en un clic", priorite: v1, mode: simple, ca: ["PDF assemblé avec page de garde"]}
+  - id: E12
+    titre: Import / export
+    but: Interopérabilité.
+    stories:
+      - {id: S12.1, titre: "Calque image/PDF calé à l'échelle (décalque)", priorite: mvp, mode: tous, ca: ["Calibration par deux points et une distance"]}
+      - {id: S12.2, titre: "Export IFC 4 (murs, dalles, ouvertures, espaces)", priorite: mvp, mode: avance, ca: ["Fichier validé par un visualiseur IFC libre"]}
+      - {id: S12.3, titre: "Import IFC", priorite: v1, mode: avance, ca: ["Murs, dalles, ouvertures et espaces reconstruits"]}
+      - {id: S12.4, titre: "Export/import DXF (et DWG via bibliothèque libre)", priorite: mvp, mode: avance, ca: ["Calques par catégorie"]}
+      - {id: S12.5, titre: "Export glTF/OBJ, import de meubles glTF/OBJ", priorite: mvp, mode: tous, ca: ["Objets importés posables et redimensionnables"]}
+      - {id: S12.6, titre: "Import de projets Sweet Home 3D (format ouvert)", priorite: v1, mode: tous, ca: ["Murs, pièces, portes et fenêtres repris"]}
+  - id: E13
+    titre: Pilotage IA de bout en bout
+    but: L'IA construit et modifie un projet à partir de croquis, photos, scans, PDF ou demandes.
+    stories:
+      - {id: S13.1, titre: "Du plan PDF/image au modèle (décalque assisté)", priorite: mvp, mode: tous, ca: ["L'agent recrée murs et ouvertures d'un plan coté", "Écart de cotes < 2 cm sur le cas de test"]}
+      - {id: S13.2, titre: "Boucle de dialogue : proposition, rendu, validation", priorite: mvp, mode: tous, ca: ["L'agent montre un rendu et attend validation avant d'appliquer"]}
+      - {id: S13.3, titre: "Variantes d'aménagement (options A/B/C)", priorite: v1, mode: simple, ca: ["Variantes comparables côte à côte"]}
+      - {id: S13.4, titre: "Scan LiDAR → modèle", priorite: v2, mode: avance, ca: ["Import d'un scan pièce par pièce"]}
+      - {id: S13.5, titre: "Cas de référence : maison R+1 avec cave (~90 m²)", priorite: mvp, mode: tous, ca: ["Projet complet généré par l'IA : plans cotés, élec, eau, cuisine, A0, IFC"]}
+  - id: E14
+    titre: Modes simple et avancé, interface
+    but: Une interface qui s'adapte au niveau de l'utilisateur.
+    stories:
+      - {id: S14.1, titre: "Application bureau (Tauri) : fenêtre, barre d'outils, inspecteur", priorite: mvp, mode: tous, ca: ["macOS, Windows, Linux"]}
+      - {id: S14.2, titre: "Application navigateur (WASM)", priorite: v1, mode: tous, ca: ["Ouvre et édite un projet sans installation"]}
+      - {id: S14.3, titre: "Profils de mode simple/avancé", priorite: mvp, mode: tous, ca: ["Bascule sans perte de données", "Outils et paramètres masqués en mode simple"]}
+      - {id: S14.4, titre: "Bibliothèque d'objets libre (meubles, sanitaires, électroménager)", priorite: mvp, mode: tous, ca: ["Objets sous licence libre, provenance documentée"]}
+  - id: E15
+    titre: Toiture, charpente, métrés (après MVP)
+    but: Toitures, charpente bois, quantitatifs et lien chiffrage.
+    stories:
+      - {id: S15.1, titre: "Toitures par pans (pente, débords, lucarnes)", priorite: v1, mode: tous, ca: ["Toit généré depuis les murs"]}
+      - {id: S15.2, titre: "Charpente (fermes, pannes, chevrons)", priorite: v2, mode: avance, ca: ["Nomenclature des bois"]}
+      - {id: S15.3, titre: "Métrés et export vers un ERP (Dolibarr)", priorite: v2, mode: avance, ca: ["Quantités exportées en CSV et via API"]}

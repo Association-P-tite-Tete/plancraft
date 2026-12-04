@@ -1,0 +1,18 @@
+# Épiques
+
+- [E00 — Socle du projet et outillage](E00.md) (4 stories)
+- [E01 — Modèle de bâtiment et format de projet](E01.md) (5 stories)
+- [E02 — Registre de commandes, CLI et serveur MCP](E02.md) (5 stories)
+- [E03 — Murs, cloisons et ouvertures](E03.md) (6 stories)
+- [E04 — Sols, plafonds, escaliers](E04.md) (4 stories)
+- [E05 — Pièces et surfaces](E05.md) (4 stories)
+- [E06 — Vues et rendu](E06.md) (5 stories)
+- [E07 — Cotation et annotations](E07.md) (3 stories)
+- [E08 — Électricité](E08.md) (5 stories)
+- [E09 — Plomberie et eau](E09.md) (3 stories)
+- [E10 — Cuisine et salle de bain](E10.md) (5 stories)
+- [E11 — Mise en page et impression](E11.md) (4 stories)
+- [E12 — Import / export](E12.md) (6 stories)
+- [E13 — Pilotage IA de bout en bout](E13.md) (5 stories)
+- [E14 — Modes simple et avancé, interface](E14.md) (4 stories)
+- [E15 — Toiture, charpente, métrés (après MVP)](E15.md) (3 stories)

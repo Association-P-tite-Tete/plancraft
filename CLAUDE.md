@@ -1,0 +1,30 @@
+# CLAUDE.md — PlanCraft
+
+Instructions pour Claude Code (bureau, terminal ou cloud) travaillant sur ce dépôt.
+
+## Le projet
+Logiciel libre (MIT OR Apache-2.0) de conception de maisons et de rénovation 2D/3D, piloté par IA.
+Lire d'abord : `README.md`, `CONTRIBUTING.md` (règles clean-room), `docs/prd.md`, `docs/architecture.md`.
+
+## Règles absolues
+- **Clean-room** : ne jamais décompiler, ni lire les fichiers internes, ni copier code, textes, icônes,
+  objets ou marques d'un logiciel propriétaire. Sources publiques et observation boîte noire seulement.
+  Ne jamais écrire le nom d'un produit concurrent dans le code ni dans l'interface.
+- Une story = une branche `story/<id>-<slug>` = une pull request qui ferme le ticket.
+- Toute nouvelle fonction est une **commande** du registre (`crates/plancraft-commands`) : schéma,
+  annulation, test, exposition CLI + MCP. Jamais de logique accessible seulement depuis l'interface.
+
+## Commandes utiles
+- `cargo build --workspace`, `cargo test --workspace`, `cargo clippy --workspace -- -D warnings`
+- `cargo run -p plancraft-cli -- --help`
+- `cargo run -p plancraft-cli -- mcp` (serveur MCP local)
+
+## Environnement cloud
+Le script `scripts/cloud-setup.sh` prépare une session Claude Code cloud (Rust stable, wasm32,
+outils de test). À renseigner comme script de configuration de l'environnement cloud.
+
+## Méthode de travail d'une story
+1. Lire le ticket et la story `docs/stories/<id>.md` (critères d'acceptation).
+2. Écrire les tests d'abord, puis le code.
+3. Mettre à jour `docs/commands.md` si une commande est ajoutée.
+4. `fmt` + `clippy` + `test` verts, puis PR avec la case clean-room cochée.
