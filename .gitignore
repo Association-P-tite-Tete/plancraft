@@ -1,2 +1,37 @@
-/target
+# Rust
+/target/
+**/*.rs.bk
+*.pdb
+
+# WebAssembly / web
+/apps/web/pkg/
+/apps/web/dist/
+node_modules/
+.pnpm-store/
+*.wasm.map
+
+# Tauri
+/apps/desktop/src-tauri/target/
+/apps/desktop/src-tauri/gen/
+
+# Sorties générées par les tests et exemples
+/out/
+*.plancraft.tmp
+/tests/output/
+
+# Environnement et secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Claude Code : réglages locaux personnels
+.claude/settings.local.json
+
+# IDE et systèmes
+.vscode/
+.idea/
+*.swp
 .DS_Store
+Thumbs.db
