@@ -42,6 +42,7 @@ epics:
       - {id: S03.4, titre: "Portes (simple, double, coulissante, galandage)", priorite: mvp, mode: tous, ca: ["Sens d'ouverture et débattement en plan", "Cotes de tableau et de passage"]}
       - {id: S03.5, titre: "Fenêtres, portes-fenêtres, volets roulants, allèges", priorite: mvp, mode: tous, ca: ["Hauteur d'allège et linteau", "Coffre de volet roulant optionnel"]}
       - {id: S03.6, titre: "Ouvertures libres, niches, trémies murales", priorite: v1, mode: avance, ca: ["Ouverture sans menuiserie", "Linteau indiqué en coupe"]}
+      - {id: S03.7, titre: "Existant ancien : murs d'épaisseur variable, faux aplombs, angles non droits", priorite: v1, mode: avance, ca: ["Mur à épaisseur différente à chaque extrémité", "Pièce aux angles non droits fermée sans erreur", "Surfaces et métrés justes sur un relevé non orthogonal"]}
   - id: E04
     titre: Sols, plafonds, escaliers
     but: Planchers, trémies et escaliers entre niveaux.
@@ -58,6 +59,10 @@ epics:
       - {id: S05.2, titre: "Surfaces : au sol, habitable (R.156-1 CCH), SDP", priorite: mvp, mode: tous, ca: ["Exclusion < 1,80 m, escaliers, annexes non chauffées", "Tableau récapitulatif par niveau"]}
       - {id: S05.3, titre: "Étiquettes de pièces (nom, surface, hauteur)", priorite: mvp, mode: tous, ca: ["Mise à jour automatique", "Style paramétrable"]}
       - {id: S05.4, titre: "Contrôles d'habitabilité (hauteur 2,20/2,30 m, éclairement)", priorite: v1, mode: avance, ca: ["Alerte si une pièce ne peut pas être déclarée habitable"]}
+      - {id: S05.5, titre: "Lots : regrouper des pièces (privatif, annexe, partie commune)", priorite: mvp, mode: tous, ca: ["Commandes lot.create et lot.assign_rooms (CLI + MCP)", "Une pièce appartient à un seul lot", "Tableau des surfaces par lot et par niveau"]}
+      - {id: S05.6, titre: "Surface Carrez par lot et attestation de mesurage", priorite: mvp, mode: tous, ca: ["Exclusion des parties de hauteur < 1,80 m, des lots ou fractions < 8 m², des caves, garages et emplacements de stationnement", "Justification pièce par pièce (incluse, exclue, motif)", "Attestation PDF par lot", "Règles vérifiées sur Légifrance (S18.2) avant fusion"]}
+      - {id: S05.7, titre: "Surface de plancher et emprise au sol pour les formulaires DP / PC", priorite: v1, mode: avance, ca: ["Calcul au nu intérieur des façades avec déductions (trémies, h < 1,80 m, stationnement…)", "Tableau surfaces existantes / créées / supprimées tiré des phases", "Règles vérifiées sur Légifrance (S18.2)"]}
+      - {id: S05.8, titre: "Surface utile, pondérée et tantièmes (division en lots)", priorite: v1, mode: avance, ca: ["Coefficients de pondération paramétrables par type de pièce", "Tantièmes calculés et exportés en tableau pour l'état descriptif de division"]}
   - id: E06
     titre: Vues et rendu
     but: Plan, élévations, coupes, 3D.
@@ -106,7 +111,10 @@ epics:
       - {id: S11.1, titre: "Feuilles de mise en page (A4 → A0) et fenêtres de vue à l'échelle", priorite: mvp, mode: tous, ca: ["Échelles 1/20, 1/50, 1/100", "Plusieurs vues par feuille"]}
       - {id: S11.2, titre: "Cartouche paramétrable (société, projet, indice, date)", priorite: mvp, mode: tous, ca: ["Champs remplis depuis le projet", "Logo"]}
       - {id: S11.3, titre: "Export PDF vectoriel multi-pages", priorite: mvp, mode: tous, ca: ["PDF A0 imprimable à l'échelle exacte"]}
-      - {id: S11.4, titre: "Dossier acquéreur (plans, rendus, surfaces) en un clic", priorite: v1, mode: simple, ca: ["PDF assemblé avec page de garde"]}
+      - {id: S11.4, titre: "Dossier acquéreur (plans, rendus, surfaces) en un clic", priorite: v1, mode: simple, ca: ["PDF assemblé avec page de garde", "Commande dossier.generate (CLI + MCP)", "Plans avant / après tirés des vues de phase (E16)", "Tableau des surfaces par lot (habitable, Carrez)", "Descriptif et visuels inclus"]}
+      - {id: S11.5, titre: "Descriptif des travaux et notice descriptive générés depuis le modèle", priorite: v1, mode: tous, ca: ["Texte par pièce : finitions, équipements, travaux (démoli / neuf)", "Modifiable puis régénérable sans perdre les corrections"]}
+      - {id: S11.6, titre: "Dossier web statique de consultation (plans, 3D, panorama 360°)", priorite: v1, mode: simple, ca: ["Export d'un dossier HTML autonome, sans serveur ni compte", "Ouvre plans, surfaces, visite 3D et panoramas dans un navigateur"]}
+      - {id: S11.7, titre: "Variantes de finitions présentées à l'acquéreur (palettes de style)", priorite: v1, mode: simple, ca: ["Palette appliquée à une pièce ou au projet en un geste", "Variantes comparées côte à côte dans le dossier"]}
   - id: E12
     titre: Import / export
     but: Interopérabilité.
@@ -135,9 +143,41 @@ epics:
       - {id: S14.3, titre: "Profils de mode simple/avancé", priorite: mvp, mode: tous, ca: ["Bascule sans perte de données", "Outils et paramètres masqués en mode simple"]}
       - {id: S14.4, titre: "Bibliothèque d'objets libre (meubles, sanitaires, électroménager)", priorite: mvp, mode: tous, ca: ["Objets sous licence libre, provenance documentée"]}
   - id: E15
-    titre: Toiture, charpente, métrés (après MVP)
-    but: Toitures, charpente bois, quantitatifs et lien chiffrage.
+    titre: Toiture et charpente (après MVP)
+    but: Toitures, charpente bois et leurs quantitatifs (les métrés généraux sont dans E17).
     stories:
       - {id: S15.1, titre: "Toitures par pans (pente, débords, lucarnes)", priorite: v1, mode: tous, ca: ["Toit généré depuis les murs"]}
       - {id: S15.2, titre: "Charpente (fermes, pannes, chevrons)", priorite: v2, mode: avance, ca: ["Nomenclature des bois"]}
-      - {id: S15.3, titre: "Métrés et export vers un ERP (Dolibarr)", priorite: v2, mode: avance, ca: ["Quantités exportées en CSV et via API"]}
+      - {id: S15.3, titre: "Métrés de toiture et charpente (bois, couverture)", priorite: v2, mode: avance, ca: ["Quantités de bois, couverture et zinguerie versées au moteur de métrés (E17)"]}
+  - id: E16
+    titre: Phasage de rénovation (existant, démoli, projeté)
+    but: Produire les plans d'état des lieux, de démolition et de projet depuis un seul modèle, et compter séparément ce qui est démoli et construit.
+    stories:
+      - {id: S16.1, titre: "Vues de phase : état des lieux, démolition, projet, superposé", priorite: mvp, mode: tous, ca: ["Commande phase.view (CLI + MCP)", "Code graphique paramétrable, par défaut l'usage français (démoli en jaune, neuf en rouge)", "Légende des phases générée sur la planche"]}
+      - {id: S16.2, titre: "Changer la phase d'un objet, démolition partielle, phase provisoire", priorite: mvp, mode: avance, ca: ["Commande phase.set annulable", "Ouverture créée dans un mur existant comptée comme démolition partielle", "Objets provisoires (étaiement) masqués dans la vue projet"]}
+      - {id: S16.3, titre: "Métrés séparés existant conservé / démoli / neuf", priorite: mvp, mode: tous, ca: ["Chaque ligne de métré porte sa phase", "Totaux par phase et par lot de travaux"]}
+      - {id: S16.4, titre: "Volume de gravats estimé par matériau", priorite: v1, mode: tous, ca: ["Volume en place et foisonné par matériau démoli", "Export CSV pour le suivi des évacuations"]}
+  - id: E17
+    titre: Métrés, nomenclatures et chiffrage
+    but: Tirer du modèle les quantités, nomenclatures et une première estimation de travaux, reliées à Dolibarr.
+    stories:
+      - {id: S17.1, titre: "Moteur de métrés par projet, niveau, pièce, lot et phase", priorite: mvp, mode: tous, ca: ["Commande takeoff.compute (CLI + MCP)", "Quantités en m², ml, m³ et unités par catégorie d'ouvrage", "Recalcul automatique après chaque modification"]}
+      - {id: S17.2, titre: "Polylignes de métré (surfaces et longueurs dessinées)", priorite: mvp, mode: tous, ca: ["Surface ou longueur dessinée, nommée et totalisée", "Rattachée à une pièce, un lot et une phase"]}
+      - {id: S17.3, titre: "Nomenclatures paramétrables (pièces, portes, fenêtres, appareils, meubles)", priorite: mvp, mode: avance, ca: ["Colonnes libres, tri, numérotation automatique", "Nomenclature posable sur une planche et mise à jour", "Une ligne sélectionne l'objet dans le plan"]}
+      - {id: S17.4, titre: "Bordereau de prix unitaires et estimation", priorite: mvp, mode: tous, ca: ["Commande estimate.build", "Prix unitaire, marge et total par ligne de métré", "Prix mémorisés d'un projet à l'autre"]}
+      - {id: S17.5, titre: "Ouvrages composés (fourniture + pose) et lots de travaux, TVA", priorite: v1, mode: avance, ca: ["Ouvrage = composants, main-d'œuvre, rendement", "Regroupement par lot de travaux (corps d'état)", "Taux de TVA 20 / 10 / 5,5 % par ligne, vérifiés (S18.7)"]}
+      - {id: S17.6, titre: "Export CSV / XLSX des métrés et estimations", priorite: mvp, mode: tous, ca: ["Commande estimate.export", "Fichiers ouverts sans retouche dans un tableur"]}
+      - {id: S17.7, titre: "Synchronisation avec Dolibarr (prix et devis)", priorite: v1, mode: avance, ca: ["Commande pricebook.sync : produits et services importés depuis l'API Dolibarr", "Estimation envoyée en devis brouillon", "Aucun identifiant stocké en clair dans le projet"]}
+      - {id: S17.8, titre: "Instantanés de métré comparables", priorite: v1, mode: avance, ca: ["Instantané figé et daté", "Écart de quantités et de coût entre deux instantanés"]}
+  - id: E18
+    titre: Règles françaises vérifiées (Légifrance, AFNOR)
+    but: Ne coder une règle française qu'après l'avoir vérifiée sur sa source officielle, et garder la trace de cette vérification.
+    stories:
+      - {id: S18.1, titre: "Référentiel de règles sourcées (rules.check, rules.explain)", priorite: mvp, mode: tous, ca: ["Chaque règle porte sa source (texte, article, version, lien Légifrance ou référence AFNOR) et sa date de vérification", "Une règle non vérifiée produit un avertissement explicite", "Règles reformulées avec nos mots : aucun extrait de norme payante recopié", "Commandes rules.check et rules.explain (CLI + MCP)"]}
+      - {id: S18.2, titre: "Vérifier sur Légifrance les règles de surfaces (habitable, Carrez, plancher, emprise)", priorite: mvp, mode: tous, ca: ["Articles à contrôler : R156-1 CCH, art. 46 loi 65-557 et décret 67-223 (Carrez), R111-22 et R420-1 code de l'urbanisme", "Version en vigueur et date de consultation notées dans le référentiel", "Cas de test chiffrés tirés des textes"]}
+      - {id: S18.3, titre: "Vérifier sur Légifrance les seuils et pièces des dossiers DP / PC", priorite: v1, mode: tous, ca: ["Seuils 20 / 40 / 150 m² et liste des pièces PCMI et DP confirmés", "Version en vigueur et date de consultation notées"]}
+      - {id: S18.4, titre: "Vérifier sur Légifrance les règles d'accessibilité PMR du logement", priorite: v1, mode: tous, ca: ["Largeurs de passage, aire de rotation, pentes, hauteurs de commande confirmées", "Contrôles de S10.5 alignés sur le texte vérifié"]}
+      - {id: S18.5, titre: "Vérifier auprès de l'AFNOR la NF C 15-100 en vigueur", priorite: v1, mode: tous, ca: ["Édition et amendements en vigueur identifiés", "Exigences par pièce (prises, points lumineux, circuits spécialisés, volumes) reformulées pour S08.4", "Accès à la norme documenté (achat, consultation) sans copie du texte"]}
+      - {id: S18.6, titre: "Vérifier auprès de l'AFNOR escaliers, garde-corps et DTU utiles", priorite: v1, mode: avance, ca: ["NF P01-012 (garde-corps) et règles d'escalier utilisées par S04.3", "DTU 20.1, 25.41, 36.5, 40.x, 52.x, 60.11, 68.3 : règles retenues listées avec leur version"]}
+      - {id: S18.7, titre: "Vérifier les taux de TVA travaux et les données utiles au DPE", priorite: v1, mode: avance, ca: ["Taux réduits et conditions confirmés sur Légifrance (code général des impôts)", "Données thermiques attendues par la méthode DPE listées pour un export futur"]}
+      - {id: S18.8, titre: "Veille réglementaire : alerte sur les règles à revérifier", priorite: v2, mode: tous, ca: ["La CI signale toute règle vérifiée depuis plus de 12 mois", "Journal des changements de règles dans docs/"]}
