@@ -25,7 +25,11 @@ epics:
     stories:
       - {id: S02.1, titre: "Registre de commandes typées (schéma entrée/sortie)", priorite: mvp, mode: tous, ca: ["Chaque commande déclare un schéma JSON", "Erreurs explicites et localisées en français"]}
       - {id: S02.2, titre: "plancraft-cli : exécuter des commandes et scripts", priorite: mvp, mode: tous, ca: ["plancraft-cli run script.json applique une suite de commandes", "Sortie JSON lisible par une machine"]}
-      - {id: S02.3, titre: "Serveur MCP (outils = commandes)", priorite: mvp, mode: tous, ca: ["plancraft-cli mcp expose toutes les commandes", "Mode --connect pour piloter l'application ouverte"]}
+      - {id: S02.3, titre: "Serveur MCP spec 2026-07-28 (outils = commandes)", priorite: mvp, mode: tous, ca: ["plancraft-cli mcp expose toutes les commandes en suivant la spécification MCP 2026-07-28 (sans état, server/discover, _meta, pas d'initialize ni de session)", "Transports stdio et Streamable HTTP (en-têtes Mcp-Method / Mcp-Name), pas de HTTP+SSE historique", "Identifiant de document renvoyé par project.open et passé à chaque outil", "Mode --connect pour piloter l'application ouverte", "Tests de conformité à la spécification dans la CI"]}
+      - {id: S02.6, titre: "MCP : extension Tasks pour les opérations longues", priorite: mvp, mode: tous, ca: ["Rendus HD, export PDF A0, IFC et imports lancés en tâche (io.modelcontextprotocol/tasks)", "tasks/get, tasks/update et subscriptions/listen gérés"]}
+      - {id: S02.7, titre: "MCP : validation par l'utilisateur via MRTR", priorite: mvp, mode: tous, ca: ["Un outil peut renvoyer input_required (question, choix, aperçu)", "Reprise avec inputResponses sans perte d'état"]}
+      - {id: S02.8, titre: "MCP Apps : vue plan / 3D interactive dans le client", priorite: v1, mode: tous, ca: ["Extension MCP Apps : la vue s'affiche dans le client IA", "Sélection dans la vue renvoyée à l'agent"]}
+      - {id: S02.9, titre: "MCP distant : autorisation CIMD + validation iss", priorite: v1, mode: avance, ca: ["Client ID Metadata Documents, pas d'enregistrement dynamique", "Paramètre iss (RFC 9207) validé, application_type déclaré"]}
       - {id: S02.4, titre: "Lecture d'état pour l'IA (project.describe, view.render)", priorite: mvp, mode: tous, ca: ["Description textuelle structurée du projet", "Rendu image d'une vue renvoyé à l'agent"]}
       - {id: S02.5, titre: "Catalogue des commandes généré (docs/commands.md)", priorite: mvp, mode: tous, ca: ["Généré depuis le registre", "Vérifié en CI"]}
   - id: E03

@@ -33,7 +33,28 @@ apps/desktop (Tauri)  apps/web (WASM)   plancraft-cli   plancraft-cli mcp
   des commandes, montre le rendu, demande validation. Les entrées image (croquis, plan, photo) sont
   posées en calque calé à l'échelle (`underlay.import`, `underlay.calibrate`).
 
+## Serveur MCP : spécification 2026-07-28 (obligatoire)
+Le serveur suit la **spécification MCP 2026-07-28**, la dernière publiée, et rien d'antérieur :
+- **Sans état** : pas de poignée de main `initialize` ni d'`Mcp-Session-Id` ; chaque requête porte
+  version, identité et capacités dans `_meta` ; `server/discover` implémenté. L'état du projet passe
+  par un **identifiant de document** renvoyé par `project.open` et redonné en argument à chaque outil.
+- **Transports** : stdio (local) et Streamable HTTP avec en-têtes `Mcp-Method` / `Mcp-Name`.
+  Pas de transport HTTP+SSE historique.
+- **Listes en cache** : `tools/list`, `resources/list`, `resources/read` renvoient `ttlMs` et `cacheScope`.
+- **Extension Tasks** (`io.modelcontextprotocol/tasks`) pour les opérations longues : rendus HD,
+  export PDF A0, IFC, import de scans (`tasks/get`, `tasks/update`, `subscriptions/listen`).
+- **Requêtes multi-allers-retours (MRTR)** pour la boucle de validation : un outil renvoie
+  `input_required` (ex. « valider cette implantation de cuisine ? »), le client relance avec
+  `inputResponses`.
+- **Extension MCP Apps** pour afficher dans le client la vue plan / 3D interactive.
+- **Autorisation** (mode distant) : CIMD plutôt que l'enregistrement dynamique, validation `iss`
+  (RFC 9207), `application_type` pour les applications bureau et CLI.
+- **Non utilisés** (dépréciés) : Roots, Sampling, Logging.
+- SDK : SDK Rust officiel `rmcp` (modelcontextprotocol/rust-sdk) ; vérifier à chaque mise à jour
+  que la version utilisée couvre bien la 2026-07-28 (support en bêta au moment de la rédaction).
+  Tests de conformité dans la CI.
+
 ## Bibliothèques libres envisagées
 `truck` ou `opencascade-rs` (géométrie), `ifc_rs`/IfcOpenShell (via export), `dxf`, `printpdf`,
-`lyon` (tracés 2D), `rmcp` (serveur MCP), `tauri`, `wgpu`. Licences compatibles MIT/Apache à vérifier
+`lyon` (tracés 2D), `rmcp` (SDK Rust officiel MCP, spec 2026-07-28), `tauri`, `wgpu`. Licences compatibles MIT/Apache à vérifier
 à chaque ajout.

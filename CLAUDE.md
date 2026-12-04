@@ -10,6 +10,9 @@ Lire d'abord : `README.md`, `CONTRIBUTING.md` (règles clean-room), `docs/prd.md
 - **Clean-room** : ne jamais décompiler, ni lire les fichiers internes, ni copier code, textes, icônes,
   objets ou marques d'un logiciel propriétaire. Sources publiques et observation boîte noire seulement.
   Ne jamais écrire le nom d'un produit concurrent dans le code ni dans l'interface.
+- **MCP** : uniquement la spécification **2026-07-28** (sans état, extensions Tasks / MCP Apps, MRTR,
+  CIMD). Jamais d'`initialize`, de session MCP, de HTTP+SSE, de Roots, Sampling ni Logging.
+  Détails : `docs/architecture.md`, section Serveur MCP.
 - Une story = une branche `story/<id>-<slug>` = une pull request qui ferme le ticket.
 - Toute nouvelle fonction est une **commande** du registre (`crates/plancraft-commands`) : schéma,
   annulation, test, exposition CLI + MCP. Jamais de logique accessible seulement depuis l'interface.

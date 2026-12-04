@@ -2,7 +2,7 @@
 
 - [E00 — Socle du projet et outillage](E00.md) (4 stories)
 - [E01 — Modèle de bâtiment et format de projet](E01.md) (5 stories)
-- [E02 — Registre de commandes, CLI et serveur MCP](E02.md) (5 stories)
+- [E02 — Registre de commandes, CLI et serveur MCP](E02.md) (9 stories)
 - [E03 — Murs, cloisons et ouvertures](E03.md) (6 stories)
 - [E04 — Sols, plafonds, escaliers](E04.md) (4 stories)
 - [E05 — Pièces et surfaces](E05.md) (4 stories)
