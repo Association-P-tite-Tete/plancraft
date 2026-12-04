@@ -11,7 +11,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 REPO = "Association-P-tite-Tete/plancraft"
 B = yaml.safe_load((ROOT / "docs/backlog.yaml").read_text())
 LABELS = {"epic": "5319e7", "story": "0e8a16", "mvp": "d93f0b", "v1": "fbca04", "v2": "c5def5",
-          "mode-simple": "bfd4f2", "mode-avance": "1d76db", "ready": "0e8a16", "clean-room": "000000"}
+          "mode-simple": "bfd4f2", "mode-avance": "1d76db", "ready": "0e8a16", "clean-room": "000000",
+          "needs-triage": "e99695", "duplicate": "cfd3d7", "backlog-report": "006b75"}
 
 
 def story_body(e, s, epic_ref="") -> str:

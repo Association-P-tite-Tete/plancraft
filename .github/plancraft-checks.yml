@@ -1,0 +1,87 @@
+# Configuration des contrôles automatiques des PR et des tickets.
+# Lue par scripts/checks/*.py. Modifier ce fichier suffit pour faire évoluer les règles
+# (notamment le gabarit BMAD d'une story prête) sans toucher au code des contrôles.
+
+ids:
+  story: '^S\d{2}\.\d+$'
+  epic: '^E\d{2}$'
+
+branches:
+  # Une story = une branche story/<id>-<slug>
+  story: '^story/(?P<id>S\d{2}\.\d+)(-[a-z0-9][a-z0-9-]*)?$'
+  # Branches hors story autorisées (backlog, CI, documentation, dépendances…).
+  # Elles ne doivent fermer aucun ticket story.
+  other_prefixes: ['claude/', 'chore/', 'docs/', 'ci/', 'dependabot/', 'renovate/']
+
+# Définition de « story prête » (Definition of Ready BMAD).
+# Le gabarit est défini par le travail de préparation des stories : ajouter ici les sections
+# exigées au fur et à mesure, le contrôle suit.
+story_ready:
+  ready_label: ready
+  # Titres de section (## ou ###) qui doivent exister et ne pas être vides dans docs/stories/<id>.md
+  required_sections:
+    - "Critères d'acceptation"
+  # Nombre minimal de critères d'acceptation (cases à cocher) dans la section ci-dessus
+  min_acceptance_criteria: 1
+  # Marqueurs interdits dans une story prête (texte à compléter)
+  placeholders: ['TODO', 'TBD', 'À compléter', 'A compléter', '???']
+
+pull_request:
+  # Mots-clés de fermeture reconnus par GitHub (seuls les mots anglais ferment le ticket)
+  closing_keywords: ['close', 'closes', 'closed', 'fix', 'fixes', 'fixed', 'resolve', 'resolves', 'resolved']
+  cleanroom_checkbox: 'Clean-room'
+  sources_heading: 'Sources publiques'
+
+commands:
+  # Si l'un de ces chemins change, docs/commands.md doit changer aussi
+  watched_paths: ['crates/plancraft-commands/src/']
+  catalog: 'docs/commands.md'
+
+cleanroom:
+  # La liste des noms de produits interdits n'est PAS dans le dépôt (CLAUDE.md interdit de les écrire) :
+  # elle est lue dans la variable GitHub Actions CLEANROOM_DENYLIST (un nom par ligne ou séparés par des virgules).
+  denylist_env: CLEANROOM_DENYLIST
+  forbidden_extensions: ['.exe', '.dll', '.so', '.dylib', '.class', '.jar', '.pdb', '.msi', '.dmp']
+  # Traces typiques d'un code décompilé ou désassemblé (insensible à la casse)
+  forbidden_markers:
+    - 'decompiled with'
+    - 'decompiled by'
+    - 'ilspy'
+    - 'dnspy'
+    - 'jd-gui'
+    - 'ghidra'
+    - 'hex-rays'
+    - 'disassembly of'
+  # Fichiers binaires ajoutés hors de ces dossiers : avertissement
+  binary_allowed_dirs: ['assets/', 'docs/images/', 'tests/fixtures/']
+  # Fichiers non analysés (ils décrivent les règles elles-mêmes)
+  skip_paths: ['.github/plancraft-checks.yml', 'scripts/checks/']
+
+mcp:
+  # Uniquement la spécification 2026-07-28 : ces motifs sont interdits dans le code ajouté
+  code_extensions: ['.rs', '.ts', '.tsx', '.js', '.mjs', '.py', '.toml', '.json']
+  forbidden_patterns:
+    - pattern: '"initialize"'
+      reason: "méthode initialize : la spécification 2026-07-28 est sans état"
+    - pattern: 'notifications/initialized'
+      reason: "notification initialized : pas de poignée de main"
+    - pattern: '(?i)mcp-session-id'
+      reason: "session MCP interdite"
+    - pattern: 'sampling/'
+      reason: "Sampling interdit"
+    - pattern: 'roots/list'
+      reason: "Roots interdit"
+    - pattern: 'logging/setLevel'
+      reason: "Logging interdit"
+    - pattern: '2024-11-05|2025-03-26|2025-06-18|2025-11-25'
+      reason: "autre version du protocole que 2026-07-28"
+
+backlog:
+  file: docs/backlog.yaml
+  # true : docs/epics et docs/stories doivent être identiques à la sortie de `scripts/backlog.py docs`.
+  # Passer à false si les stories deviennent des fichiers enrichis à la main.
+  generated_docs: true
+  priorities: [mvp, v1, v2]
+  modes: [simple, avance, tous]
+  report_title: 'Rapport de cohérence backlog / tickets'
+  report_label: backlog-report

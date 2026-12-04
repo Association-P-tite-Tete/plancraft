@@ -1,0 +1,27 @@
+# Contrôle des tickets : id du backlog en tête du titre, doublons, étiquettes,
+# et retrait de « ready » si la story n'est pas complète. Exécute le code de main uniquement.
+name: Contrôles tickets
+on:
+  issues:
+    types: [opened, edited, labeled, reopened]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: issue-checks-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  ticket:
+    if: github.event.issue.pull_request == null && github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/checks/issue_check.py

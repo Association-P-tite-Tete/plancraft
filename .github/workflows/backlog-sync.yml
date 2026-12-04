@@ -1,0 +1,30 @@
+# Rapport nocturne de cohérence entre docs/backlog.yaml et les tickets GitHub.
+# Ne touche à aucun ticket du backlog : met à jour un seul ticket « Rapport de cohérence ».
+name: Cohérence backlog / tickets
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  push:
+    branches: [main]
+    paths: [docs/backlog.yaml, docs/stories/**]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: backlog-sync
+  cancel-in-progress: true
+
+jobs:
+  rapport:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/checks/backlog_sync.py
