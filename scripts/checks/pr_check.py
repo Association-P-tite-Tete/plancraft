@@ -2,7 +2,8 @@
 """Contrôles d'une pull request : branche, ticket fermé, story prête, clean-room, MCP, catalogue.
 
 Lancé par .github/workflows/pr-checks.yml. Variables d'environnement :
-  PR_TITLE, PR_BODY, PR_HEAD_REF, BASE_SHA, HEAD_SHA, GITHUB_REPOSITORY, CLEANROOM_DENYLIST
+  PR_TITLE, PR_BODY, PR_HEAD_REF, BASE_SHA, HEAD_SHA, GITHUB_REPOSITORY
+Les noms de produits interdits sont contrôlés à part (denylist_check.py), seul à recevoir le secret.
 """
 import os
 import re
@@ -126,12 +127,33 @@ def check_template(pr, cfg, rep):
         rep.ok("Sources publiques citées")
 
 
+def check_denylist(diff, cfg, denylist, rep):
+    """Noms de produits interdits dans les lignes ajoutées. Renvoie True si l'un est trouvé."""
+    skip = tuple(cfg["cleanroom"]["skip_paths"])
+    names = [n.lower() for n in denylist]
+    found = False
+    for f in diff:
+        p = f["path"]
+        if p.startswith(skip) or f["status"] == "D":
+            continue
+        for line in f["added"]:
+            low = line.lower()
+            for n in names:
+                if re.search(rf"(?<![\w]){re.escape(n)}(?![\w])", low):
+                    # On ne répète pas le nom dans le rapport (règle CLAUDE.md)
+                    rep.error("Clean-room", f"{p} : nom de produit interdit (liste CLEANROOM_DENYLIST)")
+                    found = True
+    if not names:
+        rep.warn("Clean-room", "secret CLEANROOM_DENYLIST vide ou absent : noms de produits non contrôlés")
+    return found
+
+
 def check_cleanroom(diff, cfg, denylist, rep):
+    """denylist=None : noms de produits contrôlés par un autre job (denylist_check.py)."""
     c = cfg["cleanroom"]
     skip = tuple(c["skip_paths"])
     markers = [m.lower() for m in c["forbidden_markers"]]
-    names = [n.lower() for n in denylist]
-    found = False
+    found = check_denylist(diff, cfg, denylist, rep) if denylist is not None else False
     for f in diff:
         p = f["path"]
         if p.startswith(skip) or f["status"] == "D":
@@ -148,13 +170,6 @@ def check_cleanroom(diff, cfg, denylist, rep):
                 if mk in low:
                     rep.error("Clean-room", f"{p} : trace de décompilation ou de désassemblage (« {mk} »)")
                     found = True
-            for n in names:
-                if re.search(rf"(?<![\w]){re.escape(n)}(?![\w])", low):
-                    # On ne répète pas le nom dans le rapport (règle CLAUDE.md)
-                    rep.error("Clean-room", f"{p} : nom de produit interdit (liste CLEANROOM_DENYLIST)")
-                    found = True
-    if not denylist:
-        rep.warn("Clean-room", "secret CLEANROOM_DENYLIST vide ou absent (PR d'un fork ?) : noms de produits non contrôlés")
     if not found:
         rep.ok("Analyse clean-room du diff")
 
@@ -223,8 +238,7 @@ def main():
             return None
 
     diff = read_diff(os.environ["BASE_SHA"], os.environ.get("HEAD_SHA", "HEAD"))
-    rep = run(pr, diff, cfg, load_backlog(cfg), fetch_issue,
-              parse_denylist(os.environ.get(cfg["cleanroom"]["denylist_env"], "")))
+    rep = run(pr, diff, cfg, load_backlog(cfg), fetch_issue, None)
     return rep.publish()
 
 

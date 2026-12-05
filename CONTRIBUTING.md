@@ -53,8 +53,8 @@ prête, préfixes de branche, motifs interdits) sont dans `.github/plancraft-che
   étiqueté `backlog-report`.
 - La liste des noms de produits interdits n'est pas dans le dépôt : elle est dans le secret
   GitHub Actions `CLEANROOM_DENYLIST` (Settings > Secrets and variables > Actions > Secrets), masqué
-  dans les journaux publics. Les PR venant d'un fork ne reçoivent pas les secrets : le contrôle des
-  noms y est signalé « non contrôlé » et se fait à la relecture.
+  dans les journaux publics. Le workflow `denylist-check.yml` (`pull_request_target`) le contrôle sur
+  toutes les PR, forks compris, avec le code de `main` et sans exécuter celui de la PR.
 - En local : `python3 -m unittest discover -s scripts/checks -p "test_*.py"`,
   `python3 scripts/checks/backlog_lint.py`, `python3 scripts/checks/story_ready.py --all`.
 

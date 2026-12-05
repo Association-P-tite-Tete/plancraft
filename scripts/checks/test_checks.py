@@ -11,6 +11,7 @@ from backlog_lint import lint  # noqa: E402
 from backlog_sync import compare  # noqa: E402
 from common import backlog_index, load_config, title_id  # noqa: E402
 from issue_check import evaluate, stale  # noqa: E402
+from denylist_check import diff_from_api, run as denylist_run  # noqa: E402
 from pr_check import closing_refs, run  # noqa: E402
 from story_ready import readiness_problems  # noqa: E402
 
@@ -116,6 +117,25 @@ class PullRequest(unittest.TestCase):
         rep = pr_report(diff=diff, denylist=["produitinterdit"])
         self.assertIn("Clean-room", rules(rep))
         self.assertNotIn("produitinterdit", rep.markdown().lower())
+
+    def test_denylist_job_separe(self):
+        files = [{"filename": "README.md", "status": "modified", "changes": 2,
+                  "patch": "@@ -1 +1 @@\n-avant\n+Comme ProduitInterdit fait"},
+                 {"filename": "docs/research/x.md", "status": "added", "changes": 1,
+                  "patch": "@@ -0,0 +1 @@\n+ProduitInterdit"},
+                 {"filename": "gros.txt", "status": "added", "changes": 9000}]
+        rep = denylist_run(diff_from_api(files), CFG, ["produitinterdit"])
+        self.assertEqual(rules(rep), ["Clean-room"])
+        self.assertNotIn("produitinterdit", rep.markdown().lower())
+        self.assertEqual(len(rep.warnings), 1)  # gros.txt non contrôlé
+
+    def test_pr_check_sans_liste_ne_controle_pas_les_noms(self):
+        diff = [{"path": "README.md", "status": "M", "binary": False, "added": ["ProduitInterdit"]}]
+        with StoryRoot() as root:
+            rep = run({"head_ref": "story/S03.1-murs", "title": "S03.1 Tracer des murs", "body": GOOD_BODY},
+                      diff, CFG, BACKLOG, {12: issue(12, "S03.1 Tracer des murs")}.get, None, root)
+        self.assertNotIn("Clean-room", rules(rep))
+        self.assertFalse(any(r == "Clean-room" for r, _ in rep.warnings))
 
     def test_mcp_interdit(self):
         diff = [{"path": "crates/cli/src/mcp.rs", "status": "M", "binary": False,
