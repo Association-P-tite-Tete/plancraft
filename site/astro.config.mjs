@@ -1,7 +1,7 @@
 // @ts-check
 import { defineConfig } from "astro/config";
 
-// Site de présentation de PlanCraft, publié sur GitHub Pages.
+// Site de présentation de PlanCraft, hébergé chez Hostinger.
 export default defineConfig({
   site: "https://plancraft.ptitetete.org",
   trailingSlash: "ignore",

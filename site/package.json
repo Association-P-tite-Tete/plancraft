@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "start": "astro preview --host 0.0.0.0 --port ${PORT:-4321} --allowed-hosts plancraft.ptitetete.org --ignore-lock",
     "preview": "astro preview"
   },
   "dependencies": {
@@ -13,5 +14,8 @@
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/space-grotesk": "^5.3.0",
     "astro": "^7.4.14"
+  },
+  "engines": {
+    "node": ">=22.23.4"
   }
 }

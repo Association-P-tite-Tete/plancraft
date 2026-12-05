@@ -1,7 +1,9 @@
 # Site de présentation PlanCraft
 
 Site statique publié sur https://plancraft.ptitetete.org, construit avec [Astro](https://astro.build)
-et déployé sur GitHub Pages par `.github/workflows/site.yml` à chaque fusion sur `main`.
+et hébergé chez Hostinger (application Node.js reliée au dépôt GitHub) : chaque push sur `main` le
+reconstruit et le remet en ligne. Le workflow `.github/workflows/site.yml` vérifie seulement que le
+site se construit.
 
 ## Travailler en local
 
@@ -32,9 +34,21 @@ Ajouter une langue : un bloc dans `src/i18n/ui.ts`, la langue dans `astro.config
 - Clean-room : aucun nom, texte, icône ni capture d'un logiciel concurrent.
 - Pas de cookies, pas de mesure d'audience, polices servies par le site (pas de Google Fonts).
 
-## Mise en ligne (une fois)
+## Mise en ligne chez Hostinger (une fois)
 
-1. DNS de `ptitetete.org` : enregistrement `CNAME`, nom `plancraft`, valeur `association-p-tite-tete.github.io.`
-2. Dépôt, Settings > Pages : Source « GitHub Actions », Custom domain `plancraft.ptitetete.org`,
-   puis « Enforce HTTPS » quand le certificat est prêt.
-3. Recommandé : vérifier le domaine dans les réglages Pages de l'organisation (enregistrement `TXT`).
+Dans hPanel : Sites web > Ajouter un site web > Application web Node.js > Importer depuis Git.
+
+| Réglage | Valeur |
+|---|---|
+| Dépôt | `Association-P-tite-Tete/plancraft` |
+| Branche | `main` |
+| Répertoire racine | `site` |
+| Framework | Astro (détecté) |
+| Version de Node.js | 24.x (Astro 7 demande au moins 22.23.4) |
+| Commande d'installation | `npm ci` |
+| Commande de build | `npm run build` |
+| Dossier de sortie | `dist` |
+| Commande de démarrage (si demandée) | `npm run start` |
+| Domaine | `plancraft.ptitetete.org` |
+
+Aucune variable d'environnement n'est nécessaire.
