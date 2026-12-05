@@ -1,6 +1,6 @@
 # Épiques
 
-- [E00 — Socle du projet et outillage](E00.md) (6 stories)
+- [E00 — Socle du projet et outillage](E00.md) (11 stories)
 - [E01 — Modèle de bâtiment et format de projet](E01.md) (8 stories)
 - [E02 — Registre de commandes, CLI et serveur MCP](E02.md) (9 stories)
 - [E03 — Murs, cloisons et ouvertures](E03.md) (10 stories)
