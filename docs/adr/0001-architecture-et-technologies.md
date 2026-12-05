@@ -94,6 +94,29 @@ Budgets à tenir (tests de performance en CI, à fixer dans S00.1) : ouverture d
 90 m² < 2 s ; 60 i/s en 3D sur GPU intégré récent ; 120 i/s en navigation plan ; paquet wasm
 compressé < 15 Mo hors bibliothèque d'objets.
 
+**Shaders et calcul GPU** : wgpu exécute nos propres shaders (WGSL, traduits par `naga` vers
+HLSL, MSL, SPIR-V ou GLSL selon la plateforme), y compris les **compute shaders** (calcul généraliste
+sur GPU : tri de transparence, occlusion, culling, éclairage). Le lancer de rayons matériel (ray
+query) et les mesh shaders existent en **fonctions expérimentales** (DX12, Vulkan, Metal) : on les
+active seulement si l'adaptateur les annonce, jamais comme prérequis.
+
+**NPU** : aucune API graphique n'utilise le NPU, qui sert à l'inférence d'IA. Il sera exploité
+pour l'IA locale (reconnaissance de plan scanné, segmentation de photo, débruitage des rendus) via
+ONNX Runtime (`ort` 2.0, MIT OR Apache-2.0, encore en RC) et ses fournisseurs d'exécution :
+Windows ML / DirectML et QNN, OpenVINO, VitisAI (Windows), CoreML (Apple), NNAPI (Android), avec
+repli GPU puis CPU. Module optionnel `plancraft-ai-local`, après le MVP.
+
+### Grands ensembles (immeubles, programmes de logements)
+Le modèle doit tenir un immeuble de plusieurs centaines de logements sans ralentir :
+- **Recalcul incrémental** : graphe de dépendances entre objets, seul ce qui change est recalculé.
+- **Index spatial** `rstar` 0.14 (MIT OR Apache-2.0) pour la sélection, l'accrochage et le culling.
+- **Chargement par niveau et par bâtiment** ; un niveau non affiché garde seulement sa boîte
+  englobante et un maillage simplifié.
+- **Logements types** : un logement répété est une instance (même géométrie, transformation
+  différente), en 3D comme dans le fichier.
+- **Culling sur GPU** (compute shader) et niveaux de détail automatiques.
+- Banc de performance en CI sur un immeuble de test R+8, 120 logements, en plus de la maison.
+
 Rendus photoréalistes (V1, S06.5) : hors du temps réel, module séparé à choisir plus tard ; on ne
 contraint pas le moteur temps réel pour eux.
 
@@ -122,14 +145,14 @@ wasm de plusieurs dizaines de Mo, API ancienne), Fornjot (projet arrêté), noya
 | Format | Choix | Licence | Remarque |
 |---|---|---|---|
 | Projet `.plancraft` | ZIP (`zip` 9.9, MIT) + `project.json` (serde) dont le schéma JSON est publié (`schemars` 1.2, MIT) | MIT | Versionné, migrations testées |
-| **PDF export** (A4 → A0, vectoriel) | **`krilla`** 0.8 | MIT OR Apache-2.0, maj 2026-06 | Polices sous-ensemblées, PDF/A, vérifié contre plusieurs lecteurs ; remplace `printpdf` |
+| **PDF export** (A4 → A0, vectoriel) | **`krilla`** 0.8 | MIT OR Apache-2.0, maj 2026-06 | PDF 1.4 à 2.0, profils validés **PDF/A-1, A-2, A-3, A-4** (archivage) et **PDF/UA-1** (accessibilité). **Pas de PDF/X** (prépresse imprimeur) : inutile pour les traceurs de plans, à ajouter par contribution amont si un besoin réel apparaît. Remplace `printpdf` |
 | PDF import (calque de décalque) | **`hayro`** 0.9 (pur Rust, même auteur que krilla) ; `pdfium-render` 0.9 (MIT OR Apache-2.0, binaire PDFium BSD) en secours sur bureau | MIT OR Apache-2.0 | hayro compile en wasm, pas de binaire à embarquer |
 | SVG export et icônes | écriture directe ; lecture et rasterisation par `resvg` 0.50 | MIT OR Apache-2.0 | |
 | **IFC 4** (puis 4.3) export | **écrivain maison** (format texte STEP ISO 10303-21) généré depuis le schéma IFC officiel publié par buildingSMART | — | Aucun crate Rust IFC mûr (`ifc_rs` en alpha, figé depuis 2024). L'écriture est simple ; la difficulté est le mapping, qui est notre métier |
 | IFC validation | **IfcOpenShell** (LGPL-3.0) **uniquement en CI**, comme outil externe, jamais lié | LGPL hors produit | Relit chaque IFC produit par les tests |
 | IFC import (V1) | lecteur maison (même analyseur STEP) ; `web-ifc` (MPL-2.0) à évaluer pour le navigateur | | |
 | DXF | **`dxf`** 0.6 | MIT | Calques par catégorie |
-| **DWG** | **pas de bibliothèque permissive fiable** : LibreDWG est GPL-3.0 (incompatible avec notre licence si liée). Proposition : DWG hors du cœur ; convertisseur externe facultatif que l'utilisateur installe lui-même | | S12.4 est à reformuler |
+| **DWG** | **DXF en natif** (format documenté publiquement, lu par tous les logiciels de DAO) + **IFC** (norme ISO 16739). Le DWG passe par un **convertisseur externe appelé en processus séparé** : `dwg2dxf`/`dxf2dwg` de LibreDWG (GPL-3.0, jamais lié ni intégré au binaire) ou un convertisseur gratuit déjà installé par l'utilisateur. Commande `io.dwg.convert` qui détecte l'outil présent | GPL hors produit | Lire et écrire du DWG est légal (interopérabilité) ; seule la licence de la bibliothèque pose problème. Conforme à S12.4 révisée (PR #171) |
 | glTF 2.0 import/export | **`gltf`** 1.4 (MIT OR Apache-2.0) en lecture, écrivain maison simple en sortie | | Le crate n'a pas bougé depuis 2024 mais le format est figé ; à surveiller |
 | OBJ | `tobj` 4.0 (MIT) | | |
 | Nuages de points E57 (V2, scans) | `e57` 0.11 (MIT) | | |
@@ -170,6 +193,19 @@ wasm de plusieurs dizaines de Mo, API ancienne), Fornjot (projet arrêté), noya
   (exemple `wgpu` de `wry`, la brique de Tauri), mais la transparence a des soucis signalés sous
   Windows. On évite la superposition : la vue occupe sa zone, les panneaux sont à côté, et les
   éléments flottants dans la vue (cotes, poignées, menus contextuels) sont dessinés par wgpu.
+
+Comparaison :
+
+| Critère | Tauri 2 + interface web | 100 % Rust (egui ou iced) |
+|---|---|---|
+| Performance de la vue 3D | Identique (wgpu natif dans les deux cas) | Identique |
+| Performance des panneaux | Webview : bonne, un peu plus de mémoire (≈ 50 à 100 Mo) | Excellente, plus léger |
+| Même interface bureau et navigateur | Oui, le même code HTML | Oui (egui et iced compilent en wasm), rendu moins « web » |
+| Interface novatrice, animations, icônes SVG, tactile | Très riche (tout l'écosystème web) | Possible mais tout est à construire |
+| Multilingue, écriture droite-à-gauche, accessibilité | Mûrs (navigateur) | Partiels (AccessKit, RTL limité) |
+| Nombre de langages | Deux (Rust + TypeScript) | Un seul (Rust) |
+| Intégration vue 3D / panneaux | À prouver (spike §10-1) | Native, sans risque |
+| Contributeurs potentiels | Très nombreux (web) | Plus rares |
 
 **Alternative** : interface 100 % Rust immédiate (`egui` 0.38, MIT OR Apache-2.0, très active) ou
 retenue (`iced` 0.14, MIT). Plus simple (un seul langage, une seule fenêtre GPU), mais interface
@@ -217,7 +253,7 @@ Ces spikes deviennent des stories `S00.x` dans le backlog (à intégrer par le f
 
 1. Valider le principe « métier 2,5D, pas de noyau B-rep » (§2, §5).
 2. Valider Tauri 2 + interface web + vue wgpu native, avec egui/iced en plan B (§8).
-3. Valider l'abandon du DWG dans le cœur (convertisseur externe facultatif) (§6).
+3. Valider DXF + IFC en natif et le DWG par convertisseur externe en processus séparé (§6).
 4. Valider krilla (export PDF) et un écrivain IFC maison validé par IfcOpenShell en CI (§6).
 5. Préciser les problèmes rencontrés sur le projet précédent (noyau, bibliothèques, PDF…) pour
    vérifier qu'ils sont couverts ici.
