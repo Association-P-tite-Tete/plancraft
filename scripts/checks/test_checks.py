@@ -1,5 +1,6 @@
 """Tests des contrôles automatiques. Lancer : python3 -m unittest discover -s scripts/checks -p "test_*.py" """
 import pathlib
+import shutil
 import sys
 import tempfile
 import unittest
@@ -13,7 +14,10 @@ from issue_check import evaluate  # noqa: E402
 from pr_check import closing_refs, run  # noqa: E402
 from story_ready import readiness_problems  # noqa: E402
 
-CFG = load_config()
+CFG_REAL = load_config()
+# Tests unitaires des règles de PR : contrôle « story prête » en mode sections (indépendant du gabarit)
+CFG = {**CFG_REAL, "story_ready": {**CFG_REAL["story_ready"], "checker": "sections"}}
+REPO = pathlib.Path(__file__).resolve().parents[2]
 BACKLOG = {"epics": [{"id": "E03", "titre": "Murs", "but": "b", "stories": [
     {"id": "S03.1", "titre": "Tracer des murs", "priorite": "mvp", "mode": "tous", "ca": ["a"]},
     {"id": "S03.10", "titre": "Murs rampants", "priorite": "v1", "mode": "avance", "ca": ["a"]},
@@ -148,6 +152,47 @@ class StoryReady(unittest.TestCase):
         cfg = {**CFG, "story_ready": {**CFG["story_ready"], "required_sections": ["Critères d'acceptation",
                                                                                    "Notes techniques"]}}
         self.assertIn("section « Notes techniques » absente", readiness_problems(READY_MD, cfg))
+
+
+class StoryReadyBacklog(unittest.TestCase):
+    """Mode « backlog » : la story doit être prête au sens de scripts/backlog.py (gabarit BMAD)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.tmp.name)
+        shutil.copytree(REPO / "docs", self.root / "docs")
+        (self.root / "scripts").mkdir()
+        shutil.copy(REPO / "scripts/backlog.py", self.root / "scripts/backlog.py")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def check(self, sid):
+        from story_ready import check_story_file
+        return check_story_file(sid, CFG_REAL, self.root)
+
+    def test_config_reelle_en_mode_backlog(self):
+        self.assertEqual(CFG_REAL["story_ready"]["checker"], "backlog")
+
+    def test_ebauche_refusee(self):
+        (self.root / "docs/stories/S03.1.md").write_text(READY_MD, encoding="utf-8")
+        self.assertIn("ébauche", self.check("S03.1")[0])
+
+    def test_a_affiner_refusee(self):
+        p = self.root / "docs/stories/S03.1.md"
+        p.write_text(p.read_text(encoding="utf-8").replace("refined: true", "refined: false"), encoding="utf-8")
+        self.assertTrue(any("à affiner" in x for x in self.check("S03.1")))
+
+    def test_affinee_et_conforme_acceptee(self):
+        p = self.root / "docs/stories/S03.1.md"
+        p.write_text(p.read_text(encoding="utf-8").replace("refined: false", "refined: true"), encoding="utf-8")
+        self.assertEqual(self.check("S03.1"), [])
+
+    def test_inconnu_refuse(self):
+        p = self.root / "docs/stories/S03.1.md"
+        text = p.read_text(encoding="utf-8").replace("refined: false", "refined: true")
+        p.write_text(text.replace("## Notes\n", "## Notes\n\n- Inconnu : épaisseur minimale\n"), encoding="utf-8")
+        self.assertTrue(self.check("S03.1"))
 
 
 class Backlog(unittest.TestCase):
