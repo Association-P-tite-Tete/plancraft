@@ -60,7 +60,8 @@ cleanroom:
   # Fichiers binaires ajoutés hors de ces dossiers : avertissement
   binary_allowed_dirs: ['assets/', 'docs/images/', 'tests/fixtures/']
   # Fichiers non analysés (ils décrivent les règles elles-mêmes)
-  skip_paths: ['.github/plancraft-checks.yml', 'scripts/checks/']
+  # docs/research/ : études de sources publiques, seul endroit où les produits étudiés sont nommés
+  skip_paths: ['.github/plancraft-checks.yml', 'scripts/checks/', 'docs/research/']
 
 mcp:
   # Uniquement la spécification 2026-07-28 : ces motifs sont interdits dans le code ajouté
