@@ -34,6 +34,23 @@ Les tickets sont organisés en épiques et stories (méthode BMAD). Choisissez u
 lisez [CONTRIBUTING.md](CONTRIBUTING.md) et ouvrez une pull request. Le développement avec un agent
 (Claude Code, en local ou dans le cloud) est prévu : voir [CLAUDE.md](CLAUDE.md).
 
+## Soutenir le projet
+
+PlanCraft est porté bénévolement par une association loi 1901, qui ne peut pas financer seule
+les dépenses ci-dessous. Les dons passent par HelloAsso (0 % de commission pour l'association) :
+**[faire un don](https://www.helloasso.com/associations/A-RENSEIGNER)**.
+
+| Besoin | Pourquoi | Coût estimé |
+|---|---|---|
+| Normes NF C 15-100 (série 2024) | Coder les contrôles électriques à partir du texte en vigueur (stories S08.4, S18.5) | 289,20 € HT / an (abonnement AFNOR, offre de lancement) |
+| NF P01-012 (garde-corps) et DTU utiles | Vérifier escaliers, garde-corps et règles de mise en œuvre (S18.6) | à chiffrer |
+| Signature du programme Windows | Installer PlanCraft sans alerte de sécurité | environ 110 € / an |
+| Adhésion développeur Apple | Signer et notariser l'application macOS | 99 € / an (exonération demandée) |
+
+Objectif de la première année : environ **500 €**. Les normes achetées servent à vérifier nos règles,
+qui sont toujours reformulées avec nos mots : aucun extrait de norme payante n'est publié dans le dépôt.
+Les montants sont des prix publics relevés en décembre 2026 et seront mis à jour.
+
 ## Licence
 
 Double licence, au choix : [MIT](LICENSE-MIT) ou [Apache 2.0](LICENSE-APACHE).
