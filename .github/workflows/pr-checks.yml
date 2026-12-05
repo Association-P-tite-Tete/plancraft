@@ -1,0 +1,61 @@
+# Contrôles PlanCraft des pull requests : branche story, ticket fermé, story prête (BMAD),
+# clean-room, MCP 2026-07-28, catalogue des commandes, backlog, licences des dépendances.
+# Règles : .github/plancraft-checks.yml. Événement pull_request : jeton en lecture seule,
+# aucun secret exposé au code de la PR.
+name: Contrôles PR
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  regles:
+    name: Règles story, clean-room, MCP
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml
+      - name: Contrôles de la PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CLEANROOM_DENYLIST: ${{ vars.CLEANROOM_DENYLIST }}
+        run: python3 scripts/checks/pr_check.py
+
+  backlog:
+    name: Backlog et docs générés
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml
+      - run: python3 scripts/checks/backlog_lint.py
+      - name: Tests des scripts de contrôle
+        run: python3 -m unittest discover -s scripts/checks -p "test_*.py"
+
+  licences:
+    name: Licences des dépendances
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check licenses bans sources

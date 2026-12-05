@@ -23,6 +23,8 @@ PlanCraft doit rester une œuvre indépendante. Toute contribution respecte ces 
 - Organisation BMAD : PRD (`docs/prd.md`) → architecture (`docs/architecture.md`) → épiques
   (`docs/epics/`) → stories (`docs/stories/`) → tickets GitHub.
 - Une story = un ticket = une pull request. Critères d'acceptation testables.
+- Une story se code seulement quand elle est prête (étiquette `ready`) : fichier `docs/stories/<id>.md`
+  rempli selon le gabarit (`docs/stories/README.md`), contrôlé par `python3 scripts/backlog.py check`.
 - Étiquettes : `epic`, `story`, `mvp`, `v1`, `v2`, `mode-simple`, `mode-avance`, `mcp`, `fr`,
   `ready`, `good first issue`.
 
@@ -32,6 +34,27 @@ PlanCraft doit rester une œuvre indépendante. Toute contribution respecte ces 
 - Chaque commande a : un schéma d'entrée/sortie, un test, une entrée dans le catalogue MCP,
   un comportement d'annulation.
 - Documentation et messages en français ; identifiants de code en anglais.
+
+## Contrôles automatiques
+
+Les règles ci-dessus sont vérifiées par GitHub Actions. Les règles elles-mêmes (sections d'une story
+prête, préfixes de branche, motifs interdits) sont dans `.github/plancraft-checks.yml`.
+
+- **Chaque PR** (`.github/workflows/pr-checks.yml`) : branche `story/<id>-<slug>` dont l'id existe dans
+  `docs/backlog.yaml` (ou préfixe hors story `claude/`, `chore/`, `docs/`, `ci/` sans fermer de story) ;
+  titre commençant par l'id ; « Closes #N » vers un seul ticket story ouvert du même id, étiqueté `ready` ;
+  `docs/stories/<id>.md` complète ; case clean-room cochée et section « Sources publiques » remplie ;
+  diff sans binaire exécutable, trace de décompilation ni nom de produit interdit ; code sans élément MCP
+  hors spécification 2026-07-28 ; `docs/commands.md` mis à jour si le registre change ; backlog valide et
+  docs générés à jour ; licences des dépendances compatibles (`deny.toml`).
+- **Chaque ticket** (`issue-checks.yml`) : id du backlog en tête du titre, pas de doublon, étiquettes
+  attendues. L'étiquette `ready` est retirée si la story n'est pas complète.
+- **Chaque nuit** (`backlog-sync.yml`) : rapport de cohérence backlog / tickets dans un ticket unique
+  étiqueté `backlog-report`.
+- La liste des noms de produits interdits n'est pas dans le dépôt : elle est dans la variable
+  GitHub Actions `CLEANROOM_DENYLIST` (Settings > Secrets and variables > Actions > Variables).
+- En local : `python3 -m unittest discover -s scripts/checks -p "test_*.py"`,
+  `python3 scripts/checks/backlog_lint.py`, `python3 scripts/checks/story_ready.py --all`.
 
 ## Licence des contributions
 
