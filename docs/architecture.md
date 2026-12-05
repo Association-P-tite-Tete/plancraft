@@ -56,4 +56,4 @@ Le serveur suit la **spécification MCP 2026-07-28**, la dernière publiée, et 
 
 ## Bibliothèques et technologies
 Voir [ADR 0001 — Architecture logicielle et choix technologiques](adr/0001-architecture-et-technologies.md)
-(statut : proposé). Toute nouvelle dépendance suit la politique de la section 11 de cet ADR.
+(statut : accepté le 2026-12-05). Toute nouvelle dépendance suit la politique de la section 11 de cet ADR.

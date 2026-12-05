@@ -1,6 +1,6 @@
 # ADR 0001 — Architecture logicielle et choix technologiques
 
-- Statut : **proposé** (en attente de validation de Thomas, aucun code avant validation)
+- Statut : **accepté** le 2026-12-05 par Thomas (Tauri 2 retenu ; plan B 100 % Rust conservé)
 - Date : 2026-12-04
 - Remplace : la section « Bibliothèques libres envisagées » de `docs/architecture.md`
 - Versions et licences relevées sur crates.io le 2026-12-04
@@ -237,6 +237,19 @@ moins riche, i18n et accessibilité moins avancées. C'est le **plan B** si le t
 
 Ces spikes deviennent des stories `S00.x` dans le backlog (à intégrer par le fil BMAD).
 
+## 10 bis. Règles de performance tirées d'un projet précédent
+
+Problèmes mesurés sur un projet de CAO 3D antérieur (Rust, wgpu) et la règle qui les évite ici.
+Chaque règle a un test automatique.
+
+| Problème constaté | Règle PlanCraft | Test |
+|---|---|---|
+| Occlusion ambiante à 32 échantillons par pixel recalculée à chaque image, y compris en rotation : +58 % de temps GPU, pointes à 49 ms, saccades sur GPU modeste | **Qualité adaptative au mouvement** : tout effet coûteux (occlusion ambiante, ombres douces, anticrénelage temporel) passe en qualité réduite pendant l'interaction et revient en qualité pleine après 0,25 s d'immobilité. Image fixe, captures et exports toujours en qualité pleine | Banc GPU : temps de trame en rotation continue, percentile 99 et pas seulement la moyenne |
+| Cache du modèle jeté à chaque mise à jour du logiciel : réouverture de 0,44 s à 3,4 s | **Cache adressé par contenu** (empreinte du projet + version du format de cache) ; une mise à jour migre ou reconstruit en arrière-plan, sans bloquer l'ouverture | Test « ouvrir, mettre à jour la version, rouvrir » avec budget de temps |
+| Temps de compilation élevé | Découpage en crates fines (§3), profil `perf` (release + symboles) pour les mesures, éditeur de liens rapide et cache de compilation en CI, budget de temps de build suivi | Temps de build de la CI publié à chaque PR |
+| Recherches de coût quadratique à chaque image sur les gros modèles | **Aucun parcours O(n²) dans la boucle d'image** : index spatial (`rstar`), tables de correspondance par identifiant | Banc « immeuble R+8 » (§4) : temps de trame stable quand le modèle double |
+| Interface qui dessine des éléments hors écran (listes, frises) | **Listes virtualisées** dans l'interface : seuls les éléments visibles sont rendus | Test de l'interface avec 10 000 éléments |
+
 ## 11. Politique des dépendances (outillée en CI)
 
 - `cargo-deny` : liste blanche de licences (MIT, Apache-2.0, BSD-2/3, ISC, Zlib, Unicode-3.0,
@@ -249,14 +262,13 @@ Ces spikes deviennent des stories `S00.x` dans le backlog (à intégrer par le f
   du modèle.
 - Revue annuelle des dépendances (maintenance, alternatives).
 
-## 12. Décisions demandées à Thomas
+## 12. Décisions (validées le 2026-12-05)
 
-1. Valider le principe « métier 2,5D, pas de noyau B-rep » (§2, §5).
-2. Valider Tauri 2 + interface web + vue wgpu native, avec egui/iced en plan B (§8).
-3. Valider DXF + IFC en natif et le DWG par convertisseur externe en processus séparé (§6).
-4. Valider krilla (export PDF) et un écrivain IFC maison validé par IfcOpenShell en CI (§6).
-5. Préciser les problèmes rencontrés sur le projet précédent (noyau, bibliothèques, PDF…) pour
-   vérifier qu'ils sont couverts ici.
+1. Géométrie « métier 2,5D », sans noyau B-rep, pensée pour les grands ensembles (§2, §4, §5) : **validé**.
+2. Tauri 2 + interface web + vue wgpu native, plan B egui/iced (§8) : **validé (Tauri)**.
+3. DXF + IFC en natif, DWG par convertisseur externe en processus séparé (§6) : **validé**.
+4. krilla pour l'export PDF, écrivain IFC maison validé par IfcOpenShell en CI (§6) : **validé**.
+5. Leçons du projet précédent intégrées en §10 bis.
 
 ## Sources (consultées le 2026-12-04)
 - crates.io : versions, dates et licences de chaque crate cité.
