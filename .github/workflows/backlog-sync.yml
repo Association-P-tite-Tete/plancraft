@@ -1,5 +1,6 @@
 # Rapport nocturne de cohérence entre docs/backlog.yaml et les tickets GitHub.
-# Ne touche à aucun ticket du backlog : met à jour un seul ticket « Rapport de cohérence ».
+# Met à jour le ticket « Rapport de cohérence » et réévalue les tickets « needs-triage »
+# (commentaire du contrôle des tickets devenu faux après la fusion de la story).
 name: Cohérence backlog / tickets
 on:
   schedule:

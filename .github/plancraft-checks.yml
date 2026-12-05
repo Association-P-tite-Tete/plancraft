@@ -44,7 +44,7 @@ commands:
 
 cleanroom:
   # La liste des noms de produits interdits n'est PAS dans le dépôt (CLAUDE.md interdit de les écrire) :
-  # elle est lue dans la variable GitHub Actions CLEANROOM_DENYLIST (un nom par ligne ou séparés par des virgules).
+  # elle est lue dans le secret GitHub Actions CLEANROOM_DENYLIST (un nom par ligne ou séparés par des virgules).
   denylist_env: CLEANROOM_DENYLIST
   forbidden_extensions: ['.exe', '.dll', '.so', '.dylib', '.class', '.jar', '.pdb', '.msi', '.dmp']
   # Traces typiques d'un code décompilé ou désassemblé (insensible à la casse)

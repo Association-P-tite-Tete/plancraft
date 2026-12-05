@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Rapport de cohérence entre docs/backlog.yaml et les tickets GitHub.
 
-Ne modifie aucun ticket du backlog : écrit seulement un ticket de rapport unique (étiquette
-backlog-report), rouvert s'il y a des écarts, fermé quand tout est cohérent.
+Écrit un ticket de rapport unique (étiquette backlog-report), rouvert s'il y a des écarts, fermé
+quand tout est cohérent. Réévalue aussi les tickets ouverts marqués « needs-triage » par le contrôle
+des tickets, pour effacer les commentaires devenus faux une fois la story fusionnée.
 
 Usage : python3 scripts/checks/backlog_sync.py [--dry]
 """
@@ -10,6 +11,7 @@ import os
 import sys
 
 from common import backlog_index, gh_api, gh_paginate, load_backlog, load_config, title_id
+from issue_check import apply, stale
 from story_ready import check_story_file
 
 
@@ -102,6 +104,10 @@ def main(argv):
             gh_api(f"repos/{repo}/issues/{i['number']}", method="PATCH", data={"body": body, "state": state})
     elif diffs:
         gh_api(f"repos/{repo}/issues", method="POST", data={"title": title, "body": body, "labels": [label]})
+    # Un ticket ouvert avant la fusion de sa story garde sinon un commentaire « n'existe pas » périmé.
+    open_issues = [i for i in issues if i.get("state") == "open" and not i.get("pull_request")]
+    for i in stale(issues):
+        apply(repo, i, cfg, idx, open_issues)
     return 0
 
 
