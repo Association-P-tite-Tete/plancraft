@@ -39,7 +39,7 @@ lisez [CONTRIBUTING.md](CONTRIBUTING.md) et ouvrez une pull request. Le dévelop
 PlanCraft est porté bénévolement par une association loi 1901, qui ne peut pas financer seule les
 normes officielles, les serveurs et les services d'IA dont le projet a besoin. Les dons passent par
 HelloAsso (0 % de commission pour l'association) :
-**[soutenir PlanCraft sur HelloAsso](https://www.helloasso.com/associations/A-RENSEIGNER)**.
+**[soutenir PlanCraft sur HelloAsso](https://www.helloasso.com/associations/p-tite-tete/collectes/plancraft-un-logiciel-libre-pour-dessiner-et-renover-sa-maison)**.
 L'association ne délivre pas de reçu fiscal : les dons n'ouvrent pas droit à réduction d'impôt.
 
 | Palier | Ce que nous achetons | Coût | Cumul |
