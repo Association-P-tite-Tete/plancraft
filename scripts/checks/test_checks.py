@@ -10,7 +10,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from backlog_lint import lint  # noqa: E402
 from backlog_sync import compare  # noqa: E402
 from common import backlog_index, load_config, title_id  # noqa: E402
-from issue_check import evaluate  # noqa: E402
+from issue_check import evaluate, stale  # noqa: E402
 from pr_check import closing_refs, run  # noqa: E402
 from story_ready import readiness_problems  # noqa: E402
 
@@ -246,6 +246,13 @@ class Issues(unittest.TestCase):
                                       "edited", None, CFG, IDX, [], lambda s: [])
         self.assertEqual(probs, [])
         self.assertEqual(remove, {"needs-triage"})
+
+    def test_stale_seulement_ouverts_needs_triage(self):
+        tickets = [issue(1, "S03.1 Tracer des murs", labels=("story", "needs-triage")),
+                   issue(2, "S03.10 Murs rampants", labels=("story",)),
+                   issue(3, "S03.1 Tracer des murs", labels=("needs-triage",), state="closed"),
+                   issue(4, "Crash au démarrage", labels=("bug", "needs-triage"))]
+        self.assertEqual([i["number"] for i in stale(tickets)], [1])
 
 
 if __name__ == "__main__":

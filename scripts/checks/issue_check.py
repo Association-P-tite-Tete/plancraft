@@ -2,7 +2,8 @@
 """Contrôle d'un ticket à l'ouverture, à la modification et à la pose d'étiquette.
 
 Lancé par .github/workflows/issue-checks.yml (événement `issues`, payload dans GITHUB_EVENT_PATH).
-Ne modifie que les étiquettes du ticket et un commentaire unique du robot.
+Ne modifie que les étiquettes du ticket et un commentaire unique du robot. `apply` est aussi
+appelé par backlog_sync.py pour réévaluer les tickets « needs-triage » après un push sur main.
 """
 import json
 import os
@@ -68,17 +69,8 @@ def comment_body(problems):
             + "\n".join(f"- {p}" for p in problems))
 
 
-def main():
-    cfg = load_config()
-    repo = os.environ["GITHUB_REPOSITORY"]
-    event = json.load(open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8"))
-    issue, action = event["issue"], event["action"]
-    label = (event.get("label") or {}).get("name")
-    idx = backlog_index(load_backlog(cfg))
-    tid = title_id(issue["title"])
-    others = []
-    if tid:
-        others = [o for o in gh_paginate(f"repos/{repo}/issues?state=open")]
+def apply(repo, issue, cfg, idx, others, action="edited", label=None):
+    """Évalue un ticket, puis met à jour ses étiquettes et le commentaire unique du robot."""
     problems, add, remove = evaluate(issue, action, label, cfg, idx, others,
                                      lambda sid: check_story_file(sid, cfg))
     n = issue["number"]
@@ -99,6 +91,24 @@ def main():
         gh_api(f"repos/{repo}/issues/{n}/comments", method="POST", data={"body": body})
     for p in problems:
         print(f"#{n} : {p}")
+    return problems
+
+
+def stale(issues):
+    """Tickets ouverts signalés « needs-triage » par le robot : à réévaluer après un push sur main."""
+    return [i for i in issues if i.get("state") == "open" and not i.get("pull_request")
+            and title_id(i["title"]) and "needs-triage" in {lb["name"] for lb in i.get("labels", [])}]
+
+
+def main():
+    cfg = load_config()
+    repo = os.environ["GITHUB_REPOSITORY"]
+    event = json.load(open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8"))
+    issue, action = event["issue"], event["action"]
+    label = (event.get("label") or {}).get("name")
+    idx = backlog_index(load_backlog(cfg))
+    others = gh_paginate(f"repos/{repo}/issues?state=open") if title_id(issue["title"]) else []
+    apply(repo, issue, cfg, idx, others, action, label)
     return 0
 
 
