@@ -1,0 +1,64 @@
+---
+import "../styles/global.css";
+import { ui, type Lang } from "../i18n/ui";
+
+interface Props {
+  title: string;
+  description: string;
+  lang?: Lang;
+  alternate?: string;
+}
+
+const { title, description, lang = "fr", alternate } = Astro.props;
+const t = ui[lang];
+const path = Astro.url.pathname;
+const full = title === "PlanCraft" ? title : `${title} · PlanCraft`;
+const canonical = new URL(path, Astro.site);
+const otherHref = alternate ?? t.other.href;
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="alternate" hreflang={t.other.code} href={new URL(otherHref, Astro.site)} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:title" content={full} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={new URL("/og.png", Astro.site)} />
+    <meta property="og:locale" content={lang === "fr" ? "fr_FR" : "en_GB"} />
+    <meta name="theme-color" content="#15202B" />
+  </head>
+  <body>
+    <a class="skip" href="#contenu">{t.skip}</a>
+    <nav class="top" aria-label="Navigation">
+      <div class="wrap">
+        <a class="logo" href={lang === "fr" ? "/" : "/en/"}>
+          <i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 4V19H20" stroke-width="3.2" /><path d="M10 4V14H20" stroke-width="1.6" /></svg></i>
+          PlanCraft
+        </a>
+        <div class="links">
+          {t.nav.map((l) => <a href={l.href} aria-current={path.startsWith(l.href) ? "page" : undefined}>{l.label}</a>)}
+        </div>
+        <a class="lang" href={otherHref} hreflang={t.other.code} lang={t.other.code} aria-label={t.other.name}>{t.other.label}</a>
+        <a class="btn sm" href={t.supportHref}>{t.support}</a>
+      </div>
+    </nav>
+    <main id="contenu">
+      <slot />
+    </main>
+    <footer class="site band" style="padding-block:28px">
+      <div class="wrap">
+        <span>{t.footer}</span>
+        <nav aria-label="Pied de page">
+          {t.footerLinks.map((l) => <a href={l.href}>{l.label}</a>)}
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

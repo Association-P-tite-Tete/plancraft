@@ -1,0 +1,73 @@
+---
+import Base from "../layouts/Base.astro";
+import Shot from "../components/Shot.astro";
+import Jauge from "../components/Jauge.astro";
+import { POINTS_FORTS } from "../data/fonctions";
+---
+<Base title="PlanCraft" description="PlanCraft, logiciel libre et gratuit pour dessiner et rénover sa maison en 2D et en 3D, avec un assistant IA qui dessine et vérifie les règles." alternate="/en/">
+  <header class="band grid">
+    <div class="wrap hero">
+      <div>
+        <span class="badge">Logiciel libre · en développement</span>
+        <h1>Dessinez et rénovez votre maison, en 2D et en 3D.</h1>
+        <p class="lead">PlanCraft est un logiciel gratuit et ouvert pour faire ses plans, du croquis au plan coté. Un assistant IA dessine à votre demande, vérifie les règles et vous laisse valider chaque changement.</p>
+        <div class="cta">
+          <a class="btn" href="/soutenir/">Soutenir le projet</a>
+          <a class="btn ghost" href="/apercu/">Voir l'interface prévue</a>
+        </div>
+        <p class="note" style="margin-top:14px">Pour Windows, macOS, Linux et le navigateur. Pas encore téléchargeable : le développement démarre.</p>
+      </div>
+      <Shot src="/apercu/bureau.svg" alt="Maquette de PlanCraft sur ordinateur : plan coté d'un rez-de-chaussée, rail des métiers à gauche, contrôles et journal des commandes à droite" title="Plan du rez-de-chaussée" eager />
+    </div>
+  </header>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>Un seul outil, du relevé au dossier imprimé</h2>
+      <p class="lead">Pour les particuliers qui rénovent, les artisans, les entreprises du bâtiment et les marchands de biens. Un mode simple pour dessiner et visiter sa maison, un mode avancé pour les plans d'exécution.</p>
+      <div class="feats">
+        {POINTS_FORTS.map((f) => (
+          <div class="feat">
+            <svg viewBox="0 0 48 48" fill="none" stroke={f.couleur} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={f.svg} />
+            <h3>{f.titre}</h3>
+            <p>{f.texte}</p>
+          </div>
+        ))}
+      </div>
+      <p style="margin-top:28px"><a href="/fonctionnalites/">Toutes les fonctionnalités prévues</a></p>
+    </div>
+  </section>
+
+  <section class="band grid">
+    <div class="wrap two rev">
+      <Shot src="/apercu/assistant.svg" alt="Maquette : l'assistant propose une suite parentale, affichée en aperçu sur le plan, avec la liste des commandes à appliquer" title="L'assistant propose, vous validez" />
+      <div>
+        <h2>Une IA qui travaille avec vous, pas à votre place</h2>
+        <p class="lead">Chaque action de PlanCraft est une commande nommée, annulable et documentée. L'assistant enchaîne ces commandes comme vous le feriez, vous montre le résultat en aperçu et attend votre accord.</p>
+        <p class="lead">Les mêmes commandes sont ouvertes aux autres outils par la ligne de commande et le protocole MCP : vos agents IA peuvent piloter PlanCraft.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap two">
+      <div>
+        <h2>Pensé pour la rénovation</h2>
+        <p class="lead">Existant, démoli et projeté sur le même plan. Murs multicouches, réseaux d'eau et d'électricité, cuisine cotée, surfaces habitables et plans A0 à la française, avec cartouche.</p>
+        <p class="lead">Les normes françaises d'abord, puis celles d'autres pays. L'interface est prévue en plusieurs langues.</p>
+      </div>
+      <Shot src="/apercu/vue-3d.svg" alt="Maquette : vue 3D en coupe du rez-de-chaussée avec cuisine, séjour et salle d'eau, réglage du soleil et des matériaux" title="Vue 3D en coupe" />
+    </div>
+  </section>
+
+  <section class="band dark" id="soutenir">
+    <div class="wrap two top">
+      <div>
+        <h2>Le logiciel restera gratuit. Son développement a des coûts.</h2>
+        <p class="lead">Normes officielles à acheter pour coder les contrôles, signature du programme pour Windows et macOS, serveurs et services d'IA pour l'assistant en ligne et les tests : l'association P'tite Tête développe PlanCraft bénévolement et compte sur vos dons.</p>
+        <div class="cta"><a class="btn ghost" href="/soutenir/">Où va l'argent</a></div>
+      </div>
+      <div style="color:var(--ink)"><Jauge /></div>
+    </div>
+  </section>
+</Base>

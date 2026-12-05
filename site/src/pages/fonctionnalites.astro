@@ -1,0 +1,89 @@
+---
+import Base from "../layouts/Base.astro";
+import Shot from "../components/Shot.astro";
+import Picto from "../components/Picto.astro";
+import { METIERS } from "../data/fonctions";
+---
+<Base title="Fonctionnalités" description="Les fonctionnalités prévues de PlanCraft : huit métiers, assistant IA, 3D, normes par pays, formats ouverts.">
+  <header class="band grid">
+    <div class="wrap">
+      <h1>Fonctionnalités prévues</h1>
+      <p class="lead">Ce que PlanCraft saura faire à sa première version complète. Le détail de chaque fonction, avec ses critères d'acceptation, est public sur GitHub.</p>
+    </div>
+  </header>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>Huit métiers, une couleur chacun</h2>
+      <p class="lead">Les outils sont rangés par métier dans un rail à gauche de l'écran. Chaque métier garde sa couleur et son pictogramme, sur le plan comme dans les menus.</p>
+      <div class="trades">
+        {METIERS.map((m) => (
+          <div class="trade">
+            <span class="chip" style={`background:${m.couleur}`}><Picto k={m.k} n={m.n} /></span>
+            <h3>{m.nom}</h3>
+            <p>{m.texte}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="band grid">
+    <div class="wrap two">
+      <div class="stack">
+        <h2>Simple ou avancé, sans changer d'outil</h2>
+        <p class="lead">Le mode simple masque les paramètres experts et garde des valeurs par défaut sûres. Le mode avancé montre tout. Les outils restent à la même place : on passe de l'un à l'autre sans rien réapprendre.</p>
+        <p class="lead">Une barre de commande unique, en bas de l'écran, montre l'outil en cours, ses réglages et le nom de la commande. On peut aussi dicter.</p>
+      </div>
+      <Shot src="/apercu/electricite.svg" alt="Maquette : plan électrique avec prises, points lumineux et circuits, tableau électrique généré et contrôle à corriger" title="Électricité et tableau généré" />
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap two rev">
+      <Shot src="/apercu/assistant.svg" alt="Maquette : conversation avec l'assistant et proposition de plan en aperçu" title="Assistant" />
+      <div class="stack">
+        <h2>Assistant IA</h2>
+        <ul class="lead">
+          <li>Recrée un plan à partir d'un croquis, d'une photo ou d'un PDF coté.</li>
+          <li>Propose des aménagements et montre un aperçu avant d'appliquer.</li>
+          <li>Explique les alertes de contrôle et propose la correction.</li>
+          <li>S'utilise depuis l'application, ou depuis votre propre agent IA par le protocole MCP.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="band grid">
+    <div class="wrap two">
+      <div class="stack">
+        <h2>Normes et contrôles</h2>
+        <p class="lead">Les règles sont reformulées dans nos mots à partir des textes officiels, jamais recopiées. Chaque alerte cite sa source.</p>
+        <ul class="lead">
+          <li>France d'abord : installations électriques, surfaces habitables et SDP, escaliers et garde-corps.</li>
+          <li>Ensuite : Belgique, Suisse, Québec et d'autres pays, chacun avec ses unités et ses règles.</li>
+        </ul>
+      </div>
+      <div class="stack">
+        <h2>Formats ouverts</h2>
+        <ul class="lead">
+          <li>IFC 4 en lecture et écriture, pour échanger avec les bureaux d'études.</li>
+          <li>DXF (et DWG par une bibliothèque libre), PDF vectoriel, SVG.</li>
+          <li>glTF et OBJ pour la 3D et les meubles.</li>
+          <li>Format de projet ouvert et documenté : vos plans restent lisibles sans PlanCraft.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap two">
+      <div class="stack">
+        <h2>Partout où vous travaillez</h2>
+        <p class="lead">Application bureau pour Windows, macOS et Linux, version navigateur pour relire et annoter, application mobile pour le relevé sur chantier. La 3D s'adapte à chaque appareil.</p>
+        <p class="lead">Hors ligne d'abord : vos projets restent sur votre machine.</p>
+      </div>
+      <Shot src="/apercu/mise-en-page.svg" alt="Maquette : mise en page d'un plan A3 avec cartouche, façade et export PDF, DXF et IFC" title="Mise en page et export" />
+    </div>
+  </section>
+</Base>

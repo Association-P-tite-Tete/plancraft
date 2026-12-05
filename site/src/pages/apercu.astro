@@ -1,0 +1,31 @@
+---
+import Base from "../layouts/Base.astro";
+import Shot from "../components/Shot.astro";
+---
+<Base title="Aperçu de l'interface" description="Maquettes de l'interface prévue de PlanCraft : plan, 3D, électricité, assistant IA, mise en page et relevé sur téléphone.">
+  <header class="band grid">
+    <div class="wrap">
+      <h1>L'interface prévue</h1>
+      <p class="lead">Ces images sont des maquettes, dessinées pour préparer le développement. Le logiciel réel pourra différer. Elles montrent un même projet de rénovation, une maison R+1, à chaque étape.</p>
+    </div>
+  </header>
+  <section class="band">
+    <div class="wrap">
+      <div class="gallery">
+        <div class="wide"><Shot src="/apercu/bureau.svg" alt="Maquette : plan coté du rez-de-chaussée avec existant, démoli et projeté, propriétés de la cloison sélectionnée, contrôles et journal des commandes" title="Plan et contrôles" caption="La cloison sélectionnée s'édite à droite. Les contrôles signalent ce qui manque, le journal liste les commandes jouées." eager /></div>
+        <Shot src="/apercu/vue-3d.svg" alt="Maquette : vue 3D en coupe de la maison avec réglage du soleil, des matériaux et de l'affichage" title="Vue 3D" caption="Coupe à hauteur réglable, soleil à la date choisie, export glTF." />
+        <Shot src="/apercu/electricite.svg" alt="Maquette : plan électrique avec circuits en pointillés et tableau électrique généré" title="Électricité" caption="Les circuits et le tableau se déduisent des points posés." />
+        <Shot src="/apercu/assistant.svg" alt="Maquette : l'assistant propose une suite parentale en aperçu sur le plan" title="Assistant IA" caption="La proposition reste en aperçu tant que vous ne l'appliquez pas." />
+        <Shot src="/apercu/mise-en-page.svg" alt="Maquette : feuille A3 avec plan, façade, nord et cartouche" title="Mise en page" caption="Feuilles A4 à A0, cartouche rempli depuis le projet." />
+      </div>
+      <div class="phone-row" style="margin-top:48px">
+        <Shot src="/apercu/telephone.svg" width={420} height={880} alt="Maquette : relevé d'une chambre sur téléphone avec cotes et mesure à confirmer" title="Relevé sur chantier" />
+        <div class="stack">
+          <h2>Sur chantier, au téléphone</h2>
+          <p class="lead">Relever une pièce au télémètre ou au LiDAR, prendre une photo, dicter une note. Le relevé arrive dans le projet sur l'ordinateur.</p>
+          <p class="note">Le relevé LiDAR est prévu après la première version.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,61 @@
+---
+import Base from "../../layouts/Base.astro";
+import Shot from "../../components/Shot.astro";
+import { URL_DON } from "../../data/soutien";
+const REPO = "https://github.com/Association-P-tite-Tete/plancraft";
+---
+<Base lang="en" title="PlanCraft" description="PlanCraft, free and open-source software to design and renovate homes in 2D and 3D, with an AI assistant that draws and checks the rules." alternate="/">
+  <header class="band grid">
+    <div class="wrap hero">
+      <div>
+        <span class="badge">Open source · in development</span>
+        <h1>Design and renovate your home, in 2D and 3D.</h1>
+        <p class="lead">PlanCraft is free, open software for house plans, from sketch to dimensioned drawings. An AI assistant draws on request, checks building rules and lets you approve every change.</p>
+        <div class="cta">
+          <a class="btn" href="#support">Support the project</a>
+          <a class="btn ghost" href="#preview">See the planned interface</a>
+        </div>
+        <p class="note" style="margin-top:14px">For Windows, macOS, Linux and the browser. Not available yet: development is starting. The full English site will come with the first release.</p>
+      </div>
+      <Shot lang="en" src="/apercu/bureau.svg" alt="Mockup of PlanCraft on desktop: dimensioned ground floor plan, trade rail on the left, checks and command log on the right" title="Ground floor plan" eager />
+    </div>
+  </header>
+  <section class="band" id="features">
+    <div class="wrap">
+      <h2>One tool, from survey to printed set</h2>
+      <ul class="lead">
+        <li>2D plans and real-time 3D in the same view; existing, demolished and new work on one drawing.</li>
+        <li>Eight trades: structure, openings, rooms, electrical, plumbing, kitchen and bath, dimensions, sheet layout.</li>
+        <li>Rule checks that cite their source: French standards first, then other countries.</li>
+        <li>Open formats: IFC 4, DXF, PDF, SVG, glTF. An open, documented project format.</li>
+        <li>Every action is a named, undoable command, available from the app, the command line and MCP.</li>
+      </ul>
+    </div>
+  </section>
+  <section class="band grid" id="preview">
+    <div class="wrap">
+      <h2>The planned interface</h2>
+      <div class="gallery">
+        <Shot lang="en" src="/apercu/vue-3d.svg" alt="Mockup: 3D cutaway view of the house" title="3D view" />
+        <Shot lang="en" src="/apercu/assistant.svg" alt="Mockup: the AI assistant proposes a layout shown as a preview on the plan" title="AI assistant" />
+        <Shot lang="en" src="/apercu/electricite.svg" alt="Mockup: electrical plan with circuits and generated panel schedule" title="Electrical" />
+        <Shot lang="en" src="/apercu/mise-en-page.svg" alt="Mockup: A3 sheet with plan, elevation and title block" title="Sheet layout" />
+      </div>
+      <p class="note" style="margin-top:16px">Mockups are shown with French labels. The interface is planned in several languages.</p>
+    </div>
+  </section>
+  <section class="band dark" id="support">
+    <div class="wrap two top">
+      <div>
+        <h2>The software stays free. Building it has costs.</h2>
+        <p class="lead">Official standards to buy so the checks are right, code signing for Windows and macOS, servers and AI services for the online assistant and tests. Donations are collected by the French non-profit P'tite Tête on HelloAsso. They are not tax-deductible.</p>
+        <div class="cta"><a class="btn" href={URL_DON}>Donate on HelloAsso</a></div>
+      </div>
+      <div id="contribute">
+        <h2>Contribute</h2>
+        <p class="lead">Rust core, WebAssembly interface, desktop app. Building professionals and translators are welcome too. Dual licence: MIT or Apache 2.0. We never copy proprietary software: clean-room work from public sources only.</p>
+        <div class="cta"><a class="btn ghost" href={REPO}>GitHub repository</a></div>
+      </div>
+    </div>
+  </section>
+</Base>
