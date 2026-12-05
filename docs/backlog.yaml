@@ -12,6 +12,11 @@ epics:
       - {id: S00.4, titre: "Génération des tickets depuis le backlog", priorite: mvp, mode: tous, ca: ["scripts/backlog.py crée épiques, stories, étiquettes", "Idempotent : ne duplique pas un ticket existant"]}
       - {id: S00.5, titre: "Banc de performance : ouverture d'une maison en moins de 2 s", priorite: mvp, mode: tous, ca: ["Projet de référence ~90 m² ouvert en moins de 2 s sur la machine de CI", "Régression signalée en CI"]}
       - {id: S00.6, titre: "Sécurité de la chaîne logicielle (SECURITY.md, SBOM, binaires signés)", priorite: v1, mode: tous, ca: ["SECURITY.md et procédure de signalement", "SBOM publié à chaque version", "Binaires signés", "Applicabilité du règlement européen sur la cyber-résilience évaluée"]}
+      - {id: S00.7, titre: "Spike : fenêtre Tauri 2 avec surface wgpu native et panneaux HTML", priorite: mvp, mode: tous, ca: ["Vue wgpu et panneaux HTML dans une même fenêtre sur Windows, macOS et Linux", "Redimensionnement, DPI et saisie dans la vue sans défaut", "Décision écrite : Tauri confirmé ou plan B egui/iced"]}
+      - {id: S00.8, titre: "Spike : booléens 3D Manifold en natif et en wasm32", priorite: mvp, mode: tous, ca: ["1 000 murs avec ouvertures : temps mesuré en natif et wasm32", "Taille du wasm mesurée", "Décision écrite : Manifold confirmé ou repli boolmesh"]}
+      - {id: S00.9, titre: "Spike : PDF A0 vectoriel avec krilla", priorite: mvp, mode: tous, ca: ["Plan de 90 m² hachuré et coté en A0", "Temps de génération mesuré", "Rendu correct dans 3 lecteurs PDF"]}
+      - {id: S00.10, titre: "Spike : IFC 4 minimal relu par IfcOpenShell en CI", priorite: mvp, mode: tous, ca: ["Mur, dalle, porte et espace écrits en IFC 4", "Relecture sans erreur par IfcOpenShell dans la CI", "IfcOpenShell jamais lié au produit"]}
+      - {id: S00.11, titre: "Spike : serveur MCP 2026-07-28 avec rmcp", priorite: mvp, mode: tous, ca: ["server/discover et un outil répondent", "Version 2026-07-28 fixée explicitement", "Banc de conformité officiel passé ou son absence documentée"]}
   - id: E01
     titre: Modèle de bâtiment et format de projet
     but: Représenter un projet (niveaux, objets, ressources) dans un format ouvert, versionné, annulable.

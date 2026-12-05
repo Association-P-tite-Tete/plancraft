@@ -23,6 +23,8 @@ PlanCraft doit rester une œuvre indépendante. Toute contribution respecte ces 
 - Organisation BMAD : PRD (`docs/prd.md`) → architecture (`docs/architecture.md`) → épiques
   (`docs/epics/`) → stories (`docs/stories/`) → tickets GitHub.
 - Une story = un ticket = une pull request. Critères d'acceptation testables.
+- Une story se code seulement quand elle est prête (étiquette `ready`) : fichier `docs/stories/<id>.md`
+  rempli selon le gabarit (`docs/stories/README.md`), contrôlé par `python3 scripts/backlog.py check`.
 - Étiquettes : `epic`, `story`, `mvp`, `v1`, `v2`, `mode-simple`, `mode-avance`, `mcp`, `fr`,
   `ready`, `good first issue`.
 
