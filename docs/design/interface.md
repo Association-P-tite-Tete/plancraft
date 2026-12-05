@@ -8,8 +8,9 @@ Dessin original (clean-room) : les pictogrammes viennent des conventions de dess
 
 ## 1. Six principes
 
-1. **Le plan d'abord.** Le dessin occupe tout l'écran. Les panneaux flottent, se replient et ne
-   recouvrent jamais l'objet en cours de modification.
+1. **Le plan d'abord.** Le dessin occupe toute la place disponible. Les panneaux se rangent à côté
+   de la vue et se replient ; ce qui flotte sur le plan (éventail d'outils, aperçus, poignées) est
+   dessiné par le rendu lui-même et ne recouvre jamais l'objet en cours de modification (ADR 0001).
 2. **Un métier, une couleur, un symbole.** La même couleur et la même pastille dans le rail
    d'outils, sur le plan, dans les légendes et sur les feuilles imprimées.
 3. **Une seule barre de commande.** Cliquer un outil, taper, dicter ou demander à l'assistant
