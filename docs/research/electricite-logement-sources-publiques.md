@@ -52,6 +52,40 @@ et donne la référence d'article, puis elles passent en `verified` (S18.5, REQ-
   fabricants, valeurs non relevées.
 - Limites de prises par circuit et répartition des différentiels : à reconfirmer.
 
+## Série 2024 (NF C 15-100-10 et parties liées) : relevé du 2026-12-05
+
+Valeurs de la série 2024 issues des guides techniques publics de fabricants et d'organismes
+(Schneider Electric, Promotelec, Tereva, Circuia), rassemblées par Thomas. Les valeurs de
+l'édition 2002 n'y sont pas reprises. Statut : `unverified`, avec la mention « relevé Thomas,
+sources publiques », jusqu'à un contrôle sur le texte 2024 acheté.
+
+| Règle | Valeur 2024 |
+| --- | --- |
+| Séjour | < 20 m² : 5 prises ; 20 à 24 m² : 6 ; 24 à 28 m² : 7 ; > 28 m² : 7 minimum ; + 2 prises près des prises de communication du séjour |
+| Séjour ouvert sur cuisine | surface prise en compte = surface totale − 8 m² |
+| Chambre | 3 prises |
+| Cuisine > 4 m² | 6 prises dont 4 au-dessus du plan de travail ; + 1 prise à 1,80 m minimum pour la hotte ; aucune au-dessus de l'évier ni des feux |
+| Cuisine ≤ 4 m² | 3 prises |
+| Salle d'eau | 1 prise hors volumes ; 1 point lumineux |
+| WC | aucune prise obligatoire ; 1 point lumineux |
+| Entrée, circulation | 1 point lumineux ; prise seulement si logement soumis à l'accessibilité (0,90 à 1,30 m) |
+| Autre pièce > 4 m² | 1 prise |
+| Cellier, buanderie > 4 m² | 1 prise + 1 point lumineux ; garage attenant : 1 point lumineux |
+| Extérieur | 1 point lumineux par entrée principale ou de service ; aucune prise obligatoire |
+| Toutes pièces | 1 point lumineux minimum (socle DCL), commande près de chaque accès |
+| Communication | séjour : 2 prises RJ45 ; T2 : + 1 dans une autre pièce ; T3 et plus : + 1 dans deux autres pièces |
+| Hauteurs | prises ≤ 20 A : axe entre 0,05 et 1,30 m ; prises 32 A : 0,12 m minimum ; accessibilité : 0,90 à 1,30 m |
+| Circuits spécialisés | 4 minimum : 1 cuisson 32 A / 6 mm² + 3 circuits 20 A / 2,5 mm² (lave-linge, lave-vaisselle, sèche-linge, four, congélateur) |
+| Chauffe-eau | 2,5 mm², 20 A ; contacteur heures creuses |
+| Recharge de véhicule | circuit dédié par point de charge, différentiel 30 mA dédié type A ou F |
+| Éclairage | 8 points max par circuit, 1,5 mm², 16 A max ; 2 circuits minimum (1 pour un studio ou T1) |
+| Prises par circuit | 8 max en 1,5 mm² / 16 A ; 12 max en 2,5 mm² / 20 A |
+| Prises du plan de travail | circuit dédié 2,5 mm² / 20 A, 6 prises max (hors hotte) |
+| Différentiels 30 mA | 2 minimum par logement ; 8 circuits max par différentiel ; type A (ou F) pour cuisson, lave-linge, sèche-linge, recharge de véhicule ; type F pour variateurs (PAC, climatisation, piscine) |
+| Salle d'eau | liaison équipotentielle supplémentaire ; volumes 0, 1, 2 jusqu'à 2,25 m, volume 2 = 0,60 m autour du volume 1 |
+| Tableau | réserve de 20 % en maison individuelle ; gaine technique logement obligatoire en neuf |
+| Application | publiée le 2024-08-23, obligatoire à partir du 2025-09-01 (travaux neufs, extensions, rénovations complètes) |
+
 ## Liens
 
 - [Legrand, prises de courant](https://www.legrand.fr/actualites/les-prises-de-courant-norme-nfc-15-100)
