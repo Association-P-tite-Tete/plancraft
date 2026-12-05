@@ -86,6 +86,21 @@ sources publiques », jusqu'à un contrôle sur le texte 2024 acheté.
 | Tableau | réserve de 20 % en maison individuelle ; gaine technique logement obligatoire en neuf |
 | Application | publiée le 2024-08-23, obligatoire à partir du 2025-09-01 (travaux neufs, extensions, rénovations complètes) |
 
+### Règles ajoutées par le relevé v2 (série 2024)
+
+| Règle | Valeur 2024 |
+| --- | --- |
+| Décompte des prises | 1 socle = 1 prise, pour le minimum par pièce comme pour le maximum par circuit (un bloc double compte 2) |
+| Espace technique (ETEL) | zone de 600 × 250 mm minimum sur toute la hauteur ; organes de manœuvre du tableau et de l'appareil de coupure entre 0,90 et 1,80 m (1,30 m max en logement accessible) ; ni eau ni gaz dans l'ETEL |
+| Prise de terre | résistance ≤ 100 Ω ; barrette de mesure accessible ; conducteur principal 16 mm² cuivre isolé ou 25 mm² cuivre nu |
+| Production locale | aucun générateur (kit solaire) branché sur une prise ; circuit dédié au tableau |
+| Détecteurs d'arc | recommandés sur les circuits terminaux ≤ 63 A des chambres et constructions combustibles |
+| Communication | prises RJ45 à 1,30 m maximum, près d'une prise 16 A ; rapport de vérification remis au maître d'ouvrage |
+| Escaliers, accessibilité | éclairage sans zone d'ombre dans les escaliers ; 20 lux au sol sur les cheminements des logements accessibles |
+| Parafoudre | obligatoire en zone à forte densité de foudre avec alimentation aérienne, ou bâtiment avec paratonnerre ; protection de proximité au-delà de 10 m (au lieu de 30 m) ; parafoudre sur la ligne cuivre de communication si parafoudre BT |
+| Chauffage électrique | puissance max par circuit : 1,5 mm² / 10 A → 2 250 W, 16 A → 3 500 W ; 2,5 mm² / 20 A → 4 500 W ; 4 mm² / 25 A → 5 750 W ; 6 mm² / 32 A → 7 250 W |
+| Administratif | version de la norme indiquée sur l'attestation Consuel ; qualification IRVE au-delà de 3,7 kW |
+
 ## Édition 2002 (amendement A3, 2010) : écarts avec 2024
 
 Valeurs fournies par Thomas pour l'édition 2002/A3, recoupées quand c'est possible avec des guides
@@ -98,7 +113,8 @@ Ne sont listées que les valeurs différentes de la série 2024. Statut : `unver
 | Prises par circuit | 5 max en 1,5 mm² / 16 A ; 8 max en 2,5 mm² / 20 A | recoupé (guides pratiques sur la période 2002-2015) |
 | Prises du plan de travail | 8 max sur le circuit dédié | non recoupé |
 | Éclairage | 2 circuits minimum si le logement dépasse 35 m², sinon 1 | recoupé |
-| Différentiels 30 mA | nombre fixé par la surface : ≤ 35 m², 35 à 100 m², > 100 m² | principe recoupé ; nombres par palier divergents selon les sources, à confirmer |
+| Différentiels 30 mA | ≤ 35 m² : 2 ; 35 à 100 m² : 3 ; > 100 m² : 4 (relevé Thomas, v2) | principe recoupé ; nombres par palier divergents selon les sources |
+| Décompte des prises | prise simple = 1 ; bloc double = 1 ; bloc triple ou quadruple = 2 | non recoupé (depuis l'A5 : 1 socle = 1 prise) |
 | Recharge de véhicule, communication RJ45, type F | absents de l'édition 2002/A3 | recoupé |
 | Application | en vigueur au 2010-02-13 ; remplacée par l'A5 (2015) puis par la série 2024 | recoupé |
 
