@@ -18,7 +18,12 @@ branches:
 # exigées au fur et à mesure, le contrôle suit.
 story_ready:
   ready_label: ready
-  # Titres de section (## ou ###) qui doivent exister et ne pas être vides dans docs/stories/<id>.md
+  # backlog : la story est prête si `scripts/backlog.py` la juge « prête » (en-tête YAML refined: true,
+  #           aucun « Inconnu : ») et si `backlog.py check <id>` ne trouve aucune erreur (gabarit BMAD,
+  #           docs/stories/_gabarit.md). Les règles du gabarit vivent dans backlog.py.
+  # sections : contrôle simple ci-dessous (sections exigées, critères, marqueurs).
+  checker: backlog
+  # Mode « sections » : titres de section (## ou ###) qui doivent exister et ne pas être vides dans docs/stories/<id>.md
   required_sections:
     - "Critères d'acceptation"
   # Nombre minimal de critères d'acceptation (cases à cocher) dans la section ci-dessus
@@ -55,7 +60,8 @@ cleanroom:
   # Fichiers binaires ajoutés hors de ces dossiers : avertissement
   binary_allowed_dirs: ['assets/', 'docs/images/', 'tests/fixtures/']
   # Fichiers non analysés (ils décrivent les règles elles-mêmes)
-  skip_paths: ['.github/plancraft-checks.yml', 'scripts/checks/']
+  # docs/research/ : études de sources publiques, seul endroit où les produits étudiés sont nommés
+  skip_paths: ['.github/plancraft-checks.yml', 'scripts/checks/', 'docs/research/']
 
 mcp:
   # Uniquement la spécification 2026-07-28 : ces motifs sont interdits dans le code ajouté

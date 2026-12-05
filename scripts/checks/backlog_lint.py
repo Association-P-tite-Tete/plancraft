@@ -8,6 +8,7 @@ import filecmp
 import io
 import pathlib
 import re
+import shutil
 import sys
 import tempfile
 
@@ -50,14 +51,17 @@ def lint(backlog, cfg):
 
 
 def stale_docs(root=ROOT):
-    """Fichiers de docs/epics et docs/stories qui diffèrent de ce que génère scripts/backlog.py docs."""
-    sys.path.insert(0, str(root / "scripts"))
-    import backlog as gen  # noqa: E402  (scripts/backlog.py)
+    """Fichiers de docs/epics et docs/stories qui diffèrent de ce que génère scripts/backlog.py docs.
+
+    La génération se fait dans une copie : les stories affinées (en-tête YAML) y sont copiées telles
+    quelles, car backlog.py ne les réécrit jamais et s'en sert pour la colonne État des épiques."""
+    from story_ready import backlog_module
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
-        (tmp / "docs").mkdir()
-        gen.ROOT = tmp
+        shutil.copytree(root / "docs/stories", tmp / "docs/stories")
+        gen = backlog_module(root)
+        gen.ROOT, gen.STORIES = tmp, tmp / "docs/stories"
         with contextlib.redirect_stdout(io.StringIO()):
             gen.docs()
         stale = []
