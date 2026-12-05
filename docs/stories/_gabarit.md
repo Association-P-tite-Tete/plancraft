@@ -11,7 +11,7 @@ after: []            # prérequis : stories qui doivent être fusionnées avant 
 invariants: [INV-1, INV-2, INV-3, INV-4, INV-6]   # docs/invariants.md
 commands: []         # commandes du registre ajoutées ou modifiées (wall.create, …)
 context: []          # documents à lire avant de coder, chemins depuis la racine du dépôt
-refined: false       # true quand Thomas a validé Critères d'acceptation et Vérification
+refined: false       # true quand Cédric a validé Critères d'acceptation et Vérification
 arch_validated: false  # true quand le Guide d'implémentation suit l'architecture validée
 hitl: false          # true si une personne fait une partie du travail (préciser dans Notes)
 ---

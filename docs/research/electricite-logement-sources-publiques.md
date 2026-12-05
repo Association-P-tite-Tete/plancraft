@@ -3,7 +3,7 @@
 Valeurs de départ pour les règles électriques du référentiel (S18.5), relevées le 2026-12-05 dans des
 guides publics de fabricants, de fournisseurs d'énergie et de sites spécialisés. **Aucune valeur ne
 vient du texte de la norme NF C 15-100**, qui est protégé et dont l'éditeur s'oppose au traitement par
-IA. Toutes les règles qui en découlent sont saisies `unverified` ; Thomas les contrôle sur sa norme
+IA. Toutes les règles qui en découlent sont saisies `unverified` ; Cédric les contrôle sur sa norme
 et donne la référence d'article, puis elles passent en `verified` (S18.5, REQ-07).
 
 Édition visée : NF C 15-100 de 2002 et amendements (partie 7-771, logement). La série 2024
@@ -55,8 +55,8 @@ et donne la référence d'article, puis elles passent en `verified` (S18.5, REQ-
 ## Série 2024 (NF C 15-100-10 et parties liées) : relevé du 2026-12-05
 
 Valeurs de la série 2024 issues des guides techniques publics de fabricants et d'organismes
-(Schneider Electric, Promotelec, Tereva, Circuia), rassemblées par Thomas. Les valeurs de
-l'édition 2002 n'y sont pas reprises. Statut : `unverified`, avec la mention « relevé Thomas,
+(Schneider Electric, Promotelec, Tereva, Circuia), rassemblées par Cédric. Les valeurs de
+l'édition 2002 n'y sont pas reprises. Statut : `unverified`, avec la mention « relevé Cédric,
 sources publiques », jusqu'à un contrôle sur le texte 2024 acheté.
 
 | Règle | Valeur 2024 |
@@ -103,7 +103,7 @@ sources publiques », jusqu'à un contrôle sur le texte 2024 acheté.
 
 ## Édition 2002 (amendement A3, 2010) : écarts avec 2024
 
-Valeurs fournies par Thomas pour l'édition 2002/A3, recoupées quand c'est possible avec des guides
+Valeurs fournies par Cédric pour l'édition 2002/A3, recoupées quand c'est possible avec des guides
 publics. Elles servent aux projets dont la date de référence est antérieure au 2025-09-01 (S18.9).
 Ne sont listées que les valeurs différentes de la série 2024. Statut : `unverified`.
 
@@ -113,7 +113,7 @@ Ne sont listées que les valeurs différentes de la série 2024. Statut : `unver
 | Prises par circuit | 5 max en 1,5 mm² / 16 A ; 8 max en 2,5 mm² / 20 A | recoupé (guides pratiques sur la période 2002-2015) |
 | Prises du plan de travail | 8 max sur le circuit dédié | non recoupé |
 | Éclairage | 2 circuits minimum si le logement dépasse 35 m², sinon 1 | recoupé |
-| Différentiels 30 mA | ≤ 35 m² : 2 ; 35 à 100 m² : 3 ; > 100 m² : 4 (relevé Thomas, v2) | principe recoupé ; nombres par palier divergents selon les sources |
+| Différentiels 30 mA | ≤ 35 m² : 2 ; 35 à 100 m² : 3 ; > 100 m² : 4 (relevé Cédric, v2) | principe recoupé ; nombres par palier divergents selon les sources |
 | Décompte des prises | prise simple = 1 ; bloc double = 1 ; bloc triple ou quadruple = 2 | non recoupé (depuis l'A5 : 1 socle = 1 prise) |
 | Recharge de véhicule, communication RJ45, type F | absents de l'édition 2002/A3 | recoupé |
 | Application | en vigueur au 2010-02-13 ; remplacée par l'A5 (2015) puis par la série 2024 | recoupé |
@@ -142,4 +142,4 @@ valeurs sont proches de celles de 2024 et restent à saisir comme troisième ver
 - [FFB, la nouvelle NF C 15-100](https://www.ffbatiment.fr/actualites-batiment/actualite-bam/installations-electriques-la-nouvelle-nf-c15-100)
 
 Ces pages ont été lues par résumé de moteur de recherche ; les sites n'étaient pas accessibles
-directement depuis l'environnement. Thomas confirme chaque valeur sur sa norme.
+directement depuis l'environnement. Cédric confirme chaque valeur sur sa norme.

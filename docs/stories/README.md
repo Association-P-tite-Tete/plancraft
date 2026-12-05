@@ -20,7 +20,7 @@ Gabarit : [`_gabarit.md`](_gabarit.md). Invariants communs : [`../invariants.md`
 | --- | --- | --- |
 | Liste, ordre, priorité, mode, critères courts | `docs/backlog.yaml` | backlog (source unique) |
 | Story à l'état d'ébauche | `docs/stories/<id>.md` sans en-tête YAML | généré par `scripts/backlog.py docs` |
-| Story affinée | `docs/stories/<id>.md` avec en-tête YAML | écrit à la main (ou par Claude), validé par Thomas |
+| Story affinée | `docs/stories/<id>.md` avec en-tête YAML | écrit à la main (ou par Claude), validé par Cédric |
 | Ticket GitHub | issue `<id> <titre>` | `scripts/backlog.py github` |
 | Avancement (en cours, revue, fait) | ticket et PR GitHub | jamais dans le fichier de story |
 
@@ -32,7 +32,7 @@ elle appartient au fichier.
 1. **Ébauche** : générée depuis le backlog (titre, critères courts).
 2. **À affiner** : on remplit le gabarit (`refined: false`). Les points non réglés vont dans Notes
    (`Hypothèse :`, `Question ouverte :`, `Inconnu :`).
-3. **Prête** (`refined: true`) : Thomas a validé Critères d'acceptation et Vérification, plus aucun `Inconnu :`,
+3. **Prête** (`refined: true`) : Cédric a validé Critères d'acceptation et Vérification, plus aucun `Inconnu :`,
    prérequis (`after`) connus. `scripts/backlog.py github --sync-ready` pose l'étiquette `ready`.
 4. **Prête, architecture validée** (`arch_validated: true`) : le Guide d'implémentation suit
    l'architecture validée. Tant que c'est `false`, le guide est indicatif.

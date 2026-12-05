@@ -18,7 +18,7 @@
 - [E15 — Toiture et charpente (après MVP)](E15.md) (4 stories)
 - [E16 — Phasage de rénovation (existant, démoli, projeté)](E16.md) (4 stories)
 - [E17 — Métrés, nomenclatures et chiffrage](E17.md) (8 stories)
-- [E18 — Règles françaises vérifiées (Légifrance, AFNOR)](E18.md) (11 stories)
+- [E18 — Règles françaises vérifiées (Légifrance, AFNOR)](E18.md) (14 stories)
 - [E19 — Chauffage, ventilation et énergie](E19.md) (6 stories)
 - [E20 — Terrain, plan de masse et dossier d'urbanisme](E20.md) (6 stories)
 - [E21 — Diagnostics et état de l'existant](E21.md) (4 stories)
