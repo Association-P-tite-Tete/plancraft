@@ -1,6 +1,6 @@
 # ADR 0001 — Architecture logicielle et choix technologiques
 
-- Statut : **accepté** le 2026-12-05 par Thomas (Tauri 2 retenu ; plan B 100 % Rust conservé)
+- Statut : **accepté** le 2026-12-05 par Cédric (Tauri 2 retenu ; plan B 100 % Rust conservé)
 - Date : 2026-12-04
 - Remplace : la section « Bibliothèques libres envisagées » de `docs/architecture.md`
 - Versions et licences relevées sur crates.io le 2026-12-04

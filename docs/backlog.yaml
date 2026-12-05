@@ -222,6 +222,9 @@ epics:
       - {id: S18.9, titre: "Profil réglementaire et date de référence du projet", priorite: mvp, mode: tous, ca: ["Profil : neuf vendu, neuf pour soi, rénovation, location", "Date de référence (dépôt DP ou PC) qui choisit la version des règles", "rules.check n'applique que les règles du profil", "Le profil réglementaire français est la partie France du profil pays (S23.2)"]}
       - {id: S18.10, titre: "Vérifier les règles de ventilation, gaz et détecteurs de fumée", priorite: v1, mode: tous, ca: ["Arrêté du 24 mars 1982 (aération), règles gaz et détecteur de fumée confirmés sur Légifrance", "Version et date de consultation notées"]}
       - {id: S18.11, titre: "Vérifier la réglementation thermique par élément (bâtiments existants)", priorite: v1, mode: tous, ca: ["Arrêté du 3 mai 2007 modifié : valeurs R minimales par zone climatique relues sur Légifrance", "Version et date de consultation notées"]}
+      - {id: S18.12, titre: "Vérifier sur Légifrance le tri des déchets de chantier", priorite: v1, mode: tous, ca: ["Flux à trier et seuils du code de l'environnement relus sur Légifrance", "Version et date de consultation notées"]}
+      - {id: S18.13, titre: "Vérifier le seuil d'application de la RE2020 aux extensions", priorite: v2, mode: avance, ca: ["Seuil et conditions relus sur le texte officiel", "Version et date de consultation notées"]}
+      - {id: S18.14, titre: "Vérifier les durées de validité des diagnostics immobiliers", priorite: v1, mode: tous, ca: ["Durée de chaque diagnostic relue sur Légifrance", "Version et date de consultation notées"]}
   - id: E19
     titre: Chauffage, ventilation et énergie
     but: Représenter les équipements, contrôler la ventilation et les exigences thermiques de la rénovation, préparer les données du DPE.
