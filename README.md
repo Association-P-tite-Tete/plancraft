@@ -37,19 +37,23 @@ lisez [CONTRIBUTING.md](CONTRIBUTING.md) et ouvrez une pull request. Le dévelop
 ## Soutenir le projet
 
 PlanCraft est porté bénévolement par une association loi 1901, qui ne peut pas financer seule
-les dépenses ci-dessous. Les dons passent par HelloAsso (0 % de commission pour l'association) :
-**[faire un don](https://www.helloasso.com/associations/A-RENSEIGNER)**.
+l'achat des normes officielles nécessaires pour coder les contrôles réglementaires. Les dons passent
+par HelloAsso (0 % de commission pour l'association) :
+**[soutenir PlanCraft sur HelloAsso](https://www.helloasso.com/associations/A-RENSEIGNER)**.
 
-| Besoin | Pourquoi | Coût estimé |
-|---|---|---|
-| Normes NF C 15-100 (série 2024) | Coder les contrôles électriques à partir du texte en vigueur (stories S08.4, S18.5) | 289,20 € HT / an (abonnement AFNOR, offre de lancement) |
-| NF P01-012 (garde-corps) et DTU utiles | Vérifier escaliers, garde-corps et règles de mise en œuvre (S18.6) | à chiffrer |
-| Signature du programme Windows | Installer PlanCraft sans alerte de sécurité | environ 110 € / an |
-| Adhésion développeur Apple | Signer et notariser l'application macOS | 99 € / an (exonération demandée) |
+| Palier | Ce que nous achetons | Coût | Cumul |
+|---|---|---:|---:|
+| 1. Les fondations | Normes NF C 15-100 (série 2024, contrôles électriques, S08.4, S18.5) | 1 250 € | |
+| | Signature du programme Windows, 1 an | 110 € | |
+| | Adhésion développeur Apple (signature macOS), 1 an | 99 € | **1 459 €** |
+| 2. Les murs | NF P01-012 (garde-corps) et règles d'escaliers (S18.6), estimation | 300 € | |
+| | DTU utiles (maçonnerie, plâtrerie, menuiserie, couverture, peinture), estimation | 1 200 € | **2 959 €** |
+| 3. Le toit | Règles électriques de Suisse et du Québec (E23), estimation | 700 € | |
+| | Renouvellement des abonnements et signatures, an 2, estimation | 300 € | **3 959 €** |
 
-Objectif de la première année : environ **500 €**. Les normes achetées servent à vérifier nos règles,
-qui sont toujours reformulées avec nos mots : aucun extrait de norme payante n'est publié dans le dépôt.
-Les montants sont des prix publics relevés en décembre 2026 et seront mis à jour.
+Les normes achetées servent à vérifier nos règles, toujours reformulées avec nos mots : aucun extrait
+de norme payante n'est publié dans le dépôt. Prix publics relevés en décembre 2026 ; les estimations
+seront précisées avant achat, et chaque achat sera listé ici avec sa facture.
 
 ## Licence
 
