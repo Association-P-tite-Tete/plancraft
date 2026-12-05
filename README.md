@@ -44,22 +44,28 @@ L'association ne délivre pas de reçu fiscal : les dons n'ouvrent pas droit à 
 
 | Palier | Ce que nous achetons | Coût | Cumul |
 |---|---|---:|---:|
-| 1. Les fondations | Signature du programme Windows, 1 an | 110 € | |
-| | Adhésion développeur Apple (signature macOS), 1 an | 99 € | |
-| | NF P01-012 (garde-corps) et règles d'escaliers (S18.6), estimation | 300 € | |
-| | Serveur : site, démo en ligne et tests automatiques, 1 an, estimation | 150 € | **659 €** |
-| 2. Les murs | Normes NF C 15-100, édition 2024 (contrôles électriques, S08.4, S18.5) | 1 250 € | |
-| | Crédits d'IA pour l'assistant (démo en ligne et tests), 1 an, estimation | 600 € | **2 509 €** |
-| 3. Le toit | DTU utiles (maçonnerie, plâtrerie, menuiserie, couverture, peinture), estimation | 1 200 € | |
-| | Règles électriques de Suisse et du Québec (E23), estimation | 700 € | |
-| | Renouvellement des abonnements et signatures, an 2, estimation | 300 € | **4 709 €** |
+| 1. Les fondations | Certificat de signature de code Windows | 110 € | |
+| | Compte développeur Apple (signature macOS), 1 an | 99 € | |
+| | NF P01-012 (garde-corps, édition de novembre 2024, S18.6) | 141 € | |
+| | Télémètre laser Bluetooth Leica DISTO D1 (import des mesures, S14.20) | 138 € | |
+| | Serveur VPS : site, démo en ligne et tests, mois 1 à 6 (offre minimale, 21,49 €/mois) | 129 € | **617 €** |
+| 2. Les murs | NF C 15-100, édition 2024, parties 1 (exigences générales) et 10 (bâtiments d'habitation), PDF 1 utilisateur (contrôles électriques, S08.4, S18.5) | 759 € | |
+| | Crédits d'IA pour l'assistant (démo en ligne et tests), 1 an | 600 € | |
+| | Serveur VPS, mois 7 à 12 (1re année complète) | 129 € | **2 105 €** |
+| 3. Le toit | 6 NF DTU : 20.1 maçonnerie, 31.2 ossature bois, 36.5 menuiseries extérieures, 25.41 plaques de plâtre, 40.21 tuiles, 60.11 plomberie | 1 211 € | |
+| | Normes Suisse (SIA 500, SIA 358, SIA 416, NIBT 2025) et Québec (Code électrique CSA C22.10 ; le code du bâtiment du Québec est gratuit) (E23) | 1 004 € | |
+| | Serveur, 2e année, sur le VPS idéal (35,99 €/mois) | 432 € | |
+| | Compte développeur Apple et crédits d'IA, 2e année | 699 € | **5 451 €** |
+
+Montants TTC. Les paliers sont cumulatifs : chaque palier inclut le précédent. De nouveaux paliers
+s'ajouteront au fur et à mesure de l'avancement du projet.
 
 Les premiers contrôles électriques s'appuient sur l'édition 2002 de la NF C 15-100 (titre 10, rendu
 obligatoire par l'arrêté du 3 août 2016), consultable gratuitement sur le site de l'AFNOR ; l'édition 2024,
 appliquée par la profession depuis septembre 2025, est payante. Les normes achetées servent à vérifier nos
 règles, toujours reformulées avec nos mots : aucun extrait de norme payante n'est publié dans le dépôt.
-Prix publics relevés en décembre 2026 ; les estimations seront précisées avant achat, et chaque achat sera
-listé ici avec sa facture. Site officiel à venir : plancraft.ptitetete.org.
+Prix publics relevés en décembre 2026 ; chaque achat sera listé ici avec sa facture. Site officiel à
+venir : plancraft.ptitetete.org.
 
 ## Licence
 
