@@ -1,0 +1,9 @@
+---
+// Pictogramme de métier : trait épais = bâti, trait fin = équipement.
+interface Props { k: string; n: string; size?: number }
+const { k, n, size = 24 } = Astro.props;
+---
+<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  {k && <path d={k} stroke-width="3.2" stroke-linecap="butt" stroke-linejoin="miter" />}
+  {n && <path d={n} stroke-width="1.6" />}
+</svg>

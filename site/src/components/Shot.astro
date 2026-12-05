@@ -1,0 +1,19 @@
+---
+// Maquette de l'interface prévue. Toujours étiquetée comme maquette : le logiciel est en développement.
+interface Props {
+  src: string;
+  alt: string;
+  title?: string;
+  caption?: string;
+  width?: number;
+  height?: number;
+  lang?: "fr" | "en";
+  eager?: boolean;
+}
+const { src, alt, title, caption, width = 1440, height = 900, lang = "fr", eager = false } = Astro.props;
+const label = lang === "fr" ? "Maquette" : "Mockup";
+---
+<figure class="shot">
+  <img src={src} alt={alt} width={width} height={height} loading={eager ? "eager" : "lazy"} decoding="async" />
+  <figcaption>{label}{title && <> · <b>{title}</b></>}{caption && <>. {caption}</>}</figcaption>
+</figure>

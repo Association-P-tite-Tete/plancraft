@@ -1,0 +1,33 @@
+---
+import Base from "../layouts/Base.astro";
+const REPO = "https://github.com/Association-P-tite-Tete/plancraft";
+---
+<Base title="Contribuer" description="Contribuer à PlanCraft : code, tests, traductions, normes d'autres pays, retours de professionnels du bâtiment.">
+  <header class="band grid">
+    <div class="wrap narrow">
+      <h1>Contribuer</h1>
+      <p class="lead">PlanCraft se construit en public. Développeurs, professionnels du bâtiment, traducteurs ou futurs utilisateurs : il y a une place pour vous.</p>
+    </div>
+  </header>
+  <section class="band">
+    <div class="wrap">
+      <div class="cards">
+        <div class="card"><h3>Écrire du code</h3><p>Cœur en Rust, interface en WebAssembly, application bureau. Chaque ticket « prêt » décrit ses critères d'acceptation.</p><p><a href={`${REPO}/issues`}>Voir les tickets</a></p></div>
+        <div class="card"><h3>Partager votre métier</h3><p>Électricien, plombier, cuisiniste, architecte, marchand de biens : dites-nous ce qui manque ou ce qui gêne dans vos outils actuels.</p><p><a href={`${REPO}/issues/new/choose`}>Ouvrir une discussion</a></p></div>
+        <div class="card"><h3>Traduire et adapter</h3><p>Interface en plusieurs langues et règles d'autres pays : chaque pays a ses unités, ses symboles et ses normes.</p><p><a href={REPO}>Lire le guide</a></p></div>
+      </div>
+    </div>
+  </section>
+  <section class="band grid">
+    <div class="wrap narrow prose">
+      <h2>Une règle d'or : le clean-room</h2>
+      <p>PlanCraft est une réalisation indépendante. Nous ne copions jamais le code, les textes, les icônes, les objets ni les fichiers internes d'un logiciel propriétaire, et nous n'en décompilons aucun. Nous travaillons à partir de sources publiques et de nos propres dessins.</p>
+      <p>Les normes achetées ne sont jamais publiées : les règles sont reformulées avec nos mots et chaque contrôle cite sa source.</p>
+      <h2>Licence</h2>
+      <p>Double licence, au choix : MIT ou Apache 2.0. Les contributions sont acceptées sous ces deux licences.</p>
+      <h2>Développer avec un agent IA</h2>
+      <p>Le dépôt est prêt pour travailler avec un agent de code, en local ou dans le cloud : instructions, script d'installation et commandes de test sont fournis.</p>
+      <p><a class="btn" href={REPO}>Le dépôt sur GitHub</a></p>
+    </div>
+  </section>
+</Base>

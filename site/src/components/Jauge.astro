@@ -1,0 +1,19 @@
+---
+import { COLLECTE, OBJECTIF, PALIERS, URL_DON, eur } from "../data/soutien";
+interface Props { bouton?: boolean }
+const { bouton = true } = Astro.props;
+const pct = Math.min(100, (COLLECTE / OBJECTIF) * 100);
+---
+<div class="meter" aria-label="Avancement de la collecte">
+  <div>
+    <div class="big">{eur(COLLECTE)}</div>
+    <div class="mute">collectés sur <span class="mono">{eur(OBJECTIF)}</span></div>
+  </div>
+  <div class="bar" aria-hidden="true"><b style={`width:${pct}%`}></b></div>
+  <ul class="steps">
+    {PALIERS.map((p) => (
+      <li class={COLLECTE >= p.seuil ? "done" : ""}><span class="k"></span>Palier {p.n} : {p.nom}<span class="v mono">{eur(p.seuil)}</span></li>
+    ))}
+  </ul>
+  {bouton && <a class="btn" href={URL_DON}>Faire un don sur HelloAsso</a>}
+</div>

@@ -1,0 +1,38 @@
+---
+import Base from "../layouts/Base.astro";
+const ETAPES = [
+  { etat: "done", titre: "Cahier des charges et architecture", texte: "Besoins, choix techniques et chaque fonction détaillée avec leurs critères d'acceptation, publics sur GitHub." },
+  { etat: "now", titre: "Le cœur et les commandes", texte: "Format de projet ouvert, annuler et rétablir, registre de commandes, ligne de commande et serveur MCP." },
+  { etat: "", titre: "Dessiner et voir", texte: "Murs, ouvertures, dalles, escaliers, pièces et surfaces ; vues plan, élévation, coupe et 3D." },
+  { etat: "", titre: "Les métiers", texte: "Électricité, eau, cuisine et bains, cotation, avec les premiers contrôles aux normes françaises." },
+  { etat: "", titre: "Imprimer et échanger", texte: "Mise en page A4 à A0, export PDF, IFC, DXF et glTF ; application bureau signée pour Windows et macOS." },
+  { etat: "", titre: "L'IA de bout en bout", texte: "Une maison R+1 avec cave redessinée par l'assistant à partir de ses plans existants : plans cotés, électricité, eau, cuisine, A0 et IFC." },
+];
+const APRES = ["Toiture et charpente complètes", "Métrés et chiffrage", "Relevé LiDAR et génération depuis photo", "Rendus photoréalistes et visite 360°", "Normes d'autres pays", "Collaboration en temps réel"];
+---
+<Base title="Feuille de route" description="Les étapes du développement de PlanCraft jusqu'à sa première version complète.">
+  <header class="band grid">
+    <div class="wrap narrow">
+      <h1>Feuille de route</h1>
+      <p class="lead">Les grandes étapes jusqu'à la première version complète. Pas de date promise : le projet avance au rythme des bénévoles et des dons.</p>
+    </div>
+  </header>
+  <section class="band">
+    <div class="wrap narrow">
+      <ol class="road">
+        {ETAPES.map((e, i) => (
+          <li class={e.etat}>
+            <span class="dot">{e.etat === "done" ? "✓" : i + 1}</span>
+            <div>
+              <h3>{e.titre}{e.etat === "done" && <span class="state">fait</span>}{e.etat === "now" && <span class="state">en cours</span>}</h3>
+              <p>{e.texte}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <h2 style="margin-top:24px">Ensuite</h2>
+      <ul class="lead">{APRES.map((a) => <li>{a}</li>)}</ul>
+      <p style="margin-top:24px"><a href="https://github.com/Association-P-tite-Tete/plancraft/issues">Suivre l'avancement sur GitHub</a></p>
+    </div>
+  </section>
+</Base>

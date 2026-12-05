@@ -1,0 +1,92 @@
+---
+import Base from "../layouts/Base.astro";
+import Jauge from "../components/Jauge.astro";
+import { ACHATS, PALIERS, URL_DON, eur } from "../data/soutien";
+---
+<Base title="Soutenir PlanCraft" description="Soutenez PlanCraft : vos dons financent les normes officielles, la signature du logiciel, les serveurs et les services d'IA.">
+  <header class="band grid">
+    <div class="wrap hero">
+      <div>
+        <h1>Aidez-nous à poser les fondations.</h1>
+        <p class="lead">PlanCraft restera gratuit et libre. Pour le construire, l'association P'tite Tête doit acheter les normes officielles, signer le logiciel et payer les serveurs et les services d'IA. Chaque don fait avancer le chantier.</p>
+        <div class="cta"><a class="btn" href={URL_DON}>Faire un don sur HelloAsso</a></div>
+        <p class="note" style="margin-top:12px">Paiement sécurisé sur HelloAsso, sans commission pour l'association. Les dons à l'association n'ouvrent pas droit à une réduction d'impôt.</p>
+      </div>
+      <Jauge bouton={false} />
+    </div>
+  </header>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>Où va l'argent</h2>
+      <div class="cards">
+        <div class="card">
+          <h3>Les normes officielles</h3>
+          <p>Pour vérifier une installation électrique ou un garde-corps, il faut lire le texte officiel, vendu par l'AFNOR et ses homologues étrangers, souvent plusieurs centaines d'euros l'unité. Nous les achetons pour l'équipe ; leur texte n'est jamais publié.</p>
+        </div>
+        <div class="card">
+          <h3>La signature du logiciel</h3>
+          <p>Sans certificat, Windows et macOS affichent une alerte de sécurité à l'installation. La signature coûte environ 210 € par an pour les deux systèmes.</p>
+        </div>
+        <div class="card">
+          <h3>Serveurs et services d'IA</h3>
+          <p>L'assistant en ligne, la version navigateur et les tests automatiques tournent sur des serveurs et des modèles d'IA payants. Les paliers financent deux ans de serveur et de crédits d'IA.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band dark">
+    <div class="wrap two top">
+      <div>
+        <h2>Les paliers</h2>
+        <p class="mute" style="margin-top:18px">Chaque palier atteint débloque une partie du travail.</p>
+        <div class="cards" style="grid-template-columns:minmax(0,1fr)">
+          {PALIERS.map((p) => (
+            <div class="card"><span class="mono">{eur(p.seuil)}</span><h3>Palier {p.n} : {p.nom}</h3><p class="mute">{p.texte}</p></div>
+          ))}
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="tbl">
+          <thead><tr><th>Ce que nous achetons</th><th class="n">Coût</th></tr></thead>
+          <tbody>
+            {PALIERS.map((p) => {
+              const lignes = ACHATS.filter((a) => a.palier === p.n);
+              const total = lignes.reduce((s, a) => s + a.cout, 0);
+              return (
+                <>
+                  <tr class="p"><td>Palier {p.n} : {p.nom}</td><td class="n mono">{eur(total)}</td></tr>
+                  {lignes.map((a) => <tr><td>{a.titre}{a.estimation && <span class="tag">estimation</span>}</td><td class="n mono">{eur(a.cout)}</td></tr>)}
+                </>
+              );
+            })}
+            <tr class="p"><td>Objectif total</td><td class="n mono">{eur(ACHATS.reduce((s, a) => s + a.cout, 0))}</td></tr>
+          </tbody>
+        </table>
+        <p class="mute" style="font-size:13px;margin-top:10px">Prix publics TTC relevés en décembre 2026, arrondis. Les paliers sont cumulatifs : chaque palier inclut le précédent. Tout surplus va au palier suivant.</p>
+        <p class="mute" style="font-size:13px;margin-top:6px">De nouveaux paliers s'ajouteront au fur et à mesure de l'avancement du projet.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap two top">
+      <h2>Questions fréquentes</h2>
+      <div>
+        <details open><summary>Le logiciel sera-t-il vraiment gratuit ?</summary><p>Oui. PlanCraft est publié sous licence libre (MIT ou Apache 2.0). Tout le monde pourra l'utiliser, le modifier et le redistribuer, sans abonnement.</p></details>
+        <details><summary>Mon don ouvre-t-il droit à une réduction d'impôt ?</summary><p>Non. L'association P'tite Tête ne délivre pas de reçu fiscal : les dons ne sont pas déductibles des impôts.</p></details>
+        <details><summary>Pourquoi l'assistant IA a-t-il un coût ?</summary><p>Un modèle d'IA tourne sur des serveurs facturés à l'usage. Vos dons paient l'assistant en ligne pendant le développement et les essais. Hors ligne, PlanCraft reste utilisable sans IA, et chacun pourra brancher son propre assistant.</p></details>
+        <details><summary>Pourquoi ne pas utiliser les normes gratuitement ?</summary><p>Nous le faisons quand c'est possible : les textes de loi sont gratuits, et l'édition 2002 de la NF C 15-100, rendue obligatoire par arrêté, se consulte gratuitement en ligne. Mais l'édition 2024, que suivent aujourd'hui les électriciens et le Consuel, les DTU et la norme des garde-corps restent payants.</p></details>
+        <details><summary>Comment suivre l'usage de l'argent ?</summary><p>Chaque achat sera listé avec sa facture dans le dépôt du projet, et la jauge de cette page sera mise à jour.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="band dark">
+    <div class="wrap" style="display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+      <h2 style="max-width:16em">Un don, même petit, fait monter le chantier.</h2>
+      <a class="btn" href={URL_DON}>Faire un don sur HelloAsso</a>
+    </div>
+  </section>
+</Base>

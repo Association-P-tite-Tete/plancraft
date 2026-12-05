@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 880" width="420" height="880" role="img" aria-label="Maquette : relevé d'une pièce sur téléphone">
+<defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#EEF0F3"/></pattern></defs>
+<rect x="4" y="4" width="412" height="872" rx="54" fill="#15202B"/><rect x="16" y="16" width="388" height="848" rx="42" fill="#fff"/>
+<rect x="160.0" y="28" width="100" height="26" rx="13" fill="#15202B"/>
+<text x="44" y="98" font-size="26" fill="#15202B" font-weight="700" font-family="'Space Grotesk', Inter, Arial, sans-serif" text-anchor="start" >Relevé</text>
+<text x="44" y="122" font-size="14" fill="#3B4652" font-weight="400" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif" text-anchor="start" >Chambre 2 · étage</text>
+<rect x="300" y="78" width="78" height="34" rx="17" fill="#F4F5F7" stroke="#DDE1E6"/><text x="339" y="100" font-size="13" fill="#15202B" font-weight="600" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif" text-anchor="middle" >LiDAR</text>
+<rect x="32" y="146" width="356" height="400" rx="16" fill="url(#g)" stroke="#DDE1E6"/>
+<path d="M80 200H340V480H190V400H80Z" fill="#F3F7EF" stroke="#2B3440" stroke-width="10" stroke-linejoin="miter"/>
+<path d="M150 195H230" stroke="#fff" stroke-width="12"/><path d="M150 195H230" stroke="#8A5A1F" stroke-width="2"/>
+<path d="M300 480V420A60 60 0 0 0 240 480" fill="none" stroke="#8A5A1F" stroke-width="2"/>
+<g stroke="#6D3FC4" stroke-width="1.5" fill="none"><path d="M80 176H340M80 170V182M340 170V182M362 200V480M356 200H368M356 480H368"/></g>
+<text x="210" y="170" font-size="13" fill="#6D3FC4" font-weight="500" font-family="'JetBrains Mono', Consolas, monospace" text-anchor="middle" >3,42</text><text x="376" y="345" font-size="13" fill="#6D3FC4" font-weight="500" font-family="'JetBrains Mono', Consolas, monospace" text-anchor="middle" transform="rotate(90 376 345)">3,68</text>
+<path d="M80 400H190" stroke="#D61F69" stroke-width="4"/><rect x="96" y="410" width="80" height="26" rx="6" fill="#D61F69"/><text x="136" y="428" font-size="13" fill="#fff" font-weight="500" font-family="'JetBrains Mono', Consolas, monospace" text-anchor="middle" >1,46 ?</text>
+<text x="210" y="330" font-size="18" fill="#15202B" font-weight="700" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif" text-anchor="middle" >11,6 m²</text>
+<text x="44" y="586" font-size="13" fill="#3B4652" font-weight="400" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif" text-anchor="start" >Dernière mesure</text><text x="44" y="612" font-size="18" fill="#15202B" font-weight="700" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif" text-anchor="start" >Retour de mur : 1,46 m</text>
+<text x="44" y="636" font-size="13" fill="#8A5A00" font-weight="400" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif" text-anchor="start" >À confirmer au télémètre</text>
+<rect x="32" y="660" width="356" height="60" rx="16" fill="#15202B"/><text x="210" y="697" font-size="17" fill="#fff" font-weight="600" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif" text-anchor="middle" >Mesurer ce mur</text>
+<rect x="32" y="732" width="172" height="52" rx="14" fill="#fff" stroke="#DDE1E6"/><text x="118" y="764" font-size="15" fill="#15202B" font-weight="600" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif" text-anchor="middle" >Photo</text>
+<rect x="216" y="732" width="172" height="52" rx="14" fill="#fff" stroke="#DDE1E6"/><text x="302" y="764" font-size="15" fill="#15202B" font-weight="600" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif" text-anchor="middle" >Note vocale</text>
+<text x="210" y="822" font-size="12" fill="#3B4652" font-weight="400" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif" text-anchor="middle" >Synchronisé avec le projet sur l'ordinateur</text>
+<rect x="150.0" y="846" width="120" height="5" rx="2.5" fill="#15202B"/>
+</svg>
