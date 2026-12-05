@@ -22,7 +22,7 @@ import { ACHATS, PALIERS, URL_DON, eur } from "../data/soutien";
       <div class="cards">
         <div class="card">
           <h3>Les normes officielles</h3>
-          <p>Pour vérifier une installation électrique ou un garde-corps, il faut lire le texte officiel, vendu souvent plus de 1 000 € l'unité. Nous les achetons pour l'équipe ; leur texte n'est jamais publié.</p>
+          <p>Pour vérifier une installation électrique ou un garde-corps, il faut lire le texte officiel, vendu par l'AFNOR et ses homologues étrangers, souvent plusieurs centaines d'euros l'unité. Nous les achetons pour l'équipe ; leur texte n'est jamais publié.</p>
         </div>
         <div class="card">
           <h3>La signature du logiciel</h3>
@@ -30,7 +30,7 @@ import { ACHATS, PALIERS, URL_DON, eur } from "../data/soutien";
         </div>
         <div class="card">
           <h3>Serveurs et services d'IA</h3>
-          <p>L'assistant en ligne, la version navigateur et les tests automatiques tournent sur des serveurs et des modèles d'IA payants. Les dons au-delà des paliers couvrent ces frais courants.</p>
+          <p>L'assistant en ligne, la version navigateur et les tests automatiques tournent sur des serveurs et des modèles d'IA payants. Les paliers financent deux ans de serveur et de crédits d'IA.</p>
         </div>
       </div>
     </div>
@@ -40,7 +40,7 @@ import { ACHATS, PALIERS, URL_DON, eur } from "../data/soutien";
     <div class="wrap two top">
       <div>
         <h2>Les paliers</h2>
-        <p class="mute" style="margin-top:18px">Chaque palier atteint débloque une partie du travail. Tout surplus va au palier suivant, puis aux frais de serveurs et de services d'IA.</p>
+        <p class="mute" style="margin-top:18px">Chaque palier atteint débloque une partie du travail.</p>
         <div class="cards" style="grid-template-columns:minmax(0,1fr)">
           {PALIERS.map((p) => (
             <div class="card"><span class="mono">{eur(p.seuil)}</span><h3>Palier {p.n} : {p.nom}</h3><p class="mute">{p.texte}</p></div>
@@ -64,7 +64,8 @@ import { ACHATS, PALIERS, URL_DON, eur } from "../data/soutien";
             <tr class="p"><td>Objectif total</td><td class="n mono">{eur(ACHATS.reduce((s, a) => s + a.cout, 0))}</td></tr>
           </tbody>
         </table>
-        <p class="mute" style="font-size:13px;margin-top:10px">Prix publics relevés en décembre 2026, arrondis. Les montants marqués « estimation » seront précisés avant achat.</p>
+        <p class="mute" style="font-size:13px;margin-top:10px">Prix publics TTC relevés en décembre 2026, arrondis. Les paliers sont cumulatifs : chaque palier inclut le précédent. Tout surplus va au palier suivant.</p>
+        <p class="mute" style="font-size:13px;margin-top:6px">De nouveaux paliers s'ajouteront au fur et à mesure de l'avancement du projet.</p>
       </div>
     </div>
   </section>
