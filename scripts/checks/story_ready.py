@@ -51,7 +51,37 @@ def readiness_problems(markdown, cfg):
     return problems
 
 
+def backlog_module(root=ROOT):
+    """Charge scripts/backlog.py (gabarit BMAD) en le faisant pointer sur `root`."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("plancraft_backlog", root / "scripts/backlog.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.ROOT, mod.STORIES = root, root / "docs/stories"
+    return mod
+
+
+def check_with_backlog(story_id, root=ROOT):
+    """Story prête au sens du gabarit BMAD : état « prête » et `backlog.py check` sans erreur."""
+    gen = backlog_module(root)
+    known = gen.all_stories()
+    if story_id not in known:
+        return [f"{story_id} absente de docs/backlog.yaml"]
+    fm, _ = gen.read_story(story_id)
+    if fm is None:
+        return ["ébauche générée : story pas encore affinée au gabarit BMAD (docs/stories/_gabarit.md)"]
+    inv_file = root / "docs/invariants.md"
+    invariants = set(re.findall(r"\*\*(INV-\d+)\b", inv_file.read_text(encoding="utf-8"))) if inv_file.exists() else set()
+    errs, _ = gen.check_story(story_id, known, invariants)
+    st = gen.state(story_id)
+    if st != "prête":
+        errs.append(f"état « {st} » (refined: true et aucun « Inconnu : » dans Notes requis)")
+    return errs
+
+
 def check_story_file(story_id, cfg, root=ROOT):
+    if cfg["story_ready"].get("checker", "sections") == "backlog":
+        return check_with_backlog(story_id, root)
     path = root / f"docs/stories/{story_id}.md"
     if not path.exists():
         return [f"fichier docs/stories/{story_id}.md absent"]
