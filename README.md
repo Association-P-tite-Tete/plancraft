@@ -43,13 +43,17 @@ par HelloAsso (0 % de commission pour l'association) :
 
 | Palier | Ce que nous achetons | Coût | Cumul |
 |---|---|---:|---:|
-| 1. Les fondations | Normes NF C 15-100 (série 2024, contrôles électriques, S08.4, S18.5) | 1 250 € | |
-| | Signature du programme Windows, 1 an | 110 € | |
-| | Adhésion développeur Apple (signature macOS), 1 an | 99 € | **1 459 €** |
-| 2. Les murs | NF P01-012 (garde-corps) et règles d'escaliers (S18.6), estimation | 300 € | |
-| | DTU utiles (maçonnerie, plâtrerie, menuiserie, couverture, peinture), estimation | 1 200 € | **2 959 €** |
-| 3. Le toit | Règles électriques de Suisse et du Québec (E23), estimation | 700 € | |
+| 1. Les fondations | Signature du programme Windows, 1 an | 110 € | |
+| | Adhésion développeur Apple (signature macOS), 1 an | 99 € | |
+| | NF P01-012 (garde-corps) et règles d'escaliers (S18.6), estimation | 300 € | **509 €** |
+| 2. Les murs | Normes NF C 15-100, édition 2024 (contrôles électriques, S08.4, S18.5) | 1 250 € | **1 759 €** |
+| 3. Le toit | DTU utiles (maçonnerie, plâtrerie, menuiserie, couverture, peinture), estimation | 1 200 € | |
+| | Règles électriques de Suisse et du Québec (E23), estimation | 700 € | |
 | | Renouvellement des abonnements et signatures, an 2, estimation | 300 € | **3 959 €** |
+
+Les premiers contrôles électriques s'appuient sur l'édition 2002 de la NF C 15-100 (titre 10, rendu
+obligatoire par l'arrêté du 3 août 2016), consultable gratuitement sur le site de l'AFNOR ; l'édition 2024,
+appliquée par la profession depuis septembre 2025, est payante.
 
 Les normes achetées servent à vérifier nos règles, toujours reformulées avec nos mots : aucun extrait
 de norme payante n'est publié dans le dépôt. Prix publics relevés en décembre 2026 ; les estimations
