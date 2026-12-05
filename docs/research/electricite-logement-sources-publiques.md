@@ -86,6 +86,31 @@ sources publiques », jusqu'à un contrôle sur le texte 2024 acheté.
 | Tableau | réserve de 20 % en maison individuelle ; gaine technique logement obligatoire en neuf |
 | Application | publiée le 2024-08-23, obligatoire à partir du 2025-09-01 (travaux neufs, extensions, rénovations complètes) |
 
+## Édition 2002 (amendement A3, 2010) : écarts avec 2024
+
+Valeurs fournies par Thomas pour l'édition 2002/A3, recoupées quand c'est possible avec des guides
+publics. Elles servent aux projets dont la date de référence est antérieure au 2025-09-01 (S18.9).
+Ne sont listées que les valeurs différentes de la série 2024. Statut : `unverified`.
+
+| Règle | Valeur 2002/A3 | Recoupement public |
+| --- | --- | --- |
+| Séjour | 1 prise par tranche de 4 m², minimum 5, jusqu'à 40 m² ; minimum 10 au-delà de 40 m² | règle « par 4 m², minimum 5 » recoupée ; seuil 40 m² / 10 prises non recoupé (l'A5 de 2015 passe à « minimum 7 au-delà de 28 m² ») |
+| Prises par circuit | 5 max en 1,5 mm² / 16 A ; 8 max en 2,5 mm² / 20 A | recoupé (guides pratiques sur la période 2002-2015) |
+| Prises du plan de travail | 8 max sur le circuit dédié | non recoupé |
+| Éclairage | 2 circuits minimum si le logement dépasse 35 m², sinon 1 | recoupé |
+| Différentiels 30 mA | nombre fixé par la surface : ≤ 35 m², 35 à 100 m², > 100 m² | principe recoupé ; nombres par palier divergents selon les sources, à confirmer |
+| Recharge de véhicule, communication RJ45, type F | absents de l'édition 2002/A3 | recoupé |
+| Application | en vigueur au 2010-02-13 ; remplacée par l'A5 (2015) puis par la série 2024 | recoupé |
+
+Sources de recoupement : [Legrand, guide amendement 5](https://www.legrand.fr/sites/default/files/legrand-norme-nfc-15-100.pdf),
+[ABB, amendement 5](https://library.e.abb.com/public/5ce5a4dd0ee94d5792a57151d9fd7fd2/NF%20C%2015-100%20amendement%205.pdf),
+[Meleec, fiche A5](http://www.meleec.org/Pages/Amendement_A5.pdf),
+[installation-renovation-electrique.com](https://www.installation-renovation-electrique.com/installation-electrique/raccordement-electrique/cabler-vos-prises-electriques-en-1-5mm2/).
+
+Point de vigilance : entre l'A3 (2010) et la série 2024, l'amendement A5 (2015) a changé plusieurs
+valeurs (prises par circuit, différentiels, séjour). Un projet de 2016 à 2025 relève de l'A5 : ses
+valeurs sont proches de celles de 2024 et restent à saisir comme troisième version datée.
+
 ## Liens
 
 - [Legrand, prises de courant](https://www.legrand.fr/actualites/les-prises-de-courant-norme-nfc-15-100)
