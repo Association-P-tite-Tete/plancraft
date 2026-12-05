@@ -1,6 +1,6 @@
 // Données de la campagne de soutien, reprises de la page de campagne.
 // À mettre à jour à la main : URL de la collecte HelloAsso et montant collecté.
-export const URL_DON = "https://www.helloasso.com/associations/A-RENSEIGNER";
+export const URL_DON = "https://www.helloasso.com/associations/p-tite-tete/collectes/plancraft-un-logiciel-libre-pour-dessiner-et-renover-sa-maison";
 export const COLLECTE = 0;
 
 export type Achat = { palier: number; titre: string; cout: number; estimation: boolean };
