@@ -51,8 +51,10 @@ prête, préfixes de branche, motifs interdits) sont dans `.github/plancraft-che
   attendues. L'étiquette `ready` est retirée si la story n'est pas complète.
 - **Chaque nuit** (`backlog-sync.yml`) : rapport de cohérence backlog / tickets dans un ticket unique
   étiqueté `backlog-report`.
-- La liste des noms de produits interdits n'est pas dans le dépôt : elle est dans la variable
-  GitHub Actions `CLEANROOM_DENYLIST` (Settings > Secrets and variables > Actions > Variables).
+- La liste des noms de produits interdits n'est pas dans le dépôt : elle est dans le secret
+  GitHub Actions `CLEANROOM_DENYLIST` (Settings > Secrets and variables > Actions > Secrets), masqué
+  dans les journaux publics. Les PR venant d'un fork ne reçoivent pas les secrets : le contrôle des
+  noms y est signalé « non contrôlé » et se fait à la relecture.
 - En local : `python3 -m unittest discover -s scripts/checks -p "test_*.py"`,
   `python3 scripts/checks/backlog_lint.py`, `python3 scripts/checks/story_ready.py --all`.
 

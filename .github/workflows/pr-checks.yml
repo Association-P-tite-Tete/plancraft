@@ -36,7 +36,9 @@ jobs:
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          CLEANROOM_DENYLIST: ${{ vars.CLEANROOM_DENYLIST }}
+          # Secret : valeur masquée dans les journaux publics. La variable sert de repli le temps
+          # de la migration ; à supprimer une fois le secret créé.
+          CLEANROOM_DENYLIST: ${{ secrets.CLEANROOM_DENYLIST || vars.CLEANROOM_DENYLIST }}
         run: python3 scripts/checks/pr_check.py
 
   backlog:

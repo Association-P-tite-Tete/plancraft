@@ -154,7 +154,7 @@ def check_cleanroom(diff, cfg, denylist, rep):
                     rep.error("Clean-room", f"{p} : nom de produit interdit (liste CLEANROOM_DENYLIST)")
                     found = True
     if not denylist:
-        rep.warn("Clean-room", "variable CLEANROOM_DENYLIST vide : noms de produits non contrôlés")
+        rep.warn("Clean-room", "secret CLEANROOM_DENYLIST vide ou absent (PR d'un fork ?) : noms de produits non contrôlés")
     if not found:
         rep.ok("Analyse clean-room du diff")
 
