@@ -14,7 +14,7 @@
 - [E11 — Mise en page et impression](E11.md) (9 stories)
 - [E12 — Import / export](E12.md) (18 stories)
 - [E13 — Pilotage IA de bout en bout](E13.md) (6 stories)
-- [E14 — Modes simple et avancé, interface](E14.md) (6 stories)
+- [E14 — Modes simple et avancé, interface](E14.md) (21 stories)
 - [E15 — Toiture et charpente (après MVP)](E15.md) (4 stories)
 - [E16 — Phasage de rénovation (existant, démoli, projeté)](E16.md) (4 stories)
 - [E17 — Métrés, nomenclatures et chiffrage](E17.md) (8 stories)
