@@ -54,7 +54,6 @@ Le serveur suit la **spécification MCP 2026-07-28**, la dernière publiée, et 
   que la version utilisée couvre bien la 2026-07-28 (support en bêta au moment de la rédaction).
   Tests de conformité dans la CI.
 
-## Bibliothèques libres envisagées
-`truck` ou `opencascade-rs` (géométrie), `ifc_rs`/IfcOpenShell (via export), `dxf`, `printpdf`,
-`lyon` (tracés 2D), `rmcp` (SDK Rust officiel MCP, spec 2026-07-28), `tauri`, `wgpu`. Licences compatibles MIT/Apache à vérifier
-à chaque ajout.
+## Bibliothèques et technologies
+Voir [ADR 0001 — Architecture logicielle et choix technologiques](adr/0001-architecture-et-technologies.md)
+(statut : accepté le 2026-12-05). Toute nouvelle dépendance suit la politique de la section 11 de cet ADR.

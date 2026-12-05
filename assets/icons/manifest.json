@@ -1,0 +1,782 @@
+{
+ "version": 1,
+ "grid": 32,
+ "ink": "#15202B",
+ "styles": {
+  "outils": "calque",
+  "metiers": "pastille",
+  "objets": "volume"
+ },
+ "icons": [
+  {
+   "id": "wall",
+   "style": "calque",
+   "file": "outils/wall.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Mur",
+   "command_hint": "wall.create"
+  },
+  {
+   "id": "partition",
+   "style": "calque",
+   "file": "outils/partition.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Cloison",
+   "command_hint": "wall.create"
+  },
+  {
+   "id": "lining",
+   "style": "calque",
+   "file": "outils/lining.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Doublage",
+   "command_hint": "wall.lining"
+  },
+  {
+   "id": "slab",
+   "style": "calque",
+   "file": "outils/slab.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Dalle",
+   "command_hint": "slab.create"
+  },
+  {
+   "id": "shaft",
+   "style": "calque",
+   "file": "outils/shaft.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Trémie",
+   "command_hint": "slab.opening"
+  },
+  {
+   "id": "stair",
+   "style": "calque",
+   "file": "outils/stair.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Escalier",
+   "command_hint": "stair.create"
+  },
+  {
+   "id": "door",
+   "style": "calque",
+   "file": "outils/door.svg",
+   "family": "Ouvertures",
+   "accent": "#8A5A1F",
+   "label_fr": "Porte",
+   "command_hint": "door.place"
+  },
+  {
+   "id": "frenchdoor",
+   "style": "calque",
+   "file": "outils/frenchdoor.svg",
+   "family": "Ouvertures",
+   "accent": "#8A5A1F",
+   "label_fr": "Porte-fenêtre",
+   "command_hint": "door.place"
+  },
+  {
+   "id": "window",
+   "style": "calque",
+   "file": "outils/window.svg",
+   "family": "Ouvertures",
+   "accent": "#8A5A1F",
+   "label_fr": "Fenêtre",
+   "command_hint": "window.place"
+  },
+  {
+   "id": "opening",
+   "style": "calque",
+   "file": "outils/opening.svg",
+   "family": "Ouvertures",
+   "accent": "#8A5A1F",
+   "label_fr": "Ouverture libre",
+   "command_hint": "opening.place"
+  },
+  {
+   "id": "rooms",
+   "style": "calque",
+   "file": "outils/rooms.svg",
+   "family": "Pièces",
+   "accent": "#3F7D20",
+   "label_fr": "Pièce",
+   "command_hint": "room.detect"
+  },
+  {
+   "id": "table",
+   "style": "calque",
+   "file": "outils/table.svg",
+   "family": "Pièces",
+   "accent": "#3F7D20",
+   "label_fr": "Tableau de surfaces",
+   "command_hint": "room.schedule"
+  },
+  {
+   "id": "text",
+   "style": "calque",
+   "file": "outils/text.svg",
+   "family": "Pièces",
+   "accent": "#3F7D20",
+   "label_fr": "Étiquette",
+   "command_hint": "room.label"
+  },
+  {
+   "id": "outlet",
+   "style": "calque",
+   "file": "outils/outlet.svg",
+   "family": "Électricité",
+   "accent": "#C2410C",
+   "label_fr": "Prise",
+   "command_hint": "elec.outlet.place"
+  },
+  {
+   "id": "switch",
+   "style": "calque",
+   "file": "outils/switch.svg",
+   "family": "Électricité",
+   "accent": "#C2410C",
+   "label_fr": "Interrupteur",
+   "command_hint": "elec.switch.place"
+  },
+  {
+   "id": "light",
+   "style": "calque",
+   "file": "outils/light.svg",
+   "family": "Électricité",
+   "accent": "#C2410C",
+   "label_fr": "Point lumineux",
+   "command_hint": "elec.light.place"
+  },
+  {
+   "id": "panel",
+   "style": "calque",
+   "file": "outils/panel.svg",
+   "family": "Électricité",
+   "accent": "#C2410C",
+   "label_fr": "Tableau",
+   "command_hint": "elec.panel.place"
+  },
+  {
+   "id": "circuit",
+   "style": "calque",
+   "file": "outils/circuit.svg",
+   "family": "Électricité",
+   "accent": "#C2410C",
+   "label_fr": "Circuit",
+   "command_hint": "elec.circuit.link"
+  },
+  {
+   "id": "drop",
+   "style": "calque",
+   "file": "outils/drop.svg",
+   "family": "Eau",
+   "accent": "#0B6BCB",
+   "label_fr": "Arrivée d'eau",
+   "command_hint": "water.supply.place"
+  },
+  {
+   "id": "drain",
+   "style": "calque",
+   "file": "outils/drain.svg",
+   "family": "Eau",
+   "accent": "#0B6BCB",
+   "label_fr": "Évacuation",
+   "command_hint": "water.drain.place"
+  },
+  {
+   "id": "sink",
+   "style": "calque",
+   "file": "outils/sink.svg",
+   "family": "Cuisine et bains",
+   "accent": "#0F766E",
+   "label_fr": "Évier, lavabo",
+   "command_hint": "fixture.place"
+  },
+  {
+   "id": "wc",
+   "style": "calque",
+   "file": "outils/wc.svg",
+   "family": "Cuisine et bains",
+   "accent": "#0F766E",
+   "label_fr": "WC",
+   "command_hint": "fixture.place"
+  },
+  {
+   "id": "shower",
+   "style": "calque",
+   "file": "outils/shower.svg",
+   "family": "Cuisine et bains",
+   "accent": "#0F766E",
+   "label_fr": "Douche",
+   "command_hint": "fixture.place"
+  },
+  {
+   "id": "cabinet",
+   "style": "calque",
+   "file": "outils/cabinet.svg",
+   "family": "Cuisine et bains",
+   "accent": "#0F766E",
+   "label_fr": "Meuble bas",
+   "command_hint": "kitchen.unit.place"
+  },
+  {
+   "id": "worktop",
+   "style": "calque",
+   "file": "outils/worktop.svg",
+   "family": "Cuisine et bains",
+   "accent": "#0F766E",
+   "label_fr": "Plan de travail",
+   "command_hint": "kitchen.worktop"
+  },
+  {
+   "id": "kitchen",
+   "style": "calque",
+   "file": "outils/kitchen.svg",
+   "family": "Cuisine et bains",
+   "accent": "#0F766E",
+   "label_fr": "Plaque de cuisson",
+   "command_hint": "kitchen.appliance"
+  },
+  {
+   "id": "dims",
+   "style": "calque",
+   "file": "outils/dims.svg",
+   "family": "Cotation et vues",
+   "accent": "#6D3FC4",
+   "label_fr": "Cote",
+   "command_hint": "dim.create"
+  },
+  {
+   "id": "measure",
+   "style": "calque",
+   "file": "outils/measure.svg",
+   "family": "Cotation et vues",
+   "accent": "#6D3FC4",
+   "label_fr": "Mesure",
+   "command_hint": "measure"
+  },
+  {
+   "id": "section",
+   "style": "calque",
+   "file": "outils/section.svg",
+   "family": "Cotation et vues",
+   "accent": "#6D3FC4",
+   "label_fr": "Coupe",
+   "command_hint": "view.section"
+  },
+  {
+   "id": "elevation",
+   "style": "calque",
+   "file": "outils/elevation.svg",
+   "family": "Cotation et vues",
+   "accent": "#6D3FC4",
+   "label_fr": "Élévation",
+   "command_hint": "view.elevation"
+  },
+  {
+   "id": "plan",
+   "style": "calque",
+   "file": "outils/plan.svg",
+   "family": "Cotation et vues",
+   "accent": "#6D3FC4",
+   "label_fr": "Plan",
+   "command_hint": "view.plan"
+  },
+  {
+   "id": "cube",
+   "style": "calque",
+   "file": "outils/cube.svg",
+   "family": "Cotation et vues",
+   "accent": "#6D3FC4",
+   "label_fr": "Vue 3D",
+   "command_hint": "view.3d"
+  },
+  {
+   "id": "eye",
+   "style": "calque",
+   "file": "outils/eye.svg",
+   "family": "Cotation et vues",
+   "accent": "#6D3FC4",
+   "label_fr": "Visite",
+   "command_hint": "view.walk"
+  },
+  {
+   "id": "ph-exist",
+   "style": "calque",
+   "file": "outils/ph-exist.svg",
+   "family": "Phases",
+   "accent": "#C81E1E",
+   "label_fr": "Existant",
+   "command_hint": "phase.set"
+  },
+  {
+   "id": "ph-demo",
+   "style": "calque",
+   "file": "outils/ph-demo.svg",
+   "family": "Phases",
+   "accent": "#C81E1E",
+   "label_fr": "Démoli",
+   "command_hint": "phase.set"
+  },
+  {
+   "id": "ph-proj",
+   "style": "calque",
+   "file": "outils/ph-proj.svg",
+   "family": "Phases",
+   "accent": "#C81E1E",
+   "label_fr": "Projeté",
+   "command_hint": "phase.set"
+  },
+  {
+   "id": "select",
+   "style": "calque",
+   "file": "outils/select.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Sélection"
+  },
+  {
+   "id": "hand",
+   "style": "calque",
+   "file": "outils/hand.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Déplacer"
+  },
+  {
+   "id": "undo",
+   "style": "calque",
+   "file": "outils/undo.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Annuler",
+   "command_hint": "history.undo"
+  },
+  {
+   "id": "redo",
+   "style": "calque",
+   "file": "outils/redo.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Rétablir",
+   "command_hint": "history.redo"
+  },
+  {
+   "id": "history",
+   "style": "calque",
+   "file": "outils/history.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Journal"
+  },
+  {
+   "id": "ask",
+   "style": "calque",
+   "file": "outils/ask.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Demander"
+  },
+  {
+   "id": "mic",
+   "style": "calque",
+   "file": "outils/mic.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Dicter"
+  },
+  {
+   "id": "comment",
+   "style": "calque",
+   "file": "outils/comment.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Commenter"
+  },
+  {
+   "id": "camera",
+   "style": "calque",
+   "file": "outils/camera.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Photo"
+  },
+  {
+   "id": "pin",
+   "style": "calque",
+   "file": "outils/pin.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Repère"
+  },
+  {
+   "id": "laser",
+   "style": "calque",
+   "file": "outils/laser.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Télémètre"
+  },
+  {
+   "id": "scan",
+   "style": "calque",
+   "file": "outils/scan.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Scanner"
+  },
+  {
+   "id": "pencil",
+   "style": "calque",
+   "file": "outils/pencil.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Croquis"
+  },
+  {
+   "id": "levels",
+   "style": "calque",
+   "file": "outils/levels.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Niveaux"
+  },
+  {
+   "id": "layers",
+   "style": "calque",
+   "file": "outils/layers.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Calques"
+  },
+  {
+   "id": "check",
+   "style": "calque",
+   "file": "outils/check.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Contrôles"
+  },
+  {
+   "id": "alert",
+   "style": "calque",
+   "file": "outils/alert.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Alerte"
+  },
+  {
+   "id": "sliders",
+   "style": "calque",
+   "file": "outils/sliders.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Réglages"
+  },
+  {
+   "id": "globe",
+   "style": "calque",
+   "file": "outils/globe.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Langue, normes"
+  },
+  {
+   "id": "search",
+   "style": "calque",
+   "file": "outils/search.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Rechercher"
+  },
+  {
+   "id": "import",
+   "style": "calque",
+   "file": "outils/import.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Importer",
+   "command_hint": "project.import"
+  },
+  {
+   "id": "export",
+   "style": "calque",
+   "file": "outils/export.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Exporter",
+   "command_hint": "project.export"
+  },
+  {
+   "id": "print",
+   "style": "calque",
+   "file": "outils/print.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Imprimer",
+   "command_hint": "sheet.print"
+  },
+  {
+   "id": "sheet",
+   "style": "calque",
+   "file": "outils/sheet.svg",
+   "family": "Application",
+   "accent": "#D61F69",
+   "label_fr": "Feuille",
+   "command_hint": "sheet.create"
+  },
+  {
+   "id": "plus",
+   "style": "calque",
+   "file": "outils/plus.svg",
+   "family": "Application",
+   "accent": "#15202B",
+   "label_fr": "Ajouter"
+  },
+  {
+   "id": "menu",
+   "style": "calque",
+   "file": "outils/menu.svg",
+   "family": "Application",
+   "accent": "#15202B",
+   "label_fr": "Menu"
+  },
+  {
+   "id": "close",
+   "style": "calque",
+   "file": "outils/close.svg",
+   "family": "Application",
+   "accent": "#15202B",
+   "label_fr": "Fermer"
+  },
+  {
+   "id": "ok",
+   "style": "calque",
+   "file": "outils/ok.svg",
+   "family": "Application",
+   "accent": "#15202B",
+   "label_fr": "Valider"
+  },
+  {
+   "id": "chev",
+   "style": "calque",
+   "file": "outils/chev.svg",
+   "family": "Application",
+   "accent": "#15202B",
+   "label_fr": "Suivant"
+  },
+  {
+   "id": "metier-structure",
+   "style": "pastille",
+   "file": "metiers/structure.svg",
+   "family": "Métiers",
+   "accent": "#15202B",
+   "label_fr": "Structure"
+  },
+  {
+   "id": "metier-door",
+   "style": "pastille",
+   "file": "metiers/door.svg",
+   "family": "Métiers",
+   "accent": "#8A5A1F",
+   "label_fr": "Ouvertures"
+  },
+  {
+   "id": "metier-rooms",
+   "style": "pastille",
+   "file": "metiers/rooms.svg",
+   "family": "Métiers",
+   "accent": "#3F7D20",
+   "label_fr": "Pièces"
+  },
+  {
+   "id": "metier-outlet",
+   "style": "pastille",
+   "file": "metiers/outlet.svg",
+   "family": "Métiers",
+   "accent": "#C2410C",
+   "label_fr": "Électricité"
+  },
+  {
+   "id": "metier-drop",
+   "style": "pastille",
+   "file": "metiers/drop.svg",
+   "family": "Métiers",
+   "accent": "#0B6BCB",
+   "label_fr": "Eau"
+  },
+  {
+   "id": "metier-kitchen",
+   "style": "pastille",
+   "file": "metiers/kitchen.svg",
+   "family": "Métiers",
+   "accent": "#0F766E",
+   "label_fr": "Cuisine et bains"
+  },
+  {
+   "id": "metier-dims",
+   "style": "pastille",
+   "file": "metiers/dims.svg",
+   "family": "Métiers",
+   "accent": "#6D3FC4",
+   "label_fr": "Cotation"
+  },
+  {
+   "id": "metier-sheet",
+   "style": "pastille",
+   "file": "metiers/sheet.svg",
+   "family": "Métiers",
+   "accent": "#4B5563",
+   "label_fr": "Mise en page"
+  },
+  {
+   "id": "metier-roof",
+   "style": "pastille",
+   "file": "metiers/roof.svg",
+   "family": "Métiers",
+   "accent": "#7A4B2A",
+   "label_fr": "Toiture"
+  },
+  {
+   "id": "metier-terrain",
+   "style": "pastille",
+   "file": "metiers/terrain.svg",
+   "family": "Métiers",
+   "accent": "#3F7D20",
+   "label_fr": "Terrain"
+  },
+  {
+   "id": "metier-furniture",
+   "style": "pastille",
+   "file": "metiers/furniture.svg",
+   "family": "Métiers",
+   "accent": "#8A5A1F",
+   "label_fr": "Mobilier"
+  },
+  {
+   "id": "objet-canape",
+   "style": "volume",
+   "file": "objets/canape.svg",
+   "family": "Bibliothèque",
+   "accent": "#8A5A1F",
+   "label_fr": "Canapé"
+  },
+  {
+   "id": "objet-lit",
+   "style": "volume",
+   "file": "objets/lit.svg",
+   "family": "Bibliothèque",
+   "accent": "#8A5A1F",
+   "label_fr": "Lit"
+  },
+  {
+   "id": "objet-table",
+   "style": "volume",
+   "file": "objets/table.svg",
+   "family": "Bibliothèque",
+   "accent": "#8A5A1F",
+   "label_fr": "Table"
+  },
+  {
+   "id": "objet-chaise",
+   "style": "volume",
+   "file": "objets/chaise.svg",
+   "family": "Bibliothèque",
+   "accent": "#8A5A1F",
+   "label_fr": "Chaise"
+  },
+  {
+   "id": "objet-armoire",
+   "style": "volume",
+   "file": "objets/armoire.svg",
+   "family": "Bibliothèque",
+   "accent": "#8A5A1F",
+   "label_fr": "Armoire"
+  },
+  {
+   "id": "objet-baignoire",
+   "style": "volume",
+   "file": "objets/baignoire.svg",
+   "family": "Bibliothèque",
+   "accent": "#0B6BCB",
+   "label_fr": "Baignoire"
+  },
+  {
+   "id": "objet-douche",
+   "style": "volume",
+   "file": "objets/douche.svg",
+   "family": "Bibliothèque",
+   "accent": "#0B6BCB",
+   "label_fr": "Douche"
+  },
+  {
+   "id": "objet-lavabo",
+   "style": "volume",
+   "file": "objets/lavabo.svg",
+   "family": "Bibliothèque",
+   "accent": "#0F766E",
+   "label_fr": "Lavabo"
+  },
+  {
+   "id": "objet-wc",
+   "style": "volume",
+   "file": "objets/wc.svg",
+   "family": "Bibliothèque",
+   "accent": "#0F766E",
+   "label_fr": "WC"
+  },
+  {
+   "id": "objet-meuble",
+   "style": "volume",
+   "file": "objets/meuble.svg",
+   "family": "Bibliothèque",
+   "accent": "#0F766E",
+   "label_fr": "Meuble bas"
+  },
+  {
+   "id": "objet-cuisiniere",
+   "style": "volume",
+   "file": "objets/cuisiniere.svg",
+   "family": "Bibliothèque",
+   "accent": "#C2410C",
+   "label_fr": "Cuisinière"
+  },
+  {
+   "id": "objet-frigo",
+   "style": "volume",
+   "file": "objets/frigo.svg",
+   "family": "Bibliothèque",
+   "accent": "#4B5563",
+   "label_fr": "Réfrigérateur"
+  },
+  {
+   "id": "objet-porte",
+   "style": "volume",
+   "file": "objets/porte.svg",
+   "family": "Bibliothèque",
+   "accent": "#8A5A1F",
+   "label_fr": "Porte"
+  },
+  {
+   "id": "objet-fenetre",
+   "style": "volume",
+   "file": "objets/fenetre.svg",
+   "family": "Bibliothèque",
+   "accent": "#0B6BCB",
+   "label_fr": "Fenêtre"
+  },
+  {
+   "id": "objet-escalier",
+   "style": "volume",
+   "file": "objets/escalier.svg",
+   "family": "Bibliothèque",
+   "accent": "#15202B",
+   "label_fr": "Escalier"
+  }
+ ]
+}
