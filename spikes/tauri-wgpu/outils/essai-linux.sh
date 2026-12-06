@@ -13,7 +13,12 @@ fi
 rm -rf sortie && mkdir -p sortie
 SPIKE_AUTO=12 timeout 90 "$binaire" > sortie/journal.txt 2>&1 &
 pid=$!
-sleep 6
+# Attendre que la fenêtre soit visible (les machines de CI sont lentes), puis laisser le rendu démarrer.
+if ! timeout 40 xdotool search --sync --onlyvisible --name "spike Tauri" >/dev/null; then
+  echo "fenêtre jamais visible"; xwininfo -root -tree | head -30
+fi
+sleep 2
+xwininfo -root -tree | grep -i "spike\|plancraft" | head -5 || true
 import -window root sortie/capture-avant.png
 # Orbite (glisser), zoom (molette), touche R dans la vue ; puis un clic dans le panneau.
 xdotool mousemove 300 300 mousedown 1 mousemove 330 310 mousemove 360 320 mousemove 400 350 mouseup 1
