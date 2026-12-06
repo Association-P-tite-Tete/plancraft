@@ -228,8 +228,9 @@ moins riche, i18n et accessibilité moins avancées. C'est le **plan B** si le t
 
 1. **Fenêtre Tauri + surface wgpu + panneaux HTML** sur Windows, macOS, Linux : redimensionnement,
    DPI, saisie souris/clavier dans la vue. Échec → plan B egui/iced.
-   → **Fait (S00.7)** : Tauri confirmé sous conditions (saisie par greffon wry, panneaux en
-   webviews enfants à côté de la vue, fenêtre X11 enfant sous Linux). DPI et 60 i/s sur GPU
+   → **Fait (S00.7)** : Tauri confirmé sous conditions, vue + panneau vérifiés sur les trois
+   systèmes en CI (saisie par greffon wry, panneaux en webviews enfants à côté de la vue,
+   fenêtre X11 enfant sous Linux, surface créée sur le fil principal). DPI et 60 i/s sur GPU
    intégré à vérifier à la main. Voir `docs/spikes/tauri-wgpu.md`.
 2. **Manifold en Rust natif et wasm32** : 1 000 murs avec ouvertures, mesure du temps et de la
    taille wasm. Échec → `boolmesh`.
