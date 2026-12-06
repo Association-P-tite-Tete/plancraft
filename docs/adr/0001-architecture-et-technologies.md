@@ -233,7 +233,7 @@ moins riche, i18n et accessibilité moins avancées. C'est le **plan B** si le t
 3. **PDF A0 vectoriel** avec `krilla` : plan de 90 m² hachuré et coté, temps de génération et
    rendu dans 3 lecteurs.
    → **Fait (S00.9)** : krilla confirmé ; plan A0 en ~5 ms, échelle juste à 0,00 mm, 3 lecteurs
-   sans avertissement, PDF/A-2b. Hachures en traits réels. Voir `docs/spikes/krilla-a0.md`.
+   sans avertissement, PDF/A-2b validé par veraPDF. Hachures en traits réels. Voir `docs/spikes/krilla-a0.md`.
 4. **IFC 4** minimal (mur, dalle, porte, espace) relu sans erreur par IfcOpenShell en CI.
 5. **MCP 2026-07-28** : `server/discover` et un outil, testés avec le banc de conformité officiel.
 

@@ -26,7 +26,7 @@ feuille A0 paysage (1 189 × 841 mm). Tout est vectoriel : le fichier ne contien
 | REQ-02 échelle 1/50 | Échelle graphique de 5 m rastérisée à 1 270 dpi : **100,00 mm** mesurés pour 100,0 attendus (écart 0,00 mm, tolérance 0,1). |
 | REQ-03 temps | **2 à 6 ms** par plan (médiane sur 5 tours ; cible < 2 s). |
 | REQ-04 trois lecteurs | poppler 24.02, MuPDF 1.23 et Ghostscript 10.02 : rendu sans erreur ni avertissement, rendus superposables (0,5 à 1,3 % de pixels différents à 50 dpi, dus à l'anticrénelage des traits fins ; Ghostscript n'anticrénèle pas). |
-| REQ-05 PDF/A-2b | Le validateur intégré de krilla accepte la variante : il refuse d'écrire un PDF/A non conforme. Validation indépendante par **veraPDF** dans le job CI `spike-krilla-a0.yml`, résultat dans le résumé du job. |
+| REQ-05 PDF/A-2b | **veraPDF 1.30.4 : PASS (PDF/A-2b)**, dans le job CI `spike-krilla-a0.yml`. Le validateur intégré de krilla l'accepte aussi (il refuse d'écrire un PDF/A non conforme). |
 | REQ-06 polices et symboles | DejaVu Sans incorporée en sous-ensemble (CID TrueType, Unicode). `pdftotext` retrouve é è ê à ç ô Œ œ « » ⌀ ² ³ ° ± ×. |
 
 Les vérifications sont automatisées : `outils/verifier.py` (bibliothèque standard Python,
