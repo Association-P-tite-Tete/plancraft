@@ -41,10 +41,21 @@ jobs:
       - name: Essai automatique (Windows, macOS)
         if: runner.os != 'Linux'
         continue-on-error: true
+        env:
+          SPIKE_AUTO: "12"
         run: |
           mkdir -p sortie
-          SPIKE_AUTO=12 timeout 120 ./target/release/spike-tauri-wgpu > sortie/journal.txt 2>&1 || true
-          cat sortie/journal.txt | tail -20
+          ./target/release/spike-tauri-wgpu > sortie/journal.txt 2>&1 &
+          pid=$!
+          sleep 7
+          if [ "$RUNNER_OS" = Windows ]; then
+            pwsh -NoProfile -Command 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $i.Save("sortie/capture.png")' || true
+          else
+            screencapture -x sortie/capture.png || true
+          fi
+          for _ in $(seq 1 60); do kill -0 "$pid" 2>/dev/null || break; sleep 2; done
+          kill "$pid" 2>/dev/null || true
+          tail -20 sortie/journal.txt
           cat sortie/mesures.json | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
