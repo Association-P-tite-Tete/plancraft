@@ -1,0 +1,62 @@
+# Spike S00.9 : plan A0 vectoriel avec krilla (jetable, hors workspace).
+name: Spike krilla A0
+on:
+  pull_request:
+    paths: ["spikes/krilla-a0/**", ".github/workflows/spike-krilla-a0.yml"]
+  push:
+    branches: [main]
+    paths: ["spikes/krilla-a0/**"]
+permissions:
+  contents: read
+jobs:
+  pdf:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: spikes/krilla-a0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "rustfmt, clippy" }
+      - name: Lecteurs libres et police
+        run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils mupdf-tools ghostscript fonts-dejavu-core
+      - run: cargo fmt -- --check
+      - run: cargo clippy --release --all-targets -- -D warnings
+      - run: cargo test --release
+      - name: Génération et temps (REQ-01, REQ-03)
+        run: cargo run --release | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Échelle, trois lecteurs, caractères (REQ-02, REQ-04, REQ-06)
+        run: |
+          for f in sortie/plan-a0.pdf sortie/plan-a0-pdfa2b.pdf; do
+            python3 outils/verifier.py "$f" sortie/captures | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - name: Validation PDF/A-2b par veraPDF (REQ-05)
+        run: |
+          curl -sSLo /tmp/vera.zip https://software.verapdf.org/releases/verapdf-installer.zip
+          unzip -q /tmp/vera.zip -d /tmp/vera
+          cat > /tmp/vera/auto.xml <<'XML'
+          <?xml version="1.0" encoding="UTF-8" standalone="no"?>
+          <AutomatedInstallation langpack="eng">
+            <com.izforge.izpack.panels.htmlhello.HTMLHelloPanel id="welcome"/>
+            <com.izforge.izpack.panels.target.TargetPanel id="install_dir"><installpath>/tmp/verapdf</installpath></com.izforge.izpack.panels.target.TargetPanel>
+            <com.izforge.izpack.panels.packs.PacksPanel id="sdk_pack_select">
+              <pack index="0" name="veraPDF GUI" selected="true"/>
+              <pack index="1" name="veraPDF Batch files" selected="true"/>
+              <pack index="2" name="veraPDF Validation model" selected="false"/>
+              <pack index="3" name="veraPDF Documentation" selected="false"/>
+              <pack index="4" name="veraPDF Sample Plugins" selected="false"/>
+            </com.izforge.izpack.panels.packs.PacksPanel>
+            <com.izforge.izpack.panels.install.InstallPanel id="install"/>
+            <com.izforge.izpack.panels.finish.FinishPanel id="finish"/>
+          </AutomatedInstallation>
+          XML
+          java -jar /tmp/vera/verapdf-greenfield-*/verapdf-izpack-installer-*.jar /tmp/vera/auto.xml
+          /tmp/verapdf/verapdf --version | head -1 | tee -a "$GITHUB_STEP_SUMMARY"
+          /tmp/verapdf/verapdf --flavour 2b --format text sortie/plan-a0-pdfa2b.pdf | tee -a "$GITHUB_STEP_SUMMARY"
+          /tmp/verapdf/verapdf --flavour 2b --format text sortie/plan-a0-pdfa2b.pdf | grep -q '^PASS'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan-a0
+          path: spikes/krilla-a0/sortie/
