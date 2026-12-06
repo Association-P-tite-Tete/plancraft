@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Panneau</title>
+<style>
+  :root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+  body { margin: 0; padding: 16px; background: #f4f4f2; color: #15202b; }
+  h1 { font-size: 16px; margin: 0 0 12px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 16px; }
+  dt { color: #4b5563; } dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+  label { display: block; margin: 12px 0 4px; }
+  input[type=range] { width: 100%; }
+  .note { color: #4b5563; font-size: 12px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<h1>Panneau HTML (webview)</h1>
+<dl>
+  <dt>Images/s</dt><dd id="fps">-</dd>
+  <dt>Trame p50</dt><dd id="p50">-</dd>
+  <dt>Trame p99</dt><dd id="p99">-</dd>
+  <dt>Triangles</dt><dd id="tri">-</dd>
+  <dt>Surface</dt><dd id="surf">-</dd>
+  <dt>Échelle</dt><dd id="dpi">-</dd>
+  <dt>GPU</dt><dd id="gpu">-</dd>
+  <dt>Événements vue</dt><dd id="evt">-</dd>
+  <dt>Dernier</dt><dd id="dernier">-</dd>
+</dl>
+<label for="vitesse">Vitesse de rotation</label>
+<input id="vitesse" type="range" min="0" max="3" step="0.1" value="1">
+<p class="note">Orbite : glisser dans la vue. Zoom : molette. Touche R : recentrer.
+Les clics dans ce panneau ne doivent pas atteindre la vue, et inversement.</p>
+<script>
+  const { listen, emit } = window.__TAURI__.event;
+  const $ = (id) => document.getElementById(id);
+  listen("mesures", (e) => {
+    const m = e.payload;
+    $("fps").textContent = m.fps.toFixed(1);
+    $("p50").textContent = m.p50_ms.toFixed(2) + " ms";
+    $("p99").textContent = m.p99_ms.toFixed(2) + " ms";
+    $("tri").textContent = m.triangles.toLocaleString("fr-FR");
+    $("surf").textContent = `${m.largeur} × ${m.hauteur} px`;
+    $("dpi").textContent = m.echelle.toFixed(2);
+    $("gpu").textContent = m.gpu;
+    $("evt").textContent = m.evenements;
+    $("dernier").textContent = m.dernier;
+  });
+  $("vitesse").addEventListener("input", (e) => emit("vitesse", Number(e.target.value)));
+</script>
+</body>
+</html>
