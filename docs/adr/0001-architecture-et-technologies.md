@@ -230,6 +230,8 @@ moins riche, i18n et accessibilité moins avancées. C'est le **plan B** si le t
    DPI, saisie souris/clavier dans la vue. Échec → plan B egui/iced.
 2. **Manifold en Rust natif et wasm32** : 1 000 murs avec ouvertures, mesure du temps et de la
    taille wasm. Échec → `boolmesh`.
+   → **Fait (S00.8)** : Manifold confirmé via `manifold3d` 0.4.2 ; 1 000 murs en ~0,1 s en natif
+   et en navigateur, module wasm 108 Kio gzip (LLVM 21 requis). Voir `docs/spikes/manifold.md`.
 3. **PDF A0 vectoriel** avec `krilla` : plan de 90 m² hachuré et coté, temps de génération et
    rendu dans 3 lecteurs.
 4. **IFC 4** minimal (mur, dalle, porte, espace) relu sans erreur par IfcOpenShell en CI.

@@ -1,0 +1,51 @@
+# Spike S00.8 : booléens 3D Manifold en natif et en wasm32 (jetable, hors workspace).
+name: Spike Manifold
+on:
+  pull_request:
+    paths: ["spikes/manifold/**", ".github/workflows/spike-manifold.yml"]
+  push:
+    branches: [main]
+    paths: ["spikes/manifold/**"]
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: spikes/manifold
+jobs:
+  natif:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "rustfmt, clippy" }
+      - run: cargo fmt -- --check
+      - run: cargo clippy --release --all-targets -- -D warnings
+      - run: cargo test --release
+      - name: Banc natif (REQ-02)
+        run: cargo run --release | tee -a "$GITHUB_STEP_SUMMARY"
+  wasm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32-unknown-unknown }
+      - name: LLVM 21 (la liaison wasm32 de Manifold exige LLVM 21 ; le 20 d'Ubuntu échoue)
+        run: |
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/llvm.gpg
+          echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-21 main" | sudo tee /etc/apt/sources.list.d/llvm21.list
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang-21 lld-21 libc++-21-dev libc++abi-21-dev
+      - name: Build wasm32 (REQ-03)
+        env: { WASM_CXX_SHIM_LLVM_BIN_DIR: /usr/lib/llvm-21/bin }
+        run: cargo build --release --target wasm32-unknown-unknown --lib --no-default-features --features wasm
+      - name: Taille du module (REQ-04)
+        run: |
+          W=target/wasm32-unknown-unknown/release/spike_manifold.wasm
+          echo "Module wasm : $(stat -c %s $W) octets, gzip -9 : $(gzip -9 -c $W | wc -c) octets" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Banc navigateur Chromium (REQ-03)
+        run: |
+          npm install --no-save playwright@1
+          npx playwright install --with-deps chromium
+          node web/banc.mjs target/wasm32-unknown-unknown/release/spike_manifold.wasm | tee -a "$GITHUB_STEP_SUMMARY"

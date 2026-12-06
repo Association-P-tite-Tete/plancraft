@@ -1,0 +1,29 @@
+[package]
+name = "spike-manifold"
+version = "0.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Spike S00.8 : booléens 3D Manifold en natif et en wasm32 (jetable, hors workspace)"
+
+# Spike isolé : hors du workspace du produit.
+[workspace]
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+manifold3d = { version = "=0.4.2", default-features = false }
+boolmesh = { version = "=0.2.3", optional = true }
+
+[features]
+default = ["natif"]
+# Natif : Manifold parallèle + comparaison avec boolmesh.
+natif = ["manifold3d/parallel", "dep:boolmesh"]
+# Navigateur : wasm32-unknown-unknown, Manifold compilé avec le shim C++ de la liaison.
+wasm = ["manifold3d/unstable-wasm-uu"]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
