@@ -158,7 +158,7 @@ pub enum Cible {
     #[allow(dead_code)]
     Fenetre,
     /// Dans une fenêtre X11 enfant limitée à la vue (Linux).
-    #[allow(dead_code)]
+    #[cfg(target_os = "linux")]
     X11 { xid: u64, affichage: usize },
 }
 
@@ -172,22 +172,14 @@ pub fn lancer(
     std::thread::spawn(move || {
         let instance =
             wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
-        let enfant = matches!(cible, Cible::X11 { .. });
+        let enfant = !matches!(cible, Cible::Fenetre);
         let surface = match cible {
             Cible::Fenetre => instance
                 .create_surface(fenetre.clone())
                 .expect("surface wgpu"),
+            #[cfg(target_os = "linux")]
             Cible::X11 { xid, affichage } => {
-                #[cfg(target_os = "linux")]
                 let (d, w) = crate::linux::poignees(xid, affichage);
-                #[cfg(not(target_os = "linux"))]
-                let (d, w): (
-                    raw_window_handle::RawDisplayHandle,
-                    raw_window_handle::RawWindowHandle,
-                ) = {
-                    let _ = (xid, affichage);
-                    unreachable!()
-                };
                 // SAFETY : la fenêtre X11 enfant vit aussi longtemps que l'application.
                 unsafe {
                     instance
