@@ -48,10 +48,10 @@ class StoryRoot:
 
 
 def pr_report(ref="story/S03.1-murs", title="S03.1 Tracer des murs", body=GOOD_BODY, diff=(),
-              issues=None, denylist=()):
+              issues=None, denylist=(), merged=False):
     issues = issues if issues is not None else {12: issue(12, "S03.1 Tracer des murs")}
     with StoryRoot() as root:
-        return run({"head_ref": ref, "title": title, "body": body}, list(diff), CFG, BACKLOG,
+        return run({"head_ref": ref, "title": title, "body": body, "merged": merged}, list(diff), CFG, BACKLOG,
                    issues.get, list(denylist), root)
 
 
@@ -94,6 +94,12 @@ class PullRequest(unittest.TestCase):
     def test_ticket_autre_story(self):
         rep = pr_report(issues={12: issue(12, "S03.2 Cloisons")})
         self.assertIn("Ticket", rules(rep))
+
+    def test_ticket_deja_ferme(self):
+        closed = {12: issue(12, "S03.1 Tracer des murs", state="closed")}
+        self.assertIn("Ticket", rules(pr_report(issues=closed)))
+        # Contrôle relancé pendant la fusion : le ticket a été fermé par cette PR.
+        self.assertEqual(pr_report(issues=closed, merged=True).errors, [])
 
     def test_story_pas_ready(self):
         rep = pr_report(issues={12: issue(12, "S03.1 Tracer des murs", labels=("story",))})

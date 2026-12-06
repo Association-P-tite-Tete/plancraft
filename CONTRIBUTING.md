@@ -55,6 +55,10 @@ prête, préfixes de branche, motifs interdits) sont dans `.github/plancraft-che
   GitHub Actions `CLEANROOM_DENYLIST` (Settings > Secrets and variables > Actions > Secrets), masqué
   dans les journaux publics. Le workflow `denylist-check.yml` (`pull_request_target`) le contrôle sur
   toutes les PR, forks compris, avec le code de `main` et sans exécuter celui de la PR.
+  Depuis le 2 décembre 2026, GitHub bloque `pull_request_target` par défaut sur les dépôts publics :
+  ce workflow n'est lancé que grâce à une politique d'événements Actions (Settings > Actions >
+  Policies) qui autorise `pull_request_target` pour le seul fichier `.github/workflows/denylist-check.yml`.
+  Sans elle, chaque PR produit un échec « Run failed at startup ».
 - En local : `python3 -m unittest discover -s scripts/checks -p "test_*.py"`,
   `python3 scripts/checks/backlog_lint.py`, `python3 scripts/checks/story_ready.py --all`.
 
