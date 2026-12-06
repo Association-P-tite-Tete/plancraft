@@ -185,8 +185,8 @@ wasm de plusieurs dizaines de Mo, API ancienne), Fornjot (projet arrêté), noya
 - **Navigateur** : le même cœur en wasm32 ; wgpu dessine dans un `<canvas>` (WebGPU, ou WebGL2).
   Même interface web, même code.
 - **Tablette** : Tauri mobile, profil de rendu « Mobile ». Après le MVP.
-- **Interface** : TypeScript + un cadre léger et compilé (Solid ou Svelte, choix laissé au fil
-  interface), icônes SVG maison, i18n Fluent. Une interface web permet le multilingue, les
+- **Interface** : TypeScript + un cadre léger et compilé (**Svelte**, choisi le 2026-12-06 ;
+  Solid écarté), icônes SVG maison, i18n Fluent. Une interface web permet le multilingue, les
   icônes, l'accessibilité et une interface **différente par environnement** (souris, tactile,
   stylet) sans réécrire le cœur.
 - **Point à prouver** : l'empilement surface native + webview dans une même fenêtre est connu
