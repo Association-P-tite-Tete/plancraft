@@ -1,0 +1,66 @@
+# Spike S00.7 : fenêtre Tauri 2, vue wgpu native et panneau HTML (jetable, hors workspace).
+# Les machines de CI n'ont pas de vrai GPU : la cadence mesurée ici est celle d'un rendu logiciel
+# (lavapipe, WARP, GPU paravirtualisé). La cadence sur GPU intégré se vérifie à la main.
+name: Spike Tauri wgpu
+on:
+  pull_request:
+    paths: ["spikes/tauri-wgpu/**", ".github/workflows/spike-tauri-wgpu.yml"]
+  push:
+    branches: [main]
+    paths: ["spikes/tauri-wgpu/**"]
+permissions:
+  contents: read
+jobs:
+  tauri:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: spikes/tauri-wgpu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "rustfmt, clippy" }
+      - name: Dépendances système (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev \
+            xvfb x11-utils xdotool imagemagick mesa-vulkan-drivers
+      - run: cargo fmt -- --check
+        if: runner.os == 'Linux'
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo build --release
+      - name: Essai scripté (Linux, Xvfb)
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: outils/essai-linux.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Essai automatique (Windows, macOS)
+        if: runner.os != 'Linux'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SPIKE_AUTO: "12"
+        run: |
+          mkdir -p sortie
+          ./target/release/spike-tauri-wgpu > sortie/journal.txt 2>&1 &
+          pid=$!
+          sleep 7
+          if [ "$RUNNER_OS" = Windows ]; then
+            pwsh -NoProfile -Command 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $i.Save("sortie/capture.png")' || true
+          else
+            screencapture -x sortie/capture.png || true
+          fi
+          for _ in $(seq 1 60); do kill -0 "$pid" 2>/dev/null || break; sleep 2; done
+          kill "$pid" 2>/dev/null || true
+          tail -20 sortie/journal.txt
+          cat sortie/mesures.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tauri-wgpu-${{ matrix.os }}
+          path: spikes/tauri-wgpu/sortie/

@@ -1,0 +1,31 @@
+[package]
+name = "spike-tauri-wgpu"
+version = "0.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Spike S00.7 : fenêtre Tauri 2 avec surface wgpu native et panneau HTML (jetable, hors workspace)"
+
+# Spike isolé : hors du workspace du produit.
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "=2.13.0", features = ["unstable"] }
+tauri-runtime-wry = "=2.13.0"
+wgpu = "30"
+pollster = "0.4"
+bytemuck = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+raw-window-handle = "0.6"
+
+[profile.release]
+opt-level = 3
+
+# Linux : la vue 3D vit dans une fenêtre X11 enfant (voir src/linux.rs).
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+gdkx11 = "0.19"

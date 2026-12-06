@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "panneau",
+  "description": "Le panneau HTML écoute les mesures et règle la vue.",
+  "windows": ["principale"],
+  "webviews": ["panneau"],
+  "permissions": ["core:event:default"]
+}
