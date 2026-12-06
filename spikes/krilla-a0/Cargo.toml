@@ -1,0 +1,13 @@
+[package]
+name = "spike-krilla-a0"
+version = "0.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Spike S00.9 : plan A0 vectoriel hachuré et coté avec krilla (jetable, hors workspace)"
+
+# Spike isolé : hors du workspace du produit.
+[workspace]
+
+[dependencies]
+krilla = { version = "=0.8.2", default-features = false, features = ["simple-text"] }
