@@ -233,6 +233,8 @@ moins riche, i18n et accessibilité moins avancées. C'est le **plan B** si le t
 3. **PDF A0 vectoriel** avec `krilla` : plan de 90 m² hachuré et coté, temps de génération et
    rendu dans 3 lecteurs.
 4. **IFC 4** minimal (mur, dalle, porte, espace) relu sans erreur par IfcOpenShell en CI.
+   → **Fait (S00.10)** : écrivain maison sans dépendance confirmé ; 0 erreur IfcOpenShell,
+   géométrie exacte. S12.2 estimée à 8-12 jours. Voir `docs/spikes/ifc-min.md`.
 5. **MCP 2026-07-28** : `server/discover` et un outil, testés avec le banc de conformité officiel.
 
 Ces spikes deviennent des stories `S00.x` dans le backlog (à intégrer par le fil BMAD).

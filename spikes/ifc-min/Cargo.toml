@@ -1,0 +1,12 @@
+[package]
+name = "spike-ifc-min"
+version = "0.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Spike S00.10 : écrivain IFC 4 minimal (STEP ISO 10303-21), relu par IfcOpenShell en CI (jetable, hors workspace)"
+
+# Spike isolé : hors du workspace du produit. Aucune dépendance : l'écrivain est maison.
+[workspace]
+
+[dependencies]

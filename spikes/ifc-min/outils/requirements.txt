@@ -1,0 +1,3 @@
+# Outils de CI du spike S00.10 uniquement : jamais dépendances du produit.
+ifcopenshell==0.9.0.post1
+pytest==9.*
