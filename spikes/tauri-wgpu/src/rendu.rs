@@ -169,28 +169,30 @@ pub fn lancer(
     etat: Arc<Mutex<Etat>>,
     auto: Option<f64>,
 ) {
-    std::thread::spawn(move || {
-        let instance =
-            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
-        let enfant = !matches!(cible, Cible::Fenetre);
-        let surface = match cible {
-            Cible::Fenetre => instance
-                .create_surface(fenetre.clone())
-                .expect("surface wgpu"),
-            #[cfg(target_os = "linux")]
-            Cible::X11 { xid, affichage } => {
-                let (d, w) = crate::linux::poignees(xid, affichage);
-                // SAFETY : la fenêtre X11 enfant vit aussi longtemps que l'application.
-                unsafe {
-                    instance
-                        .create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle {
-                            raw_display_handle: Some(d),
-                            raw_window_handle: w,
-                        })
-                        .expect("surface wgpu X11")
-                }
+    // La surface se crée sur le fil principal : macOS refuse d'accéder à la NSView ailleurs.
+    // Le rendu tourne ensuite sur un fil dédié (wgpu::Surface est Send).
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    let enfant = !matches!(cible, Cible::Fenetre);
+    let surface = match cible {
+        Cible::Fenetre => instance
+            .create_surface(fenetre.clone())
+            .expect("surface wgpu"),
+        #[cfg(target_os = "linux")]
+        Cible::X11 { xid, affichage } => {
+            let (d, w) = crate::linux::poignees(xid, affichage);
+            // SAFETY : la fenêtre X11 enfant vit aussi longtemps que l'application.
+            unsafe {
+                instance
+                    .create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle {
+                        raw_display_handle: Some(d),
+                        raw_window_handle: w,
+                    })
+                    .expect("surface wgpu X11")
             }
-        };
+        }
+    };
+    std::thread::spawn(move || {
         let adaptateur =
             pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::LowPower, // GPU intégré
