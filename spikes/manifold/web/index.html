@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Spike S00.8 : Manifold en wasm32</title>
+<style>body{font:15px system-ui,sans-serif;margin:2rem;max-width:52rem}table{border-collapse:collapse}td,th{border:1px solid #bbb;padding:.3rem .6rem;text-align:right}th:first-child,td:first-child{text-align:left}</style>
+</head>
+<body>
+<h1>Spike S00.8 : Manifold en wasm32 dans le navigateur</h1>
+<p>1 000 murs, 1 000 baies. Le module est chargé depuis <code>spike_manifold.wasm</code> (même dossier).</p>
+<p id="taille"></p>
+<table><thead><tr><th>Mode</th><th>triangles</th><th>fermé</th><th>médiane ms</th><th>max ms</th></tr></thead><tbody id="res"></tbody></table>
+<pre id="etat">calcul…</pre>
+<script type="module">
+const r = await fetch("spike_manifold.wasm");
+const octets = await r.arrayBuffer();
+document.getElementById("taille").textContent = `Module : ${(octets.byteLength / 1024).toFixed(0)} Kio non compressé.`;
+const { instance } = await WebAssembly.instantiate(octets, {});
+const lancer = instance.exports.spike_lancer;
+const resultats = [];
+for (const [nom, mode] of [["par mur", 0], ["ensemble", 1]]) {
+  const temps = []; let tri = 0;
+  for (let i = 0; i < 5; i++) {
+    const t0 = performance.now(); tri = lancer(1000, mode); temps.push(performance.now() - t0);
+  }
+  temps.sort((a, b) => a - b);
+  const ligne = { mode: nom, triangles: Math.abs(tri) - (tri < 0 ? 1 : 0), ferme: tri > 0,
+                  mediane_ms: Math.round(temps[2]), max_ms: Math.round(temps[4]) };
+  resultats.push(ligne);
+  document.getElementById("res").insertAdjacentHTML("beforeend",
+    `<tr><td>${nom}</td><td>${ligne.triangles}</td><td>${ligne.ferme ? "oui" : "NON"}</td><td>${ligne.mediane_ms}</td><td>${ligne.max_ms}</td></tr>`);
+}
+document.getElementById("etat").textContent = JSON.stringify(resultats);
+window.resultats = resultats;
+</script>
+</body>
+</html>
