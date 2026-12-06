@@ -234,6 +234,8 @@ moins riche, i18n et accessibilité moins avancées. C'est le **plan B** si le t
    rendu dans 3 lecteurs.
 4. **IFC 4** minimal (mur, dalle, porte, espace) relu sans erreur par IfcOpenShell en CI.
 5. **MCP 2026-07-28** : `server/discover` et un outil, testés avec le banc de conformité officiel.
+   → **Fait (S00.11)** : rmcp 3.12.1 confirmé, version fixée par `supported_protocol_versions` ;
+   banc officiel pas encore publié pour 2026-07-28. Voir `docs/spikes/mcp-rmcp.md`.
 
 Ces spikes deviennent des stories `S00.x` dans le backlog (à intégrer par le fil BMAD).
 

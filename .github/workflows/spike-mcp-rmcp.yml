@@ -1,0 +1,23 @@
+# Spike S00.11 : serveur MCP 2026-07-28 avec rmcp (jetable, hors workspace).
+name: Spike MCP rmcp
+on:
+  pull_request:
+    paths: ["spikes/mcp-rmcp/**", ".github/workflows/spike-mcp-rmcp.yml"]
+  push:
+    branches: [main]
+    paths: ["spikes/mcp-rmcp/**"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: spikes/mcp-rmcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "rustfmt, clippy" }
+      - run: cargo fmt -- --check
+      - run: cargo clippy --all-targets --features http -- -D warnings
+      - run: cargo test
