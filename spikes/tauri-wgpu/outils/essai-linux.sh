@@ -4,7 +4,11 @@ set -euo pipefail
 binaire=${1:-target/release/spike-tauri-wgpu}
 export DISPLAY=${DISPLAY:-:99}
 if ! xdpyinfo >/dev/null 2>&1; then
-  Xvfb "$DISPLAY" -screen 0 1600x1000x24 & sleep 2
+  # Sorties redirigées : sinon Xvfb garde le tube ouvert et `essai-linux.sh | tee` ne finit jamais.
+  Xvfb "$DISPLAY" -screen 0 1600x1000x24 >/dev/null 2>&1 &
+  xvfb=$!
+  trap 'kill "$xvfb" 2>/dev/null || true' EXIT
+  sleep 2
 fi
 rm -rf sortie && mkdir -p sortie
 SPIKE_AUTO=12 timeout 90 "$binaire" > sortie/journal.txt 2>&1 &

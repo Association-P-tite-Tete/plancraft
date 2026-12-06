@@ -37,10 +37,12 @@ jobs:
       - run: cargo build --release
       - name: Essai scripté (Linux, Xvfb)
         if: runner.os == 'Linux'
+        timeout-minutes: 5
         run: outils/essai-linux.sh | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Essai automatique (Windows, macOS)
         if: runner.os != 'Linux'
         continue-on-error: true
+        timeout-minutes: 5
         env:
           SPIKE_AUTO: "12"
         run: |
