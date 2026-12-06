@@ -237,6 +237,8 @@ moins riche, i18n et accessibilité moins avancées. C'est le **plan B** si le t
    → **Fait (S00.9)** : krilla confirmé ; plan A0 en ~5 ms, échelle juste à 0,00 mm, 3 lecteurs
    sans avertissement, PDF/A-2b validé par veraPDF. Hachures en traits réels. Voir `docs/spikes/krilla-a0.md`.
 4. **IFC 4** minimal (mur, dalle, porte, espace) relu sans erreur par IfcOpenShell en CI.
+   → **Fait (S00.10)** : écrivain maison sans dépendance confirmé ; 0 erreur IfcOpenShell,
+   géométrie exacte. S12.2 estimée à 8-12 jours. Voir `docs/spikes/ifc-min.md`.
 5. **MCP 2026-07-28** : `server/discover` et un outil, testés avec le banc de conformité officiel.
    → **Fait (S00.11)** : rmcp 3.12.1 confirmé, version fixée par `supported_protocol_versions` ;
    banc officiel pas encore publié pour 2026-07-28. Voir `docs/spikes/mcp-rmcp.md`.

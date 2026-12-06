@@ -1,0 +1,47 @@
+# Spike S00.10 : IFC 4 minimal écrit en Rust, relu par IfcOpenShell (jetable, hors workspace).
+# IfcOpenShell (LGPL-3.0) est un outil externe de CI : installé par pip, jamais lié au produit.
+name: Spike IFC min
+on:
+  pull_request:
+    paths: ["spikes/ifc-min/**", ".github/workflows/spike-ifc-min.yml"]
+  push:
+    branches: [main]
+    paths: ["spikes/ifc-min/**"]
+permissions:
+  contents: read
+jobs:
+  ifc:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: spikes/ifc-min
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "rustfmt, clippy" }
+      - run: cargo fmt -- --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - name: Aucune dépendance (REQ-04)
+        run: |
+          cargo tree --prefix none | tee /tmp/arbre.txt
+          test "$(wc -l < /tmp/arbre.txt)" -eq 1
+      - name: Écriture du fichier IFC (REQ-01, REQ-02)
+        run: cargo run --release | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: IfcOpenShell, outil externe (REQ-04)
+        run: pip install -r outils/requirements.txt
+      - name: Relecture et validation (REQ-03, REQ-05)
+        run: python outils/relire.py sortie/spike-s00-10.ifc | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Contrôle négatif (le validateur doit refuser un fichier faux)
+        run: |
+          sed 's/\.SOLIDWALL\./.MURFAUX./' sortie/spike-s00-10.ifc > /tmp/faux-enum.ifc
+          sed -E "0,/(IFCRELAGGREGATES\('[^']*',\\\$,\\\$,\\\$,#[0-9]+,)\(#[0-9]+\)/s//\1()/" sortie/spike-s00-10.ifc > /tmp/faux-cardinalite.ifc
+          for f in /tmp/faux-enum.ifc /tmp/faux-cardinalite.ifc; do
+            if python outils/relire.py "$f"; then echo "::error::$f accepté à tort"; exit 1; fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ifc
+          path: spikes/ifc-min/sortie/
