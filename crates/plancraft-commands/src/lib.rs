@@ -40,14 +40,17 @@ mod error;
 pub mod file;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod fs;
+pub mod history;
 pub mod i18n;
 pub mod project;
 mod registry;
 
 pub use builtin::{DescribeOutput, ListOutput, ListedCommand};
-pub use command::{is_valid_name, CommandInfo, Done, Inverse, Kind, Mutation, Query, Session};
+pub use command::{
+    is_valid_name, CommandInfo, Done, Inverse, Kind, Mutation, Origin, Query, Record, Session,
+};
 pub use error::{codes, message_key, CommandError};
 #[cfg(not(target_arch = "wasm32"))]
 pub use project::SystemEnv;
 pub use project::{registry, Document, Env, IoError, Workspace};
-pub use registry::{schema, Outcome, Registry};
+pub use registry::{schema, MetaFn, Outcome, Recorder, Registry};

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::history::{History, DEFAULT_HISTORY_LIMIT};
 use crate::{CommandError, CommandInfo, Query, Registry, Session};
 
 /// Horloge et source d'aléa fournies par l'hôte (application, CLI, navigateur, tests).
@@ -28,6 +29,16 @@ pub trait Env: Send + Sync {
     fn write_file_atomic(&self, path: &str, bytes: &[u8]) -> Result<(), IoError> {
         let _ = bytes;
         Err(IoError::unsupported(path))
+    }
+    /// Garde hors mémoire un bloc d'historique sous la clé `key` (S01.3/REQ-12). Un bloc écrit
+    /// n'est jamais modifié. Sans prise en charge par l'hôte, l'historique reste en mémoire.
+    fn spill_write(&self, key: &str, bytes: &[u8]) -> Result<(), IoError> {
+        let _ = bytes;
+        Err(IoError::unsupported(key))
+    }
+    /// Relit un bloc d'historique écrit par [`Env::spill_write`].
+    fn spill_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
+        Err(IoError::unsupported(key))
     }
 }
 
@@ -58,10 +69,52 @@ impl IoError {
 }
 
 /// Environnement du système hôte (hors wasm32) : horloge système, aléa de la bibliothèque
-/// standard (non cryptographique, suffisant pour des identifiants).
+/// standard (non cryptographique, suffisant pour des identifiants), blocs d'historique dans un
+/// dossier temporaire supprimé avec l'environnement.
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug, Default)]
-pub struct SystemEnv;
+pub struct SystemEnv {
+    spill_dir: std::sync::OnceLock<std::path::PathBuf>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl SystemEnv {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn spill_path(&self, key: &str) -> std::path::PathBuf {
+        let dir = self.spill_dir.get_or_init(|| {
+            let tag: String = self
+                .random_bytes()
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            std::env::temp_dir().join(format!("plancraft-historique-{}-{tag}", std::process::id()))
+        });
+        // Clés produites par l'historique (UUID) ; tout autre caractère est neutralisé.
+        let safe: String = key
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        dir.join(format!("{safe}.jsonl"))
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Drop for SystemEnv {
+    fn drop(&mut self) {
+        if let Some(dir) = self.spill_dir.get() {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Env for SystemEnv {
@@ -79,6 +132,20 @@ impl Env for SystemEnv {
     fn write_file_atomic(&self, path: &str, bytes: &[u8]) -> Result<(), IoError> {
         crate::fs::write_atomic(std::path::Path::new(path), bytes)
             .map_err(|e| crate::fs::io_error(path, &e))
+    }
+
+    fn spill_write(&self, key: &str, bytes: &[u8]) -> Result<(), IoError> {
+        let path = self.spill_path(key);
+        let shown = path.display().to_string();
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| crate::fs::io_error(&shown, &e))?;
+        }
+        std::fs::write(&path, bytes).map_err(|e| crate::fs::io_error(&shown, &e))
+    }
+
+    fn spill_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
+        let path = self.spill_path(key);
+        std::fs::read(&path).map_err(|e| crate::fs::io_error(&path.display().to_string(), &e))
     }
 
     fn random_bytes(&self) -> [u8; 10] {
@@ -104,11 +171,15 @@ pub struct Document {
     pub assets: BTreeMap<String, Arc<Vec<u8>>>,
     /// Fichier `.plancraft` d'origine ou du dernier enregistrement.
     pub path: Option<String>,
+    /// Historique d'opérations (S01.3), partagé pour que la copie du document reste légère.
+    pub history: Arc<History>,
 }
 
 impl Document {
+    /// Document neuf : son historique part de `project`.
     pub fn new(project: Project) -> Self {
         Self {
+            history: Arc::new(History::new(project.clone())),
             project,
             assets: BTreeMap::new(),
             path: None,
@@ -125,6 +196,8 @@ pub struct Workspace {
     pub docs: BTreeMap<String, Document>,
     /// Taille maximale d'une ressource ajoutée par `asset.add`, en octets.
     pub max_asset_bytes: u64,
+    /// Opérations d'historique gardées en mémoire par document (S01.3/REQ-12).
+    pub history_limit: usize,
     next_doc: u64,
     env: Arc<dyn Env>,
 }
@@ -134,6 +207,7 @@ impl Workspace {
         Self {
             docs: BTreeMap::new(),
             max_asset_bytes: DEFAULT_MAX_ASSET_BYTES,
+            history_limit: DEFAULT_HISTORY_LIMIT,
             next_doc: 1,
             env,
         }
@@ -156,7 +230,8 @@ impl Workspace {
     }
 
     /// Ajoute un document et renvoie son identifiant (`doc-1`, `doc-2`…).
-    pub fn insert(&mut self, doc: Document) -> String {
+    pub fn insert(&mut self, mut doc: Document) -> String {
+        Arc::make_mut(&mut doc.history).limit = self.history_limit;
         let id = format!("doc-{}", self.next_doc);
         self.next_doc += 1;
         self.docs.insert(id.clone(), doc);
@@ -166,6 +241,12 @@ impl Workspace {
     /// Document ouvert `doc`, ou `doc_not_found` (S01.2/REQ-11).
     pub fn doc(&self, doc: &str) -> Result<&Document, CommandError> {
         self.docs.get(doc).ok_or_else(|| doc_not_found(doc))
+    }
+
+    /// Historique du document `doc` en écriture, avec l'environnement (blocs hors mémoire).
+    pub fn history_mut(&mut self, doc: &str) -> Result<(&mut History, &dyn Env), CommandError> {
+        let d = self.docs.get_mut(doc).ok_or_else(|| doc_not_found(doc))?;
+        Ok((Arc::make_mut(&mut d.history), self.env.as_ref()))
     }
 
     /// Document ouvert `doc` en écriture, ou `doc_not_found`.
@@ -279,7 +360,8 @@ impl Query<Workspace> for ProjectDescribeSchema {
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_session(ProjectNew)?;
     reg.register_query(ProjectDescribeSchema)?;
-    crate::file::register(reg)
+    crate::file::register(reg)?;
+    crate::history::register(reg)
 }
 
 /// Registre complet de PlanCraft : commandes intégrées et commandes métier.

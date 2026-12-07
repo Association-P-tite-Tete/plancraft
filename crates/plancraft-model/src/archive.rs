@@ -1,5 +1,6 @@
 //! Archive `.plancraft` (S01.2) : un ZIP qui contient `project.json`, `manifest.json` et les
-//! ressources sous `assets/<sha256>.<ext>`. Fonctions pures (octets en entrée et en sortie) :
+//! ressources sous `assets/<sha256>.<ext>`, plus des fichiers annexes à la racine (historique
+//! `history.jsonl`, S01.3). Fonctions pures (octets en entrée et en sortie) :
 //! l'accès aux fichiers est fait par l'hôte, ce qui garde la compilation wasm32.
 
 use std::collections::BTreeMap;
@@ -57,6 +58,8 @@ pub struct OpenedArchive {
     pub assets: BTreeMap<String, Arc<Vec<u8>>>,
     /// Identifiants des ressources référencées par le projet mais absentes de l'archive.
     pub missing_assets: Vec<String>,
+    /// Fichiers annexes listés au manifeste (ni `project.json` ni ressource), par chemin.
+    pub extra: BTreeMap<String, Vec<u8>>,
 }
 
 /// Empreinte SHA-256 en hexadécimal minuscule.
@@ -84,17 +87,27 @@ pub fn asset_extension(media_type: &str) -> Option<&'static str> {
 /// présentes dans `assets` sont écrites (S01.2/REQ-10) ; une ressource référencée absente est
 /// laissée de côté (elle reste signalée à la réouverture).
 ///
+/// `extra` : fichiers annexes (ex. `history.jsonl`) ; un chemin refusé, réservé
+/// (`project.json`, `manifest.json`) ou sous `assets/` est ignoré.
+///
 /// Sortie déterministe : entrées dans un ordre fixe et datées du 1980-01-01 (date minimale du
 /// ZIP), la date d'enregistrement est dans le manifeste.
 pub fn write_archive(
     project: &Project,
     assets: &BTreeMap<String, Arc<Vec<u8>>>,
+    extra: &BTreeMap<String, Vec<u8>>,
     application: &str,
     saved_at: Timestamp,
 ) -> Vec<u8> {
     let json = write_project(project);
     let mut entries: Vec<(String, &[u8], CompressionMethod)> =
         vec![(PROJECT.to_owned(), &json, CompressionMethod::Deflated)];
+    for (name, bytes) in extra {
+        if is_safe_path(name) && !name.starts_with("assets/") && name != PROJECT && name != MANIFEST
+        {
+            entries.push((name.clone(), bytes.as_slice(), CompressionMethod::Deflated));
+        }
+    }
     for (id, asset) in &project.assets {
         let (Some(bytes), Some(ext)) = (assets.get(id), asset_extension(&asset.media_type)) else {
             continue;
@@ -189,6 +202,12 @@ pub fn read_archive(bytes: &[u8]) -> Result<OpenedArchive, ArchiveError> {
         }
     }
     let project = read_project(&content[PROJECT]).map_err(ArchiveError::Format)?;
+    let extra = manifest
+        .files
+        .iter()
+        .filter(|f| f.path != PROJECT && !f.path.starts_with("assets/"))
+        .filter_map(|f| content.get(&f.path).map(|b| (f.path.clone(), b.clone())))
+        .collect();
     let mut assets = BTreeMap::new();
     let mut missing_assets = Vec::new();
     for (id, asset) in &project.assets {
@@ -206,6 +225,7 @@ pub fn read_archive(bytes: &[u8]) -> Result<OpenedArchive, ArchiveError> {
         manifest,
         assets,
         missing_assets,
+        extra,
     })
 }
 

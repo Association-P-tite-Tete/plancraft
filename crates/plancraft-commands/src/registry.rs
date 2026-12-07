@@ -7,7 +7,9 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::builtin;
-use crate::command::{is_valid_name, CommandInfo, Inverse, Kind, Mutation, Query, Session};
+use crate::command::{
+    is_valid_name, CommandInfo, Inverse, Kind, Mutation, Origin, Query, Record, Session,
+};
 use crate::error::{codes, CommandError};
 
 /// Résultat d'une exécution réussie : la sortie JSON et, pour une commande modifiante, l'inverse.
@@ -18,16 +20,22 @@ pub struct Outcome {
 }
 
 type QueryFn<C> = Box<dyn Fn(Value, &C) -> Result<Value, CommandError> + Send + Sync>;
+/// Commande modifiante effacée : (sortie, inverse, entrée à enregistrer).
 type MutationFn<C> =
-    Box<dyn Fn(Value, &mut C) -> Result<(Value, Inverse), CommandError> + Send + Sync>;
+    Box<dyn Fn(Value, &mut C) -> Result<(Value, Inverse, Value), CommandError> + Send + Sync>;
 type SessionFn<C> = Box<dyn Fn(Value, &mut C) -> Result<Value, CommandError> + Send + Sync>;
 type BuiltinFn<C> = fn(&Registry<C>, Value) -> Result<Value, CommandError>;
+/// Commande qui a besoin du registre et du contexte (historique : annuler, rétablir, rejouer).
+pub type MetaFn<C> = fn(&Registry<C>, Value, &mut C) -> Result<Value, CommandError>;
+/// Enregistreur appelé sur le contexte après chaque commande modifiante réussie.
+pub type Recorder<C> = fn(&mut C, Record);
 
 enum Run<C> {
     Query(QueryFn<C>),
     Mutation(MutationFn<C>),
     Session(SessionFn<C>),
     Builtin(BuiltinFn<C>),
+    Meta(Kind, MetaFn<C>),
 }
 
 pub(crate) struct Entry<C> {
@@ -46,6 +54,7 @@ impl<C> Entry<C> {
             Run::Mutation(_) => Kind::Write,
             Run::Session(_) => Kind::Session,
             Run::Query(_) | Run::Builtin(_) => Kind::Read,
+            Run::Meta(kind, _) => kind,
         }
     }
 }
@@ -53,9 +62,11 @@ impl<C> Entry<C> {
 /// Registre des commandes sur un contexte `C` (le projet ouvert, défini par S01.x).
 ///
 /// `C: Clone` : une commande modifiante ou de session travaille sur une copie du contexte, remise en place
-/// seulement si elle réussit (REQ-06). S01.3 pourra remplacer la copie par un journal.
+/// seulement si elle réussit (REQ-06). Les parties coûteuses du contexte (historique) sont
+/// partagées par `Arc` pour que la copie reste légère.
 pub struct Registry<C> {
     entries: BTreeMap<&'static str, Entry<C>>,
+    recorder: Option<Recorder<C>>,
 }
 
 impl<C: Clone + 'static> Default for Registry<C> {
@@ -69,6 +80,7 @@ impl<C: Clone + 'static> Registry<C> {
     pub fn new() -> Self {
         let mut reg = Self {
             entries: BTreeMap::new(),
+            recorder: None,
         };
         builtin::register(&mut reg).expect("commandes intégrées valides");
         reg
@@ -86,10 +98,11 @@ impl<C: Clone + 'static> Registry<C> {
 
     /// Enregistre une commande modifiante.
     pub fn register_mutation<M: Mutation<C>>(&mut self, cmd: M) -> Result<(), CommandError> {
-        let run: MutationFn<C> = Box::new(move |input, ctx| {
-            let input = deserialize::<M::Input>(M::NAME, input)?;
+        let run: MutationFn<C> = Box::new(move |raw, ctx| {
+            let input = deserialize::<M::Input>(M::NAME, raw.clone())?;
             let done = cmd.run(input, ctx)?;
-            Ok((serialize(M::NAME, &done.output)?, done.inverse))
+            let recorded = cmd.recorded_input(&raw, &done.output);
+            Ok((serialize(M::NAME, &done.output)?, done.inverse, recorded))
         });
         self.insert::<M>(Run::Mutation(run))
     }
@@ -102,6 +115,21 @@ impl<C: Clone + 'static> Registry<C> {
             serialize(S::NAME, &output)
         });
         self.insert::<S>(Run::Session(run))
+    }
+
+    /// Enregistre une commande qui reçoit le registre et le contexte (historique, S01.3).
+    /// Nature `Session` ou `Write` : exécutée sur une copie, comme les autres (REQ-06).
+    pub fn register_meta<I: CommandInfo>(
+        &mut self,
+        kind: Kind,
+        run: MetaFn<C>,
+    ) -> Result<(), CommandError> {
+        self.insert::<I>(Run::Meta(kind, run))
+    }
+
+    /// Branche l'enregistreur appelé après chaque commande modifiante réussie (historique).
+    pub fn set_recorder(&mut self, recorder: Recorder<C>) {
+        self.recorder = Some(recorder);
     }
 
     pub(crate) fn register_builtin<I: CommandInfo>(
@@ -147,6 +175,37 @@ impl<C: Clone + 'static> Registry<C> {
     /// L'entrée est validée contre le schéma avant l'appel (REQ-04, REQ-05). Une commande
     /// modifiante qui échoue laisse `ctx` exactement dans son état d'avant l'appel (REQ-06).
     pub fn execute(&self, name: &str, input: Value, ctx: &mut C) -> Result<Outcome, CommandError> {
+        self.execute_from(name, input, ctx, Origin::Ui)
+    }
+
+    /// Comme [`Registry::execute`], en notant l'origine de l'appel dans l'historique.
+    pub fn execute_from(
+        &self,
+        name: &str,
+        input: Value,
+        ctx: &mut C,
+        origin: Origin,
+    ) -> Result<Outcome, CommandError> {
+        self.run(name, input, ctx, Some(origin))
+    }
+
+    /// Exécute sans enregistrer dans l'historique (annuler, rétablir, rejouer).
+    pub fn execute_unrecorded(
+        &self,
+        name: &str,
+        input: Value,
+        ctx: &mut C,
+    ) -> Result<Outcome, CommandError> {
+        self.run(name, input, ctx, None)
+    }
+
+    fn run(
+        &self,
+        name: &str,
+        input: Value,
+        ctx: &mut C,
+        record: Option<Origin>,
+    ) -> Result<Outcome, CommandError> {
         let entry = self.entry(name)?;
         if let Some(err) = entry.validator.iter_errors(&input).next() {
             let path = err.instance_path().as_str().to_owned();
@@ -174,11 +233,38 @@ impl<C: Clone + 'static> Registry<C> {
             }),
             Run::Mutation(run) => {
                 let mut work = ctx.clone();
-                let (output, inverse) = run(input, &mut work)?;
+                let (output, inverse, recorded) = run(input, &mut work)?;
                 *ctx = work;
+                if let (Some(origin), Some(recorder)) = (record, self.recorder) {
+                    recorder(
+                        ctx,
+                        Record {
+                            command: name.to_owned(),
+                            input: recorded,
+                            inverse: inverse.clone(),
+                            origin,
+                        },
+                    );
+                }
                 Ok(Outcome {
                     output,
                     inverse: Some(inverse),
+                })
+            }
+            Run::Meta(kind, run) => {
+                if *kind == Kind::Read {
+                    let mut scratch = ctx.clone();
+                    return Ok(Outcome {
+                        output: run(self, input, &mut scratch)?,
+                        inverse: None,
+                    });
+                }
+                let mut work = ctx.clone();
+                let output = run(self, input, &mut work)?;
+                *ctx = work;
+                Ok(Outcome {
+                    output,
+                    inverse: None,
                 })
             }
             Run::Session(run) => {
@@ -194,8 +280,9 @@ impl<C: Clone + 'static> Registry<C> {
     }
 
     /// Exécute l'inverse rendu par une commande modifiante (utilisé par l'historique, S01.3).
+    /// L'inverse n'est pas enregistré dans l'historique.
     pub fn undo(&self, inverse: &Inverse, ctx: &mut C) -> Result<Outcome, CommandError> {
-        self.execute(&inverse.command, inverse.input.clone(), ctx)
+        self.execute_unrecorded(&inverse.command, inverse.input.clone(), ctx)
     }
 
     pub(crate) fn entry(&self, name: &str) -> Result<&Entry<C>, CommandError> {
