@@ -14,12 +14,13 @@ pub use archive::{
     asset_extension, read_archive, sha256_hex, write_archive, ArchiveError, Manifest, ManifestFile,
     OpenedArchive, FORMAT_VERSION,
 };
+pub use format::v1_to_v2;
 pub use format::{
     migrate, project_schema, read_project, write_project, FormatError, Migration, MIGRATIONS,
     SCHEMA_VERSION,
 };
 pub use project::{
-    country_defaults, AreaUnit, Asset, DisplayUnits, Extensions, LengthUnit, Level, Project,
-    ProjectId, Timestamp,
+    clear_height, country_defaults, AreaUnit, Asset, DisplayUnits, Extensions, LengthUnit, Level,
+    LevelKind, Project, ProjectId, Timestamp, DEFAULT_FLOOR_THICKNESS,
 };
 pub use time::format_utc_millis;

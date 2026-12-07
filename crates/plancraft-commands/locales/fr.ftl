@@ -41,3 +41,12 @@ error-nothing-to-undo = Il n'y a rien à annuler.
 error-nothing-to-redo = Il n'y a rien à rétablir.
 error-replay-failed = Le rejeu a échoué à l'opération « { $op_id } » ({ $cause }).
 error-no-open-group = Aucun groupe d'opérations n'est ouvert.
+
+level-create-summary = Ajoute un niveau (cave, sous-sol, rez-de-chaussée, étage, combles) avec ses hauteurs.
+level-update-summary = Modifie un niveau ; les niveaux posés dessus suivent sa nouvelle hauteur.
+level-delete-summary = Supprime un niveau et, avec force, les objets qu'il contient.
+level-list-summary = Liste les niveaux par altitude, avec hauteur sous plafond et état enterré.
+error-level-not-found = Le niveau « { $level_id } » n'existe pas.
+error-level-overlap = Le niveau « { $name } » chevaucherait le niveau « { $other } ».
+error-level-name-taken = Un niveau s'appelle déjà « { $name } ».
+error-level-not-empty = Le niveau « { $name } » contient { $objects } objet(s) : confirmez la suppression.

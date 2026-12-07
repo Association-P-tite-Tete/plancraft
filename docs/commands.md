@@ -58,6 +58,19 @@ disque par l'hôte et relues à l'annulation. L'historique est écrit dans l'arc
 | `history.begin_group` | session | `{doc, label}` | `{}` | `doc_not_found` | S01.3 |
 | `history.end_group` | session | `{doc}` | `{}` | `doc_not_found`, `no_open_group` | S01.3 |
 
+## Niveaux (`level.*`)
+
+Longueurs en millimètres. Un niveau occupe la tranche `[elevation, elevation + storey_height)` ;
+deux niveaux jointifs sont acceptés, deux niveaux qui se chevauchent non. Types : `cellar`,
+`basement`, `ground_floor`, `storey`, `attic`. Les noms sont uniques sans tenir compte de la casse.
+
+| Commande | Nature | Entrée | Sortie | Erreurs | Story |
+| --- | --- | --- | --- | --- | --- |
+| `level.create` | write | `{doc, name, kind, elevation?, storey_height, floor_thickness, level_id?}` ; sans `elevation`, au-dessus du plus haut niveau | `{level_id, elevation}` ; inverse : `level.delete` | `doc_not_found`, `level_overlap`, `level_name_taken` | S01.4 |
+| `level.update` | write | `{doc, level_id, name?, kind?, elevation?, storey_height?, floor_thickness?, propagate?}` ; avec `propagate` (défaut `true`), les niveaux posés sur celui-ci suivent son haut | `{level_id, moved: [level_id]}` ; inverse : `level.update` aux valeurs précédentes | `doc_not_found`, `level_not_found`, `level_overlap`, `level_name_taken` | S01.4 |
+| `level.delete` | write | `{doc, level_id, force?}` | `{}` ; inverse : `level.create` avec le même identifiant | `doc_not_found`, `level_not_found`, `level_not_empty` (objets sur le niveau, sauf `force`) | S01.4 |
+| `level.list` | read | `{doc}` | `{levels: [{level_id, name, kind, elevation, storey_height, floor_thickness, clear_height, underground}]}` par altitude croissante ; `clear_height` = hauteur d'étage moins le plancher du niveau au-dessus | `doc_not_found` | S01.4 |
+
 ## Ressources (`asset.*`)
 
 Une ressource (image, PDF, modèle 3D) est identifiée par l'empreinte SHA-256 de son contenu :

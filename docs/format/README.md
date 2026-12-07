@@ -11,7 +11,7 @@ conteneur.
 
 ## Règles du format
 
-- **Version** : `schema_version`, entier. La version courante est `1`. Tout champ ajouté
+- **Version** : `schema_version`, entier. La version courante est `2`. Tout champ ajouté
   l'incrémente, avec une migration `n → n+1` sur le JSON brut, testée (INV-9). Un fichier plus
   récent que le logiciel est refusé (`schema_too_new`) ; un fichier plus ancien est migré à la
   lecture.
@@ -28,11 +28,26 @@ conteneur.
   octets (diffs lisibles, empreintes stables).
 - **Flottants** : représentation la plus courte qui se relit à l'identique.
 
+## Niveaux
+
+Chaque niveau a un type (`cellar` cave, `basement` sous-sol, `ground_floor` rez-de-chaussée,
+`storey` étage, `attic` combles), l'altitude du dessus de son plancher (`elevation`), sa hauteur
+d'étage (`storey_height`, jusqu'au dessus du plancher suivant) et l'épaisseur de son plancher
+(`floor_thickness`). La hauteur sous plafond et l'état enterré se calculent, ils ne sont pas
+enregistrés.
+
+## Historique des versions
+
+| Version | Changement | Migration |
+| --- | --- | --- |
+| 1 | première version (S01.1, S01.2) | — |
+| 2 | niveaux : `kind` et `floor_thickness` ajoutés, `height` renommé `storey_height` (S01.4) | type déduit de l'altitude (négative : cave, nulle : rez-de-chaussée, positive : étage), plancher 200 mm |
+
 ## Exemple minimal
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "id": "019b0a1e-9f40-7000-8000-000000000001",
   "name": "Essai",
   "country": "FR",
@@ -47,8 +62,10 @@ conteneur.
     {
       "id": "019b0a1e-9f40-7000-8000-000000000002",
       "name": "RDC",
+      "kind": "ground_floor",
       "elevation": 0.0,
-      "height": 2700.0
+      "storey_height": 2700.0,
+      "floor_thickness": 200.0
     }
   ]
 }
