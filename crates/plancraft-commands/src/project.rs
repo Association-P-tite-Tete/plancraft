@@ -534,6 +534,8 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(ProjectDescribeSchema)?;
     crate::file::register(reg)?;
     crate::autosave::register(reg)?;
+
+    crate::level::register(reg)?;
     crate::history::register(reg)
 }
 

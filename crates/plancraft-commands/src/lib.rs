@@ -43,6 +43,7 @@ pub mod file;
 pub mod fs;
 pub mod history;
 pub mod i18n;
+pub mod level;
 pub mod project;
 mod registry;
 

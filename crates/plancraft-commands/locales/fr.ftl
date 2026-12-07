@@ -50,3 +50,12 @@ error-archive-not-found = L'archive « { $archive_id } » n'existe pas.
 warning-recovery-available = Une sauvegarde de récupération plus récente que le fichier existe ({ $at }).
 warning-autosave-failed = La sauvegarde de récupération n'a pas pu être écrite : { $detail }.
 warning-archive-failed = La version précédente n'a pas pu être archivée : { $detail }.
+
+level-create-summary = Ajoute un niveau (cave, sous-sol, rez-de-chaussée, étage, combles) avec ses hauteurs.
+level-update-summary = Modifie un niveau ; les niveaux posés dessus suivent sa nouvelle hauteur.
+level-delete-summary = Supprime un niveau et, avec force, les objets qu'il contient.
+level-list-summary = Liste les niveaux par altitude, avec hauteur sous plafond et état enterré.
+error-level-not-found = Le niveau « { $level_id } » n'existe pas.
+error-level-overlap = Le niveau « { $name } » chevaucherait le niveau « { $other } ».
+error-level-name-taken = Un niveau s'appelle déjà « { $name } ».
+error-level-not-empty = Le niveau « { $name } » contient { $objects } objet(s) : confirmez la suppression.

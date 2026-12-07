@@ -7,7 +7,7 @@ use std::sync::Arc;
 use plancraft_model::cache::ContentCache;
 use plancraft_model::{
     format_utc_millis, read_archive, sha256_hex, write_archive, ArchiveError, Asset, Level,
-    Manifest, Project, Timestamp, FORMAT_VERSION,
+    LevelKind, Manifest, Project, Timestamp, FORMAT_VERSION,
 };
 use uuid::Uuid;
 
@@ -251,7 +251,9 @@ fn aller_retour_par_proprietes() {
                 id: Uuid::from_u128(u128::from(next())),
                 name: format!("N{i}"),
                 elevation: (next() % 10_000) as f64 / 7.0,
-                height: 2500.0,
+                kind: LevelKind::Storey,
+                storey_height: 2500.0,
+                floor_thickness: 200.0,
             });
         }
         let opened =
@@ -268,11 +270,13 @@ fn req13_cache_par_contenu() {
             id: Uuid::from_u128(10 + i),
             name: format!("N{i}"),
             elevation: 2700.0 * (i + 1) as f64,
-            height: 2700.0,
+            kind: LevelKind::Storey,
+            storey_height: 2700.0,
+            floor_thickness: 200.0,
         });
     }
     // Résultat dérivé fictif par niveau (en attendant les maillages des murs).
-    let derive = |l: &Level| l.height * 2.0;
+    let derive = |l: &Level| l.storey_height * 2.0;
     let mut cache = ContentCache::<f64>::default();
     for l in &p.levels {
         cache.get_or_compute(l, derive);
@@ -289,7 +293,7 @@ fn req13_cache_par_contenu() {
     assert_eq!(cache.computed, 5);
     // Un niveau modifié : un seul recalcul
     let mut changed = reopened.clone();
-    changed.levels[2].height = 3000.0;
+    changed.levels[2].storey_height = 3000.0;
     for l in &changed.levels {
         cache.get_or_compute(l, derive);
     }

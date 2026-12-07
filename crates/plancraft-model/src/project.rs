@@ -100,7 +100,26 @@ pub enum AreaUnit {
     SquareFoot,
 }
 
-/// Niveau du projet.
+/// Épaisseur de plancher par défaut, en millimètres (dalle courante de 20 cm, S01.4).
+pub const DEFAULT_FLOOR_THICKNESS: f64 = 200.0;
+
+/// Type de niveau (S01.4/REQ-05).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LevelKind {
+    /// Cave.
+    Cellar,
+    /// Sous-sol (garage, pièces semi-enterrées).
+    Basement,
+    /// Rez-de-chaussée.
+    GroundFloor,
+    /// Étage.
+    Storey,
+    /// Combles.
+    Attic,
+}
+
+/// Niveau du projet. Un demi-niveau est un niveau ordinaire à altitude intermédiaire.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Level {
@@ -109,11 +128,43 @@ pub struct Level {
     /// Nom affiché, unique dans le projet (ex. `RDC`).
     #[schemars(length(min = 1))]
     pub name: String,
-    /// Altitude du plancher en millimètres (négative pour un niveau enterré).
+    /// Type de niveau.
+    pub kind: LevelKind,
+    /// Altitude du dessus du plancher en millimètres (négative pour un niveau enterré).
     pub elevation: f64,
-    /// Hauteur d'étage en millimètres.
+    /// Hauteur d'étage en millimètres : du dessus de ce plancher au dessus du plancher suivant.
+    #[schemars(range(min = 1.0))]
+    pub storey_height: f64,
+    /// Épaisseur du plancher de ce niveau, en millimètres.
     #[schemars(range(min = 0.0))]
-    pub height: f64,
+    pub floor_thickness: f64,
+}
+
+impl Level {
+    /// Altitude du haut du niveau (dessus du plancher suivant).
+    pub fn top(&self) -> f64 {
+        self.elevation + self.storey_height
+    }
+
+    /// Niveau enterré : altitude de plancher négative (S01.4/REQ-04).
+    pub fn underground(&self) -> bool {
+        self.elevation < 0.0
+    }
+
+    /// Les deux niveaux occupent une même tranche d'altitude (S01.4/REQ-08).
+    pub fn overlaps(&self, other: &Level) -> bool {
+        self.elevation < other.top() && other.elevation < self.top()
+    }
+}
+
+/// Hauteur sous plafond d'un niveau : hauteur d'étage moins l'épaisseur du plancher du niveau
+/// immédiatement au-dessus ; sans niveau au-dessus, la hauteur d'étage (S01.4/REQ-02).
+pub fn clear_height(level: &Level, levels: &[Level]) -> f64 {
+    let above = levels
+        .iter()
+        .filter(|l| l.id != level.id && l.elevation >= level.top() - 1e-6)
+        .min_by(|a, b| a.elevation.total_cmp(&b.elevation));
+    level.storey_height - above.map_or(0.0, |l| l.floor_thickness)
 }
 
 impl Project {
@@ -140,8 +191,10 @@ impl Project {
             levels: vec![Level {
                 id: rdc_id,
                 name: "RDC".to_owned(),
+                kind: LevelKind::GroundFloor,
                 elevation: 0.0,
-                height: 2700.0,
+                storey_height: 2700.0,
+                floor_thickness: DEFAULT_FLOOR_THICKNESS,
             }],
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
