@@ -35,7 +35,7 @@ epics:
     stories:
       - {id: S02.1, titre: "Registre de commandes typées (schéma entrée/sortie)", priorite: mvp, mode: tous, ca: ["Chaque commande déclare un schéma JSON", "Erreurs explicites et localisées selon la langue demandée (S22.7)"]}
       - {id: S02.2, titre: "plancraft-cli : exécuter des commandes et scripts", priorite: mvp, mode: tous, ca: ["plancraft-cli run script.json applique une suite de commandes", "Sortie JSON lisible par une machine"]}
-      - {id: S02.3, titre: "Serveur MCP spec 2026-07-28 (outils = commandes)", priorite: mvp, mode: tous, ca: ["plancraft-cli mcp expose toutes les commandes en suivant la spécification MCP 2026-07-28 (sans état, server/discover, _meta, pas d'initialize ni de session)", "Transports stdio et Streamable HTTP (en-têtes Mcp-Method / Mcp-Name), pas de HTTP+SSE historique", "Identifiant de document renvoyé par project.open et passé à chaque outil", "Mode --connect pour piloter l'application ouverte", "Tests de conformité à la spécification dans la CI"]}
+      - {id: S02.3, titre: "Serveur MCP spec 2026-07-28 (outils = commandes)", priorite: mvp, mode: tous, ca: ["plancraft-cli mcp expose toutes les commandes en suivant la spécification MCP 2026-07-28 (sans état, server/discover, _meta, pas d'initialize ni de session)", "Transports stdio et Streamable HTTP (en-têtes Mcp-Method / Mcp-Name), pas de HTTP+SSE historique", "Identifiant de document renvoyé par project.open et passé à chaque outil", "Tests de conformité à la spécification dans la CI"]}
       - {id: S02.6, titre: "MCP : extension Tasks pour les opérations longues", priorite: mvp, mode: tous, ca: ["Rendus HD, export PDF A0, IFC et imports lancés en tâche (io.modelcontextprotocol/tasks)", "tasks/get, tasks/update et subscriptions/listen gérés"]}
       - {id: S02.7, titre: "MCP : validation par l'utilisateur via MRTR", priorite: mvp, mode: tous, ca: ["Un outil peut renvoyer input_required (question, choix, aperçu)", "Reprise avec inputResponses sans perte d'état"]}
       - {id: S02.8, titre: "MCP Apps : vue plan / 3D interactive dans le client", priorite: v1, mode: tous, ca: ["Extension MCP Apps : la vue s'affiche dans le client IA", "Sélection dans la vue renvoyée à l'agent"]}
@@ -173,7 +173,7 @@ epics:
     titre: Modes simple et avancé, interface
     but: Une interface qui s'adapte au niveau de l'utilisateur.
     stories:
-      - {id: S14.1, titre: "Application bureau (Tauri) : fenêtre, barre d'outils, inspecteur", priorite: mvp, mode: tous, ca: ["macOS, Windows, Linux"]}
+      - {id: S14.1, titre: "Application bureau (Tauri) : fenêtre, barre d'outils, inspecteur", priorite: mvp, mode: tous, ca: ["macOS, Windows, Linux", "Pilotage de l'application ouverte par plancraft-cli mcp --connect"]}
       - {id: S14.2, titre: "Application navigateur (WASM)", priorite: v1, mode: tous, ca: ["Ouvre et édite un projet sans installation"]}
       - {id: S14.3, titre: "Profils de mode simple/avancé", priorite: mvp, mode: tous, ca: ["Bascule sans perte de données", "Outils et paramètres masqués en mode simple"]}
       - {id: S14.4, titre: "Bibliothèque d'objets libre (meubles, sanitaires, électroménager)", priorite: mvp, mode: tous, ca: ["Objets sous licence libre, provenance documentée"]}
