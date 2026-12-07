@@ -25,8 +25,14 @@ Lire d'abord : `README.md`, `CONTRIBUTING.md` (règles clean-room), `docs/prd.md
 - `cargo run -p plancraft-cli -- mcp` (serveur MCP local)
 
 ## Environnement cloud
-Le script `scripts/cloud-setup.sh` prépare une session Claude Code cloud (Rust stable, wasm32,
-outils de test). À renseigner comme script de configuration de l'environnement cloud.
+Le script `scripts/cloud-setup.sh` prépare une session Claude Code cloud : Rust de
+`rust-toolchain.toml` avec rustfmt, clippy et wasm32, Python 3 avec PyYAML. Idempotent, moins de
+5 minutes, sort toujours avec le code 0 (une étape en échec affiche un avertissement).
+- **Où le coller** : réglages du projet > environnement cloud > roue dentée de l'environnement >
+  *Setup script*. Coller le contenu du fichier tel quel (il retrouve le dépôt cloné tout seul), ou
+  la ligne `bash /workspace/plancraft/scripts/cloud-setup.sh` si le dépôt est cloné à cet endroit.
+- **En local** (Linux, macOS) : `bash scripts/cloud-setup.sh`.
+- **Vérifier une session** : `cargo test --workspace` et `python3 scripts/backlog.py check`.
 
 ## Méthode de travail d'une story
 1. Lire le ticket et la story `docs/stories/<id>.md` (critères d'acceptation).
