@@ -1,0 +1,156 @@
+{
+  "$defs": {
+    "AreaUnit": {
+      "description": "Unité de surface affichée.",
+      "enum": [
+        "square_meter",
+        "square_foot"
+      ],
+      "type": "string"
+    },
+    "DisplayUnits": {
+      "additionalProperties": false,
+      "description": "Unités d'affichage d'un projet.",
+      "properties": {
+        "area": {
+          "$ref": "#/$defs/AreaUnit",
+          "description": "Unité des surfaces affichées."
+        },
+        "length": {
+          "$ref": "#/$defs/LengthUnit",
+          "description": "Unité des longueurs affichées et saisies."
+        }
+      },
+      "required": [
+        "length",
+        "area"
+      ],
+      "type": "object"
+    },
+    "LengthUnit": {
+      "description": "Unité de longueur affichée.",
+      "oneOf": [
+        {
+          "enum": [
+            "millimeter",
+            "centimeter",
+            "meter"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "foot_inch",
+          "description": "Pieds et pouces (12 pouces = 304,8 mm).",
+          "type": "string"
+        }
+      ]
+    },
+    "Level": {
+      "additionalProperties": false,
+      "description": "Niveau du projet.",
+      "properties": {
+        "elevation": {
+          "description": "Altitude du plancher en millimètres (négative pour un niveau enterré).",
+          "format": "double",
+          "type": "number"
+        },
+        "height": {
+          "description": "Hauteur d'étage en millimètres.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "id": {
+          "description": "Identifiant stable du niveau (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "description": "Nom affiché, unique dans le projet (ex. `RDC`).",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "elevation",
+        "height"
+      ],
+      "type": "object"
+    },
+    "Timestamp": {
+      "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Projet PlanCraft : contenu de `project.json`.",
+  "properties": {
+    "country": {
+      "description": "Pays du projet, code ISO 3166-1 alpha-2 (ex. `FR`) : choisit le référentiel de règles.",
+      "pattern": "^[A-Z]{2}$",
+      "type": "string"
+    },
+    "created_at": {
+      "$ref": "#/$defs/Timestamp",
+      "description": "Date de création (UTC)."
+    },
+    "display_units": {
+      "$ref": "#/$defs/DisplayUnits",
+      "description": "Unités d'affichage ; le fichier stocke toujours des millimètres."
+    },
+    "extensions": {
+      "additionalProperties": true,
+      "description": "Données d'outils tiers, conservées sans être interprétées.",
+      "type": "object"
+    },
+    "id": {
+      "description": "Identifiant stable du projet (UUID v7).",
+      "format": "uuid",
+      "type": "string"
+    },
+    "language": {
+      "description": "Langue des documents produits, étiquette BCP 47 (ex. `fr-FR`).",
+      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+      "type": "string"
+    },
+    "levels": {
+      "description": "Niveaux du projet.",
+      "items": {
+        "$ref": "#/$defs/Level"
+      },
+      "type": "array"
+    },
+    "modified_at": {
+      "$ref": "#/$defs/Timestamp",
+      "description": "Date de dernière modification (UTC)."
+    },
+    "name": {
+      "description": "Nom du projet.",
+      "minLength": 1,
+      "type": "string"
+    },
+    "schema_version": {
+      "description": "Version du schéma de ce fichier, entier croissant (voir docs/format/README.md).",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "name",
+    "country",
+    "language",
+    "display_units",
+    "created_at",
+    "modified_at",
+    "levels"
+  ],
+  "title": "Projet PlanCraft (project.json)",
+  "type": "object"
+}

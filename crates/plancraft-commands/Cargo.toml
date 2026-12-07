@@ -7,7 +7,9 @@ repository.workspace = true
 
 [dependencies]
 jsonschema = { version = "0.64.1", default-features = false }
+plancraft-model = { version = "0.0.1", path = "../plancraft-model" }
 schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 thiserror = "2.0.21"
+uuid = { version = "1.29.3", default-features = false, features = ["serde"] }

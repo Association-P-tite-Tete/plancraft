@@ -1,14 +1,19 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! Modèle de bâtiment de PlanCraft et format `project.json` (S01.1).
+//!
+//! Toutes les longueurs sont en millimètres (INV-8) ; les unités d'affichage sont une préférence
+//! du projet. Le format est décrit par un schéma JSON publié (`docs/format/project.schema.json`)
+//! et versionné par `schema_version`, avec une migration par passage de version (INV-9).
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+mod format;
+mod project;
+mod time;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use format::{
+    migrate, project_schema, read_project, write_project, FormatError, Migration, MIGRATIONS,
+    SCHEMA_VERSION,
+};
+pub use project::{
+    country_defaults, AreaUnit, DisplayUnits, Extensions, LengthUnit, Level, Project, ProjectId,
+    Timestamp,
+};
+pub use time::format_utc_millis;

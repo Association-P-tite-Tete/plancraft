@@ -1,0 +1,265 @@
+//! Tests de la story S01.1 côté modèle (tableau « Vérification »).
+
+use std::path::PathBuf;
+
+use plancraft_model::{
+    format_utc_millis, migrate, project_schema, read_project, write_project, FormatError,
+    LengthUnit, Level, Project, Timestamp, SCHEMA_VERSION,
+};
+use serde_json::{json, Value};
+use uuid::Uuid;
+
+fn id(n: u128) -> Uuid {
+    Uuid::from_u128(n)
+}
+
+fn sample() -> Project {
+    let mut p = Project::new(
+        id(1),
+        id(2),
+        "Maison d'essai",
+        "FR",
+        None,
+        Timestamp(format_utc_millis(1_796_651_100_000)),
+    );
+    p.levels.push(Level {
+        id: id(3),
+        name: "Étage".into(),
+        elevation: 2700.0,
+        height: 2550.5,
+    });
+    p.levels.push(Level {
+        id: id(4),
+        name: "Cave".into(),
+        elevation: -2400.25,
+        height: 2200.0,
+    });
+    p
+}
+
+fn schema_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/format/project.schema.json")
+}
+
+fn published_schema_text() -> String {
+    let mut s = serde_json::to_string_pretty(&project_schema()).unwrap();
+    s.push('\n');
+    s
+}
+
+#[test]
+fn req01_req02_schema_publie_a_jour() {
+    let expected = published_schema_text();
+    if std::env::var_os("PLANCRAFT_UPDATE_SCHEMA").is_some() {
+        std::fs::write(schema_path(), &expected).unwrap();
+    }
+    let published = std::fs::read_to_string(schema_path()).unwrap_or_default();
+    if published != expected {
+        let diff: Vec<String> = published
+            .lines()
+            .zip(expected.lines())
+            .enumerate()
+            .filter(|(_, (a, b))| a != b)
+            .take(5)
+            .map(|(i, (a, b))| format!("ligne {} : publié « {a} », généré « {b} »", i + 1))
+            .collect();
+        panic!(
+            "docs/format/project.schema.json diffère du schéma généré depuis les types Rust.\n{}\n\
+             Régénérer : PLANCRAFT_UPDATE_SCHEMA=1 cargo test -p plancraft-model --test format",
+            if diff.is_empty() {
+                "longueurs différentes".to_owned()
+            } else {
+                diff.join("\n")
+            }
+        );
+    }
+    let schema: Value = serde_json::from_str(&published).unwrap();
+    assert_eq!(
+        schema["$schema"],
+        "https://json-schema.org/draft/2020-12/schema"
+    );
+    jsonschema::draft202012::meta::validate(&schema)
+        .expect("schéma conforme au méta-schéma 2020-12");
+}
+
+#[test]
+fn req03_req04_contenu_et_version() {
+    let v: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert_eq!(v["schema_version"], json!(SCHEMA_VERSION));
+    assert!(v["schema_version"].is_u64());
+    for key in [
+        "id",
+        "name",
+        "country",
+        "language",
+        "display_units",
+        "created_at",
+        "modified_at",
+        "levels",
+    ] {
+        assert!(v.get(key).is_some(), "champ {key} absent");
+    }
+    assert_eq!(v["created_at"], "2026-12-07T13:45:00Z");
+    // Le fichier écrit respecte le schéma publié
+    let schema = project_schema();
+    assert!(jsonschema::draft202012::new(&schema).unwrap().is_valid(&v));
+}
+
+#[test]
+fn req05_aller_retour() {
+    let p = sample();
+    assert_eq!(read_project(&write_project(&p)).unwrap(), p);
+    // Flottants : représentation la plus courte qui se relit identique
+    let mut q = sample();
+    q.levels[1].elevation = 0.1 + 0.2;
+    q.levels[1].height = 1.0 / 3.0;
+    assert_eq!(read_project(&write_project(&q)).unwrap(), q);
+}
+
+#[test]
+fn req05_aller_retour_par_proprietes() {
+    // Générateur pseudo-aléatoire déterministe (pas de dépendance) : 200 projets variés.
+    let mut seed: u64 = 0x5eed;
+    let mut next = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    for _ in 0..200 {
+        let mut p = sample();
+        p.name = format!("Projet {}", next() % 10_000);
+        p.levels.clear();
+        for i in 0..(next() % 6) {
+            let f = f64::from_bits(0x3ff0_0000_0000_0000 | (next() >> 12)) * 1000.0;
+            p.levels.push(Level {
+                id: id(u128::from(next())),
+                name: format!("N{i}"),
+                elevation: f - 3000.0,
+                height: f,
+            });
+        }
+        if next() % 2 == 0 {
+            p.extensions
+                .insert("outil".into(), json!({"n": next() % 100}));
+        }
+        assert_eq!(read_project(&write_project(&p)).unwrap(), p);
+    }
+}
+
+#[test]
+fn req06_ecriture_stable() {
+    let p = sample();
+    assert_eq!(write_project(&p), write_project(&p.clone()));
+    // Extensions insérées dans un autre ordre : mêmes octets
+    let mut a = sample();
+    a.extensions.insert("b".into(), json!(1));
+    a.extensions.insert("a".into(), json!({"z": 1, "y": 2}));
+    let mut b = sample();
+    b.extensions.insert("a".into(), json!({"y": 2, "z": 1}));
+    b.extensions.insert("b".into(), json!(1));
+    assert_eq!(write_project(&a), write_project(&b));
+}
+
+fn rename_title_to_name(mut v: Value) -> Result<Value, FormatError> {
+    let title = v.as_object_mut().unwrap().remove("title").unwrap();
+    v["name"] = title;
+    Ok(v)
+}
+
+fn add_extensions(mut v: Value) -> Result<Value, FormatError> {
+    v["extensions"] = json!({"migre": true});
+    Ok(v)
+}
+
+#[test]
+fn req07_migrations_successives() {
+    // Fichier fictif en version 1 où le nom s'appelait « title », lu par un lecteur en version 3.
+    let mut v1: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    v1["schema_version"] = json!(1);
+    let name = v1.as_object_mut().unwrap().remove("name").unwrap();
+    v1["title"] = name;
+    let migrated = migrate(v1, &[rename_title_to_name, add_extensions], 3).unwrap();
+    assert_eq!(migrated["schema_version"], 3);
+    assert_eq!(migrated["name"], "Maison d'essai");
+    assert_eq!(migrated["extensions"]["migre"], true);
+    // Partir de la version 2 n'applique que la seconde migration
+    let mut v2: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    v2["schema_version"] = json!(2);
+    let m = migrate(v2, &[rename_title_to_name, add_extensions], 3).unwrap();
+    assert_eq!(m["name"], "Maison d'essai");
+    // Version courante : aucune migration
+    let cur: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert_eq!(
+        migrate(cur.clone(), plancraft_model::MIGRATIONS, SCHEMA_VERSION).unwrap(),
+        cur
+    );
+    assert_eq!(
+        plancraft_model::MIGRATIONS.len() + 1,
+        SCHEMA_VERSION as usize
+    );
+}
+
+#[test]
+fn req08_version_future() {
+    let mut v: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    v["schema_version"] = json!(SCHEMA_VERSION + 1);
+    let e = read_project(&serde_json::to_vec(&v).unwrap()).unwrap_err();
+    assert_eq!(e.code, FormatError::SCHEMA_TOO_NEW);
+    assert_eq!(e.found_version, Some(u64::from(SCHEMA_VERSION) + 1));
+}
+
+#[test]
+fn req09_fichier_invalide() {
+    let mut v: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    v["levels"] = json!("pas une liste");
+    let e = read_project(&serde_json::to_vec(&v).unwrap()).unwrap_err();
+    assert_eq!(
+        (e.code, e.path.as_str()),
+        (FormatError::INVALID_PROJECT, "/levels")
+    );
+    // Champ inconnu hors extensions, pays invalide, JSON illisible
+    let mut v: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    v["inconnu"] = json!(1);
+    assert_eq!(
+        read_project(&serde_json::to_vec(&v).unwrap())
+            .unwrap_err()
+            .code,
+        FormatError::INVALID_PROJECT
+    );
+    let mut v: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    v["country"] = json!("France");
+    assert_eq!(
+        read_project(&serde_json::to_vec(&v).unwrap())
+            .unwrap_err()
+            .path,
+        "/country"
+    );
+    assert_eq!(
+        read_project(b"{pas du json").unwrap_err().code,
+        FormatError::INVALID_PROJECT
+    );
+    assert_eq!(read_project(b"{}").unwrap_err().path, "/schema_version");
+}
+
+#[test]
+fn req10_extensions_conservees() {
+    let mut v: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    v["extensions"] = json!({"outil_x": {"a": 1, "liste": [1, "deux", null]}});
+    let p = read_project(&serde_json::to_vec(&v).unwrap()).unwrap();
+    let back: Value = serde_json::from_slice(&write_project(&p)).unwrap();
+    assert_eq!(
+        back["extensions"]["outil_x"],
+        json!({"a": 1, "liste": [1, "deux", null]})
+    );
+}
+
+#[test]
+fn req13_longueurs_en_millimetres() {
+    let mut p = sample();
+    p.display_units.length = LengthUnit::FootInch;
+    let v: Value = serde_json::from_slice(&write_project(&p)).unwrap();
+    assert_eq!(v["display_units"]["length"], "foot_inch");
+    assert_eq!(v["levels"][0]["height"], 2700.0);
+    assert_eq!(v["levels"][1]["height"], 2550.5);
+}
