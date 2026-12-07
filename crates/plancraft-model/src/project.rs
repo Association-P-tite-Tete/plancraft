@@ -49,9 +49,26 @@ pub struct Project {
     pub modified_at: Timestamp,
     /// Niveaux du projet.
     pub levels: Vec<Level>,
+    /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
+    /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub assets: BTreeMap<String, Asset>,
     /// Données d'outils tiers, conservées sans être interprétées.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extensions: Extensions,
+}
+
+/// Ressource référencée par le projet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Asset {
+    /// Type de média (ex. `image/png`).
+    pub media_type: String,
+    /// Taille en octets.
+    pub size: u64,
+    /// Nom d'origine du fichier, pour l'affichage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 /// Unités d'affichage d'un projet.
@@ -126,6 +143,7 @@ impl Project {
                 elevation: 0.0,
                 height: 2700.0,
             }],
+            assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
     }

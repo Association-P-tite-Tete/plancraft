@@ -20,6 +20,41 @@ pub trait Env: Send + Sync {
     fn now_millis(&self) -> i64;
     /// 10 octets aléatoires pour un identifiant UUID v7.
     fn random_bytes(&self) -> [u8; 10];
+    /// Lit un fichier de l'hôte.
+    fn read_file(&self, path: &str) -> Result<Vec<u8>, IoError> {
+        Err(IoError::unsupported(path))
+    }
+    /// Écrit un fichier de façon sûre : jamais de fichier cible à moitié écrit (S01.2/REQ-06).
+    fn write_file_atomic(&self, path: &str, bytes: &[u8]) -> Result<(), IoError> {
+        let _ = bytes;
+        Err(IoError::unsupported(path))
+    }
+}
+
+/// Erreur d'accès à un fichier de l'hôte.
+#[derive(Debug, Clone, PartialEq)]
+pub struct IoError {
+    /// `file_not_found` ou `io_error`.
+    pub code: &'static str,
+    pub path: String,
+    pub detail: String,
+}
+
+impl IoError {
+    pub fn unsupported(path: &str) -> Self {
+        Self {
+            code: "io_error",
+            path: path.to_owned(),
+            detail: "accès aux fichiers non fourni par l'hôte".to_owned(),
+        }
+    }
+
+    /// Erreur de commande correspondante (`file_not_found` ou `io_error`).
+    pub fn into_command_error(self) -> CommandError {
+        CommandError::new(self.code)
+            .param("path", self.path)
+            .param("detail", self.detail)
+    }
 }
 
 /// Environnement du système hôte (hors wasm32) : horloge système, aléa de la bibliothèque
@@ -37,6 +72,15 @@ impl Env for SystemEnv {
             .unwrap_or(0)
     }
 
+    fn read_file(&self, path: &str) -> Result<Vec<u8>, IoError> {
+        std::fs::read(path).map_err(|e| crate::fs::io_error(path, &e))
+    }
+
+    fn write_file_atomic(&self, path: &str, bytes: &[u8]) -> Result<(), IoError> {
+        crate::fs::write_atomic(std::path::Path::new(path), bytes)
+            .map_err(|e| crate::fs::io_error(path, &e))
+    }
+
     fn random_bytes(&self) -> [u8; 10] {
         use std::hash::{BuildHasher, Hasher};
         use std::sync::atomic::{AtomicU64, Ordering};
@@ -51,16 +95,36 @@ impl Env for SystemEnv {
     }
 }
 
-/// Document ouvert : un projet en mémoire.
+/// Document ouvert : un projet en mémoire, ses ressources et son fichier.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Document {
     pub project: Project,
+    /// Octets des ressources chargées, par empreinte SHA-256. Une ressource retirée du projet
+    /// reste ici jusqu'à la fermeture (annulation possible) mais n'est plus enregistrée.
+    pub assets: BTreeMap<String, Arc<Vec<u8>>>,
+    /// Fichier `.plancraft` d'origine ou du dernier enregistrement.
+    pub path: Option<String>,
 }
+
+impl Document {
+    pub fn new(project: Project) -> Self {
+        Self {
+            project,
+            assets: BTreeMap::new(),
+            path: None,
+        }
+    }
+}
+
+/// Taille maximale d'une ressource par défaut : 200 Mio (S01.2, hypothèse de la story).
+pub const DEFAULT_MAX_ASSET_BYTES: u64 = 200 * 1024 * 1024;
 
 /// Espace de travail : les documents ouverts, désignés par leur identifiant `doc`.
 #[derive(Clone)]
 pub struct Workspace {
     pub docs: BTreeMap<String, Document>,
+    /// Taille maximale d'une ressource ajoutée par `asset.add`, en octets.
+    pub max_asset_bytes: u64,
     next_doc: u64,
     env: Arc<dyn Env>,
 }
@@ -69,6 +133,7 @@ impl Workspace {
     pub fn new(env: Arc<dyn Env>) -> Self {
         Self {
             docs: BTreeMap::new(),
+            max_asset_bytes: DEFAULT_MAX_ASSET_BYTES,
             next_doc: 1,
             env,
         }
@@ -85,13 +150,34 @@ impl Workspace {
         Timestamp(format_utc_millis(self.env.now_millis()))
     }
 
-    /// Ajoute un document et renvoie son identifiant (`doc-1`, `doc-2`…).
-    pub fn insert(&mut self, project: Project) -> String {
-        let doc = format!("doc-{}", self.next_doc);
-        self.next_doc += 1;
-        self.docs.insert(doc.clone(), Document { project });
-        doc
+    /// Environnement de l'hôte (horloge, aléa, fichiers).
+    pub fn env(&self) -> &dyn Env {
+        self.env.as_ref()
     }
+
+    /// Ajoute un document et renvoie son identifiant (`doc-1`, `doc-2`…).
+    pub fn insert(&mut self, doc: Document) -> String {
+        let id = format!("doc-{}", self.next_doc);
+        self.next_doc += 1;
+        self.docs.insert(id.clone(), doc);
+        id
+    }
+
+    /// Document ouvert `doc`, ou `doc_not_found` (S01.2/REQ-11).
+    pub fn doc(&self, doc: &str) -> Result<&Document, CommandError> {
+        self.docs.get(doc).ok_or_else(|| doc_not_found(doc))
+    }
+
+    /// Document ouvert `doc` en écriture, ou `doc_not_found`.
+    pub fn doc_mut(&mut self, doc: &str) -> Result<&mut Document, CommandError> {
+        self.docs.get_mut(doc).ok_or_else(|| doc_not_found(doc))
+    }
+}
+
+fn doc_not_found(doc: &str) -> CommandError {
+    CommandError::new("doc_not_found")
+        .param("doc", doc)
+        .at("/doc")
 }
 
 // --- project.new -----------------------------------------------------------------------------
@@ -148,7 +234,7 @@ impl Session<Workspace> for ProjectNew {
             ws.now(),
         );
         let project_id = project.id;
-        let doc = ws.insert(project);
+        let doc = ws.insert(Document::new(project));
         Ok(NewOutput { doc, project_id })
     }
 }
@@ -192,7 +278,8 @@ impl Query<Workspace> for ProjectDescribeSchema {
 /// Enregistre les commandes du projet.
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_session(ProjectNew)?;
-    reg.register_query(ProjectDescribeSchema)
+    reg.register_query(ProjectDescribeSchema)?;
+    crate::file::register(reg)
 }
 
 /// Registre complet de PlanCraft : commandes intégrées et commandes métier.

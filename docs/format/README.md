@@ -1,7 +1,7 @@
 # Format de projet PlanCraft
 
-Un projet PlanCraft est décrit par un fichier `project.json`. S01.2 l'enveloppe dans une archive
-`.plancraft` (ZIP) avec ses ressources ; le contenu de `project.json` ne dépend pas de ce
+Un projet PlanCraft est décrit par un fichier `project.json`, enveloppé avec ses ressources dans
+une archive `.plancraft` (voir plus bas) ; le contenu de `project.json` ne dépend pas de ce
 conteneur.
 
 - Schéma : [`project.schema.json`](project.schema.json), JSON Schema 2020-12, **généré depuis les
@@ -53,3 +53,23 @@ conteneur.
   ]
 }
 ```
+
+## Archive `.plancraft`
+
+Un fichier `.plancraft` est une archive ZIP ordinaire (renommée en `.zip`, elle s'ouvre avec
+n'importe quel outil d'archive) :
+
+| Entrée | Contenu |
+| --- | --- |
+| `project.json` | le projet, décrit ci-dessus (compressé) |
+| `manifest.json` | `format_version` (version du conteneur, `1`), `application`, `saved_at`, et pour chaque autre fichier `path`, `sha256`, `size` |
+| `assets/<sha256>.<ext>` | une ressource par empreinte SHA-256 de son contenu, référencée par la table `assets` de `project.json` ; images et PDF stockés sans recompression |
+
+- À l'ouverture, chaque empreinte du manifeste est contrôlée : une différence refuse le fichier
+  (`file_corrupted`). Une ressource référencée mais absente n'empêche pas l'ouverture : elle est
+  signalée (`asset_missing`).
+- Les chemins absolus, avec `..`, `\` ou `:` sont refusés.
+- L'enregistrement écrit un fichier temporaire puis le renomme sur la cible : une coupure
+  pendant l'écriture laisse l'ancien fichier intact.
+- Seules les ressources encore référencées sont écrites ; l'archive est identique à l'octet
+  pour un même projet et une même date d'enregistrement.
