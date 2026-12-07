@@ -75,15 +75,15 @@
     },
     "Level": {
       "additionalProperties": false,
-      "description": "Niveau du projet.",
+      "description": "Niveau du projet. Un demi-niveau est un niveau ordinaire à altitude intermédiaire.",
       "properties": {
         "elevation": {
-          "description": "Altitude du plancher en millimètres (négative pour un niveau enterré).",
+          "description": "Altitude du dessus du plancher en millimètres (négative pour un niveau enterré).",
           "format": "double",
           "type": "number"
         },
-        "height": {
-          "description": "Hauteur d'étage en millimètres.",
+        "floor_thickness": {
+          "description": "Épaisseur du plancher de ce niveau, en millimètres.",
           "format": "double",
           "minimum": 0.0,
           "type": "number"
@@ -93,19 +93,61 @@
           "format": "uuid",
           "type": "string"
         },
+        "kind": {
+          "$ref": "#/$defs/LevelKind",
+          "description": "Type de niveau."
+        },
         "name": {
           "description": "Nom affiché, unique dans le projet (ex. `RDC`).",
           "minLength": 1,
           "type": "string"
+        },
+        "storey_height": {
+          "description": "Hauteur d'étage en millimètres : du dessus de ce plancher au dessus du plancher suivant.",
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
         }
       },
       "required": [
         "id",
         "name",
+        "kind",
         "elevation",
-        "height"
+        "storey_height",
+        "floor_thickness"
       ],
       "type": "object"
+    },
+    "LevelKind": {
+      "description": "Type de niveau (S01.4/REQ-05).",
+      "oneOf": [
+        {
+          "const": "cellar",
+          "description": "Cave.",
+          "type": "string"
+        },
+        {
+          "const": "basement",
+          "description": "Sous-sol (garage, pièces semi-enterrées).",
+          "type": "string"
+        },
+        {
+          "const": "ground_floor",
+          "description": "Rez-de-chaussée.",
+          "type": "string"
+        },
+        {
+          "const": "storey",
+          "description": "Étage.",
+          "type": "string"
+        },
+        {
+          "const": "attic",
+          "description": "Combles.",
+          "type": "string"
+        }
+      ]
     },
     "Timestamp": {
       "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",

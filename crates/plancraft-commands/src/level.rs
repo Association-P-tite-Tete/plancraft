@@ -1,0 +1,410 @@
+//! Niveaux : `level.create`, `level.update`, `level.delete`, `level.list` (S01.4).
+//!
+//! Toutes les longueurs sont en millimètres (INV-8). Un niveau occupe la tranche d'altitude
+//! `[elevation, elevation + storey_height)` ; deux niveaux ne peuvent pas se chevaucher.
+
+use plancraft_model::{clear_height, Level, LevelKind, Project, ProjectId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::file::Nothing;
+use crate::project::Workspace;
+use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
+
+/// Écart d'altitude négligeable (mm) : calculs en flottants.
+const EPSILON: f64 = 1e-6;
+
+fn level_not_found(id: ProjectId) -> CommandError {
+    CommandError::new("level_not_found")
+        .param("level_id", id.to_string())
+        .at("/level_id")
+}
+
+fn index_of(p: &Project, id: ProjectId) -> Result<usize, CommandError> {
+    p.levels
+        .iter()
+        .position(|l| l.id == id)
+        .ok_or_else(|| level_not_found(id))
+}
+
+/// Refuse un nom déjà pris par un autre niveau, sans tenir compte de la casse (REQ-11).
+fn check_name(p: &Project, name: &str, except: Option<ProjectId>) -> Result<(), CommandError> {
+    let wanted = name.trim().to_lowercase();
+    if p.levels
+        .iter()
+        .any(|l| Some(l.id) != except && l.name.trim().to_lowercase() == wanted)
+    {
+        return Err(CommandError::new("level_name_taken")
+            .param("name", name.to_owned())
+            .at("/name"));
+    }
+    Ok(())
+}
+
+/// Refuse un niveau qui chevauche un autre niveau (REQ-08).
+fn check_overlap(p: &Project, level: &Level) -> Result<(), CommandError> {
+    let shrunk = Level {
+        elevation: level.elevation + EPSILON,
+        storey_height: level.storey_height - 2.0 * EPSILON,
+        ..level.clone()
+    };
+    if let Some(other) = p
+        .levels
+        .iter()
+        .find(|l| l.id != level.id && l.overlaps(&shrunk))
+    {
+        return Err(CommandError::new("level_overlap")
+            .param("name", level.name.clone())
+            .param("other", other.name.clone())
+            .param("elevation", level.elevation)
+            .at("/elevation"));
+    }
+    Ok(())
+}
+
+// --- level.create ----------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreateInput {
+    /// Document visé.
+    pub doc: String,
+    /// Nom, unique dans le projet (`R+1`).
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Type : `cellar` (cave), `basement` (sous-sol), `ground_floor` (rez-de-chaussée),
+    /// `storey` (étage), `attic` (combles).
+    pub kind: LevelKind,
+    /// Altitude du dessus du plancher en mm ; par défaut, au-dessus du plus haut niveau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elevation: Option<f64>,
+    /// Hauteur d'étage en mm.
+    #[schemars(range(min = 1.0))]
+    pub storey_height: f64,
+    /// Épaisseur du plancher en mm.
+    #[schemars(range(min = 0.0))]
+    pub floor_thickness: f64,
+    /// Identifiant imposé (annulation d'une suppression, rejeu) ; par défaut un nouveau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_id: Option<ProjectId>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct CreateOutput {
+    pub level_id: ProjectId,
+    /// Altitude retenue en mm (calculée si absente de l'entrée).
+    pub elevation: f64,
+}
+
+pub struct LevelCreate;
+impl CommandInfo for LevelCreate {
+    type Input = CreateInput;
+    type Output = CreateOutput;
+    const NAME: &'static str = "level.create";
+    const SUMMARY_KEY: &'static str = "level-create-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_overlap", "level_name_taken"];
+}
+impl Mutation<Workspace> for LevelCreate {
+    fn run(
+        &self,
+        input: CreateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<CreateOutput>, CommandError> {
+        let new_id = ws.new_id();
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let id = input.level_id.unwrap_or(new_id);
+        if p.levels.iter().any(|l| l.id == id) {
+            return Err(CommandError::new(crate::codes::INVALID_INPUT)
+                .param("command", Self::NAME)
+                .param("field", "/level_id")
+                .at("/level_id"));
+        }
+        check_name(p, &input.name, None)?;
+        // REQ-03 : au-dessus du plus haut niveau (haut du niveau le plus élevé).
+        let elevation = input.elevation.unwrap_or_else(|| {
+            p.levels
+                .iter()
+                .map(Level::top)
+                .max_by(f64::total_cmp)
+                .unwrap_or(0.0)
+        });
+        let level = Level {
+            id,
+            name: input.name,
+            kind: input.kind,
+            elevation,
+            storey_height: input.storey_height,
+            floor_thickness: input.floor_thickness,
+        };
+        check_overlap(p, &level)?;
+        p.levels.push(level);
+        Ok(Done {
+            output: CreateOutput {
+                level_id: id,
+                elevation,
+            },
+            inverse: Inverse::new(
+                LevelDelete::NAME,
+                DeleteInput {
+                    doc: input.doc,
+                    level_id: id,
+                    force: Some(true),
+                },
+            ),
+        })
+    }
+
+    /// Identifiant et altitude enregistrés : le rejeu recrée le même niveau au même endroit.
+    fn recorded_input(&self, input: &Value, output: &CreateOutput) -> Value {
+        let mut v = input.clone();
+        v["level_id"] = Value::String(output.level_id.to_string());
+        v["elevation"] = output.elevation.into();
+        v
+    }
+}
+
+// --- level.update ----------------------------------------------------------------------------
+
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UpdateInput {
+    /// Document visé.
+    pub doc: String,
+    /// Niveau à modifier.
+    pub level_id: ProjectId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1))]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<LevelKind>,
+    /// Altitude du dessus du plancher en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elevation: Option<f64>,
+    /// Hauteur d'étage en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1.0))]
+    pub storey_height: Option<f64>,
+    /// Épaisseur du plancher en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub floor_thickness: Option<f64>,
+    /// Décaler les niveaux posés sur ce niveau quand son haut bouge (défaut `true`, REQ-07).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub propagate: Option<bool>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct UpdateOutput {
+    pub level_id: ProjectId,
+    /// Niveaux supérieurs décalés par la propagation.
+    pub moved: Vec<ProjectId>,
+}
+
+pub struct LevelUpdate;
+impl CommandInfo for LevelUpdate {
+    type Input = UpdateInput;
+    type Output = UpdateOutput;
+    const NAME: &'static str = "level.update";
+    const SUMMARY_KEY: &'static str = "level-update-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "level_not_found",
+        "level_overlap",
+        "level_name_taken",
+    ];
+}
+impl Mutation<Workspace> for LevelUpdate {
+    fn run(
+        &self,
+        input: UpdateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<UpdateOutput>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let i = index_of(p, input.level_id)?;
+        let old = p.levels[i].clone();
+        if let Some(name) = &input.name {
+            check_name(p, name, Some(old.id))?;
+        }
+        let mut new = old.clone();
+        if let Some(v) = &input.name {
+            new.name = v.clone();
+        }
+        if let Some(v) = input.kind {
+            new.kind = v;
+        }
+        if let Some(v) = input.elevation {
+            new.elevation = v;
+        }
+        if let Some(v) = input.storey_height {
+            new.storey_height = v;
+        }
+        if let Some(v) = input.floor_thickness {
+            new.floor_thickness = v;
+        }
+        let propagate = input.propagate.unwrap_or(true);
+        // REQ-07 : les niveaux posés sur ce niveau suivent le déplacement de son haut.
+        let delta = new.top() - old.top();
+        let mut moved = Vec::new();
+        if propagate && delta.abs() > EPSILON {
+            for l in p.levels.iter_mut() {
+                if l.id != old.id && l.elevation >= old.top() - EPSILON {
+                    l.elevation += delta;
+                    moved.push(l.id);
+                }
+            }
+        }
+        p.levels[i] = new.clone();
+        check_overlap(p, &new)?;
+        for id in &moved {
+            let l = p.levels.iter().find(|l| l.id == *id).cloned();
+            if let Some(l) = l {
+                check_overlap(p, &l)?;
+            }
+        }
+        let changed = |a: bool| a.then_some(());
+        let inverse = UpdateInput {
+            doc: input.doc,
+            level_id: old.id,
+            name: changed(input.name.is_some()).map(|_| old.name.clone()),
+            kind: changed(input.kind.is_some()).map(|_| old.kind),
+            elevation: changed(input.elevation.is_some()).map(|_| old.elevation),
+            storey_height: changed(input.storey_height.is_some()).map(|_| old.storey_height),
+            floor_thickness: changed(input.floor_thickness.is_some()).map(|_| old.floor_thickness),
+            propagate: Some(propagate),
+        };
+        moved.sort();
+        Ok(Done {
+            output: UpdateOutput {
+                level_id: old.id,
+                moved,
+            },
+            inverse: Inverse::new(Self::NAME, inverse),
+        })
+    }
+}
+
+// --- level.delete ----------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DeleteInput {
+    /// Document visé.
+    pub doc: String,
+    /// Niveau à supprimer.
+    pub level_id: ProjectId,
+    /// Supprimer aussi les objets du niveau (sinon `level_not_empty`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub force: Option<bool>,
+}
+
+pub struct LevelDelete;
+impl CommandInfo for LevelDelete {
+    type Input = DeleteInput;
+    type Output = Nothing;
+    const NAME: &'static str = "level.delete";
+    const SUMMARY_KEY: &'static str = "level-delete-summary";
+    const ERRORS: &'static [&'static str] =
+        &["doc_not_found", "level_not_found", "level_not_empty"];
+}
+impl Mutation<Workspace> for LevelDelete {
+    fn run(&self, input: DeleteInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let i = index_of(p, input.level_id)?;
+        // REQ-09, REQ-10 : aucun type d'objet ne se pose encore sur un niveau (murs : S03.1).
+        // Chaque type d'objet ajoutera ici son décompte, et à l'inverse la restauration de ses
+        // objets.
+        let objects = 0usize;
+        if objects > 0 && !input.force.unwrap_or(false) {
+            return Err(CommandError::new("level_not_empty")
+                .param("name", p.levels[i].name.clone())
+                .param("objects", objects as u64)
+                .at("/level_id"));
+        }
+        let level = p.levels.remove(i);
+        Ok(Done {
+            output: Nothing {},
+            inverse: Inverse::new(
+                LevelCreate::NAME,
+                CreateInput {
+                    doc: input.doc,
+                    name: level.name,
+                    kind: level.kind,
+                    elevation: Some(level.elevation),
+                    storey_height: level.storey_height,
+                    floor_thickness: level.floor_thickness,
+                    level_id: Some(level.id),
+                },
+            ),
+        })
+    }
+}
+
+// --- level.list ------------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListInput {
+    /// Document visé.
+    pub doc: String,
+}
+
+/// Niveau listé, avec ses valeurs dérivées.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedLevel {
+    pub level_id: ProjectId,
+    pub name: String,
+    pub kind: LevelKind,
+    pub elevation: f64,
+    pub storey_height: f64,
+    pub floor_thickness: f64,
+    /// Hauteur sous plafond en mm : hauteur d'étage moins l'épaisseur du plancher du niveau
+    /// au-dessus (REQ-02).
+    pub clear_height: f64,
+    /// Altitude de plancher négative (REQ-04).
+    pub underground: bool,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListOutput {
+    /// Niveaux par altitude croissante (REQ-06).
+    pub levels: Vec<ListedLevel>,
+}
+
+pub struct LevelList;
+impl CommandInfo for LevelList {
+    type Input = ListInput;
+    type Output = ListOutput;
+    const NAME: &'static str = "level.list";
+    const SUMMARY_KEY: &'static str = "level-list-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+}
+impl Query<Workspace> for LevelList {
+    fn run(&self, input: ListInput, ws: &Workspace) -> Result<ListOutput, CommandError> {
+        let levels = &ws.doc(&input.doc)?.project.levels;
+        let mut sorted: Vec<&Level> = levels.iter().collect();
+        sorted.sort_by(|a, b| a.elevation.total_cmp(&b.elevation));
+        Ok(ListOutput {
+            levels: sorted
+                .into_iter()
+                .map(|l| ListedLevel {
+                    level_id: l.id,
+                    name: l.name.clone(),
+                    kind: l.kind,
+                    elevation: l.elevation,
+                    storey_height: l.storey_height,
+                    floor_thickness: l.floor_thickness,
+                    clear_height: clear_height(l, levels),
+                    underground: l.underground(),
+                })
+                .collect(),
+        })
+    }
+}
+
+pub(crate) fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_mutation(LevelCreate)?;
+    reg.register_mutation(LevelUpdate)?;
+    reg.register_mutation(LevelDelete)?;
+    reg.register_query(LevelList)
+}

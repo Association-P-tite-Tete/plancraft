@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use plancraft_model::{
     format_utc_millis, migrate, project_schema, read_project, write_project, FormatError,
-    LengthUnit, Level, Project, Timestamp, SCHEMA_VERSION,
+    LengthUnit, Level, LevelKind, Project, Timestamp, SCHEMA_VERSION,
 };
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -26,13 +26,17 @@ fn sample() -> Project {
         id: id(3),
         name: "Étage".into(),
         elevation: 2700.0,
-        height: 2550.5,
+        kind: LevelKind::Storey,
+        storey_height: 2550.5,
+        floor_thickness: 200.0,
     });
     p.levels.push(Level {
         id: id(4),
         name: "Cave".into(),
         elevation: -2400.25,
-        height: 2200.0,
+        kind: LevelKind::Storey,
+        storey_height: 2200.0,
+        floor_thickness: 200.0,
     });
     p
 }
@@ -112,7 +116,7 @@ fn req05_aller_retour() {
     // Flottants : représentation la plus courte qui se relit identique
     let mut q = sample();
     q.levels[1].elevation = 0.1 + 0.2;
-    q.levels[1].height = 1.0 / 3.0;
+    q.levels[1].storey_height = 1000.0 / 3.0;
     assert_eq!(read_project(&write_project(&q)).unwrap(), q);
 }
 
@@ -136,7 +140,9 @@ fn req05_aller_retour_par_proprietes() {
                 id: id(u128::from(next())),
                 name: format!("N{i}"),
                 elevation: f - 3000.0,
-                height: f,
+                kind: LevelKind::Storey,
+                storey_height: f,
+                floor_thickness: 200.0,
             });
         }
         if next() % 2 == 0 {
@@ -260,6 +266,42 @@ fn req13_longueurs_en_millimetres() {
     p.display_units.length = LengthUnit::FootInch;
     let v: Value = serde_json::from_slice(&write_project(&p)).unwrap();
     assert_eq!(v["display_units"]["length"], "foot_inch");
-    assert_eq!(v["levels"][0]["height"], 2700.0);
-    assert_eq!(v["levels"][1]["height"], 2550.5);
+    assert_eq!(v["levels"][0]["storey_height"], 2700.0);
+    assert_eq!(v["levels"][1]["storey_height"], 2550.5);
+}
+
+/// S01.4 : un fichier de version 1 (niveaux sans type ni épaisseur, champ `height`) est migré.
+#[test]
+fn migration_v1_vers_v2_niveaux() {
+    let v1 = json!({
+        "schema_version": 1,
+        "id": "019b0a1e-9f40-7000-8000-000000000001",
+        "name": "Ancien",
+        "country": "FR",
+        "language": "fr-FR",
+        "display_units": {"length": "centimeter", "area": "square_meter"},
+        "created_at": "2026-12-07T13:45:00Z",
+        "modified_at": "2026-12-07T13:45:00Z",
+        "levels": [
+            {"id": "019b0a1e-9f40-7000-8000-000000000002", "name": "RDC", "elevation": 0.0, "height": 2700.0},
+            {"id": "019b0a1e-9f40-7000-8000-000000000003", "name": "Cave", "elevation": -2400.0, "height": 2200.0},
+            {"id": "019b0a1e-9f40-7000-8000-000000000004", "name": "R+1", "elevation": 2700.0, "height": 2500.0}
+        ]
+    });
+    let p = read_project(&serde_json::to_vec(&v1).unwrap()).unwrap();
+    assert_eq!(p.schema_version, SCHEMA_VERSION);
+    let kinds: Vec<LevelKind> = p.levels.iter().map(|l| l.kind).collect();
+    assert_eq!(
+        kinds,
+        [LevelKind::GroundFloor, LevelKind::Cellar, LevelKind::Storey]
+    );
+    assert_eq!(p.levels[2].storey_height, 2500.0);
+    assert!(p.levels.iter().all(|l| l.floor_thickness == 200.0));
+    // La migration ne réécrit pas des champs déjà présents.
+    let mut v = v1.clone();
+    v["levels"][0]["kind"] = json!("basement");
+    assert_eq!(
+        plancraft_model::v1_to_v2(v).unwrap()["levels"][0]["kind"],
+        "basement"
+    );
 }

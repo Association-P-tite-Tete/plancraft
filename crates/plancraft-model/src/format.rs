@@ -6,14 +6,46 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// Migration du JSON brut d'une version `n` à `n + 1`.
 pub type Migration = fn(Value) -> Result<Value, FormatError>;
 
 /// Migrations successives : l'élément `i` passe de la version `i + 1` à `i + 2`.
 /// `MIGRATIONS.len() + 1 == SCHEMA_VERSION`.
-pub const MIGRATIONS: &[Migration] = &[];
+pub const MIGRATIONS: &[Migration] = &[v1_to_v2];
+
+/// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et
+/// `height` devient `storey_height`. Type déduit de l'altitude : négative → cave, nulle →
+/// rez-de-chaussée, positive → étage ; épaisseur par défaut 200 mm.
+pub fn v1_to_v2(mut value: Value) -> Result<Value, FormatError> {
+    let Some(levels) = value.get_mut("levels").and_then(Value::as_array_mut) else {
+        return Ok(value);
+    };
+    for (i, level) in levels.iter_mut().enumerate() {
+        let Some(obj) = level.as_object_mut() else {
+            return Err(FormatError::invalid(
+                format!("/levels/{i}"),
+                "niveau non objet",
+            ));
+        };
+        if let Some(h) = obj.remove("height") {
+            obj.insert("storey_height".into(), h);
+        }
+        let elevation = obj.get("elevation").and_then(Value::as_f64).unwrap_or(0.0);
+        let kind = if elevation < 0.0 {
+            "cellar"
+        } else if elevation == 0.0 {
+            "ground_floor"
+        } else {
+            "storey"
+        };
+        obj.entry("kind").or_insert_with(|| kind.into());
+        obj.entry("floor_thickness")
+            .or_insert_with(|| crate::project::DEFAULT_FLOOR_THICKNESS.into());
+    }
+    Ok(value)
+}
 
 /// Erreur de lecture d'un projet : code stable et pointeur JSON (RFC 6901) du champ en cause.
 #[derive(Debug, Clone, PartialEq)]
