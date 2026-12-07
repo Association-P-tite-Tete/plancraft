@@ -2,7 +2,7 @@
 """Contrôles d'une pull request : branche, ticket fermé, story prête, clean-room, MCP, catalogue.
 
 Lancé par .github/workflows/pr-checks.yml. Variables d'environnement :
-  PR_TITLE, PR_BODY, PR_HEAD_REF, BASE_SHA, HEAD_SHA, GITHUB_REPOSITORY
+  PR_TITLE, PR_BODY, PR_HEAD_REF, PR_NUMBER, BASE_SHA, HEAD_SHA, GITHUB_REPOSITORY
 Les noms de produits interdits sont contrôlés à part (denylist_check.py), seul à recevoir le secret.
 """
 import os
@@ -92,6 +92,10 @@ def check_branch_and_ticket(pr, cfg, idx, fetch_issue, rep, root=ROOT):
     issue = story_issues[0]
     if title_id(issue["title"]) != sid:
         rep.error("Ticket", f"#{issue['number']} porte « {title_id(issue['title'])} », la branche porte {sid}")
+    elif issue.get("state") != "open" and pr.get("merged"):
+        # Contrôle relancé (prête pour relecture, modification) pendant la fusion : le ticket vient
+        # d'être fermé par cette PR elle-même, ce n'est pas une erreur.
+        rep.ok("Ticket", f"#{issue['number']} fermé par la fusion de cette PR ({sid})")
     elif issue.get("state") != "open":
         rep.error("Ticket", f"#{issue['number']} est déjà fermé")
     else:
@@ -230,6 +234,12 @@ def main():
     repo = os.environ["GITHUB_REPOSITORY"]
     pr = {"title": os.environ.get("PR_TITLE", ""), "body": os.environ.get("PR_BODY", ""),
           "head_ref": os.environ.get("PR_HEAD_REF", "")}
+    if os.environ.get("PR_NUMBER"):
+        # État relu au moment du contrôle : la PR a pu être fusionnée depuis l'événement.
+        try:
+            pr["merged"] = bool(gh_api(f"repos/{repo}/pulls/{os.environ['PR_NUMBER']}").get("merged"))
+        except RuntimeError:
+            pr["merged"] = False
 
     def fetch_issue(n):
         try:
