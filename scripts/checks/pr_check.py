@@ -140,12 +140,14 @@ def check_denylist(diff, cfg, denylist, rep):
         p = f["path"]
         if p.startswith(skip) or f["status"] == "D":
             continue
-        for line in f["added"]:
+        numbers = f.get("lines") or [None] * len(f["added"])
+        for line, no in zip(f["added"], numbers):
             low = line.lower()
             for n in names:
                 if re.search(rf"(?<![\w]){re.escape(n)}(?![\w])", low):
-                    # On ne répète pas le nom dans le rapport (règle CLAUDE.md)
-                    rep.error("Clean-room", f"{p} : nom de produit interdit (liste CLEANROOM_DENYLIST)")
+                    # On ne répète pas le nom dans le rapport (règle CLAUDE.md) : fichier et ligne seulement
+                    where = f"{p}:{no}" if no else p
+                    rep.error("Clean-room", f"{where} : nom de produit interdit (liste CLEANROOM_DENYLIST)")
                     found = True
     if not names:
         rep.warn("Clean-room", "secret CLEANROOM_DENYLIST vide ou absent : noms de produits non contrôlés")
