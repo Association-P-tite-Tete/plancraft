@@ -1,0 +1,662 @@
+//! Vue plan : état d'affichage, caméra 2D et styles (S06.1).
+//!
+//! `view.plan.set` (modifiante, annulable), `view.zoom`, `view.pan`, `view.fit` (session : état
+//! d'affichage, hors historique) et `view.get` (lecture). Le rendu lui-même est dans
+//! `plancraft-render`, qui lit cet état sans le modifier.
+//!
+//! Repère : millimètres du projet, x vers la droite, y vers le haut (INV-8). Écran : pixels, y vers
+//! le bas. Zoom 1 = « 100 % papier » : un millimètre du dessin à l'échelle de la vue mesure un
+//! millimètre à l'écran (96 px par pouce).
+
+use std::collections::BTreeMap;
+
+use plancraft_model::{LengthUnit, Project, ProjectId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::project::Workspace;
+use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry, Session};
+
+/// Pixels par millimètre d'écran (96 px par pouce).
+pub const PX_PER_MM: f64 = 96.0 / 25.4;
+/// Zoom minimal et maximal.
+pub const ZOOM_MIN: f64 = 0.01;
+pub const ZOOM_MAX: f64 = 1000.0;
+/// Identifiant de la vue plan créée avec chaque document.
+pub const DEFAULT_VIEW: &str = "plan";
+/// Hauteur de coupe par défaut au-dessus du plancher, en mm.
+pub const DEFAULT_CUT_HEIGHT: f64 = 1000.0;
+/// Étendue cadrée quand le niveau ne contient aucun objet : 10 m × 10 m autour de l'origine.
+pub const EMPTY_EXTENT: BBox = [-1000.0, -1000.0, 9000.0, 9000.0];
+/// Marge laissée autour des objets par `view.fit`, en fraction de la fenêtre.
+const FIT_MARGIN: f64 = 0.05;
+
+/// Rectangle `[xmin, ymin, xmax, ymax]` en mm.
+pub type BBox = [f64; 4];
+
+/// État d'une vue plan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PlanView {
+    /// Niveau affiché ; par défaut le rez-de-chaussée (ou le niveau le plus proche de 0).
+    pub level_id: Option<ProjectId>,
+    /// Hauteur de coupe au-dessus du plancher du niveau, en mm.
+    pub cut_height: f64,
+    /// Style d'affichage (`standard`, `electricite`).
+    pub style_id: String,
+    /// Dénominateur de l'échelle (50 pour 1:50).
+    pub scale: u32,
+    /// Grille affichée.
+    pub grid: bool,
+    /// Point du projet au centre de la fenêtre, en mm.
+    pub center: [f64; 2],
+    /// Zoom : 1 = 100 % papier à l'échelle de la vue.
+    pub zoom: f64,
+    /// Taille de la fenêtre en pixels.
+    pub viewport: [u32; 2],
+}
+
+impl Default for PlanView {
+    fn default() -> Self {
+        Self {
+            level_id: None,
+            cut_height: DEFAULT_CUT_HEIGHT,
+            style_id: "standard".into(),
+            scale: 50,
+            grid: true,
+            center: [4000.0, 4000.0],
+            zoom: 1.0,
+            viewport: [1280, 800],
+        }
+    }
+}
+
+impl PlanView {
+    /// Pixels d'écran par millimètre du projet.
+    pub fn px_per_mm(&self) -> f64 {
+        self.zoom * PX_PER_MM / f64::from(self.scale)
+    }
+
+    /// Point du projet → pixel de la fenêtre (origine en haut à gauche).
+    pub fn to_screen(&self, p: [f64; 2]) -> [f64; 2] {
+        let k = self.px_per_mm();
+        [
+            (p[0] - self.center[0]) * k + f64::from(self.viewport[0]) / 2.0,
+            f64::from(self.viewport[1]) / 2.0 - (p[1] - self.center[1]) * k,
+        ]
+    }
+
+    /// Pixel de la fenêtre → point du projet.
+    pub fn to_world(&self, s: [f64; 2]) -> [f64; 2] {
+        let k = self.px_per_mm();
+        [
+            (s[0] - f64::from(self.viewport[0]) / 2.0) / k + self.center[0],
+            (f64::from(self.viewport[1]) / 2.0 - s[1]) / k + self.center[1],
+        ]
+    }
+
+    /// Zoome d'un facteur en gardant `anchor` (point du projet) au même endroit de l'écran
+    /// (REQ-06). Le zoom reste dans `[ZOOM_MIN, ZOOM_MAX]`.
+    pub fn zoom_at(&mut self, factor: f64, anchor: [f64; 2]) {
+        let zoom = (self.zoom * factor).clamp(ZOOM_MIN, ZOOM_MAX);
+        let f = zoom / self.zoom;
+        self.center = [
+            anchor[0] + (self.center[0] - anchor[0]) / f,
+            anchor[1] + (self.center[1] - anchor[1]) / f,
+        ];
+        self.zoom = zoom;
+    }
+
+    /// Cadre `bbox` dans la fenêtre, avec une marge (REQ-09).
+    pub fn fit(&mut self, bbox: BBox) {
+        let w = (bbox[2] - bbox[0]).max(1.0);
+        let h = (bbox[3] - bbox[1]).max(1.0);
+        let usable = 1.0 - 2.0 * FIT_MARGIN;
+        let kx = f64::from(self.viewport[0]) * usable / w;
+        let ky = f64::from(self.viewport[1]) * usable / h;
+        let k = kx.min(ky);
+        self.zoom = (k * f64::from(self.scale) / PX_PER_MM).clamp(ZOOM_MIN, ZOOM_MAX);
+        self.center = [(bbox[0] + bbox[2]) / 2.0, (bbox[1] + bbox[3]) / 2.0];
+    }
+
+    /// Partie du projet visible dans la fenêtre.
+    pub fn visible(&self) -> BBox {
+        let a = self.to_world([0.0, f64::from(self.viewport[1])]);
+        let b = self.to_world([f64::from(self.viewport[0]), 0.0]);
+        [a[0], a[1], b[0], b[1]]
+    }
+
+    /// Niveau affiché : celui choisi s'il existe encore, sinon celui dont l'altitude est la plus
+    /// proche de 0 (rez-de-chaussée).
+    pub fn active_level(&self, p: &Project) -> Option<ProjectId> {
+        if let Some(id) = self.level_id.filter(|id| p.levels.iter().any(|l| l.id == *id)) {
+            return Some(id);
+        }
+        p.levels
+            .iter()
+            .min_by(|a, b| a.elevation.abs().total_cmp(&b.elevation.abs()))
+            .map(|l| l.id)
+    }
+}
+
+/// Pas de la grille en mm pour un nombre de pixels par mm : le plus petit pas de la suite
+/// 1, 2, 5 × 10ⁿ qui laisse au moins `min_px` pixels entre deux lignes (REQ-10).
+pub fn grid_step(px_per_mm: f64, min_px: f64) -> f64 {
+    let wanted = min_px / px_per_mm;
+    let mut decade = 10f64.powf(wanted.log10().floor());
+    loop {
+        for m in [1.0, 2.0, 5.0] {
+            let step = m * decade;
+            if step >= wanted * (1.0 - 1e-9) {
+                return step;
+            }
+        }
+        decade *= 10.0;
+    }
+}
+
+/// Coordonnées du curseur dans l'unité du projet (REQ-13) : `x 2,50 m y 1,00 m` en français.
+pub fn format_coords(p: [f64; 2], unit: LengthUnit, lang: &str) -> String {
+    format!(
+        "x {} y {}",
+        format_length(p[0], unit, lang),
+        format_length(p[1], unit, lang)
+    )
+}
+
+/// Longueur en mm affichée dans l'unité donnée, séparateur décimal de la langue.
+pub fn format_length(mm: f64, unit: LengthUnit, lang: &str) -> String {
+    let comma = !lang.starts_with("en");
+    let fix = |v: f64, digits: usize| {
+        let s = format!("{v:.digits$}");
+        // Pas de « -0,00 » pour une valeur qui s'arrondit à zéro.
+        let s = match s.strip_prefix('-') {
+            Some(rest) if rest.chars().all(|c| c == '0' || c == '.') => rest.to_owned(),
+            _ => s,
+        };
+        if comma {
+            s.replace('.', ",")
+        } else {
+            s
+        }
+    };
+    match unit {
+        LengthUnit::Millimeter => format!("{} mm", fix(mm, 0)),
+        LengthUnit::Centimeter => format!("{} cm", fix(mm / 10.0, 1)),
+        LengthUnit::Meter => format!("{} m", fix(mm / 1000.0, 2)),
+        LengthUnit::FootInch => {
+            let inches = mm / 25.4;
+            let sign = if inches < 0.0 { "-" } else { "" };
+            let total = inches.abs();
+            let feet = (total / 12.0).floor();
+            let rest = total - feet * 12.0;
+            format!("{sign}{feet}′ {}″", fix(rest, 1))
+        }
+    }
+}
+
+/// Étendue des objets d'un niveau, en mm. Aucun objet n'existe encore dans le modèle (les murs
+/// arrivent avec S03.1) : `None` jusque-là.
+pub fn level_extent(_p: &Project, _level: ProjectId) -> Option<BBox> {
+    None
+}
+
+// --- Styles ----------------------------------------------------------------------------------
+
+/// Type de trait.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum Dash {
+    Solid,
+    /// Tirets : longueurs en mm papier.
+    Dashed { on_mm: f64, off_mm: f64 },
+}
+
+/// Apparence d'une catégorie d'objets dans un style (REQ-04).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, JsonSchema)]
+pub struct CategoryStyle {
+    /// Épaisseur du contour en mm papier (REQ-05).
+    pub stroke_mm: f64,
+    /// Couleur du contour, RGBA.
+    pub color: [u8; 4],
+    pub dash: Dash,
+    /// Remplissage des parties coupées, RGBA ; `None` : pas de remplissage.
+    pub fill: Option<[u8; 4]>,
+}
+
+/// Style d'affichage d'une vue : apparence par catégorie, hachures (REQ-03, REQ-04). Styles
+/// créés par le projet (INV-4).
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct Style {
+    pub id: &'static str,
+    /// Nom affiché (français, langue de référence).
+    pub name: &'static str,
+    /// Hachures des parties coupées selon le matériau de chaque couche.
+    pub hatching: bool,
+    /// Apparence par catégorie (`wall`, `opening`, `electrical`, `furniture`…).
+    pub categories: BTreeMap<&'static str, CategoryStyle>,
+    /// Apparence d'une catégorie absente de la table.
+    pub fallback: CategoryStyle,
+}
+
+impl Style {
+    /// Apparence d'une catégorie.
+    pub fn category(&self, category: &str) -> CategoryStyle {
+        self.categories
+            .get(category)
+            .copied()
+            .unwrap_or(self.fallback)
+    }
+}
+
+const BLACK: [u8; 4] = [0, 0, 0, 255];
+const LIGHT_GREY: [u8; 4] = [190, 190, 190, 255];
+const WHITE: [u8; 4] = [255, 255, 255, 255];
+
+fn solid(stroke_mm: f64, color: [u8; 4], fill: Option<[u8; 4]>) -> CategoryStyle {
+    CategoryStyle {
+        stroke_mm,
+        color,
+        dash: Dash::Solid,
+        fill,
+    }
+}
+
+/// Styles fournis : `standard` (plan d'architecte, hachures) et `electricite` (fond gris clair,
+/// symboles électriques en noir).
+pub fn styles() -> Vec<Style> {
+    let standard = Style {
+        id: "standard",
+        name: "Standard",
+        hatching: true,
+        categories: BTreeMap::from([
+            ("wall", solid(0.5, BLACK, Some(WHITE))),
+            ("opening", solid(0.25, BLACK, None)),
+            ("electrical", solid(0.25, BLACK, None)),
+            ("furniture", solid(0.18, [90, 90, 90, 255], None)),
+            (
+                "hidden",
+                CategoryStyle {
+                    stroke_mm: 0.18,
+                    color: BLACK,
+                    dash: Dash::Dashed {
+                        on_mm: 2.0,
+                        off_mm: 1.0,
+                    },
+                    fill: None,
+                },
+            ),
+        ]),
+        fallback: solid(0.25, BLACK, None),
+    };
+    let electricite = Style {
+        id: "electricite",
+        name: "Électricité",
+        hatching: false,
+        categories: BTreeMap::from([
+            ("wall", solid(0.25, LIGHT_GREY, Some(WHITE))),
+            ("opening", solid(0.18, LIGHT_GREY, None)),
+            ("electrical", solid(0.35, BLACK, None)),
+            ("furniture", solid(0.18, LIGHT_GREY, None)),
+        ]),
+        fallback: solid(0.18, LIGHT_GREY, None),
+    };
+    vec![standard, electricite]
+}
+
+/// Style d'identifiant `id`.
+pub fn style(id: &str) -> Option<Style> {
+    styles().into_iter().find(|s| s.id == id)
+}
+
+// --- Accès aux vues --------------------------------------------------------------------------
+
+fn view_not_found(view: &str) -> CommandError {
+    CommandError::new("view_not_found")
+        .param("view_id", view.to_owned())
+        .at("/view_id")
+}
+
+fn view_mut<'a>(ws: &'a mut Workspace, doc: &str, view: &str) -> Result<&'a mut PlanView, CommandError> {
+    ws.doc_mut(doc)?
+        .views
+        .get_mut(view)
+        .ok_or_else(|| view_not_found(view))
+}
+
+/// Vue `view` du document `doc`.
+pub fn view<'a>(ws: &'a Workspace, doc: &str, view: &str) -> Result<&'a PlanView, CommandError> {
+    ws.doc(doc)?
+        .views
+        .get(view)
+        .ok_or_else(|| view_not_found(view))
+}
+
+/// Lit `1:50` (ou `50`) : dénominateur d'échelle entre 1 et 100 000.
+fn parse_scale(s: &str) -> Result<u32, CommandError> {
+    let bad = || {
+        CommandError::new("invalid_scale")
+            .param("scale", s.to_owned())
+            .at("/scale")
+    };
+    let den = s.trim().strip_prefix("1:").unwrap_or(s.trim());
+    let v: u32 = den.trim().parse().map_err(|_| bad())?;
+    if (1..=100_000).contains(&v) {
+        Ok(v)
+    } else {
+        Err(bad())
+    }
+}
+
+// --- view.plan.set ---------------------------------------------------------------------------
+
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PlanSetInput {
+    /// Document visé.
+    pub doc: String,
+    /// Vue visée (`plan` : vue créée avec le document).
+    pub view_id: String,
+    /// Niveau affiché.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_id: Option<ProjectId>,
+    /// Hauteur de coupe au-dessus du plancher, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub cut_height: Option<f64>,
+    /// Style d'affichage : `standard` ou `electricite`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style_id: Option<String>,
+    /// Échelle `1:50`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<String>,
+    /// Grille affichée.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid: Option<bool>,
+    /// Taille de la fenêtre en pixels `[largeur, hauteur]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 2, max = 2))]
+    pub viewport: Option<Vec<u32>>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ViewOutput {
+    pub view_id: String,
+}
+
+pub struct ViewPlanSet;
+impl CommandInfo for ViewPlanSet {
+    type Input = PlanSetInput;
+    type Output = ViewOutput;
+    const NAME: &'static str = "view.plan.set";
+    const SUMMARY_KEY: &'static str = "view-plan-set-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "view_not_found",
+        "level_not_found",
+        "style_not_found",
+        "invalid_scale",
+    ];
+}
+impl Mutation<Workspace> for ViewPlanSet {
+    fn run(&self, input: PlanSetInput, ws: &mut Workspace) -> Result<Done<ViewOutput>, CommandError> {
+        if let Some(id) = input.level_id {
+            if !ws.doc(&input.doc)?.project.levels.iter().any(|l| l.id == id) {
+                return Err(CommandError::new("level_not_found")
+                    .param("level_id", id.to_string())
+                    .at("/level_id"));
+            }
+        }
+        if let Some(s) = &input.style_id {
+            if style(s).is_none() {
+                return Err(CommandError::new("style_not_found")
+                    .param("style_id", s.clone())
+                    .at("/style_id"));
+            }
+        }
+        let scale = input.scale.as_deref().map(parse_scale).transpose()?;
+        let project = ws.doc(&input.doc)?.project.clone();
+        let v = view_mut(ws, &input.doc, &input.view_id)?;
+        let before = v.clone();
+        // L'inverse remet le niveau effectivement affiché (le repli par défaut compris).
+        let before_level = before.level_id.or_else(|| before.active_level(&project));
+        if input.level_id.is_some() {
+            v.level_id = input.level_id;
+        }
+        if let Some(c) = input.cut_height {
+            v.cut_height = c;
+        }
+        if let Some(s) = &input.style_id {
+            v.style_id = s.clone();
+        }
+        if let Some(s) = scale {
+            v.scale = s;
+        }
+        if let Some(g) = input.grid {
+            v.grid = g;
+        }
+        if let Some(vp) = &input.viewport {
+            v.viewport = [vp[0].max(1), vp[1].max(1)];
+        }
+        Ok(Done {
+            output: ViewOutput {
+                view_id: input.view_id.clone(),
+            },
+            inverse: Inverse::new(
+                Self::NAME,
+                PlanSetInput {
+                    doc: input.doc,
+                    view_id: input.view_id,
+                    level_id: before_level,
+                    cut_height: Some(before.cut_height),
+                    style_id: Some(before.style_id),
+                    scale: Some(format!("1:{}", before.scale)),
+                    grid: Some(before.grid),
+                    viewport: Some(before.viewport.to_vec()),
+                },
+            ),
+        })
+    }
+}
+
+// --- view.get --------------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ViewRef {
+    /// Document visé.
+    pub doc: String,
+    /// Vue visée.
+    pub view_id: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct GetOutput {
+    pub view_id: String,
+    /// Niveau affiché (après repli sur le rez-de-chaussée).
+    pub level_id: Option<ProjectId>,
+    pub cut_height: f64,
+    pub style_id: String,
+    /// Échelle `1:50`.
+    pub scale: String,
+    pub grid: bool,
+    pub center: [f64; 2],
+    pub zoom: f64,
+    pub viewport: [u32; 2],
+    /// Partie visible `[xmin, ymin, xmax, ymax]` en mm.
+    pub visible: BBox,
+    /// Pas de la grille en mm.
+    pub grid_step: f64,
+}
+
+/// Écart minimal entre deux lignes de grille, en pixels.
+pub const GRID_MIN_PX: f64 = 12.0;
+
+pub struct ViewGet;
+impl CommandInfo for ViewGet {
+    type Input = ViewRef;
+    type Output = GetOutput;
+    const NAME: &'static str = "view.get";
+    const SUMMARY_KEY: &'static str = "view-get-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found"];
+}
+impl Query<Workspace> for ViewGet {
+    fn run(&self, input: ViewRef, ws: &Workspace) -> Result<GetOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        let v = view(ws, &input.doc, &input.view_id)?;
+        Ok(GetOutput {
+            level_id: v.active_level(p),
+            cut_height: v.cut_height,
+            style_id: v.style_id.clone(),
+            scale: format!("1:{}", v.scale),
+            grid: v.grid,
+            center: v.center,
+            zoom: v.zoom,
+            viewport: v.viewport,
+            visible: v.visible(),
+            grid_step: grid_step(v.px_per_mm(), GRID_MIN_PX),
+            view_id: input.view_id,
+        })
+    }
+}
+
+// --- view.zoom -------------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ZoomInput {
+    /// Document visé.
+    pub doc: String,
+    /// Vue visée.
+    pub view_id: String,
+    /// Facteur multiplicatif (2 : deux fois plus grand).
+    #[schemars(range(min = 0.0001, max = 10000.0))]
+    pub factor: f64,
+    /// Point du projet qui reste fixe à l'écran, en mm ; par défaut le centre de la vue.
+    #[serde(default)]
+    pub center: Option<[f64; 2]>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ZoomOutput {
+    pub view_id: String,
+    /// Zoom obtenu (1 = 100 % papier), borné entre 0,01 et 1 000.
+    pub zoom: f64,
+}
+
+pub struct ViewZoom;
+impl CommandInfo for ViewZoom {
+    type Input = ZoomInput;
+    type Output = ZoomOutput;
+    const NAME: &'static str = "view.zoom";
+    const SUMMARY_KEY: &'static str = "view-zoom-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found"];
+}
+impl Session<Workspace> for ViewZoom {
+    fn run(&self, input: ZoomInput, ws: &mut Workspace) -> Result<ZoomOutput, CommandError> {
+        let v = view_mut(ws, &input.doc, &input.view_id)?;
+        let anchor = input.center.unwrap_or(v.center);
+        v.zoom_at(input.factor, anchor);
+        Ok(ZoomOutput {
+            zoom: v.zoom,
+            view_id: input.view_id,
+        })
+    }
+}
+
+// --- view.pan --------------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PanInput {
+    /// Document visé.
+    pub doc: String,
+    /// Vue visée.
+    pub view_id: String,
+    /// Déplacement du centre de la vue vers la droite, en mm du projet.
+    pub dx: f64,
+    /// Déplacement du centre de la vue vers le haut, en mm du projet.
+    pub dy: f64,
+}
+
+pub struct ViewPan;
+impl CommandInfo for ViewPan {
+    type Input = PanInput;
+    type Output = ViewOutput;
+    const NAME: &'static str = "view.pan";
+    const SUMMARY_KEY: &'static str = "view-pan-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found"];
+}
+impl Session<Workspace> for ViewPan {
+    fn run(&self, input: PanInput, ws: &mut Workspace) -> Result<ViewOutput, CommandError> {
+        let v = view_mut(ws, &input.doc, &input.view_id)?;
+        v.center = [v.center[0] + input.dx, v.center[1] + input.dy];
+        Ok(ViewOutput {
+            view_id: input.view_id,
+        })
+    }
+}
+
+// --- view.fit --------------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FitInput {
+    /// Document visé.
+    pub doc: String,
+    /// Vue visée.
+    pub view_id: String,
+    /// Objets à cadrer ; par défaut tous les objets du niveau affiché.
+    #[serde(default)]
+    pub object_ids: Option<Vec<ProjectId>>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct FitOutput {
+    pub view_id: String,
+    /// Rectangle cadré `[xmin, ymin, xmax, ymax]` en mm ; 10 m × 10 m depuis l'origine si le
+    /// niveau est vide.
+    pub bbox: BBox,
+}
+
+pub struct ViewFit;
+impl CommandInfo for ViewFit {
+    type Input = FitInput;
+    type Output = FitOutput;
+    const NAME: &'static str = "view.fit";
+    const SUMMARY_KEY: &'static str = "view-fit-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "object_not_found"];
+}
+impl Session<Workspace> for ViewFit {
+    fn run(&self, input: FitInput, ws: &mut Workspace) -> Result<FitOutput, CommandError> {
+        let p = ws.doc(&input.doc)?.project.clone();
+        let v = view_mut(ws, &input.doc, &input.view_id)?;
+        if let Some(id) = input.object_ids.as_ref().and_then(|ids| ids.first()) {
+            // Aucun objet dessinable n'existe encore dans le modèle (S03.1).
+            return Err(CommandError::new("object_not_found")
+                .param("object_id", id.to_string())
+                .at("/object_ids/0"));
+        }
+        let bbox = v
+            .active_level(&p)
+            .and_then(|l| level_extent(&p, l))
+            .unwrap_or(EMPTY_EXTENT);
+        v.fit(bbox);
+        Ok(FitOutput {
+            view_id: input.view_id,
+            bbox,
+        })
+    }
+}
+
+pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_mutation(ViewPlanSet)?;
+    reg.register_query(ViewGet)?;
+    reg.register_session(ViewZoom)?;
+    reg.register_session(ViewPan)?;
+    reg.register_session(ViewFit)
+}
+
+/// Vues créées avec chaque document : une vue plan `plan`.
+pub fn default_views() -> BTreeMap<String, PlanView> {
+    BTreeMap::from([(DEFAULT_VIEW.to_owned(), PlanView::default())])
+}

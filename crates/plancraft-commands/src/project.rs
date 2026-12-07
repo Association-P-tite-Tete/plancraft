@@ -310,6 +310,8 @@ pub struct Document {
     pub history: Arc<History>,
     /// État de sauvegarde (S01.7).
     pub save_state: SaveState,
+    /// Vues ouvertes sur le document (S06.1), par identifiant ; non enregistrées dans le fichier.
+    pub views: BTreeMap<String, crate::view::PlanView>,
 }
 
 /// État de sauvegarde d'un document : révision courante (chaque modification ou annulation
@@ -340,6 +342,7 @@ impl Document {
             assets: BTreeMap::new(),
             path: None,
             save_state: SaveState::default(),
+            views: crate::view::default_views(),
         }
     }
 }
@@ -540,6 +543,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::autosave::register(reg)?;
 
     crate::level::register(reg)?;
+    crate::view::register(reg)?;
     crate::history::register(reg)
 }
 

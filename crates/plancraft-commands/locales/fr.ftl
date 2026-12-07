@@ -60,6 +60,16 @@ error-level-overlap = Le niveau « { $name } » chevaucherait le niveau « { $ot
 error-level-name-taken = Un niveau s'appelle déjà « { $name } ».
 error-level-not-empty = Le niveau « { $name } » contient { $objects } objet(s) : confirmez la suppression.
 
+view-plan-set-summary = Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille.
+view-get-summary = Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille.
+view-zoom-summary = Zoome la vue plan autour d'un point qui reste fixe à l'écran.
+view-pan-summary = Déplace la vue plan.
+view-fit-summary = Cadre dans la vue tous les objets du niveau affiché.
+error-view-not-found = La vue « { $view_id } » n'existe pas.
+error-style-not-found = Le style « { $style_id } » n'existe pas.
+error-invalid-scale = Échelle « { $scale } » invalide : écrire 1:50 (de 1:1 à 1:100000).
+error-object-not-found = L'objet « { $object_id } » n'existe pas.
+
 cli-ok = OK
 cli-error = Erreur : { $message } ({ $code })
 error-invalid-json = JSON invalide : { $detail }
