@@ -53,7 +53,8 @@ impl T {
     }
 
     fn ok(&mut self, name: &str, input: Value) -> Value {
-        self.run(name, input).unwrap_or_else(|e| panic!("{name} : {e:?}"))
+        self.run(name, input)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
     }
 
     fn get(&mut self) -> Value {

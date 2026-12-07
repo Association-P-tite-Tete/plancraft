@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Déplace la vue plan.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "dx": {
+        "description": "Déplacement du centre de la vue vers la droite, en mm du projet.",
+        "format": "double",
+        "type": "number"
+      },
+      "dy": {
+        "description": "Déplacement du centre de la vue vers le haut, en mm du projet.",
+        "format": "double",
+        "type": "number"
+      },
+      "view_id": {
+        "description": "Vue visée.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id",
+      "dx",
+      "dy"
+    ],
+    "title": "PanInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "view_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id"
+    ],
+    "title": "ViewOutput",
+    "type": "object"
+  },
+  "title": "view.pan"
+}

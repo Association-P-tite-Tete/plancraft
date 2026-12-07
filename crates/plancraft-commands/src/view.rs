@@ -15,7 +15,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::project::Workspace;
-use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry, Session};
+use crate::{
+    CommandError, CommandInfo, Done, Example, Inverse, Mutation, Query, Registry, Session,
+};
 
 /// Pixels par millimètre d'écran (96 px par pouce).
 pub const PX_PER_MM: f64 = 96.0 / 25.4;
@@ -128,7 +130,10 @@ impl PlanView {
     /// Niveau affiché : celui choisi s'il existe encore, sinon celui dont l'altitude est la plus
     /// proche de 0 (rez-de-chaussée).
     pub fn active_level(&self, p: &Project) -> Option<ProjectId> {
-        if let Some(id) = self.level_id.filter(|id| p.levels.iter().any(|l| l.id == *id)) {
+        if let Some(id) = self
+            .level_id
+            .filter(|id| p.levels.iter().any(|l| l.id == *id))
+        {
             return Some(id);
         }
         p.levels
@@ -208,7 +213,10 @@ pub fn level_extent(_p: &Project, _level: ProjectId) -> Option<BBox> {
 pub enum Dash {
     Solid,
     /// Tirets : longueurs en mm papier.
-    Dashed { on_mm: f64, off_mm: f64 },
+    Dashed {
+        on_mm: f64,
+        off_mm: f64,
+    },
 }
 
 /// Apparence d'une catégorie d'objets dans un style (REQ-04).
@@ -316,7 +324,11 @@ fn view_not_found(view: &str) -> CommandError {
         .at("/view_id")
 }
 
-fn view_mut<'a>(ws: &'a mut Workspace, doc: &str, view: &str) -> Result<&'a mut PlanView, CommandError> {
+fn view_mut<'a>(
+    ws: &'a mut Workspace,
+    doc: &str,
+    view: &str,
+) -> Result<&'a mut PlanView, CommandError> {
     ws.doc_mut(doc)?
         .views
         .get_mut(view)
@@ -398,9 +410,19 @@ impl CommandInfo for ViewPlanSet {
     ];
 }
 impl Mutation<Workspace> for ViewPlanSet {
-    fn run(&self, input: PlanSetInput, ws: &mut Workspace) -> Result<Done<ViewOutput>, CommandError> {
+    fn run(
+        &self,
+        input: PlanSetInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<ViewOutput>, CommandError> {
         if let Some(id) = input.level_id {
-            if !ws.doc(&input.doc)?.project.levels.iter().any(|l| l.id == id) {
+            if !ws
+                .doc(&input.doc)?
+                .project
+                .levels
+                .iter()
+                .any(|l| l.id == id)
+            {
                 return Err(CommandError::new("level_not_found")
                     .param("level_id", id.to_string())
                     .at("/level_id"));
@@ -550,6 +572,10 @@ impl CommandInfo for ViewZoom {
     const NAME: &'static str = "view.zoom";
     const SUMMARY_KEY: &'static str = "view-zoom-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "view_id": "plan", "factor": 2}"#,
+        output: r#"{"view_id": "plan", "zoom": 2.0}"#,
+    }];
 }
 impl Session<Workspace> for ViewZoom {
     fn run(&self, input: ZoomInput, ws: &mut Workspace) -> Result<ZoomOutput, CommandError> {
@@ -624,7 +650,8 @@ impl CommandInfo for ViewFit {
     type Output = FitOutput;
     const NAME: &'static str = "view.fit";
     const SUMMARY_KEY: &'static str = "view-fit-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "object_not_found"];
+    const ERRORS: &'static [&'static str] =
+        &["doc_not_found", "view_not_found", "object_not_found"];
 }
 impl Session<Workspace> for ViewFit {
     fn run(&self, input: FitInput, ws: &mut Workspace) -> Result<FitOutput, CommandError> {

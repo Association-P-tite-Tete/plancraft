@@ -172,6 +172,42 @@ deux niveaux jointifs sont acceptés, deux niveaux qui se chevauchent non. Types
 - En bref : entrée `{doc}` ; sortie `{levels: [{level_id, name, kind, elevation, storey_height, floor_thickness, clear_height, underground}]}` par altitude croissante ; `clear_height` = hauteur d'étage moins le plancher du niveau au-dessus
 - Story : S01.4
 
+# Domaine view : Vue
+
+État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs
+en millimètres, repère du projet (y vers le haut). Le zoom 1 montre le plan à sa taille papier
+(échelle `1:50` par défaut, 96 pixels par pouce) ; les traits sont en millimètres papier. Seul
+`view.plan.set` entre dans l'historique : zoomer, déplacer et cadrer ne s'annulent pas. Styles
+fournis : `standard` (murs hachurés) et `electricite` (murs en gris clair, symboles électriques en
+noir).
+
+## view.plan.set
+
+- En bref : entrée `{doc, view_id, level_id?, cut_height?, style_id?, scale?: "1:50", grid?, viewport?: [largeur, hauteur]}` ; sortie `{view_id}` ; inverse : `view.plan.set` aux valeurs précédentes
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `style_not_found`, `invalid_scale`
+- Story : S06.1
+
+## view.get
+
+- En bref : entrée `{doc, view_id}` ; sortie `{view_id, level_id, cut_height, style_id, scale, grid, center, zoom, viewport, visible, grid_step}` ; sans niveau choisi, `level_id` est celui le plus proche de l'altitude 0 ; `visible` = emprise `[xmin, ymin, xmax, ymax]` à l'écran, `grid_step` = pas de grille en mm
+- Story : S06.1
+
+## view.zoom
+
+- En bref : entrée `{doc, view_id, factor, center?: [x, y]}` ; le point `center` (centre de la fenêtre par défaut) reste fixe à l'écran ; zoom borné entre 0,01 et 1 000 ; sortie `{view_id, zoom}`
+- Story : S06.1
+
+## view.pan
+
+- En bref : entrée `{doc, view_id, dx, dy}` en mm ; déplace le centre de la vue ; sortie `{view_id}`
+- Story : S06.1
+
+## view.fit
+
+- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés ou tout le niveau affiché, avec 5 % de marge ; niveau vide : cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
+- Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`
+- Story : S06.1
+
 # Domaine asset : Ressources
 
 Une ressource (image, PDF, modèle 3D) est identifiée par l'empreinte SHA-256 de son contenu :

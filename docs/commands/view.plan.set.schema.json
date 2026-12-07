@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_scale",
+    "level_not_found",
+    "style_not_found",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "cut_height": {
+        "description": "Hauteur de coupe au-dessus du plancher, en mm.",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "grid": {
+        "description": "Grille affichée.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "level_id": {
+        "description": "Niveau affiché.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "scale": {
+        "description": "Échelle `1:50`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "style_id": {
+        "description": "Style d'affichage : `standard` ou `electricite`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "view_id": {
+        "description": "Vue visée (`plan` : vue créée avec le document).",
+        "type": "string"
+      },
+      "viewport": {
+        "description": "Taille de la fenêtre en pixels `[largeur, hauteur]`.",
+        "items": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "PlanSetInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "view_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id"
+    ],
+    "title": "ViewOutput",
+    "type": "object"
+  },
+  "title": "view.plan.set"
+}

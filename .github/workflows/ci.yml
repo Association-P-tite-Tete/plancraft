@@ -10,7 +10,7 @@ env:
   CARGO_TERM_COLOR: always
   # Crates du cœur qui doivent compiler pour le navigateur (S00.1/REQ-07).
   # Ne jamais y mettre un crate qui dépend de Tauri ou d'une bibliothèque système.
-  WASM_CRATES: "-p plancraft-model -p plancraft-commands"
+  WASM_CRATES: "-p plancraft-model -p plancraft-commands -p plancraft-render"
 
 jobs:
   # fmt + clippy + test sur les trois systèmes (S00.1/REQ-03 à REQ-06).
@@ -28,6 +28,13 @@ jobs:
       - run: rustc --version
       # Cache des dépendances et de target/ entre exécutions (REQ-08).
       - uses: Swatinem/rust-cache@v2
+      # Rendu logiciel Vulkan (lavapipe) pour les tests de rendu sans GPU (S06.1/REQ-12) : sous
+      # Linux, ils sont obligatoires ; Windows a WARP ; un runner macOS sans Metal les passe.
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q mesa-vulkan-drivers
+          echo "PLANCRAFT_REQUIRE_GPU=1" >> "$GITHUB_ENV"
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace

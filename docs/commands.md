@@ -40,6 +40,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave) |
+| Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.zoom`](#viewzoom) |
 
 ## Archives (`archive.*`)
 
@@ -744,3 +745,180 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `path_required`.
 
 Schéma : [`commands/project.save.schema.json`](commands/project.save.schema.json)
+
+## Vue (`view.*`)
+
+État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs
+en millimètres, repère du projet (y vers le haut). Le zoom 1 montre le plan à sa taille papier
+(échelle `1:50` par défaut, 96 pixels par pouce) ; les traits sont en millimètres papier. Seul
+`view.plan.set` entre dans l'historique : zoomer, déplacer et cadrer ne s'annulent pas. Styles
+fournis : `standard` (murs hachurés) et `electricite` (murs en gris clair, symboles électriques en
+noir).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `view.fit` | session | Cadre dans la vue tous les objets du niveau affiché. |
+| `view.get` | read | Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille. |
+| `view.pan` | session | Déplace la vue plan. |
+| `view.plan.set` | write | Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille. |
+| `view.zoom` | session | Zoome la vue plan autour d'un point qui reste fixe à l'écran. |
+
+### `view.fit`
+
+**session** : Cadre dans la vue tous les objets du niveau affiché.
+
+- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés ou tout le niveau affiché, avec 5 % de marge ; niveau vide : cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
+- Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`
+- Story : S06.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `object_ids` | tableau de texte ou `null` | non | Objets à cadrer ; par défaut tous les objets du niveau affiché. |
+| `view_id` | texte | oui | Vue visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bbox` | tableau de nombre | oui | Rectangle cadré `[xmin, ymin, xmax, ymax]` en mm ; 10 m × 10 m depuis l'origine si le niveau est vide. |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`, `view_not_found`.
+
+Schéma : [`commands/view.fit.schema.json`](commands/view.fit.schema.json)
+
+### `view.get`
+
+**read** : Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{view_id, level_id, cut_height, style_id, scale, grid, center, zoom, viewport, visible, grid_step}` ; sans niveau choisi, `level_id` est celui le plus proche de l'altitude 0 ; `visible` = emprise `[xmin, ymin, xmax, ymax]` à l'écran, `grid_step` = pas de grille en mm
+- Story : S06.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Vue visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `center` | tableau de nombre | oui |  |
+| `cut_height` | nombre | oui |  |
+| `grid` | booléen | oui |  |
+| `grid_step` | nombre | oui | Pas de la grille en mm. |
+| `level_id` | texte ou `null` | non | Niveau affiché (après repli sur le rez-de-chaussée). |
+| `scale` | texte | oui | Échelle `1:50`. |
+| `style_id` | texte | oui |  |
+| `view_id` | texte | oui |  |
+| `viewport` | tableau de entier (min 0) | oui |  |
+| `visible` | tableau de nombre | oui | Partie visible `[xmin, ymin, xmax, ymax]` en mm. |
+| `zoom` | nombre | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.get.schema.json`](commands/view.get.schema.json)
+
+### `view.pan`
+
+**session** : Déplace la vue plan.
+
+- En bref : entrée `{doc, view_id, dx, dy}` en mm ; déplace le centre de la vue ; sortie `{view_id}`
+- Story : S06.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `dx` | nombre | oui | Déplacement du centre de la vue vers la droite, en mm du projet. |
+| `dy` | nombre | oui | Déplacement du centre de la vue vers le haut, en mm du projet. |
+| `view_id` | texte | oui | Vue visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.pan.schema.json`](commands/view.pan.schema.json)
+
+### `view.plan.set`
+
+**write** : Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille.
+
+- En bref : entrée `{doc, view_id, level_id?, cut_height?, style_id?, scale?: "1:50", grid?, viewport?: [largeur, hauteur]}` ; sortie `{view_id}` ; inverse : `view.plan.set` aux valeurs précédentes
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `style_not_found`, `invalid_scale`
+- Story : S06.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cut_height` | nombre ou `null` (min 0.0) | non | Hauteur de coupe au-dessus du plancher, en mm. |
+| `doc` | texte | oui | Document visé. |
+| `grid` | booléen ou `null` | non | Grille affichée. |
+| `level_id` | texte ou `null` | non | Niveau affiché. |
+| `scale` | texte ou `null` | non | Échelle `1:50`. |
+| `style_id` | texte ou `null` | non | Style d'affichage : `standard` ou `electricite`. |
+| `view_id` | texte | oui | Vue visée (`plan` : vue créée avec le document). |
+| `viewport` | tableau de entier (min 0) ou `null` | non | Taille de la fenêtre en pixels `[largeur, hauteur]`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `level_not_found`, `style_not_found`, `view_not_found`.
+
+Schéma : [`commands/view.plan.set.schema.json`](commands/view.plan.set.schema.json)
+
+### `view.zoom`
+
+**session** : Zoome la vue plan autour d'un point qui reste fixe à l'écran.
+
+- En bref : entrée `{doc, view_id, factor, center?: [x, y]}` ; le point `center` (centre de la fenêtre par défaut) reste fixe à l'écran ; zoom borné entre 0,01 et 1 000 ; sortie `{view_id, zoom}`
+- Story : S06.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `center` | tableau de nombre ou `null` | non | Point du projet qui reste fixe à l'écran, en mm ; par défaut le centre de la vue. |
+| `doc` | texte | oui | Document visé. |
+| `factor` | nombre (min 0.0001, max 10000.0) | oui | Facteur multiplicatif (2 : deux fois plus grand). |
+| `view_id` | texte | oui | Vue visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+| `zoom` | nombre | oui | Zoom obtenu (1 = 100 % papier), borné entre 0,01 et 1 000. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command view.zoom '{"factor":2,"view_id":"plan"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "view_id": "plan",
+  "zoom": 2.0
+}
+```
+
+Schéma : [`commands/view.zoom.schema.json`](commands/view.zoom.schema.json)

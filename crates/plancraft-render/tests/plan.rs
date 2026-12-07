@@ -17,8 +17,32 @@ use plancraft_render::{Adapter, Image, PlanRenderer, Scene, SpatialIndex};
 const THRESHOLD: u8 = 64;
 const MAX_DIFFERENT: f64 = 0.01;
 
-fn renderer() -> PlanRenderer {
-    PlanRenderer::new(Adapter::Auto).expect("adaptateur graphique")
+/// Ouvre le rendu, ou passe le test quand la machine n'a aucun adaptateur (runner macOS
+/// virtualisé sans Metal). En CI Linux, `PLANCRAFT_REQUIRE_GPU=1` rend l'adaptateur obligatoire :
+/// lavapipe y est installé, les tests de rendu tournent toujours au moins là.
+fn open(adapter: Adapter) -> Option<PlanRenderer> {
+    match PlanRenderer::new(adapter) {
+        Ok(r) => Some(r),
+        Err(e) if std::env::var_os("PLANCRAFT_REQUIRE_GPU").is_some() => {
+            panic!("adaptateur graphique obligatoire : {e:?}")
+        }
+        Err(e) => {
+            eprintln!("rendu ignoré, aucun adaptateur : {e:?}");
+            None
+        }
+    }
+}
+
+macro_rules! renderer {
+    () => {
+        renderer!(Adapter::Auto)
+    };
+    ($adapter:expr) => {
+        match open($adapter) {
+            Some(r) => r,
+            None => return,
+        }
+    };
 }
 
 fn view(w: u32, h: u32) -> PlanView {
@@ -91,7 +115,7 @@ fn house_view() -> PlanView {
 fn req01_seul_le_niveau_actif() {
     let (rdc, etage) = (id(100), id(200));
     let scene = house(rdc, etage);
-    let mut r = renderer();
+    let mut r = renderer!();
     let v = house_view();
     let img = r.render(&scene, &v, Some(rdc));
     reference("req01-rdc", &img);
@@ -119,7 +143,7 @@ fn req02_epaisseur_reelle() {
     };
     let mut v = view(200, 200);
     v.center = [0.0, 0.0];
-    let img = renderer().render(&scene, &v, Some(lvl));
+    let img = renderer!().render(&scene, &v, Some(lvl));
     let px = f64::from(span(&img, 100));
     let expected = (4.0 + 0.5) * PX_PER_MM;
     assert!(
@@ -143,7 +167,7 @@ fn req03_hachure_par_materiau() {
     let mut v = view(320, 160);
     v.center = [0.0, 0.0];
     v.zoom = 4.0;
-    let img = renderer().render(&scene, &v, Some(lvl));
+    let img = renderer!().render(&scene, &v, Some(lvl));
     reference("req03-hachures", &img);
     // Deux motifs distincts : angles opposés.
     let a = hatch::pattern("masonry").unwrap();
@@ -161,7 +185,7 @@ fn req03_hachure_par_materiau() {
     // Sans hachures dans le style : la couche est vide au milieu.
     let mut v2 = v.clone();
     v2.style_id = "electricite".into();
-    let img = renderer().render(&scene, &v2, Some(lvl));
+    let img = renderer!().render(&scene, &v2, Some(lvl));
     let row = v.to_screen([0.0, 100.0])[1] as u32;
     assert_eq!((60..260).filter(|&x| !white(img.pixel(x, row))).count(), 0);
 }
@@ -172,7 +196,7 @@ fn req04_style_electricite() {
     let scene = house(rdc, etage);
     let mut v = house_view();
     v.style_id = "electricite".into();
-    let img = renderer().render(&scene, &v, Some(rdc));
+    let img = renderer!().render(&scene, &v, Some(rdc));
     reference("req04-electricite", &img);
     // Murs en gris clair : aucun pixel sombre sur le contour du mur du bas.
     let s = v.to_screen([2000.0, 100.0]);
@@ -202,7 +226,8 @@ fn req05_epaisseur_de_trait_papier() {
             ..wall(1, lvl, [0.0, 0.0], [1.0, 0.0], &[])
         }],
     };
-    let line = |scale: u32| {
+    let mut r = renderer!();
+    let mut line = |scale: u32| {
         let mut v = view(200, 200);
         v.scale = scale;
         v.zoom = 8.0;
@@ -210,7 +235,7 @@ fn req05_epaisseur_de_trait_papier() {
         let len = f64::from(scale) * 30.0;
         s.items[0].shape = plancraft_render::Shape::Polyline(vec![[-len, 0.0], [len, 0.0]]);
         v.center = [0.0, 0.0];
-        let img = renderer().render(&s, &v, Some(lvl));
+        let img = r.render(&s, &v, Some(lvl));
         inked(&img, 100, 0, 200)
     };
     let (a, b) = (line(50), line(100));
@@ -225,7 +250,7 @@ fn req10_grille_adaptee_au_zoom() {
     v.grid = true;
     v.center = [0.0, 0.0];
     let scene = Scene::default();
-    let mut r = renderer();
+    let mut r = renderer!();
     let spacing = |v: &PlanView, r: &mut PlanRenderer| {
         let img = r.render(&scene, v, None);
         // Colonnes de grille sur la ligne du milieu (une ligne marquée par pas).
@@ -245,7 +270,7 @@ fn req10_grille_adaptee_au_zoom() {
 
 #[test]
 fn req12_rendu_logiciel() {
-    let mut r = PlanRenderer::new(Adapter::Software).expect("adaptateur logiciel");
+    let mut r = renderer!(Adapter::Software);
     assert!(r.gpu().is_software(), "{}", r.gpu().describe());
     let (rdc, etage) = (id(100), id(200));
     let img = r.render(&house(rdc, etage), &house_view(), Some(rdc));
@@ -256,7 +281,7 @@ fn req12_rendu_logiciel() {
 fn cache_du_pavage_garde_au_zoom() {
     let (rdc, etage) = (id(100), id(200));
     let mut scene = house(rdc, etage);
-    let mut r = renderer();
+    let mut r = renderer!();
     let mut v = house_view();
     r.render(&scene, &v, Some(rdc));
     v.zoom_at(2.0, [100.0, 100.0]);
@@ -305,4 +330,34 @@ fn req14_index_spatial() {
     assert_eq!(visible.len(), 9);
     // Rien sous un point vide.
     assert_eq!(index.pick(&scene, [800.0, 500.0], 10.0), None);
+}
+
+#[test]
+fn req14_image_independante_de_la_taille_du_projet() {
+    // Même fenêtre sur 2 500 puis 40 000 murs : seules les tuiles visibles sont dessinées.
+    let lvl = id(1);
+    let grid = |n: u128| Scene {
+        items: (0..n)
+            .map(|i| {
+                let (x, y) = ((i % 200) as f64 * 1000.0, (i / 200) as f64 * 1000.0);
+                wall(i, lvl, [x, y], [x + 600.0, y], &[("masonry", 200.0)])
+            })
+            .collect(),
+    };
+    let mut v = view(400, 300);
+    v.center = [5000.0, 5000.0];
+    let mut r = renderer!();
+    let small = r.render(&grid(2_500), &v, Some(lvl));
+    let drawn_small = r.drawn_indices;
+    let big = r.render(&grid(40_000), &v, Some(lvl));
+    assert_eq!(r.drawn_indices, drawn_small);
+    assert!(small.difference(&big, 0) == 0.0);
+    // Tout le projet : bien plus d'indices.
+    v.fit([0.0, 0.0, 200_000.0, 200_000.0]);
+    r.render(&grid(40_000), &v, Some(lvl));
+    assert!(
+        r.drawn_indices > 10 * drawn_small,
+        "{} / {drawn_small}",
+        r.drawn_indices
+    );
 }

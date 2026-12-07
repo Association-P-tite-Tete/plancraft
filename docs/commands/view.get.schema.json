@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "view_id": {
+        "description": "Vue visée.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "ViewRef",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "center": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "cut_height": {
+        "format": "double",
+        "type": "number"
+      },
+      "grid": {
+        "type": "boolean"
+      },
+      "grid_step": {
+        "description": "Pas de la grille en mm.",
+        "format": "double",
+        "type": "number"
+      },
+      "level_id": {
+        "description": "Niveau affiché (après repli sur le rez-de-chaussée).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "scale": {
+        "description": "Échelle `1:50`.",
+        "type": "string"
+      },
+      "style_id": {
+        "type": "string"
+      },
+      "view_id": {
+        "type": "string"
+      },
+      "viewport": {
+        "items": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "visible": {
+        "description": "Partie visible `[xmin, ymin, xmax, ymax]` en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 4,
+        "minItems": 4,
+        "type": "array"
+      },
+      "zoom": {
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "view_id",
+      "cut_height",
+      "style_id",
+      "scale",
+      "grid",
+      "center",
+      "zoom",
+      "viewport",
+      "visible",
+      "grid_step"
+    ],
+    "title": "GetOutput",
+    "type": "object"
+  },
+  "title": "view.get"
+}

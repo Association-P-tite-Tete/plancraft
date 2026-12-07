@@ -92,11 +92,21 @@ impl Image {
     }
 }
 
+/// Côté des tuiles du pavage, en mm : seules les tuiles visibles sont dessinées, le temps d'image
+/// dépend de ce qui est à l'écran et non de la taille du projet (REQ-14).
+pub const TILE_MM: f64 = 10_000.0;
+
+/// Maillage d'une tuile et emprise de ses éléments.
+struct Tile {
+    bbox: [f64; 4],
+    mesh: GpuMesh,
+}
+
 /// Pavage d'un niveau mis en cache.
 struct Cached {
     key: CacheKey,
     origin: Point,
-    mesh: GpuMesh,
+    tiles: Vec<Tile>,
     index: SpatialIndex,
 }
 
@@ -129,6 +139,8 @@ pub struct PlanRenderer {
     cache: Option<Cached>,
     /// Nombre de pavages de niveau faits (tests du cache).
     pub tessellations: usize,
+    /// Indices dessinés à la dernière image (tuiles visibles et grille ; mesures REQ-14).
+    pub drawn_indices: u64,
 }
 
 impl PlanRenderer {
@@ -138,6 +150,7 @@ impl PlanRenderer {
             gpu: Gpu::new(adapter)?,
             cache: None,
             tessellations: 0,
+            drawn_indices: 0,
         })
     }
 
@@ -166,19 +179,45 @@ impl PlanRenderer {
                     .flat_map(|&i| scene.items[i].shape.points().iter()),
             );
             let origin = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
-            let mut mesh = Mesh::default();
+            // Chaque élément va dans la tuile de son centre, dans l'ordre de la scène.
+            let mut tiles: std::collections::BTreeMap<(i64, i64), ([f64; 4], Mesh)> =
+                std::collections::BTreeMap::new();
             for &i in &indices {
-                mesh.append(&mesh::item_mesh(
-                    &scene.items[i],
-                    &st,
-                    f64::from(view.scale),
-                    origin,
+                let item = &scene.items[i];
+                let ib = item.bbox();
+                let key = (
+                    (((ib[0] + ib[2]) / 2.0) / TILE_MM).floor() as i64,
+                    (((ib[1] + ib[3]) / 2.0) / TILE_MM).floor() as i64,
+                );
+                let (tb, mesh) = tiles.entry(key).or_insert((
+                    [
+                        f64::INFINITY,
+                        f64::INFINITY,
+                        f64::NEG_INFINITY,
+                        f64::NEG_INFINITY,
+                    ],
+                    Mesh::default(),
                 ));
+                // Marge du trait le plus épais (mm papier × échelle).
+                let m = 2.0 * f64::from(view.scale);
+                *tb = [
+                    tb[0].min(ib[0] - m),
+                    tb[1].min(ib[1] - m),
+                    tb[2].max(ib[2] + m),
+                    tb[3].max(ib[3] + m),
+                ];
+                mesh.append(&mesh::item_mesh(item, &st, f64::from(view.scale), origin));
             }
             self.tessellations += 1;
             self.cache = Some(Cached {
                 index: SpatialIndex::new(scene, indices.into_iter()),
-                mesh: self.gpu.upload(&mesh),
+                tiles: tiles
+                    .into_values()
+                    .map(|(bbox, mesh)| Tile {
+                        bbox,
+                        mesh: self.gpu.upload(&mesh),
+                    })
+                    .collect(),
                 origin,
                 key,
             });
@@ -204,11 +243,7 @@ impl PlanRenderer {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn render(&mut self, scene: &Scene, view: &PlanView, level: Option<ProjectId>) -> Image {
         let k = view.px_per_mm();
-        let (origin, has_cache) = {
-            let c = self.prepare(scene, view, level);
-            (c.origin, true)
-        };
-        debug_assert!(has_cache);
+        let origin = self.prepare(scene, view, level).origin;
         let grid_mesh = view.grid.then(|| {
             let g = mesh::grid(view.visible(), grid_step(k, GRID_MIN_PX), 1.0 / k, origin);
             self.gpu.upload(&g)
@@ -217,12 +252,25 @@ impl PlanRenderer {
             offset: [view.center[0] - origin[0], view.center[1] - origin[1]],
             px_per_mm: k,
         };
-        let cached = &self.cache.as_ref().expect("cache rempli").mesh;
+        let visible = view.visible();
+        let cached = self.cache.as_ref().expect("cache rempli");
         let mut meshes: Vec<&GpuMesh> = Vec::new();
         if let Some(g) = &grid_mesh {
             meshes.push(g);
         }
-        meshes.push(cached);
+        meshes.extend(
+            cached
+                .tiles
+                .iter()
+                .filter(|t| {
+                    t.bbox[0] <= visible[2]
+                        && t.bbox[2] >= visible[0]
+                        && t.bbox[1] <= visible[3]
+                        && t.bbox[3] >= visible[1]
+                })
+                .map(|t| &t.mesh),
+        );
+        self.drawn_indices = meshes.iter().map(|m| u64::from(m.indices())).sum();
         self.gpu
             .render(&meshes, camera, view.viewport[0], view.viewport[1])
     }

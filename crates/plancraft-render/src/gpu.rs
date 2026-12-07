@@ -74,6 +74,13 @@ pub struct GpuMesh {
     count: u32,
 }
 
+impl GpuMesh {
+    /// Nombre d'indices dessinés (trois par triangle).
+    pub fn indices(&self) -> u32 {
+        self.count
+    }
+}
+
 impl Gpu {
     /// Ouvre l'adaptateur demandé ; en `Auto`, se replie sur l'adaptateur logiciel. Bloquant :
     /// hors navigateur seulement (dans le navigateur, attendre [`Gpu::create`]).
