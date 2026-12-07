@@ -1,0 +1,104 @@
+//! Lecture et écriture de `project.json` : schéma, validation, migrations (S01.1).
+
+use serde_json::Value;
+
+use crate::Project;
+
+/// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
+/// migration testée dans [`MIGRATIONS`] (INV-9).
+pub const SCHEMA_VERSION: u32 = 1;
+
+/// Migration du JSON brut d'une version `n` à `n + 1`.
+pub type Migration = fn(Value) -> Result<Value, FormatError>;
+
+/// Migrations successives : l'élément `i` passe de la version `i + 1` à `i + 2`.
+/// `MIGRATIONS.len() + 1 == SCHEMA_VERSION`.
+pub const MIGRATIONS: &[Migration] = &[];
+
+/// Erreur de lecture d'un projet : code stable et pointeur JSON (RFC 6901) du champ en cause.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FormatError {
+    /// `invalid_project` ou `schema_too_new`.
+    pub code: &'static str,
+    /// Champ en cause, vide pour le document entier.
+    pub path: String,
+    /// Détail technique (anglais, pour les journaux).
+    pub detail: String,
+    /// Version trouvée dans le fichier, si connue.
+    pub found_version: Option<u64>,
+}
+
+impl FormatError {
+    pub const INVALID_PROJECT: &'static str = "invalid_project";
+    pub const SCHEMA_TOO_NEW: &'static str = "schema_too_new";
+
+    fn invalid(path: impl Into<String>, detail: impl Into<String>) -> Self {
+        Self {
+            code: Self::INVALID_PROJECT,
+            path: path.into(),
+            detail: detail.into(),
+            found_version: None,
+        }
+    }
+}
+
+/// Schéma JSON Schema 2020-12 de `project.json`, tel que publié dans `docs/format/`.
+pub fn project_schema() -> Value {
+    serde_json::to_value(schemars::schema_for!(Project)).expect("schéma sérialisable")
+}
+
+/// Écrit un projet : JSON indenté, champs en ordre fixe, terminé par un saut de ligne.
+/// Le même modèle donne toujours les mêmes octets (S01.1/REQ-06).
+pub fn write_project(project: &Project) -> Vec<u8> {
+    let mut out = serde_json::to_vec_pretty(project).expect("projet sérialisable");
+    out.push(b'\n');
+    out
+}
+
+/// Lit un projet : version, migrations, validation par le schéma, puis désérialisation.
+pub fn read_project(bytes: &[u8]) -> Result<Project, FormatError> {
+    let raw: Value =
+        serde_json::from_slice(bytes).map_err(|e| FormatError::invalid("", e.to_string()))?;
+    let value = migrate(raw, MIGRATIONS, SCHEMA_VERSION)?;
+    let schema = project_schema();
+    let validator = jsonschema::draft202012::new(&schema).expect("schéma du projet valide");
+    if let Some(err) = validator.iter_errors(&value).next() {
+        return Err(FormatError::invalid(
+            err.instance_path().as_str(),
+            err.to_string(),
+        ));
+    }
+    serde_json::from_value(value).map_err(|e| FormatError::invalid("", e.to_string()))
+}
+
+/// Amène le JSON brut d'un projet à la version `current` en appliquant les migrations
+/// successives (S01.1/REQ-07) ; refuse une version future (`schema_too_new`, REQ-08).
+pub fn migrate(
+    mut value: Value,
+    migrations: &[Migration],
+    current: u32,
+) -> Result<Value, FormatError> {
+    let version = value
+        .get("schema_version")
+        .and_then(Value::as_u64)
+        .filter(|v| *v >= 1)
+        .ok_or_else(|| {
+            FormatError::invalid("/schema_version", "schema_version absent ou invalide")
+        })?;
+    if version > u64::from(current) {
+        return Err(FormatError {
+            code: FormatError::SCHEMA_TOO_NEW,
+            path: "/schema_version".to_owned(),
+            detail: format!("version {version} > {current}"),
+            found_version: Some(version),
+        });
+    }
+    for v in version..u64::from(current) {
+        let step = migrations
+            .get((v - 1) as usize)
+            .unwrap_or_else(|| panic!("migration {v} → {} manquante", v + 1));
+        value = step(value)?;
+        value["schema_version"] = Value::from(v + 1);
+    }
+    Ok(value)
+}

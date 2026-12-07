@@ -38,9 +38,13 @@ mod builtin;
 mod command;
 mod error;
 pub mod i18n;
+pub mod project;
 mod registry;
 
 pub use builtin::{DescribeOutput, ListOutput, ListedCommand};
 pub use command::{is_valid_name, CommandInfo, Done, Inverse, Kind, Mutation, Query, Session};
 pub use error::{codes, message_key, CommandError};
+#[cfg(not(target_arch = "wasm32"))]
+pub use project::SystemEnv;
+pub use project::{registry, Document, Env, Workspace};
 pub use registry::{schema, Outcome, Registry};

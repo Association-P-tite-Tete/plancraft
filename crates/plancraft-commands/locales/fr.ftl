@@ -9,3 +9,9 @@ error-invalid-output = La commande « { $command } » a produit une sortie inval
 
 command-list-summary = Liste toutes les commandes du registre, triées par nom.
 command-describe-summary = Décrit une commande : schémas d'entrée et de sortie, codes d'erreur.
+
+project-new-summary = Crée un projet d'un niveau « RDC » et l'ouvre dans l'espace de travail.
+project-describe-schema-summary = Renvoie le schéma de project.json et sa version.
+error-template-not-found = Le gabarit « { $template_id } » n'existe pas.
+error-invalid-project = Le fichier de projet est invalide (champ « { $field } »).
+error-schema-too-new = Ce projet a été enregistré par une version plus récente de PlanCraft (format { $found }, version prise en charge : { $supported }).

@@ -24,3 +24,13 @@ CI. Schémas complets : `command.describe {"name": "<commande>"}`.
 | --- | --- | --- | --- | --- | --- |
 | `command.list` | read | `{}` | `{commands: [{name, kind, summary_key}]}` triées par nom | — | S02.1 |
 | `command.describe` | read | `{name}` | `{name, kind, summary_key, input_schema, output_schema, errors}` | `command_not_found` | S02.1 |
+
+## Projet (`project.*`)
+
+Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`, renvoyé par
+`project.new` (et `project.open`, S01.2).
+
+| Commande | Nature | Entrée | Sortie | Erreurs | Story |
+| --- | --- | --- | --- | --- | --- |
+| `project.new` | session | `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) | `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays | `template_not_found` (aucun gabarit avant S01.6) | S01.1 |
+| `project.describe_schema` | read | `{}` | `{schema_version, schema}` (schéma de `project.json`, voir `docs/format/`) | — | S01.1 |
