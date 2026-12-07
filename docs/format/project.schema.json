@@ -8,6 +8,34 @@
       ],
       "type": "string"
     },
+    "Asset": {
+      "additionalProperties": false,
+      "description": "Ressource référencée par le projet.",
+      "properties": {
+        "media_type": {
+          "description": "Type de média (ex. `image/png`).",
+          "type": "string"
+        },
+        "name": {
+          "description": "Nom d'origine du fichier, pour l'affichage.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "size": {
+          "description": "Taille en octets.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "media_type",
+        "size"
+      ],
+      "type": "object"
+    },
     "DisplayUnits": {
       "additionalProperties": false,
       "description": "Unités d'affichage d'un projet.",
@@ -89,6 +117,13 @@
   "additionalProperties": false,
   "description": "Projet PlanCraft : contenu de `project.json`.",
   "properties": {
+    "assets": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Asset"
+      },
+      "description": "Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu\nen hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.",
+      "type": "object"
+    },
     "country": {
       "description": "Pays du projet, code ISO 3166-1 alpha-2 (ex. `FR`) : choisit le référentiel de règles.",
       "pattern": "^[A-Z]{2}$",

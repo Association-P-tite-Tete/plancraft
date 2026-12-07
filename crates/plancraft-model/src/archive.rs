@@ -1,0 +1,221 @@
+//! Archive `.plancraft` (S01.2) : un ZIP qui contient `project.json`, `manifest.json` et les
+//! ressources sous `assets/<sha256>.<ext>`. Fonctions pures (octets en entrée et en sortie) :
+//! l'accès aux fichiers est fait par l'hôte, ce qui garde la compilation wasm32.
+
+use std::collections::BTreeMap;
+use std::io::{Cursor, Read, Write};
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use zip::write::SimpleFileOptions;
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
+
+use crate::{read_project, write_project, FormatError, Project, Timestamp};
+
+/// Version du conteneur (`manifest.json`), indépendante de celle de `project.json`.
+pub const FORMAT_VERSION: u32 = 1;
+
+const PROJECT: &str = "project.json";
+const MANIFEST: &str = "manifest.json";
+
+/// Contenu de `manifest.json`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Manifest {
+    pub format_version: u32,
+    /// Application qui a écrit l'archive (`PlanCraft 0.0.1`).
+    pub application: String,
+    pub saved_at: Timestamp,
+    /// Fichiers de l'archive (hors manifeste), triés par chemin.
+    pub files: Vec<ManifestFile>,
+}
+
+/// Fichier listé dans le manifeste avec son empreinte.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManifestFile {
+    pub path: String,
+    pub sha256: String,
+    pub size: u64,
+}
+
+/// Erreur d'ouverture d'une archive.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ArchiveError {
+    /// Archive illisible, fichier manquant, empreinte fausse ou chemin suspect.
+    Corrupted(String),
+    /// `project.json` invalide ou trop récent.
+    Format(FormatError),
+}
+
+/// Archive ouverte : le projet, les ressources trouvées, et les ressources référencées absentes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpenedArchive {
+    pub project: Project,
+    pub manifest: Manifest,
+    pub assets: BTreeMap<String, Arc<Vec<u8>>>,
+    /// Identifiants des ressources référencées par le projet mais absentes de l'archive.
+    pub missing_assets: Vec<String>,
+}
+
+/// Empreinte SHA-256 en hexadécimal minuscule.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// Extension de fichier d'un type de média accepté comme ressource, `None` sinon.
+pub fn asset_extension(media_type: &str) -> Option<&'static str> {
+    Some(match media_type {
+        "image/png" => "png",
+        "image/jpeg" => "jpg",
+        "image/webp" => "webp",
+        "image/svg+xml" => "svg",
+        "application/pdf" => "pdf",
+        "model/gltf-binary" => "glb",
+        _ => return None,
+    })
+}
+
+/// Écrit l'archive d'un projet. Seules les ressources référencées par `project.assets` et
+/// présentes dans `assets` sont écrites (S01.2/REQ-10) ; une ressource référencée absente est
+/// laissée de côté (elle reste signalée à la réouverture).
+///
+/// Sortie déterministe : entrées dans un ordre fixe et datées du 1980-01-01 (date minimale du
+/// ZIP), la date d'enregistrement est dans le manifeste.
+pub fn write_archive(
+    project: &Project,
+    assets: &BTreeMap<String, Arc<Vec<u8>>>,
+    application: &str,
+    saved_at: Timestamp,
+) -> Vec<u8> {
+    let json = write_project(project);
+    let mut entries: Vec<(String, &[u8], CompressionMethod)> =
+        vec![(PROJECT.to_owned(), &json, CompressionMethod::Deflated)];
+    for (id, asset) in &project.assets {
+        let (Some(bytes), Some(ext)) = (assets.get(id), asset_extension(&asset.media_type)) else {
+            continue;
+        };
+        // Images et PDF déjà compressés : stockés tels quels (S01.2, pièges connus).
+        let method = if ext == "svg" {
+            CompressionMethod::Deflated
+        } else {
+            CompressionMethod::Stored
+        };
+        entries.push((format!("assets/{id}.{ext}"), bytes.as_slice(), method));
+    }
+    let mut files: Vec<ManifestFile> = entries
+        .iter()
+        .map(|(path, bytes, _)| ManifestFile {
+            path: path.clone(),
+            sha256: sha256_hex(bytes),
+            size: bytes.len() as u64,
+        })
+        .collect();
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    let manifest = Manifest {
+        format_version: FORMAT_VERSION,
+        application: application.to_owned(),
+        saved_at,
+        files,
+    };
+    let mut manifest_json = serde_json::to_vec_pretty(&manifest).expect("manifeste sérialisable");
+    manifest_json.push(b'\n');
+
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let mut put = |name: &str, bytes: &[u8], method: CompressionMethod| {
+        let opts = SimpleFileOptions::default()
+            .compression_method(method)
+            .last_modified_time(zip::DateTime::default())
+            .unix_permissions(0o644);
+        zip.start_file(name, opts).expect("entrée ZIP");
+        zip.write_all(bytes).expect("écriture en mémoire");
+    };
+    put(MANIFEST, &manifest_json, CompressionMethod::Deflated);
+    for (path, bytes, method) in &entries {
+        put(path, bytes, *method);
+    }
+    zip.finish().expect("fin du ZIP en mémoire").into_inner()
+}
+
+/// Ouvre une archive : contrôle des chemins, des empreintes du manifeste, puis lecture du projet
+/// (validation et migrations de S01.1).
+pub fn read_archive(bytes: &[u8]) -> Result<OpenedArchive, ArchiveError> {
+    let corrupted = |m: String| ArchiveError::Corrupted(m);
+    let mut zip = ZipArchive::new(Cursor::new(bytes))
+        .map_err(|e| corrupted(format!("ZIP illisible : {e}")))?;
+    let mut content: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    for i in 0..zip.len() {
+        let mut f = zip
+            .by_index(i)
+            .map_err(|e| corrupted(format!("entrée {i} : {e}")))?;
+        if f.is_dir() {
+            continue;
+        }
+        let name = f
+            .name()
+            .map_err(|e| corrupted(format!("nom d'entrée {i} : {e}")))?
+            .into_owned();
+        if !is_safe_path(&name) {
+            return Err(corrupted(format!("chemin refusé dans l'archive : {name}")));
+        }
+        let mut buf = Vec::with_capacity(f.size() as usize);
+        f.read_to_end(&mut buf)
+            .map_err(|e| corrupted(format!("{name} : {e}")))?;
+        content.insert(name, buf);
+    }
+    let manifest: Manifest = serde_json::from_slice(
+        content
+            .get(MANIFEST)
+            .ok_or_else(|| corrupted("manifest.json absent".into()))?,
+    )
+    .map_err(|e| corrupted(format!("manifest.json invalide : {e}")))?;
+    if !manifest.files.iter().any(|f| f.path == PROJECT) {
+        return Err(corrupted("project.json absent du manifeste".into()));
+    }
+    for f in &manifest.files {
+        // Fichier absent : project.json → archive corrompue ; ressource → signalée plus bas.
+        let Some(data) = content.get(&f.path) else {
+            if f.path == PROJECT {
+                return Err(corrupted("project.json absent".into()));
+            }
+            continue;
+        };
+        if sha256_hex(data) != f.sha256 || data.len() as u64 != f.size {
+            return Err(corrupted(format!("empreinte fausse : {}", f.path)));
+        }
+    }
+    let project = read_project(&content[PROJECT]).map_err(ArchiveError::Format)?;
+    let mut assets = BTreeMap::new();
+    let mut missing_assets = Vec::new();
+    for (id, asset) in &project.assets {
+        let path = asset_extension(&asset.media_type).map(|ext| format!("assets/{id}.{ext}"));
+        match path.and_then(|p| content.remove(&p)) {
+            Some(data) if sha256_hex(&data) == *id => {
+                assets.insert(id.clone(), Arc::new(data));
+            }
+            Some(_) => return Err(corrupted(format!("ressource {id} : empreinte fausse"))),
+            None => missing_assets.push(id.clone()),
+        }
+    }
+    Ok(OpenedArchive {
+        project,
+        manifest,
+        assets,
+        missing_assets,
+    })
+}
+
+/// Chemin d'entrée accepté : relatif, sans `..`, sans `\`, sans lecteur ni racine (« zip slip »).
+fn is_safe_path(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('/')
+        && !name.contains('\\')
+        && !name.contains(':')
+        && name
+            .split('/')
+            .all(|seg| !seg.is_empty() && seg != ".." && seg != ".")
+}

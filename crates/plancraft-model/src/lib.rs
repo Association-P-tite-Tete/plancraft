@@ -4,16 +4,22 @@
 //! du projet. Le format est décrit par un schéma JSON publié (`docs/format/project.schema.json`)
 //! et versionné par `schema_version`, avec une migration par passage de version (INV-9).
 
+mod archive;
+pub mod cache;
 mod format;
 mod project;
 mod time;
 
+pub use archive::{
+    asset_extension, read_archive, sha256_hex, write_archive, ArchiveError, Manifest, ManifestFile,
+    OpenedArchive, FORMAT_VERSION,
+};
 pub use format::{
     migrate, project_schema, read_project, write_project, FormatError, Migration, MIGRATIONS,
     SCHEMA_VERSION,
 };
 pub use project::{
-    country_defaults, AreaUnit, DisplayUnits, Extensions, LengthUnit, Level, Project, ProjectId,
-    Timestamp,
+    country_defaults, AreaUnit, Asset, DisplayUnits, Extensions, LengthUnit, Level, Project,
+    ProjectId, Timestamp,
 };
 pub use time::format_utc_millis;

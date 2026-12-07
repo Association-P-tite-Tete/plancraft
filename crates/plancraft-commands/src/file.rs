@@ -1,0 +1,359 @@
+//! Fichier `.plancraft` et ressources : `project.open`, `project.save`, `project.close`,
+//! `asset.add`, `asset.remove` (S01.2).
+
+use std::sync::Arc;
+
+use base64::Engine;
+use plancraft_model::{
+    asset_extension, read_archive, sha256_hex, write_archive, ArchiveError, Asset,
+};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::project::{format_error, Document, Workspace};
+use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Registry, Session};
+
+/// Nom et version de l'application écrits dans `manifest.json`.
+pub const APPLICATION: &str = concat!("PlanCraft ", env!("CARGO_PKG_VERSION"));
+
+/// Sortie vide `{}`.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct Nothing {}
+
+/// Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct Warning {
+    pub code: String,
+    pub message_key: String,
+    pub params: serde_json::Map<String, serde_json::Value>,
+}
+
+// --- project.open ----------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpenInput {
+    /// Chemin du fichier `.plancraft`.
+    #[schemars(length(min = 1))]
+    pub path: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct OpenOutput {
+    /// Identifiant du document ouvert, à redonner à chaque commande sur ce projet.
+    pub doc: String,
+    /// Avertissements : une entrée `asset_missing` par ressource absente (S01.2/REQ-08).
+    pub warnings: Vec<Warning>,
+}
+
+pub struct ProjectOpen;
+impl CommandInfo for ProjectOpen {
+    type Input = OpenInput;
+    type Output = OpenOutput;
+    const NAME: &'static str = "project.open";
+    const SUMMARY_KEY: &'static str = "project-open-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "file_not_found",
+        "file_corrupted",
+        "schema_too_new",
+        "invalid_project",
+        "io_error",
+    ];
+}
+impl Session<Workspace> for ProjectOpen {
+    fn run(&self, input: OpenInput, ws: &mut Workspace) -> Result<OpenOutput, CommandError> {
+        let bytes = ws
+            .env()
+            .read_file(&input.path)
+            .map_err(|e| e.into_command_error())?;
+        let opened = read_archive(&bytes).map_err(|e| match e {
+            ArchiveError::Corrupted(detail) => CommandError::new("file_corrupted")
+                .param("path", input.path.clone())
+                .param("detail", detail),
+            ArchiveError::Format(f) => format_error(f),
+        })?;
+        let warnings = opened
+            .missing_assets
+            .iter()
+            .map(|id| {
+                let mut params = serde_json::Map::new();
+                params.insert("asset_id".into(), id.clone().into());
+                if let Some(name) = opened.project.assets.get(id).and_then(|a| a.name.clone()) {
+                    params.insert("name".into(), name.into());
+                }
+                Warning {
+                    code: "asset_missing".into(),
+                    message_key: "warning-asset-missing".into(),
+                    params,
+                }
+            })
+            .collect();
+        let doc = ws.insert(Document {
+            project: opened.project,
+            assets: opened.assets,
+            path: Some(input.path),
+        });
+        Ok(OpenOutput { doc, warnings })
+    }
+}
+
+// --- project.save ----------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SaveInput {
+    /// Document à enregistrer.
+    pub doc: String,
+    /// Fichier cible ; par défaut celui du document (ouvert ou déjà enregistré).
+    #[schemars(length(min = 1))]
+    pub path: Option<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct SaveOutput {
+    /// Fichier écrit.
+    pub path: String,
+    /// Taille de l'archive en octets.
+    pub bytes: u64,
+}
+
+pub struct ProjectSave;
+impl CommandInfo for ProjectSave {
+    type Input = SaveInput;
+    type Output = SaveOutput;
+    const NAME: &'static str = "project.save";
+    const SUMMARY_KEY: &'static str = "project-save-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "path_required", "io_error"];
+}
+impl Session<Workspace> for ProjectSave {
+    fn run(&self, input: SaveInput, ws: &mut Workspace) -> Result<SaveOutput, CommandError> {
+        let now = ws.now();
+        let d = ws.doc(&input.doc)?;
+        let path = input
+            .path
+            .or_else(|| d.path.clone())
+            .ok_or_else(|| CommandError::new("path_required").at("/path"))?;
+        let archive = write_archive(&d.project, &d.assets, APPLICATION, now);
+        ws.env()
+            .write_file_atomic(&path, &archive)
+            .map_err(|e| e.into_command_error())?;
+        ws.doc_mut(&input.doc)?.path = Some(path.clone());
+        Ok(SaveOutput {
+            path,
+            bytes: archive.len() as u64,
+        })
+    }
+}
+
+// --- project.close ---------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DocInput {
+    /// Document visé.
+    pub doc: String,
+}
+
+pub struct ProjectClose;
+impl CommandInfo for ProjectClose {
+    type Input = DocInput;
+    type Output = Nothing;
+    const NAME: &'static str = "project.close";
+    const SUMMARY_KEY: &'static str = "project-close-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+}
+impl Session<Workspace> for ProjectClose {
+    fn run(&self, input: DocInput, ws: &mut Workspace) -> Result<Nothing, CommandError> {
+        ws.doc(&input.doc)?;
+        ws.docs.remove(&input.doc);
+        Ok(Nothing {})
+    }
+}
+
+// --- asset.add -------------------------------------------------------------------------------
+
+/// Entrée de `asset.add` : exactement une source parmi `path`, `base64` et `blob`.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AddInput {
+    /// Document visé.
+    pub doc: String,
+    /// Fichier de l'hôte à importer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// Contenu encodé en base64 (RFC 4648).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base64: Option<String>,
+    /// Ressource déjà chargée dans le document (son empreinte) : sert à l'annulation de
+    /// `asset.remove`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blob: Option<String>,
+    /// Type de média : `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`,
+    /// `application/pdf` ou `model/gltf-binary`.
+    pub media_type: String,
+    /// Nom d'origine, pour l'affichage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct AddOutput {
+    /// Identifiant de la ressource : empreinte SHA-256 du contenu.
+    pub asset_id: String,
+}
+
+pub struct AssetAdd;
+impl CommandInfo for AssetAdd {
+    type Input = AddInput;
+    type Output = AddOutput;
+    const NAME: &'static str = "asset.add";
+    const SUMMARY_KEY: &'static str = "asset-add-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "asset_too_large",
+        "unsupported_media_type",
+        "file_not_found",
+        "io_error",
+    ];
+}
+impl Mutation<Workspace> for AssetAdd {
+    fn run(&self, input: AddInput, ws: &mut Workspace) -> Result<Done<AddOutput>, CommandError> {
+        if asset_extension(&input.media_type).is_none() {
+            return Err(CommandError::new("unsupported_media_type")
+                .param("media_type", input.media_type)
+                .at("/media_type"));
+        }
+        let invalid = |field: &str| {
+            CommandError::new(crate::codes::INVALID_INPUT)
+                .param("command", Self::NAME)
+                .param("field", field.to_owned())
+                .at(field.to_owned())
+        };
+        let sources = [&input.path, &input.base64, &input.blob]
+            .iter()
+            .filter(|s| s.is_some())
+            .count();
+        if sources != 1 {
+            return Err(invalid("/path"));
+        }
+        let max = ws.max_asset_bytes;
+        let d = ws.doc(&input.doc)?;
+        let bytes: Arc<Vec<u8>> = if let Some(path) = &input.path {
+            Arc::new(
+                ws.env()
+                    .read_file(path)
+                    .map_err(|e| e.into_command_error())?,
+            )
+        } else if let Some(b64) = &input.base64 {
+            Arc::new(
+                base64::engine::general_purpose::STANDARD
+                    .decode(b64)
+                    .map_err(|_| invalid("/base64"))?,
+            )
+        } else {
+            let id = input.blob.as_deref().unwrap_or_default();
+            d.assets.get(id).cloned().ok_or_else(|| {
+                CommandError::new("asset_not_found")
+                    .param("asset_id", id)
+                    .at("/blob")
+            })?
+        };
+        if bytes.len() as u64 > max {
+            return Err(CommandError::new("asset_too_large")
+                .param("size", bytes.len() as u64)
+                .param("max", max)
+                .at("/path"));
+        }
+        let id = sha256_hex(&bytes);
+        let already = d.project.assets.contains_key(&id);
+        let d = ws.doc_mut(&input.doc)?;
+        d.assets.entry(id.clone()).or_insert(bytes.clone());
+        let inverse = if already {
+            // Même contenu déjà référencé (S01.2/REQ-09) : rien à retirer à l'annulation.
+            Inverse::new(
+                Self::NAME,
+                AddInput {
+                    doc: input.doc.clone(),
+                    path: None,
+                    base64: None,
+                    blob: Some(id.clone()),
+                    media_type: input.media_type.clone(),
+                    name: None,
+                },
+            )
+        } else {
+            d.project.assets.insert(
+                id.clone(),
+                Asset {
+                    media_type: input.media_type,
+                    size: bytes.len() as u64,
+                    name: input.name,
+                },
+            );
+            Inverse::new(
+                "asset.remove",
+                RemoveInput {
+                    doc: input.doc,
+                    asset_id: id.clone(),
+                },
+            )
+        };
+        Ok(Done {
+            output: AddOutput { asset_id: id },
+            inverse,
+        })
+    }
+}
+
+// --- asset.remove ----------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RemoveInput {
+    /// Document visé.
+    pub doc: String,
+    /// Ressource à retirer.
+    pub asset_id: String,
+}
+
+pub struct AssetRemove;
+impl CommandInfo for AssetRemove {
+    type Input = RemoveInput;
+    type Output = Nothing;
+    const NAME: &'static str = "asset.remove";
+    const SUMMARY_KEY: &'static str = "asset-remove-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "asset_not_found", "asset_in_use"];
+}
+impl Mutation<Workspace> for AssetRemove {
+    fn run(&self, input: RemoveInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let d = ws.doc_mut(&input.doc)?;
+        // asset_in_use : aucun objet ne référence encore de ressource (murs, textures à venir).
+        let asset = d.project.assets.remove(&input.asset_id).ok_or_else(|| {
+            CommandError::new("asset_not_found")
+                .param("asset_id", input.asset_id.clone())
+                .at("/asset_id")
+        })?;
+        Ok(Done {
+            output: Nothing {},
+            inverse: Inverse::new(
+                AssetAdd::NAME,
+                AddInput {
+                    doc: input.doc,
+                    path: None,
+                    base64: None,
+                    blob: Some(input.asset_id),
+                    media_type: asset.media_type,
+                    name: asset.name,
+                },
+            ),
+        })
+    }
+}
+
+pub(crate) fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_session(ProjectOpen)?;
+    reg.register_session(ProjectSave)?;
+    reg.register_session(ProjectClose)?;
+    reg.register_mutation(AssetAdd)?;
+    reg.register_mutation(AssetRemove)
+}
