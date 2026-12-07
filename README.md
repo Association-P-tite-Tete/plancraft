@@ -26,7 +26,7 @@ dialoguer avec l'utilisateur pour l'ajuster.
 ## Pile technique
 
 Cœur en Rust (modèle de bâtiment, géométrie, commandes), interface bureau et navigateur (WebAssembly),
-CLI `plancraft-cli` ([guide](docs/guides/cli.md)), serveur MCP `plancraft-cli mcp`. Détails : [docs/architecture.md](docs/architecture.md).
+CLI `plancraft-cli` ([guide](docs/guides/cli.md)), serveur MCP `plancraft-cli mcp` ([guide](docs/guides/mcp.md)). Détails : [docs/architecture.md](docs/architecture.md).
 
 ## Contribuer
 

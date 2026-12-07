@@ -1,0 +1,375 @@
+//! Serveur MCP de PlanCraft (S02.3), fixé sur la spécification **2026-07-28** seule.
+//!
+//! - Chaque commande du registre est un outil MCP de même nom, avec ses schémas d'entrée et de
+//!   sortie (REQ-01). Aucune logique métier ici (INV-2) : l'adaptateur appelle le registre avec
+//!   l'origine `mcp` (REQ-13).
+//! - Sans état (REQ-02, REQ-03) : chaque requête porte sa version, son identité et ses capacités
+//!   dans `_meta` ; toute autre version que 2026-07-28 est refusée (REQ-05).
+//! - Les documents ouverts vivent dans l'espace de travail du processus : l'identifiant renvoyé
+//!   par `project.open` sert aux appels suivants (REQ-09), sur stdio comme en HTTP.
+//! - Transports : stdio (REQ-06) et Streamable HTTP sans session (REQ-07, REQ-08).
+//! - Capacités déclarées : outils et ressources seulement (REQ-15).
+
+use std::borrow::Cow;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+
+use plancraft_commands::{i18n, registry, CommandError, Env, Origin, Registry, Workspace};
+use rmcp::model::{
+    CacheScope, CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock,
+    Implementation, JsonObject, ListResourcesResult, ListToolsResult, PaginatedRequestParams,
+    ProtocolVersion, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
+    ResourceContents, ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
+};
+use rmcp::service::RequestContext;
+use rmcp::{ErrorData as McpError, RoleServer, ServerHandler, ServiceExt};
+use serde_json::{json, Map, Value};
+
+/// La seule version du protocole servie par PlanCraft (INV-5).
+pub const PROTOCOL: ProtocolVersion = ProtocolVersion::V_2026_07_28;
+const VERSIONS: &[ProtocolVersion] = &[PROTOCOL];
+
+/// Nom du serveur annoncé par `server/discover`.
+pub const SERVER_NAME: &str = "plancraft";
+
+/// Durée de fraîcheur des listes (outils, ressources) : elles ne changent qu'avec le binaire.
+pub const LIST_TTL_MS: u64 = 3_600_000;
+
+/// Catalogue des commandes, en ressource.
+pub const RESOURCE_COMMANDS: &str = "plancraft://commands";
+/// Schéma de `project.json` (S01.1), en ressource.
+pub const RESOURCE_PROJECT_SCHEMA: &str = "plancraft://schema/project";
+
+/// Intervalle de vérification de la sauvegarde automatique (S01.7) pendant que le serveur tourne.
+const AUTOSAVE_POLL: Duration = Duration::from_secs(15);
+
+/// Serveur MCP : le registre et l'espace de travail partagé par toutes les requêtes.
+#[derive(Clone)]
+pub struct PlanCraftServer {
+    registry: Arc<Registry<Workspace>>,
+    workspace: Arc<Mutex<Workspace>>,
+    lang: String,
+}
+
+impl PlanCraftServer {
+    /// Serveur sur le registre complet et un espace de travail neuf.
+    pub fn new(env: Arc<dyn Env>, lang: &str) -> Self {
+        Self::with_workspace(Workspace::new(env), lang)
+    }
+
+    /// Serveur sur un espace de travail préparé (réglages de sauvegarde, documents ouverts).
+    pub fn with_workspace(workspace: Workspace, lang: &str) -> Self {
+        Self {
+            registry: Arc::new(registry()),
+            workspace: Arc::new(Mutex::new(workspace)),
+            lang: lang.to_owned(),
+        }
+    }
+
+    fn ws(&self) -> MutexGuard<'_, Workspace> {
+        // Une commande qui panique ne doit pas rendre le serveur inutilisable : l'espace de
+        // travail n'est modifié qu'après le succès d'une commande (S02.1/REQ-06).
+        self.workspace.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Exécute une commande du registre avec l'origine `mcp`.
+    pub fn execute(&self, name: &str, input: Value) -> Result<Value, CommandError> {
+        let mut ws = self.ws();
+        self.registry
+            .execute_from(name, input, &mut ws, Origin::Mcp)
+            .map(|o| o.output)
+    }
+
+    /// Erreur structurée du registre, avec son message traduit (REQ-11).
+    pub fn error_value(&self, e: &CommandError) -> Value {
+        json!({
+            "code": e.code,
+            "message_key": e.message_key,
+            "message": i18n::translate(&self.lang, &e.message_key, &e.params),
+            "params": e.params,
+            "path": e.path,
+        })
+    }
+
+    /// Un outil par commande du registre, triés par nom (REQ-01).
+    pub fn tools(&self) -> Vec<Tool> {
+        let list = self
+            .execute("command.list", json!({}))
+            .expect("command.list est toujours disponible");
+        list["commands"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|c| c["name"].as_str())
+            .filter_map(|name| self.tool(name))
+            .collect()
+    }
+
+    fn tool(&self, name: &str) -> Option<Tool> {
+        let d = self
+            .execute("command.describe", json!({ "name": name }))
+            .ok()?;
+        let summary = i18n::translate(
+            &self.lang,
+            d["summary_key"].as_str().unwrap_or_default(),
+            &Map::new(),
+        );
+        let input = object(&d["input_schema"]);
+        let output = object(&d["output_schema"]);
+        let read_only = d["kind"] == "read";
+        let mut annotations = ToolAnnotations::new().read_only(read_only);
+        if !read_only {
+            annotations = annotations.destructive(name.ends_with(".delete"));
+        }
+        let mut meta = JsonObject::new();
+        meta.insert("plancraft/kind".into(), d["kind"].clone());
+        meta.insert("plancraft/errors".into(), d["errors"].clone());
+        Some(
+            Tool::new(name.to_owned(), summary, input)
+                .with_raw_output_schema(Arc::new(output))
+                .with_annotations(annotations)
+                .with_meta(rmcp::model::MetaObject(meta)),
+        )
+    }
+
+    /// Appel d'outil : succès en contenu structuré, échec en résultat d'erreur (REQ-11).
+    pub fn call(
+        &self,
+        name: &str,
+        arguments: Option<JsonObject>,
+    ) -> Result<CallToolResult, McpError> {
+        let input = Value::Object(arguments.unwrap_or_default());
+        match self.execute(name, input) {
+            Ok(output) => Ok(CallToolResult::structured(output)),
+            // Outil inconnu : erreur de protocole (paramètres invalides), pas résultat d'outil.
+            Err(e) if e.code == "command_not_found" => Err(McpError::invalid_params(
+                format!("outil inconnu : {name}"),
+                Some(self.error_value(&e)),
+            )),
+            Err(e) => {
+                let error = self.error_value(&e);
+                let mut result = CallToolResult::structured_error(json!({ "error": error }));
+                // Le texte lisible en tête, pour les clients qui n'affichent que le contenu.
+                result.content = vec![ContentBlock::text(format!(
+                    "{} ({})",
+                    error["message"].as_str().unwrap_or_default(),
+                    e.code
+                ))];
+                Ok(result)
+            }
+        }
+    }
+
+    /// Ressources publiées : catalogue des commandes et schéma du projet.
+    pub fn resources(&self) -> Vec<Resource> {
+        vec![
+            Resource::new(RESOURCE_COMMANDS, "commands")
+                .with_title("Catalogue des commandes PlanCraft")
+                .with_mime_type("application/json"),
+            Resource::new(RESOURCE_PROJECT_SCHEMA, "project-schema")
+                .with_title("Schéma JSON de project.json")
+                .with_mime_type("application/schema+json"),
+        ]
+    }
+
+    /// Contenu d'une ressource, lu dans le registre.
+    pub fn read(&self, uri: &str) -> Result<ResourceContents, McpError> {
+        let (value, mime) = match uri {
+            RESOURCE_COMMANDS => (self.catalogue(), "application/json"),
+            RESOURCE_PROJECT_SCHEMA => (
+                self.execute("project.describe_schema", json!({}))
+                    .map_err(|e| McpError::internal_error(e.code.clone(), None))?["schema"]
+                    .clone(),
+                "application/schema+json",
+            ),
+            _ => {
+                return Err(McpError::resource_not_found(
+                    format!("ressource inconnue : {uri}"),
+                    Some(json!({ "uri": uri })),
+                ))
+            }
+        };
+        let text = serde_json::to_string_pretty(&value).expect("JSON sérialisable");
+        Ok(ResourceContents::text(text, uri).with_mime_type(mime))
+    }
+
+    /// Catalogue : chaque commande avec sa nature, son résumé traduit et ses schémas.
+    fn catalogue(&self) -> Value {
+        let list = self
+            .execute("command.list", json!({}))
+            .expect("command.list est toujours disponible");
+        let commands: Vec<Value> = list["commands"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|c| c["name"].as_str())
+            .filter_map(|name| {
+                let mut d = self
+                    .execute("command.describe", json!({ "name": name }))
+                    .ok()?;
+                let summary = i18n::translate(
+                    &self.lang,
+                    d["summary_key"].as_str().unwrap_or_default(),
+                    &Map::new(),
+                );
+                d["summary"] = summary.into();
+                Some(d)
+            })
+            .collect();
+        json!({ "commands": commands })
+    }
+
+    /// Sauvegarde de récupération des projets modifiés (S01.7) : appelée régulièrement.
+    pub fn autosave_tick(&self) {
+        let mut ws = self.ws();
+        if let Err(e) = self
+            .registry
+            .execute_unrecorded("autosave.tick", json!({}), &mut ws)
+        {
+            eprintln!("sauvegarde automatique : {}", e.code);
+        }
+    }
+
+    fn spawn_autosave(&self) {
+        let server = self.clone();
+        tokio::spawn(async move {
+            let mut every = tokio::time::interval(AUTOSAVE_POLL);
+            loop {
+                every.tick().await;
+                server.autosave_tick();
+            }
+        });
+    }
+}
+
+fn object(v: &Value) -> JsonObject {
+    match v {
+        Value::Object(o) => o.clone(),
+        _ => JsonObject::new(),
+    }
+}
+
+impl ServerHandler for PlanCraftServer {
+    fn get_info(&self) -> ServerConfig {
+        // Outils et ressources seulement : ni roots, ni sampling, ni logging (REQ-15).
+        let capabilities = ServerCapabilities::builder()
+            .enable_tools()
+            .enable_resources()
+            .build();
+        let mut info = ServerConfig::new(capabilities);
+        info.server_info = Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION"));
+        info.protocol_version = PROTOCOL;
+        info.instructions = Some(
+            "Chaque outil est une commande PlanCraft. Ouvrir ou créer un projet \
+             (project.open, project.new), puis passer l'identifiant `doc` renvoyé aux outils \
+             suivants. Les ressources plancraft://commands et plancraft://schema/project \
+             décrivent les commandes et le format."
+                .into(),
+        );
+        info
+    }
+
+    /// 2026-07-28 seule : `server/discover` n'annonce qu'elle, toute autre version est refusée et
+    /// la poignée de main historique n'a aucune version à négocier (REQ-02, REQ-05).
+    fn supported_protocol_versions(&self) -> Cow<'static, [ProtocolVersion]> {
+        Cow::Borrowed(VERSIONS)
+    }
+
+    async fn list_tools(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListToolsResult, McpError> {
+        Ok(ListToolsResult::with_all_items(self.tools())
+            .with_ttl_ms(LIST_TTL_MS)
+            .with_cache_scope(CacheScope::Public))
+    }
+
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, McpError> {
+        self.call(&request.name, request.arguments).map(Into::into)
+    }
+
+    async fn list_resources(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, McpError> {
+        Ok(ListResourcesResult::with_all_items(self.resources())
+            .with_ttl_ms(LIST_TTL_MS)
+            .with_cache_scope(CacheScope::Public))
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceResponse, McpError> {
+        let contents = self.read(&request.uri)?;
+        Ok(ReadResourceResult::new(vec![contents])
+            .with_ttl_ms(LIST_TTL_MS)
+            .with_cache_scope(CacheScope::Public)
+            .into())
+    }
+}
+
+/// Erreur de démarrage ou de transport.
+pub type ServeError = Box<dyn std::error::Error + Send + Sync>;
+
+/// Sert MCP sur l'entrée et la sortie standard jusqu'à la fermeture de l'entrée (REQ-06).
+pub async fn serve_stdio(server: PlanCraftServer) -> Result<(), ServeError> {
+    server.spawn_autosave();
+    match server.serve(rmcp::transport::stdio()).await {
+        Ok(service) => {
+            service.waiting().await?;
+            Ok(())
+        }
+        // Sans poignée de main, toutes les requêtes sont servies avant l'« initialisation » que
+        // rmcp attend encore : la fermeture de l'entrée est alors la fin normale du dialogue.
+        Err(rmcp::service::ServerInitializeError::ConnectionClosed(_)) => Ok(()),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Sert MCP en Streamable HTTP sans session sur `address`, chemin `/mcp` (REQ-07, REQ-08).
+///
+/// Seuls les hôtes de boucle locale sont acceptés (protection contre le rebond DNS) et toute
+/// requête de navigateur portant un en-tête `Origin` est refusée.
+pub async fn serve_http(server: PlanCraftServer, address: &str) -> Result<(), ServeError> {
+    let listener = tokio::net::TcpListener::bind(address).await?;
+    eprintln!(
+        "serveur MCP 2026-07-28 sur http://{}/mcp",
+        listener.local_addr()?
+    );
+    serve_http_on(server, listener).await
+}
+
+/// Comme [`serve_http`], sur une écoute déjà ouverte (tests : port choisi par le système).
+pub async fn serve_http_on(
+    server: PlanCraftServer,
+    listener: tokio::net::TcpListener,
+) -> Result<(), ServeError> {
+    use rmcp::transport::streamable_http_server::{
+        session::local::LocalSessionManager, StreamableHttpServerConfig, StreamableHttpService,
+    };
+    server.spawn_autosave();
+    // Réglages indispensables (spike S00.11) : les valeurs par défaut de rmcp 3.12 gardent le
+    // mode à sessions et tolèrent l'absence d'en-têtes de version.
+    let config = StreamableHttpServerConfig::default()
+        .with_legacy_session_mode(false)
+        .with_stateless_protocol_metadata_required(true)
+        .with_json_response(true)
+        .with_sse_keep_alive(None)
+        .enforce_origin_validation();
+    let service = StreamableHttpService::new(
+        move || Ok(server.clone()),
+        LocalSessionManager::default().into(),
+        config,
+    );
+    let app = axum::Router::new().nest_service("/mcp", service);
+    axum::serve(listener, app).await?;
+    Ok(())
+}

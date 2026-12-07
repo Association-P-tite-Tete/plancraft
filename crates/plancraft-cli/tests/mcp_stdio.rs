@@ -1,0 +1,320 @@
+//! S02.3 : conformité du serveur MCP sur stdio à la spécification 2026-07-28 (REQ-14).
+//! Chaque test lance `plancraft-cli mcp` et dialogue en JSON-RPC, une ligne par message.
+
+mod common;
+
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::time::Duration;
+
+use common::{fixture, request, with_meta, TempDir, PROTOCOL};
+use serde_json::{json, Value};
+
+/// Client de test : un serveur `plancraft-cli mcp` et ses tubes.
+struct Client {
+    child: Child,
+    input: Option<ChildStdin>,
+    output: BufReader<ChildStdout>,
+    next_id: i64,
+    _dir: TempDir,
+}
+
+impl Client {
+    fn start(name: &str) -> Self {
+        let dir = TempDir::new(name);
+        let mut child = Command::new(env!("CARGO_BIN_EXE_plancraft-cli"))
+            .arg("mcp")
+            .env("PLANCRAFT_DATA_DIR", dir.0.join("donnees"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("lancement du serveur");
+        let input = child.stdin.take();
+        let output = BufReader::new(child.stdout.take().unwrap());
+        Self {
+            child,
+            input,
+            output,
+            next_id: 0,
+            _dir: dir,
+        }
+    }
+
+    fn path(&self, name: &str) -> String {
+        self._dir.0.join(name).to_string_lossy().into_owned()
+    }
+
+    /// Envoie un message brut et lit la réponse portant le même identifiant.
+    fn send(&mut self, message: &Value) -> Value {
+        let line = serde_json::to_string(message).unwrap();
+        let input = self.input.as_mut().expect("entrée ouverte");
+        writeln!(input, "{line}").unwrap();
+        input.flush().unwrap();
+        loop {
+            let mut l = String::new();
+            assert!(self.output.read_line(&mut l).unwrap() > 0, "serveur arrêté");
+            let v: Value = serde_json::from_str(&l).expect("réponse JSON");
+            assert_eq!(v["jsonrpc"], "2.0");
+            if v["id"] == message["id"] {
+                return v;
+            }
+        }
+    }
+
+    /// Requête avec `_meta` complet.
+    fn call(&mut self, method: &str, params: Value) -> Value {
+        self.next_id += 1;
+        let id = self.next_id;
+        self.send(&request(id, method, with_meta(params)))
+    }
+
+    /// `tools/call` : renvoie le résultat de l'outil.
+    fn tool(&mut self, name: &str, arguments: Value) -> Value {
+        let r = self.call(
+            "tools/call",
+            json!({ "name": name, "arguments": arguments }),
+        );
+        r["result"].clone()
+    }
+
+    /// `tools/call` qui doit réussir : renvoie sa sortie structurée.
+    fn ok(&mut self, name: &str, arguments: Value) -> Value {
+        let r = self.tool(name, arguments);
+        assert_eq!(r["isError"], false, "{name} : {r}");
+        r["structuredContent"].clone()
+    }
+}
+
+impl Drop for Client {
+    fn drop(&mut self) {
+        drop(self.input.take());
+        let _ = self.child.wait();
+    }
+}
+
+/// Envoie toutes les lignes d'un fichier, ferme l'entrée et renvoie les réponses par identifiant
+/// (le serveur peut s'arrêter avant la fin, par exemple après une poignée de main refusée).
+fn replay(name: &str) -> HashMap<i64, Value> {
+    let dir = TempDir::new(name);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_plancraft-cli"))
+        .arg("mcp")
+        .env("PLANCRAFT_DATA_DIR", dir.0.join("donnees"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("lancement du serveur");
+    let mut input = child.stdin.take().unwrap();
+    for l in fixture(name) {
+        let _ = writeln!(input, "{l}");
+        let _ = input.flush();
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    drop(input);
+    let mut responses = HashMap::new();
+    for l in BufReader::new(child.stdout.take().unwrap()).lines() {
+        let v: Value = serde_json::from_str(&l.unwrap()).expect("réponse JSON");
+        if let Some(id) = v["id"].as_i64() {
+            responses.insert(id, v);
+        }
+    }
+    let _ = child.wait();
+    responses
+}
+
+#[test]
+fn req01_un_outil_par_commande_avec_ses_schemas() {
+    let mut c = Client::start("req01");
+    let tools = c.call("tools/list", json!({}))["result"]["tools"].clone();
+    let tools = tools.as_array().expect("liste d'outils");
+    let commands = c.ok("command.list", json!({}))["commands"].clone();
+    let commands = commands.as_array().unwrap();
+    assert_eq!(tools.len(), commands.len());
+    for (tool, command) in tools.iter().zip(commands) {
+        assert_eq!(tool["name"], command["name"]);
+        let d = c.ok("command.describe", json!({ "name": command["name"] }));
+        assert_eq!(tool["inputSchema"], d["input_schema"], "{}", tool["name"]);
+        assert_eq!(tool["outputSchema"], d["output_schema"], "{}", tool["name"]);
+        assert!(tool["description"].as_str().is_some_and(|s| !s.is_empty()));
+        assert_eq!(
+            tool["annotations"]["readOnlyHint"],
+            d["kind"] == "read",
+            "{}",
+            tool["name"]
+        );
+    }
+}
+
+#[test]
+fn req02_appel_d_outil_en_premier_message() {
+    let mut c = Client::start("req02");
+    let r = c.tool("project.new", json!({ "name": "Maison" }));
+    assert_eq!(r["isError"], false, "{r}");
+    assert!(r["structuredContent"]["doc"].is_string());
+    // Le texte reprend le contenu structuré pour les clients qui ne lisent que lui.
+    let text = r["content"][0]["text"].as_str().unwrap();
+    let parsed: Value = serde_json::from_str(text).unwrap();
+    assert_eq!(parsed, r["structuredContent"]);
+}
+
+#[test]
+fn req03_meta_obligatoire() {
+    let mut c = Client::start("req03");
+    let r = c.send(&request(1, "tools/list", json!({})));
+    assert_eq!(r["error"]["code"], -32602, "{r}");
+    let r = c.send(&request(2, "tools/list", json!({ "_meta": {} })));
+    assert!(r.get("error").is_some(), "{r}");
+    // Le serveur continue de servir les requêtes complètes.
+    assert!(c.call("tools/list", json!({}))["result"]["tools"].is_array());
+}
+
+#[test]
+fn req04_req15_decouverte() {
+    let mut c = Client::start("req04");
+    let d = c.call("server/discover", json!({}))["result"].clone();
+    assert_eq!(d["supportedVersions"], json!([PROTOCOL]));
+    assert_eq!(
+        d["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
+        "plancraft"
+    );
+    let caps = d["capabilities"].as_object().unwrap();
+    assert!(caps["tools"].is_object());
+    assert!(caps["resources"].is_object());
+    // REQ-15 : aucune capacité exclue.
+    for exclue in ["roots", "sampling", "logging"] {
+        assert!(!caps.contains_key(exclue), "{exclue} déclarée : {d}");
+    }
+    assert!(d["ttlMs"].is_u64());
+    assert!(d["cacheScope"].is_string());
+}
+
+#[test]
+fn req05_autre_version_refusee() {
+    let r = replay("version-refusee.jsonl");
+    let e = &r[&1]["error"];
+    assert_eq!(e["code"], -32022, "{}", r[&1]);
+    assert_eq!(e["data"]["supported"], json!([PROTOCOL]));
+}
+
+#[test]
+fn req02_poignee_de_main_historique_refusee() {
+    let r = replay("poignee-de-main.jsonl");
+    assert!(!r.is_empty());
+    assert!(
+        r.values().all(|v| v.get("result").is_none()),
+        "poignée de main acceptée : {r:?}"
+    );
+    assert_eq!(r[&1]["error"]["code"], -32022, "{}", r[&1]);
+}
+
+#[test]
+fn req09_identifiant_de_document_entre_appels() {
+    let mut c = Client::start("req09");
+    let doc = c.ok("project.new", json!({ "name": "Maison" }))["doc"].clone();
+    let path = c.path("maison.plancraft");
+    c.ok("project.save", json!({ "doc": doc, "path": path }));
+    c.ok("project.close", json!({ "doc": doc }));
+
+    let opened = c.ok("project.open", json!({ "path": path }))["doc"].clone();
+    assert!(opened.is_string());
+    let levels = c.ok("level.list", json!({ "doc": opened }))["levels"].clone();
+    assert_eq!(levels.as_array().unwrap().len(), 1);
+    assert_eq!(levels[0]["name"], "RDC");
+}
+
+#[test]
+fn req10_listes_en_cache() {
+    let mut c = Client::start("req10");
+    for method in ["tools/list", "resources/list"] {
+        let r = c.call(method, json!({}))["result"].clone();
+        assert!(r["ttlMs"].as_u64().is_some_and(|t| t > 0), "{method} : {r}");
+        assert_eq!(r["cacheScope"], "public", "{method}");
+    }
+}
+
+#[test]
+fn req11_erreur_structuree_du_registre() {
+    let mut c = Client::start("req11");
+    // Entrée invalide : champ obligatoire absent.
+    let r = c.tool("level.create", json!({ "doc": "d1" }));
+    assert_eq!(r["isError"], true, "{r}");
+    let e = &r["structuredContent"]["error"];
+    assert_eq!(e["code"], "invalid_input");
+    assert_eq!(e["message_key"], "error-invalid-input");
+    assert!(e["message"].as_str().is_some_and(|m| !m.is_empty()));
+    assert!(r["content"][0]["text"].is_string());
+
+    // Objet introuvable.
+    let r = c.tool("level.list", json!({ "doc": "d999" }));
+    assert_eq!(r["isError"], true);
+    assert_eq!(r["structuredContent"]["error"]["code"], "doc_not_found");
+    assert_eq!(r["structuredContent"]["error"]["params"]["doc"], "d999");
+
+    // Outil inconnu : erreur de protocole.
+    let r = c.call("tools/call", json!({ "name": "wall.fly", "arguments": {} }));
+    assert_eq!(r["error"]["code"], -32602, "{r}");
+}
+
+#[test]
+fn req13_origine_mcp_dans_l_historique() {
+    let mut c = Client::start("req13");
+    let doc = c.ok("project.new", json!({ "name": "Maison" }))["doc"].clone();
+    c.ok(
+        "level.create",
+        json!({ "doc": doc, "name": "Étage", "kind": "storey",
+                "storey_height": 2700, "floor_thickness": 200 }),
+    );
+    let ops = c.ok("history.list", json!({ "doc": doc }))["ops"].clone();
+    let last = ops.as_array().unwrap().last().unwrap().clone();
+    assert_eq!(last["command"], "level.create");
+    assert_eq!(last["origin"], "mcp");
+}
+
+#[test]
+fn ressources_catalogue_et_schema() {
+    let mut c = Client::start("ressources");
+    let list = c.call("resources/list", json!({}))["result"]["resources"].clone();
+    let uris: Vec<&str> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["uri"].as_str().unwrap())
+        .collect();
+    assert_eq!(uris, ["plancraft://commands", "plancraft://schema/project"]);
+
+    let r = c.call("resources/read", json!({ "uri": "plancraft://commands" }));
+    let text = r["result"]["contents"][0]["text"].as_str().unwrap();
+    let catalogue: Value = serde_json::from_str(text).unwrap();
+    let names: Vec<&str> = catalogue["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["name"].as_str().unwrap())
+        .collect();
+    assert!(names.contains(&"level.create"));
+    assert!(catalogue["commands"][0]["summary"].is_string());
+
+    let r = c.call(
+        "resources/read",
+        json!({ "uri": "plancraft://schema/project" }),
+    );
+    let text = r["result"]["contents"][0]["text"].as_str().unwrap();
+    let schema: Value = serde_json::from_str(text).unwrap();
+    assert!(schema["$schema"].as_str().unwrap().contains("2020-12"));
+
+    let r = c.call("resources/read", json!({ "uri": "plancraft://rien" }));
+    // 2026-07-28 : ressource introuvable = paramètres invalides.
+    assert_eq!(r["error"]["code"], -32602, "{r}");
+}
+
+#[test]
+fn req06_fin_normale_a_la_fermeture_de_l_entree() {
+    let mut c = Client::start("req06");
+    assert!(c.call("tools/list", json!({}))["result"].is_object());
+    drop(c.input.take());
+    let status = c.child.wait().unwrap();
+    assert!(status.success(), "{status:?}");
+}
