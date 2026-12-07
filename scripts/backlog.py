@@ -6,9 +6,11 @@ Usage :
   python3 scripts/backlog.py check [ID ...]        # contrôle les stories affinées (DoR), code de sortie 1 si erreur
   python3 scripts/backlog.py github [--dry]        # crée étiquettes, épiques et stories manquants (via gh api)
   python3 scripts/backlog.py github --sync-ready [--dry]  # pose ou retire l'étiquette `ready` selon les fichiers
+  python3 scripts/backlog.py github --update [--dry]      # met à jour titre et corps des tickets dont le backlog a changé
 
 Une story affinée est un fichier docs/stories/<id>.md qui commence par un en-tête YAML (---) :
 `docs` ne la réécrit jamais. Gabarit et règles : docs/stories/README.md.
+Tous les appels à GitHub passent par gh() : les tests (scripts/tests/test_backlog.py) la remplacent.
 """
 import json, pathlib, re, subprocess, sys, yaml
 
@@ -160,11 +162,39 @@ def check(ids):
 
 
 def gh(*args, data=None):
+    """Appel REST `gh api` ; data est envoyé en JSON sur l'entrée standard (avec « --input - »)."""
     cmd = ["gh", "api", *args]
     r = subprocess.run(cmd, input=json.dumps(data) if data else None, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(r.stderr)
     return json.loads(r.stdout or "null")
+
+
+def issue_title(item):
+    return f"{item['id']} {item['titre']}"
+
+
+def checked(body):
+    """Textes des cases cochées d'un corps de ticket (« - [x] texte »)."""
+    return {m.group(1).strip() for m in re.finditer(r"^- \[[xX]\] (.+)$", body or "", re.M)}
+
+
+def keep_checked(body, old_body):
+    """Recoche dans le nouveau corps les cases déjà cochées sur GitHub (même texte)."""
+    done = checked(old_body)
+    return re.sub(r"^- \[ \] (.+)$", lambda m: f"- [x] {m.group(1)}" if m.group(1).strip() in done else m.group(0),
+                  body, flags=re.M)
+
+
+def split_footer(body):
+    """Sépare la partie générée d'un corps de ticket d'un pied ajouté ensuite (après une ligne « --- »)."""
+    body = (body or "").replace("\r\n", "\n")
+    m = re.search(r"\n---\n", body)
+    return (body[:m.start()], body[m.start():]) if m else (body, "")
+
+
+def unchecked(body):
+    return re.sub(r"^- \[[xX]\] ", "- [ ] ", split_footer(body)[0], flags=re.M).strip()
 
 
 def existing_issues():
@@ -196,11 +226,41 @@ def sync_ready(dry=False):
             if not dry: gh("-X", "DELETE", f"repos/{REPO}/issues/{issue['number']}/labels/ready")
 
 
+def update(dry=False):
+    """Met à jour titre et corps des tickets ouverts dont le backlog a changé (cases cochées conservées)."""
+    issues = existing_issues()
+    for e in B["epics"]:
+        epic = issues.get(e["id"])
+        if epic and epic["state"] == "open" and epic["title"] != issue_title(e):
+            print("titre épique", f"#{epic['number']}", issue_title(e))
+            if not dry:
+                gh("-X", "PATCH", f"repos/{REPO}/issues/{epic['number']}", "--input", "-",
+                   data={"title": issue_title(e)})
+        ref = f"#{epic['number']}" if epic else ""
+        for s in e["stories"]:
+            issue = issues.get(s["id"])
+            if not issue or issue["state"] != "open":
+                continue
+            body = story_body(e, s, ref)
+            patch = {}
+            if issue["title"] != issue_title(s):
+                patch["title"] = issue_title(s)
+            if unchecked(issue.get("body")) != unchecked(body):
+                patch["body"] = keep_checked(body, issue.get("body")) + split_footer(issue.get("body"))[1]
+            if patch:
+                print("mise à jour", s["id"], f"#{issue['number']}", "+".join(sorted(patch)))
+                if not dry:
+                    gh("-X", "PATCH", f"repos/{REPO}/issues/{issue['number']}", "--input", "-", data=patch)
+
+
 def github(dry=False):
     existing = {k: v["number"] for k, v in existing_issues().items()}
+    labels = {l["name"] for l in gh(f"repos/{REPO}/labels?per_page=100")} if not dry else set(LABELS)
     for name, color in LABELS.items():
-        if not dry:
-            subprocess.run(["gh", "api", f"repos/{REPO}/labels", "-f", f"name={name}", "-f", f"color={color}"], capture_output=True)
+        if name not in labels:
+            print("étiquette", name)
+            if not dry:
+                gh(f"repos/{REPO}/labels", "--input", "-", data={"name": name, "color": color})
     for e in B["epics"]:
         title = f"{e['id']} {e['titre']}"
         if e["id"] in existing:
@@ -226,6 +286,8 @@ if __name__ == "__main__":
         check(args)
     elif cmd == "github" and "--sync-ready" in sys.argv:
         sync_ready("--dry" in sys.argv)
+    elif cmd == "github" and "--update" in sys.argv:
+        update("--dry" in sys.argv)
     elif cmd == "github":
         github("--dry" in sys.argv)
     else:

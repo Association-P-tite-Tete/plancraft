@@ -60,6 +60,7 @@ prête, préfixes de branche, motifs interdits) sont dans `.github/plancraft-che
   Policies) qui autorise `pull_request_target` pour le seul fichier `.github/workflows/denylist-check.yml`.
   Sans elle, chaque PR produit un échec « Run failed at startup ».
 - En local : `python3 -m unittest discover -s scripts/checks -p "test_*.py"`,
+  `python3 -m unittest discover -s scripts/tests -p "test_*.py"` (tests de `backlog.py`),
   `python3 scripts/checks/backlog_lint.py`, `python3 scripts/checks/story_ready.py --all`.
 
 ## Licence des contributions
