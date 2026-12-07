@@ -34,6 +34,8 @@ elle appartient au fichier.
    (`Hypothèse :`, `Question ouverte :`, `Inconnu :`).
 3. **Prête** (`refined: true`) : Cédric a validé Critères d'acceptation et Vérification, plus aucun `Inconnu :`,
    prérequis (`after`) connus. `scripts/backlog.py github --sync-ready` pose l'étiquette `ready`.
+   Si le titre ou les critères courts changent dans le backlog, `scripts/backlog.py github --update`
+   met à jour le ticket (cases déjà cochées conservées ; `--dry` pour un essai à blanc).
 4. **Prête, architecture validée** (`arch_validated: true`) : le Guide d'implémentation suit
    l'architecture validée. Tant que c'est `false`, le guide est indicatif.
 5. En cours, revue, fait : suivi par GitHub (une story = une branche `story/<id>-<slug>` = une PR
