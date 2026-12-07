@@ -107,6 +107,13 @@
           "format": "double",
           "minimum": 1.0,
           "type": "number"
+        },
+        "walls": {
+          "description": "Murs du niveau, dans l'ordre de création (S03.1). À un croisement, le mur le plus\nancien reste entier.",
+          "items": {
+            "$ref": "#/$defs/Wall"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -149,10 +156,102 @@
         }
       ]
     },
+    "Preferences": {
+      "additionalProperties": false,
+      "description": "Valeurs par défaut des outils de dessin d'un projet.",
+      "properties": {
+        "wall_thickness": {
+          "description": "Épaisseur d'un mur tracé sans épaisseur, en millimètres (S03.1/REQ-04).",
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "wall_thickness"
+      ],
+      "type": "object"
+    },
     "Timestamp": {
       "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
       "type": "string"
+    },
+    "Wall": {
+      "additionalProperties": false,
+      "description": "Mur droit (S03.1). Seuls ses paramètres sont enregistrés : contour et raccords avec les murs\nvoisins sont calculés (`plancraft-geom`).",
+      "properties": {
+        "alignment": {
+          "$ref": "#/$defs/WallAlignment",
+          "description": "Position du corps par rapport à la ligne tracée."
+        },
+        "end": {
+          "description": "Fin de la ligne tracée `[x, y]`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "height": {
+          "description": "Hauteur en millimètres depuis le dessus du plancher du niveau.",
+          "format": "double",
+          "minimum": 0.001,
+          "type": "number"
+        },
+        "id": {
+          "description": "Identifiant stable du mur (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "start": {
+          "description": "Début de la ligne tracée `[x, y]`, en millimètres dans le repère du niveau.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "thickness": {
+          "description": "Épaisseur en millimètres.",
+          "format": "double",
+          "minimum": 0.001,
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "start",
+        "end",
+        "thickness",
+        "height",
+        "alignment"
+      ],
+      "type": "object"
+    },
+    "WallAlignment": {
+      "description": "Position du corps d'un mur par rapport à la ligne tracée (S03.1/REQ-06).",
+      "oneOf": [
+        {
+          "const": "center",
+          "description": "La ligne tracée est l'axe du mur.",
+          "type": "string"
+        },
+        {
+          "const": "left",
+          "description": "La ligne tracée est la face gauche du mur : corps à droite dans le sens du tracé.",
+          "type": "string"
+        },
+        {
+          "const": "right",
+          "description": "La ligne tracée est la face droite du mur : corps à gauche dans le sens du tracé.",
+          "type": "string"
+        }
+      ]
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -210,6 +309,10 @@
       "minLength": 1,
       "type": "string"
     },
+    "preferences": {
+      "$ref": "#/$defs/Preferences",
+      "description": "Valeurs par défaut des outils de dessin (préférences, pas des règles)."
+    },
     "schema_version": {
       "description": "Version du schéma de ce fichier, entier croissant (voir docs/format/README.md).",
       "format": "uint32",
@@ -224,6 +327,7 @@
     "country",
     "language",
     "display_units",
+    "preferences",
     "created_at",
     "modified_at",
     "levels"

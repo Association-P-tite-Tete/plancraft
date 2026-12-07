@@ -1,0 +1,11 @@
+[package]
+name = "plancraft-geom"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Géométrie de PlanCraft : contours et raccords des murs, booléens de polygones"
+
+[dependencies]
+i_overlay = "9.2.1"
+plancraft-model = { version = "0.0.1", path = "../plancraft-model" }

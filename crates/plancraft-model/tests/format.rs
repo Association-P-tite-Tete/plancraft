@@ -29,6 +29,7 @@ fn sample() -> Project {
         kind: LevelKind::Storey,
         storey_height: 2550.5,
         floor_thickness: 200.0,
+        walls: Vec::new(),
     });
     p.levels.push(Level {
         id: id(4),
@@ -37,6 +38,7 @@ fn sample() -> Project {
         kind: LevelKind::Storey,
         storey_height: 2200.0,
         floor_thickness: 200.0,
+        walls: Vec::new(),
     });
     p
 }
@@ -143,6 +145,7 @@ fn req05_aller_retour_par_proprietes() {
                 kind: LevelKind::Storey,
                 storey_height: f,
                 floor_thickness: 200.0,
+                walls: Vec::new(),
             });
         }
         if next() % 2 == 0 {
@@ -304,4 +307,34 @@ fn migration_v1_vers_v2_niveaux() {
         plancraft_model::v1_to_v2(v).unwrap()["levels"][0]["kind"],
         "basement"
     );
+}
+
+#[test]
+fn s03_1_migration_v2_vers_v3_preferences_et_murs() {
+    // Fichier en version 2 : sans préférences ni murs.
+    let mut v2: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    v2["schema_version"] = json!(2);
+    v2.as_object_mut().unwrap().remove("preferences");
+    let p = read_project(&serde_json::to_vec(&v2).unwrap()).unwrap();
+    assert_eq!(p.preferences.wall_thickness, 200.0);
+    assert!(p.levels.iter().all(|l| l.walls.is_empty()));
+    // Un mur s'enregistre dans son niveau et se relit à l'identique.
+    let mut p = sample();
+    p.levels[0].walls.push(plancraft_model::Wall {
+        id: id(10),
+        start: [0.0, 0.0],
+        end: [5000.0, 0.0],
+        thickness: 200.0,
+        height: 2700.0,
+        alignment: plancraft_model::WallAlignment::Left,
+    });
+    let bytes = write_project(&p);
+    let text = String::from_utf8(bytes.clone()).unwrap();
+    assert!(text.contains("\"alignment\": \"left\""));
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    // Épaisseur nulle refusée par le schéma.
+    let mut bad: Value = serde_json::from_slice(&bytes).unwrap();
+    bad["levels"][0]["walls"][0]["thickness"] = json!(0);
+    let e = read_project(&serde_json::to_vec(&bad).unwrap()).unwrap_err();
+    assert_eq!(e.path, "/levels/0/walls/0/thickness");
 }

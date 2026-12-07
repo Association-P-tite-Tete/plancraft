@@ -88,6 +88,9 @@ pub struct CreateInput {
     /// Identifiant imposé (annulation d'une suppression, rejeu) ; par défaut un nouveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level_id: Option<ProjectId>,
+    /// Murs à remettre sur le niveau (annulation de `level.delete`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walls: Option<Vec<plancraft_model::Wall>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -140,6 +143,7 @@ impl Mutation<Workspace> for LevelCreate {
             elevation,
             storey_height: input.storey_height,
             floor_thickness: input.floor_thickness,
+            walls: input.walls.unwrap_or_default(),
         };
         check_overlap(p, &level)?;
         p.levels.push(level);
@@ -315,10 +319,9 @@ impl Mutation<Workspace> for LevelDelete {
     fn run(&self, input: DeleteInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let i = index_of(p, input.level_id)?;
-        // REQ-09, REQ-10 : aucun type d'objet ne se pose encore sur un niveau (murs : S03.1).
-        // Chaque type d'objet ajoutera ici son décompte, et à l'inverse la restauration de ses
-        // objets.
-        let objects = 0usize;
+        // REQ-09, REQ-10 : objets posés sur le niveau. Chaque nouveau type d'objet ajoute ici son
+        // décompte, et à l'inverse la restauration de ses objets.
+        let objects = p.levels[i].walls.len();
         if objects > 0 && !input.force.unwrap_or(false) {
             return Err(CommandError::new("level_not_empty")
                 .param("name", p.levels[i].name.clone())
@@ -338,6 +341,7 @@ impl Mutation<Workspace> for LevelDelete {
                     storey_height: level.storey_height,
                     floor_thickness: level.floor_thickness,
                     level_id: Some(level.id),
+                    walls: (!level.walls.is_empty()).then_some(level.walls),
                 },
             ),
         })

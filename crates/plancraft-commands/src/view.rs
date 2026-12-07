@@ -199,10 +199,26 @@ pub fn format_length(mm: f64, unit: LengthUnit, lang: &str) -> String {
     }
 }
 
-/// Étendue des objets d'un niveau, en mm. Aucun objet n'existe encore dans le modèle (les murs
-/// arrivent avec S03.1) : `None` jusque-là.
-pub fn level_extent(_p: &Project, _level: ProjectId) -> Option<BBox> {
-    None
+/// Étendue des objets d'un niveau, en mm ; `None` pour un niveau vide.
+pub fn level_extent(p: &Project, level: ProjectId) -> Option<BBox> {
+    let l = p.levels.iter().find(|l| l.id == level)?;
+    let rects: Vec<Vec<[f64; 2]>> = l.walls.iter().map(plancraft_geom::wall_rectangle).collect();
+    plancraft_geom::bbox(rects.iter().flatten())
+}
+
+/// Emprise des objets désignés, ou l'identifiant du premier objet introuvable.
+pub fn objects_extent(p: &Project, ids: &[ProjectId]) -> Result<Option<BBox>, ProjectId> {
+    let mut rects = Vec::new();
+    for id in ids {
+        let w = p
+            .levels
+            .iter()
+            .flat_map(|l| &l.walls)
+            .find(|w| w.id == *id)
+            .ok_or(*id)?;
+        rects.push(plancraft_geom::wall_rectangle(w));
+    }
+    Ok(plancraft_geom::bbox(rects.iter().flatten()))
 }
 
 // --- Styles ----------------------------------------------------------------------------------
@@ -657,16 +673,16 @@ impl Session<Workspace> for ViewFit {
     fn run(&self, input: FitInput, ws: &mut Workspace) -> Result<FitOutput, CommandError> {
         let p = ws.doc(&input.doc)?.project.clone();
         let v = view_mut(ws, &input.doc, &input.view_id)?;
-        if let Some(id) = input.object_ids.as_ref().and_then(|ids| ids.first()) {
-            // Aucun objet dessinable n'existe encore dans le modèle (S03.1).
-            return Err(CommandError::new("object_not_found")
-                .param("object_id", id.to_string())
-                .at("/object_ids/0"));
-        }
-        let bbox = v
-            .active_level(&p)
-            .and_then(|l| level_extent(&p, l))
-            .unwrap_or(EMPTY_EXTENT);
+        let chosen = match input.object_ids.as_deref() {
+            Some(ids) => objects_extent(&p, ids).map_err(|id| {
+                let i = ids.iter().position(|x| *x == id).unwrap_or(0);
+                CommandError::new("object_not_found")
+                    .param("object_id", id.to_string())
+                    .at(format!("/object_ids/{i}"))
+            })?,
+            None => v.active_level(&p).and_then(|l| level_extent(&p, l)),
+        };
+        let bbox = chosen.unwrap_or(EMPTY_EXTENT);
         v.fit(bbox);
         Ok(FitOutput {
             view_id: input.view_id,

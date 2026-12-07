@@ -254,6 +254,7 @@ fn aller_retour_par_proprietes() {
                 kind: LevelKind::Storey,
                 storey_height: 2500.0,
                 floor_thickness: 200.0,
+                walls: Vec::new(),
             });
         }
         let opened =
@@ -273,6 +274,7 @@ fn req13_cache_par_contenu() {
             kind: LevelKind::Storey,
             storey_height: 2700.0,
             floor_thickness: 200.0,
+            walls: Vec::new(),
         });
     }
     // Résultat dérivé fictif par niveau (en attendant les maillages des murs).
