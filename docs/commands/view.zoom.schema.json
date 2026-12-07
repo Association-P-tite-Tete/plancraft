@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Zoome la vue plan autour d'un point qui reste fixe à l'écran.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "center": {
+        "default": null,
+        "description": "Point du projet qui reste fixe à l'écran, en mm ; par défaut le centre de la vue.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "factor": {
+        "description": "Facteur multiplicatif (2 : deux fois plus grand).",
+        "format": "double",
+        "maximum": 10000.0,
+        "minimum": 0.0001,
+        "type": "number"
+      },
+      "view_id": {
+        "description": "Vue visée.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id",
+      "factor"
+    ],
+    "title": "ZoomInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "view_id": {
+        "type": "string"
+      },
+      "zoom": {
+        "description": "Zoom obtenu (1 = 100 % papier), borné entre 0,01 et 1 000.",
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "view_id",
+      "zoom"
+    ],
+    "title": "ZoomOutput",
+    "type": "object"
+  },
+  "title": "view.zoom"
+}

@@ -1,0 +1,356 @@
+//! Rendu wgpu hors écran : maillages de la vue plan → image RGBA.
+//!
+//! Même code sur Vulkan, Metal, DX12, WebGPU et WebGL2 (REQ-11). Sans GPU, l'adaptateur
+//! logiciel du système est utilisé (lavapipe, WARP, llvmpipe ; REQ-12).
+
+use wgpu::util::DeviceExt;
+
+use crate::mesh::{Mesh, Vertex};
+use crate::Image;
+
+/// Échantillons d'anticrénelage (traits fins nets à toutes les échelles).
+pub const SAMPLES: u32 = 4;
+const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+/// Erreur de rendu.
+#[derive(Debug, Clone, PartialEq)]
+pub enum RenderError {
+    /// Aucun adaptateur, même logiciel.
+    NoAdapter(String),
+    /// Le périphérique n'a pas pu être créé.
+    Device(String),
+}
+
+impl std::fmt::Display for RenderError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RenderError::NoAdapter(e) => write!(f, "aucun adaptateur graphique : {e}"),
+            RenderError::Device(e) => write!(f, "périphérique graphique : {e}"),
+        }
+    }
+}
+
+impl std::error::Error for RenderError {}
+
+/// Choix de l'adaptateur.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Adapter {
+    /// GPU s'il y en a un, sinon adaptateur logiciel.
+    #[default]
+    Auto,
+    /// Adaptateur logiciel imposé (tests, REQ-12).
+    Software,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct CameraUniform {
+    offset: [f32; 2],
+    scale: [f32; 2],
+}
+
+/// Caméra du rendu : centre de la vue relatif à l'origine des sommets, pixels par mm.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Camera {
+    /// Centre de la vue moins l'origine des sommets, en mm.
+    pub offset: [f64; 2],
+    /// Pixels par mm du projet.
+    pub px_per_mm: f64,
+}
+
+/// Périphérique, file et pipeline de la vue plan.
+pub struct Gpu {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    pipeline: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
+    info: wgpu::AdapterInfo,
+}
+
+/// Maillage envoyé au GPU.
+pub struct GpuMesh {
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
+    count: u32,
+}
+
+impl GpuMesh {
+    /// Nombre d'indices dessinés (trois par triangle).
+    pub fn indices(&self) -> u32 {
+        self.count
+    }
+}
+
+impl Gpu {
+    /// Ouvre l'adaptateur demandé ; en `Auto`, se replie sur l'adaptateur logiciel. Bloquant :
+    /// hors navigateur seulement (dans le navigateur, attendre [`Gpu::create`]).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn new(adapter: Adapter) -> Result<Self, RenderError> {
+        pollster::block_on(Self::create(adapter))
+    }
+
+    /// Comme [`Gpu::new`], asynchrone (navigateur : WebGPU, ou WebGL2 en repli).
+    pub async fn create(adapter: Adapter) -> Result<Self, RenderError> {
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+        let options = |fallback: bool| wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::LowPower,
+            compatible_surface: None,
+            force_fallback_adapter: fallback,
+            apply_limit_buckets: false,
+        };
+        let found = match adapter {
+            Adapter::Software => instance.request_adapter(&options(true)).await,
+            Adapter::Auto => match instance.request_adapter(&options(false)).await {
+                Ok(a) => Ok(a),
+                Err(_) => instance.request_adapter(&options(true)).await,
+            },
+        };
+        let adapter = found.map_err(|e| RenderError::NoAdapter(e.to_string()))?;
+        let info = adapter.get_info();
+        // Limites de WebGL2 : le même rendu doit tourner dans tous les navigateurs (REQ-11).
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor {
+                label: Some("plancraft-render"),
+                required_limits: wgpu::Limits::downlevel_webgl2_defaults()
+                    .using_resolution(adapter.limits()),
+                ..Default::default()
+            })
+            .await
+            .map_err(|e| RenderError::Device(e.to_string()))?;
+
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("caméra"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+        let shader = device.create_shader_module(wgpu::include_wgsl!("plan.wgsl"));
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("plan"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs"),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<Vertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x4],
+                })],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: FORMAT,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState {
+                count: SAMPLES,
+                ..Default::default()
+            },
+            multiview_mask: None,
+            cache: None,
+        });
+        Ok(Self {
+            device,
+            queue,
+            pipeline,
+            layout,
+            info,
+        })
+    }
+
+    /// Nom et type de l'adaptateur (`llvmpipe (Vulkan, Cpu)`).
+    pub fn describe(&self) -> String {
+        format!(
+            "{} ({:?}, {:?})",
+            self.info.name, self.info.backend, self.info.device_type
+        )
+    }
+
+    /// Vrai pour un adaptateur logiciel.
+    pub fn is_software(&self) -> bool {
+        self.info.device_type == wgpu::DeviceType::Cpu
+    }
+
+    /// Envoie un maillage au GPU (une fois par pavage).
+    pub fn upload(&self, mesh: &Mesh) -> GpuMesh {
+        // Un tampon vide est refusé : un sommet nul suffit.
+        let vertices: &[Vertex] = if mesh.vertices.is_empty() {
+            &[Vertex {
+                p: [0.0; 2],
+                color: [0.0; 4],
+            }]
+        } else {
+            &mesh.vertices
+        };
+        let indices: &[u32] = if mesh.indices.is_empty() {
+            &[0, 0, 0, 0]
+        } else {
+            &mesh.indices
+        };
+        GpuMesh {
+            vertices: self
+                .device
+                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("sommets"),
+                    contents: bytemuck::cast_slice(vertices),
+                    usage: wgpu::BufferUsages::VERTEX,
+                }),
+            indices: self
+                .device
+                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("indices"),
+                    contents: bytemuck::cast_slice(indices),
+                    usage: wgpu::BufferUsages::INDEX,
+                }),
+            count: mesh.indices.len() as u32,
+        }
+    }
+
+    /// Dessine les maillages dans l'ordre sur fond blanc et relit l'image (hors navigateur : la
+    /// relecture attend le GPU).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn render(&self, meshes: &[&GpuMesh], camera: Camera, width: u32, height: u32) -> Image {
+        let size = wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        };
+        let texture = |samples: u32, usage: wgpu::TextureUsages| {
+            self.device.create_texture(&wgpu::TextureDescriptor {
+                label: None,
+                size,
+                mip_level_count: 1,
+                sample_count: samples,
+                dimension: wgpu::TextureDimension::D2,
+                format: FORMAT,
+                usage,
+                view_formats: &[],
+            })
+        };
+        let msaa = texture(SAMPLES, wgpu::TextureUsages::RENDER_ATTACHMENT);
+        let resolved = texture(
+            1,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        );
+        let msaa_view = msaa.create_view(&Default::default());
+        let resolved_view = resolved.create_view(&Default::default());
+
+        let k = camera.px_per_mm;
+        let uniform = CameraUniform {
+            offset: [camera.offset[0] as f32, camera.offset[1] as f32],
+            scale: [
+                (2.0 * k / f64::from(width)) as f32,
+                (2.0 * k / f64::from(height)) as f32,
+            ],
+        };
+        let ub = self
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("caméra"),
+                contents: bytemuck::bytes_of(&uniform),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
+        let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: ub.as_entire_binding(),
+            }],
+        });
+
+        let row = (width * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
+            * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("relecture"),
+            size: u64::from(row) * u64::from(height),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("plan"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &msaa_view,
+                    depth_slice: None,
+                    resolve_target: Some(&resolved_view),
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::WHITE),
+                        store: wgpu::StoreOp::Discard,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.pipeline);
+            pass.set_bind_group(0, &bind, &[]);
+            for m in meshes.iter().filter(|m| m.count > 0) {
+                pass.set_vertex_buffer(0, m.vertices.slice(..));
+                pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..m.count, 0, 0..1);
+            }
+        }
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &resolved,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &readback,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: Some(height),
+                },
+            },
+            size,
+        );
+        self.queue.submit([encoder.finish()]);
+
+        let slice = readback.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |r| r.expect("relecture de l'image"));
+        self.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("attente du GPU");
+        let data = slice.get_mapped_range().expect("image relue");
+        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height as usize {
+            let start = y * row as usize;
+            rgba.extend_from_slice(&data[start..start + width as usize * 4]);
+        }
+        drop(data);
+        readback.unmap();
+        Image {
+            width,
+            height,
+            rgba,
+        }
+    }
+}

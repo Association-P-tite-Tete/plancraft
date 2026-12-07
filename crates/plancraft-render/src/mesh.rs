@@ -1,0 +1,246 @@
+//! Pavage en triangles (lyon) : remplissages, contours, hachures, tirets, grille.
+//!
+//! Les sommets sont en mm relatifs à une origine choisie près de la scène (`f32` précis même loin
+//! de l'origine du projet). Les épaisseurs de trait sont en mm papier, donc `épaisseur × échelle`
+//! en mm du projet (REQ-05) : zoomer ne refait pas le pavage.
+
+use lyon::math::point;
+use lyon::path::Path;
+use lyon::tessellation::{
+    BuffersBuilder, FillOptions, FillTessellator, FillVertex, LineCap, LineJoin, StrokeOptions,
+    StrokeTessellator, StrokeVertex, VertexBuffers,
+};
+use plancraft_commands::view::{CategoryStyle, Dash, Style};
+
+use crate::hatch;
+use crate::scene::{Item, Point, Shape};
+
+/// Sommet envoyé au GPU.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct Vertex {
+    pub p: [f32; 2],
+    pub color: [f32; 4],
+}
+
+/// Épaisseur des lignes de hachure, en mm papier.
+pub const HATCH_STROKE_MM: f64 = 0.13;
+
+/// Triangles prêts à dessiner.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Mesh {
+    pub vertices: Vec<Vertex>,
+    pub indices: Vec<u32>,
+}
+
+fn rgba(c: [u8; 4]) -> [f32; 4] {
+    c.map(|v| f32::from(v) / 255.0)
+}
+
+impl Mesh {
+    pub fn is_empty(&self) -> bool {
+        self.indices.is_empty()
+    }
+
+    /// Ajoute un autre maillage à la suite.
+    pub fn append(&mut self, other: &Mesh) {
+        let base = self.vertices.len() as u32;
+        self.vertices.extend_from_slice(&other.vertices);
+        self.indices.extend(other.indices.iter().map(|i| i + base));
+    }
+
+    fn path(points: &[Point], origin: Point, closed: bool) -> Option<Path> {
+        let (first, rest) = points.split_first()?;
+        let rel = |p: &Point| point((p[0] - origin[0]) as f32, (p[1] - origin[1]) as f32);
+        let mut b = Path::builder();
+        b.begin(rel(first));
+        for p in rest {
+            b.line_to(rel(p));
+        }
+        b.end(closed);
+        Some(b.build())
+    }
+
+    /// Remplit un polygone.
+    pub fn fill(&mut self, polygon: &[Point], origin: Point, color: [u8; 4]) {
+        let Some(path) = Self::path(polygon, origin, true) else {
+            return;
+        };
+        let color = rgba(color);
+        let mut buf: VertexBuffers<Vertex, u32> = VertexBuffers::new();
+        let _ = FillTessellator::new().tessellate_path(
+            &path,
+            &FillOptions::tolerance(0.01),
+            &mut BuffersBuilder::new(&mut buf, |v: FillVertex| Vertex {
+                p: v.position().to_array(),
+                color,
+            }),
+        );
+        self.push(buf);
+    }
+
+    /// Trace une ligne brisée de largeur `width` (mm du projet).
+    pub fn stroke(
+        &mut self,
+        points: &[Point],
+        closed: bool,
+        origin: Point,
+        width: f64,
+        color: [u8; 4],
+    ) {
+        let Some(path) = Self::path(points, origin, closed) else {
+            return;
+        };
+        let color = rgba(color);
+        let mut buf: VertexBuffers<Vertex, u32> = VertexBuffers::new();
+        let options = StrokeOptions::tolerance(0.01)
+            .with_line_width(width as f32)
+            .with_line_join(LineJoin::MiterClip)
+            .with_line_cap(if closed {
+                LineCap::Butt
+            } else {
+                LineCap::Square
+            });
+        let _ = StrokeTessellator::new().tessellate_path(
+            &path,
+            &options,
+            &mut BuffersBuilder::new(&mut buf, |v: StrokeVertex| Vertex {
+                p: v.position().to_array(),
+                color,
+            }),
+        );
+        self.push(buf);
+    }
+
+    fn push(&mut self, buf: VertexBuffers<Vertex, u32>) {
+        let base = self.vertices.len() as u32;
+        self.vertices.extend(buf.vertices);
+        self.indices
+            .extend(buf.indices.into_iter().map(|i| i + base));
+    }
+
+    /// Trait d'une catégorie : plein ou en tirets, épaisseur en mm papier à l'échelle.
+    pub fn styled(
+        &mut self,
+        points: &[Point],
+        closed: bool,
+        origin: Point,
+        s: &CategoryStyle,
+        scale: f64,
+    ) {
+        let width = s.stroke_mm * scale;
+        match s.dash {
+            Dash::Solid => self.stroke(points, closed, origin, width, s.color),
+            Dash::Dashed { on_mm, off_mm } => {
+                let mut pts = points.to_vec();
+                if closed {
+                    if let Some(first) = points.first() {
+                        pts.push(*first);
+                    }
+                }
+                for d in dashes(&pts, on_mm * scale, off_mm * scale) {
+                    self.stroke(&d, false, origin, width, s.color);
+                }
+            }
+        }
+    }
+}
+
+/// Découpe une ligne brisée en tirets `on` / `off` (mm du projet).
+pub fn dashes(points: &[Point], on: f64, off: f64) -> Vec<Vec<Point>> {
+    let mut out = Vec::new();
+    if on <= 0.0 || points.len() < 2 {
+        return vec![points.to_vec()];
+    }
+    let mut drawing = true;
+    let mut left = on;
+    let mut current = vec![points[0]];
+    for w in points.windows(2) {
+        let (mut a, b) = (w[0], w[1]);
+        let mut seg = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
+        while seg > 0.0 {
+            let step = left.min(seg);
+            let t = step / seg;
+            let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            if drawing {
+                current.push(p);
+            }
+            seg -= step;
+            left -= step;
+            a = p;
+            if left <= 1e-9 {
+                if drawing {
+                    out.push(std::mem::take(&mut current));
+                } else {
+                    current = vec![p];
+                }
+                drawing = !drawing;
+                left = if drawing { on } else { off };
+            }
+        }
+    }
+    if drawing && current.len() > 1 {
+        out.push(current);
+    }
+    out
+}
+
+/// Pavage d'un élément dans un style, à l'échelle `1:scale` : remplissage des couches, hachures
+/// (si le style les active), contour.
+pub fn item_mesh(item: &Item, style: &Style, scale: f64, origin: Point) -> Mesh {
+    let cat = style.category(&item.category);
+    let mut m = Mesh::default();
+    if let Shape::Polygon(poly) = &item.shape {
+        if let Some(fill) = cat.fill {
+            m.fill(poly, origin, fill);
+        }
+    }
+    for layer in &item.layers {
+        if !style.hatching {
+            continue;
+        }
+        if let Some(h) = hatch::pattern(&layer.material) {
+            for s in hatch::segments(&layer.polygon, &h, scale) {
+                m.stroke(&s, false, origin, HATCH_STROKE_MM * scale, h.color);
+            }
+        }
+        // Limite entre couches : trait fin de la couleur du contour.
+        m.stroke(
+            &layer.polygon,
+            true,
+            origin,
+            HATCH_STROKE_MM * scale,
+            cat.color,
+        );
+    }
+    let closed = matches!(item.shape, Shape::Polygon(_));
+    m.styled(item.shape.points(), closed, origin, &cat, scale);
+    m
+}
+
+/// Lignes de grille sur la partie `visible`, pas `step` (mm), d'un pixel d'épaisseur (`px_mm` :
+/// mm du projet par pixel). Les axes x = 0 et y = 0 sont plus marqués.
+pub fn grid(visible: [f64; 4], step: f64, px_mm: f64, origin: Point) -> Mesh {
+    let mut m = Mesh::default();
+    let minor = [228, 228, 228, 255];
+    let axis = [170, 170, 170, 255];
+    let x0 = (visible[0] / step).floor() as i64;
+    let x1 = (visible[2] / step).ceil() as i64;
+    let y0 = (visible[1] / step).floor() as i64;
+    let y1 = (visible[3] / step).ceil() as i64;
+    // Garde-fou : jamais plus de 2 000 lignes par direction.
+    if x1 - x0 > 2000 || y1 - y0 > 2000 {
+        return m;
+    }
+    for i in x0..=x1 {
+        let x = i as f64 * step;
+        let c = if i == 0 { axis } else { minor };
+        m.stroke(&[[x, visible[1]], [x, visible[3]]], false, origin, px_mm, c);
+    }
+    for j in y0..=y1 {
+        let y = j as f64 * step;
+        let c = if j == 0 { axis } else { minor };
+        m.stroke(&[[visible[0], y], [visible[2], y]], false, origin, px_mm, c);
+    }
+    m
+}

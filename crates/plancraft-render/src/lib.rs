@@ -1,0 +1,277 @@
+//! Rendu de PlanCraft : vue plan 2D (S06.1).
+//!
+//! La vue ne fait que lire (INV-2) : une [`Scene`] tirée du modèle et l'état de la vue
+//! ([`PlanView`], commandes `view.*`). Le pavage d'un niveau est mis en cache par échelle, style
+//! et version des objets : zoomer et déplacer ne changent que la caméra (REQ-08, REQ-15).
+
+// Dans le navigateur, le rendu passe par une surface de canevas (S14.x) : la relecture d'image
+// et le cache ne servent qu'en natif.
+#![cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
+
+pub mod gpu;
+pub mod hatch;
+pub mod index;
+pub mod mesh;
+pub mod scene;
+
+use plancraft_commands::view::{grid_step, style, PlanView, Style, GRID_MIN_PX};
+use plancraft_model::ProjectId;
+
+pub use gpu::{Adapter, Camera, Gpu, GpuMesh, RenderError};
+pub use index::SpatialIndex;
+pub use mesh::Mesh;
+pub use scene::{Item, Layer, Point, Scene, Shape};
+
+/// Image RGBA 8 bits, lignes de haut en bas.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Image {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+impl Image {
+    /// Pixel `(x, y)`.
+    pub fn pixel(&self, x: u32, y: u32) -> [u8; 4] {
+        let i = ((y * self.width + x) * 4) as usize;
+        [
+            self.rgba[i],
+            self.rgba[i + 1],
+            self.rgba[i + 2],
+            self.rgba[i + 3],
+        ]
+    }
+
+    /// Encodage PNG.
+    pub fn to_png(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        {
+            let mut enc = png::Encoder::new(&mut out, self.width, self.height);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            let mut w = enc.write_header().expect("en-tête PNG");
+            w.write_image_data(&self.rgba).expect("image PNG");
+        }
+        out
+    }
+
+    /// Décodage d'un PNG RGBA 8 bits.
+    pub fn from_png(bytes: &[u8]) -> Result<Self, String> {
+        let dec = png::Decoder::new(std::io::Cursor::new(bytes));
+        let mut r = dec.read_info().map_err(|e| e.to_string())?;
+        let mut buf = vec![0; r.output_buffer_size().ok_or("PNG trop grand")?];
+        let info = r.next_frame(&mut buf).map_err(|e| e.to_string())?;
+        if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight {
+            return Err("PNG RGBA 8 bits attendu".into());
+        }
+        buf.truncate(info.buffer_size());
+        Ok(Self {
+            width: info.width,
+            height: info.height,
+            rgba: buf,
+        })
+    }
+
+    /// Part des pixels dont un canal diffère de plus de `threshold` (0 à 1) ; 1 si les tailles
+    /// diffèrent. Sert à comparer des rendus de GPU différents « à la tolérance près » (REQ-11).
+    pub fn difference(&self, other: &Image, threshold: u8) -> f64 {
+        if (self.width, self.height) != (other.width, other.height) {
+            return 1.0;
+        }
+        let differing = self
+            .rgba
+            .chunks_exact(4)
+            .zip(other.rgba.chunks_exact(4))
+            .filter(|(a, b)| {
+                a.iter()
+                    .zip(b.iter())
+                    .any(|(x, y)| x.abs_diff(*y) > threshold)
+            })
+            .count();
+        differing as f64 / f64::from(self.width * self.height)
+    }
+}
+
+/// Côté des tuiles du pavage, en mm : seules les tuiles visibles sont dessinées, le temps d'image
+/// dépend de ce qui est à l'écran et non de la taille du projet (REQ-14).
+pub const TILE_MM: f64 = 10_000.0;
+
+/// Maillage d'une tuile et emprise de ses éléments.
+struct Tile {
+    bbox: [f64; 4],
+    mesh: GpuMesh,
+}
+
+/// Pavage d'un niveau mis en cache.
+struct Cached {
+    key: CacheKey,
+    origin: Point,
+    tiles: Vec<Tile>,
+    index: SpatialIndex,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct CacheKey {
+    level: Option<ProjectId>,
+    scale: u32,
+    style: String,
+    /// Empreinte des éléments du niveau : nombre et versions.
+    fingerprint: (usize, u64, u64),
+}
+
+fn fingerprint(scene: &Scene, level: Option<ProjectId>) -> (usize, u64, u64) {
+    let mut n = 0;
+    let (mut sum, mut mix) = (0u64, 0u64);
+    for (i, item) in scene.items.iter().enumerate() {
+        if Some(item.level_id) == level {
+            n += 1;
+            sum = sum.wrapping_add(item.version);
+            mix =
+                mix.rotate_left(7) ^ (item.version.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ i as u64);
+        }
+    }
+    (n, sum, mix)
+}
+
+/// Rendu de la vue plan d'un projet.
+pub struct PlanRenderer {
+    gpu: Gpu,
+    cache: Option<Cached>,
+    /// Nombre de pavages de niveau faits (tests du cache).
+    pub tessellations: usize,
+    /// Indices dessinés à la dernière image (tuiles visibles et grille ; mesures REQ-14).
+    pub drawn_indices: u64,
+}
+
+impl PlanRenderer {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn new(adapter: Adapter) -> Result<Self, RenderError> {
+        Ok(Self {
+            gpu: Gpu::new(adapter)?,
+            cache: None,
+            tessellations: 0,
+            drawn_indices: 0,
+        })
+    }
+
+    pub fn gpu(&self) -> &Gpu {
+        &self.gpu
+    }
+
+    /// Prépare (ou reprend du cache) le pavage du niveau affiché.
+    fn prepare(&mut self, scene: &Scene, view: &PlanView, level: Option<ProjectId>) -> &Cached {
+        let key = CacheKey {
+            level,
+            scale: view.scale,
+            style: view.style_id.clone(),
+            fingerprint: fingerprint(scene, level),
+        };
+        if self.cache.as_ref().is_none_or(|c| c.key != key) {
+            let st: Style = style(&view.style_id)
+                .or_else(|| style("standard"))
+                .expect("style standard");
+            let indices: Vec<usize> = level
+                .map(|l| scene.on_level(l).map(|(i, _)| i).collect())
+                .unwrap_or_default();
+            let b = scene::bbox(
+                indices
+                    .iter()
+                    .flat_map(|&i| scene.items[i].shape.points().iter()),
+            );
+            let origin = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
+            // Chaque élément va dans la tuile de son centre, dans l'ordre de la scène.
+            let mut tiles: std::collections::BTreeMap<(i64, i64), ([f64; 4], Mesh)> =
+                std::collections::BTreeMap::new();
+            for &i in &indices {
+                let item = &scene.items[i];
+                let ib = item.bbox();
+                let key = (
+                    (((ib[0] + ib[2]) / 2.0) / TILE_MM).floor() as i64,
+                    (((ib[1] + ib[3]) / 2.0) / TILE_MM).floor() as i64,
+                );
+                let (tb, mesh) = tiles.entry(key).or_insert((
+                    [
+                        f64::INFINITY,
+                        f64::INFINITY,
+                        f64::NEG_INFINITY,
+                        f64::NEG_INFINITY,
+                    ],
+                    Mesh::default(),
+                ));
+                // Marge du trait le plus épais (mm papier × échelle).
+                let m = 2.0 * f64::from(view.scale);
+                *tb = [
+                    tb[0].min(ib[0] - m),
+                    tb[1].min(ib[1] - m),
+                    tb[2].max(ib[2] + m),
+                    tb[3].max(ib[3] + m),
+                ];
+                mesh.append(&mesh::item_mesh(item, &st, f64::from(view.scale), origin));
+            }
+            self.tessellations += 1;
+            self.cache = Some(Cached {
+                index: SpatialIndex::new(scene, indices.into_iter()),
+                tiles: tiles
+                    .into_values()
+                    .map(|(bbox, mesh)| Tile {
+                        bbox,
+                        mesh: self.gpu.upload(&mesh),
+                    })
+                    .collect(),
+                origin,
+                key,
+            });
+        }
+        self.cache.as_ref().expect("cache rempli")
+    }
+
+    /// Élément sous un pixel de la fenêtre (survol, sélection), à 4 pixels près.
+    pub fn pick(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        px: [f64; 2],
+    ) -> Option<usize> {
+        let p = view.to_world(px);
+        let tol = 4.0 / view.px_per_mm();
+        let c = self.prepare(scene, view, level);
+        c.index.pick(scene, p, tol)
+    }
+
+    /// Image de la vue : niveau affiché, style, échelle, grille (REQ-01 à REQ-05, REQ-10).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn render(&mut self, scene: &Scene, view: &PlanView, level: Option<ProjectId>) -> Image {
+        let k = view.px_per_mm();
+        let origin = self.prepare(scene, view, level).origin;
+        let grid_mesh = view.grid.then(|| {
+            let g = mesh::grid(view.visible(), grid_step(k, GRID_MIN_PX), 1.0 / k, origin);
+            self.gpu.upload(&g)
+        });
+        let camera = Camera {
+            offset: [view.center[0] - origin[0], view.center[1] - origin[1]],
+            px_per_mm: k,
+        };
+        let visible = view.visible();
+        let cached = self.cache.as_ref().expect("cache rempli");
+        let mut meshes: Vec<&GpuMesh> = Vec::new();
+        if let Some(g) = &grid_mesh {
+            meshes.push(g);
+        }
+        meshes.extend(
+            cached
+                .tiles
+                .iter()
+                .filter(|t| {
+                    t.bbox[0] <= visible[2]
+                        && t.bbox[2] >= visible[0]
+                        && t.bbox[1] <= visible[3]
+                        && t.bbox[3] >= visible[1]
+                })
+                .map(|t| &t.mesh),
+        );
+        self.drawn_indices = meshes.iter().map(|m| u64::from(m.indices())).sum();
+        self.gpu
+            .render(&meshes, camera, view.viewport[0], view.viewport[1])
+    }
+}

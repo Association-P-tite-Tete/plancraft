@@ -46,6 +46,7 @@ pub mod i18n;
 pub mod level;
 pub mod project;
 mod registry;
+pub mod view;
 
 pub use builtin::{DescribeOutput, DescribedExample, ListOutput, ListedCommand};
 pub use command::{
