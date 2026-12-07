@@ -80,7 +80,14 @@ impl Mesh {
     }
 
     /// Trace une ligne brisée de largeur `width` (mm du projet).
-    pub fn stroke(&mut self, points: &[Point], closed: bool, origin: Point, width: f64, color: [u8; 4]) {
+    pub fn stroke(
+        &mut self,
+        points: &[Point],
+        closed: bool,
+        origin: Point,
+        width: f64,
+        color: [u8; 4],
+    ) {
         let Some(path) = Self::path(points, origin, closed) else {
             return;
         };
@@ -89,7 +96,11 @@ impl Mesh {
         let options = StrokeOptions::tolerance(0.01)
             .with_line_width(width as f32)
             .with_line_join(LineJoin::MiterClip)
-            .with_line_cap(if closed { LineCap::Butt } else { LineCap::Square });
+            .with_line_cap(if closed {
+                LineCap::Butt
+            } else {
+                LineCap::Square
+            });
         let _ = StrokeTessellator::new().tessellate_path(
             &path,
             &options,
@@ -104,11 +115,19 @@ impl Mesh {
     fn push(&mut self, buf: VertexBuffers<Vertex, u32>) {
         let base = self.vertices.len() as u32;
         self.vertices.extend(buf.vertices);
-        self.indices.extend(buf.indices.into_iter().map(|i| i + base));
+        self.indices
+            .extend(buf.indices.into_iter().map(|i| i + base));
     }
 
     /// Trait d'une catégorie : plein ou en tirets, épaisseur en mm papier à l'échelle.
-    pub fn styled(&mut self, points: &[Point], closed: bool, origin: Point, s: &CategoryStyle, scale: f64) {
+    pub fn styled(
+        &mut self,
+        points: &[Point],
+        closed: bool,
+        origin: Point,
+        s: &CategoryStyle,
+        scale: f64,
+    ) {
         let width = s.stroke_mm * scale;
         match s.dash {
             Dash::Solid => self.stroke(points, closed, origin, width, s.color),
@@ -186,7 +205,13 @@ pub fn item_mesh(item: &Item, style: &Style, scale: f64, origin: Point) -> Mesh 
             }
         }
         // Limite entre couches : trait fin de la couleur du contour.
-        m.stroke(&layer.polygon, true, origin, HATCH_STROKE_MM * scale, cat.color);
+        m.stroke(
+            &layer.polygon,
+            true,
+            origin,
+            HATCH_STROKE_MM * scale,
+            cat.color,
+        );
     }
     let closed = matches!(item.shape, Shape::Polygon(_));
     m.styled(item.shape.points(), closed, origin, &cat, scale);

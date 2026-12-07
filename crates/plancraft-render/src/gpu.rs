@@ -75,31 +75,42 @@ pub struct GpuMesh {
 }
 
 impl Gpu {
-    /// Ouvre l'adaptateur demandé ; en `Auto`, se replie sur l'adaptateur logiciel.
+    /// Ouvre l'adaptateur demandé ; en `Auto`, se replie sur l'adaptateur logiciel. Bloquant :
+    /// hors navigateur seulement (dans le navigateur, attendre [`Gpu::create`]).
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn new(adapter: Adapter) -> Result<Self, RenderError> {
+        pollster::block_on(Self::create(adapter))
+    }
+
+    /// Comme [`Gpu::new`], asynchrone (navigateur : WebGPU, ou WebGL2 en repli).
+    pub async fn create(adapter: Adapter) -> Result<Self, RenderError> {
         let instance =
             wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
-        let request = |fallback: bool| {
-            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::LowPower,
-                compatible_surface: None,
-                force_fallback_adapter: fallback,
-                apply_limit_buckets: false,
-            }))
+        let options = |fallback: bool| wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::LowPower,
+            compatible_surface: None,
+            force_fallback_adapter: fallback,
+            apply_limit_buckets: false,
         };
         let found = match adapter {
-            Adapter::Software => request(true),
-            Adapter::Auto => request(false).or_else(|_| request(true)),
+            Adapter::Software => instance.request_adapter(&options(true)).await,
+            Adapter::Auto => match instance.request_adapter(&options(false)).await {
+                Ok(a) => Ok(a),
+                Err(_) => instance.request_adapter(&options(true)).await,
+            },
         };
         let adapter = found.map_err(|e| RenderError::NoAdapter(e.to_string()))?;
         let info = adapter.get_info();
-        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("plancraft-render"),
-            required_limits: wgpu::Limits::downlevel_webgl2_defaults()
-                .using_resolution(adapter.limits()),
-            ..Default::default()
-        }))
-        .map_err(|e| RenderError::Device(e.to_string()))?;
+        // Limites de WebGL2 : le même rendu doit tourner dans tous les navigateurs (REQ-11).
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor {
+                label: Some("plancraft-render"),
+                required_limits: wgpu::Limits::downlevel_webgl2_defaults()
+                    .using_resolution(adapter.limits()),
+                ..Default::default()
+            })
+            .await
+            .map_err(|e| RenderError::Device(e.to_string()))?;
 
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("caméra"),
@@ -185,23 +196,33 @@ impl Gpu {
         } else {
             &mesh.vertices
         };
-        let indices: &[u32] = if mesh.indices.is_empty() { &[0, 0, 0, 0] } else { &mesh.indices };
+        let indices: &[u32] = if mesh.indices.is_empty() {
+            &[0, 0, 0, 0]
+        } else {
+            &mesh.indices
+        };
         GpuMesh {
-            vertices: self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("sommets"),
-                contents: bytemuck::cast_slice(vertices),
-                usage: wgpu::BufferUsages::VERTEX,
-            }),
-            indices: self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("indices"),
-                contents: bytemuck::cast_slice(indices),
-                usage: wgpu::BufferUsages::INDEX,
-            }),
+            vertices: self
+                .device
+                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("sommets"),
+                    contents: bytemuck::cast_slice(vertices),
+                    usage: wgpu::BufferUsages::VERTEX,
+                }),
+            indices: self
+                .device
+                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("indices"),
+                    contents: bytemuck::cast_slice(indices),
+                    usage: wgpu::BufferUsages::INDEX,
+                }),
             count: mesh.indices.len() as u32,
         }
     }
 
-    /// Dessine les maillages dans l'ordre sur fond blanc et relit l'image.
+    /// Dessine les maillages dans l'ordre sur fond blanc et relit l'image (hors navigateur : la
+    /// relecture attend le GPU).
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn render(&self, meshes: &[&GpuMesh], camera: Camera, width: u32, height: u32) -> Image {
         let size = wgpu::Extent3d {
             width,
@@ -236,11 +257,13 @@ impl Gpu {
                 (2.0 * k / f64::from(height)) as f32,
             ],
         };
-        let ub = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("caméra"),
-            contents: bytemuck::bytes_of(&uniform),
-            usage: wgpu::BufferUsages::UNIFORM,
-        });
+        let ub = self
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("caméra"),
+                contents: bytemuck::bytes_of(&uniform),
+                usage: wgpu::BufferUsages::UNIFORM,
+            });
         let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
             layout: &self.layout,

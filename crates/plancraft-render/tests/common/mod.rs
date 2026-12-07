@@ -29,7 +29,12 @@ pub fn wall(n: u128, level: ProjectId, a: Point, b: Point, layers: &[(&str, f64)
         object_id: id(n),
         level_id: level,
         category: "wall".into(),
-        shape: Shape::Polygon(vec![off(a, total / 2.0), off(b, total / 2.0), off(b, -total / 2.0), off(a, -total / 2.0)]),
+        shape: Shape::Polygon(vec![
+            off(a, total / 2.0),
+            off(b, total / 2.0),
+            off(b, -total / 2.0),
+            off(a, -total / 2.0),
+        ]),
         layers: out,
         version: 1,
     }
@@ -66,7 +71,13 @@ pub fn house(rdc: ProjectId, etage: ProjectId) -> Scene {
             wall(3, rdc, [4000.0, 3000.0], [0.0, 3000.0], &l),
             wall(4, rdc, [0.0, 3000.0], [0.0, 0.0], &l),
             socket(5, rdc, [2000.0, 600.0]),
-            wall(6, etage, [-500.0, 1500.0], [4500.0, 1500.0], &[("concrete", 200.0)]),
+            wall(
+                6,
+                etage,
+                [-500.0, 1500.0],
+                [4500.0, 1500.0],
+                &[("concrete", 200.0)],
+            ),
         ],
     }
 }

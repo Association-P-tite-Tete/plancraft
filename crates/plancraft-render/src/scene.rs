@@ -64,7 +64,12 @@ impl Item {
 
 /// Rectangle englobant d'une suite de points (`[0; 4]` si vide).
 pub fn bbox<'a>(points: impl Iterator<Item = &'a Point>) -> [f64; 4] {
-    let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    let mut b = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
     for p in points {
         b[0] = b[0].min(p[0]);
         b[1] = b[1].min(p[1]);
@@ -113,7 +118,9 @@ pub fn contains(polygon: &[Point], p: Point) -> bool {
     let n = polygon.len();
     for i in 0..n {
         let (a, b) = (polygon[i], polygon[(i + n - 1) % n]);
-        if (a[1] > p[1]) != (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0] {
+        if (a[1] > p[1]) != (b[1] > p[1])
+            && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]
+        {
             inside = !inside;
         }
     }

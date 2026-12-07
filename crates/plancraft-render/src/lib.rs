@@ -4,6 +4,10 @@
 //! ([`PlanView`], commandes `view.*`). Le pavage d'un niveau est mis en cache par échelle, style
 //! et version des objets : zoomer et déplacer ne changent que la caméra (REQ-08, REQ-15).
 
+// Dans le navigateur, le rendu passe par une surface de canevas (S14.x) : la relecture d'image
+// et le cache ne servent qu'en natif.
+#![cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
+
 pub mod gpu;
 pub mod hatch;
 pub mod index;
@@ -30,7 +34,12 @@ impl Image {
     /// Pixel `(x, y)`.
     pub fn pixel(&self, x: u32, y: u32) -> [u8; 4] {
         let i = ((y * self.width + x) * 4) as usize;
-        [self.rgba[i], self.rgba[i + 1], self.rgba[i + 2], self.rgba[i + 3]]
+        [
+            self.rgba[i],
+            self.rgba[i + 1],
+            self.rgba[i + 2],
+            self.rgba[i + 3],
+        ]
     }
 
     /// Encodage PNG.
@@ -73,7 +82,11 @@ impl Image {
             .rgba
             .chunks_exact(4)
             .zip(other.rgba.chunks_exact(4))
-            .filter(|(a, b)| a.iter().zip(b.iter()).any(|(x, y)| x.abs_diff(*y) > threshold))
+            .filter(|(a, b)| {
+                a.iter()
+                    .zip(b.iter())
+                    .any(|(x, y)| x.abs_diff(*y) > threshold)
+            })
             .count();
         differing as f64 / f64::from(self.width * self.height)
     }
@@ -103,7 +116,8 @@ fn fingerprint(scene: &Scene, level: Option<ProjectId>) -> (usize, u64, u64) {
         if Some(item.level_id) == level {
             n += 1;
             sum = sum.wrapping_add(item.version);
-            mix = mix.rotate_left(7) ^ (item.version.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ i as u64);
+            mix =
+                mix.rotate_left(7) ^ (item.version.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ i as u64);
         }
     }
     (n, sum, mix)
@@ -118,6 +132,7 @@ pub struct PlanRenderer {
 }
 
 impl PlanRenderer {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn new(adapter: Adapter) -> Result<Self, RenderError> {
         Ok(Self {
             gpu: Gpu::new(adapter)?,
@@ -145,11 +160,20 @@ impl PlanRenderer {
             let indices: Vec<usize> = level
                 .map(|l| scene.on_level(l).map(|(i, _)| i).collect())
                 .unwrap_or_default();
-            let b = scene::bbox(indices.iter().flat_map(|&i| scene.items[i].shape.points().iter()));
+            let b = scene::bbox(
+                indices
+                    .iter()
+                    .flat_map(|&i| scene.items[i].shape.points().iter()),
+            );
             let origin = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
             let mut mesh = Mesh::default();
             for &i in &indices {
-                mesh.append(&mesh::item_mesh(&scene.items[i], &st, f64::from(view.scale), origin));
+                mesh.append(&mesh::item_mesh(
+                    &scene.items[i],
+                    &st,
+                    f64::from(view.scale),
+                    origin,
+                ));
             }
             self.tessellations += 1;
             self.cache = Some(Cached {
@@ -163,7 +187,13 @@ impl PlanRenderer {
     }
 
     /// Élément sous un pixel de la fenêtre (survol, sélection), à 4 pixels près.
-    pub fn pick(&mut self, scene: &Scene, view: &PlanView, level: Option<ProjectId>, px: [f64; 2]) -> Option<usize> {
+    pub fn pick(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        px: [f64; 2],
+    ) -> Option<usize> {
         let p = view.to_world(px);
         let tol = 4.0 / view.px_per_mm();
         let c = self.prepare(scene, view, level);
@@ -171,6 +201,7 @@ impl PlanRenderer {
     }
 
     /// Image de la vue : niveau affiché, style, échelle, grille (REQ-01 à REQ-05, REQ-10).
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn render(&mut self, scene: &Scene, view: &PlanView, level: Option<ProjectId>) -> Image {
         let k = view.px_per_mm();
         let (origin, has_cache) = {

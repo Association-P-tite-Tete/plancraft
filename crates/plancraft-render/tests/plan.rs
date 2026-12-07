@@ -65,7 +65,9 @@ fn inked(img: &Image, x: u32, y0: u32, y1: u32) -> u32 {
 
 /// Hauteur encrée sur la colonne `x` : du premier au dernier pixel non blanc.
 fn span(img: &Image, x: u32) -> u32 {
-    let ys: Vec<u32> = (0..img.height).filter(|&y| !white(img.pixel(x, y))).collect();
+    let ys: Vec<u32> = (0..img.height)
+        .filter(|&y| !white(img.pixel(x, y)))
+        .collect();
     ys.last().map_or(0, |l| l - ys[0] + 1)
 }
 
@@ -107,14 +109,23 @@ fn req02_epaisseur_reelle() {
     // Mur de 200 au 1:50, zoom 100 % : 4 mm à l'écran, plus le contour (0,5 mm papier).
     let lvl = id(1);
     let scene = Scene {
-        items: vec![wall(1, lvl, [-2000.0, 0.0], [2000.0, 0.0], &[("plaster", 200.0)])],
+        items: vec![wall(
+            1,
+            lvl,
+            [-2000.0, 0.0],
+            [2000.0, 0.0],
+            &[("plaster", 200.0)],
+        )],
     };
     let mut v = view(200, 200);
     v.center = [0.0, 0.0];
     let img = renderer().render(&scene, &v, Some(lvl));
     let px = f64::from(span(&img, 100));
     let expected = (4.0 + 0.5) * PX_PER_MM;
-    assert!((px - expected).abs() <= 2.0, "{px} px, attendu {expected:.1}");
+    assert!(
+        (px - expected).abs() <= 2.0,
+        "{px} px, attendu {expected:.1}"
+    );
 }
 
 #[test]
@@ -142,7 +153,10 @@ fn req03_hachure_par_materiau() {
     for y_mm in [100.0, -100.0] {
         let row = v.to_screen([0.0, y_mm])[1] as u32;
         let marks = (60..260).filter(|&x| !white(img.pixel(x, row))).count();
-        assert!(marks > 10, "couche à y = {y_mm} : {marks} pixels de hachure");
+        assert!(
+            marks > 10,
+            "couche à y = {y_mm} : {marks} pixels de hachure"
+        );
     }
     // Sans hachures dans le style : la couche est vide au milieu.
     let mut v2 = v.clone();
@@ -171,7 +185,10 @@ fn req04_style_electricite() {
     let s = v.to_screen([2000.0, 720.0]);
     let around = (s[1] as u32 - 2..=s[1] as u32 + 2).any(|y| dark(img.pixel(s[0] as u32, y)));
     assert!(around);
-    assert_eq!(style("electricite").unwrap().category("electrical").color, [0, 0, 0, 255]);
+    assert_eq!(
+        style("electricite").unwrap().category("electrical").color,
+        [0, 0, 0, 255]
+    );
 }
 
 #[test]
@@ -245,7 +262,10 @@ fn cache_du_pavage_garde_au_zoom() {
     v.zoom_at(2.0, [100.0, 100.0]);
     v.center[0] += 300.0;
     r.render(&scene, &v, Some(rdc));
-    assert_eq!(r.tessellations, 1, "zoom et déplacement ne refont pas le pavage");
+    assert_eq!(
+        r.tessellations, 1,
+        "zoom et déplacement ne refont pas le pavage"
+    );
     // Objet modifié (version) ou échelle changée : nouveau pavage.
     scene.items[0].version += 1;
     r.render(&scene, &v, Some(rdc));
@@ -268,7 +288,10 @@ fn req14_index_spatial() {
     let start = Instant::now();
     let mut found = 0;
     for i in 0..1000u32 {
-        let (x, y) = (f64::from(i % 300) * 1000.0 + 300.0, f64::from(i / 300) * 1000.0);
+        let (x, y) = (
+            f64::from(i % 300) * 1000.0 + 300.0,
+            f64::from(i / 300) * 1000.0,
+        );
         if let Some(k) = index.pick(&scene, [x, y], 10.0) {
             assert_eq!(scene.items[k].bbox()[0], x - 300.0);
             found += 1;

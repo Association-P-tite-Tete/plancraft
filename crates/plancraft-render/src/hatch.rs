@@ -64,7 +64,9 @@ pub fn lines(polygon: &[Point], angle_deg: f64, spacing: f64) -> Vec<[Point; 2]>
     let local: Vec<Point> = polygon.iter().map(|p| rotate(*p, cos, -sin)).collect();
     let (ymin, ymax) = local
         .iter()
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| (a.min(p[1]), b.max(p[1])));
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| {
+            (a.min(p[1]), b.max(p[1]))
+        });
     let mut out = Vec::new();
     let mut k = (ymin / spacing).ceil();
     let n = local.len();
