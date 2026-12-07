@@ -306,7 +306,7 @@ fn req14_index_spatial() {
     let mut items = Vec::with_capacity(100_000);
     for i in 0..100_000u128 {
         let (x, y) = ((i % 316) as f64 * 1000.0, (i / 316) as f64 * 1000.0);
-        items.push(wall(i, lvl, [x, y], [x + 600.0, y], &[("masonry", 200.0)]));
+        items.push(wall(i + 1, lvl, [x, y], [x + 600.0, y], &[("masonry", 200.0)]));
     }
     let scene = Scene { items };
     let index = SpatialIndex::new(&scene, 0..scene.items.len());
