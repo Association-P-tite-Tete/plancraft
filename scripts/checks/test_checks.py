@@ -11,7 +11,7 @@ from backlog_lint import lint  # noqa: E402
 from backlog_sync import compare  # noqa: E402
 from common import backlog_index, load_config, title_id  # noqa: E402
 from issue_check import evaluate, stale  # noqa: E402
-from denylist_check import diff_from_api, run as denylist_run  # noqa: E402
+from denylist_check import added_lines, diff_from_api, diff_from_tree, run as denylist_run  # noqa: E402
 from pr_check import closing_refs, run  # noqa: E402
 from story_ready import readiness_problems  # noqa: E402
 
@@ -134,6 +134,31 @@ class PullRequest(unittest.TestCase):
         self.assertEqual(rules(rep), ["Clean-room"])
         self.assertNotIn("produitinterdit", rep.markdown().lower())
         self.assertEqual(len(rep.warnings), 1)  # gros.txt non contrôlé
+
+    def test_denylist_ligne_indiquee(self):
+        files = [{"filename": "src/a.rs", "status": "modified", "changes": 3,
+                  "patch": "@@ -10,3 +10,4 @@\n contexte\n-avant\n+propre\n+// comme ProduitInterdit\n fin"}]
+        rep = denylist_run(diff_from_api(files), CFG, ["produitinterdit"])
+        self.assertEqual(len(rep.errors), 1)
+        self.assertIn("src/a.rs:12", rep.errors[0][1])
+        self.assertNotIn("produitinterdit", rep.markdown().lower())
+
+    def test_added_lines_plusieurs_blocs(self):
+        patch = "@@ -1,2 +1,2 @@\n-a\n+b\n c\n@@ -20 +20,2 @@\n x\n+y"
+        self.assertEqual(added_lines(patch), (["b", "y"], [1, 21]))
+
+    def test_denylist_depot_entier(self):
+        with tempfile.TemporaryDirectory() as d:
+            import subprocess
+            subprocess.run(["git", "init", "-q", d], check=True)
+            pathlib.Path(d, "a.md").write_text("ligne\nvoir ProduitInterdit ici\n", encoding="utf-8")
+            pathlib.Path(d, "b.bin").write_bytes(b"\0ProduitInterdit")
+            pathlib.Path(d, "docs/research").mkdir(parents=True)
+            pathlib.Path(d, "docs/research/etude.md").write_text("ProduitInterdit", encoding="utf-8")
+            subprocess.run(["git", "-C", d, "add", "."], check=True)
+            rep = denylist_run(diff_from_tree(d), CFG, ["produitinterdit"])
+        self.assertEqual([m for _, m in rep.errors],
+                         ["a.md:2 : nom de produit interdit (liste CLEANROOM_DENYLIST)"])
 
     def test_pr_check_sans_liste_ne_controle_pas_les_noms(self):
         diff = [{"path": "README.md", "status": "M", "binary": False, "added": ["ProduitInterdit"]}]

@@ -2,21 +2,42 @@
 
 ## Règles clean-room (obligatoires)
 
-PlanCraft doit rester une œuvre indépendante. Toute contribution respecte ces règles :
+PlanCraft doit rester une œuvre indépendante, publiable sous licence libre. Toute contribution
+respecte ces règles. Une contribution qui ne les respecte pas est retirée, même déjà fusionnée.
 
-1. **Sources autorisées** : documentation publique, site web, vidéos et tutoriels publics, normes
-   publiées (IFC, DXF, NF, DTU), observation du logiciel en **boîte noire** (on l'utilise, on regarde
-   ce qu'il fait).
-2. **Interdit** : décompiler, désassembler, inspecter la mémoire ou les fichiers internes d'un logiciel
-   propriétaire ; copier son code, ses textes, ses icônes, ses captures, ses bibliothèques d'objets,
-   ses textures, ses noms de commandes déposés ou ses marques.
-3. **Formats de fichiers** : uniquement à partir de spécifications publiées ou de bibliothèques libres.
-   Pas de rétro-ingénierie de format propriétaire non documenté.
-4. **Spécifications** : les comportements observés sont réécrits avec nos mots dans `docs/`
-   (« l'utilisateur trace un mur, le logiciel crée… »), sans reprise de texte.
-5. **Séparation** : la personne qui observe un logiciel en boîte noire écrit la spécification ;
-   l'implémentation se fait à partir de cette spécification.
-6. Chaque pull request coche la case « clean-room » du modèle et cite ses sources publiques.
+### Sources autorisées
+
+- Documentation publique, site web, vidéos et tutoriels publics d'un logiciel.
+- Normes et textes publiés (IFC, DXF, NF, DTU, Légifrance), en respectant leurs conditions d'usage.
+- Bibliothèques libres de licence compatible avec MIT OR Apache-2.0 (contrôlé par `deny.toml`).
+- Observation d'un logiciel en **boîte noire** : on l'utilise et on regarde ce qu'il fait, quand sa
+  licence le permet.
+
+### Interdit
+
+- Décompiler, désassembler, inspecter la mémoire ou les fichiers internes d'un logiciel propriétaire.
+- Copier son code, ses textes, ses icônes, ses captures, ses bibliothèques d'objets, ses textures,
+  ses noms de commandes déposés ou ses marques.
+- Rétro-concevoir un format de fichier propriétaire non documenté : les formats se font uniquement
+  à partir de spécifications publiées ou de bibliothèques libres.
+- Étudier un logiciel dont la licence interdit l'observation ou l'analyse, y compris par une IA.
+- Écrire le nom d'un produit concurrent dans le code, l'interface ou la documentation hors de
+  `docs/research/` (liste contrôlée automatiquement, voir Contrôles automatiques).
+
+### Séparation entre observation et implémentation
+
+- La personne qui observe un logiciel en boîte noire écrit la **spécification** dans `docs/`, avec
+  ses propres mots (« l'utilisateur trace un mur, le logiciel crée… »), sans reprise de texte ni
+  capture.
+- L'**implémentation** se fait à partir de cette spécification et des sources publiques seulement,
+  jamais en regardant le logiciel observé.
+- Les études de sources publiques vivent dans `docs/research/`, seul endroit où un produit étudié
+  peut être nommé.
+
+### Attestation
+
+Chaque pull request coche la case « Clean-room » du modèle et remplit la rubrique
+« Sources publiques » (liens, ou « aucune »). La CI bloque une PR qui ne le fait pas.
 
 ## Méthode
 
@@ -30,7 +51,8 @@ PlanCraft doit rester une œuvre indépendante. Toute contribution respecte ces 
 
 ## Qualité
 
-- `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test` doivent passer.
+- `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` doivent
+  passer sur Linux, macOS et Windows (CI).
 - Chaque commande a : un schéma d'entrée/sortie, un test, une entrée dans le catalogue MCP,
   un comportement d'annulation.
 - Documentation et messages en français ; identifiants de code en anglais.
@@ -59,6 +81,11 @@ prête, préfixes de branche, motifs interdits) sont dans `.github/plancraft-che
   ce workflow n'est lancé que grâce à une politique d'événements Actions (Settings > Actions >
   Policies) qui autorise `pull_request_target` pour le seul fichier `.github/workflows/denylist-check.yml`.
   Sans elle, chaque PR produit un échec « Run failed at startup ».
+  Le workflow `denylist-repo.yml` analyse en plus tout le dépôt après chaque fusion sur `main`, chaque
+  lundi et à la demande (`python3 scripts/checks/denylist_check.py --all`). Les rapports n'affichent
+  que le fichier et la ligne, jamais le nom trouvé. Une PR venant d'un fork n'a pas accès au secret
+  par `pull_request` : seul `denylist-check.yml` la contrôle, et la relecture humaine prend le relais
+  s'il n'a pas tourné.
 - En local : `python3 -m unittest discover -s scripts/checks -p "test_*.py"`,
   `python3 scripts/checks/backlog_lint.py`, `python3 scripts/checks/story_ready.py --all`.
 
