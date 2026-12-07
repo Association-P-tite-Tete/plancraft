@@ -6,3 +6,6 @@ error-invalid-command-name = Invalid command name “{ $name }”: expected doma
 
 command-list-summary = Lists every command in the registry, sorted by name.
 command-describe-summary = Describes a command: input and output schemas, error codes.
+
+cli-ok = OK
+cli-error = Error: { $message } ({ $code })

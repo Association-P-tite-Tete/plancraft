@@ -1,0 +1,55 @@
+{
+  "$defs": {
+    "Step": {
+      "additionalProperties": false,
+      "description": "Étape d'un script. Dans `input`, une chaîne `$ref:<étape>.<chemin>` est remplacée par la\nvaleur de sortie de l'étape nommée (`$ref:p.doc`, `$ref:m1.level_ids.0`).",
+      "properties": {
+        "command": {
+          "description": "Commande du registre (`level.create`).",
+          "type": "string"
+        },
+        "id": {
+          "description": "Nom de l'étape, unique dans le script, pour les références.",
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "input": {
+          "default": {},
+          "description": "Entrée JSON de la commande (défaut `{}`)."
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Script de commandes : étapes exécutées dans l'ordre, arrêt à la première erreur.",
+  "properties": {
+    "steps": {
+      "description": "Étapes, exécutées dans l'ordre.",
+      "items": {
+        "$ref": "#/$defs/Step"
+      },
+      "type": "array"
+    },
+    "version": {
+      "description": "Version du format des scripts (1).",
+      "format": "uint32",
+      "maximum": 1,
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "steps"
+  ],
+  "title": "Script",
+  "type": "object"
+}

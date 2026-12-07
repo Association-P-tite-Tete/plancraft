@@ -2,6 +2,7 @@
 
 Toutes les fonctions de PlanCraft sont des commandes du registre (`crates/plancraft-commands`),
 appelées de la même façon par l'interface, la CLI et le serveur MCP (INV-1, INV-2).
+En ligne de commande : [`docs/guides/cli.md`](guides/cli.md).
 
 Ce fichier est tenu à la main jusqu'à S02.5, qui le générera depuis le registre et le vérifiera en
 CI. Schémas complets : `command.describe {"name": "<commande>"}`.
