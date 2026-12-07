@@ -1,0 +1,26 @@
+# Fins de ligne normalisées (LF) dans le dépôt, quel que soit le système (S00.1).
+* text=auto eol=lf
+
+# Scripts Windows : CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binaires
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.icns binary
+*.pdf binary
+*.zip binary
+*.plancraft binary
+*.wasm binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.glb binary
+*.mp4 binary
+*.xlsx binary

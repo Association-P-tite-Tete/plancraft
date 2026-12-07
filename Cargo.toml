@@ -1,5 +1,8 @@
 [workspace]
 resolver = "2"
+# Tous les membres vivent sous crates/ (bibliothèques, CLI) ou apps/ (applications) : S00.1/REQ-01,
+# vérifié en CI par scripts/ci/check_workspace.py. Ajouter "apps/*" avec la première application
+# (Cargo refuse un motif qui ne correspond à aucun dossier).
 members = ["crates/*"]
 
 [workspace.package]
