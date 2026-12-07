@@ -4,6 +4,8 @@
 //! La CLI n'a aucune logique métier (INV-2) : elle appelle les commandes du registre avec
 //! l'origine `cli`, comme l'interface et le serveur MCP.
 
+pub mod catalogue;
+
 use plancraft_commands::{i18n, CommandError, Origin, Registry, Workspace};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

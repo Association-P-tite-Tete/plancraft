@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie le schéma de project.json et sa version.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Entrée de `project.describe_schema` : aucun paramètre.",
+    "title": "DescribeSchemaInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie de `project.describe_schema`.",
+    "properties": {
+      "schema": {
+        "description": "Schéma JSON Schema 2020-12 de `project.json`."
+      },
+      "schema_version": {
+        "description": "Version courante du schéma de `project.json`.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "schema_version",
+      "schema"
+    ],
+    "title": "DescribeSchemaOutput",
+    "type": "object"
+  },
+  "title": "project.describe_schema"
+}

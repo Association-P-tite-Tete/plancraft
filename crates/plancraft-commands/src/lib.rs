@@ -47,9 +47,10 @@ pub mod level;
 pub mod project;
 mod registry;
 
-pub use builtin::{DescribeOutput, ListOutput, ListedCommand};
+pub use builtin::{DescribeOutput, DescribedExample, ListOutput, ListedCommand};
 pub use command::{
-    is_valid_name, CommandInfo, Done, Inverse, Kind, Mutation, Origin, Query, Record, Session,
+    is_valid_name, CommandInfo, Done, Example, Inverse, Kind, Mutation, Origin, Query, Record,
+    Session,
 };
 pub use error::{codes, message_key, CommandError};
 #[cfg(not(target_arch = "wasm32"))]

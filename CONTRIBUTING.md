@@ -67,7 +67,7 @@ prête, préfixes de branche, motifs interdits) sont dans `.github/plancraft-che
   titre commençant par l'id ; « Closes #N » vers un seul ticket story ouvert du même id, étiqueté `ready` ;
   `docs/stories/<id>.md` complète ; case clean-room cochée et section « Sources publiques » remplie ;
   diff sans binaire exécutable, trace de décompilation ni nom de produit interdit ; code sans élément MCP
-  hors spécification 2026-07-28 ; `docs/commands.md` mis à jour si le registre change ; backlog valide et
+  hors spécification 2026-07-28 ; `docs/commands.md` régénéré si le registre change (`plancraft-cli docs commands --check` en CI) ; backlog valide et
   docs générés à jour ; licences des dépendances compatibles (`deny.toml`).
 - **Chaque ticket** (`issue-checks.yml`) : id du backlog en tête du titre, pas de doublon, étiquettes
   attendues. L'étiquette `ready` est retirée si la story n'est pas complète.

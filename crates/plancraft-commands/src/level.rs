@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::file::Nothing;
 use crate::project::Workspace;
-use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
+use crate::{CommandError, CommandInfo, Done, Example, Inverse, Mutation, Query, Registry};
 
 /// Écart d'altitude négligeable (mm) : calculs en flottants.
 const EPSILON: f64 = 1e-6;
@@ -104,6 +104,10 @@ impl CommandInfo for LevelCreate {
     const NAME: &'static str = "level.create";
     const SUMMARY_KEY: &'static str = "level-create-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "level_overlap", "level_name_taken"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "name": "Étage", "kind": "storey", "storey_height": 2700, "floor_thickness": 200}"#,
+        output: r#"{"level_id": "01a24f84-4c00-7000-8000-000000000003", "elevation": 2700.0}"#,
+    }];
 }
 impl Mutation<Workspace> for LevelCreate {
     fn run(
@@ -378,6 +382,10 @@ impl CommandInfo for LevelList {
     const NAME: &'static str = "level.list";
     const SUMMARY_KEY: &'static str = "level-list-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{"levels": [{"level_id": "01a24f84-4c00-7000-8000-000000000002", "name": "RDC", "kind": "ground_floor", "elevation": 0.0, "storey_height": 2700.0, "floor_thickness": 200.0, "clear_height": 2700.0, "underground": false}]}"#,
+    }];
 }
 impl Query<Workspace> for LevelList {
     fn run(&self, input: ListInput, ws: &Workspace) -> Result<ListOutput, CommandError> {

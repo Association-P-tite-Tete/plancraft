@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste toutes les commandes du registre, triées par nom.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Entrée de `command.list` : aucun paramètre.",
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Kind": {
+        "description": "Nature d'une commande, d'après le trait qu'elle implémente (REQ-07).",
+        "oneOf": [
+          {
+            "const": "read",
+            "description": "Lecture seule : reçoit le contexte en lecture (`&C`), ne peut pas le modifier.",
+            "type": "string"
+          },
+          {
+            "const": "write",
+            "description": "Modifiante : reçoit le contexte en écriture et rend l'opération inverse (annulable).",
+            "type": "string"
+          },
+          {
+            "const": "session",
+            "description": "Session : agit sur l'espace de travail (créer, ouvrir, fermer un document, écrire un\nfichier) sans modifier le contenu d'un projet. Pas d'inverse, hors historique\n(« Annulation : sans objet » dans les contrats de S01.1 et S01.2).",
+            "type": "string"
+          }
+        ]
+      },
+      "ListedCommand": {
+        "description": "Une commande dans la liste.",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/Kind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "summary_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "summary_key"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie de `command.list`.",
+    "properties": {
+      "commands": {
+        "items": {
+          "$ref": "#/$defs/ListedCommand"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "commands"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "command.list"
+}

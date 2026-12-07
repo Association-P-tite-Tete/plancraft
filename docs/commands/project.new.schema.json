@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée un projet d'un niveau « RDC » et l'ouvre dans l'espace de travail.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "template_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Entrée de `project.new`.",
+    "properties": {
+      "country": {
+        "description": "Pays, code ISO 3166-1 alpha-2 (défaut `FR`).",
+        "pattern": "^[A-Z]{2}$",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "language": {
+        "description": "Langue des documents, BCP 47 (défaut : celle du pays).",
+        "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "name": {
+        "description": "Nom du projet.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "template_id": {
+        "description": "Gabarit de départ (S01.6).",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "name"
+    ],
+    "title": "NewInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie de `project.new`.",
+    "properties": {
+      "doc": {
+        "description": "Identifiant du document ouvert, à redonner à chaque commande sur ce projet.",
+        "type": "string"
+      },
+      "project_id": {
+        "description": "Identifiant stable du projet.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "project_id"
+    ],
+    "title": "NewOutput",
+    "type": "object"
+  },
+  "title": "project.new"
+}

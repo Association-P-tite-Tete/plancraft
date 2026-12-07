@@ -44,6 +44,16 @@ pub struct DescribeOutput {
     pub input_schema: Value,
     pub output_schema: Value,
     pub errors: Vec<String>,
+    /// Exemples d'appel (S02.5) : entrée et sortie attendue.
+    #[serde(default)]
+    pub examples: Vec<DescribedExample>,
+}
+
+/// Exemple d'appel décrit par `command.describe`.
+#[derive(Debug, Serialize, Deserialize, JsonSchema, PartialEq)]
+pub struct DescribedExample {
+    pub input: Value,
+    pub output: Value,
 }
 
 pub struct CommandList;
@@ -91,6 +101,18 @@ fn describe<C: Clone + 'static>(reg: &Registry<C>, input: Value) -> Result<Value
         input_schema: e.input_schema.clone(),
         output_schema: e.output_schema.clone(),
         errors: e.errors.iter().map(|c| (*c).to_owned()).collect(),
+        examples: e
+            .examples
+            .iter()
+            .map(|x| DescribedExample {
+                input: parse_example(e.name, x.input),
+                output: parse_example(e.name, x.output),
+            })
+            .collect(),
     };
     Ok(serde_json::to_value(out).expect("description sérialisable"))
+}
+
+fn parse_example(name: &str, text: &str) -> Value {
+    serde_json::from_str(text).unwrap_or_else(|e| panic!("exemple de {name} invalide : {e}"))
 }

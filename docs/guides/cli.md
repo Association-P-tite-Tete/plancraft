@@ -25,6 +25,17 @@ plancraft-cli --format text run --command level.list '{"doc": "doc-1"}'
 - `-` à la place de l'entrée ou du script lit l'entrée standard.
 - `--format text` affiche un texte traduit ; `--lang en` choisit la langue des messages.
 
+## Catalogue des commandes
+
+```sh
+plancraft-cli docs commands           # régénère docs/commands.md et docs/commands/*.schema.json
+plancraft-cli docs commands --check   # vérifie sans écrire (CI) : code 1 et différences sinon
+```
+
+Le catalogue assemble le registre (résumés, champs, erreurs, exemples) et les textes tenus à la
+main de `docs/commands-notes.md`. `--check` exécute aussi les exemples déclarés par les commandes
+et échoue si une sortie a changé. `--dir` choisit un autre dossier que `docs`.
+
 ## Sortie
 
 Un seul document JSON sur la sortie standard (les avertissements vont sur la sortie d'erreur) :

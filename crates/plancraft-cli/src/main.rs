@@ -58,11 +58,30 @@ enum Cmd {
         /// Nom de la commande.
         name: String,
     },
+    /// Documentation générée depuis le registre.
+    Docs {
+        #[command(subcommand)]
+        what: DocsCmd,
+    },
     /// Serveur MCP (spécification 2026-07-28) : stdio par défaut, Streamable HTTP avec --http.
     Mcp {
         /// Adresse d'écoute HTTP (`127.0.0.1:8765`) ; sans elle, dialogue sur stdio.
         #[arg(long, value_name = "ADRESSE:PORT")]
         http: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum DocsCmd {
+    /// Écrit le catalogue `commands.md` et les schémas `commands/*.schema.json` ; avec --check,
+    /// vérifie seulement qu'ils sont à jour et que les exemples donnent leur sortie (code 1 sinon).
+    Commands {
+        /// Vérifie sans rien écrire ; affiche les différences.
+        #[arg(long)]
+        check: bool,
+        /// Dossier de la documentation.
+        #[arg(long, default_value = "docs")]
+        dir: String,
     },
 }
 
@@ -256,6 +275,9 @@ fn main() -> ExitCode {
             report.exit_code()
         }
         Cmd::Mcp { http } => mcp(lang, http),
+        Cmd::Docs {
+            what: DocsCmd::Commands { check, dir },
+        } => docs_commands(&dir, check),
     };
     ExitCode::from(code as u8)
 }
@@ -283,5 +305,89 @@ fn mcp(lang: &str, http: Option<String>) -> i32 {
             eprintln!("serveur MCP : {e}");
             exit::FILE
         }
+    }
+}
+
+/// `plancraft-cli docs commands [--check]` (S02.5). Codes : 0 à jour ou écrit, 1 différence ou
+/// exemple faux, 5 erreur de fichier.
+fn docs_commands(dir: &str, check: bool) -> i32 {
+    use plancraft_cli::catalogue::{self, Notes};
+    use std::path::Path;
+    let dir = Path::new(dir);
+    let notes = match std::fs::read_to_string(dir.join(catalogue::NOTES_FILE)) {
+        Ok(t) => Notes::parse(&t),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Notes::default(),
+        Err(e) => {
+            eprintln!("{} : {e}", catalogue::NOTES_FILE);
+            return exit::FILE;
+        }
+    };
+    let reg = registry();
+    let problems = catalogue::check_examples(&reg);
+    for p in &problems {
+        eprintln!("exemple faux : {p}");
+    }
+    let generated = catalogue::generate(&reg, &notes);
+    let schema_dir = dir.join(catalogue::SCHEMA_DIR);
+    let mut files: Vec<(std::path::PathBuf, String)> =
+        vec![(dir.join(catalogue::CATALOGUE_FILE), generated.markdown)];
+    files.extend(
+        generated
+            .schemas
+            .into_iter()
+            .map(|(name, text)| (schema_dir.join(name), text)),
+    );
+    // Schémas d'une commande disparue.
+    let stale: Vec<std::path::PathBuf> = std::fs::read_dir(&schema_dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.to_string_lossy().ends_with(".schema.json") && !files.iter().any(|(f, _)| f == p)
+        })
+        .collect();
+    if check {
+        let mut stale_files = false;
+        for (path, text) in &files {
+            let current = std::fs::read_to_string(path)
+                .map(|t| catalogue::normalize(&t))
+                .unwrap_or_default();
+            if &current != text {
+                stale_files = true;
+                eprintln!(
+                    "{} n'est pas à jour (lancer `plancraft-cli docs commands`) :",
+                    path.display()
+                );
+                eprint!("{}", catalogue::diff(text, &current));
+            }
+        }
+        for p in &stale {
+            stale_files = true;
+            eprintln!("{} : commande inconnue du registre", p.display());
+        }
+        return if stale_files || !problems.is_empty() {
+            1
+        } else {
+            exit::OK
+        };
+    }
+    if let Err(e) = std::fs::create_dir_all(&schema_dir) {
+        eprintln!("{} : {e}", schema_dir.display());
+        return exit::FILE;
+    }
+    for (path, text) in &files {
+        if let Err(e) = std::fs::write(path, text) {
+            eprintln!("{} : {e}", path.display());
+            return exit::FILE;
+        }
+    }
+    for p in &stale {
+        let _ = std::fs::remove_file(p);
+    }
+    if problems.is_empty() {
+        exit::OK
+    } else {
+        1
     }
 }

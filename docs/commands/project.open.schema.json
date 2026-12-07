@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ouvre un fichier .plancraft et renvoie l'identifiant du document.",
+  "errors": [
+    "command_not_found",
+    "file_corrupted",
+    "file_not_found",
+    "invalid_input",
+    "invalid_project",
+    "io_error",
+    "schema_too_new"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "path": {
+        "description": "Chemin du fichier `.plancraft`.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "path"
+    ],
+    "title": "OpenInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$defs": {
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "doc": {
+        "description": "Identifiant du document ouvert, à redonner à chaque commande sur ce projet.",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "Avertissements : une entrée `asset_missing` par ressource absente (S01.2/REQ-08).",
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "warnings"
+    ],
+    "title": "OpenOutput",
+    "type": "object"
+  },
+  "title": "project.open"
+}

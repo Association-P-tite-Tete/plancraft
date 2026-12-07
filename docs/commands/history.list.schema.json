@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les opérations de l'historique : date, commande, origine, état.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "io_error"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "limit": {
+        "description": "Nombre maximal d'opérations renvoyées.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "offset": {
+        "description": "Nombre d'opérations sautées, depuis la plus ancienne.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Group": {
+        "description": "Groupe d'opérations annulées et rétablies en une fois (REQ-06).",
+        "properties": {
+          "id": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "label": {
+            "description": "Libellé affiché (« tracer 4 murs »).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "type": "object"
+      },
+      "ListedOp": {
+        "properties": {
+          "at": {
+            "$ref": "#/$defs/Timestamp"
+          },
+          "command": {
+            "type": "string"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Group"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "op_id": {
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/$defs/Origin"
+          },
+          "undone": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "op_id",
+          "at",
+          "command",
+          "origin",
+          "undone"
+        ],
+        "type": "object"
+      },
+      "Origin": {
+        "description": "Origine d'une exécution, notée dans l'historique (S01.3/REQ-11).",
+        "oneOf": [
+          {
+            "const": "ui",
+            "description": "Interface graphique (valeur par défaut de `Registry::execute`).",
+            "type": "string"
+          },
+          {
+            "const": "cli",
+            "description": "Ligne de commande `plancraft-cli`.",
+            "type": "string"
+          },
+          {
+            "const": "mcp",
+            "description": "Serveur MCP (agent IA).",
+            "type": "string"
+          }
+        ]
+      },
+      "Timestamp": {
+        "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "ops": {
+        "description": "Opérations, de la plus ancienne à la plus récente.",
+        "items": {
+          "$ref": "#/$defs/ListedOp"
+        },
+        "type": "array"
+      },
+      "total": {
+        "description": "Nombre total d'opérations.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "ops",
+      "total"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "history.list"
+}
