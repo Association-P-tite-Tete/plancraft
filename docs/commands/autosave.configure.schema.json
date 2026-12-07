@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Règle la sauvegarde automatique : activation, intervalle, nombre d'archives gardées.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "enabled": {
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "interval_s": {
+        "description": "Intervalle en secondes (1 à 86 400).",
+        "format": "uint32",
+        "maximum": 86400,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "keep_archives": {
+        "description": "Archives gardées par projet (0 à 1 000).",
+        "format": "uint32",
+        "maximum": 1000,
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "title": "ConfigureInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Réglages de la sauvegarde automatique (préférences de l'application).",
+    "properties": {
+      "enabled": {
+        "description": "Sauvegarde de récupération active (REQ-09).",
+        "type": "boolean"
+      },
+      "interval_s": {
+        "description": "Intervalle entre deux sauvegardes de récupération, en secondes (2 minutes par défaut).",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "keep_archives": {
+        "description": "Nombre d'archives datées gardées par projet (REQ-06, 10 par défaut ; 0 : aucune).",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "enabled",
+      "interval_s",
+      "keep_archives"
+    ],
+    "title": "AutosaveSettings",
+    "type": "object"
+  },
+  "title": "autosave.configure"
+}

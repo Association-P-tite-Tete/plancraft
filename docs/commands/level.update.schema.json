@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie un niveau ; les niveaux posés dessus suivent sa nouvelle hauteur.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_name_taken",
+    "level_not_found",
+    "level_overlap"
+  ],
+  "input": {
+    "$defs": {
+      "LevelKind": {
+        "description": "Type de niveau (S01.4/REQ-05).",
+        "oneOf": [
+          {
+            "const": "cellar",
+            "description": "Cave.",
+            "type": "string"
+          },
+          {
+            "const": "basement",
+            "description": "Sous-sol (garage, pièces semi-enterrées).",
+            "type": "string"
+          },
+          {
+            "const": "ground_floor",
+            "description": "Rez-de-chaussée.",
+            "type": "string"
+          },
+          {
+            "const": "storey",
+            "description": "Étage.",
+            "type": "string"
+          },
+          {
+            "const": "attic",
+            "description": "Combles.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "elevation": {
+        "description": "Altitude du dessus du plancher en mm.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "floor_thickness": {
+        "description": "Épaisseur du plancher en mm.",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "kind": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/LevelKind"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "level_id": {
+        "description": "Niveau à modifier.",
+        "format": "uuid",
+        "type": "string"
+      },
+      "name": {
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "propagate": {
+        "description": "Décaler les niveaux posés sur ce niveau quand son haut bouge (défaut `true`, REQ-07).",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "storey_height": {
+        "description": "Hauteur d'étage en mm.",
+        "format": "double",
+        "minimum": 1.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "level_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "level_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "moved": {
+        "description": "Niveaux supérieurs décalés par la propagation.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "level_id",
+      "moved"
+    ],
+    "title": "UpdateOutput",
+    "type": "object"
+  },
+  "title": "level.update"
+}

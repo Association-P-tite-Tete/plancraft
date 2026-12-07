@@ -58,6 +58,20 @@ pub trait CommandInfo {
     const SUMMARY_KEY: &'static str;
     /// Codes d'erreur que la commande peut renvoyer (hors erreurs du registre).
     const ERRORS: &'static [&'static str] = &[];
+    /// Exemples d'appel publiés dans le catalogue et vérifiés en CI (S02.5/REQ-04, REQ-08).
+    const EXAMPLES: &'static [Example] = &[];
+}
+
+/// Exemple d'appel d'une commande : entrée et sortie attendue, en texte JSON.
+///
+/// Exécuté sur un espace de travail neuf où `project.new {"name": "Maison"}` a ouvert le document
+/// `doc-1`, avec une horloge et un aléa fixes : la sortie est toujours la même (S02.5/REQ-08).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Example {
+    /// Entrée JSON.
+    pub input: &'static str,
+    /// Sortie JSON attendue.
+    pub output: &'static str,
 }
 
 /// Commande en lecture seule sur un contexte `C`.

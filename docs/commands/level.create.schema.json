@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ajoute un niveau (cave, sous-sol, rez-de-chaussée, étage, combles) avec ses hauteurs.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_name_taken",
+    "level_overlap"
+  ],
+  "input": {
+    "$defs": {
+      "LevelKind": {
+        "description": "Type de niveau (S01.4/REQ-05).",
+        "oneOf": [
+          {
+            "const": "cellar",
+            "description": "Cave.",
+            "type": "string"
+          },
+          {
+            "const": "basement",
+            "description": "Sous-sol (garage, pièces semi-enterrées).",
+            "type": "string"
+          },
+          {
+            "const": "ground_floor",
+            "description": "Rez-de-chaussée.",
+            "type": "string"
+          },
+          {
+            "const": "storey",
+            "description": "Étage.",
+            "type": "string"
+          },
+          {
+            "const": "attic",
+            "description": "Combles.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "elevation": {
+        "description": "Altitude du dessus du plancher en mm ; par défaut, au-dessus du plus haut niveau.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "floor_thickness": {
+        "description": "Épaisseur du plancher en mm.",
+        "format": "double",
+        "minimum": 0.0,
+        "type": "number"
+      },
+      "kind": {
+        "$ref": "#/$defs/LevelKind",
+        "description": "Type : `cellar` (cave), `basement` (sous-sol), `ground_floor` (rez-de-chaussée),\n`storey` (étage), `attic` (combles)."
+      },
+      "level_id": {
+        "description": "Identifiant imposé (annulation d'une suppression, rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "name": {
+        "description": "Nom, unique dans le projet (`R+1`).",
+        "minLength": 1,
+        "type": "string"
+      },
+      "storey_height": {
+        "description": "Hauteur d'étage en mm.",
+        "format": "double",
+        "minimum": 1.0,
+        "type": "number"
+      }
+    },
+    "required": [
+      "doc",
+      "name",
+      "kind",
+      "storey_height",
+      "floor_thickness"
+    ],
+    "title": "CreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "elevation": {
+        "description": "Altitude retenue en mm (calculée si absente de l'entrée).",
+        "format": "double",
+        "type": "number"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "level_id",
+      "elevation"
+    ],
+    "title": "CreateOutput",
+    "type": "object"
+  },
+  "title": "level.create"
+}

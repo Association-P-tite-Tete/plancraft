@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Décrit une commande : schémas d'entrée et de sortie, codes d'erreur.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Entrée de `command.describe`.",
+    "properties": {
+      "name": {
+        "description": "Nom de la commande à décrire.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "name"
+    ],
+    "title": "DescribeInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "DescribedExample": {
+        "description": "Exemple d'appel décrit par `command.describe`.",
+        "properties": {
+          "input": true,
+          "output": true
+        },
+        "required": [
+          "input",
+          "output"
+        ],
+        "type": "object"
+      },
+      "Kind": {
+        "description": "Nature d'une commande, d'après le trait qu'elle implémente (REQ-07).",
+        "oneOf": [
+          {
+            "const": "read",
+            "description": "Lecture seule : reçoit le contexte en lecture (`&C`), ne peut pas le modifier.",
+            "type": "string"
+          },
+          {
+            "const": "write",
+            "description": "Modifiante : reçoit le contexte en écriture et rend l'opération inverse (annulable).",
+            "type": "string"
+          },
+          {
+            "const": "session",
+            "description": "Session : agit sur l'espace de travail (créer, ouvrir, fermer un document, écrire un\nfichier) sans modifier le contenu d'un projet. Pas d'inverse, hors historique\n(« Annulation : sans objet » dans les contrats de S01.1 et S01.2).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie de `command.describe`.",
+    "properties": {
+      "errors": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "examples": {
+        "default": [],
+        "description": "Exemples d'appel (S02.5) : entrée et sortie attendue.",
+        "items": {
+          "$ref": "#/$defs/DescribedExample"
+        },
+        "type": "array"
+      },
+      "input_schema": true,
+      "kind": {
+        "$ref": "#/$defs/Kind"
+      },
+      "name": {
+        "type": "string"
+      },
+      "output_schema": true,
+      "summary_key": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "kind",
+      "summary_key",
+      "input_schema",
+      "output_schema",
+      "errors"
+    ],
+    "title": "DescribeOutput",
+    "type": "object"
+  },
+  "title": "command.describe"
+}

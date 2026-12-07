@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Écrit la sauvegarde de récupération des projets modifiés dont l'intervalle est écoulé.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "TickInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$defs": {
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "warnings": {
+        "description": "`autosave_failed` par écriture échouée (REQ-10) ; le travail continue.",
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      },
+      "written": {
+        "description": "Documents dont la récupération vient d'être écrite.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "written",
+      "warnings"
+    ],
+    "title": "TickOutput",
+    "type": "object"
+  },
+  "title": "autosave.tick"
+}

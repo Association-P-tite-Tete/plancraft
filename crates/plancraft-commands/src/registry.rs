@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::builtin;
 use crate::command::{
-    is_valid_name, CommandInfo, Inverse, Kind, Mutation, Origin, Query, Record, Session,
+    is_valid_name, CommandInfo, Example, Inverse, Kind, Mutation, Origin, Query, Record, Session,
 };
 use crate::error::{codes, CommandError};
 
@@ -42,6 +42,7 @@ pub(crate) struct Entry<C> {
     pub(crate) name: &'static str,
     pub(crate) summary_key: &'static str,
     pub(crate) errors: Vec<&'static str>,
+    pub(crate) examples: &'static [Example],
     pub(crate) input_schema: Value,
     pub(crate) output_schema: Value,
     validator: jsonschema::Validator,
@@ -161,6 +162,7 @@ impl<C: Clone + 'static> Registry<C> {
                 name,
                 summary_key: I::SUMMARY_KEY,
                 errors,
+                examples: I::EXAMPLES,
                 input_schema,
                 output_schema,
                 validator,

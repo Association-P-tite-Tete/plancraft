@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Rejoue l'historique depuis le projet de départ dans un nouveau document.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "io_error",
+    "replay_failed"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document dont l'historique est rejoué.",
+        "type": "string"
+      },
+      "until": {
+        "description": "Dernière opération à rejouer (incluse) ; par défaut toutes les opérations appliquées.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ReplayInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "doc": {
+        "description": "Nouveau document obtenu par le rejeu.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ReplayOutput",
+    "type": "object"
+  },
+  "title": "history.replay"
+}

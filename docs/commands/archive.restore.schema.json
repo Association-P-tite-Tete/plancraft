@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ouvre une archive datée ou la sauvegarde de récupération comme nouveau document.",
+  "errors": [
+    "archive_not_found",
+    "command_not_found",
+    "doc_not_found",
+    "file_corrupted",
+    "invalid_input",
+    "invalid_project",
+    "schema_too_new"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "archive_id": {
+        "description": "Archive (`archive.list`) ou `recovery` pour la sauvegarde de récupération.",
+        "type": "string"
+      },
+      "doc": {
+        "description": "Document dont on ouvre une archive.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "archive_id"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$defs": {
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "doc": {
+        "description": "Nouveau document ouvert depuis l'archive.",
+        "type": "string"
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "warnings"
+    ],
+    "title": "RestoreOutput",
+    "type": "object"
+  },
+  "title": "archive.restore"
+}

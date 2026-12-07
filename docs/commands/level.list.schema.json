@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les niveaux par altitude, avec hauteur sous plafond et état enterré.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "LevelKind": {
+        "description": "Type de niveau (S01.4/REQ-05).",
+        "oneOf": [
+          {
+            "const": "cellar",
+            "description": "Cave.",
+            "type": "string"
+          },
+          {
+            "const": "basement",
+            "description": "Sous-sol (garage, pièces semi-enterrées).",
+            "type": "string"
+          },
+          {
+            "const": "ground_floor",
+            "description": "Rez-de-chaussée.",
+            "type": "string"
+          },
+          {
+            "const": "storey",
+            "description": "Étage.",
+            "type": "string"
+          },
+          {
+            "const": "attic",
+            "description": "Combles.",
+            "type": "string"
+          }
+        ]
+      },
+      "ListedLevel": {
+        "description": "Niveau listé, avec ses valeurs dérivées.",
+        "properties": {
+          "clear_height": {
+            "description": "Hauteur sous plafond en mm : hauteur d'étage moins l'épaisseur du plancher du niveau\nau-dessus (REQ-02).",
+            "format": "double",
+            "type": "number"
+          },
+          "elevation": {
+            "format": "double",
+            "type": "number"
+          },
+          "floor_thickness": {
+            "format": "double",
+            "type": "number"
+          },
+          "kind": {
+            "$ref": "#/$defs/LevelKind"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "storey_height": {
+            "format": "double",
+            "type": "number"
+          },
+          "underground": {
+            "description": "Altitude de plancher négative (REQ-04).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "level_id",
+          "name",
+          "kind",
+          "elevation",
+          "storey_height",
+          "floor_thickness",
+          "clear_height",
+          "underground"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "levels": {
+        "description": "Niveaux par altitude croissante (REQ-06).",
+        "items": {
+          "$ref": "#/$defs/ListedLevel"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "levels"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "level.list"
+}

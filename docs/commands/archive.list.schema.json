@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les versions précédentes du projet (archives datées) avec date et taille.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document dont on liste les archives.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ListedArchive": {
+        "properties": {
+          "archive_id": {
+            "type": "string"
+          },
+          "at": {
+            "$ref": "#/$defs/Timestamp",
+            "description": "Date de l'archive (UTC)."
+          },
+          "bytes": {
+            "description": "Taille en octets.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "archive_id",
+          "at",
+          "bytes"
+        ],
+        "type": "object"
+      },
+      "Timestamp": {
+        "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "archives": {
+        "description": "Archives datées, de la plus récente à la plus ancienne.",
+        "items": {
+          "$ref": "#/$defs/ListedArchive"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "archives"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "archive.list"
+}

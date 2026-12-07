@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ajoute une ressource (image, PDF, modèle) au projet, stockée une seule fois.",
+  "errors": [
+    "asset_too_large",
+    "command_not_found",
+    "doc_not_found",
+    "file_not_found",
+    "invalid_input",
+    "io_error",
+    "unsupported_media_type"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Entrée de `asset.add` : exactement une source parmi `path`, `base64` et `blob`.",
+    "properties": {
+      "base64": {
+        "description": "Contenu encodé en base64 (RFC 4648).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "blob": {
+        "description": "Ressource déjà chargée dans le document (son empreinte) : sert à l'annulation de\n`asset.remove`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "media_type": {
+        "description": "Type de média : `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`,\n`application/pdf` ou `model/gltf-binary`.",
+        "type": "string"
+      },
+      "name": {
+        "description": "Nom d'origine, pour l'affichage.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "path": {
+        "description": "Fichier de l'hôte à importer.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "media_type"
+    ],
+    "title": "AddInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "asset_id": {
+        "description": "Identifiant de la ressource : empreinte SHA-256 du contenu.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "asset_id"
+    ],
+    "title": "AddOutput",
+    "type": "object"
+  },
+  "title": "asset.add"
+}

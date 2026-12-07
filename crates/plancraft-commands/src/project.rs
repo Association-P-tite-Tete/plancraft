@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::autosave::AutosaveSettings;
 use crate::history::{History, DEFAULT_HISTORY_LIMIT};
-use crate::{CommandError, CommandInfo, Query, Registry, Session};
+use crate::{CommandError, CommandInfo, Example, Query, Registry, Session};
 
 /// Horloge et source d'aléa fournies par l'hôte (application, CLI, navigateur, tests).
 ///
@@ -468,6 +468,10 @@ impl CommandInfo for ProjectNew {
     const NAME: &'static str = "project.new";
     const SUMMARY_KEY: &'static str = "project-new-summary";
     const ERRORS: &'static [&'static str] = &["template_not_found"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"name": "Maison"}"#,
+        output: r#"{"doc": "doc-1", "project_id": "01a24f84-4c00-7000-8000-000000000001"}"#,
+    }];
 }
 impl Session<Workspace> for ProjectNew {
     fn run(&self, input: NewInput, ws: &mut Workspace) -> Result<NewOutput, CommandError> {

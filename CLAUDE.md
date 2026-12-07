@@ -37,5 +37,6 @@ Le script `scripts/cloud-setup.sh` prépare une session Claude Code cloud : Rust
 ## Méthode de travail d'une story
 1. Lire le ticket et la story `docs/stories/<id>.md` (critères d'acceptation).
 2. Écrire les tests d'abord, puis le code.
-3. Mettre à jour `docs/commands.md` si une commande est ajoutée.
+3. Si le registre change : remarques dans `docs/commands-notes.md`, puis
+   `cargo run -p plancraft-cli -- docs commands` (régénère `docs/commands.md` et `docs/commands/`).
 4. `fmt` + `clippy` + `test` verts, puis PR avec la case clean-room cochée.
