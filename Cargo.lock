@@ -1588,6 +1588,7 @@ dependencies = [
  "bytemuck",
  "lyon",
  "plancraft-commands",
+ "plancraft-geom",
  "plancraft-model",
  "png",
  "pollster",

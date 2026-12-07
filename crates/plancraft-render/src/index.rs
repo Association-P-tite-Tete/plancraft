@@ -57,6 +57,7 @@ impl SpatialIndex {
         self.tree
             .locate_in_envelope_intersecting(area)
             .map(|e| e.data)
+            .filter(|&i| !scene.items[i].object_id.is_nil())
             .filter(|&i| hit(&scene.items[i].shape, p, tolerance))
             .max()
     }

@@ -12,6 +12,7 @@ pub mod gpu;
 pub mod hatch;
 pub mod index;
 pub mod mesh;
+pub mod model;
 pub mod scene;
 
 use plancraft_commands::view::{grid_step, style, PlanView, Style, GRID_MIN_PX};
@@ -20,6 +21,7 @@ use plancraft_model::ProjectId;
 pub use gpu::{Adapter, Camera, Gpu, GpuMesh, RenderError};
 pub use index::SpatialIndex;
 pub use mesh::Mesh;
+pub use model::plan_scene;
 pub use scene::{Item, Layer, Point, Scene, Shape};
 
 /// Image RGBA 8 bits, lignes de haut en bas.

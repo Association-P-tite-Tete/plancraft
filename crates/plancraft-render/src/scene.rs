@@ -1,8 +1,8 @@
 //! Scène de la vue plan : ce qu'il faut dessiner, indépendamment du GPU.
 //!
 //! Chaque objet du modèle se traduit en éléments de scène (contour, couches coupées avec leur
-//! matériau, catégorie). Les murs (S03.1) et les autres objets ajouteront leur traduction ; la vue
-//! ne fait que lire.
+//! matériau, catégorie) : [`crate::model::plan_scene`] pour les murs (S03.1) ; chaque nouvel objet
+//! y ajoute sa traduction. La vue ne fait que lire.
 
 use plancraft_model::ProjectId;
 
@@ -34,7 +34,8 @@ pub struct Layer {
     pub material: String,
 }
 
-/// Élément de scène.
+/// Élément de scène. Un élément d'identifiant nul ([`ProjectId::nil`]) est un tracé
+/// d'ensemble qui ne se sélectionne pas.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Item {
     /// Objet du modèle dessiné par cet élément (sélection, survol).
@@ -46,6 +47,9 @@ pub struct Item {
     pub shape: Shape,
     /// Couches coupées, dessinées dans l'ordre ; vide pour un élément sans épaisseur.
     pub layers: Vec<Layer>,
+    /// Tracer le contour de la forme. Les morceaux de murs n'en ont pas : le contour d'ensemble
+    /// des murs raccordés est un élément à part, sans traits intérieurs aux raccords.
+    pub stroke: bool,
     /// Version de l'objet : le pavage mis en cache est refait quand elle change.
     pub version: u64,
 }
