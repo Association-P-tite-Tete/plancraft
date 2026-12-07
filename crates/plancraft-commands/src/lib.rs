@@ -1,14 +1,46 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! Registre de commandes de PlanCraft (S02.1).
+//!
+//! Toute fonction du logiciel est une commande de ce registre (INV-1) : l'interface, la CLI et le
+//! serveur MCP l'appellent par son nom avec une entrée JSON validée par son schéma (INV-2).
+//! Une commande modifiante rend son inverse pour l'annulation (INV-3) ; les erreurs portent une
+//! clé de traduction (INV-6).
+//!
+//! ```
+//! use plancraft_commands::{CommandInfo, Query, Registry, CommandError};
+//! use schemars::JsonSchema;
+//! use serde::{Deserialize, Serialize};
+//!
+//! #[derive(Deserialize, JsonSchema)]
+//! struct In { text: String }
+//! #[derive(Serialize, JsonSchema)]
+//! struct Out { text: String }
+//!
+//! struct Echo;
+//! impl CommandInfo for Echo {
+//!     type Input = In;
+//!     type Output = Out;
+//!     const NAME: &'static str = "demo.echo";
+//!     const SUMMARY_KEY: &'static str = "demo-echo-summary";
+//! }
+//! impl Query<()> for Echo {
+//!     fn run(&self, input: In, _: &()) -> Result<Out, CommandError> {
+//!         Ok(Out { text: input.text })
+//!     }
+//! }
+//!
+//! let mut reg = Registry::<()>::new();
+//! reg.register_query(Echo).unwrap();
+//! let out = reg.execute("demo.echo", serde_json::json!({"text": "salut"}), &mut ()).unwrap();
+//! assert_eq!(out.output["text"], "salut");
+//! ```
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+mod builtin;
+mod command;
+mod error;
+pub mod i18n;
+mod registry;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub use builtin::{DescribeOutput, ListOutput, ListedCommand};
+pub use command::{is_valid_name, CommandInfo, Done, Inverse, Kind, Mutation, Query};
+pub use error::{codes, message_key, CommandError};
+pub use registry::{schema, Outcome, Registry};
