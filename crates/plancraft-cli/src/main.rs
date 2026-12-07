@@ -58,6 +58,12 @@ enum Cmd {
         /// Nom de la commande.
         name: String,
     },
+    /// Serveur MCP (spécification 2026-07-28) : stdio par défaut, Streamable HTTP avec --http.
+    Mcp {
+        /// Adresse d'écoute HTTP (`127.0.0.1:8765`) ; sans elle, dialogue sur stdio.
+        #[arg(long, value_name = "ADRESSE:PORT")]
+        http: Option<String>,
+    },
 }
 
 fn read_source(arg: &str) -> Result<String, CommandError> {
@@ -249,6 +255,33 @@ fn main() -> ExitCode {
             }
             report.exit_code()
         }
+        Cmd::Mcp { http } => mcp(lang, http),
     };
     ExitCode::from(code as u8)
+}
+
+/// `plancraft-cli mcp` : la sortie standard est réservée au protocole, les journaux vont sur la
+/// sortie d'erreur.
+fn mcp(lang: &str, http: Option<String>) -> i32 {
+    let server = plancraft_mcp::PlanCraftServer::new(Arc::new(SystemEnv::new()), lang);
+    let runtime = match tokio::runtime::Runtime::new() {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("serveur MCP : {e}");
+            return exit::FILE;
+        }
+    };
+    let result = runtime.block_on(async move {
+        match http {
+            Some(address) => plancraft_mcp::serve_http(server, &address).await,
+            None => plancraft_mcp::serve_stdio(server).await,
+        }
+    });
+    match result {
+        Ok(()) => exit::OK,
+        Err(e) => {
+            eprintln!("serveur MCP : {e}");
+            exit::FILE
+        }
+    }
 }
