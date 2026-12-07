@@ -68,7 +68,7 @@ fn rewrite(archive: &[u8], edit: impl FnOnce(&mut BTreeMap<String, Vec<u8>>)) ->
 #[test]
 fn req01_req02_req03_contenu_de_l_archive() {
     let (p, assets) = project_with_image();
-    let archive = write_archive(&p, &assets, "PlanCraft test", now());
+    let archive = write_archive(&p, &assets, &BTreeMap::new(), "PlanCraft test", now());
     let e = entries(&archive);
     let id = sha256_hex(PNG);
     let names: Vec<_> = e.keys().cloned().collect();
@@ -95,7 +95,7 @@ fn req01_req02_req03_contenu_de_l_archive() {
 #[test]
 fn req04_relecture() {
     let (p, assets) = project_with_image();
-    let opened = read_archive(&write_archive(&p, &assets, "t", now())).unwrap();
+    let opened = read_archive(&write_archive(&p, &assets, &BTreeMap::new(), "t", now())).unwrap();
     assert_eq!(opened.project, p);
     assert_eq!(opened.assets, assets);
     assert!(opened.missing_assets.is_empty());
@@ -105,15 +105,15 @@ fn req04_relecture() {
 fn ecriture_deterministe() {
     let (p, assets) = project_with_image();
     assert_eq!(
-        write_archive(&p, &assets, "t", now()),
-        write_archive(&p, &assets, "t", now())
+        write_archive(&p, &assets, &BTreeMap::new(), "t", now()),
+        write_archive(&p, &assets, &BTreeMap::new(), "t", now())
     );
 }
 
 #[test]
 fn req07_octet_modifie() {
     let (p, assets) = project_with_image();
-    let archive = write_archive(&p, &assets, "t", now());
+    let archive = write_archive(&p, &assets, &BTreeMap::new(), "t", now());
     let bad = rewrite(&archive, |e| {
         let pj = e.get_mut("project.json").unwrap();
         let i = pj.iter().position(|b| *b == b'E').unwrap();
@@ -147,7 +147,7 @@ fn req07_octet_modifie() {
 #[test]
 fn chemins_suspects_refuses() {
     let (p, assets) = project_with_image();
-    let archive = write_archive(&p, &assets, "t", now());
+    let archive = write_archive(&p, &assets, &BTreeMap::new(), "t", now());
     for name in ["../evil.txt", "/abs.txt", "a/../../b", "C:\\x"] {
         let bad = rewrite(&archive, |e| {
             e.insert(name.into(), b"x".to_vec());
@@ -163,9 +163,12 @@ fn chemins_suspects_refuses() {
 fn req08_ressource_manquante() {
     let (p, assets) = project_with_image();
     let id = sha256_hex(PNG);
-    let bad = rewrite(&write_archive(&p, &assets, "t", now()), |e| {
-        e.remove(&format!("assets/{id}.png"));
-    });
+    let bad = rewrite(
+        &write_archive(&p, &assets, &BTreeMap::new(), "t", now()),
+        |e| {
+            e.remove(&format!("assets/{id}.png"));
+        },
+    );
     let opened = read_archive(&bad).unwrap();
     assert_eq!(opened.missing_assets, [id]);
     assert!(opened.assets.is_empty());
@@ -177,7 +180,7 @@ fn req10_ressource_non_referencee_omise() {
     let (mut p, mut assets) = project_with_image();
     assets.insert(sha256_hex(b"orpheline"), Arc::new(b"orpheline".to_vec()));
     p.assets.clear();
-    let e = entries(&write_archive(&p, &assets, "t", now()));
+    let e = entries(&write_archive(&p, &assets, &BTreeMap::new(), "t", now()));
     assert!(
         e.keys().all(|k| !k.starts_with("assets/")),
         "{:?}",
@@ -188,7 +191,7 @@ fn req10_ressource_non_referencee_omise() {
 #[test]
 fn format_invalide_dans_l_archive() {
     let (p, assets) = project_with_image();
-    let archive = write_archive(&p, &assets, "t", now());
+    let archive = write_archive(&p, &assets, &BTreeMap::new(), "t", now());
     // project.json remplacé par un projet trop récent, manifeste mis à jour : erreur de format
     let mut v: serde_json::Value =
         serde_json::from_slice(&entries(&archive)["project.json"]).unwrap();
@@ -251,7 +254,8 @@ fn aller_retour_par_proprietes() {
                 height: 2500.0,
             });
         }
-        let opened = read_archive(&write_archive(&p, &assets, "t", now())).unwrap();
+        let opened =
+            read_archive(&write_archive(&p, &assets, &BTreeMap::new(), "t", now())).unwrap();
         assert_eq!((opened.project, opened.assets), (p, assets));
     }
 }
@@ -276,7 +280,7 @@ fn req13_cache_par_contenu() {
     assert_eq!(cache.computed, 5);
     // Réouverture : mêmes contenus, aucun recalcul
     let (_, assets) = project_with_image();
-    let reopened = read_archive(&write_archive(&p, &assets, "t", now()))
+    let reopened = read_archive(&write_archive(&p, &assets, &BTreeMap::new(), "t", now()))
         .unwrap()
         .project;
     for l in &reopened.levels {
@@ -298,4 +302,25 @@ fn req13_cache_par_contenu() {
         .collect();
     cache.retain_keys(&live);
     assert_eq!(cache.len(), 5);
+}
+
+/// S01.3/REQ-08 : fichiers annexes (historique) écrits, listés au manifeste et relus.
+#[test]
+fn fichiers_annexes() {
+    let (p, assets) = project_with_image();
+    let mut extra = BTreeMap::new();
+    extra.insert("history.jsonl".to_owned(), b"{\"a\":1}\n".to_vec());
+    extra.insert("../evasion".to_owned(), b"x".to_vec());
+    extra.insert("project.json".to_owned(), b"x".to_vec());
+    let archive = write_archive(&p, &assets, &extra, "t", now());
+    let opened = read_archive(&archive).unwrap();
+    assert_eq!(opened.project, p);
+    assert_eq!(opened.assets, assets);
+    assert_eq!(opened.extra.len(), 1);
+    assert_eq!(opened.extra["history.jsonl"], b"{\"a\":1}\n");
+    assert!(opened
+        .manifest
+        .files
+        .iter()
+        .any(|f| f.path == "history.jsonl"));
 }

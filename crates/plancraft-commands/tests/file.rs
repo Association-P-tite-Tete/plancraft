@@ -105,6 +105,8 @@ fn req01_req02_req03_enregistrement() {
         zip_names(&path),
         [
             format!("assets/{id}.png"),
+            "history-base.json".into(),
+            "history.jsonl".into(),
             "manifest.json".into(),
             "project.json".into()
         ]
@@ -118,7 +120,7 @@ fn req01_req02_req03_enregistrement() {
     let m: Value = serde_json::from_str(&m).unwrap();
     assert!(m["application"].as_str().unwrap().starts_with("PlanCraft "));
     assert_eq!(m["saved_at"], "2026-12-07T13:45:00Z");
-    assert_eq!(m["files"].as_array().unwrap().len(), 2);
+    assert_eq!(m["files"].as_array().unwrap().len(), 4);
 }
 
 #[test]

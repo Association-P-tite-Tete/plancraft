@@ -71,6 +71,36 @@ pub trait Query<C>: CommandInfo + Send + Sync + 'static {
 /// d'avant l'appel (REQ-06), la commande n'a pas à se nettoyer elle-même.
 pub trait Mutation<C>: CommandInfo + Send + Sync + 'static {
     fn run(&self, input: Self::Input, ctx: &mut C) -> Result<Done<Self::Output>, CommandError>;
+
+    /// Entrée à enregistrer dans l'historique pour un rejeu déterministe (S01.3) : une commande
+    /// qui génère des identifiants les y ajoute (tirés de `output`), pour que le rejeu les
+    /// réutilise au lieu d'en générer d'autres. Par défaut : l'entrée telle quelle.
+    fn recorded_input(&self, input: &Value, output: &Self::Output) -> Value {
+        let _ = output;
+        input.clone()
+    }
+}
+
+/// Origine d'une exécution, notée dans l'historique (S01.3/REQ-11).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Origin {
+    /// Interface graphique (valeur par défaut de `Registry::execute`).
+    Ui,
+    /// Ligne de commande `plancraft-cli`.
+    Cli,
+    /// Serveur MCP (agent IA).
+    Mcp,
+}
+
+/// Opération modifiante réussie, transmise à l'enregistreur du registre (historique).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Record {
+    pub command: String,
+    /// Entrée à rejouer (voir [`Mutation::recorded_input`]).
+    pub input: Value,
+    pub inverse: Inverse,
+    pub origin: Origin,
 }
 
 /// Commande de session sur un contexte `C` : elle modifie l'espace de travail, pas un projet.

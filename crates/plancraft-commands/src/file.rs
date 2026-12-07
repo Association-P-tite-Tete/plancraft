@@ -10,6 +10,7 @@ use plancraft_model::{
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::history::{History, HISTORY_BASE_FILE, HISTORY_BLOBS_DIR, HISTORY_FILE};
 use crate::project::{format_error, Document, Workspace};
 use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Registry, Session};
 
@@ -88,10 +89,34 @@ impl Session<Workspace> for ProjectOpen {
                 }
             })
             .collect();
+        let history = History::from_files(
+            &opened.project,
+            opened.extra.get(HISTORY_BASE_FILE).map(Vec::as_slice),
+            opened.extra.get(HISTORY_FILE).map(Vec::as_slice),
+        )
+        .map_err(|detail| {
+            CommandError::new("file_corrupted")
+                .param("path", input.path.clone())
+                .param("detail", detail)
+        })?;
+        let mut assets = opened.assets;
+        for (path, bytes) in opened.extra {
+            if let Some(id) = path.strip_prefix(HISTORY_BLOBS_DIR) {
+                if sha256_hex(&bytes) != id {
+                    return Err(CommandError::new("file_corrupted")
+                        .param("path", input.path.clone())
+                        .param("detail", format!("{path} : empreinte fausse")));
+                }
+                assets
+                    .entry(id.to_owned())
+                    .or_insert_with(|| Arc::new(bytes));
+            }
+        }
         let doc = ws.insert(Document {
             project: opened.project,
-            assets: opened.assets,
+            assets,
             path: Some(input.path),
+            history: Arc::new(history),
         });
         Ok(OpenOutput { doc, warnings })
     }
@@ -133,7 +158,8 @@ impl Session<Workspace> for ProjectSave {
             .path
             .or_else(|| d.path.clone())
             .ok_or_else(|| CommandError::new("path_required").at("/path"))?;
-        let archive = write_archive(&d.project, &d.assets, APPLICATION, now);
+        let extra = d.history.to_files(&d.project, &d.assets, ws.env())?;
+        let archive = write_archive(&d.project, &d.assets, &extra, APPLICATION, now);
         ws.env()
             .write_file_atomic(&path, &archive)
             .map_err(|e| e.into_command_error())?;
@@ -302,6 +328,18 @@ impl Mutation<Workspace> for AssetAdd {
             output: AddOutput { asset_id: id },
             inverse,
         })
+    }
+
+    /// L'historique garde l'empreinte (`blob`) au lieu du fichier ou du base64 : rejeu sans
+    /// relire le fichier d'origine, `history.jsonl` sans le contenu (S01.3).
+    fn recorded_input(&self, input: &serde_json::Value, output: &AddOutput) -> serde_json::Value {
+        let mut v = input.clone();
+        if let Some(obj) = v.as_object_mut() {
+            obj.remove("path");
+            obj.remove("base64");
+            obj.insert("blob".into(), output.asset_id.clone().into());
+        }
+        v
     }
 }
 

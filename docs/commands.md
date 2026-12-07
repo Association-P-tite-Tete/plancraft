@@ -17,6 +17,9 @@ CI. Schémas complets : `command.describe {"name": "<commande>"}`.
 - Erreur : `{code, message_key, params, path}` ; `path` est un pointeur JSON (RFC 6901) vers le
   champ fautif, vide sinon ; `message_key` se traduit (français par défaut).
 - Erreurs possibles pour toute commande : `command_not_found`, `invalid_input`.
+- Historique : chaque commande `write` réussie est enregistrée dans l'historique du document
+  visé par son champ `doc`, avec son origine (`ui`, `cli`, `mcp`). Une commande qui génère des
+  identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise.
 
 ## Registre (`command.*`)
 
@@ -37,6 +40,23 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 | `project.open` | session | `{path}` (fichier `.plancraft`) | `{doc, warnings: [{code, message_key, params}]}` ; un avertissement `asset_missing` par ressource absente | `file_not_found`, `file_corrupted`, `schema_too_new`, `invalid_project`, `io_error` | S01.2 |
 | `project.save` | session | `{doc, path?}` (défaut : fichier du document) | `{path, bytes}` ; écriture dans un fichier temporaire puis renommage | `doc_not_found`, `path_required`, `io_error` | S01.2 |
 | `project.close` | session | `{doc}` | `{}` ; l'identifiant est ensuite refusé | `doc_not_found` | S01.2 |
+
+## Historique (`history.*`)
+
+Les opérations d'un groupe (`history.begin_group` … `history.end_group`) s'annulent et se
+rétablissent en une fois ; un groupe ouvert dans un groupe ouvert n'en fait qu'un. Au-delà de
+1 000 opérations par document (`Workspace::history_limit`), les plus anciennes sont gardées sur
+disque par l'hôte et relues à l'annulation. L'historique est écrit dans l'archive
+(`history.jsonl`, voir `docs/format/`).
+
+| Commande | Nature | Entrée | Sortie | Erreurs | Story |
+| --- | --- | --- | --- | --- | --- |
+| `history.undo` | session | `{doc}` | `{undone: op_id}` ; annule la dernière opération appliquée, ou tout son groupe | `doc_not_found`, `nothing_to_undo`, `io_error` | S01.3 |
+| `history.redo` | session | `{doc}` | `{redone: op_id}` ; rétablit la dernière opération annulée, ou tout son groupe ; une nouvelle commande `write` après une annulation efface ce qui restait à rétablir | `doc_not_found`, `nothing_to_redo` | S01.3 |
+| `history.list` | read | `{doc, limit?, offset?}` | `{ops: [{op_id, at, command, origin, undone, group?}], total}` de la plus ancienne à la plus récente | `doc_not_found`, `io_error` | S01.3 |
+| `history.replay` | session | `{doc, until?: op_id}` | `{doc}` : nouveau document, rejoué depuis le projet de départ de l'historique jusqu'à `until` inclus (par défaut toutes les opérations appliquées) | `doc_not_found`, `replay_failed` (`op_id`, `command`, `cause`), `io_error` | S01.3 |
+| `history.begin_group` | session | `{doc, label}` | `{}` | `doc_not_found` | S01.3 |
+| `history.end_group` | session | `{doc}` | `{}` | `doc_not_found`, `no_open_group` | S01.3 |
 
 ## Ressources (`asset.*`)
 

@@ -64,6 +64,9 @@ n'importe quel outil d'archive) :
 | `project.json` | le projet, décrit ci-dessus (compressé) |
 | `manifest.json` | `format_version` (version du conteneur, `1`), `application`, `saved_at`, et pour chaque autre fichier `path`, `sha256`, `size` |
 | `assets/<sha256>.<ext>` | une ressource par empreinte SHA-256 de son contenu, référencée par la table `assets` de `project.json` ; images et PDF stockés sans recompression |
+| `history-base.json` | projet de départ de l'historique, même format que `project.json` (point de départ de `history.replay`) |
+| `history.jsonl` | historique : une opération JSON par ligne, de la plus ancienne à la plus récente : `op_id`, `at`, `command`, `input`, `inverse` (`{command, input}`), `origin` (`ui`, `cli`, `mcp`), `group?` (`{id, label}`), `undone` ; les opérations annulées (à rétablir) sont en fin de fichier |
+| `history/blobs/<sha256>` | ressources citées par l'historique que le projet ne référence plus (retirées, ajout annulé), pour que le rejeu reste possible |
 
 - À l'ouverture, chaque empreinte du manifeste est contrôlée : une différence refuse le fichier
   (`file_corrupted`). Une ressource référencée mais absente n'empêche pas l'ouverture : elle est
@@ -71,5 +74,6 @@ n'importe quel outil d'archive) :
 - Les chemins absolus, avec `..`, `\` ou `:` sont refusés.
 - L'enregistrement écrit un fichier temporaire puis le renomme sur la cible : une coupure
   pendant l'écriture laisse l'ancien fichier intact.
-- Seules les ressources encore référencées sont écrites ; l'archive est identique à l'octet
+- Un fichier sans `history-base.json` s'ouvre avec un historique vide qui part du projet lu.
+- Seules les ressources encore référencées (par le projet ou l'historique) sont écrites ; l'archive est identique à l'octet
   pour un même projet et une même date d'enregistrement.
