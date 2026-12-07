@@ -1,0 +1,75 @@
+# Sécurité de PlanCraft
+
+## Signaler une vulnérabilité
+
+**Ne publiez pas de ticket public pour une faille de sécurité.**
+
+Utilisez le signalement privé de GitHub : onglet **Security** du dépôt, puis
+**Report a vulnerability** (https://github.com/Association-P-tite-Tete/plancraft/security/advisories/new).
+Seuls les responsables du projet voient votre message.
+
+Indiquez si possible : la version ou le commit, le système, les étapes pour reproduire, l'impact
+supposé et, s'il existe, un fichier de projet minimal qui déclenche le problème (sans données
+personnelles).
+
+## Délais de réponse
+
+PlanCraft est maintenu par une association loi 1901, avec des bénévoles. Nous nous engageons à :
+
+| Étape | Délai |
+| --- | --- |
+| Accusé de réception | 7 jours |
+| Première évaluation (confirmée ou non, gravité) | 30 jours |
+| Correctif ou mesure de contournement pour une faille grave | 90 jours au plus, avec vous |
+
+Nous publions un avis de sécurité GitHub (avec identifiant CVE si nécessaire) quand le correctif
+est disponible, et nous vous créditons si vous le souhaitez.
+
+## Versions suivies
+
+| Version | Correctifs de sécurité |
+| --- | --- |
+| Dernière version publiée | oui |
+| Branche `main` | oui |
+| Versions précédentes | non (avant la version 1.0) |
+
+Après la version 1.0, la version majeure précédente recevra les correctifs de sécurité pendant
+6 mois après la sortie de la suivante.
+
+## Vérifier un fichier téléchargé
+
+Chaque version GitHub contient, pour chaque fichier publié :
+
+- `*.sigstore.json` : signature sigstore sans clé, liée au workflow `release.yml` de ce dépôt ;
+- une attestation de provenance (SLSA) enregistrée par GitHub ;
+- `*.cdx.json` : la nomenclature logicielle (SBOM CycloneDX) de chaque crate ;
+- `SHA256SUMS` : les sommes de contrôle.
+
+Avec [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) :
+
+```sh
+cosign verify-blob --bundle plancraft-cli-v0.1.0-x86_64-unknown-linux-gnu.tar.gz.sigstore.json \
+  --certificate-identity-regexp '^https://github.com/Association-P-tite-Tete/plancraft/\.github/workflows/release\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  plancraft-cli-v0.1.0-x86_64-unknown-linux-gnu.tar.gz
+```
+
+Avec la [CLI GitHub](https://cli.github.com/) (provenance) :
+
+```sh
+gh attestation verify plancraft-cli-v0.1.0-x86_64-unknown-linux-gnu.tar.gz \
+  --repo Association-P-tite-Tete/plancraft
+```
+
+Les binaires de l'application de bureau seront en plus signés par les mécanismes des systèmes
+(Windows, macOS) quand elle sera publiée.
+
+## Dépendances
+
+La CI refuse une dépendance à vulnérabilité connue (base RustSec) ou de licence incompatible avec
+MIT OR Apache-2.0 (`deny.toml`, workflows `securite.yml` et `pr-checks.yml`). Une exception est
+écrite dans `deny.toml` avec sa raison et une date de revue.
+
+## Règlement européen sur la cyber-résilience
+
+Évaluation : [docs/security/cra.md](docs/security/cra.md).

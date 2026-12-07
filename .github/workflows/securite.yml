@@ -1,0 +1,25 @@
+# Sécurité de la chaîne logicielle (S00.6).
+# - Vulnérabilités connues des dépendances (RustSec) à chaque PR, sur main et chaque jour :
+#   une nouvelle alerte apparaît sans changement de code, d'où le passage quotidien.
+# - Licences : job « Licences des dépendances » de pr-checks.yml (même deny.toml).
+name: Sécurité
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  advisories:
+    name: Vulnérabilités des dépendances
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories
