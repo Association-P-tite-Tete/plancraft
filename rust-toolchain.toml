@@ -1,0 +1,8 @@
+# Version de Rust fixée pour tout le dépôt (S00.1/REQ-02).
+# La CI, le script de setup cloud et les postes locaux lisent ce fichier.
+# Monter de version = une PR qui modifie ce fichier et passe la CI sur les trois systèmes.
+[toolchain]
+channel = "1.97.0"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"

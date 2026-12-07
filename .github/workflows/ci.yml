@@ -1,15 +1,59 @@
 name: CI
 on: [push, pull_request]
+
+# Une seule exécution par branche ou PR : une nouvelle poussée annule la précédente.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Crates du cœur qui doivent compiler pour le navigateur (S00.1/REQ-07).
+  # Ne jamais y mettre un crate qui dépend de Tauri ou d'une bibliothèque système.
+  WASM_CRATES: "-p plancraft-model -p plancraft-commands"
+
 jobs:
-  rust:
+  # fmt + clippy + test sur les trois systèmes (S00.1/REQ-03 à REQ-06).
+  build:
+    name: rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      # Installe la version, les composants et les cibles de rust-toolchain.toml (REQ-02).
+      - run: rustup toolchain install
+      - run: rustc --version
+      # Cache des dépendances et de target/ entre exécutions (REQ-08).
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+
+  # Le cœur compile pour wasm32 (S00.1/REQ-07) et le workspace reste sous crates/ et apps/ (REQ-01).
+  wasm32:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with: { components: "rustfmt, clippy" }
-      - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace -- -D warnings
-      - run: cargo test --workspace
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo metadata --no-deps --format-version 1 | python3 scripts/ci/check_workspace.py
+      - run: cargo build $WASM_CRATES --target wasm32-unknown-unknown
+
+  # Contrôle obligatoire de la branche protégée (REQ-09) : le ruleset exige un contrôle nommé « rust ».
+  # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.
+  rust:
+    if: always()
+    needs: [build, wasm32]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Résultat des jobs Rust
+        run: |
+          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}"
+          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success"
+
   stories:
     runs-on: ubuntu-latest
     steps:

@@ -18,7 +18,9 @@ Lire d'abord : `README.md`, `CONTRIBUTING.md` (règles clean-room), `docs/prd.md
   annulation, test, exposition CLI + MCP. Jamais de logique accessible seulement depuis l'interface.
 
 ## Commandes utiles
-- `cargo build --workspace`, `cargo test --workspace`, `cargo clippy --workspace -- -D warnings`
+- `cargo build --workspace`, `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`
+- `cargo build -p plancraft-model -p plancraft-commands --target wasm32-unknown-unknown` (cœur compilable pour le navigateur)
+- Version de Rust fixée dans `rust-toolchain.toml` (installée automatiquement par rustup)
 - `cargo run -p plancraft-cli -- --help`
 - `cargo run -p plancraft-cli -- mcp` (serveur MCP local)
 
