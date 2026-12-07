@@ -38,3 +38,6 @@ Thumbs.db
 
 # Python
 __pycache__/
+
+# SBOM générés (cargo cyclonedx), publiés avec les versions
+*.cdx.json

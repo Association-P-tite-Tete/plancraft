@@ -20,3 +20,12 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+
+# Vulnérabilités connues (base RustSec) : S00.6/REQ-06, job « Vulnérabilités des dépendances »
+# de .github/workflows/securite.yml. Toute exception est listée ici avec son identifiant,
+# la raison et une date de revue ; sans exception, une vulnérabilité connue fait échouer la CI.
+[advisories]
+yanked = "deny"
+ignore = [
+  # { id = "RUSTSEC-AAAA-NNNN", reason = "pourquoi le risque est accepté, revue le AAAA-MM-JJ" },
+]
