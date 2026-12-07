@@ -14,6 +14,7 @@ pub mod index;
 pub mod mesh;
 pub mod model;
 pub mod scene;
+pub mod tools;
 
 use plancraft_commands::view::{grid_step, style, PlanView, Style, GRID_MIN_PX};
 use plancraft_model::ProjectId;

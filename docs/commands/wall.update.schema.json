@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie un mur (extrémités, épaisseur, hauteur, alignement) ; les raccords suivent.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "wall_not_found",
+    "wall_too_short"
+  ],
+  "input": {
+    "$defs": {
+      "WallAlignment": {
+        "description": "Position du corps d'un mur par rapport à la ligne tracée (S03.1/REQ-06).",
+        "oneOf": [
+          {
+            "const": "center",
+            "description": "La ligne tracée est l'axe du mur.",
+            "type": "string"
+          },
+          {
+            "const": "left",
+            "description": "La ligne tracée est la face gauche du mur : corps à droite dans le sens du tracé.",
+            "type": "string"
+          },
+          {
+            "const": "right",
+            "description": "La ligne tracée est la face droite du mur : corps à gauche dans le sens du tracé.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "alignment": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/WallAlignment"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "end": {
+        "description": "Nouvelle fin `[x, y]` en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "height": {
+        "description": "Hauteur en mm.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "start": {
+        "description": "Nouveau début `[x, y]` en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "thickness": {
+        "description": "Épaisseur en mm.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "wall_id": {
+        "description": "Mur à modifier.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "wall_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "wall_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "wall_id"
+    ],
+    "title": "WallOutput",
+    "type": "object"
+  },
+  "title": "wall.update"
+}

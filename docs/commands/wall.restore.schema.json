@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet des murs supprimés avec leurs identifiants et leur rang (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "RestoredWall": {
+        "additionalProperties": false,
+        "description": "Mur à remettre à son rang dans son niveau.",
+        "properties": {
+          "index": {
+            "description": "Rang dans les murs du niveau (l'ordre décide des croisements).",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "wall": {
+            "$ref": "#/$defs/Wall"
+          }
+        },
+        "required": [
+          "level_id",
+          "index",
+          "wall"
+        ],
+        "type": "object"
+      },
+      "Wall": {
+        "additionalProperties": false,
+        "description": "Mur droit (S03.1). Seuls ses paramètres sont enregistrés : contour et raccords avec les murs\nvoisins sont calculés (`plancraft-geom`).",
+        "properties": {
+          "alignment": {
+            "$ref": "#/$defs/WallAlignment",
+            "description": "Position du corps par rapport à la ligne tracée."
+          },
+          "end": {
+            "description": "Fin de la ligne tracée `[x, y]`.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "height": {
+            "description": "Hauteur en millimètres depuis le dessus du plancher du niveau.",
+            "format": "double",
+            "minimum": 0.001,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable du mur (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "start": {
+            "description": "Début de la ligne tracée `[x, y]`, en millimètres dans le repère du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "thickness": {
+            "description": "Épaisseur en millimètres.",
+            "format": "double",
+            "minimum": 0.001,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "start",
+          "end",
+          "thickness",
+          "height",
+          "alignment"
+        ],
+        "type": "object"
+      },
+      "WallAlignment": {
+        "description": "Position du corps d'un mur par rapport à la ligne tracée (S03.1/REQ-06).",
+        "oneOf": [
+          {
+            "const": "center",
+            "description": "La ligne tracée est l'axe du mur.",
+            "type": "string"
+          },
+          {
+            "const": "left",
+            "description": "La ligne tracée est la face gauche du mur : corps à droite dans le sens du tracé.",
+            "type": "string"
+          },
+          {
+            "const": "right",
+            "description": "La ligne tracée est la face droite du mur : corps à gauche dans le sens du tracé.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "walls": {
+        "description": "Murs à remettre, par niveau et rang croissants.",
+        "items": {
+          "$ref": "#/$defs/RestoredWall"
+        },
+        "minItems": 1,
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "walls"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "wall.restore"
+}

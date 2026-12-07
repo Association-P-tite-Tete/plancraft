@@ -41,6 +41,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave) |
 | Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.zoom`](#viewzoom) |
+| Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.update`](#wallupdate) |
 
 ## Archives (`archive.*`)
 
@@ -467,6 +468,7 @@ Entrée :
 | `level_id` | texte ou `null` | non | Identifiant imposé (annulation d'une suppression, rejeu) ; par défaut un nouveau. |
 | `name` | texte | oui | Nom, unique dans le projet (`R+1`). |
 | `storey_height` | nombre (min 1.0) | oui | Hauteur d'étage en mm. |
+| `walls` | tableau de Wall ou `null` | non | Murs à remettre sur le niveau (annulation de `level.delete`). |
 
 Sortie :
 
@@ -922,3 +924,167 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/view.zoom.schema.json`](commands/view.zoom.schema.json)
+
+## Murs (`wall.*`)
+
+Longueurs en millimètres, coordonnées dans le repère du niveau (x vers la droite, y vers le
+haut). Un mur n'enregistre que ses paramètres ; contours et raccords sont calculés : extrémités
+confondues à 1 mm près (L, ou étoile à partir de trois murs), extrémité posée dans le corps d'un
+autre mur (T : elle s'arrête sur sa face, le mur touché reste entier), axes qui se croisent (X :
+le mur le plus récent perd la partie commune). Deux murs à moins de 5° ne se prolongent pas : ils
+sont coupés d'équerre. `alignment` : `center` (défaut), la ligne est l'axe ; `left`, la ligne est
+la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `wall.create` | write | Trace des murs droits suivant une ligne de points, raccordés en L, T et X. |
+| `wall.delete` | write | Supprime un ou plusieurs murs ; les raccords des murs voisins sont recalculés. |
+| `wall.list` | read | Liste les murs avec leurs paramètres et leur contour calculé, raccords compris. |
+| `wall.restore` | write | Remet des murs supprimés avec leurs identifiants et leur rang (annulation). |
+| `wall.update` | write | Modifie un mur (extrémités, épaisseur, hauteur, alignement) ; les raccords suivent. |
+
+### `wall.create`
+
+**write** : Trace des murs droits suivant une ligne de points, raccordés en L, T et X.
+
+- En bref : entrée `{doc, level_id, points: [[x, y], …] (≥ 2), closed?, thickness?, height?, alignment?, wall_ids?}` ; N points donnent N−1 murs, `closed` ajoute le mur du dernier point au premier ; épaisseur par défaut : `preferences.wall_thickness` du projet ; hauteur par défaut : hauteur d'étage du niveau ; sortie `{wall_ids}` ; inverse : `wall.delete` des murs créés
+- Erreurs : `doc_not_found`, `level_not_found`, `wall_too_short` (deux points à moins de 1 mm, `path` = le second point), `invalid_input` (épaisseur ou hauteur ≤ 0, chaîne fermée de moins de 3 points)
+- Story : S03.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `alignment` | `center`, `left`, `right` ou `null` | non | `center` (défaut) : la ligne est l'axe ; `left` : la ligne est la face gauche (corps à droite dans le sens du tracé) ; `right` : l'inverse. |
+| `closed` | booléen ou `null` | non | Relier aussi le dernier point au premier (au moins 3 points). |
+| `doc` | texte | oui | Document visé. |
+| `height` | nombre ou `null` | non | Hauteur en mm ; par défaut la hauteur d'étage du niveau. |
+| `level_id` | texte | oui | Niveau qui reçoit les murs. |
+| `points` | tableau de tableau de nombre | oui | Points de la ligne tracée `[x, y]` en mm : N points donnent N−1 murs raccordés. |
+| `thickness` | nombre ou `null` | non | Épaisseur en mm ; par défaut celle des préférences du projet. |
+| `wall_ids` | tableau de texte ou `null` | non | Identifiants imposés, un par mur créé (rejeu) ; par défaut de nouveaux. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `wall_ids` | tableau de texte | oui | Murs créés, dans l'ordre du tracé. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `wall_too_short`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command wall.create '{"level_id":"01a24f84-4c00-7000-8000-000000000002","points":[[0,0],[5000,0],[5000,4000]]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "wall_ids": [
+    "01a24f84-4c00-7000-8000-000000000003",
+    "01a24f84-4c00-7000-8000-000000000004"
+  ]
+}
+```
+
+Schéma : [`commands/wall.create.schema.json`](commands/wall.create.schema.json)
+
+### `wall.delete`
+
+**write** : Supprime un ou plusieurs murs ; les raccords des murs voisins sont recalculés.
+
+- En bref : entrée `{doc, wall_id}` ou `{doc, wall_ids: [...]}` ; sortie `{}` ; inverse : `wall.restore`
+- Story : S03.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `wall_id` | texte ou `null` | non | Mur à supprimer. |
+| `wall_ids` | tableau de texte ou `null` | non | Plusieurs murs à supprimer d'un coup (annulation de `wall.create`). |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`.
+
+Schéma : [`commands/wall.delete.schema.json`](commands/wall.delete.schema.json)
+
+### `wall.list`
+
+**read** : Liste les murs avec leurs paramètres et leur contour calculé, raccords compris.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, outline}]}` ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise)
+- Story : S03.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement les murs de ce niveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `walls` | tableau de ListedWall | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/wall.list.schema.json`](commands/wall.list.schema.json)
+
+### `wall.restore`
+
+**write** : Remet des murs supprimés avec leurs identifiants et leur rang (annulation).
+
+- En bref : entrée `{doc, walls: [{level_id, index, wall}]}` ; remet des murs supprimés avec leur identifiant et leur rang ; sert surtout d'annulation à `wall.delete` ; sortie `{}` ; inverse : `wall.delete`
+- Story : S03.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `walls` | tableau de RestoredWall | oui | Murs à remettre, par niveau et rang croissants. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/wall.restore.schema.json`](commands/wall.restore.schema.json)
+
+### `wall.update`
+
+**write** : Modifie un mur (extrémités, épaisseur, hauteur, alignement) ; les raccords suivent.
+
+- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
+- Story : S03.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `alignment` | `center`, `left`, `right` ou `null` | non |  |
+| `doc` | texte | oui | Document visé. |
+| `end` | tableau de nombre ou `null` | non | Nouvelle fin `[x, y]` en mm. |
+| `height` | nombre ou `null` | non | Hauteur en mm. |
+| `start` | tableau de nombre ou `null` | non | Nouveau début `[x, y]` en mm. |
+| `thickness` | nombre ou `null` | non | Épaisseur en mm. |
+| `wall_id` | texte | oui | Mur à modifier. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `wall_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`, `wall_too_short`.
+
+Schéma : [`commands/wall.update.schema.json`](commands/wall.update.schema.json)

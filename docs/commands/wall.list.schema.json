@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les murs avec leurs paramètres et leur contour calculé, raccords compris.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "level_id": {
+        "description": "Seulement les murs de ce niveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ListedWall": {
+        "properties": {
+          "alignment": {
+            "$ref": "#/$defs/WallAlignment"
+          },
+          "end": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "height": {
+            "format": "double",
+            "type": "number"
+          },
+          "length": {
+            "description": "Longueur de la ligne tracée en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "outline": {
+            "description": "Contour calculé, raccords compris : un polygone par morceau (plusieurs si un mur plus\nancien le croise).",
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "start": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "thickness": {
+            "format": "double",
+            "type": "number"
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall_id",
+          "level_id",
+          "start",
+          "end",
+          "thickness",
+          "height",
+          "alignment",
+          "length",
+          "outline"
+        ],
+        "type": "object"
+      },
+      "WallAlignment": {
+        "description": "Position du corps d'un mur par rapport à la ligne tracée (S03.1/REQ-06).",
+        "oneOf": [
+          {
+            "const": "center",
+            "description": "La ligne tracée est l'axe du mur.",
+            "type": "string"
+          },
+          {
+            "const": "left",
+            "description": "La ligne tracée est la face gauche du mur : corps à droite dans le sens du tracé.",
+            "type": "string"
+          },
+          {
+            "const": "right",
+            "description": "La ligne tracée est la face droite du mur : corps à gauche dans le sens du tracé.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "walls": {
+        "items": {
+          "$ref": "#/$defs/ListedWall"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "walls"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "wall.list"
+}

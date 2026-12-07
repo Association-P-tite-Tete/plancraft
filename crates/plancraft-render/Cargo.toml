@@ -14,10 +14,8 @@ plancraft-commands = { version = "0.0.1", path = "../plancraft-commands" }
 plancraft-model = { version = "0.0.1", path = "../plancraft-model" }
 png = "0.18.1"
 rstar = "0.14.0"
-wgpu = "30.0.2"
-
-[dev-dependencies]
 serde_json = "1.0.157"
+wgpu = "30.0.2"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 pollster = "1.0.3"

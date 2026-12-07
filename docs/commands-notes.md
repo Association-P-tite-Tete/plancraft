@@ -172,6 +172,42 @@ deux niveaux jointifs sont acceptés, deux niveaux qui se chevauchent non. Types
 - En bref : entrée `{doc}` ; sortie `{levels: [{level_id, name, kind, elevation, storey_height, floor_thickness, clear_height, underground}]}` par altitude croissante ; `clear_height` = hauteur d'étage moins le plancher du niveau au-dessus
 - Story : S01.4
 
+# Domaine wall : Murs
+
+Longueurs en millimètres, coordonnées dans le repère du niveau (x vers la droite, y vers le
+haut). Un mur n'enregistre que ses paramètres ; contours et raccords sont calculés : extrémités
+confondues à 1 mm près (L, ou étoile à partir de trois murs), extrémité posée dans le corps d'un
+autre mur (T : elle s'arrête sur sa face, le mur touché reste entier), axes qui se croisent (X :
+le mur le plus récent perd la partie commune). Deux murs à moins de 5° ne se prolongent pas : ils
+sont coupés d'équerre. `alignment` : `center` (défaut), la ligne est l'axe ; `left`, la ligne est
+la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
+
+## wall.create
+
+- En bref : entrée `{doc, level_id, points: [[x, y], …] (≥ 2), closed?, thickness?, height?, alignment?, wall_ids?}` ; N points donnent N−1 murs, `closed` ajoute le mur du dernier point au premier ; épaisseur par défaut : `preferences.wall_thickness` du projet ; hauteur par défaut : hauteur d'étage du niveau ; sortie `{wall_ids}` ; inverse : `wall.delete` des murs créés
+- Erreurs : `doc_not_found`, `level_not_found`, `wall_too_short` (deux points à moins de 1 mm, `path` = le second point), `invalid_input` (épaisseur ou hauteur ≤ 0, chaîne fermée de moins de 3 points)
+- Story : S03.1
+
+## wall.update
+
+- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
+- Story : S03.1
+
+## wall.delete
+
+- En bref : entrée `{doc, wall_id}` ou `{doc, wall_ids: [...]}` ; sortie `{}` ; inverse : `wall.restore`
+- Story : S03.1
+
+## wall.restore
+
+- En bref : entrée `{doc, walls: [{level_id, index, wall}]}` ; remet des murs supprimés avec leur identifiant et leur rang ; sert surtout d'annulation à `wall.delete` ; sortie `{}` ; inverse : `wall.delete`
+- Story : S03.1
+
+## wall.list
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, outline}]}` ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise)
+- Story : S03.1
+
 # Domaine view : Vue
 
 État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs
