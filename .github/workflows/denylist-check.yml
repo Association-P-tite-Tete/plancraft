@@ -28,7 +28,6 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          # Secret : valeur masquée dans les journaux. La variable sert de repli le temps de la
-          # migration ; à supprimer une fois le secret créé.
-          CLEANROOM_DENYLIST: ${{ secrets.CLEANROOM_DENYLIST || vars.CLEANROOM_DENYLIST }}
+          # Secret : valeur masquée dans les journaux (la variable de migration a été supprimée).
+          CLEANROOM_DENYLIST: ${{ secrets.CLEANROOM_DENYLIST }}
         run: python3 scripts/checks/denylist_check.py
