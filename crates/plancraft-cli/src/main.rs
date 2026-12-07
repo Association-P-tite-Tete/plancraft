@@ -1,3 +1,254 @@
-fn main() {
-    println!("Hello, world!");
+//! `plancraft-cli` : exécuter les commandes du registre et des scripts depuis un terminal
+//! (S02.2). Rien d'autre que le document de résultat sur la sortie standard ; les journaux vont
+//! sur la sortie d'erreur.
+
+use std::io::Read;
+use std::process::ExitCode;
+use std::sync::Arc;
+
+use clap::{Parser, Subcommand, ValueEnum};
+use plancraft_cli::{exit, run_steps, Report, RunError, Script, Step};
+use plancraft_commands::{i18n, registry, CommandError, SystemEnv, Workspace};
+use serde_json::{json, Value};
+
+#[derive(Parser)]
+#[command(
+    name = "plancraft-cli",
+    version,
+    about = "PlanCraft en ligne de commande"
+)]
+struct Cli {
+    /// Format de sortie.
+    #[arg(long, value_enum, global = true, default_value = "json")]
+    format: Format,
+    /// Langue des messages (BCP 47 court : fr, en).
+    #[arg(long, global = true, default_value = i18n::DEFAULT_LANG)]
+    lang: String,
+    #[command(subcommand)]
+    cmd: Cmd,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum Format {
+    Json,
+    Text,
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    /// Exécute une commande (--command NOM ENTRÉE) ou un script (SCRIPT) ; `-` lit l'entrée
+    /// standard.
+    Run {
+        /// Projet `.plancraft` ouvert avant l'exécution ; son document est passé aux commandes.
+        #[arg(long)]
+        project: Option<String>,
+        /// Enregistre le projet après une exécution entièrement réussie.
+        #[arg(long, requires = "project")]
+        save: bool,
+        /// Nom de la commande à exécuter ; l'argument est alors son entrée JSON (défaut `{}`).
+        #[arg(long)]
+        command: Option<String>,
+        /// Entrée JSON (avec --command) ou fichier de script ; `-` pour l'entrée standard.
+        arg: Option<String>,
+    },
+    /// Liste les commandes du registre avec leur résumé traduit.
+    Commands,
+    /// Décrit une commande : schémas d'entrée et de sortie, erreurs.
+    Describe {
+        /// Nom de la commande.
+        name: String,
+    },
+}
+
+fn read_source(arg: &str) -> Result<String, CommandError> {
+    if arg == "-" {
+        let mut s = String::new();
+        std::io::stdin().read_to_string(&mut s).map_err(|e| {
+            CommandError::new("io_error")
+                .param("path", "-")
+                .param("detail", e.to_string())
+        })?;
+        Ok(s)
+    } else {
+        std::fs::read_to_string(arg).map_err(|e| {
+            let code = if e.kind() == std::io::ErrorKind::NotFound {
+                "file_not_found"
+            } else {
+                "io_error"
+            };
+            CommandError::new(code)
+                .param("path", arg.to_owned())
+                .param("detail", e.to_string())
+        })
+    }
+}
+
+fn parse_json(text: &str) -> Result<Value, CommandError> {
+    serde_json::from_str(text)
+        .map_err(|e| CommandError::new("invalid_json").param("detail", e.to_string()))
+}
+
+fn steps_of(command: Option<String>, arg: Option<String>) -> Result<Vec<Step>, CommandError> {
+    match command {
+        Some(command) => {
+            let input = match arg.as_deref() {
+                None => json!({}),
+                Some(a) if a == "-" => parse_json(&read_source(a)?)?,
+                Some(a) => parse_json(a)?,
+            };
+            Ok(vec![Step {
+                id: None,
+                command,
+                input,
+            }])
+        }
+        None => {
+            let path = arg.ok_or_else(|| {
+                CommandError::new("invalid_script").param("detail", "script ou --command attendu")
+            })?;
+            let value = parse_json(&read_source(&path)?)?;
+            let script: Script = serde_json::from_value(value)
+                .map_err(|e| CommandError::new("invalid_script").param("detail", e.to_string()))?;
+            if script.version != plancraft_cli::SCRIPT_VERSION {
+                return Err(CommandError::new("invalid_script").param(
+                    "detail",
+                    format!("version {} non prise en charge", script.version),
+                ));
+            }
+            Ok(script.steps)
+        }
+    }
+}
+
+fn run(
+    lang: &str,
+    project: Option<String>,
+    save: bool,
+    command: Option<String>,
+    arg: Option<String>,
+) -> Report {
+    let failed = |e: CommandError, step: Option<usize>| Report {
+        ok: false,
+        results: Vec::new(),
+        error: Some(RunError::new(e, step, None, lang)),
+    };
+    let steps = match steps_of(command, arg) {
+        Ok(s) => s,
+        Err(e) => return failed(e, None),
+    };
+    let reg = registry();
+    let mut ws = Workspace::new(Arc::new(SystemEnv::new()));
+    // Pas de sauvegarde de récupération pour une exécution en ligne de commande.
+    ws.autosave.enabled = false;
+    let doc = match &project {
+        Some(path) => match reg.execute("project.open", json!({ "path": path }), &mut ws) {
+            Ok(o) => {
+                for w in o.output["warnings"].as_array().into_iter().flatten() {
+                    eprintln!("avertissement : {}", w["code"]);
+                }
+                o.output["doc"].as_str().map(str::to_owned)
+            }
+            Err(e) => return failed(e, None),
+        },
+        None => None,
+    };
+    let mut report = run_steps(&reg, &mut ws, &steps, doc.as_deref(), lang);
+    // REQ-03, REQ-06 : enregistrement seulement après un succès complet.
+    if report.ok && save {
+        if let Some(doc) = &doc {
+            if let Err(e) = reg.execute("project.save", json!({ "doc": doc }), &mut ws) {
+                report.ok = false;
+                report.error = Some(RunError::new(e, None, None, lang));
+            }
+        }
+    }
+    report
+}
+
+fn emit(format: Format, lang: &str, value: &Value, report: Option<&Report>) {
+    match (format, report) {
+        (Format::Text, Some(r)) => print!("{}", r.to_text(lang)),
+        _ => println!(
+            "{}",
+            serde_json::to_string_pretty(value).expect("JSON sérialisable")
+        ),
+    }
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+    let lang = cli.lang.as_str();
+    let code = match cli.cmd {
+        Cmd::Run {
+            project,
+            save,
+            command,
+            arg,
+        } => {
+            let report = run(lang, project, save, command, arg);
+            let value = serde_json::to_value(&report).expect("rapport sérialisable");
+            emit(cli.format, lang, &value, Some(&report));
+            report.exit_code()
+        }
+        Cmd::Commands => {
+            let reg = registry();
+            let mut ws = Workspace::new(Arc::new(SystemEnv::new()));
+            let list = reg
+                .execute("command.list", json!({}), &mut ws)
+                .expect("command.list")
+                .output;
+            let commands: Vec<Value> = list["commands"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|c| {
+                    let key = c["summary_key"].as_str().unwrap_or_default();
+                    json!({
+                        "name": c["name"],
+                        "kind": c["kind"],
+                        "summary": i18n::translate(lang, key, &Default::default()),
+                    })
+                })
+                .collect();
+            if cli.format == Format::Text {
+                for c in &commands {
+                    println!(
+                        "{:<24} {:<8} {}",
+                        c["name"].as_str().unwrap_or_default(),
+                        c["kind"].as_str().unwrap_or_default(),
+                        c["summary"].as_str().unwrap_or_default()
+                    );
+                }
+            } else {
+                emit(cli.format, lang, &json!({ "commands": commands }), None);
+            }
+            exit::OK
+        }
+        Cmd::Describe { name } => {
+            let reg = registry();
+            let mut ws = Workspace::new(Arc::new(SystemEnv::new()));
+            let report = run_steps(
+                &reg,
+                &mut ws,
+                &[Step {
+                    id: None,
+                    command: "command.describe".into(),
+                    input: json!({ "name": name }),
+                }],
+                None,
+                lang,
+            );
+            let value = match &report.results.first() {
+                Some(r) => r.output.clone(),
+                None => serde_json::to_value(&report).expect("rapport sérialisable"),
+            };
+            if cli.format == Format::Text && report.error.is_some() {
+                print!("{}", report.to_text(lang));
+            } else {
+                emit(Format::Json, lang, &value, None);
+            }
+            report.exit_code()
+        }
+    };
+    ExitCode::from(code as u8)
 }

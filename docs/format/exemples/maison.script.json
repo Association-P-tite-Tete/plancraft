@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "steps": [
+    {"id": "p", "command": "project.new", "input": {"name": "Maison d'exemple"}},
+    {"id": "cave", "command": "level.create", "input": {"doc": "$ref:p.doc", "name": "Cave", "kind": "cellar", "elevation": -2400, "storey_height": 2400, "floor_thickness": 200}},
+    {"id": "r1", "command": "level.create", "input": {"doc": "$ref:p.doc", "name": "R+1", "kind": "storey", "storey_height": 2700, "floor_thickness": 200}},
+    {"id": "combles", "command": "level.create", "input": {"doc": "$ref:p.doc", "name": "Combles", "kind": "attic", "storey_height": 2200, "floor_thickness": 200}},
+    {"id": "niveaux", "command": "level.list", "input": {"doc": "$ref:p.doc"}}
+  ]
+}

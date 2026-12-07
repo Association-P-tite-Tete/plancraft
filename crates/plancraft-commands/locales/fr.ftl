@@ -59,3 +59,9 @@ error-level-not-found = Le niveau « { $level_id } » n'existe pas.
 error-level-overlap = Le niveau « { $name } » chevaucherait le niveau « { $other } ».
 error-level-name-taken = Un niveau s'appelle déjà « { $name } ».
 error-level-not-empty = Le niveau « { $name } » contient { $objects } objet(s) : confirmez la suppression.
+
+cli-ok = OK
+cli-error = Erreur : { $message } ({ $code })
+error-invalid-json = JSON invalide : { $detail }
+error-invalid-script = Script invalide : { $detail }
+error-invalid-reference = Référence inconnue : { $reference }
