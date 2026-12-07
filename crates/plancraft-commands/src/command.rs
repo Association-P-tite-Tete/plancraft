@@ -12,8 +12,12 @@ use crate::CommandError;
 pub enum Kind {
     /// Lecture seule : reçoit le contexte en lecture (`&C`), ne peut pas le modifier.
     Read,
-    /// Modifiante : reçoit le contexte en écriture et rend l'opération inverse.
+    /// Modifiante : reçoit le contexte en écriture et rend l'opération inverse (annulable).
     Write,
+    /// Session : agit sur l'espace de travail (créer, ouvrir, fermer un document, écrire un
+    /// fichier) sans modifier le contenu d'un projet. Pas d'inverse, hors historique
+    /// (« Annulation : sans objet » dans les contrats de S01.1 et S01.2).
+    Session,
 }
 
 /// Opération qui annule une commande modifiante : une commande du registre et son entrée.
@@ -67,6 +71,14 @@ pub trait Query<C>: CommandInfo + Send + Sync + 'static {
 /// d'avant l'appel (REQ-06), la commande n'a pas à se nettoyer elle-même.
 pub trait Mutation<C>: CommandInfo + Send + Sync + 'static {
     fn run(&self, input: Self::Input, ctx: &mut C) -> Result<Done<Self::Output>, CommandError>;
+}
+
+/// Commande de session sur un contexte `C` : elle modifie l'espace de travail, pas un projet.
+///
+/// Comme une commande modifiante, elle travaille sur une copie remise en place seulement si
+/// elle réussit (REQ-06), mais elle ne rend pas d'inverse.
+pub trait Session<C>: CommandInfo + Send + Sync + 'static {
+    fn run(&self, input: Self::Input, ctx: &mut C) -> Result<Self::Output, CommandError>;
 }
 
 /// Vérifie qu'un nom suit `domaine.verbe` : au moins deux segments `[a-z][a-z0-9_]*` séparés par

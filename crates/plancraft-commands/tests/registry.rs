@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use plancraft_commands::{
-    codes, i18n, CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry,
+    codes, i18n, CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry, Session,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -93,6 +93,26 @@ impl Mutation<Ctx> for FailAfterWrite {
         ctx.counter += 1000;
         ctx.log.push("écrit avant l'échec".into());
         Err(CommandError::new("test_failure"))
+    }
+}
+
+// --- test.session.reset (session : sans inverse) ------------------------------------------
+
+struct Reset;
+impl CommandInfo for Reset {
+    type Input = Empty;
+    type Output = AddOut;
+    const NAME: &'static str = "test.session.reset";
+    const SUMMARY_KEY: &'static str = "test-reset-summary";
+}
+impl Session<Ctx> for Reset {
+    fn run(&self, _: Empty, ctx: &mut Ctx) -> Result<AddOut, CommandError> {
+        if !ctx.log.is_empty() {
+            ctx.counter = 0;
+            return Err(CommandError::new("test_failure"));
+        }
+        ctx.counter = 0;
+        Ok(AddOut { counter: 0 })
     }
 }
 
@@ -421,4 +441,39 @@ fn schemas_stables() {
         .unwrap()
     };
     assert_eq!(d(&a), d(&b));
+}
+
+#[test]
+fn commande_de_session_sans_inverse_et_transactionnelle() {
+    let mut reg = Registry::<Ctx>::new();
+    reg.register_session(Reset).unwrap();
+    let mut ctx = Ctx {
+        counter: 5,
+        log: vec![],
+    };
+    let out = reg
+        .execute("test.session.reset", json!({}), &mut ctx)
+        .unwrap();
+    assert!(out.inverse.is_none());
+    assert_eq!(ctx.counter, 0);
+    let mut ctx = Ctx {
+        counter: 5,
+        log: vec!["x".into()],
+    };
+    assert!(reg
+        .execute("test.session.reset", json!({}), &mut ctx)
+        .is_err());
+    assert_eq!(ctx.counter, 5);
+    let list = reg
+        .execute("command.list", json!({}), &mut ctx)
+        .unwrap()
+        .output;
+    let c = list["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "test.session.reset")
+        .unwrap()
+        .clone();
+    assert_eq!(c["kind"], "session");
 }

@@ -9,7 +9,9 @@ CI. Schémas complets : `command.describe {"name": "<commande>"}`.
 ## Conventions
 
 - Nom : `domaine.verbe` en minuscules ASCII (`wall.create`, `room.label.update`).
-- Nature : `read` (lecture seule) ou `write` (modifiante, rend son inverse pour l'annulation).
+- Nature : `read` (lecture seule), `write` (modifie un projet, rend son inverse pour l'annulation)
+  ou `session` (agit sur l'espace de travail : créer, ouvrir, fermer, enregistrer ; hors historique).
+  Une commande `write` ou `session` qui échoue laisse tout dans l'état d'avant l'appel.
 - Entrée et sortie : objets JSON décrits par JSON Schema 2020-12 ; l'entrée est validée avant
   l'appel.
 - Erreur : `{code, message_key, params, path}` ; `path` est un pointeur JSON (RFC 6901) vers le

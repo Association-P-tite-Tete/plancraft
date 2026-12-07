@@ -7,7 +7,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::builtin;
-use crate::command::{is_valid_name, CommandInfo, Inverse, Kind, Mutation, Query};
+use crate::command::{is_valid_name, CommandInfo, Inverse, Kind, Mutation, Query, Session};
 use crate::error::{codes, CommandError};
 
 /// Résultat d'une exécution réussie : la sortie JSON et, pour une commande modifiante, l'inverse.
@@ -20,11 +20,13 @@ pub struct Outcome {
 type QueryFn<C> = Box<dyn Fn(Value, &C) -> Result<Value, CommandError> + Send + Sync>;
 type MutationFn<C> =
     Box<dyn Fn(Value, &mut C) -> Result<(Value, Inverse), CommandError> + Send + Sync>;
+type SessionFn<C> = Box<dyn Fn(Value, &mut C) -> Result<Value, CommandError> + Send + Sync>;
 type BuiltinFn<C> = fn(&Registry<C>, Value) -> Result<Value, CommandError>;
 
 enum Run<C> {
     Query(QueryFn<C>),
     Mutation(MutationFn<C>),
+    Session(SessionFn<C>),
     Builtin(BuiltinFn<C>),
 }
 
@@ -42,6 +44,7 @@ impl<C> Entry<C> {
     pub(crate) fn kind(&self) -> Kind {
         match self.run {
             Run::Mutation(_) => Kind::Write,
+            Run::Session(_) => Kind::Session,
             Run::Query(_) | Run::Builtin(_) => Kind::Read,
         }
     }
@@ -49,7 +52,7 @@ impl<C> Entry<C> {
 
 /// Registre des commandes sur un contexte `C` (le projet ouvert, défini par S01.x).
 ///
-/// `C: Clone` : une commande modifiante travaille sur une copie du contexte, remise en place
+/// `C: Clone` : une commande modifiante ou de session travaille sur une copie du contexte, remise en place
 /// seulement si elle réussit (REQ-06). S01.3 pourra remplacer la copie par un journal.
 pub struct Registry<C> {
     entries: BTreeMap<&'static str, Entry<C>>,
@@ -89,6 +92,16 @@ impl<C: Clone + 'static> Registry<C> {
             Ok((serialize(M::NAME, &done.output)?, done.inverse))
         });
         self.insert::<M>(Run::Mutation(run))
+    }
+
+    /// Enregistre une commande de session (espace de travail, sans inverse).
+    pub fn register_session<S: Session<C>>(&mut self, cmd: S) -> Result<(), CommandError> {
+        let run: SessionFn<C> = Box::new(move |input, ctx| {
+            let input = deserialize::<S::Input>(S::NAME, input)?;
+            let output = cmd.run(input, ctx)?;
+            serialize(S::NAME, &output)
+        });
+        self.insert::<S>(Run::Session(run))
     }
 
     pub(crate) fn register_builtin<I: CommandInfo>(
@@ -166,6 +179,15 @@ impl<C: Clone + 'static> Registry<C> {
                 Ok(Outcome {
                     output,
                     inverse: Some(inverse),
+                })
+            }
+            Run::Session(run) => {
+                let mut work = ctx.clone();
+                let output = run(input, &mut work)?;
+                *ctx = work;
+                Ok(Outcome {
+                    output,
+                    inverse: None,
                 })
             }
         }

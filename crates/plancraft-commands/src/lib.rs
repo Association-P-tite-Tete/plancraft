@@ -41,6 +41,6 @@ pub mod i18n;
 mod registry;
 
 pub use builtin::{DescribeOutput, ListOutput, ListedCommand};
-pub use command::{is_valid_name, CommandInfo, Done, Inverse, Kind, Mutation, Query};
+pub use command::{is_valid_name, CommandInfo, Done, Inverse, Kind, Mutation, Query, Session};
 pub use error::{codes, message_key, CommandError};
 pub use registry::{schema, Outcome, Registry};
