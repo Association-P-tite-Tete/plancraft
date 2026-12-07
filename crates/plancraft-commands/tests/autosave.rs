@@ -1,0 +1,586 @@
+//! Tests de la story S01.7 : sauvegarde automatique, récupération, archives datées.
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use plancraft_commands::{registry, CommandError, Env, IoError, Registry, Workspace};
+use plancraft_model::sha256_hex;
+use serde_json::{json, Value};
+
+/// Horloge simulée, fichiers et stockage de l'application en mémoire, panne d'écriture
+/// du stockage commandée par le test.
+#[derive(Default)]
+struct SimEnv {
+    now: AtomicI64,
+    seq: AtomicU64,
+    files: Mutex<BTreeMap<String, Vec<u8>>>,
+    data: Mutex<BTreeMap<String, Vec<u8>>>,
+    data_broken: AtomicBool,
+}
+
+impl SimEnv {
+    fn new() -> Arc<Self> {
+        let env = Self::default();
+        env.now.store(1_796_651_100_000, Ordering::SeqCst);
+        Arc::new(env)
+    }
+    fn advance(&self, ms: i64) {
+        self.now.fetch_add(ms, Ordering::SeqCst);
+    }
+    fn data_keys(&self) -> Vec<String> {
+        self.data.lock().unwrap().keys().cloned().collect()
+    }
+    fn file(&self, path: &str) -> Vec<u8> {
+        self.files.lock().unwrap()[path].clone()
+    }
+}
+
+fn broken(key: &str) -> IoError {
+    IoError {
+        code: "io_error",
+        path: key.to_owned(),
+        detail: "disque plein".to_owned(),
+    }
+}
+
+impl Env for SimEnv {
+    fn now_millis(&self) -> i64 {
+        self.now.load(Ordering::SeqCst)
+    }
+    fn random_bytes(&self) -> [u8; 10] {
+        let mut b = [0u8; 10];
+        b[2..].copy_from_slice(&self.seq.fetch_add(1, Ordering::SeqCst).to_be_bytes());
+        b
+    }
+    fn read_file(&self, path: &str) -> Result<Vec<u8>, IoError> {
+        self.files
+            .lock()
+            .unwrap()
+            .get(path)
+            .cloned()
+            .ok_or_else(|| IoError {
+                code: "file_not_found",
+                path: path.to_owned(),
+                detail: String::new(),
+            })
+    }
+    fn write_file_atomic(&self, path: &str, bytes: &[u8]) -> Result<(), IoError> {
+        self.files
+            .lock()
+            .unwrap()
+            .insert(path.to_owned(), bytes.to_vec());
+        Ok(())
+    }
+    fn data_write(&self, key: &str, bytes: &[u8]) -> Result<(), IoError> {
+        if self.data_broken.load(Ordering::SeqCst) {
+            return Err(broken(key));
+        }
+        self.data
+            .lock()
+            .unwrap()
+            .insert(key.to_owned(), bytes.to_vec());
+        Ok(())
+    }
+    fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
+        self.data
+            .lock()
+            .unwrap()
+            .get(key)
+            .cloned()
+            .ok_or_else(|| broken(key))
+    }
+    fn data_list(&self, prefix: &str) -> Result<Vec<(String, u64)>, IoError> {
+        let dir = format!("{}/", prefix.trim_end_matches('/'));
+        Ok(self
+            .data
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(k, _)| k.starts_with(&dir) && !k[dir.len()..].contains('/'))
+            .map(|(k, v)| (k.clone(), v.len() as u64))
+            .collect())
+    }
+    fn data_delete(&self, key: &str) -> Result<(), IoError> {
+        self.data.lock().unwrap().remove(key);
+        Ok(())
+    }
+}
+
+struct T {
+    env: Arc<SimEnv>,
+    reg: Registry<Workspace>,
+    ws: Workspace,
+}
+
+impl T {
+    fn new() -> Self {
+        let env = SimEnv::new();
+        Self {
+            reg: registry(),
+            ws: Workspace::new(env.clone()),
+            env,
+        }
+    }
+    /// Nouvel espace de travail sur le même stockage : redémarrage après un arrêt brutal.
+    fn restart(&mut self) {
+        self.ws = Workspace::new(self.env.clone());
+    }
+    fn exec(&mut self, name: &str, input: Value) -> Result<Value, CommandError> {
+        self.reg
+            .execute(name, input, &mut self.ws)
+            .map(|o| o.output)
+    }
+    fn run(&mut self, name: &str, input: Value) -> Value {
+        self.exec(name, input)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+    }
+    /// Projet enregistré dans `maison.plancraft`, renvoie son document.
+    fn saved_project(&mut self) -> String {
+        let doc = self.run("project.new", json!({"name": "Maison"}))["doc"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        self.run(
+            "project.save",
+            json!({"doc": doc, "path": "maison.plancraft"}),
+        );
+        doc
+    }
+    /// Une modification annulable : ajout d'une ressource distincte.
+    fn modify(&mut self, doc: &str, n: u32) {
+        self.run(
+            "asset.add",
+            json!({"doc": doc, "media_type": "image/svg+xml",
+                   "base64": base64_of(&format!("<svg>{n}</svg>"))}),
+        );
+    }
+    fn tick(&mut self) -> Value {
+        self.run("autosave.tick", json!({}))
+    }
+}
+
+fn base64_of(s: &str) -> String {
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD.encode(s)
+}
+
+fn recovery_keys(env: &SimEnv) -> Vec<String> {
+    env.data_keys()
+        .into_iter()
+        .filter(|k| k.ends_with("/recovery.plancraft"))
+        .collect()
+}
+
+#[test]
+fn req01_intervalle() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.saved_project();
+    // Non modifié : rien à écrire, même après l'intervalle.
+    t.env.advance(1500);
+    assert_eq!(t.tick()["written"], json!([]));
+    t.modify(&doc, 1);
+    t.env.advance(500);
+    assert_eq!(
+        t.tick()["written"],
+        json!([]),
+        "intervalle pas encore écoulé"
+    );
+    t.env.advance(1000);
+    assert_eq!(t.tick()["written"], json!([doc]));
+    assert_eq!(recovery_keys(&t.env).len(), 1);
+    // Rien de nouveau depuis : pas de réécriture.
+    t.env.advance(5000);
+    assert_eq!(t.tick()["written"], json!([]));
+    assert_eq!(
+        t.run("autosave.configure", json!({}))["interval_s"],
+        1,
+        "réglage gardé"
+    );
+}
+
+#[test]
+fn req01_valeurs_par_defaut() {
+    let mut t = T::new();
+    let s = t.run("autosave.configure", json!({}));
+    assert_eq!(
+        s,
+        json!({"enabled": true, "interval_s": 120, "keep_archives": 10})
+    );
+    let e = t
+        .exec("autosave.configure", json!({"interval_s": 0}))
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+}
+
+#[test]
+fn req02_fichier_du_projet_inchange() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.saved_project();
+    let before = sha256_hex(&t.env.file("maison.plancraft"));
+    t.modify(&doc, 1);
+    t.env.advance(1500);
+    assert_eq!(t.tick()["written"], json!([doc]));
+    assert_eq!(sha256_hex(&t.env.file("maison.plancraft")), before);
+}
+
+#[test]
+fn req03_req04_recuperation_apres_arret_brutal() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.saved_project();
+    for n in 0..10 {
+        t.modify(&doc, n);
+    }
+    t.env.advance(1500);
+    t.tick();
+    // Arrêt brutal : l'espace de travail disparaît sans fermeture.
+    t.restart();
+    let out = t.run("project.open", json!({"path": "maison.plancraft"}));
+    let opened = out["doc"].as_str().unwrap().to_owned();
+    let warning = &out["warnings"][0];
+    assert_eq!(warning["code"], "recovery_available");
+    assert_eq!(warning["params"]["archive_id"], "recovery");
+    assert_eq!(
+        t.ws.docs[&opened].project.assets.len(),
+        0,
+        "fichier tel qu'enregistré"
+    );
+    let restored = t.run(
+        "archive.restore",
+        json!({"doc": opened, "archive_id": "recovery"}),
+    )["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(t.ws.docs[&restored].project.assets.len(), 10);
+    let list = t.run("history.list", json!({ "doc": restored }));
+    assert_eq!(list["total"], 10, "les 10 opérations sont récupérées");
+    assert_eq!(
+        t.ws.docs[&restored].path.as_deref(),
+        Some("maison.plancraft"),
+        "la récupération reprend le même fichier"
+    );
+    // On peut encore annuler les opérations récupérées.
+    t.run("history.undo", json!({ "doc": restored }));
+    assert_eq!(t.ws.docs[&restored].project.assets.len(), 9);
+}
+
+#[test]
+fn recuperation_absente_apres_enregistrement_ou_fermeture() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(1500);
+    t.tick();
+    t.run("project.save", json!({ "doc": doc }));
+    assert!(
+        recovery_keys(&t.env).is_empty(),
+        "enregistré : récupération retirée"
+    );
+    t.modify(&doc, 2);
+    t.env.advance(1500);
+    t.tick();
+    t.run("project.close", json!({ "doc": doc }));
+    assert!(
+        recovery_keys(&t.env).is_empty(),
+        "fermé : récupération retirée"
+    );
+    let out = t.run("project.open", json!({"path": "maison.plancraft"}));
+    assert_eq!(out["warnings"], json!([]));
+}
+
+#[test]
+fn req05_archive_datee() {
+    let mut t = T::new();
+    let doc = t.saved_project();
+    let first = t.env.file("maison.plancraft");
+    t.modify(&doc, 1);
+    t.env.advance(60_000);
+    t.run("project.save", json!({ "doc": doc }));
+    let list = t.run("archive.list", json!({ "doc": doc }))["archives"].clone();
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_eq!(list[0]["bytes"], first.len());
+    let restored = t.run(
+        "archive.restore",
+        json!({"doc": doc, "archive_id": list[0]["archive_id"]}),
+    )["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(t.ws.docs[&restored].project.assets.is_empty());
+}
+
+#[test]
+fn req06_retention() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"keep_archives": 3}));
+    let doc = t.saved_project();
+    for n in 0..5 {
+        t.modify(&doc, n);
+        t.env.advance(1000);
+        t.run("project.save", json!({ "doc": doc }));
+    }
+    let list = t.run("archive.list", json!({ "doc": doc }))["archives"].clone();
+    let ats: Vec<&str> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["at"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        ats,
+        [
+            "2026-12-07T13:45:05Z",
+            "2026-12-07T13:45:04Z",
+            "2026-12-07T13:45:03Z"
+        ],
+        "les 3 plus récentes, de la plus récente à la plus ancienne"
+    );
+    // Aucune archive gardée si la limite est 0.
+    t.run("autosave.configure", json!({"keep_archives": 0}));
+    t.modify(&doc, 99);
+    t.run("project.save", json!({ "doc": doc }));
+    assert_eq!(
+        t.run("archive.list", json!({ "doc": doc }))["archives"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+}
+
+#[test]
+fn req07_liste() {
+    let mut t = T::new();
+    let doc = t.saved_project();
+    assert_eq!(
+        t.run("archive.list", json!({ "doc": doc }))["archives"],
+        json!([])
+    );
+    t.modify(&doc, 1);
+    t.run("project.save", json!({ "doc": doc }));
+    let a = &t.run("archive.list", json!({ "doc": doc }))["archives"][0];
+    assert_eq!(a["at"], "2026-12-07T13:45:00Z");
+    assert!(a["bytes"].as_u64().unwrap() > 0);
+    assert!(a["archive_id"].is_string());
+}
+
+#[test]
+fn req08_restauration_sans_toucher_le_projet() {
+    let mut t = T::new();
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(1000);
+    t.run("project.save", json!({ "doc": doc }));
+    let before = t.ws.docs[&doc].clone();
+    let id = t.run("archive.list", json!({ "doc": doc }))["archives"][0]["archive_id"].clone();
+    let restored = t.run("archive.restore", json!({"doc": doc, "archive_id": id}))["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_ne!(restored, doc);
+    assert_eq!(t.ws.docs[&doc], before, "projet courant inchangé");
+    assert_eq!(
+        t.ws.docs[&restored].path, None,
+        "archive ouverte sans fichier"
+    );
+    for bad in ["000000000000000", "../../secret", "recovery"] {
+        let e = t
+            .exec("archive.restore", json!({"doc": doc, "archive_id": bad}))
+            .unwrap_err();
+        assert_eq!(e.code, "archive_not_found", "{bad}");
+    }
+}
+
+#[test]
+fn archive_endommagee() {
+    let mut t = T::new();
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.run("project.save", json!({ "doc": doc }));
+    let id = t.run("archive.list", json!({ "doc": doc }))["archives"][0]["archive_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let key = t
+        .env
+        .data_keys()
+        .into_iter()
+        .find(|k| k.contains(&id))
+        .unwrap();
+    t.env
+        .data
+        .lock()
+        .unwrap()
+        .insert(key, b"pas un zip".to_vec());
+    let e = t
+        .exec("archive.restore", json!({"doc": doc, "archive_id": id}))
+        .unwrap_err();
+    assert_eq!(e.code, "file_corrupted");
+}
+
+#[test]
+fn req09_desactivation() {
+    let mut t = T::new();
+    t.run(
+        "autosave.configure",
+        json!({"enabled": false, "interval_s": 1}),
+    );
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.advance(5000);
+    assert_eq!(t.tick()["written"], json!([]));
+    assert!(recovery_keys(&t.env).is_empty());
+}
+
+#[test]
+fn req10_ecriture_impossible() {
+    let mut t = T::new();
+    t.run("autosave.configure", json!({"interval_s": 1}));
+    let doc = t.saved_project();
+    t.modify(&doc, 1);
+    t.env.data_broken.store(true, Ordering::SeqCst);
+    t.env.advance(1500);
+    let out = t.tick();
+    assert_eq!(out["written"], json!([]));
+    assert_eq!(out["warnings"][0]["code"], "autosave_failed");
+    assert_eq!(out["warnings"][0]["params"]["doc"], doc.as_str());
+    // Le travail continue : modification, annulation et enregistrement passent.
+    t.modify(&doc, 2);
+    t.run("history.undo", json!({ "doc": doc }));
+    let saved = t.run("project.save", json!({ "doc": doc }));
+    assert_eq!(saved["warnings"][0]["code"], "archive_failed");
+    // Stockage revenu : la récupération est réécrite au tick suivant.
+    t.env.data_broken.store(false, Ordering::SeqCst);
+    t.modify(&doc, 3);
+    t.env.advance(1500);
+    assert_eq!(t.tick()["written"], json!([doc]));
+}
+
+#[test]
+fn hote_sans_stockage() {
+    /// Hôte qui ne fournit pas de stockage (valeurs par défaut d'`Env`).
+    struct Bare(AtomicU64);
+    impl Env for Bare {
+        fn now_millis(&self) -> i64 {
+            1_796_651_100_000 + 10_000 * self.0.fetch_add(1, Ordering::SeqCst) as i64
+        }
+        fn random_bytes(&self) -> [u8; 10] {
+            [self.0.load(Ordering::SeqCst) as u8; 10]
+        }
+    }
+    let reg = registry();
+    let mut ws = Workspace::new(Arc::new(Bare(AtomicU64::new(0))));
+    reg.execute("autosave.configure", json!({"interval_s": 1}), &mut ws)
+        .unwrap();
+    let doc = reg
+        .execute("project.new", json!({"name": "x"}), &mut ws)
+        .unwrap()
+        .output["doc"]
+        .clone();
+    reg.execute(
+        "asset.add",
+        json!({"doc": doc, "media_type": "image/svg+xml", "base64": base64_of("<svg/>")}),
+        &mut ws,
+    )
+    .unwrap();
+    let out = reg
+        .execute("autosave.tick", json!({}), &mut ws)
+        .unwrap()
+        .output;
+    assert_eq!(out["warnings"][0]["code"], "autosave_failed");
+    let list = reg
+        .execute("archive.list", json!({ "doc": doc }), &mut ws)
+        .unwrap()
+        .output;
+    assert_eq!(list["archives"], json!([]));
+}
+
+/// Coupure répétée pendant l'écriture de la récupération (écriture sûre de S01.2) : le fichier
+/// de récupération est toujours lisible, ancien ou nouveau, jamais à moitié écrit.
+#[test]
+fn coupures_repetees_sans_fichier_corrompu() {
+    use plancraft_commands::fs::write_atomic_with;
+    let dir = std::env::temp_dir().join(format!("plancraft-s017-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let env = Arc::new(plancraft_commands::SystemEnv::with_data_dir(&dir));
+    let reg = registry();
+    let mut ws = Workspace::new(env.clone());
+    reg.execute("autosave.configure", json!({"interval_s": 1}), &mut ws)
+        .unwrap();
+    let doc = reg
+        .execute("project.new", json!({"name": "Coupures"}), &mut ws)
+        .unwrap()
+        .output["doc"]
+        .clone();
+    let pid = ws.docs[doc.as_str().unwrap()].project.id;
+    let target = dir.join(format!("projects/{pid}/recovery.plancraft"));
+    let mut last_good: Option<Vec<u8>> = None;
+    for n in 0..100u32 {
+        reg.execute(
+            "asset.add",
+            json!({"doc": doc, "media_type": "image/svg+xml", "base64": base64_of(&format!("<svg>{n}</svg>"))}),
+            &mut ws,
+        )
+        .unwrap();
+        let d = &ws.docs[doc.as_str().unwrap()];
+        let extra = d
+            .history
+            .to_files(&d.project, &d.assets, env.as_ref())
+            .unwrap();
+        let bytes = plancraft_model::write_archive(&d.project, &d.assets, &extra, "t", ws.now());
+        if n % 2 == 0 {
+            // Coupure juste avant le renommage : l'ancienne version reste.
+            std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+            let r = write_atomic_with(&target, &bytes, |_| Err(std::io::Error::other("coupure")));
+            assert!(r.is_err());
+        } else {
+            env.data_write(&format!("projects/{pid}/recovery.plancraft"), &bytes)
+                .unwrap();
+            last_good = Some(bytes);
+        }
+        if target.exists() {
+            let on_disk = std::fs::read(&target).unwrap();
+            plancraft_model::read_archive(&on_disk).expect("récupération lisible");
+            assert_eq!(Some(&on_disk), last_good.as_ref());
+        }
+    }
+    let names: Vec<String> = std::fs::read_dir(target.parent().unwrap())
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        names,
+        ["recovery.plancraft"],
+        "aucun fichier temporaire laissé"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn stockage_systeme_liste_et_supprime() {
+    let dir = std::env::temp_dir().join(format!("plancraft-s017-data-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let env = plancraft_commands::SystemEnv::with_data_dir(&dir);
+    assert_eq!(env.data_list("projects/x").unwrap(), vec![]);
+    env.data_write("projects/x/a.plancraft", b"abc").unwrap();
+    env.data_write("projects/x/b.plancraft", b"de").unwrap();
+    assert_eq!(
+        env.data_list("projects/x").unwrap(),
+        vec![
+            ("projects/x/a.plancraft".to_owned(), 3),
+            ("projects/x/b.plancraft".to_owned(), 2)
+        ]
+    );
+    env.data_delete("projects/x/a.plancraft").unwrap();
+    env.data_delete("projects/x/absent").unwrap();
+    assert_eq!(env.data_read("projects/x/b.plancraft").unwrap(), b"de");
+    for bad in ["../evasion", "/abs", "a/../b", "c:\\x"] {
+        assert!(env.data_write(bad, b"x").is_err(), "{bad}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

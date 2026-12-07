@@ -1,0 +1,372 @@
+//! Sauvegarde automatique et archives datées (S01.7).
+//!
+//! Tout est rangé dans le stockage de l'application fourni par l'hôte ([`Env::data_write`]),
+//! par projet : `projects/<project_id>/recovery.plancraft` (récupération après un arrêt
+//! brutal) et `projects/<project_id>/archives/<ms>.plancraft` (versions précédentes du fichier).
+//! Le fichier du projet n'est jamais écrit par la sauvegarde automatique (REQ-02).
+//!
+//! L'application appelle `autosave.tick` à intervalle régulier (minuterie de l'interface,
+//! horloge simulée en test) : la commande écrit la récupération des documents modifiés dont
+//! l'intervalle est écoulé, depuis un instantané du modèle, entre deux commandes.
+
+use plancraft_model::{
+    format_utc_millis, read_archive, write_archive, Project, ProjectId, Timestamp,
+};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::file::{load_document, Warning, APPLICATION};
+use crate::project::{Env, IoError, Workspace};
+use crate::{CommandError, CommandInfo, Query, Registry, Session};
+
+/// Identifiant de la récupération pour `archive.restore`.
+pub const RECOVERY_ID: &str = "recovery";
+
+/// Réglages de la sauvegarde automatique (préférences de l'application).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct AutosaveSettings {
+    /// Sauvegarde de récupération active (REQ-09).
+    pub enabled: bool,
+    /// Intervalle entre deux sauvegardes de récupération, en secondes (2 minutes par défaut).
+    pub interval_s: u32,
+    /// Nombre d'archives datées gardées par projet (REQ-06, 10 par défaut ; 0 : aucune).
+    pub keep_archives: u32,
+}
+
+impl Default for AutosaveSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            interval_s: 120,
+            keep_archives: 10,
+        }
+    }
+}
+
+fn project_dir(id: ProjectId) -> String {
+    format!("projects/{id}")
+}
+
+fn recovery_key(id: ProjectId) -> String {
+    format!("{}/recovery.plancraft", project_dir(id))
+}
+
+fn archives_dir(id: ProjectId) -> String {
+    format!("{}/archives", project_dir(id))
+}
+
+fn archive_key(id: ProjectId, archive_id: &str) -> String {
+    format!("{}/{archive_id}.plancraft", archives_dir(id))
+}
+
+fn warning(code: &str, e: &IoError) -> Warning {
+    let mut params = serde_json::Map::new();
+    params.insert("path".into(), e.path.clone().into());
+    params.insert("detail".into(), e.detail.clone().into());
+    Warning {
+        code: code.to_owned(),
+        message_key: format!("warning-{}", code.replace('_', "-")),
+        params,
+    }
+}
+
+/// Date d'enregistrement d'une archive (manifeste), `None` si illisible.
+fn saved_at(bytes: &[u8]) -> Option<Timestamp> {
+    read_archive(bytes).ok().map(|a| a.manifest.saved_at)
+}
+
+/// Date de la récupération du projet si elle est plus récente que `file_saved_at` (REQ-03).
+pub(crate) fn recovery_newer_than(
+    ws: &Workspace,
+    project: &Project,
+    file_saved_at: &Timestamp,
+) -> Option<Timestamp> {
+    let bytes = ws.env().data_read(&recovery_key(project.id)).ok()?;
+    saved_at(&bytes).filter(|at| at > file_saved_at)
+}
+
+/// Supprime la récupération du projet (enregistré ou fermé normalement).
+pub(crate) fn forget_recovery(ws: &Workspace, id: ProjectId) {
+    let _ = ws.env().data_delete(&recovery_key(id));
+}
+
+/// Garde le contenu actuel de `path` comme archive datée, puis applique la rétention
+/// (REQ-05, REQ-06). Un fichier absent (premier enregistrement) n'est pas une erreur ; une
+/// autre erreur donne un avertissement `archive_failed`, l'enregistrement continue.
+pub(crate) fn archive_previous(ws: &Workspace, id: ProjectId, path: &str) -> Result<(), Warning> {
+    let keep = ws.autosave.keep_archives as usize;
+    if keep == 0 {
+        return Ok(());
+    }
+    let env = ws.env();
+    let previous = match env.read_file(path) {
+        Ok(b) => b,
+        Err(e) if e.code == "file_not_found" => return Ok(()),
+        Err(e) => return Err(warning("archive_failed", &e)),
+    };
+    let existing = list(env, id).map_err(|e| warning("archive_failed", &e))?;
+    // Identifiant : instant en ms sur 15 chiffres (tri chronologique), unique.
+    let mut ms = env.now_millis().max(0);
+    while existing.iter().any(|(a, _)| *a == format!("{ms:015}")) {
+        ms += 1;
+    }
+    let archive_id = format!("{ms:015}");
+    env.data_write(&archive_key(id, &archive_id), &previous)
+        .map_err(|e| warning("archive_failed", &e))?;
+    let mut all = existing;
+    all.push((archive_id, previous.len() as u64));
+    all.sort();
+    let excess = all.len().saturating_sub(keep);
+    for (old, _) in &all[..excess] {
+        let _ = env.data_delete(&archive_key(id, old));
+    }
+    Ok(())
+}
+
+/// Archives d'un projet : (identifiant, taille), de la plus ancienne à la plus récente.
+fn list(env: &dyn Env, id: ProjectId) -> Result<Vec<(String, u64)>, IoError> {
+    let dir = archives_dir(id);
+    let mut out: Vec<(String, u64)> = env
+        .data_list(&dir)?
+        .into_iter()
+        .filter_map(|(key, size)| {
+            let name = key.strip_prefix(&dir)?.trim_start_matches('/');
+            let stem = name.strip_suffix(".plancraft")?;
+            (stem.len() == 15 && stem.bytes().all(|b| b.is_ascii_digit()))
+                .then(|| (stem.to_owned(), size))
+        })
+        .collect();
+    out.sort();
+    Ok(out)
+}
+
+// --- autosave.configure ----------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConfigureInput {
+    pub enabled: Option<bool>,
+    /// Intervalle en secondes (1 à 86 400).
+    #[schemars(range(min = 1, max = 86400))]
+    pub interval_s: Option<u32>,
+    /// Archives gardées par projet (0 à 1 000).
+    #[schemars(range(max = 1000))]
+    pub keep_archives: Option<u32>,
+}
+
+pub struct AutosaveConfigure;
+impl CommandInfo for AutosaveConfigure {
+    type Input = ConfigureInput;
+    type Output = AutosaveSettings;
+    const NAME: &'static str = "autosave.configure";
+    const SUMMARY_KEY: &'static str = "autosave-configure-summary";
+}
+impl Session<Workspace> for AutosaveConfigure {
+    fn run(
+        &self,
+        input: ConfigureInput,
+        ws: &mut Workspace,
+    ) -> Result<AutosaveSettings, CommandError> {
+        let s = &mut ws.autosave;
+        if let Some(v) = input.enabled {
+            s.enabled = v;
+        }
+        if let Some(v) = input.interval_s {
+            s.interval_s = v;
+        }
+        if let Some(v) = input.keep_archives {
+            s.keep_archives = v;
+        }
+        Ok(s.clone())
+    }
+}
+
+// --- autosave.tick ---------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TickInput {}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct TickOutput {
+    /// Documents dont la récupération vient d'être écrite.
+    pub written: Vec<String>,
+    /// `autosave_failed` par écriture échouée (REQ-10) ; le travail continue.
+    pub warnings: Vec<Warning>,
+}
+
+pub struct AutosaveTick;
+impl CommandInfo for AutosaveTick {
+    type Input = TickInput;
+    type Output = TickOutput;
+    const NAME: &'static str = "autosave.tick";
+    const SUMMARY_KEY: &'static str = "autosave-tick-summary";
+}
+impl Session<Workspace> for AutosaveTick {
+    fn run(&self, _: TickInput, ws: &mut Workspace) -> Result<TickOutput, CommandError> {
+        let mut out = TickOutput {
+            written: Vec::new(),
+            warnings: Vec::new(),
+        };
+        if !ws.autosave.enabled {
+            return Ok(out);
+        }
+        let now_ms = ws.env().now_millis();
+        let interval_ms = i64::from(ws.autosave.interval_s) * 1000;
+        let due: Vec<String> = ws
+            .docs
+            .iter()
+            .filter(|(_, d)| {
+                let s = &d.save_state;
+                s.modified()
+                    && s.revision != s.recovered_revision
+                    && now_ms - s.dirty_since_ms >= interval_ms
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        for doc in due {
+            let d = &ws.docs[&doc];
+            let extra = d.history.to_files(&d.project, &d.assets, ws.env())?;
+            let bytes = write_archive(&d.project, &d.assets, &extra, APPLICATION, ws.now());
+            match ws.env().data_write(&recovery_key(d.project.id), &bytes) {
+                Ok(()) => {
+                    let s = &mut ws.doc_mut(&doc)?.save_state;
+                    s.recovered_revision = s.revision;
+                    out.written.push(doc);
+                }
+                Err(e) => {
+                    let mut w = warning("autosave_failed", &e);
+                    w.params.insert("doc".into(), doc.into());
+                    out.warnings.push(w);
+                }
+            }
+        }
+        Ok(out)
+    }
+}
+
+// --- archive.list ----------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListInput {
+    /// Document dont on liste les archives.
+    pub doc: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedArchive {
+    pub archive_id: String,
+    /// Date de l'archive (UTC).
+    pub at: Timestamp,
+    /// Taille en octets.
+    pub bytes: u64,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListOutput {
+    /// Archives datées, de la plus récente à la plus ancienne.
+    pub archives: Vec<ListedArchive>,
+}
+
+pub struct ArchiveList;
+impl CommandInfo for ArchiveList {
+    type Input = ListInput;
+    type Output = ListOutput;
+    const NAME: &'static str = "archive.list";
+    const SUMMARY_KEY: &'static str = "archive-list-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+}
+impl Query<Workspace> for ArchiveList {
+    fn run(&self, input: ListInput, ws: &Workspace) -> Result<ListOutput, CommandError> {
+        let id = ws.doc(&input.doc)?.project.id;
+        // Stockage absent ou illisible : aucune archive à proposer.
+        let mut archives: Vec<ListedArchive> = list(ws.env(), id)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(archive_id, bytes)| ListedArchive {
+                at: Timestamp(format_utc_millis(archive_id.parse().unwrap_or(0))),
+                archive_id,
+                bytes,
+            })
+            .collect();
+        archives.reverse();
+        Ok(ListOutput { archives })
+    }
+}
+
+// --- archive.restore -------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RestoreInput {
+    /// Document dont on ouvre une archive.
+    pub doc: String,
+    /// Archive (`archive.list`) ou `recovery` pour la sauvegarde de récupération.
+    pub archive_id: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct RestoreOutput {
+    /// Nouveau document ouvert depuis l'archive.
+    pub doc: String,
+    pub warnings: Vec<Warning>,
+}
+
+pub struct ArchiveRestore;
+impl CommandInfo for ArchiveRestore {
+    type Input = RestoreInput;
+    type Output = RestoreOutput;
+    const NAME: &'static str = "archive.restore";
+    const SUMMARY_KEY: &'static str = "archive-restore-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "archive_not_found",
+        "file_corrupted",
+        "schema_too_new",
+        "invalid_project",
+    ];
+}
+impl Session<Workspace> for ArchiveRestore {
+    fn run(&self, input: RestoreInput, ws: &mut Workspace) -> Result<RestoreOutput, CommandError> {
+        let source = ws.doc(&input.doc)?;
+        let id = source.project.id;
+        let recovery = input.archive_id == RECOVERY_ID;
+        let key = if recovery {
+            recovery_key(id)
+        } else if input.archive_id.len() == 15
+            && input.archive_id.bytes().all(|b| b.is_ascii_digit())
+        {
+            archive_key(id, &input.archive_id)
+        } else {
+            return Err(not_found(&input.archive_id));
+        };
+        let bytes = ws
+            .env()
+            .data_read(&key)
+            .map_err(|_| not_found(&input.archive_id))?;
+        let (mut document, warnings, _) = load_document(&bytes, &key)?;
+        // La récupération reprend le travail sur le même fichier ; une archive datée s'ouvre
+        // sans fichier, pour ne pas écraser la version courante par mégarde.
+        if recovery {
+            document.path = source.path.clone();
+        }
+        let doc = ws.insert(document);
+        // Contenu jamais enregistré dans le fichier courant : à enregistrer.
+        ws.touch(&doc);
+        Ok(RestoreOutput { doc, warnings })
+    }
+}
+
+fn not_found(archive_id: &str) -> CommandError {
+    CommandError::new("archive_not_found")
+        .param("archive_id", archive_id.to_owned())
+        .at("/archive_id")
+}
+
+pub(crate) fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_session(AutosaveConfigure)?;
+    reg.register_session(AutosaveTick)?;
+    reg.register_query(ArchiveList)?;
+    reg.register_session(ArchiveRestore)
+}

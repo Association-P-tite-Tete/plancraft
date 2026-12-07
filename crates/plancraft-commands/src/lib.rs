@@ -34,6 +34,7 @@
 //! assert_eq!(out.output["text"], "salut");
 //! ```
 
+pub mod autosave;
 mod builtin;
 mod command;
 mod error;
@@ -53,5 +54,5 @@ pub use command::{
 pub use error::{codes, message_key, CommandError};
 #[cfg(not(target_arch = "wasm32"))]
 pub use project::SystemEnv;
-pub use project::{registry, Document, Env, IoError, Workspace};
+pub use project::{registry, Document, Env, IoError, SaveState, Workspace};
 pub use registry::{schema, MetaFn, Outcome, Recorder, Registry};

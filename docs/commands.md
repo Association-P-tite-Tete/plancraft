@@ -37,9 +37,9 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 | --- | --- | --- | --- | --- | --- |
 | `project.new` | session | `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) | `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays | `template_not_found` (aucun gabarit avant S01.6) | S01.1 |
 | `project.describe_schema` | read | `{}` | `{schema_version, schema}` (schéma de `project.json`, voir `docs/format/`) | — | S01.1 |
-| `project.open` | session | `{path}` (fichier `.plancraft`) | `{doc, warnings: [{code, message_key, params}]}` ; un avertissement `asset_missing` par ressource absente | `file_not_found`, `file_corrupted`, `schema_too_new`, `invalid_project`, `io_error` | S01.2 |
-| `project.save` | session | `{doc, path?}` (défaut : fichier du document) | `{path, bytes}` ; écriture dans un fichier temporaire puis renommage | `doc_not_found`, `path_required`, `io_error` | S01.2 |
-| `project.close` | session | `{doc}` | `{}` ; l'identifiant est ensuite refusé | `doc_not_found` | S01.2 |
+| `project.open` | session | `{path}` (fichier `.plancraft`) | `{doc, warnings: [{code, message_key, params}]}` ; un avertissement `asset_missing` par ressource absente ; `recovery_available` (`archive_id: "recovery"`, `at`) si une sauvegarde de récupération est plus récente que le fichier | `file_not_found`, `file_corrupted`, `schema_too_new`, `invalid_project`, `io_error` | S01.2 |
+| `project.save` | session | `{doc, path?}` (défaut : fichier du document) | `{path, bytes, warnings}` ; écriture dans un fichier temporaire puis renommage ; la version précédente du fichier devient une archive datée (`archive_failed` en avertissement si impossible) ; la récupération du projet est retirée | `doc_not_found`, `path_required`, `io_error` | S01.2 |
+| `project.close` | session | `{doc}` | `{}` ; l'identifiant est ensuite refusé ; la récupération du projet est retirée | `doc_not_found` | S01.2 |
 
 ## Historique (`history.*`)
 
@@ -57,6 +57,20 @@ disque par l'hôte et relues à l'annulation. L'historique est écrit dans l'arc
 | `history.replay` | session | `{doc, until?: op_id}` | `{doc}` : nouveau document, rejoué depuis le projet de départ de l'historique jusqu'à `until` inclus (par défaut toutes les opérations appliquées) | `doc_not_found`, `replay_failed` (`op_id`, `command`, `cause`), `io_error` | S01.3 |
 | `history.begin_group` | session | `{doc, label}` | `{}` | `doc_not_found` | S01.3 |
 | `history.end_group` | session | `{doc}` | `{}` | `doc_not_found`, `no_open_group` | S01.3 |
+
+## Sauvegarde automatique et archives (`autosave.*`, `archive.*`)
+
+Rangées dans le stockage de l'application fourni par l'hôte (`Env::data_*` ; dossier de données
+de l'application sur le bureau, `PLANCRAFT_DATA_DIR` pour le changer), par projet :
+`projects/<project_id>/recovery.plancraft` et `projects/<project_id>/archives/<ms>.plancraft`.
+Le fichier du projet n'est jamais écrit par la sauvegarde automatique.
+
+| Commande | Nature | Entrée | Sortie | Erreurs | Story |
+| --- | --- | --- | --- | --- | --- |
+| `autosave.configure` | session | `{enabled?, interval_s?, keep_archives?}` (1 à 86 400 s ; 0 à 1 000 archives) | `{enabled, interval_s, keep_archives}` (défaut : activée, 120 s, 10) | — | S01.7 |
+| `autosave.tick` | session | `{}` ; appelée par la minuterie de l'application | `{written: [doc], warnings}` : récupération écrite pour chaque document modifié depuis au moins l'intervalle ; `autosave_failed` en avertissement, le travail continue | — | S01.7 |
+| `archive.list` | read | `{doc}` | `{archives: [{archive_id, at, bytes}]}` de la plus récente à la plus ancienne | `doc_not_found` | S01.7 |
+| `archive.restore` | session | `{doc, archive_id}` (`recovery` pour la récupération) | `{doc, warnings}` : nouveau document ; une archive datée s'ouvre sans fichier, la récupération reprend le fichier du projet | `doc_not_found`, `archive_not_found`, `file_corrupted`, `schema_too_new`, `invalid_project` | S01.7 |
 
 ## Niveaux (`level.*`)
 
