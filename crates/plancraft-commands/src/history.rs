@@ -362,6 +362,7 @@ impl Workspace {
         if let Ok((history, env)) = self.history_mut(&doc) {
             history.push(op, env);
         }
+        self.touch(&doc);
     }
 }
 
@@ -403,6 +404,7 @@ fn undo(
         Ok(Some(op))
     };
     let first = undo_one(ws)?.ok_or_else(|| CommandError::new("nothing_to_undo").at("/doc"))?;
+    ws.touch(&doc);
     if let Some(g) = first.group.as_ref().map(|g| g.id) {
         loop {
             let (h, env) = ws.history_mut(&doc)?;
@@ -450,6 +452,7 @@ fn redo(
         Ok(Some(op))
     };
     let first = redo_one(ws)?.ok_or_else(|| CommandError::new("nothing_to_redo").at("/doc"))?;
+    ws.touch(&doc);
     if let Some(g) = first.group.as_ref().map(|g| g.id) {
         while ws.history_mut(&doc)?.0.next_redo_group() == Some(g) {
             redo_one(ws)?;
@@ -569,6 +572,7 @@ fn replay(
     let mut copy = Document::new(base);
     copy.assets = assets;
     let new_doc = ws.insert(copy);
+    ws.touch(&new_doc);
     for op in ops {
         let out = reg
             .execute_unrecorded(&op.command, retarget(&op.input, &new_doc), ws)

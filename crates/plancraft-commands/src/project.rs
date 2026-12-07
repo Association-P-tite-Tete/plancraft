@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::autosave::AutosaveSettings;
 use crate::history::{History, DEFAULT_HISTORY_LIMIT};
 use crate::{CommandError, CommandInfo, Query, Registry, Session};
 
@@ -40,6 +41,35 @@ pub trait Env: Send + Sync {
     fn spill_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
         Err(IoError::unsupported(key))
     }
+    /// Écrit de façon sûre une entrée du stockage de l'application (récupération, archives
+    /// datées, S01.7). Clé relative, segments séparés par `/` (`projects/<id>/recovery.plancraft`).
+    fn data_write(&self, key: &str, bytes: &[u8]) -> Result<(), IoError> {
+        let _ = bytes;
+        Err(IoError::unsupported(key))
+    }
+    /// Lit une entrée du stockage de l'application.
+    fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
+        Err(IoError::unsupported(key))
+    }
+    /// Entrées directement sous `prefix` (dossier), avec leur taille, triées par clé.
+    fn data_list(&self, prefix: &str) -> Result<Vec<(String, u64)>, IoError> {
+        Err(IoError::unsupported(prefix))
+    }
+    /// Supprime une entrée ; une entrée absente n'est pas une erreur.
+    fn data_delete(&self, key: &str) -> Result<(), IoError> {
+        Err(IoError::unsupported(key))
+    }
+}
+
+/// Clé du stockage de l'application acceptée : relative, sans `..`, `\` ni `:`.
+pub fn is_valid_data_key(key: &str) -> bool {
+    !key.is_empty()
+        && !key.starts_with('/')
+        && !key.contains('\\')
+        && !key.contains(':')
+        && key
+            .split('/')
+            .all(|s| !s.is_empty() && s != "." && s != "..")
 }
 
 /// Erreur d'accès à un fichier de l'hôte.
@@ -75,12 +105,66 @@ impl IoError {
 #[derive(Debug, Default)]
 pub struct SystemEnv {
     spill_dir: std::sync::OnceLock<std::path::PathBuf>,
+    data_dir: Option<std::path::PathBuf>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl SystemEnv {
+    /// Environnement du système, données de l'application dans le dossier par défaut
+    /// ([`SystemEnv::default_data_dir`]).
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            spill_dir: std::sync::OnceLock::new(),
+            data_dir: Self::default_data_dir(),
+        }
+    }
+
+    /// Environnement du système avec un dossier de données choisi (tests, mode portable).
+    pub fn with_data_dir(dir: impl Into<std::path::PathBuf>) -> Self {
+        Self {
+            spill_dir: std::sync::OnceLock::new(),
+            data_dir: Some(dir.into()),
+        }
+    }
+
+    /// Dossier de données de l'application : `PLANCRAFT_DATA_DIR` s'il est défini, sinon
+    /// `%APPDATA%\PlanCraft` (Windows), `~/Library/Application Support/PlanCraft` (macOS),
+    /// `$XDG_DATA_HOME/plancraft` ou `~/.local/share/plancraft` (autres).
+    pub fn default_data_dir() -> Option<std::path::PathBuf> {
+        use std::path::PathBuf;
+        let var = |k: &str| {
+            std::env::var_os(k)
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from)
+        };
+        if let Some(dir) = var("PLANCRAFT_DATA_DIR") {
+            return Some(dir);
+        }
+        if cfg!(windows) {
+            return var("APPDATA").map(|d| d.join("PlanCraft"));
+        }
+        if cfg!(target_os = "macos") {
+            return var("HOME").map(|h| h.join("Library/Application Support/PlanCraft"));
+        }
+        var("XDG_DATA_HOME")
+            .map(|d| d.join("plancraft"))
+            .or_else(|| var("HOME").map(|h| h.join(".local/share/plancraft")))
+    }
+
+    fn data_path(&self, key: &str) -> Result<std::path::PathBuf, IoError> {
+        let dir = self.data_dir.as_ref().ok_or_else(|| IoError {
+            code: "io_error",
+            path: key.to_owned(),
+            detail: "dossier de données de l'application inconnu".to_owned(),
+        })?;
+        if !is_valid_data_key(key) {
+            return Err(IoError {
+                code: "io_error",
+                path: key.to_owned(),
+                detail: "clé refusée".to_owned(),
+            });
+        }
+        Ok(dir.join(key))
     }
 
     fn spill_path(&self, key: &str) -> std::path::PathBuf {
@@ -148,6 +232,57 @@ impl Env for SystemEnv {
         std::fs::read(&path).map_err(|e| crate::fs::io_error(&path.display().to_string(), &e))
     }
 
+    fn data_write(&self, key: &str, bytes: &[u8]) -> Result<(), IoError> {
+        let path = self.data_path(key)?;
+        let shown = path.display().to_string();
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| crate::fs::io_error(&shown, &e))?;
+        }
+        crate::fs::write_atomic(&path, bytes).map_err(|e| crate::fs::io_error(&shown, &e))
+    }
+
+    fn data_read(&self, key: &str) -> Result<Vec<u8>, IoError> {
+        let path = self.data_path(key)?;
+        std::fs::read(&path).map_err(|e| crate::fs::io_error(&path.display().to_string(), &e))
+    }
+
+    fn data_list(&self, prefix: &str) -> Result<Vec<(String, u64)>, IoError> {
+        let dir = self.data_path(prefix)?;
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(e) => e,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(crate::fs::io_error(&dir.display().to_string(), &e)),
+        };
+        let mut out = Vec::new();
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            // Fichiers temporaires d'une écriture interrompue : ignorés.
+            if name.starts_with('.') {
+                continue;
+            }
+            if let Ok(meta) = entry.metadata() {
+                if meta.is_file() {
+                    out.push((
+                        format!("{}/{name}", prefix.trim_end_matches('/')),
+                        meta.len(),
+                    ));
+                }
+            }
+        }
+        out.sort();
+        Ok(out)
+    }
+
+    fn data_delete(&self, key: &str) -> Result<(), IoError> {
+        let path = self.data_path(key)?;
+        match std::fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                Err(crate::fs::io_error(&path.display().to_string(), &e))
+            }
+            _ => Ok(()),
+        }
+    }
+
     fn random_bytes(&self) -> [u8; 10] {
         use std::hash::{BuildHasher, Hasher};
         use std::sync::atomic::{AtomicU64, Ordering};
@@ -173,6 +308,27 @@ pub struct Document {
     pub path: Option<String>,
     /// Historique d'opérations (S01.3), partagé pour que la copie du document reste légère.
     pub history: Arc<History>,
+    /// État de sauvegarde (S01.7).
+    pub save_state: SaveState,
+}
+
+/// État de sauvegarde d'un document : révision courante (chaque modification ou annulation
+/// l'incrémente), révision enregistrée, révision écrite en récupération.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SaveState {
+    pub revision: u64,
+    pub saved_revision: u64,
+    pub recovered_revision: u64,
+    /// Instant de la première modification non encore écrite en récupération, en ms :
+    /// l'intervalle de sauvegarde court à partir de là.
+    pub dirty_since_ms: i64,
+}
+
+impl SaveState {
+    /// Modifié depuis le dernier enregistrement.
+    pub fn modified(&self) -> bool {
+        self.revision != self.saved_revision
+    }
 }
 
 impl Document {
@@ -183,6 +339,7 @@ impl Document {
             project,
             assets: BTreeMap::new(),
             path: None,
+            save_state: SaveState::default(),
         }
     }
 }
@@ -198,6 +355,8 @@ pub struct Workspace {
     pub max_asset_bytes: u64,
     /// Opérations d'historique gardées en mémoire par document (S01.3/REQ-12).
     pub history_limit: usize,
+    /// Réglages de la sauvegarde automatique (S01.7).
+    pub autosave: AutosaveSettings,
     next_doc: u64,
     env: Arc<dyn Env>,
 }
@@ -208,6 +367,7 @@ impl Workspace {
             docs: BTreeMap::new(),
             max_asset_bytes: DEFAULT_MAX_ASSET_BYTES,
             history_limit: DEFAULT_HISTORY_LIMIT,
+            autosave: AutosaveSettings::default(),
             next_doc: 1,
             env,
         }
@@ -247,6 +407,18 @@ impl Workspace {
     pub fn history_mut(&mut self, doc: &str) -> Result<(&mut History, &dyn Env), CommandError> {
         let d = self.docs.get_mut(doc).ok_or_else(|| doc_not_found(doc))?;
         Ok((Arc::make_mut(&mut d.history), self.env.as_ref()))
+    }
+
+    /// Note une modification du document `doc` (sauvegarde automatique, S01.7).
+    pub fn touch(&mut self, doc: &str) {
+        let now = self.env.now_millis();
+        if let Some(d) = self.docs.get_mut(doc) {
+            let s = &mut d.save_state;
+            if s.revision == s.recovered_revision {
+                s.dirty_since_ms = now;
+            }
+            s.revision += 1;
+        }
     }
 
     /// Document ouvert `doc` en écriture, ou `doc_not_found`.
@@ -361,6 +533,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_session(ProjectNew)?;
     reg.register_query(ProjectDescribeSchema)?;
     crate::file::register(reg)?;
+    crate::autosave::register(reg)?;
     crate::history::register(reg)
 }
 

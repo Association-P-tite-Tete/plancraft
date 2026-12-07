@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use base64::Engine;
 use plancraft_model::{
-    asset_extension, read_archive, sha256_hex, write_archive, ArchiveError, Asset,
+    asset_extension, read_archive, sha256_hex, write_archive, ArchiveError, Asset, Timestamp,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -67,59 +67,76 @@ impl Session<Workspace> for ProjectOpen {
             .env()
             .read_file(&input.path)
             .map_err(|e| e.into_command_error())?;
-        let opened = read_archive(&bytes).map_err(|e| match e {
-            ArchiveError::Corrupted(detail) => CommandError::new("file_corrupted")
-                .param("path", input.path.clone())
-                .param("detail", detail),
-            ArchiveError::Format(f) => format_error(f),
-        })?;
-        let warnings = opened
-            .missing_assets
-            .iter()
-            .map(|id| {
-                let mut params = serde_json::Map::new();
-                params.insert("asset_id".into(), id.clone().into());
-                if let Some(name) = opened.project.assets.get(id).and_then(|a| a.name.clone()) {
-                    params.insert("name".into(), name.into());
-                }
-                Warning {
-                    code: "asset_missing".into(),
-                    message_key: "warning-asset-missing".into(),
-                    params,
-                }
-            })
-            .collect();
-        let history = History::from_files(
-            &opened.project,
-            opened.extra.get(HISTORY_BASE_FILE).map(Vec::as_slice),
-            opened.extra.get(HISTORY_FILE).map(Vec::as_slice),
-        )
-        .map_err(|detail| {
-            CommandError::new("file_corrupted")
-                .param("path", input.path.clone())
-                .param("detail", detail)
-        })?;
-        let mut assets = opened.assets;
-        for (path, bytes) in opened.extra {
-            if let Some(id) = path.strip_prefix(HISTORY_BLOBS_DIR) {
-                if sha256_hex(&bytes) != id {
-                    return Err(CommandError::new("file_corrupted")
-                        .param("path", input.path.clone())
-                        .param("detail", format!("{path} : empreinte fausse")));
-                }
-                assets
-                    .entry(id.to_owned())
-                    .or_insert_with(|| Arc::new(bytes));
-            }
+        let (mut document, mut warnings, saved_at) = load_document(&bytes, &input.path)?;
+        document.path = Some(input.path);
+        // S01.7/REQ-03 : récupération plus récente que le fichier (arrêt brutal).
+        if let Some(at) = crate::autosave::recovery_newer_than(ws, &document.project, &saved_at) {
+            let mut params = serde_json::Map::new();
+            params.insert("archive_id".into(), crate::autosave::RECOVERY_ID.into());
+            params.insert("at".into(), at.0.into());
+            warnings.push(Warning {
+                code: "recovery_available".into(),
+                message_key: "warning-recovery-available".into(),
+                params,
+            });
         }
-        let doc = ws.insert(Document {
-            project: opened.project,
-            assets,
-            path: Some(input.path),
-            history: Arc::new(history),
-        });
+        let doc = ws.insert(document);
         Ok(OpenOutput { doc, warnings })
     }
+}
+
+/// Lit une archive `.plancraft` en document (sans chemin) : projet, ressources, historique,
+/// avertissements et date d'enregistrement. `label` nomme la source dans les erreurs.
+pub(crate) fn load_document(
+    bytes: &[u8],
+    label: &str,
+) -> Result<(Document, Vec<Warning>, Timestamp), CommandError> {
+    let corrupted = |detail: String| {
+        CommandError::new("file_corrupted")
+            .param("path", label.to_owned())
+            .param("detail", detail)
+    };
+    let opened = read_archive(bytes).map_err(|e| match e {
+        ArchiveError::Corrupted(detail) => corrupted(detail),
+        ArchiveError::Format(f) => format_error(f),
+    })?;
+    let warnings = opened
+        .missing_assets
+        .iter()
+        .map(|id| {
+            let mut params = serde_json::Map::new();
+            params.insert("asset_id".into(), id.clone().into());
+            if let Some(name) = opened.project.assets.get(id).and_then(|a| a.name.clone()) {
+                params.insert("name".into(), name.into());
+            }
+            Warning {
+                code: "asset_missing".into(),
+                message_key: "warning-asset-missing".into(),
+                params,
+            }
+        })
+        .collect();
+    let history = History::from_files(
+        &opened.project,
+        opened.extra.get(HISTORY_BASE_FILE).map(Vec::as_slice),
+        opened.extra.get(HISTORY_FILE).map(Vec::as_slice),
+    )
+    .map_err(corrupted)?;
+    let mut assets = opened.assets;
+    for (path, bytes) in opened.extra {
+        if let Some(id) = path.strip_prefix(HISTORY_BLOBS_DIR) {
+            if sha256_hex(&bytes) != id {
+                return Err(corrupted(format!("{path} : empreinte fausse")));
+            }
+            assets
+                .entry(id.to_owned())
+                .or_insert_with(|| Arc::new(bytes));
+        }
+    }
+    let mut document = Document::new(opened.project);
+    document.assets = assets;
+    document.history = Arc::new(history);
+    Ok((document, warnings, opened.manifest.saved_at))
 }
 
 // --- project.save ----------------------------------------------------------------------------
@@ -140,6 +157,9 @@ pub struct SaveOutput {
     pub path: String,
     /// Taille de l'archive en octets.
     pub bytes: u64,
+    /// Avertissements non bloquants : `archive_failed` si la version précédente n'a pas pu
+    /// être gardée comme archive datée (S01.7).
+    pub warnings: Vec<Warning>,
 }
 
 pub struct ProjectSave;
@@ -160,13 +180,24 @@ impl Session<Workspace> for ProjectSave {
             .ok_or_else(|| CommandError::new("path_required").at("/path"))?;
         let extra = d.history.to_files(&d.project, &d.assets, ws.env())?;
         let archive = write_archive(&d.project, &d.assets, &extra, APPLICATION, now);
+        let project_id = d.project.id;
+        // S01.7/REQ-05 : la version précédente du fichier devient une archive datée.
+        let warnings = crate::autosave::archive_previous(ws, project_id, &path)
+            .err()
+            .into_iter()
+            .collect();
         ws.env()
             .write_file_atomic(&path, &archive)
             .map_err(|e| e.into_command_error())?;
-        ws.doc_mut(&input.doc)?.path = Some(path.clone());
+        crate::autosave::forget_recovery(ws, project_id);
+        let d = ws.doc_mut(&input.doc)?;
+        d.path = Some(path.clone());
+        d.save_state.saved_revision = d.save_state.revision;
+        d.save_state.recovered_revision = d.save_state.revision;
         Ok(SaveOutput {
             path,
             bytes: archive.len() as u64,
+            warnings,
         })
     }
 }
@@ -190,8 +221,10 @@ impl CommandInfo for ProjectClose {
 }
 impl Session<Workspace> for ProjectClose {
     fn run(&self, input: DocInput, ws: &mut Workspace) -> Result<Nothing, CommandError> {
-        ws.doc(&input.doc)?;
+        let project_id = ws.doc(&input.doc)?.project.id;
         ws.docs.remove(&input.doc);
+        // Fermeture normale : la récupération ne sert plus (S01.7).
+        crate::autosave::forget_recovery(ws, project_id);
         Ok(Nothing {})
     }
 }

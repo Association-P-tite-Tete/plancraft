@@ -41,3 +41,12 @@ error-nothing-to-undo = Il n'y a rien à annuler.
 error-nothing-to-redo = Il n'y a rien à rétablir.
 error-replay-failed = Le rejeu a échoué à l'opération « { $op_id } » ({ $cause }).
 error-no-open-group = Aucun groupe d'opérations n'est ouvert.
+
+autosave-configure-summary = Règle la sauvegarde automatique : activation, intervalle, nombre d'archives gardées.
+autosave-tick-summary = Écrit la sauvegarde de récupération des projets modifiés dont l'intervalle est écoulé.
+archive-list-summary = Liste les versions précédentes du projet (archives datées) avec date et taille.
+archive-restore-summary = Ouvre une archive datée ou la sauvegarde de récupération comme nouveau document.
+error-archive-not-found = L'archive « { $archive_id } » n'existe pas.
+warning-recovery-available = Une sauvegarde de récupération plus récente que le fichier existe ({ $at }).
+warning-autosave-failed = La sauvegarde de récupération n'a pas pu être écrite : { $detail }.
+warning-archive-failed = La version précédente n'a pas pu être archivée : { $detail }.
