@@ -87,6 +87,7 @@ prête, préfixes de branche, motifs interdits) sont dans `.github/plancraft-che
   par `pull_request` : seul `denylist-check.yml` la contrôle, et la relecture humaine prend le relais
   s'il n'a pas tourné.
 - En local : `python3 -m unittest discover -s scripts/checks -p "test_*.py"`,
+  `python3 -m unittest discover -s scripts/tests -p "test_*.py"` (tests de `backlog.py`),
   `python3 scripts/checks/backlog_lint.py`, `python3 scripts/checks/story_ready.py --all`.
 
 ## Licence des contributions
