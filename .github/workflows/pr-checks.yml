@@ -51,6 +51,8 @@ jobs:
       - run: python3 scripts/checks/backlog_lint.py
       - name: Tests des scripts de contrôle
         run: python3 -m unittest discover -s scripts/checks -p "test_*.py"
+      - name: Tests de backlog.py
+        run: python3 -m unittest discover -s scripts/tests -p "test_*.py"
 
   licences:
     name: Licences des dépendances
