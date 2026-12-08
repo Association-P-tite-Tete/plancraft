@@ -178,7 +178,7 @@ pub struct Wall {
 /// Épaisseur de mur minimale pour loger une porte à galandage, en mm (S03.4/REQ-08).
 pub const MIN_POCKET_WALL: f64 = 100.0;
 
-/// Type d'ouverture (S03.4 : portes ; les fenêtres viendront avec S03.5).
+/// Type d'ouverture : portes (S03.4) et fenêtres (S03.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum OpeningKind {
@@ -190,6 +190,79 @@ pub enum OpeningKind {
     SlidingSurface,
     /// Porte à galandage, le vantail rentre dans un logement du mur.
     Pocket,
+    /// Fenêtre à un vantail (S03.5).
+    Single,
+    /// Fenêtre à deux vantaux.
+    Double,
+    /// Fenêtre oscillo-battante (un vantail).
+    TiltTurn,
+    /// Fenêtre coulissante (deux vantaux).
+    Sliding,
+    /// Châssis fixe.
+    Fixed,
+    /// Porte-fenêtre à deux vantaux, allège nulle.
+    FrenchDoor,
+}
+
+impl OpeningKind {
+    /// Type de fenêtre (S03.5) plutôt que de porte (S03.4).
+    pub fn is_window(self) -> bool {
+        matches!(
+            self,
+            Self::Single
+                | Self::Double
+                | Self::TiltTurn
+                | Self::Sliding
+                | Self::Fixed
+                | Self::FrenchDoor
+        )
+    }
+}
+
+/// Position de la menuiserie d'une fenêtre dans l'épaisseur du mur (S03.5/REQ-09). L'intérieur
+/// est la face gauche du tracé, l'extérieur la face droite.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WindowSetting {
+    /// Au nu intérieur.
+    Inner,
+    /// Au nu extérieur.
+    Outer,
+    /// En tableau, au milieu de l'épaisseur.
+    #[default]
+    Middle,
+}
+
+/// Type de volet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ShutterKind {
+    /// Volet roulant à coffre.
+    #[default]
+    Roller,
+}
+
+/// Position du coffre de volet roulant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ShutterBox {
+    /// Coffre intérieur, pris dans la hauteur de la baie.
+    Inside,
+    /// Coffre extérieur, au-dessus du linteau.
+    Outside,
+}
+
+/// Volet roulant d'une fenêtre (S03.5/REQ-07).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Shutter {
+    #[serde(default)]
+    pub kind: ShutterKind,
+    #[serde(rename = "box")]
+    pub box_side: ShutterBox,
+    /// Hauteur du coffre en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub box_height: f64,
 }
 
 /// Extrémité du tableau côté paumelles (ou côté logement d'une porte à galandage).
@@ -228,6 +301,16 @@ pub struct Opening {
     #[serde(default, skip_serializing_if = "is_zero")]
     #[schemars(range(min = 0.0))]
     pub frame: f64,
+    /// Hauteur d'allège en mm depuis le plancher fini du niveau (fenêtres ; 0 pour une porte).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0))]
+    pub sill: f64,
+    /// Volet roulant (fenêtres).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shutter: Option<Shutter>,
+    /// Position de la menuiserie dans le mur (fenêtres ; absent : en tableau).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setting: Option<WindowSetting>,
 }
 
 fn is_zero(v: &f64) -> bool {
@@ -243,8 +326,40 @@ impl Opening {
     /// Largeur d'un vantail en mm (la moitié du passage pour une porte double).
     pub fn leaf_width(&self) -> f64 {
         match self.kind {
-            OpeningKind::DoubleSwing => self.clear_width() / 2.0,
+            OpeningKind::DoubleSwing
+            | OpeningKind::Double
+            | OpeningKind::Sliding
+            | OpeningKind::FrenchDoor => self.clear_width() / 2.0,
             _ => self.clear_width(),
+        }
+    }
+
+    /// Hauteur du linteau en mm : allège plus hauteur de la baie (S03.5/REQ-05).
+    pub fn head_height(&self) -> f64 {
+        self.sill + self.height
+    }
+
+    /// Hauteur occupée dans le mur : linteau, plus un coffre de volet extérieur posé au-dessus.
+    pub fn top(&self) -> f64 {
+        match self.shutter {
+            Some(Shutter {
+                box_side: ShutterBox::Outside,
+                box_height,
+                ..
+            }) => self.head_height() + box_height,
+            _ => self.head_height(),
+        }
+    }
+
+    /// Hauteur de baie visible : la hauteur moins un coffre intérieur (S03.5/REQ-08).
+    pub fn visible_height(&self) -> f64 {
+        match self.shutter {
+            Some(Shutter {
+                box_side: ShutterBox::Inside,
+                box_height,
+                ..
+            }) => self.height - box_height,
+            _ => self.height,
         }
     }
 

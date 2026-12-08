@@ -1,7 +1,7 @@
 //! Traduction du modèle en scène de vue plan (S03.1 pour les murs, S03.3 pour les doublages).
 
 use plancraft_geom::WallFrame;
-use plancraft_model::{HingeSide, Opening, OpeningKind, Project, ProjectId, WallSide};
+use plancraft_model::{HingeSide, Opening, OpeningKind, Project, ProjectId, ShutterBox, WallSide};
 
 use crate::scene::{Item, Layer, Point, Scene, Shape};
 
@@ -111,14 +111,23 @@ fn layers_fingerprint(hatched: &[Layer]) -> u64 {
 /// Épaisseur dessinée d'un vantail coulissant, en mm.
 const PANEL: f64 = 40.0;
 
-/// Symbole de plan d'une porte : formes et catégorie de style (`opening`, ou `hidden` pour le
-/// logement d'un galandage, caché dans le mur).
+/// Profondeur dessinée d'un coffre de volet roulant, en mm.
+const SHUTTER_BOX_DEPTH: f64 = 150.0;
+
+/// Symbole de plan d'une porte ou d'une fenêtre : formes et catégorie de style (`opening`, ou
+/// `hidden` pour ce qui est caché : logement de galandage, coffre de volet).
 pub fn door_symbol(f: &WallFrame, o: &Opening) -> Vec<(Shape, &'static str)> {
     let sgn = match o.opens_to {
         WallSide::Left => 1.0,
         WallSide::Right => -1.0,
     };
-    let face = f.face(o.opens_to);
+    // Une fenêtre s'ouvre depuis le bord de sa menuiserie tourné vers `opens_to`.
+    let band = plancraft_geom::window_band(f, o);
+    let face = match (band, o.opens_to) {
+        (Some([_, o2]), WallSide::Left) => o2,
+        (Some([o1, _]), WallSide::Right) => o1,
+        (None, side) => f.face(side),
+    };
     let (a, b) = (o.offset + o.frame, o.offset + o.width - o.frame);
     let leaf = o.leaf_width();
     let mut out = Vec::new();
@@ -141,14 +150,15 @@ pub fn door_symbol(f: &WallFrame, o: &Opening) -> Vec<(Shape, &'static str)> {
         out.push((Shape::Polyline(arc), "opening"));
     };
     match o.kind {
-        OpeningKind::Swing => match o.hinge_side {
+        OpeningKind::Swing | OpeningKind::Single | OpeningKind::TiltTurn => match o.hinge_side {
             HingeSide::Start => swing(a, 1.0),
             HingeSide::End => swing(b, -1.0),
         },
-        OpeningKind::DoubleSwing => {
+        OpeningKind::DoubleSwing | OpeningKind::Double | OpeningKind::FrenchDoor => {
             swing(a, 1.0);
             swing(b, -1.0);
         }
+        OpeningKind::Sliding | OpeningKind::Fixed => {}
         OpeningKind::SlidingSurface => {
             // Panneau fermé devant la baie, débordant de part et d'autre, rail le long de la face.
             let lap = 40.0;
@@ -174,7 +184,72 @@ pub fn door_symbol(f: &WallFrame, o: &Opening) -> Vec<(Shape, &'static str)> {
             }
         }
     }
+    if let Some([o1, o2]) = band {
+        window_extras(f, o, [o1, o2], &mut out);
+    }
     out
+}
+
+/// Menuiserie, châssis, lignes d'allège et coffre de volet d'une fenêtre (S03.5/REQ-10).
+fn window_extras(
+    f: &WallFrame,
+    o: &Opening,
+    [o1, o2]: [f64; 2],
+    out: &mut Vec<(Shape, &'static str)>,
+) {
+    let [s, e] = o.span();
+    out.push((Shape::Polygon(f.rect(s, e, o1, o2)), "opening"));
+    let mid = (o1 + o2) / 2.0;
+    match o.kind {
+        // Oscillo-battante : la corde du débattement en tirets marque la bascule.
+        OpeningKind::TiltTurn => {
+            let leaf = o.leaf_width();
+            let sgn = if o.opens_to == WallSide::Left {
+                1.0
+            } else {
+                -1.0
+            };
+            let edge = if o.opens_to == WallSide::Left { o2 } else { o1 };
+            let (h, t) = match o.hinge_side {
+                HingeSide::Start => (s + o.frame, 1.0),
+                HingeSide::End => (e - o.frame, -1.0),
+            };
+            out.push((
+                Shape::Polyline(vec![f.at(h, edge + sgn * leaf), f.at(h + t * leaf, edge)]),
+                "hidden",
+            ));
+        }
+        // Coulissante : deux châssis décalés qui se recouvrent au milieu.
+        OpeningKind::Sliding => {
+            let c = (s + e) / 2.0;
+            let lap = 50.0;
+            out.push((Shape::Polygon(f.rect(s, c + lap, o1, mid)), "opening"));
+            out.push((Shape::Polygon(f.rect(c - lap, e, mid, o2)), "opening"));
+        }
+        // Fixe : un vitrage au milieu de la menuiserie, sans ouvrant.
+        OpeningKind::Fixed => {
+            out.push((Shape::Polyline(vec![f.at(s, mid), f.at(e, mid)]), "opening"));
+        }
+        _ => {}
+    }
+    // Lignes d'allège : l'appui reste visible sous le plan de coupe, de face à face.
+    if o.sill > 0.0 {
+        out.push((
+            Shape::Polyline(vec![f.at(s, f.lo), f.at(e, f.lo)]),
+            "opening",
+        ));
+        out.push((
+            Shape::Polyline(vec![f.at(s, f.hi), f.at(e, f.hi)]),
+            "opening",
+        ));
+    }
+    if let Some(sh) = o.shutter {
+        let (a, b) = match sh.box_side {
+            ShutterBox::Inside => (f.hi, f.hi + SHUTTER_BOX_DEPTH),
+            ShutterBox::Outside => (f.lo - SHUTTER_BOX_DEPTH, f.lo),
+        };
+        out.push((Shape::Polygon(f.rect(s, e, a, b)), "hidden"));
+    }
 }
 
 fn fingerprint_str(s: &str) -> u64 {
