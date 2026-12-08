@@ -41,7 +41,8 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave) |
 | Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.zoom`](#viewzoom) |
-| Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.update`](#wallupdate) |
+| Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
+| Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
 
 ## Archives (`archive.*`)
 
@@ -941,6 +942,7 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 | `wall.delete` | write | Supprime un ou plusieurs murs ; les raccords des murs voisins sont recalculés. |
 | `wall.list` | read | Liste les murs avec leurs paramètres et leur contour calculé, raccords compris. |
 | `wall.restore` | write | Remet des murs supprimés avec leurs identifiants et leur rang (annulation). |
+| `wall.set_type` | write | Applique un type de mur (ou aucun) à des murs, avec une ligne de référence. |
 | `wall.update` | write | Modifie un mur (extrémités, épaisseur, hauteur, alignement) ; les raccords suivent. |
 
 ### `wall.create`
@@ -1018,7 +1020,7 @@ Schéma : [`commands/wall.delete.schema.json`](commands/wall.delete.schema.json)
 
 **read** : Liste les murs avec leurs paramètres et leur contour calculé, raccords compris.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, outline}]}` ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise)
+- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, walltype_id?, outline, layers}]}` ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise) ; `layers` = couches raccordées `{material_id?, load_bearing, outline}`, une seule pour un mur simple
 - Story : S03.1
 
 Entrée :
@@ -1060,11 +1062,38 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_foun
 
 Schéma : [`commands/wall.restore.schema.json`](commands/wall.restore.schema.json)
 
+### `wall.set_type`
+
+**write** : Applique un type de mur (ou aucun) à des murs, avec une ligne de référence.
+
+- En bref : entrée `{doc, wall_ids, walltype_id | null, reference?: "core_exterior" | "core_interior" | "center"}` ; le mur prend l'épaisseur du type ; `reference` place la ligne tracée sur la face extérieure, la face intérieure ou le milieu de la partie porteuse (de la première à la dernière couche porteuse), sinon l'alignement du mur s'applique à l'épaisseur totale ; `null` rend les murs simples ; sortie `{count}` ; inverse : `wall.set_type` avec `restore` (états précédents)
+- Story : S03.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `reference` | `core_exterior`, `core_interior`, `center` ou `null` | non | Ligne de référence sur la partie porteuse du type ; sans elle, l'alignement du mur. |
+| `restore` | tableau de WallTypeState ou `null` | non | États à remettre tels quels (annulation) ; remplace les autres champs. |
+| `wall_ids` | tableau de texte | non | Murs visés. |
+| `walltype_id` | texte ou `null` | non | Type à appliquer ; `null` rend les murs simples (épaisseur gardée). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `count` | entier (min 0) | oui | Murs modifiés. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`, `walltype_not_found`.
+
+Schéma : [`commands/wall.set_type.schema.json`](commands/wall.set_type.schema.json)
+
 ### `wall.update`
 
 **write** : Modifie un mur (extrémités, épaisseur, hauteur, alignement) ; les raccords suivent.
 
-- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
+- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
 - Story : S03.1
 
 Entrée :
@@ -1088,3 +1117,152 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`, `wall_too_short`.
 
 Schéma : [`commands/wall.update.schema.json`](commands/wall.update.schema.json)
+
+## Types de murs (`walltype.*`)
+
+Un type de mur est une liste de couches de l'extérieur vers l'intérieur : `{material_id, thickness,
+function, load_bearing}`, avec `function` parmi `structure`, `insulation`, `finish`, `air`.
+L'extérieur est à droite du sens du tracé : un contour tracé dans le sens trigonométrique a son
+extérieur dehors. Épaisseur du type = somme des couches ; les murs du type la suivent. Un projet
+neuf reçoit la bibliothèque de son pays (`data/walltypes/fr.json` : parpaing 20, brique 20, pierre
+50, béton 20, ossature bois, chacun avec et sans doublage), aux identifiants fixes d'un projet à
+l'autre. Matériaux : `data/materials.json`. Aux raccords, chaque limite de couche rejoint celle à la
+même distance de la face en regard : à composition égale, couche porteuse contre couche porteuse.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `walltype.create` | write | Crée un type de mur multicouche (couches de l'extérieur vers l'intérieur). |
+| `walltype.delete` | write | Supprime un type de mur qu'aucun mur n'utilise. |
+| `walltype.list` | read | Liste les types de murs du projet avec leurs couches et leur épaisseur. |
+| `walltype.restore` | write | Remet un type de mur tel qu'il était (annulation). |
+| `walltype.update` | write | Modifie un type de mur ; les murs de ce type suivent sa nouvelle épaisseur. |
+
+### `walltype.create`
+
+**write** : Crée un type de mur multicouche (couches de l'extérieur vers l'intérieur).
+
+- En bref : entrée `{doc, name, layers, name_key?, walltype_id?, index?}` ; sortie `{walltype_id, thickness}` ; inverse : `walltype.delete`
+- Erreurs : `doc_not_found`, `invalid_input` (couche d'épaisseur ≤ 0, aucune couche), `material_not_found`
+- Story : S03.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `index` | entier ou `null` (min 0) | non | Rang dans la liste des types (annulation) ; par défaut à la fin. |
+| `layers` | tableau de WallLayer | oui | Couches de l'extérieur vers l'intérieur. |
+| `name` | texte | oui |  |
+| `name_key` | texte ou `null` | non | Clé de traduction du nom (annulation de la suppression d'un type de la bibliothèque). |
+| `walltype_id` | texte ou `null` | non | Identifiant imposé (rejeu, annulation) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `thickness` | nombre | oui | Épaisseur totale en mm. |
+| `walltype_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `material_not_found`.
+
+Schéma : [`commands/walltype.create.schema.json`](commands/walltype.create.schema.json)
+
+### `walltype.delete`
+
+**write** : Supprime un type de mur qu'aucun mur n'utilise.
+
+- En bref : entrée `{doc, walltype_id}` ; sortie `{}` ; inverse : `walltype.create` au même rang
+- Erreurs : `doc_not_found`, `walltype_not_found`, `walltype_in_use` (au moins un mur du type)
+- Story : S03.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `walltype_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `walltype_in_use`, `walltype_not_found`.
+
+Schéma : [`commands/walltype.delete.schema.json`](commands/walltype.delete.schema.json)
+
+### `walltype.list`
+
+**read** : Liste les types de murs du projet avec leurs couches et leur épaisseur.
+
+- En bref : entrée `{doc}` ; sortie `{types: [{walltype_id, name, name_key?, thickness, layers, walls}]}` ; `walls` = nombre de murs du type
+- Story : S03.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `types` | tableau de ListedType | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/walltype.list.schema.json`](commands/walltype.list.schema.json)
+
+### `walltype.restore`
+
+**write** : Remet un type de mur tel qu'il était (annulation).
+
+- En bref : entrée `{doc, walltype}` (type complet) ; remet un type tel qu'il était, clé de traduction comprise ; sert d'annulation à `walltype.update` ; inverse : `walltype.restore`
+- Story : S03.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `walltype` | WallType | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `thickness` | nombre | oui |  |
+| `walls_updated` | entier (min 0) | oui | Murs du type mis à la nouvelle épaisseur. |
+| `walltype_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `walltype_not_found`.
+
+Schéma : [`commands/walltype.restore.schema.json`](commands/walltype.restore.schema.json)
+
+### `walltype.update`
+
+**write** : Modifie un type de mur ; les murs de ce type suivent sa nouvelle épaisseur.
+
+- En bref : entrée `{doc, walltype_id, name?, layers?}` ; sortie `{walltype_id, thickness, walls_updated}` ; les murs du type prennent la nouvelle épaisseur ; inverse : `walltype.restore`
+- Story : S03.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `layers` | tableau de WallLayer ou `null` | non | Nouvelles couches, de l'extérieur vers l'intérieur. |
+| `name` | texte ou `null` | non |  |
+| `walltype_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `thickness` | nombre | oui |  |
+| `walls_updated` | entier (min 0) | oui | Murs du type mis à la nouvelle épaisseur. |
+| `walltype_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `material_not_found`, `walltype_not_found`.
+
+Schéma : [`commands/walltype.update.schema.json`](commands/walltype.update.schema.json)

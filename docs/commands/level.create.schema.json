@@ -10,6 +10,26 @@
   ],
   "input": {
     "$defs": {
+      "CoreReference": {
+        "description": "Ligne de référence d'un mur typé : face ou milieu de sa partie porteuse.",
+        "oneOf": [
+          {
+            "const": "core_exterior",
+            "description": "La ligne tracée est la face extérieure de la partie porteuse.",
+            "type": "string"
+          },
+          {
+            "const": "core_interior",
+            "description": "La ligne tracée est la face intérieure de la partie porteuse.",
+            "type": "string"
+          },
+          {
+            "const": "center",
+            "description": "La ligne tracée est le milieu de la partie porteuse.",
+            "type": "string"
+          }
+        ]
+      },
       "LevelKind": {
         "description": "Type de niveau (S01.4/REQ-05).",
         "oneOf": [
@@ -46,7 +66,7 @@
         "properties": {
           "alignment": {
             "$ref": "#/$defs/WallAlignment",
-            "description": "Position du corps par rapport à la ligne tracée."
+            "description": "Position du corps par rapport à la ligne tracée (mur sans type, ou type sans référence)."
           },
           "end": {
             "description": "Fin de la ligne tracée `[x, y]`.",
@@ -69,6 +89,17 @@
             "format": "uuid",
             "type": "string"
           },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CoreReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ligne de référence sur la partie porteuse du type (S03.2/REQ-08) ; prime sur `alignment`."
+          },
           "start": {
             "description": "Début de la ligne tracée `[x, y]`, en millimètres dans le repère du niveau.",
             "items": {
@@ -84,6 +115,14 @@
             "format": "double",
             "minimum": 0.001,
             "type": "number"
+          },
+          "walltype_id": {
+            "description": "Type de mur multicouche (S03.2) ; absent : mur simple d'une couche de son épaisseur.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [

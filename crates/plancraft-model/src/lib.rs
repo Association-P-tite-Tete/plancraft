@@ -18,10 +18,10 @@ pub use format::{
     migrate, project_schema, read_project, write_project, FormatError, Migration, MIGRATIONS,
     SCHEMA_VERSION,
 };
-pub use format::{v1_to_v2, v2_to_v3};
+pub use format::{v1_to_v2, v2_to_v3, v3_to_v4};
 pub use project::{
-    clear_height, country_defaults, AreaUnit, Asset, DisplayUnits, Extensions, LengthUnit, Level,
-    LevelKind, Preferences, Project, ProjectId, Timestamp, Wall, WallAlignment,
-    DEFAULT_FLOOR_THICKNESS, DEFAULT_WALL_THICKNESS,
+    clear_height, country_defaults, AreaUnit, Asset, Band, CoreReference, DisplayUnits, Extensions,
+    LayerFunction, LengthUnit, Level, LevelKind, Preferences, Project, ProjectId, Timestamp, Wall,
+    WallAlignment, WallLayer, WallType, DEFAULT_FLOOR_THICKNESS, DEFAULT_WALL_THICKNESS,
 };
 pub use time::format_utc_millis;

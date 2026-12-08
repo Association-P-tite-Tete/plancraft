@@ -19,7 +19,7 @@
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::core::overlay_rule::OverlayRule;
 use i_overlay::float::single::SingleFloatOverlay;
-use plancraft_model::Wall;
+use plancraft_model::{Band, Wall, WallType};
 
 /// Point `[x, y]` en millimètres.
 pub type Point = [f64; 2];
@@ -36,15 +36,34 @@ pub struct LevelWalls {
     /// Pour chaque mur (même ordre que l'entrée), ses morceaux : un seul polygone, sauf s'il est
     /// coupé par un mur plus ancien qui le croise. Polygones dans le sens trigonométrique.
     pub pieces: Vec<Vec<Vec<Point>>>,
+    /// Pour chaque mur, ses couches de l'extérieur vers l'intérieur (S03.2) ; un mur simple a une
+    /// couche (REQ-12). Chaque couche se raccorde à la couche de même rang du mur voisin.
+    pub layers: Vec<Vec<LayerShape>>,
     /// Contour d'ensemble : anneaux fermés de l'union des murs (bords extérieurs et trous), sans
     /// les traits intérieurs des raccords.
     pub outline: Vec<Vec<Point>>,
 }
 
-/// Contour d'un mur seul (extrémités d'équerre), sens trigonométrique.
+/// Couche d'un mur raccordée.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayerShape {
+    /// Matériau ; `None` pour un mur simple.
+    pub material_id: Option<String>,
+    pub load_bearing: bool,
+    /// Morceaux de la couche (plusieurs si un mur plus ancien la croise).
+    pub polygons: Vec<Vec<Point>>,
+}
+
+/// Contour d'un mur simple seul (extrémités d'équerre), sens trigonométrique.
 pub fn wall_rectangle(w: &Wall) -> Vec<Point> {
+    wall_rectangle_typed(w, &[])
+}
+
+/// Contour d'un mur seul avec son type (extrémités d'équerre).
+pub fn wall_rectangle_typed(w: &Wall, types: &[WallType]) -> Vec<Point> {
     let g = Geo::of(w);
-    let [lo, hi] = w.face_offsets();
+    let b = w.bands(types);
+    let (lo, hi) = (b[0].lo, b[b.len() - 1].hi);
     ccw(vec![
         g.at(w.start, lo),
         g.at(w.end, lo),
@@ -53,26 +72,75 @@ pub fn wall_rectangle(w: &Wall) -> Vec<Point> {
     ])
 }
 
-/// Contours et raccords de tous les murs d'un niveau.
+/// Contours et raccords des murs simples d'un niveau.
 pub fn level_walls(walls: &[Wall]) -> LevelWalls {
-    let geo: Vec<Geo> = walls.iter().map(Geo::of).collect();
+    level_walls_typed(walls, &[])
+}
+
+/// Contours et raccords de tous les murs d'un niveau, couches comprises.
+pub fn level_walls_typed(walls: &[Wall], types: &[WallType]) -> LevelWalls {
+    let bands: Vec<Vec<Band>> = walls.iter().map(|w| w.bands(types)).collect();
+    let ctx = Ctx {
+        walls,
+        geo: walls.iter().map(Geo::of).collect(),
+        bounds: bands
+            .iter()
+            .map(|b| {
+                let mut v: Vec<f64> = b.iter().map(|x| x.lo).collect();
+                v.push(b[b.len() - 1].hi);
+                v
+            })
+            .collect(),
+    };
     let mut polygons: Vec<Vec<Point>> = Vec::with_capacity(walls.len());
+    let mut layer_polys: Vec<Vec<Vec<Point>>> = Vec::with_capacity(walls.len());
     for i in 0..walls.len() {
-        let s = cap(walls, &geo, i, End::Start);
-        let e = cap(walls, &geo, i, End::End);
-        let mut poly = vec![s.lo, e.lo];
+        let s = ctx.cap(i, End::Start);
+        let e = ctx.cap(i, End::End);
+        let n = s.points.len();
+        let mut poly = vec![s.points[0], e.points[0]];
         poly.extend(e.center);
-        poly.push(e.hi);
-        poly.push(s.hi);
+        poly.push(e.points[n - 1]);
+        poly.push(s.points[n - 1]);
         poly.extend(s.center);
         polygons.push(ccw(dedup(poly)));
+        layer_polys.push(
+            (0..n - 1)
+                .map(|k| {
+                    ccw(dedup(vec![
+                        s.points[k],
+                        e.points[k],
+                        e.points[k + 1],
+                        s.points[k + 1],
+                    ]))
+                })
+                .collect(),
+        );
     }
     // Croisements : le mur le plus récent perd la partie commune avec le plus ancien (REQ-10).
     let mut pieces: Vec<Vec<Vec<Point>>> = polygons.iter().map(|p| vec![p.clone()]).collect();
+    let mut layers: Vec<Vec<LayerShape>> = layer_polys
+        .into_iter()
+        .zip(&bands)
+        .map(|(polys, b)| {
+            polys
+                .into_iter()
+                .zip(b)
+                .map(|(poly, band)| LayerShape {
+                    material_id: band.material_id.clone(),
+                    load_bearing: band.load_bearing,
+                    polygons: vec![poly],
+                })
+                .collect()
+        })
+        .collect();
     for j in 0..walls.len() {
         for i in 0..j {
             if crosses(&walls[i], &walls[j]) {
                 pieces[j] = difference(&pieces[j], &polygons[i]);
+                for l in &mut layers[j] {
+                    l.polygons = difference(&l.polygons, &polygons[i]);
+                }
             }
         }
     }
@@ -83,7 +151,11 @@ pub fn level_walls(walls: &[Wall]) -> LevelWalls {
         .into_iter()
         .flatten()
         .collect();
-    LevelWalls { pieces, outline }
+    LevelWalls {
+        pieces,
+        layers,
+        outline,
+    }
 }
 
 /// Aire signée d'un polygone (positive dans le sens trigonométrique).
@@ -144,10 +216,10 @@ enum End {
     End,
 }
 
-/// Extrémité d'un mur : points des faces basse (`lo`) et haute (`hi`), et nœud éventuel.
+/// Extrémité d'un mur : un point par limite de couche (de la face basse à la face haute), et
+/// le nœud éventuel (étoile).
 struct Cap {
-    lo: Point,
-    hi: Point,
+    points: Vec<Point>,
     center: Option<Point>,
 }
 
@@ -199,137 +271,180 @@ fn intersect(a: Line, b: Line) -> Point {
     [a.p[0] + a.d[0] * t, a.p[1] + a.d[1] * t]
 }
 
-/// Extrémité `end` du mur `i`, raccordée aux murs voisins.
-fn cap(walls: &[Wall], geo: &[Geo], i: usize, end: End) -> Cap {
-    let w = &walls[i];
-    let g = &geo[i];
-    let p = point(w, end);
-    let [lo, hi] = w.face_offsets();
-    let square = Cap {
-        lo: g.at(p, lo),
-        hi: g.at(p, hi),
-        center: None,
-    };
-    // Extrémités des autres murs au même endroit (nœud).
-    let mut members: Vec<(usize, End)> = vec![(i, end)];
-    for (j, other) in walls.iter().enumerate() {
-        if j == i {
-            continue;
-        }
-        for e in [End::Start, End::End] {
-            if dist(point(other, e), p) <= TOLERANCE {
-                members.push((j, e));
-            }
-        }
-    }
-    if members.len() >= 2 {
-        return node_cap(walls, geo, &members, square);
-    }
-    // Extrémité posée dans le corps d'un autre mur : raccord en T.
-    let other_end = point(
-        w,
-        match end {
-            End::Start => End::End,
-            End::End => End::Start,
-        },
-    );
-    for (j, host) in walls.iter().enumerate() {
-        if j == i || nearly_parallel(g.d, geo[j].d) {
-            continue;
-        }
-        let hg = &geo[j];
-        let rel = sub(p, host.start);
-        let (t, s) = (dot(rel, hg.d), dot(rel, hg.n));
-        let [hlo, hhi] = host.face_offsets();
-        let inside = t >= -TOLERANCE
-            && t <= host.length() + TOLERANCE
-            && s >= hlo - TOLERANCE
-            && s <= hhi + TOLERANCE;
-        if !inside {
-            continue;
-        }
-        // Face du mur touché tournée vers le reste du mur qui s'y arrête.
-        let side = dot(sub(other_end, host.start), hg.n);
-        let off = if side >= (hlo + hhi) / 2.0 { hhi } else { hlo };
-        let target = face(host, hg, off);
-        return Cap {
-            lo: intersect(face(w, g, lo), target),
-            hi: intersect(face(w, g, hi), target),
-            center: None,
-        };
-    }
-    square
+/// Murs du niveau, repères et limites de couches (décalages croissants, faces comprises).
+struct Ctx<'a> {
+    walls: &'a [Wall],
+    geo: Vec<Geo>,
+    bounds: Vec<Vec<f64>>,
 }
 
-/// Raccord au nœud formé par `members` (le premier est l'extrémité calculée).
-fn node_cap(walls: &[Wall], geo: &[Geo], members: &[(usize, End)], square: Cap) -> Cap {
-    // Direction de chaque mur en partant du nœud, et ses faces gauche et droite dans ce sens.
-    struct Arm {
-        u: Point,
-        left: Line,
-        right: Line,
+/// Bras d'un mur au départ d'un nœud : direction sortante et passage décalage → distance à la
+/// face gauche (dans le sens sortant).
+#[derive(Clone, Copy)]
+struct Arm {
+    wall: usize,
+    end: End,
+    u: Point,
+}
+
+impl Ctx<'_> {
+    fn faces(&self, i: usize) -> [f64; 2] {
+        let b = &self.bounds[i];
+        [b[0], b[b.len() - 1]]
     }
-    let arm = |(j, e): (usize, End)| {
-        let (w, g) = (&walls[j], &geo[j]);
-        let [lo, hi] = w.face_offsets();
-        let (flo, fhi) = (face(w, g, lo), face(w, g, hi));
-        match e {
-            End::Start => Arm {
-                u: g.d,
-                left: fhi,
-                right: flo,
-            },
-            End::End => Arm {
-                u: [-g.d[0], -g.d[1]],
-                left: flo,
-                right: fhi,
-            },
+
+    fn line(&self, i: usize, off: f64) -> Line {
+        face(&self.walls[i], &self.geo[i], off)
+    }
+
+    fn arm(&self, (wall, end): (usize, End)) -> Arm {
+        let d = self.geo[wall].d;
+        let u = match end {
+            End::Start => d,
+            End::End => [-d[0], -d[1]],
+        };
+        Arm { wall, end, u }
+    }
+
+    /// Décalage de la ligne du bras à la distance `s` de sa face gauche (sens sortant).
+    fn offset_from_left(&self, a: Arm, s: f64) -> f64 {
+        let [lo, hi] = self.faces(a.wall);
+        let s = s.clamp(0.0, hi - lo);
+        match a.end {
+            End::Start => hi - s,
+            End::End => lo + s,
         }
-    };
-    let mut arms: Vec<(usize, Arm)> = members.iter().map(|&m| arm(m)).enumerate().collect();
-    arms.sort_by(|a, b| {
-        let angle = |u: Point| u[1].atan2(u[0]);
-        angle(a.1.u).total_cmp(&angle(b.1.u)).then(a.0.cmp(&b.0))
-    });
-    let m = arms.len();
-    let k = arms
-        .iter()
-        .position(|a| a.0 == 0)
-        .expect("extrémité dans le nœud");
-    let me = &arms[k].1;
-    let next = &arms[(k + 1) % m].1;
-    let prev = &arms[(k + m - 1) % m].1;
-    let (i, end) = members[0];
-    let [lo_off, hi_off] = walls[i].face_offsets();
-    let p = point(&walls[i], end);
-    let g = &geo[i];
-    // Coin gauche partagé avec le voisin suivant, coin droit avec le précédent.
-    let left = if nearly_parallel(me.u, next.u) {
-        None
-    } else {
-        Some(intersect(me.left, next.right))
-    };
-    let right = if nearly_parallel(me.u, prev.u) {
-        None
-    } else {
-        Some(intersect(me.right, prev.left))
-    };
-    let (lo, hi) = match end {
-        End::Start => (right, left),
-        End::End => (left, right),
-    };
-    let center = (m >= 3).then(|| {
-        let n = m as f64;
-        let sum = members.iter().fold([0.0, 0.0], |s, &(j, e)| {
-            let q = point(&walls[j], e);
-            [s[0] + q[0], s[1] + q[1]]
+    }
+
+    /// Décalage de la ligne du bras à la distance `s` de sa face droite (sens sortant).
+    fn offset_from_right(&self, a: Arm, s: f64) -> f64 {
+        let [lo, hi] = self.faces(a.wall);
+        let s = s.clamp(0.0, hi - lo);
+        match a.end {
+            End::Start => lo + s,
+            End::End => hi - s,
+        }
+    }
+
+    /// Extrémité `end` du mur `i`, raccordée aux murs voisins.
+    fn cap(&self, i: usize, end: End) -> Cap {
+        let w = &self.walls[i];
+        let g = &self.geo[i];
+        let p = point(w, end);
+        let bounds = &self.bounds[i];
+        let square = Cap {
+            points: bounds.iter().map(|&o| g.at(p, o)).collect(),
+            center: None,
+        };
+        // Extrémités des autres murs au même endroit (nœud).
+        let mut members: Vec<(usize, End)> = vec![(i, end)];
+        for (j, other) in self.walls.iter().enumerate() {
+            if j == i {
+                continue;
+            }
+            for e in [End::Start, End::End] {
+                if dist(point(other, e), p) <= TOLERANCE {
+                    members.push((j, e));
+                }
+            }
+        }
+        if members.len() >= 2 {
+            return self.node_cap(&members, square);
+        }
+        // Extrémité posée dans le corps d'un autre mur : raccord en T.
+        let other_end = point(
+            w,
+            match end {
+                End::Start => End::End,
+                End::End => End::Start,
+            },
+        );
+        for (j, host) in self.walls.iter().enumerate() {
+            if j == i || nearly_parallel(g.d, self.geo[j].d) {
+                continue;
+            }
+            let hg = &self.geo[j];
+            let rel = sub(p, host.start);
+            let (t, s) = (dot(rel, hg.d), dot(rel, hg.n));
+            let [hlo, hhi] = self.faces(j);
+            let inside = t >= -TOLERANCE
+                && t <= host.length() + TOLERANCE
+                && s >= hlo - TOLERANCE
+                && s <= hhi + TOLERANCE;
+            if !inside {
+                continue;
+            }
+            // Face du mur touché tournée vers le reste du mur qui s'y arrête : toutes les couches
+            // s'y arrêtent.
+            let side = dot(sub(other_end, host.start), hg.n);
+            let off = if side >= (hlo + hhi) / 2.0 { hhi } else { hlo };
+            let target = self.line(j, off);
+            return Cap {
+                points: bounds
+                    .iter()
+                    .map(|&o| intersect(self.line(i, o), target))
+                    .collect(),
+                center: None,
+            };
+        }
+        square
+    }
+
+    /// Raccord au nœud formé par `members` (le premier est l'extrémité calculée). Chaque limite
+    /// de couche rejoint la limite à la même distance de la face en regard du voisin : à
+    /// composition égale, couche porteuse contre couche porteuse et doublage contre doublage.
+    fn node_cap(&self, members: &[(usize, End)], square: Cap) -> Cap {
+        let mut arms: Vec<(usize, Arm)> =
+            members.iter().map(|&m| self.arm(m)).enumerate().collect();
+        arms.sort_by(|a, b| {
+            let angle = |u: Point| u[1].atan2(u[0]);
+            angle(a.1.u).total_cmp(&angle(b.1.u)).then(a.0.cmp(&b.0))
         });
-        [sum[0] / n, sum[1] / n]
-    });
-    Cap {
-        lo: lo.unwrap_or_else(|| g.at(p, lo_off)),
-        hi: hi.unwrap_or_else(|| g.at(p, hi_off)),
-        center: center.or(square.center),
+        let m = arms.len();
+        let k = arms
+            .iter()
+            .position(|a| a.0 == 0)
+            .expect("extrémité dans le nœud");
+        let me = arms[k].1;
+        let next = arms[(k + 1) % m].1;
+        let prev = arms[(k + m - 1) % m].1;
+        let i = me.wall;
+        let [lo, hi] = self.faces(i);
+        let total = hi - lo;
+        let points = self.bounds[i]
+            .iter()
+            .zip(&square.points)
+            .map(|(&o, &sq)| {
+                // Distance à la face gauche du bras.
+                let s = match me.end {
+                    End::Start => hi - o,
+                    End::End => o - lo,
+                };
+                // Moitié gauche : avec le voisin suivant ; moitié droite : avec le précédent.
+                if s <= total / 2.0 {
+                    if nearly_parallel(me.u, next.u) {
+                        return sq;
+                    }
+                    let off = self.offset_from_right(next, s);
+                    intersect(self.line(i, o), self.line(next.wall, off))
+                } else {
+                    if nearly_parallel(me.u, prev.u) {
+                        return sq;
+                    }
+                    let off = self.offset_from_left(prev, total - s);
+                    intersect(self.line(i, o), self.line(prev.wall, off))
+                }
+            })
+            .collect();
+        let center = (m >= 3).then(|| {
+            let n = m as f64;
+            let sum = members.iter().fold([0.0, 0.0], |s, &(j, e)| {
+                let q = point(&self.walls[j], e);
+                [s[0] + q[0], s[1] + q[1]]
+            });
+            [sum[0] / n, sum[1] / n]
+        });
+        Cap { points, center }
     }
 }
 

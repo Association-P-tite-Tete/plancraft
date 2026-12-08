@@ -190,7 +190,7 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 
 ## wall.update
 
-- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
+- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
 - Story : S03.1
 
 ## wall.delete
@@ -203,10 +203,53 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 - En bref : entrée `{doc, walls: [{level_id, index, wall}]}` ; remet des murs supprimés avec leur identifiant et leur rang ; sert surtout d'annulation à `wall.delete` ; sortie `{}` ; inverse : `wall.delete`
 - Story : S03.1
 
+## wall.set_type
+
+- En bref : entrée `{doc, wall_ids, walltype_id | null, reference?: "core_exterior" | "core_interior" | "center"}` ; le mur prend l'épaisseur du type ; `reference` place la ligne tracée sur la face extérieure, la face intérieure ou le milieu de la partie porteuse (de la première à la dernière couche porteuse), sinon l'alignement du mur s'applique à l'épaisseur totale ; `null` rend les murs simples ; sortie `{count}` ; inverse : `wall.set_type` avec `restore` (états précédents)
+- Story : S03.2
+
 ## wall.list
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, outline}]}` ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise)
+- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, walltype_id?, outline, layers}]}` ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise) ; `layers` = couches raccordées `{material_id?, load_bearing, outline}`, une seule pour un mur simple
 - Story : S03.1
+
+# Domaine walltype : Types de murs
+
+Un type de mur est une liste de couches de l'extérieur vers l'intérieur : `{material_id, thickness,
+function, load_bearing}`, avec `function` parmi `structure`, `insulation`, `finish`, `air`.
+L'extérieur est à droite du sens du tracé : un contour tracé dans le sens trigonométrique a son
+extérieur dehors. Épaisseur du type = somme des couches ; les murs du type la suivent. Un projet
+neuf reçoit la bibliothèque de son pays (`data/walltypes/fr.json` : parpaing 20, brique 20, pierre
+50, béton 20, ossature bois, chacun avec et sans doublage), aux identifiants fixes d'un projet à
+l'autre. Matériaux : `data/materials.json`. Aux raccords, chaque limite de couche rejoint celle à la
+même distance de la face en regard : à composition égale, couche porteuse contre couche porteuse.
+
+## walltype.list
+
+- En bref : entrée `{doc}` ; sortie `{types: [{walltype_id, name, name_key?, thickness, layers, walls}]}` ; `walls` = nombre de murs du type
+- Story : S03.2
+
+## walltype.create
+
+- En bref : entrée `{doc, name, layers, name_key?, walltype_id?, index?}` ; sortie `{walltype_id, thickness}` ; inverse : `walltype.delete`
+- Erreurs : `doc_not_found`, `invalid_input` (couche d'épaisseur ≤ 0, aucune couche), `material_not_found`
+- Story : S03.2
+
+## walltype.update
+
+- En bref : entrée `{doc, walltype_id, name?, layers?}` ; sortie `{walltype_id, thickness, walls_updated}` ; les murs du type prennent la nouvelle épaisseur ; inverse : `walltype.restore`
+- Story : S03.2
+
+## walltype.restore
+
+- En bref : entrée `{doc, walltype}` (type complet) ; remet un type tel qu'il était, clé de traduction comprise ; sert d'annulation à `walltype.update` ; inverse : `walltype.restore`
+- Story : S03.2
+
+## walltype.delete
+
+- En bref : entrée `{doc, walltype_id}` ; sortie `{}` ; inverse : `walltype.create` au même rang
+- Erreurs : `doc_not_found`, `walltype_not_found`, `walltype_in_use` (au moins un mur du type)
+- Story : S03.2
 
 # Domaine view : Vue
 

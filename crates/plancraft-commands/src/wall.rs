@@ -164,6 +164,8 @@ impl Mutation<Workspace> for WallCreate {
                 thickness,
                 height,
                 alignment: input.alignment.unwrap_or_default(),
+                walltype_id: None,
+                reference: None,
             });
         }
         Ok(Done {
@@ -245,6 +247,10 @@ impl Mutation<Workspace> for WallUpdate {
         let (li, wi) =
             locate(p, input.wall_id).ok_or_else(|| wall_not_found(input.wall_id, "/wall_id"))?;
         let w = &mut p.levels[li].walls[wi];
+        // Mur typé : son épaisseur est celle du type (S03.2/REQ-06).
+        if input.thickness.is_some() && w.walltype_id.is_some() {
+            return Err(invalid(Self::NAME, "/thickness"));
+        }
         let before = w.clone();
         let start = input.start.unwrap_or(w.start);
         let end = input.end.unwrap_or(w.end);
@@ -274,7 +280,7 @@ impl Mutation<Workspace> for WallUpdate {
                     wall_id: before.id,
                     start: Some(before.start),
                     end: Some(before.end),
-                    thickness: Some(before.thickness),
+                    thickness: input.thickness.map(|_| before.thickness),
                     height: Some(before.height),
                     alignment: Some(before.alignment),
                 },
@@ -439,8 +445,21 @@ pub struct ListedWall {
     pub alignment: WallAlignment,
     /// Longueur de la ligne tracée en mm.
     pub length: f64,
+    /// Type de mur (S03.2), absent pour un mur simple.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub walltype_id: Option<ProjectId>,
     /// Contour calculé, raccords compris : un polygone par morceau (plusieurs si un mur plus
     /// ancien le croise).
+    pub outline: Vec<Vec<[f64; 2]>>,
+    /// Couches raccordées, de l'extérieur vers l'intérieur (une seule pour un mur simple).
+    pub layers: Vec<ListedLayer>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedLayer {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub material_id: Option<String>,
+    pub load_bearing: bool,
     pub outline: Vec<Vec<[f64; 2]>>,
 }
 
@@ -472,8 +491,8 @@ impl Query<Workspace> for WallList {
             .iter()
             .filter(|l| input.level_id.is_none_or(|id| id == l.id))
         {
-            let geom = plancraft_geom::level_walls(&l.walls);
-            for (w, outline) in l.walls.iter().zip(geom.pieces) {
+            let geom = plancraft_geom::level_walls_typed(&l.walls, &p.wall_types);
+            for ((w, outline), layers) in l.walls.iter().zip(geom.pieces).zip(geom.layers) {
                 walls.push(ListedWall {
                     wall_id: w.id,
                     level_id: l.id,
@@ -483,7 +502,16 @@ impl Query<Workspace> for WallList {
                     height: w.height,
                     alignment: w.alignment,
                     length: w.length(),
+                    walltype_id: w.walltype_id,
                     outline,
+                    layers: layers
+                        .into_iter()
+                        .map(|l| ListedLayer {
+                            material_id: l.material_id,
+                            load_bearing: l.load_bearing,
+                            outline: l.polygons,
+                        })
+                        .collect(),
                 });
             }
         }

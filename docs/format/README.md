@@ -45,6 +45,15 @@ la ligne est la face gauche, corps à droite dans le sens du tracé ; `right` : 
 contours et les raccords en L, T et X se calculent ; à un croisement, le mur le plus ancien reste
 entier. L'épaisseur d'un mur tracé sans épaisseur vient de `preferences.wall_thickness`.
 
+## Types de murs
+
+`wall_types` (absent quand il n'y en a pas) liste les types de murs du projet : `id`, `name`,
+`name_key` (clé de traduction des types de la bibliothèque) et `layers`, de l'extérieur vers
+l'intérieur (`material_id`, `thickness`, `function` parmi `structure`, `insulation`, `finish`,
+`air`, `load_bearing`). L'extérieur est à droite du sens du tracé. Un mur typé porte `walltype_id`,
+son `thickness` égal à celui du type, et éventuellement `reference` (`core_exterior`,
+`core_interior`, `center`) : la ligne tracée sur une face ou le milieu de la partie porteuse.
+
 ## Historique des versions
 
 | Version | Changement | Migration |
@@ -52,12 +61,13 @@ entier. L'épaisseur d'un mur tracé sans épaisseur vient de `preferences.wall_
 | 1 | première version (S01.1, S01.2) | — |
 | 2 | niveaux : `kind` et `floor_thickness` ajoutés, `height` renommé `storey_height` (S01.4) | type déduit de l'altitude (négative : cave, nulle : rez-de-chaussée, positive : étage), plancher 200 mm |
 | 3 | `preferences` (`wall_thickness`) ; murs des niveaux (`walls`) (S03.1) | épaisseur de mur par défaut 200 mm, aucun mur |
+| 4 | types de murs (`wall_types`) ; sur les murs, `walltype_id` et `reference` (S03.2) | aucune réécriture : champs facultatifs |
 
 ## Exemple minimal
 
 ```json
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "id": "019b0a1e-9f40-7000-8000-000000000001",
   "name": "Essai",
   "country": "FR",

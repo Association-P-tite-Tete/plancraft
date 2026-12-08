@@ -11,6 +11,8 @@ fn wall(n: u128, a: Point, b: Point, t: f64) -> Wall {
         thickness: t,
         height: 2500.0,
         alignment: WallAlignment::Center,
+        walltype_id: None,
+        reference: None,
     }
 }
 
@@ -257,4 +259,120 @@ fn etoile_de_trois_murs() {
     let total: f64 = g.pieces.iter().map(|p| area(p)).sum();
     let union: f64 = area(&g.outline);
     assert!((total - union).abs() < 1.0, "{total} {union}");
+}
+
+// --- S03.2 : murs multicouches --------------------------------------------------------------
+
+use plancraft_geom::level_walls_typed;
+use plancraft_model::{CoreReference, LayerFunction, WallLayer, WallType};
+
+fn layer(m: &str, t: f64, f: LayerFunction, lb: bool) -> WallLayer {
+    WallLayer {
+        material_id: m.into(),
+        thickness: t,
+        function: f,
+        load_bearing: lb,
+    }
+}
+
+/// Parpaing 200 + isolant 100 + plaque 13, de l'extérieur vers l'intérieur.
+fn doubled() -> WallType {
+    WallType {
+        id: ProjectId::from_u128(900),
+        name: "Parpaing doublé".into(),
+        name_key: None,
+        layers: vec![
+            layer("concrete_block", 200.0, LayerFunction::Structure, true),
+            layer("mineral_wool", 100.0, LayerFunction::Insulation, false),
+            layer("plasterboard", 13.0, LayerFunction::Finish, false),
+        ],
+    }
+}
+
+fn typed(n: u128, a: Point, b: Point, r: Option<CoreReference>) -> Wall {
+    Wall {
+        walltype_id: Some(ProjectId::from_u128(900)),
+        reference: r,
+        thickness: 313.0,
+        ..wall(n, a, b, 313.0)
+    }
+}
+
+#[test]
+fn s03_2_req03_req12_epaisseur_et_mur_simple() {
+    let t = doubled();
+    assert_eq!(t.thickness(), 313.0);
+    assert_eq!(t.core(), [0.0, 200.0]);
+    // Mur simple : une couche de son épaisseur, sans matériau.
+    let g = level_walls(&[wall(1, [0.0, 0.0], [5000.0, 0.0], 200.0)]);
+    assert_eq!(g.layers[0].len(), 1);
+    assert_eq!(g.layers[0][0].material_id, None);
+    same_ring(&g.layers[0][0].polygons[0], &g.pieces[0][0]);
+}
+
+#[test]
+fn s03_2_req08_ligne_de_reference() {
+    let types = [doubled()];
+    // Face extérieure du parpaing sur la ligne tracée : tout le mur à gauche (intérieur).
+    let w = typed(
+        1,
+        [0.0, 0.0],
+        [5000.0, 0.0],
+        Some(CoreReference::CoreExterior),
+    );
+    let g = level_walls_typed(std::slice::from_ref(&w), &types);
+    same_ring(
+        &g.layers[0][0].polygons[0],
+        &[[0.0, 0.0], [5000.0, 0.0], [5000.0, 200.0], [0.0, 200.0]],
+    );
+    same_ring(
+        &g.pieces[0][0],
+        &[[0.0, 0.0], [5000.0, 0.0], [5000.0, 313.0], [0.0, 313.0]],
+    );
+    // Face intérieure du parpaing : parpaing dehors, doublage dedans.
+    let w = typed(
+        1,
+        [0.0, 0.0],
+        [5000.0, 0.0],
+        Some(CoreReference::CoreInterior),
+    );
+    let g = level_walls_typed(&[w], &types);
+    assert!(has(&g.layers[0][0].polygons[0], [0.0, -200.0]));
+    assert!(has(&g.layers[0][2].polygons[0], [0.0, 113.0]));
+    // Sans référence : alignement du mur sur l'épaisseur totale.
+    let w = typed(1, [0.0, 0.0], [5000.0, 0.0], None);
+    let g = level_walls_typed(&[w], &types);
+    assert!(has(&g.pieces[0][0], [0.0, -156.5]));
+}
+
+#[test]
+fn s03_2_req09_raccord_par_couche() {
+    let types = [doubled()];
+    let r = Some(CoreReference::CoreExterior);
+    let walls = [
+        typed(1, [0.0, 0.0], [5000.0, 0.0], r),
+        typed(2, [5000.0, 0.0], [5000.0, 4000.0], r),
+    ];
+    let g = level_walls_typed(&walls, &types);
+    // Limites de couches aux décalages 0, 200, 300, 313 : elles se rejoignent sur la diagonale
+    // de l'angle, couche par couche.
+    let bounds = [0.0, 200.0, 300.0, 313.0];
+    for wall in 0..2 {
+        for k in 0..3 {
+            let poly = &g.layers[wall][k].polygons[0];
+            for o in [bounds[k], bounds[k + 1]] {
+                assert!(
+                    has(poly, [5000.0 - o, o]),
+                    "mur {wall} couche {k} : {poly:?}"
+                );
+            }
+        }
+    }
+    // Parpaing contre parpaing : même arête de raccord.
+    assert!(g.layers[0][0].load_bearing && g.layers[1][0].load_bearing);
+    assert_eq!(
+        g.layers[0][0].material_id.as_deref(),
+        Some("concrete_block")
+    );
+    assert_eq!(g.outline.len(), 1);
 }

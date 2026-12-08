@@ -202,7 +202,11 @@ pub fn format_length(mm: f64, unit: LengthUnit, lang: &str) -> String {
 /// Étendue des objets d'un niveau, en mm ; `None` pour un niveau vide.
 pub fn level_extent(p: &Project, level: ProjectId) -> Option<BBox> {
     let l = p.levels.iter().find(|l| l.id == level)?;
-    let rects: Vec<Vec<[f64; 2]>> = l.walls.iter().map(plancraft_geom::wall_rectangle).collect();
+    let rects: Vec<Vec<[f64; 2]>> = l
+        .walls
+        .iter()
+        .map(|w| plancraft_geom::wall_rectangle_typed(w, &p.wall_types))
+        .collect();
     plancraft_geom::bbox(rects.iter().flatten())
 }
 
@@ -216,7 +220,7 @@ pub fn objects_extent(p: &Project, ids: &[ProjectId]) -> Result<Option<BBox>, Pr
             .flat_map(|l| &l.walls)
             .find(|w| w.id == *id)
             .ok_or(*id)?;
-        rects.push(plancraft_geom::wall_rectangle(w));
+        rects.push(plancraft_geom::wall_rectangle_typed(w, &p.wall_types));
     }
     Ok(plancraft_geom::bbox(rects.iter().flatten()))
 }

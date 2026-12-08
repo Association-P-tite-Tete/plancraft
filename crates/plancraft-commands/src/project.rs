@@ -485,7 +485,7 @@ impl Session<Workspace> for ProjectNew {
                 .at("/template_id"));
         }
         let country = input.country.as_deref().unwrap_or("FR");
-        let project = Project::new(
+        let mut project = Project::new(
             ws.new_id(),
             ws.new_id(),
             input.name,
@@ -493,6 +493,8 @@ impl Session<Workspace> for ProjectNew {
             input.language.as_deref(),
             ws.now(),
         );
+        // Bibliothèque de types de murs du pays (S03.2/REQ-04).
+        project.wall_types = crate::walltype::library(country);
         let project_id = project.id;
         let doc = ws.insert(Document::new(project));
         Ok(NewOutput { doc, project_id })
@@ -545,6 +547,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::level::register(reg)?;
     crate::view::register(reg)?;
     crate::wall::register(reg)?;
+    crate::walltype::register(reg)?;
     crate::history::register(reg)
 }
 

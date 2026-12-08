@@ -29,6 +29,8 @@ fn wall(n: u128, a: [f64; 2], b: [f64; 2]) -> Wall {
         thickness: 200.0,
         height: 2700.0,
         alignment: WallAlignment::Center,
+        walltype_id: None,
+        reference: None,
     }
 }
 
@@ -109,6 +111,59 @@ fn rendu_des_raccords() {
     assert_eq!(scene.items[hit].object_id, id(10));
     let path = format!(
         "{}/tests/references/s03-murs.png",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    if std::env::var_os("PLANCRAFT_UPDATE_REFERENCES").is_some() {
+        std::fs::write(&path, img.to_png()).unwrap();
+        return;
+    }
+    let expected = Image::from_png(&std::fs::read(&path).expect("image de référence")).unwrap();
+    let d = img.difference(&expected, 64);
+    assert!(d <= 0.01, "{:.2} % des pixels diffèrent", d * 100.0);
+}
+
+/// Rectangle en parpaing doublé de la bibliothèque, face extérieure du parpaing sur le tracé.
+#[test]
+fn s03_2_couches_hachurees() {
+    let mut p = Project::new(
+        id(1),
+        id(2),
+        "Couches",
+        "FR",
+        None,
+        Timestamp("2026-12-08T00:00:00Z".into()),
+    );
+    p.wall_types = plancraft_commands::walltype::library("FR");
+    let ty = p
+        .wall_types
+        .iter()
+        .find(|t| t.name_key.as_deref() == Some("walltype-builtin-parpaing-20-doublage"))
+        .unwrap()
+        .clone();
+    let pts = [[0.0, 0.0], [4000.0, 0.0], [4000.0, 3000.0], [0.0, 3000.0]];
+    for i in 0..4 {
+        p.levels[0].walls.push(Wall {
+            walltype_id: Some(ty.id),
+            reference: Some(plancraft_model::CoreReference::CoreExterior),
+            thickness: ty.thickness(),
+            ..wall(30 + i as u128, pts[i], pts[(i + 1) % 4])
+        });
+    }
+    let scene = plan_scene(&p);
+    let w = scene.items.iter().find(|i| i.object_id == id(30)).unwrap();
+    // Parpaing et isolant hachurés, plaque sans hachure.
+    let mats: Vec<&str> = w.layers.iter().map(|l| l.material.as_str()).collect();
+    assert_eq!(mats, ["masonry", "insulation"]);
+    let Some(mut r) = open() else { return };
+    let mut v = PlanView {
+        viewport: [480, 380],
+        grid: false,
+        ..PlanView::default()
+    };
+    v.fit([-300.0, -300.0, 1500.0, 1200.0]);
+    let img = r.render(&scene, &v, Some(id(2)));
+    let path = format!(
+        "{}/tests/references/s03-2-couches.png",
         env!("CARGO_MANIFEST_DIR")
     );
     if std::env::var_os("PLANCRAFT_UPDATE_REFERENCES").is_some() {
