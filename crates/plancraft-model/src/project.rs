@@ -43,6 +43,8 @@ pub struct Project {
     pub language: String,
     /// Unités d'affichage ; le fichier stocke toujours des millimètres.
     pub display_units: DisplayUnits,
+    /// Valeurs par défaut des outils de dessin (préférences, pas des règles).
+    pub preferences: Preferences,
     /// Date de création (UTC).
     pub created_at: Timestamp,
     /// Date de dernière modification (UTC).
@@ -100,6 +102,78 @@ pub enum AreaUnit {
     SquareFoot,
 }
 
+/// Valeurs par défaut des outils de dessin d'un projet.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Preferences {
+    /// Épaisseur d'un mur tracé sans épaisseur, en millimètres (S03.1/REQ-04).
+    #[schemars(range(min = 1.0))]
+    pub wall_thickness: f64,
+}
+
+/// Épaisseur de mur par défaut, en millimètres (parpaing de 20 cm).
+pub const DEFAULT_WALL_THICKNESS: f64 = 200.0;
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            wall_thickness: DEFAULT_WALL_THICKNESS,
+        }
+    }
+}
+
+/// Position du corps d'un mur par rapport à la ligne tracée (S03.1/REQ-06).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WallAlignment {
+    /// La ligne tracée est l'axe du mur.
+    #[default]
+    Center,
+    /// La ligne tracée est la face gauche du mur : corps à droite dans le sens du tracé.
+    Left,
+    /// La ligne tracée est la face droite du mur : corps à gauche dans le sens du tracé.
+    Right,
+}
+
+/// Mur droit (S03.1). Seuls ses paramètres sont enregistrés : contour et raccords avec les murs
+/// voisins sont calculés (`plancraft-geom`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Wall {
+    /// Identifiant stable du mur (UUID v7).
+    pub id: ProjectId,
+    /// Début de la ligne tracée `[x, y]`, en millimètres dans le repère du niveau.
+    pub start: [f64; 2],
+    /// Fin de la ligne tracée `[x, y]`.
+    pub end: [f64; 2],
+    /// Épaisseur en millimètres.
+    #[schemars(range(min = 0.001))]
+    pub thickness: f64,
+    /// Hauteur en millimètres depuis le dessus du plancher du niveau.
+    #[schemars(range(min = 0.001))]
+    pub height: f64,
+    /// Position du corps par rapport à la ligne tracée.
+    pub alignment: WallAlignment,
+}
+
+impl Wall {
+    /// Longueur de la ligne tracée.
+    pub fn length(&self) -> f64 {
+        (self.end[0] - self.start[0]).hypot(self.end[1] - self.start[1])
+    }
+
+    /// Décalages des deux faces par rapport à la ligne tracée, le long de sa normale gauche
+    /// (`[droite, gauche]`, la première ≤ la seconde).
+    pub fn face_offsets(&self) -> [f64; 2] {
+        let t = self.thickness;
+        match self.alignment {
+            WallAlignment::Center => [-t / 2.0, t / 2.0],
+            WallAlignment::Left => [-t, 0.0],
+            WallAlignment::Right => [0.0, t],
+        }
+    }
+}
+
 /// Épaisseur de plancher par défaut, en millimètres (dalle courante de 20 cm, S01.4).
 pub const DEFAULT_FLOOR_THICKNESS: f64 = 200.0;
 
@@ -138,6 +212,10 @@ pub struct Level {
     /// Épaisseur du plancher de ce niveau, en millimètres.
     #[schemars(range(min = 0.0))]
     pub floor_thickness: f64,
+    /// Murs du niveau, dans l'ordre de création (S03.1). À un croisement, le mur le plus
+    /// ancien reste entier.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub walls: Vec<Wall>,
 }
 
 impl Level {
@@ -186,6 +264,7 @@ impl Project {
             country: country.to_owned(),
             language: language.unwrap_or(default_language).to_owned(),
             display_units,
+            preferences: Preferences::default(),
             created_at: now.clone(),
             modified_at: now,
             levels: vec![Level {
@@ -195,6 +274,7 @@ impl Project {
                 elevation: 0.0,
                 storey_height: 2700.0,
                 floor_thickness: DEFAULT_FLOOR_THICKNESS,
+                walls: Vec::new(),
             }],
             assets: BTreeMap::new(),
             extensions: Extensions::new(),

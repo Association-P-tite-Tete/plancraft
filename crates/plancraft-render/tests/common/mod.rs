@@ -36,6 +36,7 @@ pub fn wall(n: u128, level: ProjectId, a: Point, b: Point, layers: &[(&str, f64)
             off(a, -total / 2.0),
         ]),
         layers: out,
+        stroke: true,
         version: 1,
     }
 }
@@ -56,6 +57,7 @@ pub fn socket(n: u128, level: ProjectId, c: Point) -> Item {
         category: "electrical".into(),
         shape: Shape::Polyline(pts),
         layers: vec![],
+        stroke: true,
         version: 1,
     }
 }

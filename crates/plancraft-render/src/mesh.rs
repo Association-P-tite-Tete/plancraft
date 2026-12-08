@@ -213,8 +213,18 @@ pub fn item_mesh(item: &Item, style: &Style, scale: f64, origin: Point) -> Mesh 
             cat.color,
         );
     }
-    let closed = matches!(item.shape, Shape::Polygon(_));
-    m.styled(item.shape.points(), closed, origin, &cat, scale);
+    if item.stroke {
+        let pts = item.shape.points();
+        // Ligne brisée qui revient à son départ : tracée fermée (angle net au départ).
+        let looped =
+            matches!(item.shape, Shape::Polyline(_)) && pts.len() > 2 && pts.first() == pts.last();
+        if looped {
+            m.styled(&pts[..pts.len() - 1], true, origin, &cat, scale);
+        } else {
+            let closed = matches!(item.shape, Shape::Polygon(_));
+            m.styled(pts, closed, origin, &cat, scale);
+        }
+    }
     m
 }
 

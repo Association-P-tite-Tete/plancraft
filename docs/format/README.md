@@ -36,18 +36,28 @@ d'étage (`storey_height`, jusqu'au dessus du plancher suivant) et l'épaisseur 
 (`floor_thickness`). La hauteur sous plafond et l'état enterré se calculent, ils ne sont pas
 enregistrés.
 
+## Murs
+
+Un niveau porte ses murs dans `walls` (absent quand il n'y en a pas), dans l'ordre de création.
+Un mur n'enregistre que ses paramètres : `start` et `end` (ligne tracée, `[x, y]` en mm dans le
+repère du niveau), `thickness`, `height` et `alignment` (`center` : la ligne est l'axe ; `left` :
+la ligne est la face gauche, corps à droite dans le sens du tracé ; `right` : l'inverse). Les
+contours et les raccords en L, T et X se calculent ; à un croisement, le mur le plus ancien reste
+entier. L'épaisseur d'un mur tracé sans épaisseur vient de `preferences.wall_thickness`.
+
 ## Historique des versions
 
 | Version | Changement | Migration |
 | --- | --- | --- |
 | 1 | première version (S01.1, S01.2) | — |
 | 2 | niveaux : `kind` et `floor_thickness` ajoutés, `height` renommé `storey_height` (S01.4) | type déduit de l'altitude (négative : cave, nulle : rez-de-chaussée, positive : étage), plancher 200 mm |
+| 3 | `preferences` (`wall_thickness`) ; murs des niveaux (`walls`) (S03.1) | épaisseur de mur par défaut 200 mm, aucun mur |
 
 ## Exemple minimal
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "id": "019b0a1e-9f40-7000-8000-000000000001",
   "name": "Essai",
   "country": "FR",
@@ -55,6 +65,9 @@ enregistrés.
   "display_units": {
     "length": "centimeter",
     "area": "square_meter"
+  },
+  "preferences": {
+    "wall_thickness": 200.0
   },
   "created_at": "2026-12-07T13:45:00Z",
   "modified_at": "2026-12-07T13:45:00Z",
@@ -65,7 +78,17 @@ enregistrés.
       "kind": "ground_floor",
       "elevation": 0.0,
       "storey_height": 2700.0,
-      "floor_thickness": 200.0
+      "floor_thickness": 200.0,
+      "walls": [
+        {
+          "id": "019b0a1e-9f40-7000-8000-000000000003",
+          "start": [0.0, 0.0],
+          "end": [5000.0, 0.0],
+          "thickness": 200.0,
+          "height": 2700.0,
+          "alignment": "center"
+        }
+      ]
     }
   ]
 }

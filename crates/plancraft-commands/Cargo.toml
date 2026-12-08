@@ -8,6 +8,7 @@ repository.workspace = true
 [dependencies]
 base64 = "0.23.1"
 jsonschema = { version = "0.64.1", default-features = false }
+plancraft-geom = { version = "0.0.1", path = "../plancraft-geom" }
 plancraft-model = { version = "0.0.1", path = "../plancraft-model" }
 schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }

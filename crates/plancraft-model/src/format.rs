@@ -6,14 +6,14 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 
 /// Migration du JSON brut d'une version `n` à `n + 1`.
 pub type Migration = fn(Value) -> Result<Value, FormatError>;
 
 /// Migrations successives : l'élément `i` passe de la version `i + 1` à `i + 2`.
 /// `MIGRATIONS.len() + 1 == SCHEMA_VERSION`.
-pub const MIGRATIONS: &[Migration] = &[v1_to_v2];
+pub const MIGRATIONS: &[Migration] = &[v1_to_v2, v2_to_v3];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et
 /// `height` devient `storey_height`. Type déduit de l'altitude : négative → cave, nulle →
@@ -43,6 +43,17 @@ pub fn v1_to_v2(mut value: Value) -> Result<Value, FormatError> {
         obj.entry("kind").or_insert_with(|| kind.into());
         obj.entry("floor_thickness")
             .or_insert_with(|| crate::project::DEFAULT_FLOOR_THICKNESS.into());
+    }
+    Ok(value)
+}
+
+/// Version 2 → 3 (S03.1) : préférences de dessin (épaisseur de mur par défaut 200 mm) ; les
+/// niveaux peuvent porter des murs (tableau absent = aucun mur).
+pub fn v2_to_v3(mut value: Value) -> Result<Value, FormatError> {
+    if let Some(obj) = value.as_object_mut() {
+        obj.entry("preferences").or_insert_with(
+            || serde_json::json!({ "wall_thickness": crate::project::DEFAULT_WALL_THICKNESS }),
+        );
     }
     Ok(value)
 }

@@ -1,0 +1,500 @@
+//! Murs : `wall.create`, `wall.update`, `wall.delete`, `wall.restore`, `wall.list` (S03.1).
+//!
+//! Longueurs en millimètres (INV-8), coordonnées dans le repère du niveau (x vers la droite,
+//! y vers le haut). Le modèle n'enregistre que les paramètres des murs : raccords et contours
+//! sont recalculés à chaque lecture (`plancraft-geom`), ce qui rend l'annulation exacte.
+
+use plancraft_geom::TOLERANCE;
+use plancraft_model::{Project, ProjectId, Wall, WallAlignment};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::file::Nothing;
+use crate::project::Workspace;
+use crate::{codes, CommandError, CommandInfo, Done, Example, Inverse, Mutation, Query, Registry};
+
+fn level_not_found(id: ProjectId) -> CommandError {
+    CommandError::new("level_not_found")
+        .param("level_id", id.to_string())
+        .at("/level_id")
+}
+
+fn wall_not_found(id: ProjectId, path: &str) -> CommandError {
+    CommandError::new("wall_not_found")
+        .param("wall_id", id.to_string())
+        .at(path)
+}
+
+fn invalid(command: &str, field: &str) -> CommandError {
+    CommandError::new(codes::INVALID_INPUT)
+        .param("command", command.to_owned())
+        .param("field", field.to_owned())
+        .at(field)
+}
+
+fn too_short(a: [f64; 2], b: [f64; 2], path: String) -> Result<(), CommandError> {
+    let len = (b[0] - a[0]).hypot(b[1] - a[1]);
+    if len < TOLERANCE {
+        return Err(CommandError::new("wall_too_short")
+            .param("length", len)
+            .at(path));
+    }
+    Ok(())
+}
+
+/// Niveau et rang du mur `id`.
+fn locate(p: &Project, id: ProjectId) -> Option<(usize, usize)> {
+    p.levels
+        .iter()
+        .enumerate()
+        .find_map(|(li, l)| l.walls.iter().position(|w| w.id == id).map(|wi| (li, wi)))
+}
+
+fn exists(p: &Project, id: ProjectId) -> bool {
+    locate(p, id).is_some()
+}
+
+// --- wall.create -----------------------------------------------------------------------------
+
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreateInput {
+    /// Document visé.
+    pub doc: String,
+    /// Niveau qui reçoit les murs.
+    pub level_id: ProjectId,
+    /// Points de la ligne tracée `[x, y]` en mm : N points donnent N−1 murs raccordés.
+    #[schemars(length(min = 2))]
+    pub points: Vec<[f64; 2]>,
+    /// Relier aussi le dernier point au premier (au moins 3 points).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed: Option<bool>,
+    /// Épaisseur en mm ; par défaut celle des préférences du projet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub thickness: Option<f64>,
+    /// Hauteur en mm ; par défaut la hauteur d'étage du niveau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: Option<f64>,
+    /// `center` (défaut) : la ligne est l'axe ; `left` : la ligne est la face gauche (corps à
+    /// droite dans le sens du tracé) ; `right` : l'inverse.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alignment: Option<WallAlignment>,
+    /// Identifiants imposés, un par mur créé (rejeu) ; par défaut de nouveaux.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_ids: Option<Vec<ProjectId>>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct CreateOutput {
+    /// Murs créés, dans l'ordre du tracé.
+    pub wall_ids: Vec<ProjectId>,
+}
+
+pub struct WallCreate;
+impl CommandInfo for WallCreate {
+    type Input = CreateInput;
+    type Output = CreateOutput;
+    const NAME: &'static str = "wall.create";
+    const SUMMARY_KEY: &'static str = "wall-create-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "level_not_found",
+        "wall_too_short",
+        "invalid_input",
+    ];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "level_id": "01a24f84-4c00-7000-8000-000000000002", "points": [[0, 0], [5000, 0], [5000, 4000]]}"#,
+        output: r#"{"wall_ids": ["01a24f84-4c00-7000-8000-000000000003", "01a24f84-4c00-7000-8000-000000000004"]}"#,
+    }];
+}
+
+impl Mutation<Workspace> for WallCreate {
+    fn run(
+        &self,
+        input: CreateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<CreateOutput>, CommandError> {
+        let mut pts = input.points.clone();
+        let closed = input.closed.unwrap_or(false);
+        if closed {
+            // Dernier point posé sur le premier : la chaîne se ferme sans mur de plus.
+            if pts.len() > 2 {
+                let (a, b) = (pts[0], pts[pts.len() - 1]);
+                if (b[0] - a[0]).hypot(b[1] - a[1]) < TOLERANCE {
+                    pts.pop();
+                }
+            }
+            if pts.len() < 3 {
+                return Err(invalid(Self::NAME, "/closed"));
+            }
+        }
+        let n = if closed { pts.len() } else { pts.len() - 1 };
+        for i in 0..n {
+            too_short(
+                pts[i],
+                pts[(i + 1) % pts.len()],
+                format!("/points/{}", i + 1),
+            )?;
+        }
+        let fresh: Vec<ProjectId> = match &input.wall_ids {
+            Some(ids) if ids.len() != n => return Err(invalid(Self::NAME, "/wall_ids")),
+            Some(ids) => ids.clone(),
+            None => (0..n).map(|_| ws.new_id()).collect(),
+        };
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        if fresh.iter().any(|id| exists(p, *id)) {
+            return Err(invalid(Self::NAME, "/wall_ids"));
+        }
+        let thickness = input.thickness.unwrap_or(p.preferences.wall_thickness);
+        let li = p
+            .levels
+            .iter()
+            .position(|l| l.id == input.level_id)
+            .ok_or_else(|| level_not_found(input.level_id))?;
+        let level = &mut p.levels[li];
+        let height = input.height.unwrap_or(level.storey_height);
+        for (i, id) in fresh.iter().enumerate() {
+            level.walls.push(Wall {
+                id: *id,
+                start: pts[i],
+                end: pts[(i + 1) % pts.len()],
+                thickness,
+                height,
+                alignment: input.alignment.unwrap_or_default(),
+            });
+        }
+        Ok(Done {
+            output: CreateOutput {
+                wall_ids: fresh.clone(),
+            },
+            inverse: Inverse::new(
+                WallDelete::NAME,
+                DeleteInput {
+                    doc: input.doc,
+                    wall_id: None,
+                    wall_ids: Some(fresh),
+                },
+            ),
+        })
+    }
+
+    /// Identifiants enregistrés : le rejeu recrée les mêmes murs.
+    fn recorded_input(&self, input: &Value, output: &CreateOutput) -> Value {
+        let mut v = input.clone();
+        v["wall_ids"] = serde_json::to_value(&output.wall_ids).expect("identifiants");
+        v
+    }
+}
+
+// --- wall.update -----------------------------------------------------------------------------
+
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UpdateInput {
+    /// Document visé.
+    pub doc: String,
+    /// Mur à modifier.
+    pub wall_id: ProjectId,
+    /// Nouveau début `[x, y]` en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<[f64; 2]>,
+    /// Nouvelle fin `[x, y]` en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<[f64; 2]>,
+    /// Épaisseur en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub thickness: Option<f64>,
+    /// Hauteur en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alignment: Option<WallAlignment>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct WallOutput {
+    pub wall_id: ProjectId,
+}
+
+pub struct WallUpdate;
+impl CommandInfo for WallUpdate {
+    type Input = UpdateInput;
+    type Output = WallOutput;
+    const NAME: &'static str = "wall.update";
+    const SUMMARY_KEY: &'static str = "wall-update-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "wall_not_found",
+        "wall_too_short",
+        "invalid_input",
+    ];
+}
+
+impl Mutation<Workspace> for WallUpdate {
+    fn run(
+        &self,
+        input: UpdateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<WallOutput>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (li, wi) =
+            locate(p, input.wall_id).ok_or_else(|| wall_not_found(input.wall_id, "/wall_id"))?;
+        let w = &mut p.levels[li].walls[wi];
+        let before = w.clone();
+        let start = input.start.unwrap_or(w.start);
+        let end = input.end.unwrap_or(w.end);
+        too_short(
+            start,
+            end,
+            if input.end.is_some() {
+                "/end"
+            } else {
+                "/start"
+            }
+            .to_owned(),
+        )?;
+        w.start = start;
+        w.end = end;
+        w.thickness = input.thickness.unwrap_or(w.thickness);
+        w.height = input.height.unwrap_or(w.height);
+        w.alignment = input.alignment.unwrap_or(w.alignment);
+        Ok(Done {
+            output: WallOutput {
+                wall_id: input.wall_id,
+            },
+            inverse: Inverse::new(
+                Self::NAME,
+                UpdateInput {
+                    doc: input.doc,
+                    wall_id: before.id,
+                    start: Some(before.start),
+                    end: Some(before.end),
+                    thickness: Some(before.thickness),
+                    height: Some(before.height),
+                    alignment: Some(before.alignment),
+                },
+            ),
+        })
+    }
+}
+
+// --- wall.delete -----------------------------------------------------------------------------
+
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DeleteInput {
+    /// Document visé.
+    pub doc: String,
+    /// Mur à supprimer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_id: Option<ProjectId>,
+    /// Plusieurs murs à supprimer d'un coup (annulation de `wall.create`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_ids: Option<Vec<ProjectId>>,
+}
+
+pub struct WallDelete;
+impl CommandInfo for WallDelete {
+    type Input = DeleteInput;
+    type Output = Nothing;
+    const NAME: &'static str = "wall.delete";
+    const SUMMARY_KEY: &'static str = "wall-delete-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "wall_not_found", "invalid_input"];
+}
+
+impl Mutation<Workspace> for WallDelete {
+    fn run(&self, input: DeleteInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let targets: Vec<(ProjectId, String)> = match (&input.wall_id, &input.wall_ids) {
+            (Some(id), None) => vec![(*id, "/wall_id".to_owned())],
+            (None, Some(ids)) if !ids.is_empty() => ids
+                .iter()
+                .enumerate()
+                .map(|(i, id)| (*id, format!("/wall_ids/{i}")))
+                .collect(),
+            _ => return Err(invalid(Self::NAME, "/wall_id")),
+        };
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let mut found = Vec::new();
+        for (id, path) in &targets {
+            let (li, wi) = locate(p, *id).ok_or_else(|| wall_not_found(*id, path))?;
+            found.push((li, wi));
+        }
+        // Retrait du rang le plus grand au plus petit : les rangs restent justes.
+        found.sort_unstable();
+        found.dedup();
+        let mut removed = Vec::new();
+        for &(li, wi) in found.iter().rev() {
+            let level = &mut p.levels[li];
+            removed.push(RestoredWall {
+                level_id: level.id,
+                index: wi,
+                wall: level.walls.remove(wi),
+            });
+        }
+        removed.reverse();
+        Ok(Done {
+            output: Nothing {},
+            inverse: Inverse::new(
+                WallRestore::NAME,
+                RestoreInput {
+                    doc: input.doc,
+                    walls: removed,
+                },
+            ),
+        })
+    }
+}
+
+// --- wall.restore ----------------------------------------------------------------------------
+
+/// Mur à remettre à son rang dans son niveau.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RestoredWall {
+    pub level_id: ProjectId,
+    /// Rang dans les murs du niveau (l'ordre décide des croisements).
+    pub index: usize,
+    pub wall: Wall,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RestoreInput {
+    /// Document visé.
+    pub doc: String,
+    /// Murs à remettre, par niveau et rang croissants.
+    #[schemars(length(min = 1))]
+    pub walls: Vec<RestoredWall>,
+}
+
+pub struct WallRestore;
+impl CommandInfo for WallRestore {
+    type Input = RestoreInput;
+    type Output = Nothing;
+    const NAME: &'static str = "wall.restore";
+    const SUMMARY_KEY: &'static str = "wall-restore-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found", "invalid_input"];
+}
+
+impl Mutation<Workspace> for WallRestore {
+    fn run(&self, input: RestoreInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        for (i, r) in input.walls.iter().enumerate() {
+            if !p.levels.iter().any(|l| l.id == r.level_id) {
+                return Err(level_not_found(r.level_id).at(format!("/walls/{i}/level_id")));
+            }
+            if exists(p, r.wall.id) {
+                return Err(invalid(Self::NAME, &format!("/walls/{i}/wall/id")));
+            }
+        }
+        let ids: Vec<ProjectId> = input.walls.iter().map(|r| r.wall.id).collect();
+        for r in input.walls {
+            let level = p
+                .levels
+                .iter_mut()
+                .find(|l| l.id == r.level_id)
+                .expect("niveau vérifié");
+            let at = r.index.min(level.walls.len());
+            level.walls.insert(at, r.wall);
+        }
+        Ok(Done {
+            output: Nothing {},
+            inverse: Inverse::new(
+                WallDelete::NAME,
+                DeleteInput {
+                    doc: input.doc,
+                    wall_id: None,
+                    wall_ids: Some(ids),
+                },
+            ),
+        })
+    }
+}
+
+// --- wall.list -------------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListInput {
+    /// Document visé.
+    pub doc: String,
+    /// Seulement les murs de ce niveau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_id: Option<ProjectId>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedWall {
+    pub wall_id: ProjectId,
+    pub level_id: ProjectId,
+    pub start: [f64; 2],
+    pub end: [f64; 2],
+    pub thickness: f64,
+    pub height: f64,
+    pub alignment: WallAlignment,
+    /// Longueur de la ligne tracée en mm.
+    pub length: f64,
+    /// Contour calculé, raccords compris : un polygone par morceau (plusieurs si un mur plus
+    /// ancien le croise).
+    pub outline: Vec<Vec<[f64; 2]>>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListOutput {
+    pub walls: Vec<ListedWall>,
+}
+
+pub struct WallList;
+impl CommandInfo for WallList {
+    type Input = ListInput;
+    type Output = ListOutput;
+    const NAME: &'static str = "wall.list";
+    const SUMMARY_KEY: &'static str = "wall-list-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
+}
+
+impl Query<Workspace> for WallList {
+    fn run(&self, input: ListInput, ws: &Workspace) -> Result<ListOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        if let Some(id) = input.level_id {
+            if !p.levels.iter().any(|l| l.id == id) {
+                return Err(level_not_found(id));
+            }
+        }
+        let mut walls = Vec::new();
+        for l in p
+            .levels
+            .iter()
+            .filter(|l| input.level_id.is_none_or(|id| id == l.id))
+        {
+            let geom = plancraft_geom::level_walls(&l.walls);
+            for (w, outline) in l.walls.iter().zip(geom.pieces) {
+                walls.push(ListedWall {
+                    wall_id: w.id,
+                    level_id: l.id,
+                    start: w.start,
+                    end: w.end,
+                    thickness: w.thickness,
+                    height: w.height,
+                    alignment: w.alignment,
+                    length: w.length(),
+                    outline,
+                });
+            }
+        }
+        Ok(ListOutput { walls })
+    }
+}
+
+pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_mutation(WallCreate)?;
+    reg.register_mutation(WallUpdate)?;
+    reg.register_mutation(WallDelete)?;
+    reg.register_mutation(WallRestore)?;
+    reg.register_query(WallList)
+}
