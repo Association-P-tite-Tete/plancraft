@@ -210,7 +210,7 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 
 ## wall.list
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, walltype_id?, outline, layers}]}` ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise) ; `layers` = couches raccordées `{material_id?, load_bearing, outline}`, une seule pour un mur simple
+- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, walltype_id?, category?, outline, layers}]}` ; `category` = `partition` pour une cloison (absent pour un mur) ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise) ; `layers` = couches raccordées `{material_id?, load_bearing, outline}`, une seule pour un mur simple
 - Story : S03.1
 
 # Domaine walltype : Types de murs
@@ -220,7 +220,7 @@ function, load_bearing}`, avec `function` parmi `structure`, `insulation`, `fini
 L'extérieur est à droite du sens du tracé : un contour tracé dans le sens trigonométrique a son
 extérieur dehors. Épaisseur du type = somme des couches ; les murs du type la suivent. Un projet
 neuf reçoit la bibliothèque de son pays (`data/walltypes/fr.json` : parpaing 20, brique 20, pierre
-50, béton 20, ossature bois, chacun avec et sans doublage), aux identifiants fixes d'un projet à
+50, béton 20, ossature bois, chacun avec et sans doublage ; cloisons 72/48 et 98/48), aux identifiants fixes d'un projet à
 l'autre. Matériaux : `data/materials.json`. Aux raccords, chaque limite de couche rejoint celle à la
 même distance de la face en regard : à composition égale, couche porteuse contre couche porteuse.
 
@@ -250,6 +250,43 @@ même distance de la face en regard : à composition égale, couche porteuse con
 - En bref : entrée `{doc, walltype_id}` ; sortie `{}` ; inverse : `walltype.create` au même rang
 - Erreurs : `doc_not_found`, `walltype_not_found`, `walltype_in_use` (au moins un mur du type)
 - Story : S03.2
+
+# Domaine partition : Cloisons
+
+Une cloison est un mur de catégorie `partition` portant un type de cloison (plaques de plâtre sur
+ossature métallique) : `wall.update`, `wall.delete`, `wall.set_type` et `wall.list` s'appliquent
+aux cloisons. Elle s'arrête sur la face d'un mur qu'elle touche sans le couper (raccord en T).
+
+## partition.create
+
+- En bref : entrée de `wall.create` sans `thickness`, plus `partitiontype_id?` (défaut : « Cloison 72/48 », `0193d2a0-0000-7000-8000-000000000011`, 73 mm) et `snap?` (mm, défaut 50 ; 0 : pas d'accrochage) ; la première et la dernière extrémité d'une ligne ouverte se posent sur la face de mur la plus proche à moins de `snap` ; sortie `{wall_ids}` ; inverse : `wall.delete` des cloisons créées
+- Erreurs : celles de `wall.create`, plus `walltype_not_found` (type absent du projet)
+- Story : S03.3
+
+# Domaine lining : Doublages
+
+Un doublage est plaqué contre une face de mur : `side` `left` ou `right` dans le sens du tracé (un
+mur typé a son extérieur à droite), portion `from`..`to` en mm le long de la ligne tracée. Il est
+rangé dans son mur hôte : il le suit quand le mur bouge et disparaît avec lui. Couches depuis la
+face du mur : lame d'air (`framed` seulement), isolant (`mineral_wool`), plaque (`plasterboard`).
+Son contour s'arrête sur les murs voisins et les doublages plus anciens (angle intérieur raccordé).
+
+## lining.create
+
+- En bref : entrée `{doc, wall_id, side: "left" | "right", from?, to?, mode: "glued" | "framed", insulation, air_gap?, board, lining_id?, index?}` ; sortie `{lining_id, thickness}` (somme lame d'air + isolant + plaque) ; inverse : `lining.delete`
+- Erreurs : `doc_not_found`, `wall_face_not_found` (aucun mur `wall_id`, par exemple supprimé), `invalid_input` (`air_gap` en mode collé, portion hors du mur ou vide, épaisseurs négatives)
+- Story : S03.3
+
+## lining.delete
+
+- En bref : entrée `{doc, lining_id}` ; sortie `{}` ; inverse : `lining.create` au même rang, même identifiant
+- Erreurs : `doc_not_found`, `lining_not_found`
+- Story : S03.3
+
+## lining.list
+
+- En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{linings: [{lining_id, host_wall_id, level_id, side, from, to, mode, insulation, air_gap?, board, thickness, outline, layers}]}` ; `outline` = morceaux calculés
+- Story : S03.3
 
 # Domaine view : Vue
 

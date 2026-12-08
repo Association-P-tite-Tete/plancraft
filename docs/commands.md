@@ -39,6 +39,8 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
+| Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
+| Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave) |
 | Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.zoom`](#viewzoom) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
@@ -600,6 +602,161 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_name_tak
 
 Schéma : [`commands/level.update.schema.json`](commands/level.update.schema.json)
 
+## Doublages (`lining.*`)
+
+Un doublage est plaqué contre une face de mur : `side` `left` ou `right` dans le sens du tracé (un
+mur typé a son extérieur à droite), portion `from`..`to` en mm le long de la ligne tracée. Il est
+rangé dans son mur hôte : il le suit quand le mur bouge et disparaît avec lui. Couches depuis la
+face du mur : lame d'air (`framed` seulement), isolant (`mineral_wool`), plaque (`plasterboard`).
+Son contour s'arrête sur les murs voisins et les doublages plus anciens (angle intérieur raccordé).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `lining.create` | write | Pose un doublage (collé ou sur ossature) contre une face de mur, sur tout ou partie de sa longueur. |
+| `lining.delete` | write | Supprime un doublage. |
+| `lining.list` | read | Liste les doublages avec leur mur hôte, leur épaisseur et leur contour calculé. |
+
+### `lining.create`
+
+**write** : Pose un doublage (collé ou sur ossature) contre une face de mur, sur tout ou partie de sa longueur.
+
+- En bref : entrée `{doc, wall_id, side: "left" | "right", from?, to?, mode: "glued" | "framed", insulation, air_gap?, board, lining_id?, index?}` ; sortie `{lining_id, thickness}` (somme lame d'air + isolant + plaque) ; inverse : `lining.delete`
+- Erreurs : `doc_not_found`, `wall_face_not_found` (aucun mur `wall_id`, par exemple supprimé), `invalid_input` (`air_gap` en mode collé, portion hors du mur ou vide, épaisseurs négatives)
+- Story : S03.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `air_gap` | nombre ou `null` (min 0.0) | non | Lame d'air entre le mur et l'ossature en mm (mode `framed` seulement). |
+| `board` | nombre | oui | Épaisseur de plaque en mm (12,5 courant). |
+| `doc` | texte | oui | Document visé. |
+| `from` | nombre ou `null` | non | Début en mm le long de la ligne tracée depuis le début du mur (défaut 0). |
+| `index` | entier ou `null` (min 0) | non | Rang parmi les doublages du mur (annulation) ; par défaut à la fin. |
+| `insulation` | nombre (min 0.0) | oui | Épaisseur d'isolant en mm (0 : sans isolant). |
+| `lining_id` | texte ou `null` | non | Identifiant imposé (rejeu, annulation) ; par défaut un nouveau. |
+| `mode` | `glued`, `framed` | oui | `glued` (complexe collé) ou `framed` (sur ossature, avec lame d'air). |
+| `side` | `left`, `right` | oui | Face du mur dans le sens du tracé ; un mur typé a son extérieur à droite. |
+| `to` | nombre ou `null` | non | Fin en mm le long de la ligne tracée (défaut : longueur du mur). |
+| `wall_id` | texte | oui | Mur hôte. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lining_id` | texte | oui |  |
+| `thickness` | nombre | oui | Épaisseur totale en mm (lame d'air, isolant et plaque). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `wall_face_not_found`.
+
+Schéma : [`commands/lining.create.schema.json`](commands/lining.create.schema.json)
+
+### `lining.delete`
+
+**write** : Supprime un doublage.
+
+- En bref : entrée `{doc, lining_id}` ; sortie `{}` ; inverse : `lining.create` au même rang, même identifiant
+- Erreurs : `doc_not_found`, `lining_not_found`
+- Story : S03.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lining_id` | texte | oui | Doublage à supprimer. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lining_not_found`.
+
+Schéma : [`commands/lining.delete.schema.json`](commands/lining.delete.schema.json)
+
+### `lining.list`
+
+**read** : Liste les doublages avec leur mur hôte, leur épaisseur et leur contour calculé.
+
+- En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{linings: [{lining_id, host_wall_id, level_id, side, from, to, mode, insulation, air_gap?, board, thickness, outline, layers}]}` ; `outline` = morceaux calculés
+- Story : S03.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement les doublages de ce niveau. |
+| `wall_id` | texte ou `null` | non | Seulement les doublages de ce mur. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `linings` | tableau de ListedLining | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/lining.list.schema.json`](commands/lining.list.schema.json)
+
+## Cloisons (`partition.*`)
+
+Une cloison est un mur de catégorie `partition` portant un type de cloison (plaques de plâtre sur
+ossature métallique) : `wall.update`, `wall.delete`, `wall.set_type` et `wall.list` s'appliquent
+aux cloisons. Elle s'arrête sur la face d'un mur qu'elle touche sans le couper (raccord en T).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `partition.create` | write | Trace des cloisons (type 72/48 par défaut) dont les extrémités s'accrochent aux faces des murs. |
+
+### `partition.create`
+
+**write** : Trace des cloisons (type 72/48 par défaut) dont les extrémités s'accrochent aux faces des murs.
+
+- En bref : entrée de `wall.create` sans `thickness`, plus `partitiontype_id?` (défaut : « Cloison 72/48 », `0193d2a0-0000-7000-8000-000000000011`, 73 mm) et `snap?` (mm, défaut 50 ; 0 : pas d'accrochage) ; la première et la dernière extrémité d'une ligne ouverte se posent sur la face de mur la plus proche à moins de `snap` ; sortie `{wall_ids}` ; inverse : `wall.delete` des cloisons créées
+- Erreurs : celles de `wall.create`, plus `walltype_not_found` (type absent du projet)
+- Story : S03.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `alignment` | `center`, `left`, `right` ou `null` | non | `center` (défaut), `left` ou `right`, comme pour `wall.create`. |
+| `closed` | booléen ou `null` | non | Relier aussi le dernier point au premier (au moins 3 points). |
+| `doc` | texte | oui | Document visé. |
+| `height` | nombre ou `null` | non | Hauteur en mm ; par défaut la hauteur d'étage du niveau. |
+| `level_id` | texte | oui | Niveau qui reçoit les cloisons. |
+| `partitiontype_id` | texte ou `null` | non | Type de cloison (un type de mur du projet) ; par défaut la cloison 72/48. |
+| `points` | tableau de tableau de nombre | oui | Points de la ligne tracée `[x, y]` en mm : N points donnent N−1 cloisons raccordées. |
+| `snap` | nombre ou `null` (min 0.0) | non | Distance en mm sous laquelle une extrémité se pose sur la face d'un mur (défaut 50 ; 0 : pas d'accrochage). |
+| `wall_ids` | tableau de texte ou `null` | non | Identifiants imposés, un par cloison créée (rejeu) ; par défaut de nouveaux. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `wall_ids` | tableau de texte | oui | Murs créés, dans l'ordre du tracé. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `wall_too_short`, `walltype_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command partition.create '{"level_id":"01a24f84-4c00-7000-8000-000000000002","points":[[0,0],[3000,0]]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "wall_ids": [
+    "01a24f84-4c00-7000-8000-000000000003"
+  ]
+}
+```
+
+Schéma : [`commands/partition.create.schema.json`](commands/partition.create.schema.json)
+
 ## Projet (`project.*`)
 
 Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`, renvoyé par
@@ -1020,7 +1177,7 @@ Schéma : [`commands/wall.delete.schema.json`](commands/wall.delete.schema.json)
 
 **read** : Liste les murs avec leurs paramètres et leur contour calculé, raccords compris.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, walltype_id?, outline, layers}]}` ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise) ; `layers` = couches raccordées `{material_id?, load_bearing, outline}`, une seule pour un mur simple
+- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, walltype_id?, category?, outline, layers}]}` ; `category` = `partition` pour une cloison (absent pour un mur) ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise) ; `layers` = couches raccordées `{material_id?, load_bearing, outline}`, une seule pour un mur simple
 - Story : S03.1
 
 Entrée :
@@ -1125,7 +1282,7 @@ function, load_bearing}`, avec `function` parmi `structure`, `insulation`, `fini
 L'extérieur est à droite du sens du tracé : un contour tracé dans le sens trigonométrique a son
 extérieur dehors. Épaisseur du type = somme des couches ; les murs du type la suivent. Un projet
 neuf reçoit la bibliothèque de son pays (`data/walltypes/fr.json` : parpaing 20, brique 20, pierre
-50, béton 20, ossature bois, chacun avec et sans doublage), aux identifiants fixes d'un projet à
+50, béton 20, ossature bois, chacun avec et sans doublage ; cloisons 72/48 et 98/48), aux identifiants fixes d'un projet à
 l'autre. Matériaux : `data/materials.json`. Aux raccords, chaque limite de couche rejoint celle à la
 même distance de la face en regard : à composition égale, couche porteuse contre couche porteuse.
 

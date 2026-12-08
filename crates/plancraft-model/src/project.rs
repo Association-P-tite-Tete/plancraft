@@ -163,6 +163,94 @@ pub struct Wall {
     /// Ligne de référence sur la partie porteuse du type (S03.2/REQ-08) ; prime sur `alignment`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference: Option<CoreReference>,
+    /// Catégorie : mur (défaut) ou cloison (S03.3).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub category: WallCategory,
+    /// Doublages posés contre ses faces (S03.3) : ils suivent le mur et disparaissent avec lui.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub linings: Vec<Lining>,
+}
+
+fn is_default<T: Default + PartialEq>(v: &T) -> bool {
+    *v == T::default()
+}
+
+/// Catégorie d'un mur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WallCategory {
+    #[default]
+    Wall,
+    /// Cloison de distribution (plaques sur ossature).
+    Partition,
+}
+
+/// Face d'un mur, dans le sens du tracé.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WallSide {
+    Left,
+    Right,
+}
+
+/// Mode de pose d'un doublage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LiningMode {
+    /// Complexe isolant collé contre le mur.
+    Glued,
+    /// Plaque sur ossature métallique, avec lame d'air contre le mur ; l'ossature est dans
+    /// l'épaisseur de l'isolant.
+    Framed,
+}
+
+/// Doublage plaqué contre une face de mur (S03.3).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Lining {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Face du mur hôte, dans le sens de son tracé.
+    pub side: WallSide,
+    /// Début et fin le long de la ligne tracée du mur, en mm depuis son début ; absents : toute
+    /// la longueur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<f64>,
+    pub mode: LiningMode,
+    /// Épaisseur d'isolant en mm (0 : sans isolant).
+    #[schemars(range(min = 0.0))]
+    pub insulation: f64,
+    /// Lame d'air entre le mur et l'ossature, en mm (pose sur ossature).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub air_gap: Option<f64>,
+    /// Épaisseur de plaque en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub board: f64,
+}
+
+impl Lining {
+    /// Couches depuis la face du mur : lame d'air (sur ossature), isolant, plaque.
+    pub fn layers(&self) -> Vec<(&'static str, f64)> {
+        let mut v = Vec::new();
+        if self.mode == LiningMode::Framed {
+            if let Some(a) = self.air_gap.filter(|a| *a > 0.0) {
+                v.push(("air", a));
+            }
+        }
+        if self.insulation > 0.0 {
+            v.push(("mineral_wool", self.insulation));
+        }
+        v.push(("plasterboard", self.board));
+        v
+    }
+
+    /// Épaisseur totale (REQ-06, REQ-07).
+    pub fn thickness(&self) -> f64 {
+        self.layers().iter().map(|l| l.1).sum()
+    }
 }
 
 /// Ligne de référence d'un mur typé : face ou milieu de sa partie porteuse.

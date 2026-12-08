@@ -11,7 +11,7 @@ conteneur.
 
 ## Règles du format
 
-- **Version** : `schema_version`, entier. La version courante est `2`. Tout champ ajouté
+- **Version** : `schema_version`, entier. La version courante est `5`. Tout champ ajouté
   l'incrémente, avec une migration `n → n+1` sur le JSON brut, testée (INV-9). Un fichier plus
   récent que le logiciel est refusé (`schema_too_new`) ; un fichier plus ancien est migré à la
   lecture.
@@ -54,6 +54,14 @@ l'intérieur (`material_id`, `thickness`, `function` parmi `structure`, `insulat
 son `thickness` égal à celui du type, et éventuellement `reference` (`core_exterior`,
 `core_interior`, `center`) : la ligne tracée sur une face ou le milieu de la partie porteuse.
 
+## Cloisons et doublages
+
+Une cloison est un mur de `category` `partition` (absent : mur ordinaire) qui porte un type de
+cloison. Un mur porte ses doublages dans `linings` (absent quand il n'y en a pas) : `id`, `side`
+(`left` ou `right` dans le sens du tracé), `from` et `to` facultatifs (portion en mm le long de la
+ligne tracée ; absents : toute la longueur), `mode` (`glued` ou `framed`), `insulation`,
+`air_gap` (mode `framed`) et `board` en mm. Le contour du doublage se calcule depuis la face du mur.
+
 ## Historique des versions
 
 | Version | Changement | Migration |
@@ -62,12 +70,13 @@ son `thickness` égal à celui du type, et éventuellement `reference` (`core_ex
 | 2 | niveaux : `kind` et `floor_thickness` ajoutés, `height` renommé `storey_height` (S01.4) | type déduit de l'altitude (négative : cave, nulle : rez-de-chaussée, positive : étage), plancher 200 mm |
 | 3 | `preferences` (`wall_thickness`) ; murs des niveaux (`walls`) (S03.1) | épaisseur de mur par défaut 200 mm, aucun mur |
 | 4 | types de murs (`wall_types`) ; sur les murs, `walltype_id` et `reference` (S03.2) | aucune réécriture : champs facultatifs |
+| 5 | cloisons (`category: "partition"`) et doublages (`linings`) sur les murs (S03.3) | aucune réécriture : champs facultatifs |
 
 ## Exemple minimal
 
 ```json
 {
-  "schema_version": 4,
+  "schema_version": 5,
   "id": "019b0a1e-9f40-7000-8000-000000000001",
   "name": "Essai",
   "country": "FR",

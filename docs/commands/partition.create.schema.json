@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Trace des cloisons (type 72/48 par défaut) dont les extrémités s'accrochent aux faces des murs.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "wall_too_short",
+    "walltype_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "WallAlignment": {
+        "description": "Position du corps d'un mur par rapport à la ligne tracée (S03.1/REQ-06).",
+        "oneOf": [
+          {
+            "const": "center",
+            "description": "La ligne tracée est l'axe du mur.",
+            "type": "string"
+          },
+          {
+            "const": "left",
+            "description": "La ligne tracée est la face gauche du mur : corps à droite dans le sens du tracé.",
+            "type": "string"
+          },
+          {
+            "const": "right",
+            "description": "La ligne tracée est la face droite du mur : corps à gauche dans le sens du tracé.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "alignment": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/WallAlignment"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "`center` (défaut), `left` ou `right`, comme pour `wall.create`."
+      },
+      "closed": {
+        "description": "Relier aussi le dernier point au premier (au moins 3 points).",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "height": {
+        "description": "Hauteur en mm ; par défaut la hauteur d'étage du niveau.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "level_id": {
+        "description": "Niveau qui reçoit les cloisons.",
+        "format": "uuid",
+        "type": "string"
+      },
+      "partitiontype_id": {
+        "description": "Type de cloison (un type de mur du projet) ; par défaut la cloison 72/48.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "points": {
+        "description": "Points de la ligne tracée `[x, y]` en mm : N points donnent N−1 cloisons raccordées.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "minItems": 2,
+        "type": "array"
+      },
+      "snap": {
+        "description": "Distance en mm sous laquelle une extrémité se pose sur la face d'un mur (défaut 50 ;\n0 : pas d'accrochage).",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "wall_ids": {
+        "description": "Identifiants imposés, un par cloison créée (rejeu) ; par défaut de nouveaux.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "points"
+    ],
+    "title": "PartitionInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "wall_ids": {
+        "description": "Murs créés, dans l'ordre du tracé.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "wall_ids"
+    ],
+    "title": "CreateOutput",
+    "type": "object"
+  },
+  "title": "partition.create"
+}

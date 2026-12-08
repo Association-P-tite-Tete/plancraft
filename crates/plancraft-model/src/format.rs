@@ -6,14 +6,14 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 4;
+pub const SCHEMA_VERSION: u32 = 5;
 
 /// Migration du JSON brut d'une version `n` à `n + 1`.
 pub type Migration = fn(Value) -> Result<Value, FormatError>;
 
 /// Migrations successives : l'élément `i` passe de la version `i + 1` à `i + 2`.
 /// `MIGRATIONS.len() + 1 == SCHEMA_VERSION`.
-pub const MIGRATIONS: &[Migration] = &[v1_to_v2, v2_to_v3, v3_to_v4];
+pub const MIGRATIONS: &[Migration] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et
 /// `height` devient `storey_height`. Type déduit de l'altitude : négative → cave, nulle →
@@ -61,6 +61,12 @@ pub fn v2_to_v3(mut value: Value) -> Result<Value, FormatError> {
 /// Version 3 → 4 (S03.2) : types de murs (`wall_types`) et, sur les murs, `walltype_id` et
 /// `reference` ; tous facultatifs : rien à réécrire.
 pub fn v3_to_v4(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 4 → 5 (S03.3) : murs de catégorie cloison (`category`) et doublages (`linings`) ;
+/// champs facultatifs, rien à réécrire.
+pub fn v4_to_v5(value: Value) -> Result<Value, FormatError> {
     Ok(value)
 }
 

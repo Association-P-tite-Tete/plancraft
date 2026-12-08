@@ -5,7 +5,7 @@
 //! sont recalculés à chaque lecture (`plancraft-geom`), ce qui rend l'annulation exacte.
 
 use plancraft_geom::TOLERANCE;
-use plancraft_model::{Project, ProjectId, Wall, WallAlignment};
+use plancraft_model::{Project, ProjectId, Wall, WallAlignment, WallCategory};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -14,7 +14,7 @@ use crate::file::Nothing;
 use crate::project::Workspace;
 use crate::{codes, CommandError, CommandInfo, Done, Example, Inverse, Mutation, Query, Registry};
 
-fn level_not_found(id: ProjectId) -> CommandError {
+pub(crate) fn level_not_found(id: ProjectId) -> CommandError {
     CommandError::new("level_not_found")
         .param("level_id", id.to_string())
         .at("/level_id")
@@ -26,7 +26,7 @@ fn wall_not_found(id: ProjectId, path: &str) -> CommandError {
         .at(path)
 }
 
-fn invalid(command: &str, field: &str) -> CommandError {
+pub(crate) fn invalid(command: &str, field: &str) -> CommandError {
     CommandError::new(codes::INVALID_INPUT)
         .param("command", command.to_owned())
         .param("field", field.to_owned())
@@ -44,7 +44,7 @@ fn too_short(a: [f64; 2], b: [f64; 2], path: String) -> Result<(), CommandError>
 }
 
 /// Niveau et rang du mur `id`.
-fn locate(p: &Project, id: ProjectId) -> Option<(usize, usize)> {
+pub(crate) fn locate(p: &Project, id: ProjectId) -> Option<(usize, usize)> {
     p.levels
         .iter()
         .enumerate()
@@ -166,6 +166,8 @@ impl Mutation<Workspace> for WallCreate {
                 alignment: input.alignment.unwrap_or_default(),
                 walltype_id: None,
                 reference: None,
+                category: Default::default(),
+                linings: Vec::new(),
             });
         }
         Ok(Done {
@@ -422,6 +424,10 @@ impl Mutation<Workspace> for WallRestore {
     }
 }
 
+fn is_wall(c: &WallCategory) -> bool {
+    *c == WallCategory::Wall
+}
+
 // --- wall.list -------------------------------------------------------------------------------
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -448,6 +454,9 @@ pub struct ListedWall {
     /// Type de mur (S03.2), absent pour un mur simple.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub walltype_id: Option<ProjectId>,
+    /// `partition` pour une cloison (S03.3) ; absent pour un mur.
+    #[serde(skip_serializing_if = "is_wall")]
+    pub category: WallCategory,
     /// Contour calculé, raccords compris : un polygone par morceau (plusieurs si un mur plus
     /// ancien le croise).
     pub outline: Vec<Vec<[f64; 2]>>,
@@ -503,6 +512,7 @@ impl Query<Workspace> for WallList {
                     alignment: w.alignment,
                     length: w.length(),
                     walltype_id: w.walltype_id,
+                    category: w.category,
                     outline,
                     layers: layers
                         .into_iter()

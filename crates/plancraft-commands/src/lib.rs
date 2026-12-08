@@ -44,6 +44,8 @@ pub mod fs;
 pub mod history;
 pub mod i18n;
 pub mod level;
+pub mod lining;
+pub mod partition;
 pub mod project;
 mod registry;
 pub mod view;

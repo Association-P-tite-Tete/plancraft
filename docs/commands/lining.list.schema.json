@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les doublages avec leur mur hôte, leur épaisseur et leur contour calculé.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "level_id": {
+        "description": "Seulement les doublages de ce niveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "wall_id": {
+        "description": "Seulement les doublages de ce mur.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "LiningMode": {
+        "description": "Mode de pose d'un doublage.",
+        "oneOf": [
+          {
+            "const": "glued",
+            "description": "Complexe isolant collé contre le mur.",
+            "type": "string"
+          },
+          {
+            "const": "framed",
+            "description": "Plaque sur ossature métallique, avec lame d'air contre le mur ; l'ossature est dans\nl'épaisseur de l'isolant.",
+            "type": "string"
+          }
+        ]
+      },
+      "ListedLayer": {
+        "properties": {
+          "load_bearing": {
+            "type": "boolean"
+          },
+          "material_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outline": {
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "load_bearing",
+          "outline"
+        ],
+        "type": "object"
+      },
+      "ListedLining": {
+        "properties": {
+          "air_gap": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "board": {
+            "format": "double",
+            "type": "number"
+          },
+          "from": {
+            "description": "Portion le long du mur hôte en mm, bornée à sa longueur.",
+            "format": "double",
+            "type": "number"
+          },
+          "host_wall_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "insulation": {
+            "format": "double",
+            "type": "number"
+          },
+          "layers": {
+            "description": "Couches depuis la face du mur : lame d'air, isolant, plaque.",
+            "items": {
+              "$ref": "#/$defs/ListedLayer"
+            },
+            "type": "array"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lining_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/$defs/LiningMode"
+          },
+          "outline": {
+            "description": "Contour calculé : un polygone par morceau (coupé par les murs voisins, les doublages\nplus anciens et les ouvertures).",
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "side": {
+            "$ref": "#/$defs/WallSide"
+          },
+          "thickness": {
+            "description": "Épaisseur totale en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "to": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lining_id",
+          "host_wall_id",
+          "level_id",
+          "side",
+          "from",
+          "to",
+          "mode",
+          "insulation",
+          "board",
+          "thickness",
+          "outline",
+          "layers"
+        ],
+        "type": "object"
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "linings": {
+        "items": {
+          "$ref": "#/$defs/ListedLining"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "linings"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "lining.list"
+}

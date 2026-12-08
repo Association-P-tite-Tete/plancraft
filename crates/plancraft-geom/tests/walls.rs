@@ -13,6 +13,8 @@ fn wall(n: u128, a: Point, b: Point, t: f64) -> Wall {
         alignment: WallAlignment::Center,
         walltype_id: None,
         reference: None,
+        category: Default::default(),
+        linings: Vec::new(),
     }
 }
 
@@ -375,4 +377,107 @@ fn s03_2_req09_raccord_par_couche() {
         Some("concrete_block")
     );
     assert_eq!(g.outline.len(), 1);
+}
+
+// --- S03.3 : doublages et accrochage des cloisons -------------------------------------------
+
+use plancraft_geom::{level_linings, snap_to_face};
+use plancraft_model::{Lining, LiningMode, WallSide};
+
+fn glued(n: u128, side: WallSide) -> Lining {
+    Lining {
+        id: ProjectId::from_u128(n),
+        side,
+        from: None,
+        to: None,
+        mode: LiningMode::Glued,
+        insulation: 80.0,
+        air_gap: None,
+        board: 12.5,
+    }
+}
+
+#[test]
+fn s03_3_req05_req06_req07_doublage_contre_la_face() {
+    let mut w = wall(1, [0.0, 0.0], [5000.0, 0.0], 200.0);
+    w.linings.push(glued(50, WallSide::Left));
+    assert_eq!(w.linings[0].thickness(), 92.5);
+    let walls = [w];
+    let lw = level_walls(&walls);
+    let l = level_linings(&walls, &[], &lw, &[]);
+    assert_eq!(l.len(), 1);
+    same_ring(
+        &l[0].polygons[0],
+        &[[0.0, 100.0], [5000.0, 100.0], [5000.0, 192.5], [0.0, 192.5]],
+    );
+    // Couches : isolant contre le mur, plaque dehors.
+    assert_eq!(l[0].layers[0].material_id.as_deref(), Some("mineral_wool"));
+    assert!(has(&l[0].layers[1].polygons[0], [0.0, 180.0]));
+    // Sur ossature : lame d'air, isolant, plaque.
+    let framed = Lining {
+        mode: LiningMode::Framed,
+        insulation: 100.0,
+        air_gap: Some(10.0),
+        ..glued(51, WallSide::Right)
+    };
+    assert_eq!(framed.thickness(), 122.5);
+    let mut w = wall(1, [0.0, 0.0], [5000.0, 0.0], 200.0);
+    w.linings.push(framed);
+    let walls = [w];
+    let l = level_linings(&walls, &[], &level_walls(&walls), &[]);
+    assert!(has(&l[0].polygons[0], [0.0, -222.5]));
+    assert_eq!(l[0].layers.len(), 3);
+}
+
+#[test]
+fn s03_3_req08_le_doublage_suit_le_mur() {
+    let mut w = wall(1, [0.0, 500.0], [5000.0, 500.0], 200.0);
+    w.linings.push(glued(50, WallSide::Left));
+    let walls = [w];
+    let l = level_linings(&walls, &[], &level_walls(&walls), &[]);
+    assert!(has(&l[0].polygons[0], [0.0, 692.5]));
+}
+
+#[test]
+fn s03_3_req11_interrompu_au_droit_d_une_baie() {
+    let mut w = wall(1, [0.0, 0.0], [5000.0, 0.0], 200.0);
+    w.linings.push(glued(50, WallSide::Left));
+    let walls = [w];
+    let l = level_linings(&walls, &[], &level_walls(&walls), &[vec![[2000.0, 3200.0]]]);
+    assert_eq!(l[0].polygons.len(), 2);
+    let area: f64 = l[0].polygons.iter().map(|p| signed_area(p)).sum();
+    assert!((area - 3800.0 * 92.5).abs() < 1e-3);
+}
+
+#[test]
+fn s03_3_angle_interieur_raccorde() {
+    // Deux murs en L, doublés côté intérieur : pas de recouvrement entre doublages ni avec les murs.
+    let mut a = wall(1, [0.0, 0.0], [5000.0, 0.0], 200.0);
+    let mut b = wall(2, [5000.0, 0.0], [5000.0, 4000.0], 200.0);
+    a.linings.push(glued(50, WallSide::Left));
+    b.linings.push(glued(51, WallSide::Left));
+    let walls = [a, b];
+    let lw = level_walls(&walls);
+    let l = level_linings(&walls, &[], &lw, &[]);
+    // A s'arrête sur la face intérieure de B (x = 4900) ; B s'arrête sur le doublage de A.
+    assert!(has(&l[0].polygons[0], [4900.0, 192.5]));
+    assert!(has(&l[1].polygons[0], [4807.5, 192.5]));
+    let area = |p: &[Vec<Point>]| p.iter().map(|q| signed_area(q)).sum::<f64>();
+    assert!((area(&l[0].polygons) - 4900.0 * 92.5).abs() < 1e-3);
+    assert!((area(&l[1].polygons) - (3900.0 - 92.5) * 92.5).abs() < 1e-3);
+}
+
+#[test]
+fn s03_3_req03_accrochage_a_une_face() {
+    let walls = [wall(1, [0.0, 0.0], [5000.0, 0.0], 200.0)];
+    // À 30 mm de la face haute, tolérance 50 : posé sur la face.
+    assert_eq!(
+        snap_to_face([2500.0, 130.0], &walls, &[], 50.0),
+        Some([2500.0, 100.0])
+    );
+    assert_eq!(snap_to_face([2500.0, 180.0], &walls, &[], 50.0), None);
+    assert_eq!(
+        snap_to_face([2500.0, -70.0], &walls, &[], 50.0),
+        Some([2500.0, -100.0])
+    );
 }

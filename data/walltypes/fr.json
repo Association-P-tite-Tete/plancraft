@@ -1,5 +1,5 @@
 {
-  "comment": "Compositions de murs courantes en France (S03.2), épaisseurs nominales, décrites par le projet. Couches de l'extérieur vers l'intérieur. Identifiants fixes d'un projet à l'autre.",
+  "comment": "Compositions de murs courantes en France (S03.2), épaisseurs nominales, décrites par le projet. Couches de l'extérieur vers l'intérieur. Identifiants fixes d'un projet à l'autre. Cloisons : plaques de 12,5 mm sur ossature métallique de 48 mm.",
   "country": "FR",
   "types": [
     {
@@ -224,6 +224,68 @@
           "material_id": "mineral_wool",
           "thickness": 45.0,
           "function": "insulation",
+          "load_bearing": false
+        },
+        {
+          "material_id": "plasterboard",
+          "thickness": 12.5,
+          "function": "finish",
+          "load_bearing": false
+        }
+      ]
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000011",
+      "name": "Cloison 72/48",
+      "name_key": "walltype-builtin-cloison-72-48",
+      "layers": [
+        {
+          "material_id": "plasterboard",
+          "thickness": 12.5,
+          "function": "finish",
+          "load_bearing": false
+        },
+        {
+          "material_id": "metal_stud",
+          "thickness": 48.0,
+          "function": "structure",
+          "load_bearing": false
+        },
+        {
+          "material_id": "plasterboard",
+          "thickness": 12.5,
+          "function": "finish",
+          "load_bearing": false
+        }
+      ]
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000012",
+      "name": "Cloison 98/48",
+      "name_key": "walltype-builtin-cloison-98-48",
+      "layers": [
+        {
+          "material_id": "plasterboard",
+          "thickness": 12.5,
+          "function": "finish",
+          "load_bearing": false
+        },
+        {
+          "material_id": "plasterboard",
+          "thickness": 12.5,
+          "function": "finish",
+          "load_bearing": false
+        },
+        {
+          "material_id": "metal_stud",
+          "thickness": 48.0,
+          "function": "structure",
+          "load_bearing": false
+        },
+        {
+          "material_id": "plasterboard",
+          "thickness": 12.5,
+          "function": "finish",
           "load_bearing": false
         },
         {

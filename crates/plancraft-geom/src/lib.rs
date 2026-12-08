@@ -19,7 +19,7 @@
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::core::overlay_rule::OverlayRule;
 use i_overlay::float::single::SingleFloatOverlay;
-use plancraft_model::{Band, Wall, WallType};
+use plancraft_model::{Band, Wall, WallSide, WallType};
 
 /// Point `[x, y]` en millimètres.
 pub type Point = [f64; 2];
@@ -156,6 +156,127 @@ pub fn level_walls_typed(walls: &[Wall], types: &[WallType]) -> LevelWalls {
         layers,
         outline,
     }
+}
+
+/// Doublage raccordé (S03.3).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiningShape {
+    /// Rang du mur hôte et du doublage dans ce mur.
+    pub wall: usize,
+    pub lining: usize,
+    /// Morceaux du doublage (coupé par les murs voisins, les doublages plus anciens et les
+    /// ouvertures).
+    pub polygons: Vec<Vec<Point>>,
+    /// Couches depuis la face du mur : lame d'air, isolant, plaque.
+    pub layers: Vec<LayerShape>,
+}
+
+/// Doublages des murs d'un niveau. `openings[i]` : intervalles `[début, fin]` (mm le long du
+/// tracé du mur `i`) où le doublage s'interrompt (baies, REQ-11) ; manquant = aucun.
+pub fn level_linings(
+    walls: &[Wall],
+    types: &[WallType],
+    lw: &LevelWalls,
+    openings: &[Vec<[f64; 2]>],
+) -> Vec<LiningShape> {
+    // Les murs et les doublages plus anciens arrêtent un doublage : angle intérieur raccordé.
+    let mut blockers: Vec<Vec<Point>> = lw.pieces.iter().flatten().cloned().collect();
+    let mut out = Vec::new();
+    for (i, w) in walls.iter().enumerate() {
+        let g = Geo::of(w);
+        let bands = w.bands(types);
+        let (lo, hi) = (bands[0].lo, bands[bands.len() - 1].hi);
+        let len = w.length();
+        let at = |t: f64, o: f64| {
+            [
+                w.start[0] + g.d[0] * t + g.n[0] * o,
+                w.start[1] + g.d[1] * t + g.n[1] * o,
+            ]
+        };
+        for (k, l) in w.linings.iter().enumerate() {
+            let a = l.from.unwrap_or(0.0).clamp(0.0, len);
+            let b = l.to.unwrap_or(len).clamp(0.0, len);
+            // Intervalles du doublage hors ouvertures.
+            let mut spans = vec![[a.min(b), a.max(b)]];
+            for o in openings.get(i).map(Vec::as_slice).unwrap_or(&[]) {
+                spans = spans
+                    .into_iter()
+                    .flat_map(|[s, e]| {
+                        let mut v = Vec::new();
+                        if o[0] > s {
+                            v.push([s, o[0].min(e)]);
+                        }
+                        if o[1] < e {
+                            v.push([o[1].max(s), e]);
+                        }
+                        v
+                    })
+                    .filter(|[s, e]| e - s > TOLERANCE)
+                    .collect();
+            }
+            let (base, dir) = match l.side {
+                WallSide::Left => (hi, 1.0),
+                WallSide::Right => (lo, -1.0),
+            };
+            let rects = |o1: f64, o2: f64| -> Vec<Vec<Point>> {
+                spans
+                    .iter()
+                    .map(|&[s, e]| ccw(vec![at(s, o1), at(e, o1), at(e, o2), at(s, o2)]))
+                    .collect()
+            };
+            let total = l.thickness();
+            let whole = difference_all(&rects(base, base + dir * total), &blockers);
+            let mut depth = 0.0;
+            let layers = l
+                .layers()
+                .into_iter()
+                .map(|(m, t)| {
+                    let (o1, o2) = (base + dir * depth, base + dir * (depth + t));
+                    depth += t;
+                    LayerShape {
+                        material_id: Some(m.to_owned()),
+                        load_bearing: false,
+                        polygons: difference_all(&rects(o1, o2), &blockers),
+                    }
+                })
+                .collect();
+            blockers.extend(whole.iter().cloned());
+            out.push(LiningShape {
+                wall: i,
+                lining: k,
+                polygons: whole,
+                layers,
+            });
+        }
+    }
+    out
+}
+
+/// Point d'une face de mur à moins de `tolerance` de `p` (le plus proche), pour accrocher une
+/// extrémité de cloison (S03.3/REQ-03).
+pub fn snap_to_face(p: Point, walls: &[Wall], types: &[WallType], tolerance: f64) -> Option<Point> {
+    let mut best: Option<(f64, Point)> = None;
+    for w in walls {
+        let g = Geo::of(w);
+        let bands = w.bands(types);
+        let len = w.length();
+        let t = dot(sub(p, w.start), g.d);
+        if t < -TOLERANCE || t > len + TOLERANCE {
+            continue;
+        }
+        let s = dot(sub(p, w.start), g.n);
+        for o in [bands[0].lo, bands[bands.len() - 1].hi] {
+            let d = (s - o).abs();
+            if d <= tolerance && best.is_none_or(|(bd, _)| d < bd) {
+                let q = [
+                    w.start[0] + g.d[0] * t + g.n[0] * o,
+                    w.start[1] + g.d[1] * t + g.n[1] * o,
+                ];
+                best = Some((d, q));
+            }
+        }
+    }
+    best.map(|b| b.1)
 }
 
 /// Aire signée d'un polygone (positive dans le sens trigonométrique).
@@ -467,7 +588,15 @@ fn crosses(a: &Wall, b: &Wall) -> bool {
 
 /// `pieces` moins `clip`.
 fn difference(pieces: &[Vec<Point>], clip: &[Point]) -> Vec<Vec<Point>> {
-    let clip = vec![clip.to_vec()];
+    difference_all(pieces, &[clip.to_vec()])
+}
+
+/// `pieces` moins l'union de `clips` (polygones dans le sens trigonométrique).
+fn difference_all(pieces: &[Vec<Point>], clips: &[Vec<Point>]) -> Vec<Vec<Point>> {
+    if clips.is_empty() || pieces.is_empty() {
+        return pieces.to_vec();
+    }
+    let clip = clips.to_vec();
     pieces
         .to_vec()
         .overlay(&clip, OverlayRule::Difference, FillRule::NonZero)
