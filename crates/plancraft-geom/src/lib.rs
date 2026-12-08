@@ -19,7 +19,7 @@
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::core::overlay_rule::OverlayRule;
 use i_overlay::float::single::SingleFloatOverlay;
-use plancraft_model::{Band, Wall, WallSide, WallType};
+use plancraft_model::{Band, HingeSide, Opening, OpeningKind, Wall, WallSide, WallType};
 
 /// Point `[x, y]` en millimètres.
 pub type Point = [f64; 2];
@@ -144,6 +144,25 @@ pub fn level_walls_typed(walls: &[Wall], types: &[WallType]) -> LevelWalls {
             }
         }
     }
+    // Percements des ouvertures sur toute l'épaisseur, toutes couches (S03.4/REQ-03).
+    for (j, w) in walls.iter().enumerate() {
+        if w.openings.is_empty() {
+            continue;
+        }
+        let f = WallFrame::of(w, types);
+        let cuts: Vec<Vec<Point>> = w
+            .openings
+            .iter()
+            .map(|o| {
+                let [a, b] = o.span();
+                f.rect(a, b, f.lo - TOLERANCE, f.hi + TOLERANCE)
+            })
+            .collect();
+        pieces[j] = difference_all(&pieces[j], &cuts);
+        for l in &mut layers[j] {
+            l.polygons = difference_all(&l.polygons, &cuts);
+        }
+    }
     let all: Vec<Vec<Point>> = pieces.iter().flatten().cloned().collect();
     let empty: Vec<Vec<Point>> = Vec::new();
     let outline = all
@@ -198,7 +217,15 @@ pub fn level_linings(
             let b = l.to.unwrap_or(len).clamp(0.0, len);
             // Intervalles du doublage hors ouvertures.
             let mut spans = vec![[a.min(b), a.max(b)]];
-            for o in openings.get(i).map(Vec::as_slice).unwrap_or(&[]) {
+            let own = w.openings.iter().map(Opening::span);
+            for o in openings
+                .get(i)
+                .map(Vec::as_slice)
+                .unwrap_or(&[])
+                .iter()
+                .copied()
+                .chain(own)
+            {
                 spans = spans
                     .into_iter()
                     .flat_map(|[s, e]| {
@@ -250,6 +277,81 @@ pub fn level_linings(
         }
     }
     out
+}
+
+/// Repère d'un mur : départ, direction, normale (à gauche du tracé) et faces `lo` (droite) et
+/// `hi` (gauche), en mm depuis la ligne tracée. Sert aux ouvertures et à leurs symboles.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WallFrame {
+    pub origin: Point,
+    pub d: Point,
+    pub n: Point,
+    pub lo: f64,
+    pub hi: f64,
+}
+
+impl WallFrame {
+    pub fn of(w: &Wall, types: &[WallType]) -> Self {
+        let g = Geo::of(w);
+        let bands = w.bands(types);
+        Self {
+            origin: w.start,
+            d: g.d,
+            n: g.n,
+            lo: bands[0].lo,
+            hi: bands[bands.len() - 1].hi,
+        }
+    }
+
+    /// Point à `t` mm le long du tracé et `o` mm le long de la normale.
+    pub fn at(&self, t: f64, o: f64) -> Point {
+        [
+            self.origin[0] + self.d[0] * t + self.n[0] * o,
+            self.origin[1] + self.d[1] * t + self.n[1] * o,
+        ]
+    }
+
+    /// Rectangle `[t1, t2] × [o1, o2]`, sens trigonométrique.
+    pub fn rect(&self, t1: f64, t2: f64, o1: f64, o2: f64) -> Vec<Point> {
+        ccw(vec![
+            self.at(t1, o1),
+            self.at(t2, o1),
+            self.at(t2, o2),
+            self.at(t1, o2),
+        ])
+    }
+
+    /// Face vers laquelle donne `side` (décalage le long de la normale).
+    pub fn face(&self, side: WallSide) -> f64 {
+        match side {
+            WallSide::Left => self.hi,
+            WallSide::Right => self.lo,
+        }
+    }
+}
+
+/// Épaisseur du logement d'une porte à galandage, en mm, centré dans le mur.
+pub const POCKET_DEPTH: f64 = 50.0;
+
+/// Intervalle `[début, fin]` le long du tracé du logement d'une porte à galandage, du côté de
+/// `hinge_side`, long d'un vantail (S03.4/REQ-07) ; `None` pour les autres portes.
+pub fn pocket_span(o: &Opening) -> Option<[f64; 2]> {
+    if o.kind != OpeningKind::Pocket {
+        return None;
+    }
+    let leaf = o.leaf_width();
+    Some(match o.hinge_side {
+        HingeSide::Start => [o.offset - leaf, o.offset],
+        HingeSide::End => [o.offset + o.width, o.offset + o.width + leaf],
+    })
+}
+
+/// Contour du logement d'une porte à galandage dans son mur.
+pub fn pocket_outline(w: &Wall, types: &[WallType], o: &Opening) -> Option<Vec<Point>> {
+    let [a, b] = pocket_span(o)?;
+    let f = WallFrame::of(w, types);
+    let mid = (f.lo + f.hi) / 2.0;
+    Some(f.rect(a, b, mid - POCKET_DEPTH / 2.0, mid + POCKET_DEPTH / 2.0))
 }
 
 /// Point d'une face de mur à moins de `tolerance` de `p` (le plus proche), pour accrocher une

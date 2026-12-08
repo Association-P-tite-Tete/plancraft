@@ -29,6 +29,21 @@
           }
         ]
       },
+      "HingeSide": {
+        "description": "Extrémité du tableau côté paumelles (ou côté logement d'une porte à galandage).",
+        "oneOf": [
+          {
+            "const": "start",
+            "description": "Bord du tableau le plus proche du départ du mur.",
+            "type": "string"
+          },
+          {
+            "const": "end",
+            "description": "Bord le plus proche de la fin du mur.",
+            "type": "string"
+          }
+        ]
+      },
       "Lining": {
         "additionalProperties": false,
         "description": "Doublage plaqué contre une face de mur (S03.3).",
@@ -106,6 +121,86 @@
           }
         ]
       },
+      "Opening": {
+        "additionalProperties": false,
+        "description": "Ouverture percée dans un mur (S03.4).",
+        "properties": {
+          "frame": {
+            "description": "Épaisseur d'huisserie en mm, de chaque côté du tableau (0 : sans huisserie).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur de tableau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "hinge_side": {
+            "$ref": "#/$defs/HingeSide",
+            "description": "Côté des paumelles (ou du logement d'une porte à galandage)."
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/OpeningKind"
+          },
+          "offset": {
+            "description": "Distance en mm entre le départ de la ligne tracée du mur et le bord du tableau.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "opens_to": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face vers laquelle la porte s'ouvre ou contre laquelle elle coulisse, dans le sens du tracé."
+          },
+          "width": {
+            "description": "Largeur de tableau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "offset",
+          "width",
+          "height",
+          "opens_to"
+        ],
+        "type": "object"
+      },
+      "OpeningKind": {
+        "description": "Type d'ouverture (S03.4 : portes ; les fenêtres viendront avec S03.5).",
+        "oneOf": [
+          {
+            "const": "swing",
+            "description": "Porte battante à un vantail.",
+            "type": "string"
+          },
+          {
+            "const": "double_swing",
+            "description": "Porte battante à deux vantaux égaux.",
+            "type": "string"
+          },
+          {
+            "const": "sliding_surface",
+            "description": "Porte coulissante en applique, le vantail glisse le long d'une face du mur.",
+            "type": "string"
+          },
+          {
+            "const": "pocket",
+            "description": "Porte à galandage, le vantail rentre dans un logement du mur.",
+            "type": "string"
+          }
+        ]
+      },
       "RestoredWall": {
         "additionalProperties": false,
         "description": "Mur à remettre à son rang dans son niveau.",
@@ -168,6 +263,13 @@
             "description": "Doublages posés contre ses faces (S03.3) : ils suivent le mur et disparaissent avec lui.",
             "items": {
               "$ref": "#/$defs/Lining"
+            },
+            "type": "array"
+          },
+          "openings": {
+            "description": "Ouvertures percées dans le mur (S03.4), repérées depuis son extrémité de départ : elles\nsuivent le mur et disparaissent avec lui.",
+            "items": {
+              "$ref": "#/$defs/Opening"
             },
             "type": "array"
           },

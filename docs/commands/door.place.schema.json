@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose une porte (battante simple ou double, coulissante en applique, à galandage) dans un mur.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "opening_out_of_wall",
+    "opening_overlap",
+    "wall_not_found",
+    "wall_too_thin"
+  ],
+  "input": {
+    "$defs": {
+      "HingeSide": {
+        "description": "Extrémité du tableau côté paumelles (ou côté logement d'une porte à galandage).",
+        "oneOf": [
+          {
+            "const": "start",
+            "description": "Bord du tableau le plus proche du départ du mur.",
+            "type": "string"
+          },
+          {
+            "const": "end",
+            "description": "Bord le plus proche de la fin du mur.",
+            "type": "string"
+          }
+        ]
+      },
+      "OpeningKind": {
+        "description": "Type d'ouverture (S03.4 : portes ; les fenêtres viendront avec S03.5).",
+        "oneOf": [
+          {
+            "const": "swing",
+            "description": "Porte battante à un vantail.",
+            "type": "string"
+          },
+          {
+            "const": "double_swing",
+            "description": "Porte battante à deux vantaux égaux.",
+            "type": "string"
+          },
+          {
+            "const": "sliding_surface",
+            "description": "Porte coulissante en applique, le vantail glisse le long d'une face du mur.",
+            "type": "string"
+          },
+          {
+            "const": "pocket",
+            "description": "Porte à galandage, le vantail rentre dans un logement du mur.",
+            "type": "string"
+          }
+        ]
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "frame": {
+        "description": "Huisserie en mm de chaque côté du tableau (défaut 0).",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "height": {
+        "description": "Hauteur de tableau en mm.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": "number"
+      },
+      "hinge_side": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/HingeSide"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Côté des paumelles ou du logement : `start` (défaut) ou `end`."
+      },
+      "index": {
+        "description": "Rang parmi les ouvertures du mur (annulation) ; par défaut à la fin.",
+        "format": "uint",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "kind": {
+        "$ref": "#/$defs/OpeningKind",
+        "description": "`swing`, `double_swing`, `sliding_surface` ou `pocket`."
+      },
+      "offset": {
+        "description": "Distance en mm entre le départ du mur et le bord du tableau.",
+        "format": "double",
+        "type": "number"
+      },
+      "opening_id": {
+        "description": "Identifiant imposé (rejeu, annulation) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "opens_to": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/WallSide"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Face vers laquelle la porte s'ouvre ou coulisse : `left` (défaut) ou `right`."
+      },
+      "wall_id": {
+        "description": "Mur hôte.",
+        "format": "uuid",
+        "type": "string"
+      },
+      "width": {
+        "description": "Largeur de tableau en mm.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "doc",
+      "wall_id",
+      "offset",
+      "width",
+      "height",
+      "kind"
+    ],
+    "title": "PlaceInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "clear_width": {
+        "description": "Passage libre en mm (largeur de tableau moins l'huisserie).",
+        "format": "double",
+        "type": "number"
+      },
+      "opening_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "opening_id",
+      "clear_width"
+    ],
+    "title": "PlaceOutput",
+    "type": "object"
+  },
+  "title": "door.place"
+}

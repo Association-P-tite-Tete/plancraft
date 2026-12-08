@@ -37,9 +37,11 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist) |
+| Portes (`door.*`) | [`door.place`](#doorplace) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
+| Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave) |
 | Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.zoom`](#viewzoom) |
@@ -282,6 +284,57 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/command.list.schema.json`](commands/command.list.schema.json)
+
+## Portes (`door.*`)
+
+Une porte est une ouverture rangée dans son mur hôte (voir `opening.*` pour la modifier, la
+retirer ou la lister). `offset` = distance entre le départ de la ligne tracée du mur et le bord du
+tableau ; la porte suit le mur quand il est modifié. Le mur est percé sur toute son épaisseur,
+toutes couches, entre `offset` et `offset + width` ; un doublage s'y interrompt. Types : `swing`
+(battante), `double_swing` (deux vantaux égaux), `sliding_surface` (coulissante en applique, le
+long de la face `opens_to`), `pocket` (galandage : logement dans le mur, long d'un vantail, du côté
+`hinge_side`, mur d'au moins 100 mm). `hinge_side` : `start` ou `end`, le bord du tableau côté
+paumelles ; `opens_to` : `left` ou `right`, la face vers laquelle la porte s'ouvre. Passage libre =
+largeur de tableau − 2 × huisserie (`frame`).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `door.place` | write | Pose une porte (battante simple ou double, coulissante en applique, à galandage) dans un mur. |
+
+### `door.place`
+
+**write** : Pose une porte (battante simple ou double, coulissante en applique, à galandage) dans un mur.
+
+- En bref : entrée `{doc, wall_id, offset, width, height, kind, hinge_side?, opens_to?, frame?, opening_id?, index?}` (défauts : `start`, `left`, huisserie 0) ; sortie `{opening_id, clear_width}` ; inverse : `opening.delete`
+- Erreurs : `doc_not_found`, `wall_not_found`, `opening_out_of_wall` (tableau ou logement hors du mur), `opening_overlap` (tableau ou logement sur une autre ouverture du mur ; bord à bord accepté), `wall_too_thin` (galandage dans un mur de moins de 100 mm), `invalid_input` (cotes ≤ 0, huisserie plus large que la moitié du tableau, type inconnu)
+- Story : S03.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `frame` | nombre ou `null` (min 0.0) | non | Huisserie en mm de chaque côté du tableau (défaut 0). |
+| `height` | nombre | oui | Hauteur de tableau en mm. |
+| `hinge_side` | `start`, `end` ou `null` | non | Côté des paumelles ou du logement : `start` (défaut) ou `end`. |
+| `index` | entier ou `null` (min 0) | non | Rang parmi les ouvertures du mur (annulation) ; par défaut à la fin. |
+| `kind` | `swing`, `double_swing`, `sliding_surface`, `pocket` | oui | `swing`, `double_swing`, `sliding_surface` ou `pocket`. |
+| `offset` | nombre | oui | Distance en mm entre le départ du mur et le bord du tableau. |
+| `opening_id` | texte ou `null` | non | Identifiant imposé (rejeu, annulation) ; par défaut un nouveau. |
+| `opens_to` | `left`, `right` ou `null` | non | Face vers laquelle la porte s'ouvre ou coulisse : `left` (défaut) ou `right`. |
+| `wall_id` | texte | oui | Mur hôte. |
+| `width` | nombre | oui | Largeur de tableau en mm. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `clear_width` | nombre | oui | Passage libre en mm (largeur de tableau moins l'huisserie). |
+| `opening_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `wall_not_found`, `wall_too_thin`.
+
+Schéma : [`commands/door.place.schema.json`](commands/door.place.schema.json)
 
 ## Historique (`history.*`)
 
@@ -698,6 +751,95 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/lining.list.schema.json`](commands/lining.list.schema.json)
+
+## Ouvertures (`opening.*`)
+
+Ouvertures percées dans les murs : portes (S03.4), fenêtres à venir (S03.5).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `opening.delete` | write | Retire une ouverture ; le mur se referme. |
+| `opening.list` | read | Liste les ouvertures avec leurs cotes, leur passage libre et le logement d'un galandage. |
+| `opening.update` | write | Modifie une ouverture (position, cotes, type) ou inverse ses paumelles ou son côté d'ouverture. |
+
+### `opening.delete`
+
+**write** : Retire une ouverture ; le mur se referme.
+
+- En bref : entrée `{doc, opening_id}` ; le mur se referme ; sortie `{}` ; inverse : `door.place` au même rang, même identifiant
+- Story : S03.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `opening_id` | texte | oui | Ouverture à retirer. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_not_found`.
+
+Schéma : [`commands/opening.delete.schema.json`](commands/opening.delete.schema.json)
+
+### `opening.list`
+
+**read** : Liste les ouvertures avec leurs cotes, leur passage libre et le logement d'un galandage.
+
+- En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{openings: [{opening_id, host_wall_id, level_id, kind, offset, width, height, hinge_side, opens_to, frame, clear_width, leaf_width, pocket?}]}` ; `width` et `height` = cotes de tableau, `clear_width` = passage libre, `leaf_width` = largeur d'un vantail (rayon du débattement), `pocket` = contour du logement d'un galandage
+- Story : S03.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement les ouvertures de ce niveau. |
+| `wall_id` | texte ou `null` | non | Seulement les ouvertures de ce mur. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `openings` | tableau de ListedOpening | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/opening.list.schema.json`](commands/opening.list.schema.json)
+
+### `opening.update`
+
+**write** : Modifie une ouverture (position, cotes, type) ou inverse ses paumelles ou son côté d'ouverture.
+
+- En bref : entrée `{doc, opening_id, offset?, width?, height?, kind?, flip?: "hinge" | "side", hinge_side?, opens_to?, frame?}` ; `flip` inverse les paumelles (`hinge`) ou le côté d'ouverture (`side`) après les autres changements ; mêmes contrôles que `door.place` ; sortie `{opening_id}` ; inverse : `opening.update` aux valeurs précédentes
+- Story : S03.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `flip` | `hinge`, `side` ou `null` | non | Inverse le côté des paumelles (`hinge`) ou le côté d'ouverture (`side`). |
+| `frame` | nombre ou `null` (min 0.0) | non |  |
+| `height` | nombre ou `null` | non |  |
+| `hinge_side` | `start`, `end` ou `null` | non |  |
+| `kind` | `swing`, `double_swing`, `sliding_surface`, `pocket` ou `null` | non |  |
+| `offset` | nombre ou `null` | non |  |
+| `opening_id` | texte | oui | Ouverture à modifier. |
+| `opens_to` | `left`, `right` ou `null` | non |  |
+| `width` | nombre ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `opening_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_not_found`, `opening_out_of_wall`, `opening_overlap`, `wall_too_thin`.
+
+Schéma : [`commands/opening.update.schema.json`](commands/opening.update.schema.json)
 
 ## Cloisons (`partition.*`)
 
@@ -1250,7 +1392,7 @@ Schéma : [`commands/wall.set_type.schema.json`](commands/wall.set_type.schema.j
 
 **write** : Modifie un mur (extrémités, épaisseur, hauteur, alignement) ; les raccords suivent.
 
-- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
+- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `wall_too_thin` si un galandage ne tient plus ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
 - Story : S03.1
 
 Entrée :
@@ -1271,7 +1413,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `wall_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`, `wall_too_short`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `wall_not_found`, `wall_too_short`, `wall_too_thin`.
 
 Schéma : [`commands/wall.update.schema.json`](commands/wall.update.schema.json)
 

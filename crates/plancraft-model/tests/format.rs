@@ -331,6 +331,7 @@ fn s03_1_migration_v2_vers_v3_preferences_et_murs() {
         reference: None,
         category: Default::default(),
         linings: Vec::new(),
+        openings: Vec::new(),
     });
     let bytes = write_project(&p);
     let text = String::from_utf8(bytes.clone()).unwrap();

@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les ouvertures avec leurs cotes, leur passage libre et le logement d'un galandage.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "level_id": {
+        "description": "Seulement les ouvertures de ce niveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "wall_id": {
+        "description": "Seulement les ouvertures de ce mur.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "HingeSide": {
+        "description": "Extrémité du tableau côté paumelles (ou côté logement d'une porte à galandage).",
+        "oneOf": [
+          {
+            "const": "start",
+            "description": "Bord du tableau le plus proche du départ du mur.",
+            "type": "string"
+          },
+          {
+            "const": "end",
+            "description": "Bord le plus proche de la fin du mur.",
+            "type": "string"
+          }
+        ]
+      },
+      "ListedOpening": {
+        "properties": {
+          "clear_width": {
+            "description": "Passage libre en mm (REQ-06).",
+            "format": "double",
+            "type": "number"
+          },
+          "frame": {
+            "format": "double",
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur de tableau en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "hinge_side": {
+            "$ref": "#/$defs/HingeSide"
+          },
+          "host_wall_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/OpeningKind"
+          },
+          "leaf_width": {
+            "description": "Largeur d'un vantail en mm (rayon du débattement d'une porte battante).",
+            "format": "double",
+            "type": "number"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "offset": {
+            "format": "double",
+            "type": "number"
+          },
+          "opening_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "opens_to": {
+            "$ref": "#/$defs/WallSide"
+          },
+          "pocket": {
+            "description": "Logement d'une porte à galandage dans le mur (REQ-07).",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "width": {
+            "description": "Largeur de tableau en mm.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "opening_id",
+          "host_wall_id",
+          "level_id",
+          "kind",
+          "offset",
+          "width",
+          "height",
+          "hinge_side",
+          "opens_to",
+          "frame",
+          "clear_width",
+          "leaf_width"
+        ],
+        "type": "object"
+      },
+      "OpeningKind": {
+        "description": "Type d'ouverture (S03.4 : portes ; les fenêtres viendront avec S03.5).",
+        "oneOf": [
+          {
+            "const": "swing",
+            "description": "Porte battante à un vantail.",
+            "type": "string"
+          },
+          {
+            "const": "double_swing",
+            "description": "Porte battante à deux vantaux égaux.",
+            "type": "string"
+          },
+          {
+            "const": "sliding_surface",
+            "description": "Porte coulissante en applique, le vantail glisse le long d'une face du mur.",
+            "type": "string"
+          },
+          {
+            "const": "pocket",
+            "description": "Porte à galandage, le vantail rentre dans un logement du mur.",
+            "type": "string"
+          }
+        ]
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "openings": {
+        "items": {
+          "$ref": "#/$defs/ListedOpening"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "openings"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "opening.list"
+}

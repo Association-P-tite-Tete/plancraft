@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie une ouverture (position, cotes, type) ou inverse ses paumelles ou son côté d'ouverture.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "opening_not_found",
+    "opening_out_of_wall",
+    "opening_overlap",
+    "wall_too_thin"
+  ],
+  "input": {
+    "$defs": {
+      "Flip": {
+        "description": "Côté à inverser.",
+        "oneOf": [
+          {
+            "const": "hinge",
+            "description": "Paumelles (ou logement) à l'autre bord du tableau.",
+            "type": "string"
+          },
+          {
+            "const": "side",
+            "description": "Ouverture vers l'autre face du mur.",
+            "type": "string"
+          }
+        ]
+      },
+      "HingeSide": {
+        "description": "Extrémité du tableau côté paumelles (ou côté logement d'une porte à galandage).",
+        "oneOf": [
+          {
+            "const": "start",
+            "description": "Bord du tableau le plus proche du départ du mur.",
+            "type": "string"
+          },
+          {
+            "const": "end",
+            "description": "Bord le plus proche de la fin du mur.",
+            "type": "string"
+          }
+        ]
+      },
+      "OpeningKind": {
+        "description": "Type d'ouverture (S03.4 : portes ; les fenêtres viendront avec S03.5).",
+        "oneOf": [
+          {
+            "const": "swing",
+            "description": "Porte battante à un vantail.",
+            "type": "string"
+          },
+          {
+            "const": "double_swing",
+            "description": "Porte battante à deux vantaux égaux.",
+            "type": "string"
+          },
+          {
+            "const": "sliding_surface",
+            "description": "Porte coulissante en applique, le vantail glisse le long d'une face du mur.",
+            "type": "string"
+          },
+          {
+            "const": "pocket",
+            "description": "Porte à galandage, le vantail rentre dans un logement du mur.",
+            "type": "string"
+          }
+        ]
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "flip": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Flip"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Inverse le côté des paumelles (`hinge`) ou le côté d'ouverture (`side`)."
+      },
+      "frame": {
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "height": {
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "hinge_side": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/HingeSide"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "kind": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/OpeningKind"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "offset": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "opening_id": {
+        "description": "Ouverture à modifier.",
+        "format": "uuid",
+        "type": "string"
+      },
+      "opens_to": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/WallSide"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "width": {
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "opening_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "opening_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "opening_id"
+    ],
+    "title": "UpdateOutput",
+    "type": "object"
+  },
+  "title": "opening.update"
+}

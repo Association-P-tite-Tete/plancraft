@@ -168,6 +168,7 @@ impl Mutation<Workspace> for WallCreate {
                 reference: None,
                 category: Default::default(),
                 linings: Vec::new(),
+                openings: Vec::new(),
             });
         }
         Ok(Done {
@@ -235,6 +236,8 @@ impl CommandInfo for WallUpdate {
         "doc_not_found",
         "wall_not_found",
         "wall_too_short",
+        "opening_out_of_wall",
+        "wall_too_thin",
         "invalid_input",
     ];
 }
@@ -266,6 +269,26 @@ impl Mutation<Workspace> for WallUpdate {
             }
             .to_owned(),
         )?;
+        // Les ouvertures gardent leur distance au départ : elles doivent tenir dans le mur
+        // modifié (S03.4/REQ-11), et un galandage dans son épaisseur.
+        let len = (end[0] - start[0]).hypot(end[1] - start[1]);
+        for o in &w.openings {
+            crate::opening::out_of_wall(o, len).map_err(|e| {
+                e.at(if input.end.is_some() {
+                    "/end"
+                } else {
+                    "/start"
+                })
+            })?;
+            if o.kind == plancraft_model::OpeningKind::Pocket
+                && input.thickness.unwrap_or(w.thickness) < plancraft_model::MIN_POCKET_WALL
+            {
+                return Err(CommandError::new("wall_too_thin")
+                    .param("thickness", input.thickness.unwrap_or(w.thickness))
+                    .param("minimum", plancraft_model::MIN_POCKET_WALL)
+                    .at("/thickness"));
+            }
+        }
         w.start = start;
         w.end = end;
         w.thickness = input.thickness.unwrap_or(w.thickness);
