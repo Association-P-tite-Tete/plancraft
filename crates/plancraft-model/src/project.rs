@@ -169,6 +169,89 @@ pub struct Wall {
     /// Doublages posés contre ses faces (S03.3) : ils suivent le mur et disparaissent avec lui.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub linings: Vec<Lining>,
+    /// Ouvertures percées dans le mur (S03.4), repérées depuis son extrémité de départ : elles
+    /// suivent le mur et disparaissent avec lui.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub openings: Vec<Opening>,
+}
+
+/// Épaisseur de mur minimale pour loger une porte à galandage, en mm (S03.4/REQ-08).
+pub const MIN_POCKET_WALL: f64 = 100.0;
+
+/// Type d'ouverture (S03.4 : portes ; les fenêtres viendront avec S03.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OpeningKind {
+    /// Porte battante à un vantail.
+    Swing,
+    /// Porte battante à deux vantaux égaux.
+    DoubleSwing,
+    /// Porte coulissante en applique, le vantail glisse le long d'une face du mur.
+    SlidingSurface,
+    /// Porte à galandage, le vantail rentre dans un logement du mur.
+    Pocket,
+}
+
+/// Extrémité du tableau côté paumelles (ou côté logement d'une porte à galandage).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HingeSide {
+    /// Bord du tableau le plus proche du départ du mur.
+    #[default]
+    Start,
+    /// Bord le plus proche de la fin du mur.
+    End,
+}
+
+/// Ouverture percée dans un mur (S03.4).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Opening {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub kind: OpeningKind,
+    /// Distance en mm entre le départ de la ligne tracée du mur et le bord du tableau.
+    #[schemars(range(min = 0.0))]
+    pub offset: f64,
+    /// Largeur de tableau en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub width: f64,
+    /// Hauteur de tableau en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: f64,
+    /// Côté des paumelles (ou du logement d'une porte à galandage).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub hinge_side: HingeSide,
+    /// Face vers laquelle la porte s'ouvre ou contre laquelle elle coulisse, dans le sens du tracé.
+    pub opens_to: WallSide,
+    /// Épaisseur d'huisserie en mm, de chaque côté du tableau (0 : sans huisserie).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0))]
+    pub frame: f64,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
+}
+
+impl Opening {
+    /// Passage libre en mm : largeur de tableau moins l'huisserie des deux côtés (REQ-06).
+    pub fn clear_width(&self) -> f64 {
+        (self.width - 2.0 * self.frame).max(0.0)
+    }
+
+    /// Largeur d'un vantail en mm (la moitié du passage pour une porte double).
+    pub fn leaf_width(&self) -> f64 {
+        match self.kind {
+            OpeningKind::DoubleSwing => self.clear_width() / 2.0,
+            _ => self.clear_width(),
+        }
+    }
+
+    /// Intervalle `[début, fin]` du tableau le long de la ligne tracée du mur.
+    pub fn span(&self) -> [f64; 2] {
+        [self.offset, self.offset + self.width]
+    }
 }
 
 fn is_default<T: Default + PartialEq>(v: &T) -> bool {
@@ -186,9 +269,10 @@ pub enum WallCategory {
 }
 
 /// Face d'un mur, dans le sens du tracé.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WallSide {
+    #[default]
     Left,
     Right,
 }

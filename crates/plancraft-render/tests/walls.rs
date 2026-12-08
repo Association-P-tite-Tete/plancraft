@@ -33,6 +33,7 @@ fn wall(n: u128, a: [f64; 2], b: [f64; 2]) -> Wall {
         reference: None,
         category: Default::default(),
         linings: Vec::new(),
+        openings: Vec::new(),
     }
 }
 
@@ -246,6 +247,111 @@ fn s03_3_cloison_et_doublages() {
     let img = r.render(&scene, &v, Some(id(2)));
     let path = format!(
         "{}/tests/references/s03-3-doublages.png",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    if std::env::var_os("PLANCRAFT_UPDATE_REFERENCES").is_some() {
+        std::fs::write(&path, img.to_png()).unwrap();
+        return;
+    }
+    let expected = Image::from_png(&std::fs::read(&path).expect("image de référence")).unwrap();
+    let d = img.difference(&expected, 64);
+    assert!(d <= 0.01, "{:.2} % des pixels diffèrent", d * 100.0);
+}
+
+/// Pièce avec une porte de chaque type (S03.4) : débattements, panneau, logement.
+#[test]
+fn s03_4_portes() {
+    use plancraft_model::{HingeSide, Opening, OpeningKind, WallSide};
+    let mut p = Project::new(
+        id(1),
+        id(2),
+        "Portes",
+        "FR",
+        None,
+        Timestamp("2026-12-08T00:00:00Z".into()),
+    );
+    let pts = [[0.0, 0.0], [5000.0, 0.0], [5000.0, 4000.0], [0.0, 4000.0]];
+    for i in 0..4 {
+        p.levels[0]
+            .walls
+            .push(wall(60 + i as u128, pts[i], pts[(i + 1) % 4]));
+    }
+    let door = |n: u128, kind, offset, width, hinge_side, opens_to| Opening {
+        id: id(n),
+        kind,
+        offset,
+        width,
+        height: 2040.0,
+        hinge_side,
+        opens_to,
+        frame: 0.0,
+    };
+    // Tracé trigonométrique : l'intérieur est à gauche.
+    let w = &mut p.levels[0].walls;
+    w[0].openings.push(door(
+        70,
+        OpeningKind::Swing,
+        1000.0,
+        830.0,
+        HingeSide::Start,
+        WallSide::Left,
+    ));
+    w[0].openings.push(door(
+        71,
+        OpeningKind::Pocket,
+        3000.0,
+        830.0,
+        HingeSide::End,
+        WallSide::Left,
+    ));
+    w[1].openings.push(door(
+        72,
+        OpeningKind::DoubleSwing,
+        1200.0,
+        1400.0,
+        HingeSide::Start,
+        WallSide::Left,
+    ));
+    w[2].openings.push(door(
+        73,
+        OpeningKind::SlidingSurface,
+        1500.0,
+        900.0,
+        HingeSide::Start,
+        WallSide::Left,
+    ));
+    let scene = plan_scene(&p);
+    // Débattement : arc de rayon égal au vantail, centré sur la paumelle (1000, 100).
+    let arc = scene
+        .items
+        .iter()
+        .filter(|i| i.object_id == id(70))
+        .nth(1)
+        .unwrap();
+    assert_eq!(arc.category, "opening");
+    for q in arc.shape.points() {
+        let r = (q[0] - 1000.0).hypot(q[1] - 100.0);
+        assert!((r - 830.0).abs() < 1e-6, "{r}");
+    }
+    let pocket = scene
+        .items
+        .iter()
+        .find(|i| i.object_id == id(71) && i.category == "hidden")
+        .unwrap();
+    let xs: Vec<f64> = pocket.shape.points().iter().map(|q| q[0]).collect();
+    let span =
+        xs.iter().cloned().fold(f64::MIN, f64::max) - xs.iter().cloned().fold(f64::MAX, f64::min);
+    assert!((span - 830.0).abs() < 1e-6);
+    let Some(mut r) = open() else { return };
+    let mut v = PlanView {
+        viewport: [480, 400],
+        grid: false,
+        ..PlanView::default()
+    };
+    v.fit([-300.0, -300.0, 5300.0, 4300.0]);
+    let img = r.render(&scene, &v, Some(id(2)));
+    let path = format!(
+        "{}/tests/references/s03-4-portes.png",
         env!("CARGO_MANIFEST_DIR")
     );
     if std::env::var_os("PLANCRAFT_UPDATE_REFERENCES").is_some() {

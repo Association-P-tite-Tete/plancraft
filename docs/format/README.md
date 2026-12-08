@@ -11,7 +11,7 @@ conteneur.
 
 ## Règles du format
 
-- **Version** : `schema_version`, entier. La version courante est `5`. Tout champ ajouté
+- **Version** : `schema_version`, entier. La version courante est `6`. Tout champ ajouté
   l'incrémente, avec une migration `n → n+1` sur le JSON brut, testée (INV-9). Un fichier plus
   récent que le logiciel est refusé (`schema_too_new`) ; un fichier plus ancien est migré à la
   lecture.
@@ -62,6 +62,14 @@ cloison. Un mur porte ses doublages dans `linings` (absent quand il n'y en a pas
 ligne tracée ; absents : toute la longueur), `mode` (`glued` ou `framed`), `insulation`,
 `air_gap` (mode `framed`) et `board` en mm. Le contour du doublage se calcule depuis la face du mur.
 
+## Ouvertures
+
+Un mur porte ses ouvertures dans `openings` (absent quand il n'y en a pas) : `id`, `kind`
+(`swing`, `double_swing`, `sliding_surface`, `pocket`), `offset` (mm entre le départ de la ligne
+tracée et le bord du tableau), `width` et `height` (tableau), `hinge_side` (`start` par défaut, ou
+`end`), `opens_to` (`left` ou `right` dans le sens du tracé) et `frame` (huisserie, 0 par défaut).
+Percement, débattement et logement de galandage se calculent.
+
 ## Historique des versions
 
 | Version | Changement | Migration |
@@ -71,12 +79,13 @@ ligne tracée ; absents : toute la longueur), `mode` (`glued` ou `framed`), `ins
 | 3 | `preferences` (`wall_thickness`) ; murs des niveaux (`walls`) (S03.1) | épaisseur de mur par défaut 200 mm, aucun mur |
 | 4 | types de murs (`wall_types`) ; sur les murs, `walltype_id` et `reference` (S03.2) | aucune réécriture : champs facultatifs |
 | 5 | cloisons (`category: "partition"`) et doublages (`linings`) sur les murs (S03.3) | aucune réécriture : champs facultatifs |
+| 6 | ouvertures des murs (`openings`) (S03.4) | aucune réécriture : champ facultatif |
 
 ## Exemple minimal
 
 ```json
 {
-  "schema_version": 5,
+  "schema_version": 6,
   "id": "019b0a1e-9f40-7000-8000-000000000001",
   "name": "Essai",
   "country": "FR",

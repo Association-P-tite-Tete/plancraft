@@ -18,11 +18,12 @@ pub use format::{
     migrate, project_schema, read_project, write_project, FormatError, Migration, MIGRATIONS,
     SCHEMA_VERSION,
 };
-pub use format::{v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5};
+pub use format::{v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6};
 pub use project::{
     clear_height, country_defaults, AreaUnit, Asset, Band, CoreReference, DisplayUnits, Extensions,
-    LayerFunction, LengthUnit, Level, LevelKind, Lining, LiningMode, Preferences, Project,
-    ProjectId, Timestamp, Wall, WallAlignment, WallCategory, WallLayer, WallSide, WallType,
-    DEFAULT_FLOOR_THICKNESS, DEFAULT_WALL_THICKNESS,
+    HingeSide, LayerFunction, LengthUnit, Level, LevelKind, Lining, LiningMode, Opening,
+    OpeningKind, Preferences, Project, ProjectId, Timestamp, Wall, WallAlignment, WallCategory,
+    WallLayer, WallSide, WallType, DEFAULT_FLOOR_THICKNESS, DEFAULT_WALL_THICKNESS,
+    MIN_POCKET_WALL,
 };
 pub use time::format_utc_millis;

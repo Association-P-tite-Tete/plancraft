@@ -190,7 +190,7 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 
 ## wall.update
 
-- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
+- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `wall_too_thin` si un galandage ne tient plus ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
 - Story : S03.1
 
 ## wall.delete
@@ -250,6 +250,43 @@ même distance de la face en regard : à composition égale, couche porteuse con
 - En bref : entrée `{doc, walltype_id}` ; sortie `{}` ; inverse : `walltype.create` au même rang
 - Erreurs : `doc_not_found`, `walltype_not_found`, `walltype_in_use` (au moins un mur du type)
 - Story : S03.2
+
+# Domaine door : Portes
+
+Une porte est une ouverture rangée dans son mur hôte (voir `opening.*` pour la modifier, la
+retirer ou la lister). `offset` = distance entre le départ de la ligne tracée du mur et le bord du
+tableau ; la porte suit le mur quand il est modifié. Le mur est percé sur toute son épaisseur,
+toutes couches, entre `offset` et `offset + width` ; un doublage s'y interrompt. Types : `swing`
+(battante), `double_swing` (deux vantaux égaux), `sliding_surface` (coulissante en applique, le
+long de la face `opens_to`), `pocket` (galandage : logement dans le mur, long d'un vantail, du côté
+`hinge_side`, mur d'au moins 100 mm). `hinge_side` : `start` ou `end`, le bord du tableau côté
+paumelles ; `opens_to` : `left` ou `right`, la face vers laquelle la porte s'ouvre. Passage libre =
+largeur de tableau − 2 × huisserie (`frame`).
+
+## door.place
+
+- En bref : entrée `{doc, wall_id, offset, width, height, kind, hinge_side?, opens_to?, frame?, opening_id?, index?}` (défauts : `start`, `left`, huisserie 0) ; sortie `{opening_id, clear_width}` ; inverse : `opening.delete`
+- Erreurs : `doc_not_found`, `wall_not_found`, `opening_out_of_wall` (tableau ou logement hors du mur), `opening_overlap` (tableau ou logement sur une autre ouverture du mur ; bord à bord accepté), `wall_too_thin` (galandage dans un mur de moins de 100 mm), `invalid_input` (cotes ≤ 0, huisserie plus large que la moitié du tableau, type inconnu)
+- Story : S03.4
+
+# Domaine opening : Ouvertures
+
+Ouvertures percées dans les murs : portes (S03.4), fenêtres à venir (S03.5).
+
+## opening.update
+
+- En bref : entrée `{doc, opening_id, offset?, width?, height?, kind?, flip?: "hinge" | "side", hinge_side?, opens_to?, frame?}` ; `flip` inverse les paumelles (`hinge`) ou le côté d'ouverture (`side`) après les autres changements ; mêmes contrôles que `door.place` ; sortie `{opening_id}` ; inverse : `opening.update` aux valeurs précédentes
+- Story : S03.4
+
+## opening.delete
+
+- En bref : entrée `{doc, opening_id}` ; le mur se referme ; sortie `{}` ; inverse : `door.place` au même rang, même identifiant
+- Story : S03.4
+
+## opening.list
+
+- En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{openings: [{opening_id, host_wall_id, level_id, kind, offset, width, height, hinge_side, opens_to, frame, clear_width, leaf_width, pocket?}]}` ; `width` et `height` = cotes de tableau, `clear_width` = passage libre, `leaf_width` = largeur d'un vantail (rayon du débattement), `pocket` = contour du logement d'un galandage
+- Story : S03.4
 
 # Domaine partition : Cloisons
 
