@@ -31,6 +31,8 @@ fn wall(n: u128, a: [f64; 2], b: [f64; 2]) -> Wall {
         alignment: WallAlignment::Center,
         walltype_id: None,
         reference: None,
+        category: Default::default(),
+        linings: Vec::new(),
     }
 }
 
@@ -164,6 +166,86 @@ fn s03_2_couches_hachurees() {
     let img = r.render(&scene, &v, Some(id(2)));
     let path = format!(
         "{}/tests/references/s03-2-couches.png",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    if std::env::var_os("PLANCRAFT_UPDATE_REFERENCES").is_some() {
+        std::fs::write(&path, img.to_png()).unwrap();
+        return;
+    }
+    let expected = Image::from_png(&std::fs::read(&path).expect("image de référence")).unwrap();
+    let d = img.difference(&expected, 64);
+    assert!(d <= 0.01, "{:.2} % des pixels diffèrent", d * 100.0);
+}
+
+/// Pièce en murs simples avec un doublage collé sur un mur, une portion de doublage sur ossature
+/// et une cloison 72/48 (S03.3).
+#[test]
+fn s03_3_cloison_et_doublages() {
+    use plancraft_model::{Lining, LiningMode, WallCategory, WallSide};
+    let mut p = Project::new(
+        id(1),
+        id(2),
+        "Cloisons",
+        "FR",
+        None,
+        Timestamp("2026-12-08T00:00:00Z".into()),
+    );
+    p.wall_types = plancraft_commands::walltype::library("FR");
+    let pts = [[0.0, 0.0], [4000.0, 0.0], [4000.0, 3000.0], [0.0, 3000.0]];
+    for i in 0..4 {
+        p.levels[0]
+            .walls
+            .push(wall(40 + i as u128, pts[i], pts[(i + 1) % 4]));
+    }
+    // Tracé dans le sens trigonométrique : l'intérieur de la pièce est à gauche.
+    p.levels[0].walls[0].linings.push(Lining {
+        id: id(50),
+        side: WallSide::Left,
+        from: None,
+        to: None,
+        mode: LiningMode::Glued,
+        insulation: 80.0,
+        air_gap: None,
+        board: 12.5,
+    });
+    p.levels[0].walls[1].linings.push(Lining {
+        id: id(51),
+        side: WallSide::Left,
+        from: Some(500.0),
+        to: Some(2000.0),
+        mode: LiningMode::Framed,
+        insulation: 45.0,
+        air_gap: Some(10.0),
+        board: 12.5,
+    });
+    let ty = p
+        .wall_types
+        .iter()
+        .find(|t| t.name_key.as_deref() == Some("walltype-builtin-cloison-72-48"))
+        .unwrap()
+        .clone();
+    p.levels[0].walls.push(Wall {
+        walltype_id: Some(ty.id),
+        thickness: ty.thickness(),
+        category: WallCategory::Partition,
+        ..wall(45, [2000.0, 1200.0], [2000.0, 2900.0])
+    });
+    let scene = plan_scene(&p);
+    let l = scene.items.iter().find(|i| i.object_id == id(50)).unwrap();
+    assert_eq!(l.category, "lining");
+    assert!(l.stroke);
+    let mats: Vec<&str> = l.layers.iter().map(|l| l.material.as_str()).collect();
+    assert_eq!(mats, ["insulation"]);
+    let Some(mut r) = open() else { return };
+    let mut v = PlanView {
+        viewport: [480, 380],
+        grid: false,
+        ..PlanView::default()
+    };
+    v.fit([-300.0, -300.0, 4300.0, 3300.0]);
+    let img = r.render(&scene, &v, Some(id(2)));
+    let path = format!(
+        "{}/tests/references/s03-3-doublages.png",
         env!("CARGO_MANIFEST_DIR")
     );
     if std::env::var_os("PLANCRAFT_UPDATE_REFERENCES").is_some() {

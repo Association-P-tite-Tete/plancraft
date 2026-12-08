@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose un doublage (collé ou sur ossature) contre une face de mur, sur tout ou partie de sa longueur.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "wall_face_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "LiningMode": {
+        "description": "Mode de pose d'un doublage.",
+        "oneOf": [
+          {
+            "const": "glued",
+            "description": "Complexe isolant collé contre le mur.",
+            "type": "string"
+          },
+          {
+            "const": "framed",
+            "description": "Plaque sur ossature métallique, avec lame d'air contre le mur ; l'ossature est dans\nl'épaisseur de l'isolant.",
+            "type": "string"
+          }
+        ]
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "air_gap": {
+        "description": "Lame d'air entre le mur et l'ossature en mm (mode `framed` seulement).",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "board": {
+        "description": "Épaisseur de plaque en mm (12,5 courant).",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": "number"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "from": {
+        "description": "Début en mm le long de la ligne tracée depuis le début du mur (défaut 0).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "index": {
+        "description": "Rang parmi les doublages du mur (annulation) ; par défaut à la fin.",
+        "format": "uint",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "insulation": {
+        "description": "Épaisseur d'isolant en mm (0 : sans isolant).",
+        "format": "double",
+        "minimum": 0.0,
+        "type": "number"
+      },
+      "lining_id": {
+        "description": "Identifiant imposé (rejeu, annulation) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "mode": {
+        "$ref": "#/$defs/LiningMode",
+        "description": "`glued` (complexe collé) ou `framed` (sur ossature, avec lame d'air)."
+      },
+      "side": {
+        "$ref": "#/$defs/WallSide",
+        "description": "Face du mur dans le sens du tracé ; un mur typé a son extérieur à droite."
+      },
+      "to": {
+        "description": "Fin en mm le long de la ligne tracée (défaut : longueur du mur).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "wall_id": {
+        "description": "Mur hôte.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "wall_id",
+      "side",
+      "mode",
+      "insulation",
+      "board"
+    ],
+    "title": "CreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "lining_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "thickness": {
+        "description": "Épaisseur totale en mm (lame d'air, isolant et plaque).",
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "lining_id",
+      "thickness"
+    ],
+    "title": "CreateOutput",
+    "type": "object"
+  },
+  "title": "lining.create"
+}

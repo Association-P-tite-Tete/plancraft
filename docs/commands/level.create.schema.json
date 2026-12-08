@@ -60,6 +60,83 @@
           }
         ]
       },
+      "Lining": {
+        "additionalProperties": false,
+        "description": "Doublage plaqué contre une face de mur (S03.3).",
+        "properties": {
+          "air_gap": {
+            "description": "Lame d'air entre le mur et l'ossature, en mm (pose sur ossature).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "board": {
+            "description": "Épaisseur de plaque en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "from": {
+            "description": "Début et fin le long de la ligne tracée du mur, en mm depuis son début ; absents : toute\nla longueur.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "insulation": {
+            "description": "Épaisseur d'isolant en mm (0 : sans isolant).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "mode": {
+            "$ref": "#/$defs/LiningMode"
+          },
+          "side": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face du mur hôte, dans le sens de son tracé."
+          },
+          "to": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "side",
+          "mode",
+          "insulation",
+          "board"
+        ],
+        "type": "object"
+      },
+      "LiningMode": {
+        "description": "Mode de pose d'un doublage.",
+        "oneOf": [
+          {
+            "const": "glued",
+            "description": "Complexe isolant collé contre le mur.",
+            "type": "string"
+          },
+          {
+            "const": "framed",
+            "description": "Plaque sur ossature métallique, avec lame d'air contre le mur ; l'ossature est dans\nl'épaisseur de l'isolant.",
+            "type": "string"
+          }
+        ]
+      },
       "Wall": {
         "additionalProperties": false,
         "description": "Mur droit (S03.1). Seuls ses paramètres sont enregistrés : contour et raccords avec les murs\nvoisins sont calculés (`plancraft-geom`).",
@@ -67,6 +144,10 @@
           "alignment": {
             "$ref": "#/$defs/WallAlignment",
             "description": "Position du corps par rapport à la ligne tracée (mur sans type, ou type sans référence)."
+          },
+          "category": {
+            "$ref": "#/$defs/WallCategory",
+            "description": "Catégorie : mur (défaut) ou cloison (S03.3)."
           },
           "end": {
             "description": "Fin de la ligne tracée `[x, y]`.",
@@ -88,6 +169,13 @@
             "description": "Identifiant stable du mur (UUID v7).",
             "format": "uuid",
             "type": "string"
+          },
+          "linings": {
+            "description": "Doublages posés contre ses faces (S03.3) : ils suivent le mur et disparaissent avec lui.",
+            "items": {
+              "$ref": "#/$defs/Lining"
+            },
+            "type": "array"
           },
           "reference": {
             "anyOf": [
@@ -154,6 +242,30 @@
             "type": "string"
           }
         ]
+      },
+      "WallCategory": {
+        "description": "Catégorie d'un mur.",
+        "oneOf": [
+          {
+            "enum": [
+              "wall"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "partition",
+            "description": "Cloison de distribution (plaques sur ossature).",
+            "type": "string"
+          }
+        ]
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",

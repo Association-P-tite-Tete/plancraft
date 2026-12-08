@@ -10,6 +10,7 @@
     {"id": "wood_cladding", "name": "Bardage bois", "hatch": "wood"},
     {"id": "mineral_wool", "name": "Laine minérale", "hatch": "insulation"},
     {"id": "wood_fibre", "name": "Fibre de bois", "hatch": "insulation"},
+    {"id": "metal_stud", "name": "Ossature métallique de cloison", "hatch": null},
     {"id": "plasterboard", "name": "Plaque de plâtre", "hatch": null},
     {"id": "render", "name": "Enduit", "hatch": null},
     {"id": "air", "name": "Lame d'air", "hatch": null}

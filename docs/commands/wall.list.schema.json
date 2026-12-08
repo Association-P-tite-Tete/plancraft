@@ -71,6 +71,10 @@
           "alignment": {
             "$ref": "#/$defs/WallAlignment"
           },
+          "category": {
+            "$ref": "#/$defs/WallCategory",
+            "description": "`partition` pour une cloison (S03.3) ; absent pour un mur."
+          },
           "end": {
             "items": {
               "format": "double",
@@ -151,6 +155,7 @@
           "height",
           "alignment",
           "length",
+          "category",
           "outline",
           "layers"
         ],
@@ -172,6 +177,22 @@
           {
             "const": "right",
             "description": "La ligne tracée est la face droite du mur : corps à gauche dans le sens du tracé.",
+            "type": "string"
+          }
+        ]
+      },
+      "WallCategory": {
+        "description": "Catégorie d'un mur.",
+        "oneOf": [
+          {
+            "enum": [
+              "wall"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "partition",
+            "description": "Cloison de distribution (plaques sur ossature).",
             "type": "string"
           }
         ]

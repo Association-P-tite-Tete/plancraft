@@ -548,6 +548,8 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::view::register(reg)?;
     crate::wall::register(reg)?;
     crate::walltype::register(reg)?;
+    crate::partition::register(reg)?;
+    crate::lining::register(reg)?;
     crate::history::register(reg)
 }
 
