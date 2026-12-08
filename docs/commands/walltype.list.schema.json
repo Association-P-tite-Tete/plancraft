@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les types de murs du projet avec leurs couches et leur épaisseur.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "DocInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "LayerFunction": {
+        "description": "Fonction d'une couche de mur.",
+        "oneOf": [
+          {
+            "const": "structure",
+            "description": "Structure (maçonnerie, béton, ossature, contreventement).",
+            "type": "string"
+          },
+          {
+            "const": "insulation",
+            "description": "Isolant.",
+            "type": "string"
+          },
+          {
+            "const": "finish",
+            "description": "Parement ou finition (plaque, enduit, bardage).",
+            "type": "string"
+          },
+          {
+            "const": "air",
+            "description": "Lame d'air.",
+            "type": "string"
+          }
+        ]
+      },
+      "ListedType": {
+        "properties": {
+          "layers": {
+            "items": {
+              "$ref": "#/$defs/WallLayer"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "name_key": {
+            "description": "Clé de traduction du nom (types de la bibliothèque).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thickness": {
+            "description": "Épaisseur totale en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "walls": {
+            "description": "Nombre de murs de ce type.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "walltype_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "walltype_id",
+          "name",
+          "thickness",
+          "layers",
+          "walls"
+        ],
+        "type": "object"
+      },
+      "WallLayer": {
+        "additionalProperties": false,
+        "description": "Couche d'un type de mur.",
+        "properties": {
+          "function": {
+            "$ref": "#/$defs/LayerFunction"
+          },
+          "load_bearing": {
+            "description": "Couche porteuse.",
+            "type": "boolean"
+          },
+          "material_id": {
+            "description": "Matériau (identifiant de la liste des matériaux, ex. `concrete_block`).",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Épaisseur en millimètres.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "material_id",
+          "thickness",
+          "function",
+          "load_bearing"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "types": {
+        "items": {
+          "$ref": "#/$defs/ListedType"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "types"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "walltype.list"
+}

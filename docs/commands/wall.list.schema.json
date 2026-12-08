@@ -33,6 +33,39 @@
   "kind": "read",
   "output": {
     "$defs": {
+      "ListedLayer": {
+        "properties": {
+          "load_bearing": {
+            "type": "boolean"
+          },
+          "material_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outline": {
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "load_bearing",
+          "outline"
+        ],
+        "type": "object"
+      },
       "ListedWall": {
         "properties": {
           "alignment": {
@@ -50,6 +83,13 @@
           "height": {
             "format": "double",
             "type": "number"
+          },
+          "layers": {
+            "description": "Couches raccordées, de l'extérieur vers l'intérieur (une seule pour un mur simple).",
+            "items": {
+              "$ref": "#/$defs/ListedLayer"
+            },
+            "type": "array"
           },
           "length": {
             "description": "Longueur de la ligne tracée en mm.",
@@ -92,6 +132,14 @@
           "wall_id": {
             "format": "uuid",
             "type": "string"
+          },
+          "walltype_id": {
+            "description": "Type de mur (S03.2), absent pour un mur simple.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -103,7 +151,8 @@
           "height",
           "alignment",
           "length",
-          "outline"
+          "outline",
+          "layers"
         ],
         "type": "object"
       },

@@ -1,0 +1,17 @@
+{
+  "comment": "Matériaux de base des couches de murs (S03.2), en attendant la bibliothèque de S06.7. hatch : famille de hachure en plan (masonry, concrete, insulation, wood) ou null.",
+  "materials": [
+    {"id": "concrete_block", "name": "Bloc béton (parpaing)", "hatch": "masonry"},
+    {"id": "brick", "name": "Brique", "hatch": "masonry"},
+    {"id": "stone", "name": "Pierre", "hatch": "masonry"},
+    {"id": "concrete", "name": "Béton", "hatch": "concrete"},
+    {"id": "timber_frame", "name": "Ossature bois isolée", "hatch": "wood"},
+    {"id": "osb", "name": "Panneau de contreventement", "hatch": "wood"},
+    {"id": "wood_cladding", "name": "Bardage bois", "hatch": "wood"},
+    {"id": "mineral_wool", "name": "Laine minérale", "hatch": "insulation"},
+    {"id": "wood_fibre", "name": "Fibre de bois", "hatch": "insulation"},
+    {"id": "plasterboard", "name": "Plaque de plâtre", "hatch": null},
+    {"id": "render", "name": "Enduit", "hatch": null},
+    {"id": "air", "name": "Lame d'air", "hatch": null}
+  ]
+}

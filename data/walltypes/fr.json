@@ -1,0 +1,238 @@
+{
+  "comment": "Compositions de murs courantes en France (S03.2), épaisseurs nominales, décrites par le projet. Couches de l'extérieur vers l'intérieur. Identifiants fixes d'un projet à l'autre.",
+  "country": "FR",
+  "types": [
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000001",
+      "name": "Parpaing 20",
+      "name_key": "walltype-builtin-parpaing-20",
+      "layers": [
+        {
+          "material_id": "concrete_block",
+          "thickness": 200.0,
+          "function": "structure",
+          "load_bearing": true
+        }
+      ]
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000002",
+      "name": "Parpaing 20 + doublage 13+100",
+      "name_key": "walltype-builtin-parpaing-20-doublage",
+      "layers": [
+        {
+          "material_id": "concrete_block",
+          "thickness": 200.0,
+          "function": "structure",
+          "load_bearing": true
+        },
+        {
+          "material_id": "mineral_wool",
+          "thickness": 100.0,
+          "function": "insulation",
+          "load_bearing": false
+        },
+        {
+          "material_id": "plasterboard",
+          "thickness": 12.5,
+          "function": "finish",
+          "load_bearing": false
+        }
+      ]
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000003",
+      "name": "Brique 20",
+      "name_key": "walltype-builtin-brique-20",
+      "layers": [
+        {
+          "material_id": "brick",
+          "thickness": 200.0,
+          "function": "structure",
+          "load_bearing": true
+        }
+      ]
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000004",
+      "name": "Brique 20 + doublage 13+100",
+      "name_key": "walltype-builtin-brique-20-doublage",
+      "layers": [
+        {
+          "material_id": "brick",
+          "thickness": 200.0,
+          "function": "structure",
+          "load_bearing": true
+        },
+        {
+          "material_id": "mineral_wool",
+          "thickness": 100.0,
+          "function": "insulation",
+          "load_bearing": false
+        },
+        {
+          "material_id": "plasterboard",
+          "thickness": 12.5,
+          "function": "finish",
+          "load_bearing": false
+        }
+      ]
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000005",
+      "name": "Pierre 50",
+      "name_key": "walltype-builtin-pierre-50",
+      "layers": [
+        {
+          "material_id": "stone",
+          "thickness": 500.0,
+          "function": "structure",
+          "load_bearing": true
+        }
+      ]
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000006",
+      "name": "Pierre 50 + doublage 13+100",
+      "name_key": "walltype-builtin-pierre-50-doublage",
+      "layers": [
+        {
+          "material_id": "stone",
+          "thickness": 500.0,
+          "function": "structure",
+          "load_bearing": true
+        },
+        {
+          "material_id": "mineral_wool",
+          "thickness": 100.0,
+          "function": "insulation",
+          "load_bearing": false
+        },
+        {
+          "material_id": "plasterboard",
+          "thickness": 12.5,
+          "function": "finish",
+          "load_bearing": false
+        }
+      ]
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000007",
+      "name": "Béton 20",
+      "name_key": "walltype-builtin-beton-20",
+      "layers": [
+        {
+          "material_id": "concrete",
+          "thickness": 200.0,
+          "function": "structure",
+          "load_bearing": true
+        }
+      ]
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000008",
+      "name": "Béton 20 + doublage 13+100",
+      "name_key": "walltype-builtin-beton-20-doublage",
+      "layers": [
+        {
+          "material_id": "concrete",
+          "thickness": 200.0,
+          "function": "structure",
+          "load_bearing": true
+        },
+        {
+          "material_id": "mineral_wool",
+          "thickness": 100.0,
+          "function": "insulation",
+          "load_bearing": false
+        },
+        {
+          "material_id": "plasterboard",
+          "thickness": 12.5,
+          "function": "finish",
+          "load_bearing": false
+        }
+      ]
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000009",
+      "name": "Ossature bois 145",
+      "name_key": "walltype-builtin-ossature-bois",
+      "layers": [
+        {
+          "material_id": "wood_cladding",
+          "thickness": 22.0,
+          "function": "finish",
+          "load_bearing": false
+        },
+        {
+          "material_id": "air",
+          "thickness": 20.0,
+          "function": "air",
+          "load_bearing": false
+        },
+        {
+          "material_id": "osb",
+          "thickness": 12.0,
+          "function": "structure",
+          "load_bearing": false
+        },
+        {
+          "material_id": "timber_frame",
+          "thickness": 145.0,
+          "function": "structure",
+          "load_bearing": true
+        },
+        {
+          "material_id": "plasterboard",
+          "thickness": 12.5,
+          "function": "finish",
+          "load_bearing": false
+        }
+      ]
+    },
+    {
+      "id": "0193d2a0-0000-7000-8000-000000000010",
+      "name": "Ossature bois 145 + doublage 13+45",
+      "name_key": "walltype-builtin-ossature-bois-doublage",
+      "layers": [
+        {
+          "material_id": "wood_cladding",
+          "thickness": 22.0,
+          "function": "finish",
+          "load_bearing": false
+        },
+        {
+          "material_id": "air",
+          "thickness": 20.0,
+          "function": "air",
+          "load_bearing": false
+        },
+        {
+          "material_id": "osb",
+          "thickness": 12.0,
+          "function": "structure",
+          "load_bearing": false
+        },
+        {
+          "material_id": "timber_frame",
+          "thickness": 145.0,
+          "function": "structure",
+          "load_bearing": true
+        },
+        {
+          "material_id": "mineral_wool",
+          "thickness": 45.0,
+          "function": "insulation",
+          "load_bearing": false
+        },
+        {
+          "material_id": "plasterboard",
+          "thickness": 12.5,
+          "function": "finish",
+          "load_bearing": false
+        }
+      ]
+    }
+  ]
+}

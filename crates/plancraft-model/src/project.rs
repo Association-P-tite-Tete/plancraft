@@ -45,6 +45,9 @@ pub struct Project {
     pub display_units: DisplayUnits,
     /// Valeurs par défaut des outils de dessin (préférences, pas des règles).
     pub preferences: Preferences,
+    /// Types de murs du projet (S03.2) : bibliothèque du pays à la création, puis ceux du projet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wall_types: Vec<WallType>,
     /// Date de création (UTC).
     pub created_at: Timestamp,
     /// Date de dernière modification (UTC).
@@ -152,8 +155,106 @@ pub struct Wall {
     /// Hauteur en millimètres depuis le dessus du plancher du niveau.
     #[schemars(range(min = 0.001))]
     pub height: f64,
-    /// Position du corps par rapport à la ligne tracée.
+    /// Position du corps par rapport à la ligne tracée (mur sans type, ou type sans référence).
     pub alignment: WallAlignment,
+    /// Type de mur multicouche (S03.2) ; absent : mur simple d'une couche de son épaisseur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walltype_id: Option<ProjectId>,
+    /// Ligne de référence sur la partie porteuse du type (S03.2/REQ-08) ; prime sur `alignment`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<CoreReference>,
+}
+
+/// Ligne de référence d'un mur typé : face ou milieu de sa partie porteuse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CoreReference {
+    /// La ligne tracée est la face extérieure de la partie porteuse.
+    CoreExterior,
+    /// La ligne tracée est la face intérieure de la partie porteuse.
+    CoreInterior,
+    /// La ligne tracée est le milieu de la partie porteuse.
+    Center,
+}
+
+/// Fonction d'une couche de mur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LayerFunction {
+    /// Structure (maçonnerie, béton, ossature, contreventement).
+    Structure,
+    /// Isolant.
+    Insulation,
+    /// Parement ou finition (plaque, enduit, bardage).
+    Finish,
+    /// Lame d'air.
+    Air,
+}
+
+/// Couche d'un type de mur.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WallLayer {
+    /// Matériau (identifiant de la liste des matériaux, ex. `concrete_block`).
+    pub material_id: String,
+    /// Épaisseur en millimètres.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub thickness: f64,
+    pub function: LayerFunction,
+    /// Couche porteuse.
+    pub load_bearing: bool,
+}
+
+/// Type de mur : couches de l'extérieur vers l'intérieur (S03.2). L'extérieur est à droite du
+/// sens du tracé : un contour tracé dans le sens trigonométrique a son extérieur dehors.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WallType {
+    /// Identifiant stable ; ceux de la bibliothèque sont fixes d'un projet à l'autre.
+    pub id: ProjectId,
+    /// Nom affiché.
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Clé de traduction du nom (types de la bibliothèque).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name_key: Option<String>,
+    /// Couches, de l'extérieur vers l'intérieur.
+    #[schemars(length(min = 1))]
+    pub layers: Vec<WallLayer>,
+}
+
+impl WallType {
+    /// Épaisseur totale : somme des couches (REQ-03).
+    pub fn thickness(&self) -> f64 {
+        self.layers.iter().map(|l| l.thickness).sum()
+    }
+
+    /// Étendue `[début, fin]` de la partie porteuse, depuis la face extérieure : de la première à
+    /// la dernière couche porteuse ; sans couche porteuse, tout le mur.
+    pub fn core(&self) -> [f64; 2] {
+        let mut depth = 0.0;
+        let mut core: Option<[f64; 2]> = None;
+        for l in &self.layers {
+            if l.load_bearing {
+                core = Some(match core {
+                    None => [depth, depth + l.thickness],
+                    Some([a, _]) => [a, depth + l.thickness],
+                });
+            }
+            depth += l.thickness;
+        }
+        core.unwrap_or([0.0, depth])
+    }
+}
+
+/// Couche d'un mur placée : décalages `[bas, haut]` le long de la normale gauche du tracé.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Band {
+    pub lo: f64,
+    pub hi: f64,
+    /// Matériau ; `None` pour un mur simple.
+    pub material_id: Option<String>,
+    pub load_bearing: bool,
 }
 
 impl Wall {
@@ -162,15 +263,57 @@ impl Wall {
         (self.end[0] - self.start[0]).hypot(self.end[1] - self.start[1])
     }
 
-    /// Décalages des deux faces par rapport à la ligne tracée, le long de sa normale gauche
-    /// (`[droite, gauche]`, la première ≤ la seconde).
+    /// Décalages des deux faces d'un mur simple par rapport à la ligne tracée, le long de sa
+    /// normale gauche (`[droite, gauche]`, la première ≤ la seconde).
     pub fn face_offsets(&self) -> [f64; 2] {
-        let t = self.thickness;
-        match self.alignment {
-            WallAlignment::Center => [-t / 2.0, t / 2.0],
-            WallAlignment::Left => [-t, 0.0],
-            WallAlignment::Right => [0.0, t],
-        }
+        let b = self.bands(&[]);
+        [b[0].lo, b[b.len() - 1].hi]
+    }
+
+    /// Couches placées, de l'extérieur (à droite du tracé, décalages bas) vers l'intérieur. Mur
+    /// sans type, ou type introuvable : une couche de son épaisseur (REQ-12).
+    pub fn bands(&self, types: &[WallType]) -> Vec<Band> {
+        let ty = self
+            .walltype_id
+            .and_then(|id| types.iter().find(|t| t.id == id));
+        let Some(ty) = ty else {
+            let t = self.thickness;
+            let lo = match self.alignment {
+                WallAlignment::Center => -t / 2.0,
+                WallAlignment::Left => -t,
+                WallAlignment::Right => 0.0,
+            };
+            return vec![Band {
+                lo,
+                hi: lo + t,
+                material_id: None,
+                load_bearing: true,
+            }];
+        };
+        let total = ty.thickness();
+        let [c0, c1] = ty.core();
+        let start = match (self.reference, self.alignment) {
+            (Some(CoreReference::CoreExterior), _) => -c0,
+            (Some(CoreReference::CoreInterior), _) => -c1,
+            (Some(CoreReference::Center), _) => -(c0 + c1) / 2.0,
+            (None, WallAlignment::Center) => -total / 2.0,
+            (None, WallAlignment::Left) => -total,
+            (None, WallAlignment::Right) => 0.0,
+        };
+        let mut lo = start;
+        ty.layers
+            .iter()
+            .map(|l| {
+                let b = Band {
+                    lo,
+                    hi: lo + l.thickness,
+                    material_id: Some(l.material_id.clone()),
+                    load_bearing: l.load_bearing,
+                };
+                lo += l.thickness;
+                b
+            })
+            .collect()
     }
 }
 
@@ -265,6 +408,7 @@ impl Project {
             language: language.unwrap_or(default_language).to_owned(),
             display_units,
             preferences: Preferences::default(),
+            wall_types: Vec::new(),
             created_at: now.clone(),
             modified_at: now,
             levels: vec![Level {

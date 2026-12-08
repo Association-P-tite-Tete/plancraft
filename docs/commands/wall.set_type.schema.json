@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Applique un type de mur (ou aucun) à des murs, avec une ligne de référence.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "wall_not_found",
+    "walltype_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "CoreReference": {
+        "description": "Ligne de référence d'un mur typé : face ou milieu de sa partie porteuse.",
+        "oneOf": [
+          {
+            "const": "core_exterior",
+            "description": "La ligne tracée est la face extérieure de la partie porteuse.",
+            "type": "string"
+          },
+          {
+            "const": "core_interior",
+            "description": "La ligne tracée est la face intérieure de la partie porteuse.",
+            "type": "string"
+          },
+          {
+            "const": "center",
+            "description": "La ligne tracée est le milieu de la partie porteuse.",
+            "type": "string"
+          }
+        ]
+      },
+      "WallAlignment": {
+        "description": "Position du corps d'un mur par rapport à la ligne tracée (S03.1/REQ-06).",
+        "oneOf": [
+          {
+            "const": "center",
+            "description": "La ligne tracée est l'axe du mur.",
+            "type": "string"
+          },
+          {
+            "const": "left",
+            "description": "La ligne tracée est la face gauche du mur : corps à droite dans le sens du tracé.",
+            "type": "string"
+          },
+          {
+            "const": "right",
+            "description": "La ligne tracée est la face droite du mur : corps à gauche dans le sens du tracé.",
+            "type": "string"
+          }
+        ]
+      },
+      "WallTypeState": {
+        "additionalProperties": false,
+        "description": "État de type d'un mur (annulation de `wall.set_type`).",
+        "properties": {
+          "alignment": {
+            "$ref": "#/$defs/WallAlignment"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CoreReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "thickness": {
+            "format": "double",
+            "type": "number"
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "walltype_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "wall_id",
+          "thickness",
+          "alignment"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "reference": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/CoreReference"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Ligne de référence sur la partie porteuse du type ; sans elle, l'alignement du mur."
+      },
+      "restore": {
+        "description": "États à remettre tels quels (annulation) ; remplace les autres champs.",
+        "items": {
+          "$ref": "#/$defs/WallTypeState"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "wall_ids": {
+        "default": [],
+        "description": "Murs visés.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "walltype_id": {
+        "default": null,
+        "description": "Type à appliquer ; `null` rend les murs simples (épaisseur gardée).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "SetTypeInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "count": {
+        "description": "Murs modifiés.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "count"
+    ],
+    "title": "SetTypeOutput",
+    "type": "object"
+  },
+  "title": "wall.set_type"
+}

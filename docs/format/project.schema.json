@@ -36,6 +36,26 @@
       ],
       "type": "object"
     },
+    "CoreReference": {
+      "description": "Ligne de référence d'un mur typé : face ou milieu de sa partie porteuse.",
+      "oneOf": [
+        {
+          "const": "core_exterior",
+          "description": "La ligne tracée est la face extérieure de la partie porteuse.",
+          "type": "string"
+        },
+        {
+          "const": "core_interior",
+          "description": "La ligne tracée est la face intérieure de la partie porteuse.",
+          "type": "string"
+        },
+        {
+          "const": "center",
+          "description": "La ligne tracée est le milieu de la partie porteuse.",
+          "type": "string"
+        }
+      ]
+    },
     "DisplayUnits": {
       "additionalProperties": false,
       "description": "Unités d'affichage d'un projet.",
@@ -54,6 +74,31 @@
         "area"
       ],
       "type": "object"
+    },
+    "LayerFunction": {
+      "description": "Fonction d'une couche de mur.",
+      "oneOf": [
+        {
+          "const": "structure",
+          "description": "Structure (maçonnerie, béton, ossature, contreventement).",
+          "type": "string"
+        },
+        {
+          "const": "insulation",
+          "description": "Isolant.",
+          "type": "string"
+        },
+        {
+          "const": "finish",
+          "description": "Parement ou finition (plaque, enduit, bardage).",
+          "type": "string"
+        },
+        {
+          "const": "air",
+          "description": "Lame d'air.",
+          "type": "string"
+        }
+      ]
     },
     "LengthUnit": {
       "description": "Unité de longueur affichée.",
@@ -183,7 +228,7 @@
       "properties": {
         "alignment": {
           "$ref": "#/$defs/WallAlignment",
-          "description": "Position du corps par rapport à la ligne tracée."
+          "description": "Position du corps par rapport à la ligne tracée (mur sans type, ou type sans référence)."
         },
         "end": {
           "description": "Fin de la ligne tracée `[x, y]`.",
@@ -206,6 +251,17 @@
           "format": "uuid",
           "type": "string"
         },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CoreReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Ligne de référence sur la partie porteuse du type (S03.2/REQ-08) ; prime sur `alignment`."
+        },
         "start": {
           "description": "Début de la ligne tracée `[x, y]`, en millimètres dans le repère du niveau.",
           "items": {
@@ -221,6 +277,14 @@
           "format": "double",
           "minimum": 0.001,
           "type": "number"
+        },
+        "walltype_id": {
+          "description": "Type de mur multicouche (S03.2) ; absent : mur simple d'une couche de son épaisseur.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -252,6 +316,73 @@
           "type": "string"
         }
       ]
+    },
+    "WallLayer": {
+      "additionalProperties": false,
+      "description": "Couche d'un type de mur.",
+      "properties": {
+        "function": {
+          "$ref": "#/$defs/LayerFunction"
+        },
+        "load_bearing": {
+          "description": "Couche porteuse.",
+          "type": "boolean"
+        },
+        "material_id": {
+          "description": "Matériau (identifiant de la liste des matériaux, ex. `concrete_block`).",
+          "type": "string"
+        },
+        "thickness": {
+          "description": "Épaisseur en millimètres.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "material_id",
+        "thickness",
+        "function",
+        "load_bearing"
+      ],
+      "type": "object"
+    },
+    "WallType": {
+      "additionalProperties": false,
+      "description": "Type de mur : couches de l'extérieur vers l'intérieur (S03.2). L'extérieur est à droite du\nsens du tracé : un contour tracé dans le sens trigonométrique a son extérieur dehors.",
+      "properties": {
+        "id": {
+          "description": "Identifiant stable ; ceux de la bibliothèque sont fixes d'un projet à l'autre.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "layers": {
+          "description": "Couches, de l'extérieur vers l'intérieur.",
+          "items": {
+            "$ref": "#/$defs/WallLayer"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "name": {
+          "description": "Nom affiché.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "name_key": {
+          "description": "Clé de traduction du nom (types de la bibliothèque).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "layers"
+      ],
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -318,6 +449,13 @@
       "format": "uint32",
       "minimum": 0,
       "type": "integer"
+    },
+    "wall_types": {
+      "description": "Types de murs du projet (S03.2) : bibliothèque du pays à la création, puis ceux du projet.",
+      "items": {
+        "$ref": "#/$defs/WallType"
+      },
+      "type": "array"
     }
   },
   "required": [
