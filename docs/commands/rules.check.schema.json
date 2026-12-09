@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Contrôle le projet avec les règles de son pays et renvoie les écarts et les objets concernés.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "domains": {
+        "description": "Seulement ces domaines (`surface`, `accessibility`…).",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "CheckInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Finding": {
+        "description": "Écart relevé par un contrôle (REQ-07).",
+        "properties": {
+          "message_key": {
+            "description": "`finding-below-min` ou `finding-above-max`.",
+            "type": "string"
+          },
+          "object_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/$defs/Severity"
+          },
+          "values": {
+            "description": "`{property, value, limit, unit?}`."
+          }
+        },
+        "required": [
+          "rule_id",
+          "severity",
+          "message_key",
+          "object_ids",
+          "values"
+        ],
+        "type": "object"
+      },
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified` ou `translation_missing`.",
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "rule_id"
+        ],
+        "type": "object"
+      },
+      "Severity": {
+        "description": "Gravité d'un écart.",
+        "enum": [
+          "error",
+          "warning",
+          "info"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Résultat des contrôles d'un projet.",
+    "properties": {
+      "findings": {
+        "items": {
+          "$ref": "#/$defs/Finding"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "description": "`rule_unverified` pour chaque règle non vérifiée utilisée (REQ-05).",
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "findings",
+      "warnings"
+    ],
+    "title": "CheckReport",
+    "type": "object"
+  },
+  "title": "rules.check"
+}

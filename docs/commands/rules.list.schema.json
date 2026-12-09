@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les règles du référentiel (pays, domaine, statut de vérification).",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Status": {
+        "description": "Statut de vérification d'une version de règle.",
+        "oneOf": [
+          {
+            "const": "verified",
+            "description": "Vérifiée sur le texte officiel par une personne nommée.",
+            "type": "string"
+          },
+          {
+            "const": "unverified",
+            "description": "Saisie mais pas encore vérifiée : tout résultat qui l'utilise porte `rule_unverified`.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "country": {
+        "description": "Pays (ISO 3166-1 alpha-2).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "domain": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "status": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Status"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Statut de la version en vigueur aujourd'hui."
+      }
+    },
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ListedRule": {
+        "properties": {
+          "country": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/Status",
+            "description": "Statut de la version en vigueur aujourd'hui (sinon de la plus récente)."
+          },
+          "verified_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "country",
+          "domain",
+          "status"
+        ],
+        "type": "object"
+      },
+      "Status": {
+        "description": "Statut de vérification d'une version de règle.",
+        "oneOf": [
+          {
+            "const": "verified",
+            "description": "Vérifiée sur le texte officiel par une personne nommée.",
+            "type": "string"
+          },
+          {
+            "const": "unverified",
+            "description": "Saisie mais pas encore vérifiée : tout résultat qui l'utilise porte `rule_unverified`.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "rules": {
+        "items": {
+          "$ref": "#/$defs/ListedRule"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "rules"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "rules.list"
+}

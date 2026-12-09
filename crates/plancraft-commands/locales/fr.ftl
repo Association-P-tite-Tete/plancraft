@@ -179,3 +179,14 @@ floortype-builtin-dalle-isolant-chape-carrelage = Dalle béton 20 + isolant 6 + 
 floortype-builtin-solivage-parquet = Solivage bois 200 + parquet
 floortype-builtin-chape-sol-souple = Chape 5 + sol souple
 floortype-builtin-chape-parquet = Chape 5 + parquet
+
+rules-list-summary = Liste les règles du référentiel (pays, domaine, statut de vérification).
+rules-get-summary = Renvoie une règle dans sa version en vigueur à une date : paramètres, source, statut.
+rules-check-summary = Contrôle le projet avec les règles de son pays et renvoie les écarts et les objets concernés.
+rules-explain-summary = Explique une règle : résumé reformulé, paramètres, source officielle et lien.
+error-rule-not-found = La règle « { $id } » n'existe pas.
+error-rule-missing-for-country = Aucune règle « { $id } » pour le pays { $country } à la date du { $date }.
+finding-below-min = { $property } vaut { $value }, sous le minimum de { $limit }.
+finding-above-max = { $property } vaut { $value }, au-dessus du maximum de { $limit }.
+warning-rule-unverified = La règle « { $rule_id } » n'est pas encore vérifiée sur le texte officiel.
+warning-translation-missing = Le résumé de la règle « { $rule_id } » n'est pas traduit : il est affiché dans la langue du pays.

@@ -46,6 +46,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
+| Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.zoom`](#viewzoom) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
@@ -1323,6 +1324,132 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `room_not_found`.
 
 Schéma : [`commands/room.update.schema.json`](commands/room.update.schema.json)
+
+## Règles (`rules.*`)
+
+Référentiel de règles sourcées : aucune valeur réglementaire n'est écrite dans le code (INV-7).
+Une règle a un identifiant `pays.domaine.nom` (`fr.surface.habitable`), un résumé reformulé par
+langue et des versions datées (`valid_from` inclus, `valid_until` exclu), chacune avec ses
+paramètres, sa source (texte, article, version, lien) et son statut : `verified` (date et nom de la
+personne qui l'a vérifiée sur le texte officiel) ou `unverified`. Tout résultat calculé avec une
+règle non vérifiée porte l'avertissement `rule_unverified`. Une règle absente pour un pays ou une
+date n'a jamais de valeur par défaut (`rule_missing_for_country`). Les règles sont rangées en packs
+par juridiction : `data/rules/<pays>/<domaine>.json`, validés par `data/rules/schema.json` (voir
+`data/rules/README.md`). Date de référence : le jour même.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `rules.check` | read | Contrôle le projet avec les règles de son pays et renvoie les écarts et les objets concernés. |
+| `rules.explain` | read | Explique une règle : résumé reformulé, paramètres, source officielle et lien. |
+| `rules.get` | read | Renvoie une règle dans sa version en vigueur à une date : paramètres, source, statut. |
+| `rules.list` | read | Liste les règles du référentiel (pays, domaine, statut de vérification). |
+
+### `rules.check`
+
+**read** : Contrôle le projet avec les règles de son pays et renvoie les écarts et les objets concernés.
+
+- En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
+- Story : S18.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `domains` | tableau de texte ou `null` | non | Seulement ces domaines (`surface`, `accessibility`…). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `findings` | tableau de Finding | oui |  |
+| `warnings` | tableau de RuleWarning | oui | `rule_unverified` pour chaque règle non vérifiée utilisée (REQ-05). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/rules.check.schema.json`](commands/rules.check.schema.json)
+
+### `rules.explain`
+
+**read** : Explique une règle : résumé reformulé, paramètres, source officielle et lien.
+
+- En bref : entrée `{id, language?}` ; sortie `{id, summary, language, parameters, source: {text, article, version, url?}, verified_on?, status, warnings}` ; sans traduction, résumé dans la langue du pays et avertissement `translation_missing`
+- Story : S18.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `id` | texte | oui |  |
+| `language` | texte ou `null` | non | Langue du résumé (BCP 47) ; par défaut celle du pays de la règle. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `id` | texte | oui |  |
+| `language` | texte | oui | Langue du résumé rendu. |
+| `parameters` | objet | oui |  |
+| `source` | Source | oui |  |
+| `status` | `verified`, `unverified` | oui |  |
+| `summary` | texte | oui | Résumé reformulé (jamais un extrait de norme payante). |
+| `verified_on` | texte ou `null` | non |  |
+| `warnings` | tableau de RuleWarning | oui | `rule_unverified`, et `translation_missing` si le résumé est dans la langue du pays faute de traduction. |
+
+Erreurs : `command_not_found`, `invalid_input`, `rule_missing_for_country`, `rule_not_found`.
+
+Schéma : [`commands/rules.explain.schema.json`](commands/rules.explain.schema.json)
+
+### `rules.get`
+
+**read** : Renvoie une règle dans sa version en vigueur à une date : paramètres, source, statut.
+
+- En bref : entrée `{id, date?: "AAAA-MM-JJ"}` ; sortie `{rule: {id, country, domain, valid_from, valid_until?, parameters, source, status, verified_on?, verified_by?}, warnings}`
+- Erreurs : `rule_not_found`, `rule_missing_for_country` (aucune version à cette date), `invalid_input`
+- Story : S18.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `date` | texte ou `null` | non | Date `AAAA-MM-JJ` ; par défaut aujourd'hui. |
+| `id` | texte | oui | Identifiant `pays.domaine.nom`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `rule` | RuleAtDate | oui |  |
+| `warnings` | tableau de RuleWarning | oui | `rule_unverified` si la version n'est pas vérifiée. |
+
+Erreurs : `command_not_found`, `invalid_input`, `rule_missing_for_country`, `rule_not_found`.
+
+Schéma : [`commands/rules.get.schema.json`](commands/rules.get.schema.json)
+
+### `rules.list`
+
+**read** : Liste les règles du référentiel (pays, domaine, statut de vérification).
+
+- En bref : entrée `{country?, domain?, status?}` ; sortie `{rules: [{id, country, domain, status, verified_on?}]}` ; statut de la version en vigueur aujourd'hui
+- Story : S18.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `country` | texte ou `null` | non | Pays (ISO 3166-1 alpha-2). |
+| `domain` | texte ou `null` | non |  |
+| `status` | `verified`, `unverified` ou `null` | non | Statut de la version en vigueur aujourd'hui. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `rules` | tableau de ListedRule | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/rules.list.schema.json`](commands/rules.list.schema.json)
 
 ## Planchers (`slab.*`)
 

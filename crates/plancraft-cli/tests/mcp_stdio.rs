@@ -318,3 +318,14 @@ fn req06_fin_normale_a_la_fermeture_de_l_entree() {
     let status = c.child.wait().unwrap();
     assert!(status.success(), "{status:?}");
 }
+
+/// S18.1/REQ-08 : explication d'une règle par l'outil MCP.
+#[test]
+fn s18_1_req08_explication_de_regle() {
+    let mut c = Client::start("s18_1");
+    let out = c.ok("rules.explain", json!({ "id": "fr.surface.habitable" }));
+    assert_eq!(out["source"]["article"], "R156-1");
+    assert_eq!(out["parameters"]["min_height"]["value"], 1800);
+    assert_eq!(out["status"], "unverified");
+    assert!(!out["summary"].as_str().unwrap().is_empty());
+}

@@ -455,6 +455,39 @@ revêtements courants).
 - Erreurs : `doc_not_found`, `floortype_not_found`, `floortype_in_use`
 - Story : S04.1
 
+# Domaine rules : Règles
+
+Référentiel de règles sourcées : aucune valeur réglementaire n'est écrite dans le code (INV-7).
+Une règle a un identifiant `pays.domaine.nom` (`fr.surface.habitable`), un résumé reformulé par
+langue et des versions datées (`valid_from` inclus, `valid_until` exclu), chacune avec ses
+paramètres, sa source (texte, article, version, lien) et son statut : `verified` (date et nom de la
+personne qui l'a vérifiée sur le texte officiel) ou `unverified`. Tout résultat calculé avec une
+règle non vérifiée porte l'avertissement `rule_unverified`. Une règle absente pour un pays ou une
+date n'a jamais de valeur par défaut (`rule_missing_for_country`). Les règles sont rangées en packs
+par juridiction : `data/rules/<pays>/<domaine>.json`, validés par `data/rules/schema.json` (voir
+`data/rules/README.md`). Date de référence : le jour même.
+
+## rules.list
+
+- En bref : entrée `{country?, domain?, status?}` ; sortie `{rules: [{id, country, domain, status, verified_on?}]}` ; statut de la version en vigueur aujourd'hui
+- Story : S18.1
+
+## rules.get
+
+- En bref : entrée `{id, date?: "AAAA-MM-JJ"}` ; sortie `{rule: {id, country, domain, valid_from, valid_until?, parameters, source, status, verified_on?, verified_by?}, warnings}`
+- Erreurs : `rule_not_found`, `rule_missing_for_country` (aucune version à cette date), `invalid_input`
+- Story : S18.1
+
+## rules.check
+
+- En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
+- Story : S18.1
+
+## rules.explain
+
+- En bref : entrée `{id, language?}` ; sortie `{id, summary, language, parameters, source: {text, article, version, url?}, verified_on?, status, warnings}` ; sans traduction, résumé dans la langue du pays et avertissement `translation_missing`
+- Story : S18.1
+
 # Domaine view : Vue
 
 État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs

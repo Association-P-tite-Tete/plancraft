@@ -50,6 +50,7 @@ pub mod partition;
 pub mod project;
 mod registry;
 pub mod room;
+pub mod rules;
 pub mod slab;
 pub mod view;
 pub mod wall;
