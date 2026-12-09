@@ -48,6 +48,10 @@ pub struct Project {
     /// Types de murs du projet (S03.2) : bibliothèque du pays à la création, puis ceux du projet.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub wall_types: Vec<WallType>,
+    /// Types de planchers du projet (S04.1) : bibliothèque du pays à la création, puis ceux du
+    /// projet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub floor_types: Vec<FloorType>,
     /// Date de création (UTC).
     pub created_at: Timestamp,
     /// Date de dernière modification (UTC).
@@ -478,10 +482,10 @@ pub enum LayerFunction {
     Air,
 }
 
-/// Couche d'un type de mur.
+/// Couche d'un type de mur ou de plancher (modèle commun, S03.2 et S04.1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct WallLayer {
+pub struct Layer {
     /// Matériau (identifiant de la liste des matériaux, ex. `concrete_block`).
     pub material_id: String,
     /// Épaisseur en millimètres.
@@ -491,6 +495,9 @@ pub struct WallLayer {
     /// Couche porteuse.
     pub load_bearing: bool,
 }
+
+/// Couche d'un type de mur (nom historique de [`Layer`]).
+pub type WallLayer = Layer;
 
 /// Type de mur : couches de l'extérieur vers l'intérieur (S03.2). L'extérieur est à droite du
 /// sens du tracé : un contour tracé dans le sens trigonométrique a son extérieur dehors.
@@ -654,6 +661,109 @@ pub struct Level {
     /// identifiants de pièces (déterministes, pour que rétablir et rejouer redonnent les mêmes).
     #[serde(default, skip_serializing_if = "is_default")]
     pub room_counter: u32,
+    /// Planchers du niveau (S04.1) : celui du niveau, sous l'emprise des murs, puis ceux posés
+    /// par pièce ou par contour.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub slabs: Vec<Slab>,
+}
+
+/// Type de plancher : couches du haut vers le bas (S04.1), revêtement en premier.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FloorType {
+    /// Identifiant stable ; ceux de la bibliothèque sont fixes d'un projet à l'autre.
+    pub id: ProjectId,
+    /// Nom affiché.
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Clé de traduction du nom (types de la bibliothèque).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name_key: Option<String>,
+    /// Couches, du dessus vers le dessous.
+    #[schemars(length(min = 1))]
+    pub layers: Vec<Layer>,
+}
+
+impl FloorType {
+    /// Épaisseur totale : somme des couches (REQ-04).
+    pub fn thickness(&self) -> f64 {
+        self.layers.iter().map(|l| l.thickness).sum()
+    }
+}
+
+/// Ce que suit le contour d'un plancher.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum SlabBasis {
+    /// Emprise extérieure des murs du niveau (REQ-01), recalculée quand les murs changent.
+    Level,
+    /// Contour d'une pièce (REQ-02), recalculé avec elle ; libre si la pièce disparaît.
+    Room { room_id: ProjectId },
+    /// Contour saisi (REQ-03).
+    Free,
+}
+
+/// Plancher d'un niveau (S04.1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Slab {
+    /// Identifiant stable.
+    pub id: ProjectId,
+    pub basis: SlabBasis,
+    /// Type de plancher ; absent : une dalle de l'épaisseur de plancher du niveau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub floortype_id: Option<ProjectId>,
+    /// Décalage du dessus par rapport à l'altitude du niveau, en mm (négatif : décaissé).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub offset: f64,
+    /// Contour en mm dans le repère du niveau : anneaux remplis pair-impair (anneau extérieur
+    /// puis trous ; plusieurs anneaux extérieurs possibles). Vide tant que le niveau n'a pas de
+    /// murs.
+    pub polygon: Vec<Vec<[f64; 2]>>,
+}
+
+impl Slab {
+    /// Plancher du niveau `level`, d'identifiant dérivé du niveau (REQ-01).
+    pub fn for_level(level: ProjectId) -> Self {
+        Self {
+            id: derived_id(level, 0, b"slab"),
+            basis: SlabBasis::Level,
+            floortype_id: None,
+            offset: 0.0,
+            polygon: Vec::new(),
+        }
+    }
+
+    /// Épaisseur : celle du type, sinon l'épaisseur de plancher du niveau.
+    pub fn thickness(&self, level: &Level, types: &[FloorType]) -> f64 {
+        self.floortype_id
+            .and_then(|id| types.iter().find(|t| t.id == id))
+            .map_or(level.floor_thickness, FloorType::thickness)
+    }
+
+    /// Altitude du dessus (sol fini) : altitude du niveau plus le décalage (REQ-06).
+    pub fn top(&self, level: &Level) -> f64 {
+        level.elevation + self.offset
+    }
+}
+
+/// Identifiant déterministe (UUID version 8) tiré d'un identifiant, d'un rang et d'une étiquette :
+/// rétablir et rejouer redonnent le même.
+pub fn derived_id(base: ProjectId, n: u32, tag: &[u8]) -> ProjectId {
+    let fnv = |seed: u64| {
+        let mut h = seed;
+        for b in base.as_bytes().iter().chain(&n.to_le_bytes()).chain(tag) {
+            h ^= u64::from(*b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+        h
+    };
+    let mut bytes = [0u8; 16];
+    bytes[..8].copy_from_slice(&fnv(0xcbf2_9ce4_8422_2325).to_be_bytes());
+    bytes[8..].copy_from_slice(&fnv(0x8422_2325_cbf2_9ce4).to_be_bytes());
+    bytes[6] = (bytes[6] & 0x0f) | 0x80;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    ProjectId::from_bytes(bytes)
 }
 
 /// Usage d'une pièce (S05.1/REQ-07) ; libellés traduits par `room-usage-<usage>`.
@@ -761,6 +871,7 @@ impl Project {
             display_units,
             preferences: Preferences::default(),
             wall_types: Vec::new(),
+            floor_types: Vec::new(),
             created_at: now.clone(),
             modified_at: now,
             levels: vec![Level {
@@ -773,6 +884,7 @@ impl Project {
                 walls: Vec::new(),
                 rooms: Vec::new(),
                 room_counter: 0,
+                slabs: vec![Slab::for_level(rdc_id)],
             }],
             assets: BTreeMap::new(),
             extensions: Extensions::new(),

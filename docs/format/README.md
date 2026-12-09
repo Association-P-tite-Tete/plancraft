@@ -81,6 +81,17 @@ trous) et `state` (`closed` par défaut, ou `not_closed`). `room_counter` compte
 sur le niveau : il numérote « Pièce N » et sert de graine aux identifiants des nouvelles pièces,
 pour que rétablir et rejouer redonnent les mêmes.
 
+## Planchers
+
+Le projet porte ses types de planchers dans `floor_types` (même forme que `wall_types`, couches
+du **dessus vers le dessous**). Un niveau porte ses planchers dans `slabs` : `id`, `basis` (ce que
+suit le contour : `{"kind": "level"}` emprise des murs, `{"kind": "room", "room_id": …}` une
+pièce, `{"kind": "free"}` un contour saisi), `floortype_id` facultatif (sans type : épaisseur
+`floor_thickness` du niveau), `offset` facultatif (décalage du dessus en mm, négatif pour un
+décaissé) et `polygon` (anneaux remplis pair-impair, vide tant que le niveau n'a pas de murs). Le
+plancher de niveau a un identifiant dérivé de celui du niveau (UUID version 8). Le dessus d'un
+plancher, sol fini des pièces qu'il porte, est à `elevation + offset`.
+
 ## Historique des versions
 
 | Version | Changement | Migration |
@@ -93,12 +104,13 @@ pour que rétablir et rejouer redonnent les mêmes.
 | 6 | ouvertures des murs (`openings`) (S03.4) | aucune réécriture : champ facultatif |
 | 7 | fenêtres : types d'ouverture, `sill`, `shutter`, `setting` (S03.5) | aucune réécriture : champs facultatifs |
 | 8 | pièces des niveaux (`rooms`, `room_counter`) (S05.1) | aucune réécriture : les pièces apparaissent à la prochaine modification des murs ou avec `room.detect` |
+| 9 | types de planchers (`floor_types`) ; planchers des niveaux (`slabs`) (S04.1) | chaque niveau reçoit son plancher de niveau, contour vide : il prend l'emprise des murs à la prochaine modification des murs |
 
 ## Exemple minimal
 
 ```json
 {
-  "schema_version": 8,
+  "schema_version": 9,
   "id": "019b0a1e-9f40-7000-8000-000000000001",
   "name": "Essai",
   "country": "FR",
@@ -128,6 +140,13 @@ pour que rétablir et rejouer redonnent les mêmes.
           "thickness": 200.0,
           "height": 2700.0,
           "alignment": "center"
+        }
+      ],
+      "slabs": [
+        {
+          "id": "c2e9fd2f-e6d0-85c8-9735-2cc79c9e4c7d",
+          "basis": {"kind": "level"},
+          "polygon": []
         }
       ]
     }

@@ -32,6 +32,7 @@ fn sample() -> Project {
         walls: Vec::new(),
         rooms: Vec::new(),
         room_counter: 0,
+        slabs: Vec::new(),
     });
     p.levels.push(Level {
         id: id(4),
@@ -43,6 +44,7 @@ fn sample() -> Project {
         walls: Vec::new(),
         rooms: Vec::new(),
         room_counter: 0,
+        slabs: Vec::new(),
     });
     p
 }
@@ -152,6 +154,7 @@ fn req05_aller_retour_par_proprietes() {
                 walls: Vec::new(),
                 rooms: Vec::new(),
                 room_counter: 0,
+                slabs: Vec::new(),
             });
         }
         if next() % 2 == 0 {
@@ -348,4 +351,65 @@ fn s03_1_migration_v2_vers_v3_preferences_et_murs() {
     bad["levels"][0]["walls"][0]["thickness"] = json!(0);
     let e = read_project(&serde_json::to_vec(&bad).unwrap()).unwrap_err();
     assert_eq!(e.path, "/levels/0/walls/0/thickness");
+}
+
+/// S04.1 : un fichier de version 8 reçoit le plancher de chaque niveau, sans contour.
+#[test]
+fn s04_1_migration_v8_vers_v9_planchers() {
+    let mut v8: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    v8["schema_version"] = json!(8);
+    let p = read_project(&serde_json::to_vec(&v8).unwrap()).unwrap();
+    for l in &p.levels {
+        assert_eq!(l.slabs, vec![plancraft_model::Slab::for_level(l.id)]);
+        assert_eq!(l.slabs[0].basis, plancraft_model::SlabBasis::Level);
+        assert!(l.slabs[0].polygon.is_empty());
+    }
+    // Identifiant dérivé du niveau : le même à chaque lecture, différent d'un niveau à l'autre.
+    assert_ne!(p.levels[0].slabs[0].id, p.levels[1].slabs[0].id);
+    assert_eq!(
+        plancraft_model::v8_to_v9(plancraft_model::v8_to_v9(v8.clone()).unwrap()).unwrap(),
+        plancraft_model::v8_to_v9(v8).unwrap()
+    );
+    // Planchers et types relus à l'identique.
+    let mut p = sample();
+    p.floor_types.push(plancraft_model::FloorType {
+        id: id(20),
+        name: "Dalle".into(),
+        name_key: None,
+        layers: vec![plancraft_model::Layer {
+            material_id: "concrete".into(),
+            thickness: 200.0,
+            function: plancraft_model::LayerFunction::Structure,
+            load_bearing: true,
+        }],
+    });
+    p.levels[0].slabs.push(plancraft_model::Slab {
+        id: id(21),
+        basis: plancraft_model::SlabBasis::Room { room_id: id(22) },
+        floortype_id: Some(id(20)),
+        offset: -20.0,
+        polygon: vec![vec![[0.0, 0.0], [1000.0, 0.0], [1000.0, 1000.0]]],
+    });
+    let bytes = write_project(&p);
+    assert!(String::from_utf8(bytes.clone())
+        .unwrap()
+        .contains("\"kind\": \"room\""));
+    assert_eq!(read_project(&bytes).unwrap(), p);
+}
+
+/// L'exemple minimal de docs/format/README.md est à la version courante et se lit sans erreur.
+#[test]
+fn exemple_minimal_de_la_documentation() {
+    let text = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/format/README.md"),
+    )
+    .unwrap();
+    let start = text.find("## Exemple minimal").unwrap();
+    let body = &text[start..];
+    let json = &body[body.find("```json\n").unwrap() + 8..];
+    let json = &json[..json.find("```").unwrap()];
+    let p = read_project(json.as_bytes()).unwrap();
+    assert_eq!(p.schema_version, SCHEMA_VERSION);
+    let l = &p.levels[0];
+    assert_eq!(l.slabs, vec![plancraft_model::Slab::for_level(l.id)]);
 }

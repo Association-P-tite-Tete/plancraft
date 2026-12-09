@@ -1,0 +1,194 @@
+{
+  "comment": "Compositions de planchers courantes en France (S04.1), épaisseurs nominales, décrites par le projet. Couches du dessus vers le dessous. Identifiants fixes d'un projet à l'autre. Les deux dernières se posent sur un plancher porteur existant (rénovation).",
+  "country": "FR",
+  "types": [
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000001",
+      "name": "Dalle béton 20",
+      "name_key": "floortype-builtin-dalle-20",
+      "layers": [
+        {
+          "material_id": "concrete",
+          "thickness": 200.0,
+          "function": "structure",
+          "load_bearing": true
+        }
+      ]
+    },
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000002",
+      "name": "Dalle béton 20 + chape 5 + carrelage",
+      "name_key": "floortype-builtin-dalle-20-chape-carrelage",
+      "layers": [
+        {
+          "material_id": "tile",
+          "thickness": 10.0,
+          "function": "finish",
+          "load_bearing": false
+        },
+        {
+          "material_id": "screed",
+          "thickness": 50.0,
+          "function": "finish",
+          "load_bearing": false
+        },
+        {
+          "material_id": "concrete",
+          "thickness": 200.0,
+          "function": "structure",
+          "load_bearing": true
+        }
+      ]
+    },
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000003",
+      "name": "Poutrelles et hourdis 16+4",
+      "name_key": "floortype-builtin-hourdis-16-4",
+      "layers": [
+        {
+          "material_id": "concrete",
+          "thickness": 40.0,
+          "function": "structure",
+          "load_bearing": true
+        },
+        {
+          "material_id": "hollow_block",
+          "thickness": 160.0,
+          "function": "structure",
+          "load_bearing": true
+        }
+      ]
+    },
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000004",
+      "name": "Poutrelles et hourdis 16+4 + chape 5 + carrelage",
+      "name_key": "floortype-builtin-hourdis-16-4-chape-carrelage",
+      "layers": [
+        {
+          "material_id": "tile",
+          "thickness": 10.0,
+          "function": "finish",
+          "load_bearing": false
+        },
+        {
+          "material_id": "screed",
+          "thickness": 50.0,
+          "function": "finish",
+          "load_bearing": false
+        },
+        {
+          "material_id": "concrete",
+          "thickness": 40.0,
+          "function": "structure",
+          "load_bearing": true
+        },
+        {
+          "material_id": "hollow_block",
+          "thickness": 160.0,
+          "function": "structure",
+          "load_bearing": true
+        }
+      ]
+    },
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000005",
+      "name": "Dalle béton 20 + isolant 6 + chape 5 + carrelage",
+      "name_key": "floortype-builtin-dalle-isolant-chape-carrelage",
+      "layers": [
+        {
+          "material_id": "tile",
+          "thickness": 10.0,
+          "function": "finish",
+          "load_bearing": false
+        },
+        {
+          "material_id": "screed",
+          "thickness": 50.0,
+          "function": "finish",
+          "load_bearing": false
+        },
+        {
+          "material_id": "eps",
+          "thickness": 60.0,
+          "function": "insulation",
+          "load_bearing": false
+        },
+        {
+          "material_id": "concrete",
+          "thickness": 200.0,
+          "function": "structure",
+          "load_bearing": true
+        }
+      ]
+    },
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000006",
+      "name": "Solivage bois 200 + parquet",
+      "name_key": "floortype-builtin-solivage-parquet",
+      "layers": [
+        {
+          "material_id": "wood_flooring",
+          "thickness": 14.0,
+          "function": "finish",
+          "load_bearing": false
+        },
+        {
+          "material_id": "osb",
+          "thickness": 22.0,
+          "function": "structure",
+          "load_bearing": true
+        },
+        {
+          "material_id": "timber_joist",
+          "thickness": 200.0,
+          "function": "structure",
+          "load_bearing": true
+        },
+        {
+          "material_id": "plasterboard",
+          "thickness": 12.5,
+          "function": "finish",
+          "load_bearing": false
+        }
+      ]
+    },
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000007",
+      "name": "Chape 5 + sol souple",
+      "name_key": "floortype-builtin-chape-sol-souple",
+      "layers": [
+        {
+          "material_id": "resilient_flooring",
+          "thickness": 3.0,
+          "function": "finish",
+          "load_bearing": false
+        },
+        {
+          "material_id": "screed",
+          "thickness": 50.0,
+          "function": "finish",
+          "load_bearing": false
+        }
+      ]
+    },
+    {
+      "id": "0193d2a1-0000-7000-8000-000000000008",
+      "name": "Chape 5 + parquet",
+      "name_key": "floortype-builtin-chape-parquet",
+      "layers": [
+        {
+          "material_id": "wood_flooring",
+          "thickness": 14.0,
+          "function": "finish",
+          "load_bearing": false
+        },
+        {
+          "material_id": "screed",
+          "thickness": 50.0,
+          "function": "finish",
+          "load_bearing": false
+        }
+      ]
+    }
+  ]
+}

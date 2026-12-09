@@ -1,5 +1,5 @@
 {
-  "comment": "Matériaux de base des couches de murs (S03.2), en attendant la bibliothèque de S06.7. hatch : famille de hachure en plan (masonry, concrete, insulation, wood) ou null.",
+  "comment": "Matériaux de base des couches de murs (S03.2) et de planchers (S04.1), en attendant la bibliothèque de S06.7. hatch : famille de hachure en plan (masonry, concrete, insulation, wood) ou null.",
   "materials": [
     {"id": "concrete_block", "name": "Bloc béton (parpaing)", "hatch": "masonry"},
     {"id": "brick", "name": "Brique", "hatch": "masonry"},
@@ -13,6 +13,13 @@
     {"id": "metal_stud", "name": "Ossature métallique de cloison", "hatch": null},
     {"id": "plasterboard", "name": "Plaque de plâtre", "hatch": null},
     {"id": "render", "name": "Enduit", "hatch": null},
-    {"id": "air", "name": "Lame d'air", "hatch": null}
+    {"id": "air", "name": "Lame d'air", "hatch": null},
+    {"id": "hollow_block", "name": "Hourdis", "hatch": "masonry"},
+    {"id": "timber_joist", "name": "Solivage bois", "hatch": "wood"},
+    {"id": "eps", "name": "Polystyrène expansé", "hatch": "insulation"},
+    {"id": "screed", "name": "Chape", "hatch": "concrete"},
+    {"id": "tile", "name": "Carrelage", "hatch": null},
+    {"id": "wood_flooring", "name": "Parquet", "hatch": "wood"},
+    {"id": "resilient_flooring", "name": "Sol souple", "hatch": null}
   ]
 }

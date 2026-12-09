@@ -24,6 +24,36 @@
   "kind": "read",
   "output": {
     "$defs": {
+      "Layer": {
+        "additionalProperties": false,
+        "description": "Couche d'un type de mur ou de plancher (modèle commun, S03.2 et S04.1).",
+        "properties": {
+          "function": {
+            "$ref": "#/$defs/LayerFunction"
+          },
+          "load_bearing": {
+            "description": "Couche porteuse.",
+            "type": "boolean"
+          },
+          "material_id": {
+            "description": "Matériau (identifiant de la liste des matériaux, ex. `concrete_block`).",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Épaisseur en millimètres.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "material_id",
+          "thickness",
+          "function",
+          "load_bearing"
+        ],
+        "type": "object"
+      },
       "LayerFunction": {
         "description": "Fonction d'une couche de mur.",
         "oneOf": [
@@ -53,7 +83,7 @@
         "properties": {
           "layers": {
             "items": {
-              "$ref": "#/$defs/WallLayer"
+              "$ref": "#/$defs/Layer"
             },
             "type": "array"
           },
@@ -89,36 +119,6 @@
           "thickness",
           "layers",
           "walls"
-        ],
-        "type": "object"
-      },
-      "WallLayer": {
-        "additionalProperties": false,
-        "description": "Couche d'un type de mur.",
-        "properties": {
-          "function": {
-            "$ref": "#/$defs/LayerFunction"
-          },
-          "load_bearing": {
-            "description": "Couche porteuse.",
-            "type": "boolean"
-          },
-          "material_id": {
-            "description": "Matériau (identifiant de la liste des matériaux, ex. `concrete_block`).",
-            "type": "string"
-          },
-          "thickness": {
-            "description": "Épaisseur en millimètres.",
-            "exclusiveMinimum": 0,
-            "format": "double",
-            "type": "number"
-          }
-        },
-        "required": [
-          "material_id",
-          "thickness",
-          "function",
-          "load_bearing"
         ],
         "type": "object"
       }

@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les planchers d'un niveau tels qu'ils étaient (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Slab": {
+        "additionalProperties": false,
+        "description": "Plancher d'un niveau (S04.1).",
+        "properties": {
+          "basis": {
+            "$ref": "#/$defs/SlabBasis"
+          },
+          "floortype_id": {
+            "description": "Type de plancher ; absent : une dalle de l'épaisseur de plancher du niveau.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "offset": {
+            "description": "Décalage du dessus par rapport à l'altitude du niveau, en mm (négatif : décaissé).",
+            "format": "double",
+            "type": "number"
+          },
+          "polygon": {
+            "description": "Contour en mm dans le repère du niveau : anneaux remplis pair-impair (anneau extérieur\npuis trous ; plusieurs anneaux extérieurs possibles). Vide tant que le niveau n'a pas de\nmurs.",
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "basis",
+          "polygon"
+        ],
+        "type": "object"
+      },
+      "SlabBasis": {
+        "description": "Ce que suit le contour d'un plancher.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Emprise extérieure des murs du niveau (REQ-01), recalculée quand les murs changent.",
+            "properties": {
+              "kind": {
+                "const": "level",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Contour d'une pièce (REQ-02), recalculé avec elle ; libre si la pièce disparaît.",
+            "properties": {
+              "kind": {
+                "const": "room",
+                "type": "string"
+              },
+              "room_id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "room_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Contour saisi (REQ-03).",
+            "properties": {
+              "kind": {
+                "const": "free",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "slabs": {
+        "description": "Planchers du niveau, tels quels.",
+        "items": {
+          "$ref": "#/$defs/Slab"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "slabs"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "slab.restore"
+}

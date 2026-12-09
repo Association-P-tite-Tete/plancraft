@@ -97,6 +97,10 @@ pub struct CreateInput {
     /// Compteur de pièces à remettre (annulation de `level.delete`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room_counter: Option<u32>,
+    /// Planchers à remettre (annulation de `level.delete`) ; par défaut le plancher du niveau
+    /// (S04.1/REQ-01).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slabs: Option<Vec<plancraft_model::Slab>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -152,6 +156,9 @@ impl Mutation<Workspace> for LevelCreate {
             walls: input.walls.unwrap_or_default(),
             rooms: input.rooms.unwrap_or_default(),
             room_counter: input.room_counter.unwrap_or(0),
+            slabs: input
+                .slabs
+                .unwrap_or_else(|| vec![plancraft_model::Slab::for_level(id)]),
         };
         check_overlap(p, &level)?;
         p.levels.push(level);
@@ -329,7 +336,12 @@ impl Mutation<Workspace> for LevelDelete {
         let i = index_of(p, input.level_id)?;
         // REQ-09, REQ-10 : objets posés sur le niveau. Chaque nouveau type d'objet ajoute ici son
         // décompte, et à l'inverse la restauration de ses objets.
-        let objects = p.levels[i].walls.len();
+        let objects = p.levels[i].walls.len()
+            + p.levels[i]
+                .slabs
+                .iter()
+                .filter(|s| s.basis != plancraft_model::SlabBasis::Level)
+                .count();
         if objects > 0 && !input.force.unwrap_or(false) {
             return Err(CommandError::new("level_not_empty")
                 .param("name", p.levels[i].name.clone())
@@ -352,6 +364,7 @@ impl Mutation<Workspace> for LevelDelete {
                     walls: (!level.walls.is_empty()).then_some(level.walls),
                     rooms: (!level.rooms.is_empty()).then_some(level.rooms),
                     room_counter: (level.room_counter > 0).then_some(level.room_counter),
+                    slabs: Some(level.slabs),
                 },
             ),
         })

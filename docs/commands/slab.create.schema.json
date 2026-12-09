@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée un plancher sur un niveau, qui suit une pièce ou un contour saisi, avec son type et son décalage.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "floortype_not_found",
+    "invalid_input",
+    "invalid_polygon",
+    "level_not_found",
+    "room_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "floortype_id": {
+        "description": "Type de plancher ; absent : dalle de l'épaisseur de plancher du niveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "offset": {
+        "description": "Décalage du dessus par rapport à l'altitude du niveau, en mm (négatif : décaissé).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "polygon": {
+        "description": "Contour libre `[[x, y]…]` en mm (REQ-03) ; exclusif de `room_id`.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "minItems": 3,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "room_id": {
+        "description": "Pièce dont le plancher suit le contour (REQ-02) ; exclusif de `polygon`.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "slab_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "level_id"
+    ],
+    "title": "CreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "slab_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "thickness": {
+        "description": "Épaisseur en mm.",
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "slab_id",
+      "thickness"
+    ],
+    "title": "CreateOutput",
+    "type": "object"
+  },
+  "title": "slab.create"
+}

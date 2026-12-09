@@ -38,6 +38,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
+| Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
@@ -45,6 +46,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
+| Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.zoom`](#viewzoom) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
@@ -363,6 +365,96 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of
 
 Schéma : [`commands/door.place.schema.json`](commands/door.place.schema.json)
 
+## Types de planchers (`floortype.*`)
+
+Un type de plancher est une liste de couches du **dessus vers le dessous** (revêtement, chape,
+isolant, structure, plafond), avec le même modèle de couche que les types de murs. Son épaisseur
+est la somme des couches. Un projet neuf reçoit la bibliothèque de son pays
+(`data/floortypes/fr.json` : dalle béton, poutrelles et hourdis, solivage bois, chapes et
+revêtements courants).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `floortype.create` | write | Crée un type de plancher : couches du dessus vers le dessous. |
+| `floortype.delete` | write | Supprime un type de plancher qui n'est utilisé par aucun plancher. |
+| `floortype.list` | read | Liste les types de planchers du projet avec leurs couches et leur épaisseur. |
+
+### `floortype.create`
+
+**write** : Crée un type de plancher : couches du dessus vers le dessous.
+
+- En bref : entrée `{doc, name, layers: [{material_id, thickness, function, load_bearing}…]}` ; sortie `{floortype_id, thickness}` ; inverse : `floortype.delete`
+- Erreurs : `doc_not_found`, `invalid_input`, `material_not_found`
+- Story : S04.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `floortype_id` | texte ou `null` | non | Identifiant imposé (rejeu, annulation) ; par défaut un nouveau. |
+| `index` | entier ou `null` (min 0) | non | Rang dans la liste des types (annulation) ; par défaut à la fin. |
+| `layers` | tableau de Layer | oui | Couches du dessus vers le dessous. |
+| `name` | texte | oui |  |
+| `name_key` | texte ou `null` | non | Clé de traduction du nom (annulation de la suppression d'un type de la bibliothèque). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `floortype_id` | texte | oui |  |
+| `thickness` | nombre | oui | Épaisseur totale en mm. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `material_not_found`.
+
+Schéma : [`commands/floortype.create.schema.json`](commands/floortype.create.schema.json)
+
+### `floortype.delete`
+
+**write** : Supprime un type de plancher qui n'est utilisé par aucun plancher.
+
+- En bref : entrée `{doc, floortype_id}` ; sortie `{}` ; inverse : `floortype.create`
+- Erreurs : `doc_not_found`, `floortype_not_found`, `floortype_in_use`
+- Story : S04.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `floortype_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `floortype_in_use`, `floortype_not_found`, `invalid_input`.
+
+Schéma : [`commands/floortype.delete.schema.json`](commands/floortype.delete.schema.json)
+
+### `floortype.list`
+
+**read** : Liste les types de planchers du projet avec leurs couches et leur épaisseur.
+
+- En bref : entrée `{doc}` ; sortie `{types: [{floortype_id, name, name_key?, thickness, layers, slabs}]}` ; `slabs` = nombre de planchers du type
+- Story : S04.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `types` | tableau de ListedType | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/floortype.list.schema.json`](commands/floortype.list.schema.json)
+
 ## Historique (`history.*`)
 
 Les opérations d'un groupe (`history.begin_group` … `history.end_group`) s'annulent et se
@@ -537,7 +629,7 @@ deux niveaux jointifs sont acceptés, deux niveaux qui se chevauchent non. Types
 
 **write** : Ajoute un niveau (cave, sous-sol, rez-de-chaussée, étage, combles) avec ses hauteurs.
 
-- En bref : entrée `{doc, name, kind, elevation?, storey_height, floor_thickness, level_id?}` ; sans `elevation`, au-dessus du plus haut niveau ; sortie `{level_id, elevation}` ; inverse : `level.delete`
+- En bref : entrée `{doc, name, kind, elevation?, storey_height, floor_thickness, level_id?}` ; sans `elevation`, au-dessus du plus haut niveau ; sortie `{level_id, elevation}` ; le niveau reçoit son plancher de niveau (S04.1) ; inverse : `level.delete`
 - Story : S01.4
 
 Entrée :
@@ -552,6 +644,7 @@ Entrée :
 | `name` | texte | oui | Nom, unique dans le projet (`R+1`). |
 | `room_counter` | entier ou `null` (min 0) | non | Compteur de pièces à remettre (annulation de `level.delete`). |
 | `rooms` | tableau de Room ou `null` | non | Pièces à remettre sur le niveau (annulation de `level.delete`). |
+| `slabs` | tableau de Slab ou `null` | non | Planchers à remettre (annulation de `level.delete`) ; par défaut le plancher du niveau (S04.1/REQ-01). |
 | `storey_height` | nombre (min 1.0) | oui | Hauteur d'étage en mm. |
 | `walls` | tableau de Wall ou `null` | non | Murs à remettre sur le niveau (annulation de `level.delete`). |
 
@@ -586,7 +679,7 @@ Schéma : [`commands/level.create.schema.json`](commands/level.create.schema.jso
 **write** : Supprime un niveau et, avec force, les objets qu'il contient.
 
 - En bref : entrée `{doc, level_id, force?}` ; sortie `{}` ; inverse : `level.create` avec le même identifiant
-- Erreurs : `doc_not_found`, `level_not_found`, `level_not_empty` (objets sur le niveau, sauf `force`)
+- Erreurs : `doc_not_found`, `level_not_found`, `level_not_empty` (murs ou planchers posés sur le niveau, sauf `force`)
 - Story : S01.4
 
 Entrée :
@@ -1231,6 +1324,156 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `room_not_found
 
 Schéma : [`commands/room.update.schema.json`](commands/room.update.schema.json)
 
+## Planchers (`slab.*`)
+
+Chaque niveau a un plancher **de niveau** (`basis: {kind: "level"}`), créé avec lui, qui couvre
+l'emprise extérieure de ses murs : murs, doublages et espaces qu'ils ferment, réunis. Un plancher
+peut aussi suivre une pièce (`{kind: "room", room_id}`) ou un contour saisi (`{kind: "free"}`).
+Les contours liés sont recalculés avec les pièces, dans la même opération d'historique que la
+commande qui a changé les murs ; un plancher dont la pièce disparaît (fusion) garde son dernier
+contour et devient libre. Contour : anneaux remplis pair-impair, en mm. Sans type, un plancher a
+l'épaisseur de plancher du niveau. Le dessus est à l'altitude du niveau plus le décalage
+(`offset`, négatif pour un décaissé) : c'est le sol fini des pièces qu'il porte. Sol fini d'une
+pièce : son plancher de pièce, sinon le plancher libre qui la couvre au moins à moitié, sinon le
+plancher du niveau.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `slab.create` | write | Crée un plancher sur un niveau, qui suit une pièce ou un contour saisi, avec son type et son décalage. |
+| `slab.delete` | write | Supprime un plancher. |
+| `slab.list` | read | Liste les planchers avec épaisseur et altitudes, le sol fini de chaque pièce et les ressauts. |
+| `slab.restore` | write | Remet les planchers d'un niveau tels qu'ils étaient (annulation). |
+| `slab.update` | write | Modifie le type, le décalage ou le contour d'un plancher (un contour saisi le rend libre). |
+
+### `slab.create`
+
+**write** : Crée un plancher sur un niveau, qui suit une pièce ou un contour saisi, avec son type et son décalage.
+
+- En bref : entrée `{doc, level_id, room_id? | polygon?: [[x, y]…], floortype_id?, offset?}` (une pièce ou un contour, pas les deux) ; sortie `{slab_id, thickness}` ; inverse : `slab.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `room_not_found`, `floortype_not_found`, `invalid_polygon` (moins de trois points, aire nulle, côtés qui se coupent), `invalid_input`
+- Story : S04.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `floortype_id` | texte ou `null` | non | Type de plancher ; absent : dalle de l'épaisseur de plancher du niveau. |
+| `level_id` | texte | oui |  |
+| `offset` | nombre ou `null` | non | Décalage du dessus par rapport à l'altitude du niveau, en mm (négatif : décaissé). |
+| `polygon` | tableau de tableau de nombre ou `null` | non | Contour libre `[[x, y]…]` en mm (REQ-03) ; exclusif de `room_id`. |
+| `room_id` | texte ou `null` | non | Pièce dont le plancher suit le contour (REQ-02) ; exclusif de `polygon`. |
+| `slab_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `slab_id` | texte | oui |  |
+| `thickness` | nombre | oui | Épaisseur en mm. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `floortype_not_found`, `invalid_input`, `invalid_polygon`, `level_not_found`, `room_not_found`.
+
+Schéma : [`commands/slab.create.schema.json`](commands/slab.create.schema.json)
+
+### `slab.delete`
+
+**write** : Supprime un plancher.
+
+- En bref : entrée `{doc, slab_id}` ; sortie `{}` ; inverse : `slab.restore`
+- Story : S04.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `slab_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `slab_not_found`.
+
+Schéma : [`commands/slab.delete.schema.json`](commands/slab.delete.schema.json)
+
+### `slab.list`
+
+**read** : Liste les planchers avec épaisseur et altitudes, le sol fini de chaque pièce et les ressauts.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{slabs: [{slab_id, level_id, basis, floortype_id?, offset, thickness, top, bottom, polygon}], rooms: [{room_id, level_id, finished_floor}], steps: [{level_id, room_ids: [haute, basse], height}]}` ; `steps` = ressauts entre pièces voisines (de part et d'autre d'un même mur), avertissement `warning-floor-step`
+- Story : S04.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement ce niveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `rooms` | tableau de RoomFloor | oui | Sol fini de chaque pièce. |
+| `slabs` | tableau de ListedSlab | oui |  |
+| `steps` | tableau de FloorStep | oui | Ressauts entre pièces voisines (REQ-08), avertissement `warning-floor-step`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/slab.list.schema.json`](commands/slab.list.schema.json)
+
+### `slab.restore`
+
+**write** : Remet les planchers d'un niveau tels qu'ils étaient (annulation).
+
+- En bref : entrée `{doc, level_id, slabs}` ; remet les planchers d'un niveau tels quels ; sert d'annulation ; sortie `{}` ; inverse : `slab.restore`
+- Story : S04.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui |  |
+| `slabs` | tableau de Slab | oui | Planchers du niveau, tels quels. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/slab.restore.schema.json`](commands/slab.restore.schema.json)
+
+### `slab.update`
+
+**write** : Modifie le type, le décalage ou le contour d'un plancher (un contour saisi le rend libre).
+
+- En bref : entrée `{doc, slab_id, floortype_id?, offset?, polygon?}` ; un contour saisi rend le plancher libre ; sortie `{slab_id}` ; inverse : `slab.restore`
+- Story : S04.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `floortype_id` | texte ou `null` | non | Nouveau type de plancher. |
+| `offset` | nombre ou `null` | non | Nouveau décalage du dessus, en mm. |
+| `polygon` | tableau de tableau de nombre ou `null` | non | Nouveau contour `[[x, y]…]` : le plancher devient libre (il ne suit plus sa pièce). |
+| `slab_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `slab_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `floortype_not_found`, `invalid_input`, `invalid_polygon`, `slab_not_found`.
+
+Schéma : [`commands/slab.update.schema.json`](commands/slab.update.schema.json)
+
 ## Vue (`view.*`)
 
 État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs
@@ -1633,7 +1876,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `index` | entier ou `null` (min 0) | non | Rang dans la liste des types (annulation) ; par défaut à la fin. |
-| `layers` | tableau de WallLayer | oui | Couches de l'extérieur vers l'intérieur. |
+| `layers` | tableau de Layer | oui | Couches de l'extérieur vers l'intérieur. |
 | `name` | texte | oui |  |
 | `name_key` | texte ou `null` | non | Clé de traduction du nom (annulation de la suppression d'un type de la bibliothèque). |
 | `walltype_id` | texte ou `null` | non | Identifiant imposé (rejeu, annulation) ; par défaut un nouveau. |
@@ -1733,7 +1976,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
-| `layers` | tableau de WallLayer ou `null` | non | Nouvelles couches, de l'extérieur vers l'intérieur. |
+| `layers` | tableau de Layer ou `null` | non | Nouvelles couches, de l'extérieur vers l'intérieur. |
 | `name` | texte ou `null` | non |  |
 | `walltype_id` | texte | oui |  |
 

@@ -9,34 +9,9 @@
   ],
   "input": {
     "$defs": {
-      "LayerFunction": {
-        "description": "Fonction d'une couche de mur.",
-        "oneOf": [
-          {
-            "const": "structure",
-            "description": "Structure (maçonnerie, béton, ossature, contreventement).",
-            "type": "string"
-          },
-          {
-            "const": "insulation",
-            "description": "Isolant.",
-            "type": "string"
-          },
-          {
-            "const": "finish",
-            "description": "Parement ou finition (plaque, enduit, bardage).",
-            "type": "string"
-          },
-          {
-            "const": "air",
-            "description": "Lame d'air.",
-            "type": "string"
-          }
-        ]
-      },
-      "WallLayer": {
+      "Layer": {
         "additionalProperties": false,
-        "description": "Couche d'un type de mur.",
+        "description": "Couche d'un type de mur ou de plancher (modèle commun, S03.2 et S04.1).",
         "properties": {
           "function": {
             "$ref": "#/$defs/LayerFunction"
@@ -63,6 +38,31 @@
           "load_bearing"
         ],
         "type": "object"
+      },
+      "LayerFunction": {
+        "description": "Fonction d'une couche de mur.",
+        "oneOf": [
+          {
+            "const": "structure",
+            "description": "Structure (maçonnerie, béton, ossature, contreventement).",
+            "type": "string"
+          },
+          {
+            "const": "insulation",
+            "description": "Isolant.",
+            "type": "string"
+          },
+          {
+            "const": "finish",
+            "description": "Parement ou finition (plaque, enduit, bardage).",
+            "type": "string"
+          },
+          {
+            "const": "air",
+            "description": "Lame d'air.",
+            "type": "string"
+          }
+        ]
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -84,7 +84,7 @@
       "layers": {
         "description": "Couches de l'extérieur vers l'intérieur.",
         "items": {
-          "$ref": "#/$defs/WallLayer"
+          "$ref": "#/$defs/Layer"
         },
         "minItems": 1,
         "type": "array"

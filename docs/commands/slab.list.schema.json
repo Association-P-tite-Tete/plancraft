@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les planchers avec épaisseur et altitudes, le sol fini de chaque pièce et les ressauts.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "level_id": {
+        "description": "Seulement ce niveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "FloorStep": {
+        "description": "Ressaut entre deux pièces voisines (REQ-08).",
+        "properties": {
+          "height": {
+            "description": "Hauteur du ressaut en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "room_ids": {
+            "description": "Pièce la plus haute, puis la plus basse.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "level_id",
+          "room_ids",
+          "height"
+        ],
+        "type": "object"
+      },
+      "ListedSlab": {
+        "properties": {
+          "basis": {
+            "$ref": "#/$defs/SlabBasis",
+            "description": "`level` (emprise des murs), `room` (avec `room_id`) ou `free`."
+          },
+          "bottom": {
+            "description": "Altitude du dessous en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "floortype_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "offset": {
+            "description": "Décalage du dessus en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "polygon": {
+            "description": "Contour : anneaux remplis pair-impair, en mm.",
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "slab_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Épaisseur en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "top": {
+            "description": "Altitude du dessus (sol fini) en mm.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "slab_id",
+          "level_id",
+          "basis",
+          "offset",
+          "thickness",
+          "top",
+          "bottom",
+          "polygon"
+        ],
+        "type": "object"
+      },
+      "RoomFloor": {
+        "properties": {
+          "finished_floor": {
+            "description": "Altitude du sol fini en mm (REQ-07).",
+            "format": "double",
+            "type": "number"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id",
+          "level_id",
+          "finished_floor"
+        ],
+        "type": "object"
+      },
+      "SlabBasis": {
+        "description": "Ce que suit le contour d'un plancher.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Emprise extérieure des murs du niveau (REQ-01), recalculée quand les murs changent.",
+            "properties": {
+              "kind": {
+                "const": "level",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Contour d'une pièce (REQ-02), recalculé avec elle ; libre si la pièce disparaît.",
+            "properties": {
+              "kind": {
+                "const": "room",
+                "type": "string"
+              },
+              "room_id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "room_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Contour saisi (REQ-03).",
+            "properties": {
+              "kind": {
+                "const": "free",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "rooms": {
+        "description": "Sol fini de chaque pièce.",
+        "items": {
+          "$ref": "#/$defs/RoomFloor"
+        },
+        "type": "array"
+      },
+      "slabs": {
+        "items": {
+          "$ref": "#/$defs/ListedSlab"
+        },
+        "type": "array"
+      },
+      "steps": {
+        "description": "Ressauts entre pièces voisines (REQ-08), avertissement `warning-floor-step`.",
+        "items": {
+          "$ref": "#/$defs/FloorStep"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "slabs",
+      "rooms",
+      "steps"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "slab.list"
+}

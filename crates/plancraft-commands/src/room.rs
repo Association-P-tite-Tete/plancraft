@@ -11,7 +11,9 @@
 //! de son compteur de pièces, pour que rétablir et rejouer redonnent les mêmes.
 
 use plancraft_geom::rooms::{overlap_area, region_area, room_regions, Region};
-use plancraft_model::{Level, Project, ProjectId, Room, RoomState, RoomUsage, Wall, WallType};
+use plancraft_model::{
+    Level, Project, ProjectId, Room, RoomState, RoomUsage, SlabBasis, Wall, WallType,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -37,25 +39,7 @@ fn room_not_found(id: ProjectId) -> CommandError {
 
 /// Identifiant de la `n`-ième pièce créée sur le niveau `level` (UUID version 8).
 pub fn room_id(level: ProjectId, n: u32) -> ProjectId {
-    let fnv = |seed: u64| {
-        let mut h = seed;
-        for b in level
-            .as_bytes()
-            .iter()
-            .chain(&n.to_le_bytes())
-            .chain(b"room")
-        {
-            h ^= u64::from(*b);
-            h = h.wrapping_mul(0x0100_0000_01b3);
-        }
-        h
-    };
-    let mut bytes = [0u8; 16];
-    bytes[..8].copy_from_slice(&fnv(0xcbf2_9ce4_8422_2325).to_be_bytes());
-    bytes[8..].copy_from_slice(&fnv(0x8422_2325_cbf2_9ce4).to_be_bytes());
-    bytes[6] = (bytes[6] & 0x0f) | 0x80;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    ProjectId::from_bytes(bytes)
+    plancraft_model::derived_id(level, n, b"room")
 }
 
 /// Bilan d'une détection.
@@ -163,20 +147,27 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
         let types_changed = old.is_none_or(|o| o.wall_types != p.wall_types);
         for level in p.levels.iter_mut() {
             let prev = old.and_then(|o| o.levels.iter().find(|l| l.id == level.id));
+            let level_slab_empty = level
+                .slabs
+                .iter()
+                .any(|s| s.basis == SlabBasis::Level && s.polygon.is_empty());
             let changed = match prev {
                 Some(prev) => types_changed || boundaries(&prev.walls) != boundaries(&level.walls),
                 None => !level.walls.is_empty() && level.rooms.is_empty(),
-            };
+            } || (level_slab_empty && !level.walls.is_empty());
             if !changed {
                 continue;
             }
             let rooms_before = (level.rooms.clone(), level.room_counter);
+            let slabs_before = level.slabs.clone();
             detect_level(level, &types, &language);
-            if (level.rooms.clone(), level.room_counter) == rooms_before {
+            // Planchers liés au niveau ou aux pièces (S04.1/REQ-01, REQ-10).
+            crate::slab::sync_level(level, &types);
+            let Some(prev) = prev else {
                 continue;
-            }
-            // Pièces à remettre à l'annulation : celles d'avant la commande.
-            if let Some(prev) = prev {
+            };
+            // État à remettre à l'annulation : celui d'avant la commande.
+            if (level.rooms.clone(), level.room_counter) != rooms_before {
                 steps.push(Inverse::new(
                     RoomRestore::NAME,
                     RestoreInput {
@@ -184,6 +175,17 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
                         level_id: prev.id,
                         rooms: prev.rooms.clone(),
                         room_counter: prev.room_counter,
+                    },
+                ));
+                target_doc = Some(name.clone());
+            }
+            if level.slabs != slabs_before {
+                steps.push(Inverse::new(
+                    crate::slab::SlabRestore::NAME,
+                    crate::slab::RestoreInput {
+                        doc: name.clone(),
+                        level_id: prev.id,
+                        slabs: prev.slabs.clone(),
                     },
                 ));
                 target_doc = Some(name.clone());
