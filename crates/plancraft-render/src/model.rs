@@ -1,5 +1,5 @@
 //! Traduction du modèle en scène de vue plan : pièces (S05.1), murs (S03.1), doublages (S03.3),
-//! portes et fenêtres (S03.4, S03.5), trémies (S04.2).
+//! portes et fenêtres (S03.4, S03.5), trémies (S04.2), escaliers (S04.3).
 
 use plancraft_geom::WallFrame;
 use plancraft_model::{
@@ -145,6 +145,24 @@ pub fn plan_scene(p: &Project) -> Scene {
                 }
             }
         }
+        // Escaliers (S04.3/REQ-11) : emprise, nez de marche (en pointillé au-delà de la ligne de
+        // coupe), ligne de foulée et flèche de montée.
+        for st in &level.stairs {
+            let Ok(c) = plancraft_commands::stair::compute(p, level, st) else {
+                continue;
+            };
+            for (shape, category) in stair_symbol(&c) {
+                items.push(Item {
+                    object_id: st.id,
+                    level_id: level.id,
+                    category: category.into(),
+                    version: fingerprint(shape.points()),
+                    shape,
+                    layers: Vec::new(),
+                    stroke: true,
+                });
+            }
+        }
         for upper in p
             .levels
             .iter()
@@ -213,6 +231,46 @@ const PANEL: f64 = 40.0;
 const SHUTTER_BOX_DEPTH: f64 = 150.0;
 
 /// Symbole de plan d'une porte ou d'une fenêtre : formes et catégorie de style (`opening`, ou
+/// Hauteur conventionnelle du plan de coupe d'une vue en plan, au-dessus du pied de l'escalier
+/// (convention de dessin, pas une règle).
+const CUT_HEIGHT: f64 = 1000.0;
+/// Longueur des branches de la flèche de montée, en mm.
+const ARROW: f64 = 150.0;
+
+/// Symbole d'un escalier : emprise, nez de marche jusqu'à la ligne de coupe puis en pointillé,
+/// ligne de coupe en biais, ligne de foulée et flèche de montée.
+fn stair_symbol(c: &plancraft_commands::stair::Computed) -> Vec<(Shape, &'static str)> {
+    let l = &c.layout;
+    let mut out = Vec::new();
+    let mut outline = l.footprint.clone();
+    if let Some(f) = l.footprint.first() {
+        outline.push(*f);
+    }
+    out.push((Shape::Polyline(outline), "stair"));
+    // Nez de marche `k` à la hauteur `k · h` au-dessus du pied (k = 0 : première contremarche).
+    let cut = ((CUT_HEIGHT / c.riser_height).floor() as usize).min(l.nosings.len() - 1);
+    for (k, n) in l.nosings.iter().enumerate() {
+        out.push((
+            Shape::Polyline(n.to_vec()),
+            if k <= cut { "stair" } else { "hidden" },
+        ));
+    }
+    if cut + 1 < l.nosings.len() {
+        let (a, b) = (l.nosings[cut], l.nosings[cut + 1]);
+        out.push((Shape::Polyline(vec![a[0], b[1]]), "stair"));
+    }
+    out.push((Shape::Polyline(l.walking_line.clone()), "stair"));
+    if let [.., p, q] = l.walking_line[..] {
+        let ang = (q[1] - p[1]).atan2(q[0] - p[0]);
+        let head = |d: f64| {
+            let t = ang + std::f64::consts::PI + d;
+            [q[0] + ARROW * t.cos(), q[1] + ARROW * t.sin()]
+        };
+        out.push((Shape::Polyline(vec![head(0.5), q, head(-0.5)]), "stair"));
+    }
+    out
+}
+
 /// Symbole d'une trémie : contour fermé et croix de vide (sommet 0 vers n/2, sommet 1 vers
 /// n/2 + 1).
 fn opening_symbol(ring: &[Point]) -> Vec<(Shape, &'static str)> {

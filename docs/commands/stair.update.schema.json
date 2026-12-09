@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie un escalier (forme, position, largeur, marches, giron, place disponible).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "rule_missing_for_country",
+    "stair_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Reset": {
+        "description": "Paramètre à rendre automatique.",
+        "enum": [
+          "risers",
+          "going",
+          "max_run"
+        ],
+        "type": "string"
+      },
+      "StairShape": {
+        "description": "Forme d'escalier (S04.3/REQ-02). Gauche ou droite : sens du virage en montant.",
+        "oneOf": [
+          {
+            "const": "straight",
+            "description": "Droit, une seule volée.",
+            "type": "string"
+          },
+          {
+            "const": "quarter_left",
+            "description": "Quart tournant à gauche (virage de 90° balancé).",
+            "type": "string"
+          },
+          {
+            "const": "quarter_right",
+            "description": "Quart tournant à droite.",
+            "type": "string"
+          },
+          {
+            "const": "half",
+            "description": "Demi-tour (virage de 180° balancé, vers la gauche ; le miroir s'obtient en retournant\nla direction).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "direction_deg": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "going": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "max_run": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "origin": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "reset": {
+        "description": "Paramètres imposés à rendre automatiques : `risers`, `going`, `max_run`.",
+        "items": {
+          "$ref": "#/$defs/Reset"
+        },
+        "type": "array"
+      },
+      "risers": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "shape": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/StairShape"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "stair_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "stringer": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "to_level_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "width": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "stair_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified` ou `translation_missing`.",
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "rule_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Résultat commun de création et de modification.",
+    "properties": {
+      "footprint": {
+        "description": "Emprise au sol `[[x, y]…]`.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": "array"
+      },
+      "going": {
+        "format": "double",
+        "type": "number"
+      },
+      "rise": {
+        "description": "Hauteur à monter en mm.",
+        "format": "double",
+        "type": "number"
+      },
+      "riser_height": {
+        "format": "double",
+        "type": "number"
+      },
+      "risers": {
+        "description": "Nombre de hauteurs de marche.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "run": {
+        "description": "Longueur de reculement en mm.",
+        "format": "double",
+        "type": "number"
+      },
+      "stair_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "`stair_blondel_out_of_range`, `rule_unverified`.",
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "stair_id",
+      "rise",
+      "risers",
+      "riser_height",
+      "going",
+      "footprint",
+      "run",
+      "warnings"
+    ],
+    "title": "StairOutput",
+    "type": "object"
+  },
+  "title": "stair.update"
+}

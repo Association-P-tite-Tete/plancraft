@@ -259,6 +259,7 @@ fn aller_retour_par_proprietes() {
                 room_counter: 0,
                 slabs: Vec::new(),
                 slab_openings: Vec::new(),
+                stairs: Vec::new(),
             });
         }
         let opened =
@@ -283,6 +284,7 @@ fn req13_cache_par_contenu() {
             room_counter: 0,
             slabs: Vec::new(),
             slab_openings: Vec::new(),
+            stairs: Vec::new(),
         });
     }
     // Résultat dérivé fictif par niveau (en attendant les maillages des murs).

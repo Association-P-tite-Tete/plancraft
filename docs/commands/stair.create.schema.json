@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée un escalier droit, quart tournant ou demi-tour entre deux niveaux : marches, giron, emprise et reculement calculés.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "rule_missing_for_country"
+  ],
+  "input": {
+    "$defs": {
+      "StairShape": {
+        "description": "Forme d'escalier (S04.3/REQ-02). Gauche ou droite : sens du virage en montant.",
+        "oneOf": [
+          {
+            "const": "straight",
+            "description": "Droit, une seule volée.",
+            "type": "string"
+          },
+          {
+            "const": "quarter_left",
+            "description": "Quart tournant à gauche (virage de 90° balancé).",
+            "type": "string"
+          },
+          {
+            "const": "quarter_right",
+            "description": "Quart tournant à droite.",
+            "type": "string"
+          },
+          {
+            "const": "half",
+            "description": "Demi-tour (virage de 180° balancé, vers la gauche ; le miroir s'obtient en retournant\nla direction).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "direction_deg": {
+        "description": "Direction de montée, en degrés.",
+        "format": "double",
+        "type": "number"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "from_level_id": {
+        "description": "Niveau de départ.",
+        "format": "uuid",
+        "type": "string"
+      },
+      "going": {
+        "description": "Giron imposé en mm.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "max_run": {
+        "description": "Reculement disponible en mm.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "origin": {
+        "description": "Milieu de la première contremarche, en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "risers": {
+        "description": "Nombre de hauteurs imposé.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "shape": {
+        "$ref": "#/$defs/StairShape",
+        "description": "`straight`, `quarter_left`, `quarter_right` ou `half`."
+      },
+      "stair_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "stringer": {
+        "description": "Épaisseur des limons en mm (0 par défaut).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "to_level_id": {
+        "description": "Niveau d'arrivée.",
+        "format": "uuid",
+        "type": "string"
+      },
+      "width": {
+        "description": "Largeur en mm, limons compris.",
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "doc",
+      "from_level_id",
+      "to_level_id",
+      "shape",
+      "origin",
+      "direction_deg",
+      "width"
+    ],
+    "title": "CreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified` ou `translation_missing`.",
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "rule_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Résultat commun de création et de modification.",
+    "properties": {
+      "footprint": {
+        "description": "Emprise au sol `[[x, y]…]`.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": "array"
+      },
+      "going": {
+        "format": "double",
+        "type": "number"
+      },
+      "rise": {
+        "description": "Hauteur à monter en mm.",
+        "format": "double",
+        "type": "number"
+      },
+      "riser_height": {
+        "format": "double",
+        "type": "number"
+      },
+      "risers": {
+        "description": "Nombre de hauteurs de marche.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "run": {
+        "description": "Longueur de reculement en mm.",
+        "format": "double",
+        "type": "number"
+      },
+      "stair_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "`stair_blondel_out_of_range`, `rule_unverified`.",
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "stair_id",
+      "rise",
+      "risers",
+      "riser_height",
+      "going",
+      "footprint",
+      "run",
+      "warnings"
+    ],
+    "title": "StairOutput",
+    "type": "object"
+  },
+  "title": "stair.create"
+}

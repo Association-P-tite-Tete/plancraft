@@ -6,7 +6,7 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 11;
+pub const SCHEMA_VERSION: u32 = 12;
 
 /// Migration du JSON brut d'une version `n` à `n + 1`.
 pub type Migration = fn(Value) -> Result<Value, FormatError>;
@@ -15,7 +15,7 @@ pub type Migration = fn(Value) -> Result<Value, FormatError>;
 /// `MIGRATIONS.len() + 1 == SCHEMA_VERSION`.
 pub const MIGRATIONS: &[Migration] = &[
     v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
-    v10_to_v11,
+    v10_to_v11, v11_to_v12,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et
@@ -128,6 +128,12 @@ pub fn v9_to_v10(value: Value) -> Result<Value, FormatError> {
 /// Version 10 → 11 (S04.2) : trémies des niveaux (`slab_openings`) ; champ facultatif, rien à
 /// réécrire.
 pub fn v10_to_v11(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 11 → 12 (S04.3) : escaliers des niveaux (`stairs`) ; champ facultatif, rien à
+/// réécrire.
+pub fn v11_to_v12(value: Value) -> Result<Value, FormatError> {
     Ok(value)
 }
 

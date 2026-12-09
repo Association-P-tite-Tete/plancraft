@@ -125,6 +125,8 @@ pub struct RuleAtDate {
     pub id: String,
     pub country: String,
     pub domain: String,
+    /// `regulation` ou `practice` (règle de l'art, non obligatoire).
+    pub nature: plancraft_rules::Nature,
     pub valid_from: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub valid_until: Option<String>,
@@ -144,6 +146,7 @@ impl From<Resolved<'_>> for RuleAtDate {
             id: r.rule.id.clone(),
             country: r.rule.country.clone(),
             domain: r.rule.domain.clone(),
+            nature: r.rule.nature,
             valid_from: v.valid_from.clone(),
             valid_until: v.valid_until.clone(),
             parameters: v.parameters.clone(),

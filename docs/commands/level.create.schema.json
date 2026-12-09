@@ -711,6 +711,113 @@
           }
         ]
       },
+      "Stair": {
+        "additionalProperties": false,
+        "description": "Escalier paramétrique entre deux niveaux (S04.3). Seuls les paramètres sont enregistrés :\nhauteur à monter, marches et contrôles se recalculent quand les niveaux bougent.",
+        "properties": {
+          "direction_deg": {
+            "description": "Direction de montée de la première volée, en degrés (0 = +x, sens trigonométrique).",
+            "format": "double",
+            "type": "number"
+          },
+          "going": {
+            "description": "Giron imposé en mm ; absent : déduit de la loi de Blondel (et de `max_run`).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "max_run": {
+            "description": "Longueur de reculement disponible en mm (place au sol dans le sens de montée).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "origin": {
+            "description": "Milieu de la première contremarche (pied de l'escalier), en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "risers": {
+            "description": "Nombre de hauteurs de marche imposé ; absent : choisi au plus près de la hauteur visée.",
+            "format": "uint32",
+            "minimum": 2,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "shape": {
+            "$ref": "#/$defs/StairShape"
+          },
+          "stringer": {
+            "description": "Épaisseur des limons en mm.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "to_level_id": {
+            "description": "Niveau d'arrivée.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "width": {
+            "description": "Largeur de l'escalier, limons compris, en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "to_level_id",
+          "shape",
+          "origin",
+          "direction_deg",
+          "width"
+        ],
+        "type": "object"
+      },
+      "StairShape": {
+        "description": "Forme d'escalier (S04.3/REQ-02). Gauche ou droite : sens du virage en montant.",
+        "oneOf": [
+          {
+            "const": "straight",
+            "description": "Droit, une seule volée.",
+            "type": "string"
+          },
+          {
+            "const": "quarter_left",
+            "description": "Quart tournant à gauche (virage de 90° balancé).",
+            "type": "string"
+          },
+          {
+            "const": "quarter_right",
+            "description": "Quart tournant à droite.",
+            "type": "string"
+          },
+          {
+            "const": "half",
+            "description": "Demi-tour (virage de 180° balancé, vers la gauche ; le miroir s'obtient en retournant\nla direction).",
+            "type": "string"
+          }
+        ]
+      },
       "Wall": {
         "additionalProperties": false,
         "description": "Mur droit (S03.1). Seuls ses paramètres sont enregistrés : contour et raccords avec les murs\nvoisins sont calculés (`plancraft-geom`).",
@@ -940,6 +1047,16 @@
         "description": "Planchers à remettre (annulation de `level.delete`) ; par défaut le plancher du niveau\n(S04.1/REQ-01).",
         "items": {
           "$ref": "#/$defs/Slab"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "stairs": {
+        "description": "Escaliers (S04.3), pour rétablir un niveau supprimé.",
+        "items": {
+          "$ref": "#/$defs/Stair"
         },
         "type": [
           "array",

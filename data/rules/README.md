@@ -14,6 +14,8 @@ passage, distance…) vient de ces fichiers, jamais du code (invariant INV-7).
 
 - `id` : `pays.domaine.nom`, en minuscules (`fr.surface.habitable`).
 - `summary` : résumé **reformulé** par langue, la langue du pays obligatoire. Jamais d'extrait
+- `nature` (facultatif) : `regulation` (texte réglementaire, par défaut) ou `practice` (règle de
+  l'art, usage de la profession non obligatoire, par exemple la loi de Blondel).
   recopié d'une norme payante : une norme se cite par sa référence.
 - `check` (facultatif) : contrôle évalué par `rules.check` (`min` ou `max` d'une propriété d'objet
   comparée à un paramètre).

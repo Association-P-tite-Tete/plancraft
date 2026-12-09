@@ -669,6 +669,59 @@ pub struct Level {
     /// niveau qu'elles recouvrent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub slab_openings: Vec<SlabOpening>,
+    /// Escaliers qui partent de ce niveau (S04.3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stairs: Vec<Stair>,
+}
+
+/// Forme d'escalier (S04.3/REQ-02). Gauche ou droite : sens du virage en montant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StairShape {
+    /// Droit, une seule volée.
+    Straight,
+    /// Quart tournant à gauche (virage de 90° balancé).
+    QuarterLeft,
+    /// Quart tournant à droite.
+    QuarterRight,
+    /// Demi-tour (virage de 180° balancé, vers la gauche ; le miroir s'obtient en retournant
+    /// la direction).
+    Half,
+}
+
+/// Escalier paramétrique entre deux niveaux (S04.3). Seuls les paramètres sont enregistrés :
+/// hauteur à monter, marches et contrôles se recalculent quand les niveaux bougent.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Stair {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Niveau d'arrivée.
+    pub to_level_id: ProjectId,
+    pub shape: StairShape,
+    /// Milieu de la première contremarche (pied de l'escalier), en mm.
+    pub origin: [f64; 2],
+    /// Direction de montée de la première volée, en degrés (0 = +x, sens trigonométrique).
+    pub direction_deg: f64,
+    /// Largeur de l'escalier, limons compris, en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub width: f64,
+    /// Nombre de hauteurs de marche imposé ; absent : choisi au plus près de la hauteur visée.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 2))]
+    pub risers: Option<u32>,
+    /// Giron imposé en mm ; absent : déduit de la loi de Blondel (et de `max_run`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub going: Option<f64>,
+    /// Épaisseur des limons en mm.
+    #[serde(default, skip_serializing_if = "is_default")]
+    #[schemars(range(min = 0.0))]
+    pub stringer: f64,
+    /// Longueur de reculement disponible en mm (place au sol dans le sens de montée).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub max_run: Option<f64>,
 }
 
 /// Usage d'une trémie (S04.2/REQ-03).
@@ -986,6 +1039,7 @@ impl Project {
                 room_counter: 0,
                 slabs: vec![Slab::for_level(rdc_id)],
                 slab_openings: Vec::new(),
+                stairs: Vec::new(),
             }],
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
