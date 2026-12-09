@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie le nom, l'usage ou la couleur d'une pièce.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "room_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "RoomUsage": {
+        "description": "Usage d'une pièce (S05.1/REQ-07) ; libellés traduits par `room-usage-<usage>`.",
+        "enum": [
+          "living",
+          "dining",
+          "kitchen",
+          "bedroom",
+          "office",
+          "bathroom",
+          "shower_room",
+          "wc",
+          "hallway",
+          "entrance",
+          "laundry",
+          "storage",
+          "dressing",
+          "garage",
+          "cellar",
+          "attic",
+          "technical_room",
+          "veranda",
+          "other"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "color": {
+        "description": "Couleur `#rrggbb`.",
+        "pattern": "^#[0-9a-fA-F]{6}$",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "name": {
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "room_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "usage": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RoomUsage"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Usage de la pièce (liste fermée, libellés traduits)."
+      }
+    },
+    "required": [
+      "doc",
+      "room_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "room_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "room_id"
+    ],
+    "title": "UpdateOutput",
+    "type": "object"
+  },
+  "title": "room.update"
+}

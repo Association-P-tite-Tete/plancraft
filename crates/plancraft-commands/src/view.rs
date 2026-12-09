@@ -298,6 +298,11 @@ pub fn styles() -> Vec<Style> {
         hatching: true,
         categories: BTreeMap::from([
             ("wall", solid(0.5, BLACK, Some(WHITE))),
+            ("room", solid(0.0, BLACK, Some([246, 243, 236, 255]))),
+            (
+                "room_not_closed",
+                solid(0.0, BLACK, Some([252, 226, 222, 255])),
+            ),
             ("opening", solid(0.25, BLACK, None)),
             ("electrical", solid(0.25, BLACK, None)),
             ("furniture", solid(0.18, [90, 90, 90, 255], None)),
@@ -322,6 +327,11 @@ pub fn styles() -> Vec<Style> {
         hatching: false,
         categories: BTreeMap::from([
             ("wall", solid(0.25, LIGHT_GREY, Some(WHITE))),
+            ("room", solid(0.0, BLACK, None)),
+            (
+                "room_not_closed",
+                solid(0.0, BLACK, Some([252, 226, 222, 255])),
+            ),
             ("opening", solid(0.18, LIGHT_GREY, None)),
             ("electrical", solid(0.35, BLACK, None)),
             ("furniture", solid(0.18, LIGHT_GREY, None)),

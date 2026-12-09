@@ -5,6 +5,7 @@
 //! `PLANCRAFT_UPDATE_REFERENCES=1 cargo test -p plancraft-render --test plan`.
 
 mod common;
+mod gpu;
 
 use std::time::Instant;
 
@@ -17,28 +18,12 @@ use plancraft_render::{Adapter, Image, PlanRenderer, Scene, SpatialIndex};
 const THRESHOLD: u8 = 64;
 const MAX_DIFFERENT: f64 = 0.01;
 
-/// Ouvre le rendu, ou passe le test quand la machine n'a aucun adaptateur (runner macOS
-/// virtualisé sans Metal). En CI Linux, `PLANCRAFT_REQUIRE_GPU=1` rend l'adaptateur obligatoire :
-/// lavapipe y est installé, les tests de rendu tournent toujours au moins là.
-fn open(adapter: Adapter) -> Option<PlanRenderer> {
-    match PlanRenderer::new(adapter) {
-        Ok(r) => Some(r),
-        Err(e) if std::env::var_os("PLANCRAFT_REQUIRE_GPU").is_some() => {
-            panic!("adaptateur graphique obligatoire : {e:?}")
-        }
-        Err(e) => {
-            eprintln!("rendu ignoré, aucun adaptateur : {e:?}");
-            None
-        }
-    }
-}
-
 macro_rules! renderer {
     () => {
         renderer!(Adapter::Auto)
     };
     ($adapter:expr) => {
-        match open($adapter) {
+        match gpu::open($adapter) {
             Some(r) => r,
             None => return,
         }

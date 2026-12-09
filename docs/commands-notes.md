@@ -44,6 +44,11 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 - En bref : entrée `{name}` ; sortie `{name, kind, summary_key, input_schema, output_schema, errors}`
 - Story : S02.1
 
+## command.sequence
+
+- En bref : entrée `{doc, steps: [{command, input}]}` ; exécute les étapes dans l'ordre sur le document `doc` (qui remplace celui de chaque étape), hors historique ; sert d'annulation à une commande modifiante suivie de la détection des pièces (inverse de la commande, puis `room.restore`) ; sortie `{steps}`
+- Story : S05.1
+
 # Domaine project : Projet
 
 Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`, renvoyé par
@@ -350,6 +355,41 @@ Son contour s'arrête sur les murs voisins et les doublages plus anciens (angle 
 
 - En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{linings: [{lining_id, host_wall_id, level_id, side, from, to, mode, insulation, air_gap?, board, thickness, outline, layers}]}` ; `outline` = morceaux calculés
 - Story : S03.3
+
+# Domaine room : Pièces
+
+Une pièce est un espace d'un niveau fermé par des murs, cloisons ou doublages ; son contour suit
+leurs faces intérieures (anneau extérieur puis trous : un poteau ou un mur isolé dans la pièce en
+est un trou). Une porte ou une fenêtre ne relie pas deux pièces. Les pièces sont recalculées
+automatiquement après toute commande qui change les limites d'un niveau, dans la même opération
+d'historique : annuler remet les pièces d'avant, noms compris. Une pièce garde son identifiant
+tant qu'elle recouvre le plus sa version précédente : coupée en deux, la plus grande partie le
+garde ; deux pièces fusionnées, la plus grande le garde. Une pièce dont l'espace n'est plus fermé
+reste, état `not_closed`, avec son dernier contour. Nom par défaut « Pièce N » dans la langue du
+projet. Usages : `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`, `shower_room`,
+`wc`, `hallway`, `entrance`, `laundry`, `storage`, `dressing`, `garage`, `cellar`, `attic`,
+`technical_room`, `veranda`, `other` (libellés `room-usage-*`).
+
+## room.detect
+
+- En bref : entrée `{doc, level_id}` ; recalcule les pièces du niveau en gardant identifiants, noms et usages ; sortie `{created, updated, unclosed}` ; inverse : `room.restore`
+- Story : S05.1
+
+## room.update
+
+- En bref : entrée `{doc, room_id, name?, usage?, color?: "#rrggbb"}` ; sortie `{room_id}` ; inverse : `room.restore`
+- Erreurs : `doc_not_found`, `room_not_found`, `invalid_input` (nom vide, usage inconnu, couleur mal formée)
+- Story : S05.1
+
+## room.restore
+
+- En bref : entrée `{doc, level_id, rooms, room_counter}` ; remet les pièces d'un niveau telles quelles ; sert d'annulation ; sortie `{}` ; inverse : `room.restore`
+- Story : S05.1
+
+## room.list
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{rooms: [{room_id, level_id, name, usage?, color?, polygon, state}]}` ; `polygon` = anneau extérieur puis trous, `state` = `closed` ou `not_closed`
+- Story : S05.1
 
 # Domaine view : Vue
 

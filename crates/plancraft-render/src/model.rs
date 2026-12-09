@@ -1,7 +1,10 @@
-//! Traduction du modèle en scène de vue plan (S03.1 pour les murs, S03.3 pour les doublages).
+//! Traduction du modèle en scène de vue plan : pièces (S05.1), murs (S03.1), doublages (S03.3),
+//! portes et fenêtres (S03.4, S03.5).
 
 use plancraft_geom::WallFrame;
-use plancraft_model::{HingeSide, Opening, OpeningKind, Project, ProjectId, ShutterBox, WallSide};
+use plancraft_model::{
+    HingeSide, Opening, OpeningKind, Project, ProjectId, RoomState, ShutterBox, WallSide,
+};
 
 use crate::scene::{Item, Layer, Point, Scene, Shape};
 
@@ -10,6 +13,25 @@ use crate::scene::{Item, Layer, Point, Scene, Shape};
 pub fn plan_scene(p: &Project) -> Scene {
     let mut items = Vec::new();
     for level in &p.levels {
+        // Pièces (S05.1) en premier, sous les murs : fond clair, alerte si non fermée.
+        for room in &level.rooms {
+            let Some(outer) = room.polygon.first() else {
+                continue;
+            };
+            items.push(Item {
+                object_id: room.id,
+                level_id: level.id,
+                category: match room.state {
+                    RoomState::Closed => "room",
+                    RoomState::NotClosed => "room_not_closed",
+                }
+                .into(),
+                version: fingerprint(outer),
+                shape: Shape::Polygon(outer.clone()),
+                layers: Vec::new(),
+                stroke: false,
+            });
+        }
         let geom = plancraft_geom::level_walls_typed(&level.walls, &p.wall_types);
         for ((wall, pieces), layers) in level.walls.iter().zip(&geom.pieces).zip(&geom.layers) {
             // Couches hachurées selon leur matériau (S03.2) ; un mur simple n'a pas de hachure.

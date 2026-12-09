@@ -6,14 +6,16 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 7;
+pub const SCHEMA_VERSION: u32 = 8;
 
 /// Migration du JSON brut d'une version `n` à `n + 1`.
 pub type Migration = fn(Value) -> Result<Value, FormatError>;
 
 /// Migrations successives : l'élément `i` passe de la version `i + 1` à `i + 2`.
 /// `MIGRATIONS.len() + 1 == SCHEMA_VERSION`.
-pub const MIGRATIONS: &[Migration] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7];
+pub const MIGRATIONS: &[Migration] = &[
+    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8,
+];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et
 /// `height` devient `storey_height`. Type déduit de l'altitude : négative → cave, nulle →
@@ -79,6 +81,13 @@ pub fn v5_to_v6(value: Value) -> Result<Value, FormatError> {
 /// Version 6 → 7 (S03.5) : fenêtres (types d'ouverture, `sill`, `shutter`, `setting`) ;
 /// champs facultatifs, rien à réécrire.
 pub fn v6_to_v7(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 7 → 8 (S05.1) : pièces des niveaux (`rooms`, `room_counter`) ; champs facultatifs,
+/// rien à réécrire (les pièces apparaissent à la prochaine modification des murs ou avec
+/// `room.detect`).
+pub fn v7_to_v8(value: Value) -> Result<Value, FormatError> {
     Ok(value)
 }
 

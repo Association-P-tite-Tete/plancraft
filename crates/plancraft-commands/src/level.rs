@@ -91,6 +91,12 @@ pub struct CreateInput {
     /// Murs à remettre sur le niveau (annulation de `level.delete`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub walls: Option<Vec<plancraft_model::Wall>>,
+    /// Pièces à remettre sur le niveau (annulation de `level.delete`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rooms: Option<Vec<plancraft_model::Room>>,
+    /// Compteur de pièces à remettre (annulation de `level.delete`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_counter: Option<u32>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -144,6 +150,8 @@ impl Mutation<Workspace> for LevelCreate {
             storey_height: input.storey_height,
             floor_thickness: input.floor_thickness,
             walls: input.walls.unwrap_or_default(),
+            rooms: input.rooms.unwrap_or_default(),
+            room_counter: input.room_counter.unwrap_or(0),
         };
         check_overlap(p, &level)?;
         p.levels.push(level);
@@ -342,6 +350,8 @@ impl Mutation<Workspace> for LevelDelete {
                     floor_thickness: level.floor_thickness,
                     level_id: Some(level.id),
                     walls: (!level.walls.is_empty()).then_some(level.walls),
+                    rooms: (!level.rooms.is_empty()).then_some(level.rooms),
+                    room_counter: (level.room_counter > 0).then_some(level.room_counter),
                 },
             ),
         })

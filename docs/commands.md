@@ -36,7 +36,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Archives (`archive.*`) | [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
-| Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist) |
+| Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
@@ -44,6 +44,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave) |
+| Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.zoom`](#viewzoom) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
@@ -235,6 +236,7 @@ Schéma : [`commands/autosave.tick.schema.json`](commands/autosave.tick.schema.j
 | --- | --- | --- |
 | `command.describe` | read | Décrit une commande : schémas d'entrée et de sortie, codes d'erreur. |
 | `command.list` | read | Liste toutes les commandes du registre, triées par nom. |
+| `command.sequence` | write | Exécute une suite de commandes dans l'ordre (annulation d'une commande suivie de la détection des pièces). |
 
 ### `command.describe`
 
@@ -285,6 +287,30 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/command.list.schema.json`](commands/command.list.schema.json)
+
+### `command.sequence`
+
+**write** : Exécute une suite de commandes dans l'ordre (annulation d'une commande suivie de la détection des pièces).
+
+- En bref : entrée `{doc, steps: [{command, input}]}` ; exécute les étapes dans l'ordre sur le document `doc` (qui remplace celui de chaque étape), hors historique ; sert d'annulation à une commande modifiante suivie de la détection des pièces (inverse de la commande, puis `room.restore`) ; sortie `{steps}`
+- Story : S05.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé ; remplace le document de chaque étape. |
+| `steps` | tableau de Inverse | oui | Commandes à exécuter dans l'ordre, chacune `{command, input}`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `steps` | entier (min 0) | oui | Nombre d'étapes exécutées. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/command.sequence.schema.json`](commands/command.sequence.schema.json)
 
 ## Portes (`door.*`)
 
@@ -524,6 +550,8 @@ Entrée :
 | `kind` | `cellar`, `basement`, `ground_floor`, `storey`, `attic` | oui | Type : `cellar` (cave), `basement` (sous-sol), `ground_floor` (rez-de-chaussée), `storey` (étage), `attic` (combles). |
 | `level_id` | texte ou `null` | non | Identifiant imposé (annulation d'une suppression, rejeu) ; par défaut un nouveau. |
 | `name` | texte | oui | Nom, unique dans le projet (`R+1`). |
+| `room_counter` | entier ou `null` (min 0) | non | Compteur de pièces à remettre (annulation de `level.delete`). |
+| `rooms` | tableau de Room ou `null` | non | Pièces à remettre sur le niveau (annulation de `level.delete`). |
 | `storey_height` | nombre (min 1.0) | oui | Hauteur d'étage en mm. |
 | `walls` | tableau de Wall ou `null` | non | Murs à remettre sur le niveau (annulation de `level.delete`). |
 
@@ -1079,6 +1107,129 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `path_required`.
 
 Schéma : [`commands/project.save.schema.json`](commands/project.save.schema.json)
+
+## Pièces (`room.*`)
+
+Une pièce est un espace d'un niveau fermé par des murs, cloisons ou doublages ; son contour suit
+leurs faces intérieures (anneau extérieur puis trous : un poteau ou un mur isolé dans la pièce en
+est un trou). Une porte ou une fenêtre ne relie pas deux pièces. Les pièces sont recalculées
+automatiquement après toute commande qui change les limites d'un niveau, dans la même opération
+d'historique : annuler remet les pièces d'avant, noms compris. Une pièce garde son identifiant
+tant qu'elle recouvre le plus sa version précédente : coupée en deux, la plus grande partie le
+garde ; deux pièces fusionnées, la plus grande le garde. Une pièce dont l'espace n'est plus fermé
+reste, état `not_closed`, avec son dernier contour. Nom par défaut « Pièce N » dans la langue du
+projet. Usages : `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`, `shower_room`,
+`wc`, `hallway`, `entrance`, `laundry`, `storage`, `dressing`, `garage`, `cellar`, `attic`,
+`technical_room`, `veranda`, `other` (libellés `room-usage-*`).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `room.detect` | write | Recalcule les pièces d'un niveau depuis les murs, cloisons et doublages en gardant les identifiants. |
+| `room.list` | read | Liste les pièces avec leur nom, leur usage, leur contour et leur état. |
+| `room.restore` | write | Remet les pièces d'un niveau telles qu'elles étaient (annulation). |
+| `room.update` | write | Modifie le nom, l'usage ou la couleur d'une pièce. |
+
+### `room.detect`
+
+**write** : Recalcule les pièces d'un niveau depuis les murs, cloisons et doublages en gardant les identifiants.
+
+- En bref : entrée `{doc, level_id}` ; recalcule les pièces du niveau en gardant identifiants, noms et usages ; sortie `{created, updated, unclosed}` ; inverse : `room.restore`
+- Story : S05.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui | Niveau dont les pièces sont recalculées. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `created` | tableau de texte | oui | Pièces nouvelles. |
+| `unclosed` | tableau de texte | oui | Pièces dont l'espace n'est plus fermé (REQ-05). |
+| `updated` | tableau de texte | oui | Pièces gardées, contour recalculé. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/room.detect.schema.json`](commands/room.detect.schema.json)
+
+### `room.list`
+
+**read** : Liste les pièces avec leur nom, leur usage, leur contour et leur état.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{rooms: [{room_id, level_id, name, usage?, color?, polygon, state}]}` ; `polygon` = anneau extérieur puis trous, `state` = `closed` ou `not_closed`
+- Story : S05.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement les pièces de ce niveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `rooms` | tableau de ListedRoom | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/room.list.schema.json`](commands/room.list.schema.json)
+
+### `room.restore`
+
+**write** : Remet les pièces d'un niveau telles qu'elles étaient (annulation).
+
+- En bref : entrée `{doc, level_id, rooms, room_counter}` ; remet les pièces d'un niveau telles quelles ; sert d'annulation ; sortie `{}` ; inverse : `room.restore`
+- Story : S05.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui |  |
+| `room_counter` | entier (min 0) | oui | Compteur de pièces du niveau. |
+| `rooms` | tableau de Room | oui | Pièces du niveau, telles quelles. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/room.restore.schema.json`](commands/room.restore.schema.json)
+
+### `room.update`
+
+**write** : Modifie le nom, l'usage ou la couleur d'une pièce.
+
+- En bref : entrée `{doc, room_id, name?, usage?, color?: "#rrggbb"}` ; sortie `{room_id}` ; inverse : `room.restore`
+- Erreurs : `doc_not_found`, `room_not_found`, `invalid_input` (nom vide, usage inconnu, couleur mal formée)
+- Story : S05.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `color` | texte ou `null` | non | Couleur `#rrggbb`. |
+| `doc` | texte | oui | Document visé. |
+| `name` | texte ou `null` | non |  |
+| `room_id` | texte | oui |  |
+| `usage` | `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`, `shower_room`, `wc`, `hallway`, `entrance`, `laundry`, `storage`, `dressing`, `garage`, `cellar`, `attic`, `technical_room`, `veranda`, `other` ou `null` | non | Usage de la pièce (liste fermée, libellés traduits). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `room_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `room_not_found`.
+
+Schéma : [`commands/room.update.schema.json`](commands/room.update.schema.json)
 
 ## Vue (`view.*`)
 

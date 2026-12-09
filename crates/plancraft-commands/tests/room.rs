@@ -1,0 +1,415 @@
+//! Tests de la story S05.1 : détection des pièces (tableau « Vérification »).
+//! REQ-12 (ouvertures libres) attend S03.6.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use plancraft_commands::{registry, CommandError, Env, Registry, Workspace};
+use serde_json::{json, Value};
+
+struct TestEnv(AtomicU64);
+impl Env for TestEnv {
+    fn now_millis(&self) -> i64 {
+        1_796_651_100_000
+    }
+    fn random_bytes(&self) -> [u8; 10] {
+        let mut b = [0u8; 10];
+        b[2..].copy_from_slice(&self.0.fetch_add(1, Ordering::SeqCst).to_be_bytes());
+        b
+    }
+}
+
+struct T {
+    reg: Registry<Workspace>,
+    ws: Workspace,
+    doc: String,
+    l0: String,
+}
+
+impl T {
+    fn new() -> Self {
+        let reg = registry();
+        let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+        let doc = reg
+            .execute(
+                "project.new",
+                json!({"name": "Maison", "country": "FR"}),
+                &mut ws,
+            )
+            .unwrap()
+            .output["doc"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let l0 = ws.docs[&doc].project.levels[0].id.to_string();
+        Self { reg, ws, doc, l0 }
+    }
+    fn exec(&mut self, name: &str, mut input: Value) -> Result<Value, CommandError> {
+        input["doc"] = self.doc.clone().into();
+        self.reg
+            .execute(name, input, &mut self.ws)
+            .map(|o| o.output)
+    }
+    fn run(&mut self, name: &str, input: Value) -> Value {
+        self.exec(name, input)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+    }
+    fn ids(v: &Value) -> Vec<String> {
+        v["wall_ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_owned())
+            .collect()
+    }
+}
+
+fn area(poly: &Value) -> f64 {
+    let p: Vec<[f64; 2]> = serde_json::from_value(poly.clone()).unwrap();
+    let n = p.len();
+    (0..n)
+        .map(|i| {
+            let (a, b) = (p[i], p[(i + 1) % n]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum::<f64>()
+        .abs()
+        / 2.0
+}
+
+fn bbox(outline: &Value) -> [f64; 4] {
+    let mut b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+    for ring in outline.as_array().unwrap() {
+        for q in ring.as_array().unwrap() {
+            let (x, y) = (q[0].as_f64().unwrap(), q[1].as_f64().unwrap());
+            b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
+        }
+    }
+    b
+}
+
+fn close(a: f64, b: f64) -> bool {
+    (a - b).abs() < 1e-6
+}
+
+impl T {
+    /// Pièce intérieure 5000 × 4000 : murs de 200 axés autour du rectangle intérieur.
+    fn rect(&mut self) -> Vec<String> {
+        let l0 = self.l0.clone();
+        T::ids(&self.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[-100, -100], [5100, -100], [5100, 4100], [-100, 4100]], "closed": true, "thickness": 200}),
+        ))
+    }
+    fn rooms(&mut self) -> Vec<Value> {
+        self.run("room.list", json!({}))["rooms"]
+            .as_array()
+            .unwrap()
+            .clone()
+    }
+}
+
+fn region_area(r: &Value) -> f64 {
+    let rings = r.as_array().unwrap();
+    area(&rings[0]) - rings[1..].iter().map(area).sum::<f64>()
+}
+
+#[test]
+fn req01_req08_req10_detection() {
+    let mut t = T::new();
+    t.rect();
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 1);
+    let r = &rooms[0];
+    assert_eq!(r["name"], json!("Pièce 1"));
+    assert_eq!(r["state"], json!("closed"));
+    assert_eq!(r["level_id"], json!(t.l0));
+    assert_eq!(bbox(&json!([r["polygon"][0]])), [0.0, 0.0, 5000.0, 4000.0]);
+    assert!(close(region_area(&r["polygon"]), 20_000_000.0));
+}
+
+#[test]
+fn req02_mur_deplace_meme_identifiant() {
+    let mut t = T::new();
+    let w = t.rect();
+    let id = t.rooms()[0]["room_id"].clone();
+    // Le mur droit (x = 5100) et ses voisins suivent : on déplace le mur de 500 vers l'extérieur.
+    t.run("wall.update", json!({"wall_id": w[0], "end": [5600, -100]}));
+    t.run(
+        "wall.update",
+        json!({"wall_id": w[1], "start": [5600, -100], "end": [5600, 4100]}),
+    );
+    t.run(
+        "wall.update",
+        json!({"wall_id": w[2], "start": [5600, 4100]}),
+    );
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 1);
+    assert_eq!(rooms[0]["room_id"], id);
+    assert_eq!(
+        bbox(&json!([rooms[0]["polygon"][0]])),
+        [0.0, 0.0, 5500.0, 4000.0]
+    );
+}
+
+#[test]
+fn req03_req04_division_fusion_et_annulation() {
+    let mut t = T::new();
+    t.rect();
+    let id = t.rooms()[0]["room_id"].clone();
+    t.run(
+        "room.update",
+        json!({"room_id": id, "name": "Séjour", "usage": "living"}),
+    );
+    // Cloison de 72/48 axée à x = 2036,5 : 2000 à gauche, 2927 à droite.
+    let l0 = t.l0.clone();
+    let p = T::ids(&t.run(
+        "partition.create",
+        json!({"level_id": l0, "points": [[2036.5, 0], [2036.5, 4000]]}),
+    ));
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 2);
+    let big = rooms.iter().find(|r| r["room_id"] == id).unwrap();
+    assert_eq!(big["name"], json!("Séjour"));
+    assert_eq!(
+        bbox(&json!([big["polygon"][0]])),
+        [2073.0, 0.0, 5000.0, 4000.0]
+    );
+    let small = rooms.iter().find(|r| r["room_id"] != id).unwrap();
+    assert_eq!(small["name"], json!("Pièce 2"));
+    assert!(close(region_area(&small["polygon"]), 2000.0 * 4000.0));
+    // Annulation : une seule pièce, identifiant et nom d'origine.
+    t.run("history.undo", json!({}));
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 1);
+    assert_eq!(
+        (rooms[0]["room_id"].clone(), rooms[0]["name"].clone()),
+        (id.clone(), json!("Séjour"))
+    );
+    // Rétablir : mêmes pièces, mêmes identifiants.
+    t.run("history.redo", json!({}));
+    let again = t.rooms();
+    assert_eq!(again.len(), 2);
+    assert_eq!(again[1]["room_id"], small["room_id"]);
+    // Fusion : la cloison supprimée, la plus grande garde son identifiant.
+    t.run("wall.delete", json!({"wall_id": p[0]}));
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 1);
+    assert_eq!(rooms[0]["room_id"], id);
+    assert!(close(region_area(&rooms[0]["polygon"]), 20_000_000.0));
+}
+
+#[test]
+fn req05_piece_non_fermee() {
+    let mut t = T::new();
+    let w = t.rect();
+    let id = t.rooms()[0]["room_id"].clone();
+    t.run("wall.delete", json!({"wall_id": w[1]}));
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 1);
+    assert_eq!(rooms[0]["room_id"], id);
+    assert_eq!(rooms[0]["state"], json!("not_closed"));
+    // Mur remis : la pièce se referme avec son identifiant.
+    t.run("history.undo", json!({}));
+    assert_eq!(t.rooms()[0]["state"], json!("closed"));
+}
+
+#[test]
+fn req06_req07_nom_usage_couleur() {
+    let mut t = T::new();
+    t.rect();
+    let id = t.rooms()[0]["room_id"].clone();
+    t.run(
+        "room.update",
+        json!({"room_id": id, "name": "Séjour", "usage": "living", "color": "#f0e0c0"}),
+    );
+    let r = &t.rooms()[0];
+    assert_eq!(
+        (r["name"].clone(), r["usage"].clone(), r["color"].clone()),
+        (json!("Séjour"), json!("living"), json!("#f0e0c0"))
+    );
+    let e = t
+        .exec("room.update", json!({"room_id": id, "usage": "ballroom"}))
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    let e = t
+        .exec("room.update", json!({"room_id": id, "color": "rouge"}))
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    let e = t
+        .exec("room.update", json!({"room_id": t.l0.clone(), "name": "X"}))
+        .unwrap_err();
+    assert_eq!(e.code, "room_not_found");
+    // Liste des usages dans le schéma de la commande.
+    let d = t
+        .reg
+        .execute(
+            "command.describe",
+            json!({"name": "room.update"}),
+            &mut t.ws,
+        )
+        .unwrap()
+        .output;
+    let s = d["input_schema"].to_string();
+    for u in [
+        "living",
+        "bedroom",
+        "kitchen",
+        "shower_room",
+        "wc",
+        "hallway",
+        "storage",
+        "garage",
+        "cellar",
+        "attic",
+    ] {
+        assert!(s.contains(u), "{u}");
+    }
+    t.run("history.undo", json!({}));
+    assert_eq!(t.rooms()[0]["name"], json!("Pièce 1"));
+}
+
+#[test]
+fn req08_nom_par_defaut_en_anglais() {
+    let reg = registry();
+    let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+    let doc = reg
+        .execute(
+            "project.new",
+            json!({"name": "House", "country": "GB", "language": "en"}),
+            &mut ws,
+        )
+        .unwrap()
+        .output["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let l0 = ws.docs[&doc].project.levels[0].id.to_string();
+    reg.execute(
+        "wall.create",
+        json!({"doc": doc, "level_id": l0, "points": [[0, 0], [4000, 0], [4000, 3000], [0, 3000]], "closed": true}),
+        &mut ws,
+    )
+    .unwrap();
+    let out = reg
+        .execute("room.list", json!({"doc": doc}), &mut ws)
+        .unwrap()
+        .output;
+    assert_eq!(out["rooms"][0]["name"], json!("Room 1"));
+}
+
+#[test]
+fn req09_poteau_au_centre() {
+    let mut t = T::new();
+    t.rect();
+    let l0 = t.l0.clone();
+    // Poteau 300 × 300 : un mur court de 300 d'épaisseur 300.
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "points": [[2350, 2000], [2650, 2000]], "thickness": 300}),
+    );
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 1);
+    let poly = rooms[0]["polygon"].as_array().unwrap();
+    assert_eq!(poly.len(), 2);
+    assert!(close(area(&poly[1]), 90_000.0));
+    assert!(close(
+        region_area(&rooms[0]["polygon"]),
+        20_000_000.0 - 90_000.0
+    ));
+}
+
+#[test]
+fn req11_detection_forcee_garde_les_noms() {
+    let mut t = T::new();
+    t.rect();
+    let id = t.rooms()[0]["room_id"].clone();
+    t.run("room.update", json!({"room_id": id, "name": "Séjour"}));
+    let l0 = t.l0.clone();
+    let out = t.run("room.detect", json!({"level_id": l0}));
+    assert_eq!(out["updated"], json!([id]));
+    assert_eq!(out["created"], json!([]));
+    assert_eq!(t.rooms()[0]["name"], json!("Séjour"));
+    let e = t.exec("room.detect", json!({"level_id": id})).unwrap_err();
+    assert_eq!(e.code, "level_not_found");
+}
+
+#[test]
+fn doublage_et_porte() {
+    let mut t = T::new();
+    let w = t.rect();
+    // Doublage collé de 92,5 sur la face intérieure du mur bas (tracé vers +x : intérieur à gauche).
+    t.run(
+        "lining.create",
+        json!({"wall_id": w[0], "side": "left", "mode": "glued", "insulation": 80, "board": 12.5}),
+    );
+    let rooms = t.rooms();
+    assert_eq!(rooms.len(), 1);
+    assert!(close(region_area(&rooms[0]["polygon"]), 5000.0 * 3907.5));
+    // Une porte ne relie pas deux pièces : la pièce reste fermée et entière.
+    t.run(
+        "door.place",
+        json!({"wall_id": w[0], "offset": 1000, "width": 830, "height": 2040, "kind": "swing"}),
+    );
+    let rooms = t.rooms();
+    assert_eq!(rooms[0]["state"], json!("closed"));
+    assert!(close(region_area(&rooms[0]["polygon"]), 5000.0 * 3907.5));
+}
+
+#[test]
+fn rejeu_identique() {
+    let mut t = T::new();
+    t.rect();
+    let l0 = t.l0.clone();
+    t.run(
+        "partition.create",
+        json!({"level_id": l0, "points": [[2036.5, 0], [2036.5, 4000]]}),
+    );
+    let before = t.rooms();
+    let out = t.run("history.replay", json!({}));
+    let copy = out["doc"].as_str().unwrap().to_owned();
+    let replayed = t
+        .reg
+        .execute("room.list", json!({"doc": copy}), &mut t.ws)
+        .unwrap()
+        .output["rooms"]
+        .clone();
+    assert_eq!(&json!(before), &replayed);
+}
+
+/// Propriété : murs fermés et cloisons tirés au hasard → somme des pièces = surface intérieure
+/// moins l'emprise des cloisons.
+#[test]
+fn propriete_somme_des_pieces() {
+    let mut seed: u64 = 0x5eed;
+    let mut next = |m: u64| {
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (seed >> 33) % m
+    };
+    for _ in 0..8 {
+        let mut t = T::new();
+        let (w, h) = (3000 + 100 * next(40) as i64, 2500 + 100 * next(30) as i64);
+        let l0 = t.l0.clone();
+        t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[-100, -100], [w + 100, -100], [w + 100, h + 100], [-100, h + 100]], "closed": true, "thickness": 200}),
+        );
+        // Cloisons verticales espacées d'au moins 300 mm.
+        let n = 1 + next(3) as i64;
+        let step = w / (n + 1);
+        for k in 1..=n {
+            let x = k * step + next(200) as i64 - 100;
+            t.run(
+                "partition.create",
+                json!({"level_id": l0, "points": [[x, 0], [x, h]]}),
+            );
+        }
+        let rooms = t.rooms();
+        assert_eq!(rooms.len() as i64, n + 1);
+        let sum: f64 = rooms.iter().map(|r| region_area(&r["polygon"])).sum();
+        let expected = (w * h) as f64 - (n as f64) * 73.0 * h as f64;
+        assert!((sum - expected).abs() < 1e-3, "{sum} ≠ {expected}");
+    }
+}

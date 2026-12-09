@@ -30,6 +30,8 @@ fn sample() -> Project {
         storey_height: 2550.5,
         floor_thickness: 200.0,
         walls: Vec::new(),
+        rooms: Vec::new(),
+        room_counter: 0,
     });
     p.levels.push(Level {
         id: id(4),
@@ -39,6 +41,8 @@ fn sample() -> Project {
         storey_height: 2200.0,
         floor_thickness: 200.0,
         walls: Vec::new(),
+        rooms: Vec::new(),
+        room_counter: 0,
     });
     p
 }
@@ -146,6 +150,8 @@ fn req05_aller_retour_par_proprietes() {
                 storey_height: f,
                 floor_thickness: 200.0,
                 walls: Vec::new(),
+                rooms: Vec::new(),
+                room_counter: 0,
             });
         }
         if next() % 2 == 0 {
