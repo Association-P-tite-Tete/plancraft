@@ -1,24 +1,17 @@
 //! Murs du modèle dans la vue plan (S03.1) : contour d'ensemble sans trait aux raccords.
 
+mod gpu;
+
 use plancraft_commands::view::PlanView;
 use plancraft_model::{Project, ProjectId, Timestamp, Wall, WallAlignment};
-use plancraft_render::{plan_scene, Adapter, Image, PlanRenderer, Shape};
+use plancraft_render::{plan_scene, Adapter, Image, Shape};
 
 fn id(n: u128) -> ProjectId {
     ProjectId::from_u128(n)
 }
 
-fn open() -> Option<PlanRenderer> {
-    match PlanRenderer::new(Adapter::Auto) {
-        Ok(r) => Some(r),
-        Err(e) if std::env::var_os("PLANCRAFT_REQUIRE_GPU").is_some() => {
-            panic!("adaptateur graphique obligatoire : {e:?}")
-        }
-        Err(e) => {
-            eprintln!("rendu ignoré, aucun adaptateur : {e:?}");
-            None
-        }
-    }
+fn open() -> Option<gpu::Gpu> {
+    gpu::open(Adapter::Auto)
 }
 
 fn wall(n: u128, a: [f64; 2], b: [f64; 2]) -> Wall {
