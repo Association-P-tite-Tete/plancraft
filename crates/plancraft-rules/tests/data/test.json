@@ -1,0 +1,29 @@
+{
+  "comment": "Règles de test (S18.1) : fictives, pour les tests seulement.",
+  "rules": [
+    {
+      "id": "fr.accessibility.door_width_test",
+      "country": "FR",
+      "domain": "accessibility",
+      "summary": {"fr": "Règle de test : passage libre des portes au moins égal au minimum."},
+      "check": {"evaluator": "min", "object": "door", "property": "clear_width", "parameter": "min_width", "severity": "error"},
+      "versions": [
+        {
+          "valid_from": "2015-01-01",
+          "valid_until": "2023-01-01",
+          "parameters": {"min_width": {"value": 770, "unit": "mm"}},
+          "source": {"text": "Texte de test", "article": "1", "version": "2015", "url": "https://example.org/test-2015"},
+          "status": "verified",
+          "verified_on": "2026-12-09",
+          "verified_by": "Test"
+        },
+        {
+          "valid_from": "2023-01-01",
+          "parameters": {"min_width": {"value": 800, "unit": "mm"}},
+          "source": {"text": "Texte de test", "article": "1", "version": "2023", "url": "https://example.org/test-2023"},
+          "status": "unverified"
+        }
+      ]
+    }
+  ]
+}

@@ -113,3 +113,14 @@ floortype-builtin-dalle-isolant-chape-carrelage = Concrete slab 20 + insulation 
 floortype-builtin-solivage-parquet = Timber joists 200 + wood flooring
 floortype-builtin-chape-sol-souple = Screed 5 + resilient flooring
 floortype-builtin-chape-parquet = Screed 5 + wood flooring
+
+rules-list-summary = Lists the rules of the referential (country, domain, verification status).
+rules-get-summary = Returns a rule in its version in force at a date: parameters, source, status.
+rules-check-summary = Checks the project against the rules of its country and returns the deviations and objects involved.
+rules-explain-summary = Explains a rule: rephrased summary, parameters, official source and link.
+error-rule-not-found = Rule "{ $id }" does not exist.
+error-rule-missing-for-country = No rule "{ $id }" for country { $country } on { $date }.
+finding-below-min = { $property } is { $value }, below the minimum of { $limit }.
+finding-above-max = { $property } is { $value }, above the maximum of { $limit }.
+warning-rule-unverified = Rule "{ $rule_id }" has not yet been checked against the official text.
+warning-translation-missing = The summary of rule "{ $rule_id }" is not translated: it is shown in the country's language.

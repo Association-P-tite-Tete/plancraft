@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie une règle dans sa version en vigueur à une date : paramètres, source, statut.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "rule_missing_for_country",
+    "rule_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "date": {
+        "description": "Date `AAAA-MM-JJ` ; par défaut aujourd'hui.",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "id": {
+        "description": "Identifiant `pays.domaine.nom`.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "title": "GetInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Parameter": {
+        "additionalProperties": false,
+        "description": "Paramètre d'une règle.",
+        "properties": {
+          "unit": {
+            "description": "Unité (`mm`, `m2`, `deg`…) ; absente : sans unité.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "description": "Nombre, texte ou booléen."
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
+      "RuleAtDate": {
+        "description": "Règle dans sa version en vigueur à une date.",
+        "properties": {
+          "country": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "parameters": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Parameter"
+            },
+            "type": "object"
+          },
+          "source": {
+            "$ref": "#/$defs/Source"
+          },
+          "status": {
+            "$ref": "#/$defs/Status"
+          },
+          "valid_from": {
+            "type": "string"
+          },
+          "valid_until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "country",
+          "domain",
+          "valid_from",
+          "parameters",
+          "source",
+          "status"
+        ],
+        "type": "object"
+      },
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified` ou `translation_missing`.",
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "rule_id"
+        ],
+        "type": "object"
+      },
+      "Source": {
+        "additionalProperties": false,
+        "description": "Source officielle d'une version de règle.",
+        "properties": {
+          "article": {
+            "type": "string"
+          },
+          "text": {
+            "description": "Texte officiel (code, décret, arrêté, norme citée par référence).",
+            "type": "string"
+          },
+          "url": {
+            "description": "Lien public vers le texte.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "Version du texte.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "article",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Status": {
+        "description": "Statut de vérification d'une version de règle.",
+        "oneOf": [
+          {
+            "const": "verified",
+            "description": "Vérifiée sur le texte officiel par une personne nommée.",
+            "type": "string"
+          },
+          {
+            "const": "unverified",
+            "description": "Saisie mais pas encore vérifiée : tout résultat qui l'utilise porte `rule_unverified`.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "rule": {
+        "$ref": "#/$defs/RuleAtDate"
+      },
+      "warnings": {
+        "description": "`rule_unverified` si la version n'est pas vérifiée.",
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "rule",
+      "warnings"
+    ],
+    "title": "GetOutput",
+    "type": "object"
+  },
+  "title": "rules.get"
+}

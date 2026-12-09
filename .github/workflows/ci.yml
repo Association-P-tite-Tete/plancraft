@@ -10,7 +10,7 @@ env:
   CARGO_TERM_COLOR: always
   # Crates du cœur qui doivent compiler pour le navigateur (S00.1/REQ-07).
   # Ne jamais y mettre un crate qui dépend de Tauri ou d'une bibliothèque système.
-  WASM_CRATES: "-p plancraft-model -p plancraft-geom -p plancraft-commands -p plancraft-render"
+  WASM_CRATES: "-p plancraft-model -p plancraft-geom -p plancraft-rules -p plancraft-commands -p plancraft-render"
 
 jobs:
   # fmt + clippy + test sur les trois systèmes (S00.1/REQ-03 à REQ-06).

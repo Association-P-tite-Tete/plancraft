@@ -1541,6 +1541,7 @@ dependencies = [
  "jsonschema",
  "plancraft-geom",
  "plancraft-model",
+ "plancraft-rules",
  "schemars",
  "serde",
  "serde_json",
@@ -1595,6 +1596,17 @@ dependencies = [
  "rstar",
  "serde_json",
  "wgpu",
+]
+
+[[package]]
+name = "plancraft-rules"
+version = "0.0.1"
+dependencies = [
+ "jsonschema",
+ "plancraft-model",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
