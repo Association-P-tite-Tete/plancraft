@@ -49,6 +49,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
+| Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.zoom`](#viewzoom) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
@@ -749,6 +750,7 @@ Entrée :
 | `name` | texte | oui | Nom, unique dans le projet (`R+1`). |
 | `room_counter` | entier ou `null` (min 0) | non | Compteur de pièces à remettre (annulation de `level.delete`). |
 | `rooms` | tableau de Room ou `null` | non | Pièces à remettre sur le niveau (annulation de `level.delete`). |
+| `slab_openings` | tableau de SlabOpening ou `null` | non | Trémies à remettre (annulation de `level.delete`). |
 | `slabs` | tableau de Slab ou `null` | non | Planchers à remettre (annulation de `level.delete`) ; par défaut le plancher du niveau (S04.1/REQ-01). |
 | `storey_height` | nombre (min 1.0) | oui | Hauteur d'étage en mm. |
 | `walls` | tableau de Wall ou `null` | non | Murs à remettre sur le niveau (annulation de `level.delete`). |
@@ -1704,6 +1706,160 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `floortype_not_found`, `invalid_input`, `invalid_polygon`, `slab_not_found`.
 
 Schéma : [`commands/slab.update.schema.json`](commands/slab.update.schema.json)
+
+## Trémies (`slab_opening.*`)
+
+Trémie : vide percé dans les planchers d'un niveau (escalier, gaine, conduit, vide sur séjour).
+Elle appartient au niveau et retire **toutes les couches de tous les planchers** qu'elle recouvre
+(plancher du niveau et plancher de pièce superposés, ou planchers voisins) : `slab.list` donne
+pour chaque plancher son `net_polygon`, contour moins les trémies. Le contour doit rester dans les
+planchers visés (à 1 mm² près). Un garde-corps simple peut border certains côtés (le côté `i` va
+du sommet `i` au sommet `i + 1`) ; sa hauteur vient du référentiel : règle
+`<pays>.safety.guardrail_height`, paramètre `min_height`, à la date de dernière modification du
+projet. En vue plan : contour et croix de vide sur le niveau, garde-corps en trait épais, contour
+en pointillé sur le niveau juste en dessous.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `slab_opening.create` | write | Perce une trémie (escalier, gaine, conduit, vide) dans les planchers d'un niveau, avec un garde-corps facultatif. |
+| `slab_opening.delete` | write | Rebouche une trémie. |
+| `slab_opening.list` | read | Liste les trémies avec usage, surface, garde-corps et planchers percés. |
+| `slab_opening.restore` | write | Remet les trémies d'un niveau telles qu'elles étaient (annulation). |
+| `slab_opening.update` | write | Modifie le contour, l'usage ou le garde-corps d'une trémie. |
+
+### `slab_opening.create`
+
+**write** : Perce une trémie (escalier, gaine, conduit, vide) dans les planchers d'un niveau, avec un garde-corps facultatif.
+
+- En bref : entrée `{doc, slab_id | level_id, polygon: [[x, y]…], usage: "stairs"|"shaft"|"flue"|"void", guard?: {sides: [index]}, opening_id?}` ; sortie `{opening_id, area_mm2, guard_height?, warnings}` ; `warnings` porte `rule_unverified` si la hauteur vient d'une règle non vérifiée ; inverse : `slab_opening.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `slab_not_found`, `opening_outside_slab` (surface hors plancher en `area_mm2`), `invalid_polygon` (contour qui se recoupe), `invalid_input` (côté inexistant, `slab_id` et `level_id` ensemble ou absents), `rule_missing_for_country`
+- Story : S04.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `guard` | GuardInput ou `null` | non |  |
+| `level_id` | texte ou `null` | non |  |
+| `opening_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `polygon` | tableau de tableau de nombre | oui | Contour `[[x, y]…]` en mm. |
+| `slab_id` | texte ou `null` | non | Plancher à percer ; exclusif de `level_id` (tous les planchers du niveau). |
+| `usage` | `stairs`, `shaft`, `flue`, `void` | oui | `stairs`, `shaft`, `flue` ou `void`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Surface de la trémie en mm². |
+| `guard_height` | nombre ou `null` | non | Hauteur du garde-corps posé, en mm. |
+| `opening_id` | texte | oui |  |
+| `warnings` | tableau de RuleWarning | oui | `rule_unverified` si la hauteur vient d'une règle non vérifiée. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `level_not_found`, `opening_outside_slab`, `rule_missing_for_country`, `slab_not_found`.
+
+Schéma : [`commands/slab_opening.create.schema.json`](commands/slab_opening.create.schema.json)
+
+### `slab_opening.delete`
+
+**write** : Rebouche une trémie.
+
+- En bref : entrée `{doc, opening_id}` ; rebouche la trémie ; sortie `{}` ; inverse : `slab_opening.restore`
+- Erreurs : `doc_not_found`, `opening_not_found`
+- Story : S04.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `opening_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_not_found`.
+
+Schéma : [`commands/slab_opening.delete.schema.json`](commands/slab_opening.delete.schema.json)
+
+### `slab_opening.list`
+
+**read** : Liste les trémies avec usage, surface, garde-corps et planchers percés.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{openings: [{opening_id, level_id, polygon, usage, area_mm2, guard?, slab_ids}]}` ; `slab_ids` = planchers percés ; sert à la déduction des surfaces selon l'usage (S05.2)
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S04.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `openings` | tableau de ListedOpening | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/slab_opening.list.schema.json`](commands/slab_opening.list.schema.json)
+
+### `slab_opening.restore`
+
+**write** : Remet les trémies d'un niveau telles qu'elles étaient (annulation).
+
+- En bref : entrée `{doc, level_id, openings}` ; remet les trémies d'un niveau telles quelles ; annulation commune des commandes de trémies
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S04.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui |  |
+| `openings` | tableau de SlabOpening | oui | Trémies du niveau, telles quelles. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/slab_opening.restore.schema.json`](commands/slab_opening.restore.schema.json)
+
+### `slab_opening.update`
+
+**write** : Modifie le contour, l'usage ou le garde-corps d'une trémie.
+
+- En bref : entrée `{doc, opening_id, polygon?, usage?, guard?}` ; `guard: {sides: []}` retire le garde-corps ; un contour modifié doit rester dans les planchers du niveau ; sortie `{opening_id, warnings}` ; inverse : `slab_opening.restore`
+- Erreurs : `doc_not_found`, `opening_not_found`, `opening_outside_slab`, `invalid_polygon`, `invalid_input`, `rule_missing_for_country`
+- Story : S04.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `guard` | GuardInput ou `null` | non | Garde-corps ; `{sides: []}` le retire. |
+| `opening_id` | texte | oui |  |
+| `polygon` | tableau de tableau de nombre ou `null` | non |  |
+| `usage` | `stairs`, `shaft`, `flue`, `void` ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `opening_id` | texte | oui |  |
+| `warnings` | tableau de RuleWarning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `opening_not_found`, `opening_outside_slab`, `rule_missing_for_country`.
+
+Schéma : [`commands/slab_opening.update.schema.json`](commands/slab_opening.update.schema.json)
 
 ## Vue (`view.*`)
 

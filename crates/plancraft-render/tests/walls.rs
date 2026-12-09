@@ -563,3 +563,87 @@ fn s04_4_ligne_de_seuil() {
     let d = img.difference(&expected, 64);
     assert!(d <= 0.01, "{:.2} % des pixels diffèrent", d * 100.0);
 }
+
+/// Trémie d'escalier (S04.2/REQ-04, REQ-05) : contour, croix et garde-corps sur le R+1 ; contour
+/// en trait interrompu sur le RDC.
+#[test]
+fn s04_2_tremies() {
+    let mut p = Project::new(
+        id(1),
+        id(2),
+        "Maison",
+        "FR",
+        None,
+        Timestamp("2026-12-09T00:00:00Z".into()),
+    );
+    let pts = [
+        [-100.0, -100.0],
+        [5100.0, -100.0],
+        [5100.0, 4100.0],
+        [-100.0, 4100.0],
+    ];
+    for i in 0..4 {
+        p.levels[0]
+            .walls
+            .push(wall(100 + i as u128, pts[i], pts[(i + 1) % 4]));
+    }
+    let mut up = p.levels[0].clone();
+    up.id = id(3);
+    up.name = "R+1".into();
+    up.elevation = p.levels[0].top();
+    for (k, w) in up.walls.iter_mut().enumerate() {
+        w.id = id(200 + k as u128);
+    }
+    up.slab_openings.push(plancraft_model::SlabOpening {
+        id: id(9),
+        polygon: vec![
+            [500.0, 500.0],
+            [1500.0, 500.0],
+            [1500.0, 3500.0],
+            [500.0, 3500.0],
+        ],
+        usage: plancraft_model::SlabOpeningUsage::Stairs,
+        guard: Some(plancraft_model::Guard {
+            sides: vec![1, 2],
+            height: 1000.0,
+        }),
+    });
+    p.levels.push(up);
+    let scene = plan_scene(&p);
+    let count = |level: u128, cat: &str| {
+        scene
+            .items
+            .iter()
+            .filter(|i| i.object_id == id(9) && i.level_id == id(level) && i.category == cat)
+            .count()
+    };
+    // Contour et deux diagonales, deux côtés de garde-corps, rien en pointillé sur son niveau.
+    assert_eq!(count(3, "slab_opening"), 3);
+    assert_eq!(count(3, "guardrail"), 2);
+    assert_eq!(count(3, "hidden"), 0);
+    // Au RDC : le seul contour, en trait interrompu.
+    assert_eq!(count(2, "hidden"), 1);
+    assert_eq!(count(2, "slab_opening"), 0);
+    let Some(mut r) = open() else { return };
+    let mut v = PlanView {
+        viewport: [480, 380],
+        grid: false,
+        ..PlanView::default()
+    };
+    v.fit([-300.0, -300.0, 5300.0, 4300.0]);
+    for (level, name) in [(3, "s04-2-tremie-r1"), (2, "s04-2-tremie-rdc")] {
+        let img = r.render(&scene, &v, Some(id(level)));
+        let path = format!("{}/tests/references/{name}.png", env!("CARGO_MANIFEST_DIR"));
+        if std::env::var_os("PLANCRAFT_UPDATE_REFERENCES").is_some() {
+            std::fs::write(&path, img.to_png()).unwrap();
+            continue;
+        }
+        let expected = Image::from_png(&std::fs::read(&path).expect("image de référence")).unwrap();
+        let d = img.difference(&expected, 64);
+        assert!(
+            d <= 0.01,
+            "{name} : {:.2} % des pixels diffèrent",
+            d * 100.0
+        );
+    }
+}

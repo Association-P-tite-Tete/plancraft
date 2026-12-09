@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les trémies d'un niveau telles qu'elles étaient (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Guard": {
+        "additionalProperties": false,
+        "description": "Garde-corps simple le long de côtés d'une trémie (S04.2/REQ-06), en attendant S03.8.",
+        "properties": {
+          "height": {
+            "description": "Hauteur en mm, prise dans le référentiel de règles à la pose (REQ-07).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "sides": {
+            "description": "Côtés protégés : le côté `i` va du sommet `i` au sommet `i + 1`.",
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "sides",
+          "height"
+        ],
+        "type": "object"
+      },
+      "SlabOpening": {
+        "additionalProperties": false,
+        "description": "Trémie : ouverture dans les planchers d'un niveau (S04.2).",
+        "properties": {
+          "guard": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Guard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "polygon": {
+            "description": "Contour `[[x, y]…]` en mm dans le repère du niveau.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 3,
+            "type": "array"
+          },
+          "usage": {
+            "$ref": "#/$defs/SlabOpeningUsage"
+          }
+        },
+        "required": [
+          "id",
+          "polygon",
+          "usage"
+        ],
+        "type": "object"
+      },
+      "SlabOpeningUsage": {
+        "description": "Usage d'une trémie (S04.2/REQ-03).",
+        "oneOf": [
+          {
+            "const": "stairs",
+            "description": "Trémie d'escalier.",
+            "type": "string"
+          },
+          {
+            "const": "shaft",
+            "description": "Gaine technique.",
+            "type": "string"
+          },
+          {
+            "const": "flue",
+            "description": "Conduit de fumée.",
+            "type": "string"
+          },
+          {
+            "const": "void",
+            "description": "Vide sur le niveau inférieur (mezzanine, double hauteur).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "openings": {
+        "description": "Trémies du niveau, telles quelles.",
+        "items": {
+          "$ref": "#/$defs/SlabOpening"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "openings"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "slab_opening.restore"
+}

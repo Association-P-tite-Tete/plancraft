@@ -33,6 +33,7 @@ fn sample() -> Project {
         rooms: Vec::new(),
         room_counter: 0,
         slabs: Vec::new(),
+        slab_openings: Vec::new(),
     });
     p.levels.push(Level {
         id: id(4),
@@ -45,6 +46,7 @@ fn sample() -> Project {
         rooms: Vec::new(),
         room_counter: 0,
         slabs: Vec::new(),
+        slab_openings: Vec::new(),
     });
     p
 }
@@ -155,6 +157,7 @@ fn req05_aller_retour_par_proprietes() {
                 rooms: Vec::new(),
                 room_counter: 0,
                 slabs: Vec::new(),
+                slab_openings: Vec::new(),
             });
         }
         if next() % 2 == 0 {
@@ -448,6 +451,39 @@ fn s04_4_plafond_de_piece() {
     v9["schema_version"] = json!(9);
     assert_eq!(
         read_project(&serde_json::to_vec(&v9).unwrap())
+            .unwrap()
+            .schema_version,
+        SCHEMA_VERSION
+    );
+}
+
+#[test]
+fn s04_2_tremies_aller_retour_et_migration() {
+    let mut p = sample();
+    p.levels[0]
+        .slab_openings
+        .push(plancraft_model::SlabOpening {
+            id: plancraft_model::ProjectId::nil(),
+            polygon: vec![[500.0, 500.0], [1500.0, 500.0], [1500.0, 3500.0]],
+            usage: plancraft_model::SlabOpeningUsage::Stairs,
+            guard: Some(plancraft_model::Guard {
+                sides: vec![0, 1],
+                height: 1000.0,
+            }),
+        });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["levels"][0]["slab_openings"][0]["usage"], "stairs");
+    let mut bad = v.clone();
+    bad["levels"][0]["slab_openings"][0]["usage"] = json!("chimney");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    // Un fichier v10 n'a pas de trémies : lu tel quel, sans réécriture.
+    let mut v10: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    v10["schema_version"] = json!(10);
+    assert_eq!(plancraft_model::v10_to_v11(v10.clone()).unwrap(), v10);
+    assert_eq!(
+        read_project(&serde_json::to_vec(&v10).unwrap())
             .unwrap()
             .schema_version,
         SCHEMA_VERSION

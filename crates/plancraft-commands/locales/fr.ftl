@@ -195,3 +195,15 @@ ceiling-set-summary = Définit le plafond d'une pièce : pans inclinés (ligne b
 ceiling-height-at-summary = Renvoie la hauteur sous plafond d'une pièce en un point.
 ceiling-below-summary = Renvoie la partie d'une pièce sous un seuil de hauteur (par défaut celui du référentiel) et sa surface.
 error-point-outside-room = Le point est hors de la pièce « { $room_id } ».
+
+slab-opening-create-summary = Perce une trémie (escalier, gaine, conduit, vide) dans les planchers d'un niveau, avec un garde-corps facultatif.
+slab-opening-update-summary = Modifie le contour, l'usage ou le garde-corps d'une trémie.
+slab-opening-delete-summary = Rebouche une trémie.
+slab-opening-restore-summary = Remet les trémies d'un niveau telles qu'elles étaient (annulation).
+slab-opening-list-summary = Liste les trémies avec usage, surface, garde-corps et planchers percés.
+error-opening-not-found = La trémie « { $opening_id } » n'existe pas.
+error-opening-outside-slab = La trémie sort du plancher ({ $area_mm2 } mm² hors plancher).
+slab-opening-usage-stairs = Escalier
+slab-opening-usage-shaft = Gaine
+slab-opening-usage-flue = Conduit
+slab-opening-usage-void = Vide

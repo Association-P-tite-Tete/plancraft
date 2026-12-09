@@ -144,3 +144,51 @@ pub fn ring_region(ring: &[Point]) -> Region {
     }
     vec![r]
 }
+
+fn flat(shapes: Vec<Vec<Vec<Point>>>) -> Vec<Vec<Point>> {
+    shapes
+        .into_iter()
+        .flatten()
+        .filter(|r| signed_area(r).abs() > 1e-6)
+        .collect()
+}
+
+/// Union de régions (chacune remplie pair-impair).
+pub fn union(regions: &[Region]) -> Region {
+    let mut acc: Region = Vec::new();
+    for r in regions.iter().filter(|r| !r.is_empty()) {
+        acc = if acc.is_empty() {
+            flat(r.overlay(
+                &Vec::<Vec<Point>>::new(),
+                OverlayRule::Union,
+                FillRule::EvenOdd,
+            ))
+        } else {
+            flat(acc.overlay(r, OverlayRule::Union, FillRule::EvenOdd))
+        };
+    }
+    acc
+}
+
+/// `a` privée de `b`.
+pub fn difference(a: &Region, b: &Region) -> Region {
+    if a.is_empty() || b.is_empty() {
+        return a.clone();
+    }
+    flat(a.overlay(b, OverlayRule::Difference, FillRule::EvenOdd))
+}
+
+/// Aire d'une région remplie pair-impair (anneaux de sens quelconque), en mm².
+pub fn area(r: &Region) -> f64 {
+    if r.is_empty() {
+        return 0.0;
+    }
+    r.overlay(
+        &Vec::<Vec<Point>>::new(),
+        OverlayRule::Union,
+        FillRule::EvenOdd,
+    )
+    .iter()
+    .map(crate::rooms::region_area)
+    .sum()
+}

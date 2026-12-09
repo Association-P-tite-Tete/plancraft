@@ -475,6 +475,8 @@ pub struct ListedSlab {
     pub bottom: f64,
     /// Contour : anneaux remplis pair-impair, en mm.
     pub polygon: Vec<Vec<[f64; 2]>>,
+    /// Contour percé des trémies du niveau (S04.2) : toutes les couches y sont retirées.
+    pub net_polygon: Vec<Vec<[f64; 2]>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -533,6 +535,7 @@ impl Query<Workspace> for SlabList {
                     top: s.top(level),
                     bottom: s.top(level) - thickness,
                     polygon: s.polygon.clone(),
+                    net_polygon: crate::slab_opening::net_polygon(level, s),
                 });
             }
             for r in &level.rooms {

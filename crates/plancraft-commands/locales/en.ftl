@@ -129,3 +129,15 @@ ceiling-set-summary = Sets the ceiling of a room: sloping planes (low line, low 
 ceiling-height-at-summary = Returns the ceiling height of a room at a point.
 ceiling-below-summary = Returns the part of a room below a height threshold (by default the referential's) and its area.
 error-point-outside-room = The point is outside room "{ $room_id }".
+
+slab-opening-create-summary = Cuts a floor opening (stairs, shaft, flue, void) in the floors of a level, with an optional guardrail.
+slab-opening-update-summary = Changes the outline, use or guardrail of a floor opening.
+slab-opening-delete-summary = Fills in a floor opening.
+slab-opening-restore-summary = Puts back the floor openings of a level as they were (undo).
+slab-opening-list-summary = Lists floor openings with use, area, guardrail and pierced floors.
+error-opening-not-found = Floor opening "{ $opening_id }" does not exist.
+error-opening-outside-slab = The floor opening goes beyond the floor ({ $area_mm2 } mm² outside).
+slab-opening-usage-stairs = Stairs
+slab-opening-usage-shaft = Shaft
+slab-opening-usage-flue = Flue
+slab-opening-usage-void = Void

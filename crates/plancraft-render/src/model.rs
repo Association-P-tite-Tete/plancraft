@@ -1,5 +1,5 @@
 //! Traduction du modèle en scène de vue plan : pièces (S05.1), murs (S03.1), doublages (S03.3),
-//! portes et fenêtres (S03.4, S03.5).
+//! portes et fenêtres (S03.4, S03.5), trémies (S04.2).
 
 use plancraft_geom::WallFrame;
 use plancraft_model::{
@@ -115,6 +115,57 @@ pub fn plan_scene(p: &Project) -> Scene {
                 }
             }
         }
+        // Trémies (S04.2) : contour fermé et croix sur leur niveau, garde-corps sur les côtés
+        // protégés ; en pointillé sur le niveau juste en dessous (REQ-06).
+        for o in &level.slab_openings {
+            for (shape, category) in opening_symbol(&o.polygon) {
+                items.push(Item {
+                    object_id: o.id,
+                    level_id: level.id,
+                    category: category.into(),
+                    version: fingerprint(shape.points()),
+                    shape,
+                    layers: Vec::new(),
+                    stroke: true,
+                });
+            }
+            if let Some(g) = &o.guard {
+                let n = o.polygon.len();
+                for &s in g.sides.iter().filter(|s| **s < n) {
+                    let seg = vec![o.polygon[s], o.polygon[(s + 1) % n]];
+                    items.push(Item {
+                        object_id: o.id,
+                        level_id: level.id,
+                        category: "guardrail".into(),
+                        version: fingerprint(&seg),
+                        shape: Shape::Polyline(seg),
+                        layers: Vec::new(),
+                        stroke: true,
+                    });
+                }
+            }
+        }
+        for upper in p
+            .levels
+            .iter()
+            .filter(|u| u.id != level.id && (u.elevation - level.top()).abs() < 1e-6)
+        {
+            for o in &upper.slab_openings {
+                let mut closed = o.polygon.clone();
+                if let Some(first) = o.polygon.first() {
+                    closed.push(*first);
+                }
+                items.push(Item {
+                    object_id: o.id,
+                    level_id: level.id,
+                    category: "hidden".into(),
+                    version: fingerprint(&closed),
+                    shape: Shape::Polyline(closed),
+                    layers: Vec::new(),
+                    stroke: true,
+                });
+            }
+        }
         for ring in &geom.outline {
             let mut closed = ring.clone();
             if let Some(first) = ring.first() {
@@ -162,6 +213,26 @@ const PANEL: f64 = 40.0;
 const SHUTTER_BOX_DEPTH: f64 = 150.0;
 
 /// Symbole de plan d'une porte ou d'une fenêtre : formes et catégorie de style (`opening`, ou
+/// Symbole d'une trémie : contour fermé et croix de vide (sommet 0 vers n/2, sommet 1 vers
+/// n/2 + 1).
+fn opening_symbol(ring: &[Point]) -> Vec<(Shape, &'static str)> {
+    let n = ring.len();
+    if n < 3 {
+        return Vec::new();
+    }
+    let mut closed = ring.to_vec();
+    closed.push(ring[0]);
+    let mut out = vec![(Shape::Polyline(closed), "slab_opening")];
+    out.push((Shape::Polyline(vec![ring[0], ring[n / 2]]), "slab_opening"));
+    if n >= 4 {
+        out.push((
+            Shape::Polyline(vec![ring[1], ring[(n / 2 + 1) % n]]),
+            "slab_opening",
+        ));
+    }
+    out
+}
+
 /// `hidden` pour ce qui est caché : logement de galandage, coffre de volet).
 pub fn door_symbol(f: &WallFrame, o: &Opening) -> Vec<(Shape, &'static str)> {
     let sgn = match o.opens_to {

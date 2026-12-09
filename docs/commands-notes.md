@@ -517,6 +517,48 @@ seuil (pointillés) dans les pièces à plafond incliné.
 - Erreurs : `doc_not_found`, `room_not_found`, `rule_missing_for_country`, `invalid_input`
 - Story : S04.4
 
+# Domaine slab_opening : Trémies
+
+Trémie : vide percé dans les planchers d'un niveau (escalier, gaine, conduit, vide sur séjour).
+Elle appartient au niveau et retire **toutes les couches de tous les planchers** qu'elle recouvre
+(plancher du niveau et plancher de pièce superposés, ou planchers voisins) : `slab.list` donne
+pour chaque plancher son `net_polygon`, contour moins les trémies. Le contour doit rester dans les
+planchers visés (à 1 mm² près). Un garde-corps simple peut border certains côtés (le côté `i` va
+du sommet `i` au sommet `i + 1`) ; sa hauteur vient du référentiel : règle
+`<pays>.safety.guardrail_height`, paramètre `min_height`, à la date de dernière modification du
+projet. En vue plan : contour et croix de vide sur le niveau, garde-corps en trait épais, contour
+en pointillé sur le niveau juste en dessous.
+
+## slab_opening.create
+
+- En bref : entrée `{doc, slab_id | level_id, polygon: [[x, y]…], usage: "stairs"|"shaft"|"flue"|"void", guard?: {sides: [index]}, opening_id?}` ; sortie `{opening_id, area_mm2, guard_height?, warnings}` ; `warnings` porte `rule_unverified` si la hauteur vient d'une règle non vérifiée ; inverse : `slab_opening.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `slab_not_found`, `opening_outside_slab` (surface hors plancher en `area_mm2`), `invalid_polygon` (contour qui se recoupe), `invalid_input` (côté inexistant, `slab_id` et `level_id` ensemble ou absents), `rule_missing_for_country`
+- Story : S04.2
+
+## slab_opening.update
+
+- En bref : entrée `{doc, opening_id, polygon?, usage?, guard?}` ; `guard: {sides: []}` retire le garde-corps ; un contour modifié doit rester dans les planchers du niveau ; sortie `{opening_id, warnings}` ; inverse : `slab_opening.restore`
+- Erreurs : `doc_not_found`, `opening_not_found`, `opening_outside_slab`, `invalid_polygon`, `invalid_input`, `rule_missing_for_country`
+- Story : S04.2
+
+## slab_opening.delete
+
+- En bref : entrée `{doc, opening_id}` ; rebouche la trémie ; sortie `{}` ; inverse : `slab_opening.restore`
+- Erreurs : `doc_not_found`, `opening_not_found`
+- Story : S04.2
+
+## slab_opening.restore
+
+- En bref : entrée `{doc, level_id, openings}` ; remet les trémies d'un niveau telles quelles ; annulation commune des commandes de trémies
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S04.2
+
+## slab_opening.list
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{openings: [{opening_id, level_id, polygon, usage, area_mm2, guard?, slab_ids}]}` ; `slab_ids` = planchers percés ; sert à la déduction des surfaces selon l'usage (S05.2)
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S04.2
+
 # Domaine view : Vue
 
 État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs

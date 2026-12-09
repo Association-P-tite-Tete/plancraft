@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Perce une trémie (escalier, gaine, conduit, vide) dans les planchers d'un niveau, avec un garde-corps facultatif.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_polygon",
+    "level_not_found",
+    "opening_outside_slab",
+    "rule_missing_for_country",
+    "slab_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "GuardInput": {
+        "additionalProperties": false,
+        "description": "Garde-corps demandé : côtés protégés ; aucun côté : pas de garde-corps.",
+        "properties": {
+          "sides": {
+            "description": "Côtés protégés : le côté `i` va du sommet `i` au sommet `i + 1`.",
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sides"
+        ],
+        "type": "object"
+      },
+      "SlabOpeningUsage": {
+        "description": "Usage d'une trémie (S04.2/REQ-03).",
+        "oneOf": [
+          {
+            "const": "stairs",
+            "description": "Trémie d'escalier.",
+            "type": "string"
+          },
+          {
+            "const": "shaft",
+            "description": "Gaine technique.",
+            "type": "string"
+          },
+          {
+            "const": "flue",
+            "description": "Conduit de fumée.",
+            "type": "string"
+          },
+          {
+            "const": "void",
+            "description": "Vide sur le niveau inférieur (mezzanine, double hauteur).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "guard": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/GuardInput"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "opening_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "polygon": {
+        "description": "Contour `[[x, y]…]` en mm.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "minItems": 3,
+        "type": "array"
+      },
+      "slab_id": {
+        "description": "Plancher à percer ; exclusif de `level_id` (tous les planchers du niveau).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "usage": {
+        "$ref": "#/$defs/SlabOpeningUsage",
+        "description": "`stairs`, `shaft`, `flue` ou `void`."
+      }
+    },
+    "required": [
+      "doc",
+      "polygon",
+      "usage"
+    ],
+    "title": "CreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified` ou `translation_missing`.",
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "rule_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "area_mm2": {
+        "description": "Surface de la trémie en mm².",
+        "format": "double",
+        "type": "number"
+      },
+      "guard_height": {
+        "description": "Hauteur du garde-corps posé, en mm.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "opening_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "`rule_unverified` si la hauteur vient d'une règle non vérifiée.",
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "opening_id",
+      "area_mm2",
+      "warnings"
+    ],
+    "title": "CreateOutput",
+    "type": "object"
+  },
+  "title": "slab_opening.create"
+}

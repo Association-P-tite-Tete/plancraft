@@ -306,6 +306,8 @@ pub fn styles() -> Vec<Style> {
             ("opening", solid(0.25, BLACK, None)),
             ("electrical", solid(0.25, BLACK, None)),
             ("furniture", solid(0.18, [90, 90, 90, 255], None)),
+            ("slab_opening", solid(0.25, BLACK, None)),
+            ("guardrail", solid(0.8, BLACK, None)),
             (
                 "height_threshold",
                 CategoryStyle {
@@ -347,6 +349,20 @@ pub fn styles() -> Vec<Style> {
             ("opening", solid(0.18, LIGHT_GREY, None)),
             ("electrical", solid(0.35, BLACK, None)),
             ("furniture", solid(0.18, LIGHT_GREY, None)),
+            ("slab_opening", solid(0.18, LIGHT_GREY, None)),
+            ("guardrail", solid(0.25, LIGHT_GREY, None)),
+            (
+                "hidden",
+                CategoryStyle {
+                    stroke_mm: 0.18,
+                    color: LIGHT_GREY,
+                    dash: Dash::Dashed {
+                        on_mm: 2.0,
+                        off_mm: 1.0,
+                    },
+                    fill: None,
+                },
+            ),
             (
                 "height_threshold",
                 CategoryStyle {
