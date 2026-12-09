@@ -821,6 +821,62 @@ pub struct Room {
     pub polygon: Vec<Vec<[f64; 2]>>,
     #[serde(default, skip_serializing_if = "is_default")]
     pub state: RoomState,
+    /// Plafond incliné ou à hauteur variable (S04.4) ; absent : plafond plat à la hauteur sous
+    /// plafond du niveau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ceiling: Option<Ceiling>,
+}
+
+/// Pan de plafond incliné (S04.4) : plan qui part d'une ligne basse et monte, avec sa pente, du
+/// côté gauche de la ligne (de son premier vers son second point).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CeilingPlane {
+    /// Ligne basse `[[x, y], [x, y]]` en mm dans le repère du niveau.
+    pub low_line: [[f64; 2]; 2],
+    /// Hauteur sous plafond le long de la ligne basse, en mm depuis le dessus du plancher.
+    #[schemars(range(min = 0.0))]
+    pub low_height: f64,
+    /// Pente en degrés, de 0 (plat) à 89.
+    #[schemars(range(min = 0.0, max = 89.0))]
+    pub slope_deg: f64,
+}
+
+impl CeilingPlane {
+    /// Hauteur du pan au point `p` : hauteur basse plus la distance signée à la ligne basse
+    /// (positive à gauche) fois la pente.
+    pub fn height_at(&self, p: [f64; 2]) -> f64 {
+        let [a, b] = self.low_line;
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let len = dx.hypot(dy);
+        let d = (dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / len;
+        self.low_height + d * self.slope_deg.to_radians().tan()
+    }
+}
+
+/// Plafond d'une pièce (S04.4) : un ou plusieurs pans ; en chaque point la hauteur est celle du
+/// pan le plus bas, plafonnée à `max_height` (faux plafond plat).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Ceiling {
+    #[schemars(length(min = 1))]
+    pub planes: Vec<CeilingPlane>,
+    /// Hauteur maximale en mm (partie plate).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub max_height: Option<f64>,
+}
+
+impl Ceiling {
+    /// Hauteur sous plafond au point `p` (REQ-04, REQ-05).
+    pub fn height_at(&self, p: [f64; 2]) -> f64 {
+        let h = self
+            .planes
+            .iter()
+            .map(|pl| pl.height_at(p))
+            .fold(f64::INFINITY, f64::min);
+        self.max_height.map_or(h, |m| h.min(m))
+    }
 }
 
 impl Level {

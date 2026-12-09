@@ -36,6 +36,7 @@
 
 pub mod autosave;
 mod builtin;
+pub mod ceiling;
 mod command;
 mod error;
 pub mod file;

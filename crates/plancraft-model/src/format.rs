@@ -6,7 +6,7 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 9;
+pub const SCHEMA_VERSION: u32 = 10;
 
 /// Migration du JSON brut d'une version `n` à `n + 1`.
 pub type Migration = fn(Value) -> Result<Value, FormatError>;
@@ -14,7 +14,7 @@ pub type Migration = fn(Value) -> Result<Value, FormatError>;
 /// Migrations successives : l'élément `i` passe de la version `i + 1` à `i + 2`.
 /// `MIGRATIONS.len() + 1 == SCHEMA_VERSION`.
 pub const MIGRATIONS: &[Migration] = &[
-    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
+    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et
@@ -115,6 +115,12 @@ pub fn v8_to_v9(mut value: Value) -> Result<Value, FormatError> {
             obj.insert("slabs".into(), Value::Array(vec![slab]));
         }
     }
+    Ok(value)
+}
+
+/// Version 9 → 10 (S04.4) : plafond des pièces (`ceiling`) ; champ facultatif, rien à
+/// réécrire (sans plafond, une pièce a un plafond plat à la hauteur sous plafond du niveau).
+pub fn v9_to_v10(value: Value) -> Result<Value, FormatError> {
     Ok(value)
 }
 

@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie la partie d'une pièce sous un seuil de hauteur (par défaut celui du référentiel) et sa surface.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "room_not_found",
+    "rule_missing_for_country"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "room_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "threshold": {
+        "description": "Seuil en mm ; par défaut celui du référentiel (`<pays>.surface.habitable`).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "room_id"
+    ],
+    "title": "BelowInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified` ou `translation_missing`.",
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "rule_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "area": {
+        "description": "Surface de cette partie en mm².",
+        "format": "double",
+        "type": "number"
+      },
+      "polygon": {
+        "description": "Partie de la pièce sous le seuil : anneaux remplis pair-impair, en mm.",
+        "items": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "type": "array"
+      },
+      "room_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "rule_id": {
+        "description": "Règle qui donne le seuil (absente si le seuil est fourni).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "threshold": {
+        "description": "Seuil retenu en mm.",
+        "format": "double",
+        "type": "number"
+      },
+      "warnings": {
+        "description": "`rule_unverified` si le seuil vient d'une règle non vérifiée.",
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "room_id",
+      "threshold",
+      "polygon",
+      "area",
+      "warnings"
+    ],
+    "title": "BelowOutput",
+    "type": "object"
+  },
+  "title": "ceiling.below"
+}

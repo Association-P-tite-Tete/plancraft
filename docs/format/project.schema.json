@@ -36,6 +36,72 @@
       ],
       "type": "object"
     },
+    "Ceiling": {
+      "additionalProperties": false,
+      "description": "Plafond d'une pièce (S04.4) : un ou plusieurs pans ; en chaque point la hauteur est celle du\npan le plus bas, plafonnée à `max_height` (faux plafond plat).",
+      "properties": {
+        "max_height": {
+          "description": "Hauteur maximale en mm (partie plate).",
+          "format": "double",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "planes": {
+          "items": {
+            "$ref": "#/$defs/CeilingPlane"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "planes"
+      ],
+      "type": "object"
+    },
+    "CeilingPlane": {
+      "additionalProperties": false,
+      "description": "Pan de plafond incliné (S04.4) : plan qui part d'une ligne basse et monte, avec sa pente, du\ncôté gauche de la ligne (de son premier vers son second point).",
+      "properties": {
+        "low_height": {
+          "description": "Hauteur sous plafond le long de la ligne basse, en mm depuis le dessus du plancher.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "low_line": {
+          "description": "Ligne basse `[[x, y], [x, y]]` en mm dans le repère du niveau.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "slope_deg": {
+          "description": "Pente en degrés, de 0 (plat) à 89.",
+          "format": "double",
+          "maximum": 89.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "low_line",
+        "low_height",
+        "slope_deg"
+      ],
+      "type": "object"
+    },
     "CoreReference": {
       "description": "Ligne de référence d'un mur typé : face ou milieu de sa partie porteuse.",
       "oneOf": [
@@ -538,6 +604,17 @@
       "additionalProperties": false,
       "description": "Pièce d'un niveau (S05.1).",
       "properties": {
+        "ceiling": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ceiling"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Plafond incliné ou à hauteur variable (S04.4) ; absent : plafond plat à la hauteur sous\nplafond du niveau."
+        },
         "color": {
           "description": "Couleur de remplissage `#rrggbb`.",
           "pattern": "^#[0-9a-fA-F]{6}$",

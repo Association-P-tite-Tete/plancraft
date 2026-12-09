@@ -81,6 +81,12 @@ trous) et `state` (`closed` par défaut, ou `not_closed`). `room_counter` compte
 sur le niveau : il numérote « Pièce N » et sert de graine aux identifiants des nouvelles pièces,
 pour que rétablir et rejouer redonnent les mêmes.
 
+Une pièce peut porter un plafond `ceiling` (S04.4) : `planes`, un ou plusieurs pans
+(`low_line` : ligne basse `[[x, y], [x, y]]`, `low_height` en mm, `slope_deg` de 0 à 89 ; le pan
+monte à gauche de la ligne basse) et `max_height` facultative (partie plate). En chaque point, la
+hauteur est celle du pan le plus bas, plafonnée par `max_height`. Sans plafond : plafond plat à la
+hauteur sous plafond du niveau.
+
 ## Planchers
 
 Le projet porte ses types de planchers dans `floor_types` (même forme que `wall_types`, couches
@@ -105,12 +111,13 @@ plancher, sol fini des pièces qu'il porte, est à `elevation + offset`.
 | 7 | fenêtres : types d'ouverture, `sill`, `shutter`, `setting` (S03.5) | aucune réécriture : champs facultatifs |
 | 8 | pièces des niveaux (`rooms`, `room_counter`) (S05.1) | aucune réécriture : les pièces apparaissent à la prochaine modification des murs ou avec `room.detect` |
 | 9 | types de planchers (`floor_types`) ; planchers des niveaux (`slabs`) (S04.1) | chaque niveau reçoit son plancher de niveau, contour vide : il prend l'emprise des murs à la prochaine modification des murs |
+| 10 | plafond des pièces (`ceiling`) (S04.4) | aucune réécriture : champ facultatif |
 
 ## Exemple minimal
 
 ```json
 {
-  "schema_version": 9,
+  "schema_version": 10,
   "id": "019b0a1e-9f40-7000-8000-000000000001",
   "name": "Essai",
   "country": "FR",

@@ -488,6 +488,35 @@ par juridiction : `data/rules/<pays>/<domaine>.json`, validés par `data/rules/s
 - En bref : entrée `{id, language?}` ; sortie `{id, summary, language, parameters, source: {text, article, version, url?}, verified_on?, status, warnings}` ; sans traduction, résumé dans la langue du pays et avertissement `translation_missing`
 - Story : S18.1
 
+# Domaine ceiling : Plafonds
+
+Plafond d'une pièce : un ou plusieurs pans inclinés. Un pan part d'une ligne basse (deux points)
+à une hauteur basse et monte du côté **gauche** de la ligne (du premier vers le second point),
+avec une pente en degrés ou une hauteur haute atteinte à une distance donnée de la ligne basse.
+En chaque point, la hauteur est celle du pan le plus bas, plafonnée par `max_height` (partie
+plate). Sans plafond, la pièce a un plafond plat à la hauteur sous plafond du niveau. Le seuil des
+surfaces (1,80 m en France) vient du référentiel : règle `<pays>.surface.habitable`, paramètre
+`min_height`, à la date de dernière modification du projet ; la vue plan trace la ligne de ce
+seuil (pointillés) dans les pièces à plafond incliné.
+
+## ceiling.set
+
+- En bref : entrée `{doc, room_id, planes: [{low_line: [[x, y], [x, y]], low_height, slope_deg? | high_height? + high_line_offset?}], max_height?}` ; `planes` vide : plafond plat ; sortie `{room_id, min_height, max_height}` ; inverse : `room.restore`
+- Erreurs : `doc_not_found`, `room_not_found`, `invalid_input` (hauteur négative, pente hors de 0 à 89°, ligne basse de longueur nulle, ni pente ni hauteur haute)
+- Story : S04.4
+
+## ceiling.height_at
+
+- En bref : entrée `{doc, room_id, point: [x, y]}` ; sortie `{height}` en mm
+- Erreurs : `doc_not_found`, `room_not_found`, `point_outside_room`
+- Story : S04.4
+
+## ceiling.below
+
+- En bref : entrée `{doc, room_id, threshold?}` ; partie de la pièce dont la hauteur est sous le seuil (par défaut celui du référentiel) ; sortie `{room_id, threshold, rule_id?, polygon, area, warnings}` ; `polygon` = anneaux remplis pair-impair, `area` en mm² ; sert aux surfaces habitable et Carrez (S05.2, S05.6)
+- Erreurs : `doc_not_found`, `room_not_found`, `rule_missing_for_country`, `invalid_input`
+- Story : S04.4
+
 # Domaine view : Vue
 
 État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs
