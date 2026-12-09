@@ -6,7 +6,7 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 8;
+pub const SCHEMA_VERSION: u32 = 9;
 
 /// Migration du JSON brut d'une version `n` à `n + 1`.
 pub type Migration = fn(Value) -> Result<Value, FormatError>;
@@ -14,7 +14,7 @@ pub type Migration = fn(Value) -> Result<Value, FormatError>;
 /// Migrations successives : l'élément `i` passe de la version `i + 1` à `i + 2`.
 /// `MIGRATIONS.len() + 1 == SCHEMA_VERSION`.
 pub const MIGRATIONS: &[Migration] = &[
-    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8,
+    v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et
@@ -88,6 +88,33 @@ pub fn v6_to_v7(value: Value) -> Result<Value, FormatError> {
 /// rien à réécrire (les pièces apparaissent à la prochaine modification des murs ou avec
 /// `room.detect`).
 pub fn v7_to_v8(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 8 → 9 (S04.1) : types de planchers (`floor_types`) et planchers des niveaux
+/// (`slabs`). Chaque niveau reçoit son plancher de niveau, d'identifiant dérivé du niveau, au
+/// contour vide : il prend l'emprise des murs à la prochaine modification des murs.
+pub fn v8_to_v9(mut value: Value) -> Result<Value, FormatError> {
+    let Some(levels) = value.get_mut("levels").and_then(Value::as_array_mut) else {
+        return Ok(value);
+    };
+    for (i, level) in levels.iter_mut().enumerate() {
+        let id = level
+            .get("id")
+            .and_then(Value::as_str)
+            .and_then(|s| crate::ProjectId::parse_str(s).ok())
+            .ok_or_else(|| FormatError::invalid(format!("/levels/{i}/id"), "id invalide"))?;
+        let Some(obj) = level.as_object_mut() else {
+            return Err(FormatError::invalid(
+                format!("/levels/{i}"),
+                "niveau non objet",
+            ));
+        };
+        if !obj.contains_key("slabs") {
+            let slab = serde_json::to_value(crate::Slab::for_level(id)).expect("plancher");
+            obj.insert("slabs".into(), Value::Array(vec![slab]));
+        }
+    }
     Ok(value)
 }
 

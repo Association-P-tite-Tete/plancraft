@@ -495,6 +495,8 @@ impl Session<Workspace> for ProjectNew {
         );
         // Bibliothèque de types de murs du pays (S03.2/REQ-04).
         project.wall_types = crate::walltype::library(country);
+        // Bibliothèque de types de planchers du pays (S04.1/REQ-05).
+        project.floor_types = crate::slab::library(country);
         let project_id = project.id;
         let doc = ws.insert(Document::new(project));
         Ok(NewOutput { doc, project_id })
@@ -552,6 +554,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::lining::register(reg)?;
     crate::opening::register(reg)?;
     crate::room::register(reg)?;
+    crate::slab::register(reg)?;
     crate::history::register(reg)
 }
 

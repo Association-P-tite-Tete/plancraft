@@ -75,6 +75,43 @@
       ],
       "type": "object"
     },
+    "FloorType": {
+      "additionalProperties": false,
+      "description": "Type de plancher : couches du haut vers le bas (S04.1), revêtement en premier.",
+      "properties": {
+        "id": {
+          "description": "Identifiant stable ; ceux de la bibliothèque sont fixes d'un projet à l'autre.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "layers": {
+          "description": "Couches, du dessus vers le dessous.",
+          "items": {
+            "$ref": "#/$defs/Layer"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "name": {
+          "description": "Nom affiché.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "name_key": {
+          "description": "Clé de traduction du nom (types de la bibliothèque).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "layers"
+      ],
+      "type": "object"
+    },
     "HingeSide": {
       "description": "Extrémité du tableau côté paumelles (ou côté logement d'une porte à galandage).",
       "oneOf": [
@@ -89,6 +126,36 @@
           "type": "string"
         }
       ]
+    },
+    "Layer": {
+      "additionalProperties": false,
+      "description": "Couche d'un type de mur ou de plancher (modèle commun, S03.2 et S04.1).",
+      "properties": {
+        "function": {
+          "$ref": "#/$defs/LayerFunction"
+        },
+        "load_bearing": {
+          "description": "Couche porteuse.",
+          "type": "boolean"
+        },
+        "material_id": {
+          "description": "Matériau (identifiant de la liste des matériaux, ex. `concrete_block`).",
+          "type": "string"
+        },
+        "thickness": {
+          "description": "Épaisseur en millimètres.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "material_id",
+        "thickness",
+        "function",
+        "load_bearing"
+      ],
+      "type": "object"
     },
     "LayerFunction": {
       "description": "Fonction d'une couche de mur.",
@@ -172,6 +239,13 @@
           "description": "Pièces du niveau (S05.1), recalculées depuis les murs ; nom, usage et couleur sont\nsaisis.",
           "items": {
             "$ref": "#/$defs/Room"
+          },
+          "type": "array"
+        },
+        "slabs": {
+          "description": "Planchers du niveau (S04.1) : celui du niveau, sous l'emprise des murs, puis ceux posés\npar pièce ou par contour.",
+          "items": {
+            "$ref": "#/$defs/Slab"
           },
           "type": "array"
         },
@@ -607,6 +681,107 @@
         }
       ]
     },
+    "Slab": {
+      "additionalProperties": false,
+      "description": "Plancher d'un niveau (S04.1).",
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/SlabBasis"
+        },
+        "floortype_id": {
+          "description": "Type de plancher ; absent : une dalle de l'épaisseur de plancher du niveau.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Identifiant stable.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "offset": {
+          "description": "Décalage du dessus par rapport à l'altitude du niveau, en mm (négatif : décaissé).",
+          "format": "double",
+          "type": "number"
+        },
+        "polygon": {
+          "description": "Contour en mm dans le repère du niveau : anneaux remplis pair-impair (anneau extérieur\npuis trous ; plusieurs anneaux extérieurs possibles). Vide tant que le niveau n'a pas de\nmurs.",
+          "items": {
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "basis",
+        "polygon"
+      ],
+      "type": "object"
+    },
+    "SlabBasis": {
+      "description": "Ce que suit le contour d'un plancher.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Emprise extérieure des murs du niveau (REQ-01), recalculée quand les murs changent.",
+          "properties": {
+            "kind": {
+              "const": "level",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Contour d'une pièce (REQ-02), recalculé avec elle ; libre si la pièce disparaît.",
+          "properties": {
+            "kind": {
+              "const": "room",
+              "type": "string"
+            },
+            "room_id": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "room_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Contour saisi (REQ-03).",
+          "properties": {
+            "kind": {
+              "const": "free",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Timestamp": {
       "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
@@ -741,36 +916,6 @@
         }
       ]
     },
-    "WallLayer": {
-      "additionalProperties": false,
-      "description": "Couche d'un type de mur.",
-      "properties": {
-        "function": {
-          "$ref": "#/$defs/LayerFunction"
-        },
-        "load_bearing": {
-          "description": "Couche porteuse.",
-          "type": "boolean"
-        },
-        "material_id": {
-          "description": "Matériau (identifiant de la liste des matériaux, ex. `concrete_block`).",
-          "type": "string"
-        },
-        "thickness": {
-          "description": "Épaisseur en millimètres.",
-          "exclusiveMinimum": 0,
-          "format": "double",
-          "type": "number"
-        }
-      },
-      "required": [
-        "material_id",
-        "thickness",
-        "function",
-        "load_bearing"
-      ],
-      "type": "object"
-    },
     "WallSide": {
       "description": "Face d'un mur, dans le sens du tracé.",
       "enum": [
@@ -791,7 +936,7 @@
         "layers": {
           "description": "Couches, de l'extérieur vers l'intérieur.",
           "items": {
-            "$ref": "#/$defs/WallLayer"
+            "$ref": "#/$defs/Layer"
           },
           "minItems": 1,
           "type": "array"
@@ -865,6 +1010,13 @@
       "additionalProperties": true,
       "description": "Données d'outils tiers, conservées sans être interprétées.",
       "type": "object"
+    },
+    "floor_types": {
+      "description": "Types de planchers du projet (S04.1) : bibliothèque du pays à la création, puis ceux du\nprojet.",
+      "items": {
+        "$ref": "#/$defs/FloorType"
+      },
+      "type": "array"
     },
     "id": {
       "description": "Identifiant stable du projet (UUID v7).",

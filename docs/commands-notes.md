@@ -158,7 +158,7 @@ deux niveaux jointifs sont acceptés, deux niveaux qui se chevauchent non. Types
 
 ## level.create
 
-- En bref : entrée `{doc, name, kind, elevation?, storey_height, floor_thickness, level_id?}` ; sans `elevation`, au-dessus du plus haut niveau ; sortie `{level_id, elevation}` ; inverse : `level.delete`
+- En bref : entrée `{doc, name, kind, elevation?, storey_height, floor_thickness, level_id?}` ; sans `elevation`, au-dessus du plus haut niveau ; sortie `{level_id, elevation}` ; le niveau reçoit son plancher de niveau (S04.1) ; inverse : `level.delete`
 - Story : S01.4
 
 ## level.update
@@ -169,7 +169,7 @@ deux niveaux jointifs sont acceptés, deux niveaux qui se chevauchent non. Types
 ## level.delete
 
 - En bref : entrée `{doc, level_id, force?}` ; sortie `{}` ; inverse : `level.create` avec le même identifiant
-- Erreurs : `doc_not_found`, `level_not_found`, `level_not_empty` (objets sur le niveau, sauf `force`)
+- Erreurs : `doc_not_found`, `level_not_found`, `level_not_empty` (murs ou planchers posés sur le niveau, sauf `force`)
 - Story : S01.4
 
 ## level.list
@@ -390,6 +390,70 @@ projet. Usages : `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`,
 
 - En bref : entrée `{doc, level_id?}` ; sortie `{rooms: [{room_id, level_id, name, usage?, color?, polygon, state}]}` ; `polygon` = anneau extérieur puis trous, `state` = `closed` ou `not_closed`
 - Story : S05.1
+
+# Domaine slab : Planchers
+
+Chaque niveau a un plancher **de niveau** (`basis: {kind: "level"}`), créé avec lui, qui couvre
+l'emprise extérieure de ses murs : murs, doublages et espaces qu'ils ferment, réunis. Un plancher
+peut aussi suivre une pièce (`{kind: "room", room_id}`) ou un contour saisi (`{kind: "free"}`).
+Les contours liés sont recalculés avec les pièces, dans la même opération d'historique que la
+commande qui a changé les murs ; un plancher dont la pièce disparaît (fusion) garde son dernier
+contour et devient libre. Contour : anneaux remplis pair-impair, en mm. Sans type, un plancher a
+l'épaisseur de plancher du niveau. Le dessus est à l'altitude du niveau plus le décalage
+(`offset`, négatif pour un décaissé) : c'est le sol fini des pièces qu'il porte. Sol fini d'une
+pièce : son plancher de pièce, sinon le plancher libre qui la couvre au moins à moitié, sinon le
+plancher du niveau.
+
+## slab.create
+
+- En bref : entrée `{doc, level_id, room_id? | polygon?: [[x, y]…], floortype_id?, offset?}` (une pièce ou un contour, pas les deux) ; sortie `{slab_id, thickness}` ; inverse : `slab.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `room_not_found`, `floortype_not_found`, `invalid_polygon` (moins de trois points, aire nulle, côtés qui se coupent), `invalid_input`
+- Story : S04.1
+
+## slab.update
+
+- En bref : entrée `{doc, slab_id, floortype_id?, offset?, polygon?}` ; un contour saisi rend le plancher libre ; sortie `{slab_id}` ; inverse : `slab.restore`
+- Story : S04.1
+
+## slab.delete
+
+- En bref : entrée `{doc, slab_id}` ; sortie `{}` ; inverse : `slab.restore`
+- Story : S04.1
+
+## slab.restore
+
+- En bref : entrée `{doc, level_id, slabs}` ; remet les planchers d'un niveau tels quels ; sert d'annulation ; sortie `{}` ; inverse : `slab.restore`
+- Story : S04.1
+
+## slab.list
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{slabs: [{slab_id, level_id, basis, floortype_id?, offset, thickness, top, bottom, polygon}], rooms: [{room_id, level_id, finished_floor}], steps: [{level_id, room_ids: [haute, basse], height}]}` ; `steps` = ressauts entre pièces voisines (de part et d'autre d'un même mur), avertissement `warning-floor-step`
+- Story : S04.1
+
+# Domaine floortype : Types de planchers
+
+Un type de plancher est une liste de couches du **dessus vers le dessous** (revêtement, chape,
+isolant, structure, plafond), avec le même modèle de couche que les types de murs. Son épaisseur
+est la somme des couches. Un projet neuf reçoit la bibliothèque de son pays
+(`data/floortypes/fr.json` : dalle béton, poutrelles et hourdis, solivage bois, chapes et
+revêtements courants).
+
+## floortype.list
+
+- En bref : entrée `{doc}` ; sortie `{types: [{floortype_id, name, name_key?, thickness, layers, slabs}]}` ; `slabs` = nombre de planchers du type
+- Story : S04.1
+
+## floortype.create
+
+- En bref : entrée `{doc, name, layers: [{material_id, thickness, function, load_bearing}…]}` ; sortie `{floortype_id, thickness}` ; inverse : `floortype.delete`
+- Erreurs : `doc_not_found`, `invalid_input`, `material_not_found`
+- Story : S04.1
+
+## floortype.delete
+
+- En bref : entrée `{doc, floortype_id}` ; sortie `{}` ; inverse : `floortype.create`
+- Erreurs : `doc_not_found`, `floortype_not_found`, `floortype_in_use`
+- Story : S04.1
 
 # Domaine view : Vue
 

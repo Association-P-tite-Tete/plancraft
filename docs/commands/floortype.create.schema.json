@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée un type de plancher : couches du dessus vers le dessous.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "material_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Layer": {
+        "additionalProperties": false,
+        "description": "Couche d'un type de mur ou de plancher (modèle commun, S03.2 et S04.1).",
+        "properties": {
+          "function": {
+            "$ref": "#/$defs/LayerFunction"
+          },
+          "load_bearing": {
+            "description": "Couche porteuse.",
+            "type": "boolean"
+          },
+          "material_id": {
+            "description": "Matériau (identifiant de la liste des matériaux, ex. `concrete_block`).",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Épaisseur en millimètres.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "material_id",
+          "thickness",
+          "function",
+          "load_bearing"
+        ],
+        "type": "object"
+      },
+      "LayerFunction": {
+        "description": "Fonction d'une couche de mur.",
+        "oneOf": [
+          {
+            "const": "structure",
+            "description": "Structure (maçonnerie, béton, ossature, contreventement).",
+            "type": "string"
+          },
+          {
+            "const": "insulation",
+            "description": "Isolant.",
+            "type": "string"
+          },
+          {
+            "const": "finish",
+            "description": "Parement ou finition (plaque, enduit, bardage).",
+            "type": "string"
+          },
+          {
+            "const": "air",
+            "description": "Lame d'air.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "floortype_id": {
+        "description": "Identifiant imposé (rejeu, annulation) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "index": {
+        "description": "Rang dans la liste des types (annulation) ; par défaut à la fin.",
+        "format": "uint",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "layers": {
+        "description": "Couches du dessus vers le dessous.",
+        "items": {
+          "$ref": "#/$defs/Layer"
+        },
+        "minItems": 1,
+        "type": "array"
+      },
+      "name": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "name_key": {
+        "description": "Clé de traduction du nom (annulation de la suppression d'un type de la bibliothèque).",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "name",
+      "layers"
+    ],
+    "title": "TypeCreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "floortype_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "thickness": {
+        "description": "Épaisseur totale en mm.",
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "floortype_id",
+      "thickness"
+    ],
+    "title": "TypeOutput",
+    "type": "object"
+  },
+  "title": "floortype.create"
+}

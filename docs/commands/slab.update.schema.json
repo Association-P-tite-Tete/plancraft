@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie le type, le décalage ou le contour d'un plancher (un contour saisi le rend libre).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "floortype_not_found",
+    "invalid_input",
+    "invalid_polygon",
+    "slab_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "floortype_id": {
+        "description": "Nouveau type de plancher.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "offset": {
+        "description": "Nouveau décalage du dessus, en mm.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "polygon": {
+        "description": "Nouveau contour `[[x, y]…]` : le plancher devient libre (il ne suit plus sa pièce).",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "minItems": 3,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "slab_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "slab_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "slab_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "slab_id"
+    ],
+    "title": "SlabOutput",
+    "type": "object"
+  },
+  "title": "slab.update"
+}
