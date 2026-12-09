@@ -329,3 +329,31 @@ fn s18_1_req08_explication_de_regle() {
     assert_eq!(out["status"], "unverified");
     assert!(!out["summary"].as_str().unwrap().is_empty());
 }
+
+/// S02.4/REQ-10 : `view.render` par MCP rend un contenu image PNG.
+#[test]
+fn s02_4_req10_rendu_en_contenu_image() {
+    let mut c = Client::start("s02_4");
+    let doc = c.ok("project.new", json!({ "name": "Maison" }))["doc"].clone();
+    let level = c.ok("level.list", json!({ "doc": doc }))["levels"][0]["level_id"].clone();
+    c.ok(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "points": [[0, 0], [4000, 0], [4000, 3000]], "thickness": 200 }),
+    );
+    let r = c.tool(
+        "view.render",
+        json!({ "doc": doc, "width": 320, "height": 240 }),
+    );
+    if r["isError"] == true
+        && r["structuredContent"]["error"]["code"] == "render_unavailable"
+        && std::env::var_os("PLANCRAFT_REQUIRE_GPU").is_none()
+    {
+        return;
+    }
+    assert_eq!(r["isError"], false, "{r}");
+    assert_eq!(r["content"][0]["type"], "image");
+    assert_eq!(r["content"][0]["mimeType"], "image/png");
+    let data = r["content"][0]["data"].as_str().unwrap();
+    assert_eq!(data, r["structuredContent"]["png_base64"].as_str().unwrap());
+    assert_eq!(r["structuredContent"]["width"], 320);
+}

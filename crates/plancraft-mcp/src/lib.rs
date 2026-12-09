@@ -14,7 +14,8 @@ use std::borrow::Cow;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use plancraft_commands::{i18n, registry, CommandError, Env, Origin, Registry, Workspace};
+use plancraft_commands::{i18n, CommandError, Env, Origin, Registry, Workspace};
+use plancraft_render::command::registry;
 use rmcp::model::{
     CacheScope, CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock,
     Implementation, JsonObject, ListResourcesResult, ListToolsResult, PaginatedRequestParams,
@@ -140,7 +141,15 @@ impl PlanCraftServer {
     ) -> Result<CallToolResult, McpError> {
         let input = Value::Object(arguments.unwrap_or_default());
         match self.execute(name, input) {
-            Ok(output) => Ok(CallToolResult::structured(output)),
+            Ok(output) => {
+                // Une image rendue (`view.render`) va aussi en contenu image (S02.4/REQ-10).
+                let png = output["png_base64"].as_str().map(str::to_owned);
+                let mut result = CallToolResult::structured(output);
+                if let Some(png) = png {
+                    result.content = vec![ContentBlock::image(png, "image/png")];
+                }
+                Ok(result)
+            }
             // Outil inconnu : erreur de protocole (paramètres invalides), pas résultat d'outil.
             Err(e) if e.code == "command_not_found" => Err(McpError::invalid_params(
                 format!("outil inconnu : {name}"),

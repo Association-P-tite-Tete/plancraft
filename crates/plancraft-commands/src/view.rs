@@ -279,6 +279,8 @@ impl Style {
 const BLACK: [u8; 4] = [0, 0, 0, 255];
 const LIGHT_GREY: [u8; 4] = [190, 190, 190, 255];
 const WHITE: [u8; 4] = [255, 255, 255, 255];
+/// Repères d'identifiants superposés aux rendus pour l'IA (S02.4).
+const LABEL_BLUE: [u8; 4] = [20, 90, 200, 255];
 
 fn solid(stroke_mm: f64, color: [u8; 4], fill: Option<[u8; 4]>) -> CategoryStyle {
     CategoryStyle {
@@ -309,6 +311,8 @@ pub fn styles() -> Vec<Style> {
             ("slab_opening", solid(0.25, BLACK, None)),
             ("guardrail", solid(0.8, BLACK, None)),
             ("stair", solid(0.25, BLACK, None)),
+            ("label", solid(0.35, LABEL_BLUE, None)),
+            ("label_background", solid(0.0, WHITE, Some(WHITE))),
             (
                 "height_threshold",
                 CategoryStyle {
@@ -353,6 +357,8 @@ pub fn styles() -> Vec<Style> {
             ("slab_opening", solid(0.18, LIGHT_GREY, None)),
             ("guardrail", solid(0.25, LIGHT_GREY, None)),
             ("stair", solid(0.18, LIGHT_GREY, None)),
+            ("label", solid(0.35, LABEL_BLUE, None)),
+            ("label_background", solid(0.0, WHITE, Some(WHITE))),
             (
                 "hidden",
                 CategoryStyle {
@@ -390,7 +396,7 @@ pub fn style(id: &str) -> Option<Style> {
 
 // --- Accès aux vues --------------------------------------------------------------------------
 
-fn view_not_found(view: &str) -> CommandError {
+pub fn view_not_found(view: &str) -> CommandError {
     CommandError::new("view_not_found")
         .param("view_id", view.to_owned())
         .at("/view_id")

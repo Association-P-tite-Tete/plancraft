@@ -8,6 +8,8 @@
 // et le cache ne servent qu'en natif.
 #![cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod command;
 pub mod gpu;
 pub mod hatch;
 pub mod index;
@@ -188,10 +190,15 @@ impl PlanRenderer {
             for &i in &indices {
                 let item = &scene.items[i];
                 let ib = item.bbox();
-                let key = (
-                    (((ib[0] + ib[2]) / 2.0) / TILE_MM).floor() as i64,
-                    (((ib[1] + ib[3]) / 2.0) / TILE_MM).floor() as i64,
-                );
+                // Repères superposés (`label…`, S02.4) : dans une tuile dessinée en dernier.
+                let key = if item.category.starts_with("label") {
+                    (i64::MAX, i64::MAX)
+                } else {
+                    (
+                        (((ib[0] + ib[2]) / 2.0) / TILE_MM).floor() as i64,
+                        (((ib[1] + ib[3]) / 2.0) / TILE_MM).floor() as i64,
+                    )
+                };
                 let (tb, mesh) = tiles.entry(key).or_insert((
                     [
                         f64::INFINITY,

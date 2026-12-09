@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "image_too_large",
+    "invalid_input",
+    "level_not_found",
+    "object_not_found",
+    "render_unavailable",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "bbox": {
+        "description": "Zone à cadrer `[xmin, ymin, xmax, ymax]` en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 4,
+        "minItems": 4,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "height": {
+        "description": "Hauteur en pixels (768 par défaut, 4096 au plus).",
+        "format": "uint32",
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "labels": {
+        "default": false,
+        "description": "Superpose l'identifiant court de chaque objet visible.",
+        "type": "boolean"
+      },
+      "level_id": {
+        "description": "Niveau ; par défaut celui de la vue (ou celui des objets cadrés).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "object_ids": {
+        "description": "Objets à cadrer.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "view": {
+        "default": "plan",
+        "description": "Vue : `plan` (vue plan du document) ou identifiant d'une autre vue ; `3d` arrive avec la\nvue 3D (S06.2).",
+        "type": "string"
+      },
+      "width": {
+        "description": "Largeur en pixels (1024 par défaut, 4096 au plus).",
+        "format": "uint32",
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "RenderInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "bbox": {
+        "description": "Partie du projet montrée `[xmin, ymin, xmax, ymax]` en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 4,
+        "minItems": 4,
+        "type": "array"
+      },
+      "height": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "png_base64": {
+        "description": "Image PNG encodée en base64 (contenu image en MCP).",
+        "type": "string"
+      },
+      "scale": {
+        "description": "Échelle de la vue `1:50`.",
+        "type": "string"
+      },
+      "width": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "png_base64",
+      "width",
+      "height",
+      "scale",
+      "bbox"
+    ],
+    "title": "RenderOutput",
+    "type": "object"
+  },
+  "title": "view.render"
+}

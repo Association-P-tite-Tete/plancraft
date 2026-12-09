@@ -8,7 +8,8 @@ use std::sync::Arc;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use plancraft_cli::{exit, run_steps, Report, RunError, Script, Step};
-use plancraft_commands::{i18n, registry, CommandError, SystemEnv, Workspace};
+use plancraft_commands::{i18n, CommandError, SystemEnv, Workspace};
+use plancraft_render::command::registry;
 use serde_json::{json, Value};
 
 #[derive(Parser)]

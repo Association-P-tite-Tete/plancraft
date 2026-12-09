@@ -38,6 +38,7 @@ pub mod autosave;
 mod builtin;
 pub mod ceiling;
 mod command;
+pub mod describe;
 mod error;
 pub mod file;
 #[cfg(not(target_arch = "wasm32"))]

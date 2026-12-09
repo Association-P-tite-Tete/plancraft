@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Décrit le projet pour une IA : niveaux, comptes et objets (identifiants, catégories, propriétés principales), avec filtres et pages.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Detail": {
+        "description": "Niveau de détail.",
+        "oneOf": [
+          {
+            "const": "summary",
+            "description": "Comptes par niveau et par catégorie, surfaces totales ; aucun objet.",
+            "type": "string"
+          },
+          {
+            "const": "full",
+            "description": "Objets avec leurs propriétés principales.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "bbox": {
+        "description": "Zone `[xmin, ymin, xmax, ymax]` en mm : objets dont l'emprise la touche.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 4,
+        "minItems": 4,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "categories": {
+        "description": "Catégories retenues : `wall`, `partition`, `lining`, `door`, `window`, `room`, `slab`,\n`slab_opening`, `stair`.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "cursor": {
+        "description": "Curseur rendu par la page précédente.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "detail": {
+        "$ref": "#/$defs/Detail",
+        "default": "full"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "level_ids": {
+        "description": "Niveaux retenus (identifiants) ; par défaut tous.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "limit": {
+        "description": "Objets par page (500 par défaut).",
+        "format": "uint",
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "DescribeInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "DescribedLevel": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "description": "Nombre d'objets par catégorie (filtres de catégorie et de zone appliqués).",
+            "type": "object"
+          },
+          "elevation": {
+            "format": "double",
+            "type": "number"
+          },
+          "floor_thickness": {
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": true,
+          "name": {
+            "type": "string"
+          },
+          "room_area_mm2": {
+            "description": "Surface totale des pièces fermées, en mm².",
+            "format": "double",
+            "type": "number"
+          },
+          "storey_height": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "elevation",
+          "storey_height",
+          "floor_thickness",
+          "counts",
+          "room_area_mm2"
+        ],
+        "type": "object"
+      },
+      "DescribedObject": {
+        "properties": {
+          "bbox": {
+            "description": "Emprise `[xmin, ymin, xmax, ymax]` en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "category": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "props": {
+            "additionalProperties": true,
+            "description": "Propriétés principales ; tout le détail avec `object.get`.",
+            "type": "object"
+          },
+          "short_id": {
+            "description": "Identifiant court (repères de `view.render`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "short_id",
+          "category",
+          "level_id",
+          "bbox",
+          "props"
+        ],
+        "type": "object"
+      },
+      "DescribedProject": {
+        "properties": {
+          "country": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "modified_at": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "schema_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "country",
+          "language",
+          "schema_version",
+          "modified_at"
+        ],
+        "type": "object"
+      },
+      "Totals": {
+        "properties": {
+          "objects": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "room_area_mm2": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "objects",
+          "room_area_mm2"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "levels": {
+        "items": {
+          "$ref": "#/$defs/DescribedLevel"
+        },
+        "type": "array"
+      },
+      "next_cursor": {
+        "description": "Curseur de la page suivante.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "objects": {
+        "description": "Objets (absent en `detail: \"summary\"`).",
+        "items": {
+          "$ref": "#/$defs/DescribedObject"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "project": {
+        "$ref": "#/$defs/DescribedProject"
+      },
+      "totals": {
+        "$ref": "#/$defs/Totals"
+      },
+      "units": {
+        "description": "Unité des longueurs : toujours `mm` (surfaces en mm²).",
+        "type": "string"
+      }
+    },
+    "required": [
+      "units",
+      "project",
+      "levels",
+      "totals"
+    ],
+    "title": "DescribeOutput",
+    "type": "object"
+  },
+  "title": "project.describe"
+}
