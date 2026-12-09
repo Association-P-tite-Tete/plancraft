@@ -646,6 +646,71 @@ pub struct Level {
     /// ancien reste entier.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub walls: Vec<Wall>,
+    /// Pièces du niveau (S05.1), recalculées depuis les murs ; nom, usage et couleur sont
+    /// saisis.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rooms: Vec<Room>,
+    /// Nombre de pièces créées sur ce niveau : numéro de la prochaine « Pièce N » et graine des
+    /// identifiants de pièces (déterministes, pour que rétablir et rejouer redonnent les mêmes).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub room_counter: u32,
+}
+
+/// Usage d'une pièce (S05.1/REQ-07) ; libellés traduits par `room-usage-<usage>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoomUsage {
+    Living,
+    Dining,
+    Kitchen,
+    Bedroom,
+    Office,
+    Bathroom,
+    ShowerRoom,
+    Wc,
+    Hallway,
+    Entrance,
+    Laundry,
+    Storage,
+    Dressing,
+    Garage,
+    Cellar,
+    Attic,
+    TechnicalRoom,
+    Veranda,
+    Other,
+}
+
+/// État d'une pièce.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoomState {
+    /// Espace fermé par des murs, cloisons ou doublages.
+    #[default]
+    Closed,
+    /// Ses limites ne ferment plus l'espace : la pièce garde son dernier contour (REQ-05).
+    NotClosed,
+}
+
+/// Pièce d'un niveau (S05.1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Room {
+    /// Identifiant stable, gardé quand les murs bougent.
+    pub id: ProjectId,
+    #[schemars(length(min = 1))]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<RoomUsage>,
+    /// Couleur de remplissage `#rrggbb`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(regex(pattern = r"^#[0-9a-fA-F]{6}$"))]
+    pub color: Option<String>,
+    /// Contour calculé, faces intérieures des limites : anneau extérieur puis trous (poteaux,
+    /// murs isolés), en mm dans le repère du niveau.
+    pub polygon: Vec<Vec<[f64; 2]>>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub state: RoomState,
 }
 
 impl Level {
@@ -706,6 +771,8 @@ impl Project {
                 storey_height: 2700.0,
                 floor_thickness: DEFAULT_FLOOR_THICKNESS,
                 walls: Vec::new(),
+                rooms: Vec::new(),
+                room_counter: 0,
             }],
             assets: BTreeMap::new(),
             extensions: Extensions::new(),

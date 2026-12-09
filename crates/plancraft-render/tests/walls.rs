@@ -452,3 +452,57 @@ fn s03_5_fenetres() {
     let d = img.difference(&expected, 64);
     assert!(d <= 0.01, "{:.2} % des pixels diffèrent", d * 100.0);
 }
+
+/// Pièces détectées (S05.1) : fond clair sous les murs, pièce non fermée en alerte.
+#[test]
+fn s05_1_pieces() {
+    let mut p = Project::new(
+        id(1),
+        id(2),
+        "Pièces",
+        "FR",
+        None,
+        Timestamp("2026-12-09T00:00:00Z".into()),
+    );
+    let pts = [[0.0, 0.0], [5000.0, 0.0], [5000.0, 4000.0], [0.0, 4000.0]];
+    for i in 0..4 {
+        p.levels[0]
+            .walls
+            .push(wall(100 + i as u128, pts[i], pts[(i + 1) % 4]));
+    }
+    p.levels[0]
+        .walls
+        .push(wall(110, [2000.0, 0.0], [2000.0, 4000.0]));
+    plancraft_commands::room::detect_level(&mut p.levels[0], &[], "fr");
+    assert_eq!(p.levels[0].rooms.len(), 2);
+    // Le mur de droite retiré : la pièce de droite n'est plus fermée.
+    p.levels[0].walls.remove(1);
+    plancraft_commands::room::detect_level(&mut p.levels[0], &[], "fr");
+    let scene = plan_scene(&p);
+    let cats: Vec<&str> = scene
+        .items
+        .iter()
+        .filter(|i| i.category.starts_with("room"))
+        .map(|i| i.category.as_str())
+        .collect();
+    assert_eq!(cats, ["room", "room_not_closed"]);
+    let Some(mut r) = open() else { return };
+    let mut v = PlanView {
+        viewport: [480, 380],
+        grid: false,
+        ..PlanView::default()
+    };
+    v.fit([-300.0, -300.0, 5300.0, 4300.0]);
+    let img = r.render(&scene, &v, Some(id(2)));
+    let path = format!(
+        "{}/tests/references/s05-1-pieces.png",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    if std::env::var_os("PLANCRAFT_UPDATE_REFERENCES").is_some() {
+        std::fs::write(&path, img.to_png()).unwrap();
+        return;
+    }
+    let expected = Image::from_png(&std::fs::read(&path).expect("image de référence")).unwrap();
+    let d = img.difference(&expected, 64);
+    assert!(d <= 0.01, "{:.2} % des pixels diffèrent", d * 100.0);
+}

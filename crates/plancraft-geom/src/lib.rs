@@ -16,6 +16,8 @@
 //!
 //! Longueurs en millimètres (INV-8). Sans dépendance au système : compile pour le navigateur.
 
+pub mod rooms;
+
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::core::overlay_rule::OverlayRule;
 use i_overlay::float::single::SingleFloatOverlay;

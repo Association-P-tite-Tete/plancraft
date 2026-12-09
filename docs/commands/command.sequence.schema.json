@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Exécute une suite de commandes dans l'ordre (annulation d'une commande suivie de la détection des pièces).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Inverse": {
+        "description": "Opération qui annule une commande modifiante : une commande du registre et son entrée.\n\nValeur opaque pour le registre ; l'historique (S01.3) la stocke et l'exécute pour annuler.",
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "input": true
+        },
+        "required": [
+          "command",
+          "input"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé ; remplace le document de chaque étape.",
+        "type": "string"
+      },
+      "steps": {
+        "description": "Commandes à exécuter dans l'ordre, chacune `{command, input}`.",
+        "items": {
+          "$ref": "#/$defs/Inverse"
+        },
+        "minItems": 1,
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "steps"
+    ],
+    "title": "SequenceInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "steps": {
+        "description": "Nombre d'étapes exécutées.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "steps"
+    ],
+    "title": "SequenceOutput",
+    "type": "object"
+  },
+  "title": "command.sequence"
+}

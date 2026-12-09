@@ -11,7 +11,7 @@ conteneur.
 
 ## Règles du format
 
-- **Version** : `schema_version`, entier. La version courante est `7`. Tout champ ajouté
+- **Version** : `schema_version`, entier. La version courante est `8`. Tout champ ajouté
   l'incrémente, avec une migration `n → n+1` sur le JSON brut, testée (INV-9). Un fichier plus
   récent que le logiciel est refusé (`schema_too_new`) ; un fichier plus ancien est migré à la
   lecture.
@@ -73,6 +73,14 @@ Une fenêtre (`single`, `double`, `tilt_turn`, `sliding`, `fixed`, `french_door`
 "outside", box_height}`) et `setting` (`inner`, `outer` ou `middle`). Percement, débattement,
 linteau et logement de galandage se calculent.
 
+## Pièces
+
+Un niveau porte ses pièces dans `rooms` (absent quand il n'y en a pas) : `id`, `name`, `usage`
+facultatif, `color` facultative (`#rrggbb`), `polygon` (contour calculé : anneau extérieur puis
+trous) et `state` (`closed` par défaut, ou `not_closed`). `room_counter` compte les pièces créées
+sur le niveau : il numérote « Pièce N » et sert de graine aux identifiants des nouvelles pièces,
+pour que rétablir et rejouer redonnent les mêmes.
+
 ## Historique des versions
 
 | Version | Changement | Migration |
@@ -84,12 +92,13 @@ linteau et logement de galandage se calculent.
 | 5 | cloisons (`category: "partition"`) et doublages (`linings`) sur les murs (S03.3) | aucune réécriture : champs facultatifs |
 | 6 | ouvertures des murs (`openings`) (S03.4) | aucune réécriture : champ facultatif |
 | 7 | fenêtres : types d'ouverture, `sill`, `shutter`, `setting` (S03.5) | aucune réécriture : champs facultatifs |
+| 8 | pièces des niveaux (`rooms`, `room_counter`) (S05.1) | aucune réécriture : les pièces apparaissent à la prochaine modification des murs ou avec `room.detect` |
 
 ## Exemple minimal
 
 ```json
 {
-  "schema_version": 7,
+  "schema_version": 8,
   "id": "019b0a1e-9f40-7000-8000-000000000001",
   "name": "Essai",
   "country": "FR",

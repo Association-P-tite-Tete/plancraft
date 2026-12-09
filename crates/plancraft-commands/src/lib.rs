@@ -49,6 +49,7 @@ pub mod opening;
 pub mod partition;
 pub mod project;
 mod registry;
+pub mod room;
 pub mod view;
 pub mod wall;
 pub mod walltype;
@@ -62,4 +63,4 @@ pub use error::{codes, message_key, CommandError};
 #[cfg(not(target_arch = "wasm32"))]
 pub use project::SystemEnv;
 pub use project::{registry, Document, Env, IoError, SaveState, Workspace};
-pub use registry::{schema, MetaFn, Outcome, Recorder, Registry};
+pub use registry::{schema, AfterMutation, MetaFn, Outcome, Recorder, Registry};

@@ -1,0 +1,501 @@
+//! Pièces : `room.detect`, `room.update`, `room.restore`, `room.list` et détection automatique
+//! (S05.1).
+//!
+//! Une pièce est un espace fermé par des murs, cloisons ou doublages (`plancraft-geom::rooms`).
+//! Après chaque commande modifiante qui change les limites d'un niveau, la détection tourne dans
+//! la même opération d'historique ([`after_mutation`]) : l'inverse de la commande devient une
+//! suite `command.sequence` qui remet aussi les pièces d'avant, pour une annulation exacte.
+//!
+//! Identifiants : une pièce garde le sien tant qu'elle recouvre le plus sa version précédente
+//! (REQ-02 à REQ-04) ; une nouvelle pièce prend un identifiant **déterministe** tiré du niveau et
+//! de son compteur de pièces, pour que rétablir et rejouer redonnent les mêmes.
+
+use plancraft_geom::rooms::{overlap_area, region_area, room_regions, Region};
+use plancraft_model::{Level, Project, ProjectId, Room, RoomState, RoomUsage, Wall, WallType};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+
+use crate::file::Nothing;
+use crate::history::retarget;
+use crate::project::Workspace;
+use crate::wall::level_not_found;
+use crate::{CommandError, CommandInfo, Done, Inverse, Kind, Mutation, Query, Registry};
+
+/// Part de la surface d'une ancienne pièce reprise par une autre pièce au-delà de laquelle elle
+/// est fusionnée (REQ-04) plutôt que marquée non fermée (REQ-05).
+const MERGE_SHARE: f64 = 0.5;
+
+/// Recouvrement minimal pour apparier deux pièces, en mm².
+const MIN_OVERLAP: f64 = 1.0;
+
+fn room_not_found(id: ProjectId) -> CommandError {
+    CommandError::new("room_not_found")
+        .param("room_id", id.to_string())
+        .at("/room_id")
+}
+
+/// Identifiant de la `n`-ième pièce créée sur le niveau `level` (UUID version 8).
+pub fn room_id(level: ProjectId, n: u32) -> ProjectId {
+    let fnv = |seed: u64| {
+        let mut h = seed;
+        for b in level
+            .as_bytes()
+            .iter()
+            .chain(&n.to_le_bytes())
+            .chain(b"room")
+        {
+            h ^= u64::from(*b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+        h
+    };
+    let mut bytes = [0u8; 16];
+    bytes[..8].copy_from_slice(&fnv(0xcbf2_9ce4_8422_2325).to_be_bytes());
+    bytes[8..].copy_from_slice(&fnv(0x8422_2325_cbf2_9ce4).to_be_bytes());
+    bytes[6] = (bytes[6] & 0x0f) | 0x80;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    ProjectId::from_bytes(bytes)
+}
+
+/// Bilan d'une détection.
+#[derive(Debug, Default, Clone, Serialize, JsonSchema)]
+pub struct DetectOutput {
+    /// Pièces nouvelles.
+    pub created: Vec<ProjectId>,
+    /// Pièces gardées, contour recalculé.
+    pub updated: Vec<ProjectId>,
+    /// Pièces dont l'espace n'est plus fermé (REQ-05).
+    pub unclosed: Vec<ProjectId>,
+}
+
+/// Recalcule les pièces d'un niveau en gardant les identifiants (REQ-01 à REQ-05, REQ-11).
+pub fn detect_level(level: &mut Level, types: &[WallType], language: &str) -> DetectOutput {
+    let regions = room_regions(&level.walls, types);
+    let old = std::mem::take(&mut level.rooms);
+    // Appariement glouton : le plus grand recouvrement d'abord.
+    let mut pairs: Vec<(f64, usize, usize)> = Vec::new();
+    for (ri, r) in regions.iter().enumerate() {
+        for (oi, o) in old.iter().enumerate() {
+            let ov = overlap_area(r, &o.polygon);
+            if ov > MIN_OVERLAP {
+                pairs.push((ov, ri, oi));
+            }
+        }
+    }
+    pairs.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+    let mut region_of = vec![None; old.len()];
+    let mut taken = vec![false; regions.len()];
+    for &(_, ri, oi) in &pairs {
+        if region_of[oi].is_none() && !taken[ri] {
+            region_of[oi] = Some(ri);
+            taken[ri] = true;
+        }
+    }
+    let mut out = DetectOutput::default();
+    for (oi, mut room) in old.into_iter().enumerate() {
+        match region_of[oi] {
+            Some(ri) => {
+                room.polygon = regions[ri].clone();
+                room.state = RoomState::Closed;
+                out.updated.push(room.id);
+                level.rooms.push(room);
+            }
+            None => {
+                // Reprise par une pièce voisine (fusion) : elle disparaît ; sinon non fermée.
+                let area = region_area(&room.polygon).max(MIN_OVERLAP);
+                let absorbed = pairs
+                    .iter()
+                    .filter(|p| p.2 == oi && taken[p.1])
+                    .map(|p| p.0)
+                    .fold(0.0, f64::max);
+                if absorbed / area < MERGE_SHARE {
+                    room.state = RoomState::NotClosed;
+                    out.unclosed.push(room.id);
+                    level.rooms.push(room);
+                }
+            }
+        }
+    }
+    for (ri, region) in regions.into_iter().enumerate() {
+        if taken[ri] {
+            continue;
+        }
+        level.room_counter += 1;
+        let n = level.room_counter;
+        let id = room_id(level.id, n);
+        let mut params = Map::new();
+        params.insert("n".into(), json!(n));
+        level.rooms.push(Room {
+            id,
+            name: crate::i18n::translate(language, "room-default-name", &params),
+            usage: None,
+            color: None,
+            polygon: region,
+            state: RoomState::Closed,
+        });
+        out.created.push(id);
+    }
+    out
+}
+
+/// Limites d'un niveau qui comptent pour les pièces : murs sans leurs ouvertures.
+fn boundaries(walls: &[Wall]) -> Vec<Wall> {
+    walls
+        .iter()
+        .map(|w| Wall {
+            openings: Vec::new(),
+            ..w.clone()
+        })
+        .collect()
+}
+
+/// Suite de toute commande modifiante : détecte les pièces des niveaux dont les limites ont
+/// changé et complète l'inverse pour remettre les pièces d'avant.
+pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Inverse) -> Inverse {
+    let mut steps = Vec::new();
+    let mut target_doc = None;
+    for (name, doc) in after.docs.iter_mut() {
+        let p = &mut doc.project;
+        let old = before.docs.get(name).map(|d| &d.project);
+        let types = p.wall_types.clone();
+        let language = p.language.clone();
+        let types_changed = old.is_none_or(|o| o.wall_types != p.wall_types);
+        for level in p.levels.iter_mut() {
+            let prev = old.and_then(|o| o.levels.iter().find(|l| l.id == level.id));
+            let changed = match prev {
+                Some(prev) => types_changed || boundaries(&prev.walls) != boundaries(&level.walls),
+                None => !level.walls.is_empty() && level.rooms.is_empty(),
+            };
+            if !changed {
+                continue;
+            }
+            let rooms_before = (level.rooms.clone(), level.room_counter);
+            detect_level(level, &types, &language);
+            if (level.rooms.clone(), level.room_counter) == rooms_before {
+                continue;
+            }
+            // Pièces à remettre à l'annulation : celles d'avant la commande.
+            if let Some(prev) = prev {
+                steps.push(Inverse::new(
+                    RoomRestore::NAME,
+                    RestoreInput {
+                        doc: name.clone(),
+                        level_id: prev.id,
+                        rooms: prev.rooms.clone(),
+                        room_counter: prev.room_counter,
+                    },
+                ));
+                target_doc = Some(name.clone());
+            }
+        }
+    }
+    match target_doc {
+        None => inverse,
+        Some(doc) => {
+            let mut all = vec![inverse];
+            all.extend(steps);
+            Inverse::new(CommandSequence::NAME, SequenceInput { doc, steps: all })
+        }
+    }
+}
+
+// --- command.sequence ------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SequenceInput {
+    /// Document visé ; remplace le document de chaque étape.
+    pub doc: String,
+    /// Commandes à exécuter dans l'ordre, chacune `{command, input}`.
+    #[schemars(length(min = 1))]
+    pub steps: Vec<Inverse>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct SequenceOutput {
+    /// Nombre d'étapes exécutées.
+    pub steps: u64,
+}
+
+pub struct CommandSequence;
+impl CommandInfo for CommandSequence {
+    type Input = SequenceInput;
+    type Output = SequenceOutput;
+    const NAME: &'static str = "command.sequence";
+    const SUMMARY_KEY: &'static str = "command-sequence-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "command_not_found"];
+}
+
+fn sequence(
+    reg: &Registry<Workspace>,
+    input: Value,
+    ws: &mut Workspace,
+) -> Result<Value, CommandError> {
+    let SequenceInput { doc, steps } = serde_json::from_value(input).map_err(|e| {
+        CommandError::new(crate::codes::INVALID_INPUT)
+            .param("command", CommandSequence::NAME)
+            .param("field", "/")
+            .param("detail", e.to_string())
+    })?;
+    ws.doc(&doc)?;
+    for s in &steps {
+        reg.execute_unrecorded(&s.command, retarget(&s.input, &doc), ws)?;
+    }
+    Ok(json!({ "steps": steps.len() }))
+}
+
+// --- room.detect -----------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LevelInput {
+    /// Document visé.
+    pub doc: String,
+    /// Niveau dont les pièces sont recalculées.
+    pub level_id: ProjectId,
+}
+
+pub struct RoomDetect;
+impl CommandInfo for RoomDetect {
+    type Input = LevelInput;
+    type Output = DetectOutput;
+    const NAME: &'static str = "room.detect";
+    const SUMMARY_KEY: &'static str = "room-detect-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
+}
+
+fn level_mut(p: &mut Project, id: ProjectId) -> Result<&mut Level, CommandError> {
+    p.levels
+        .iter_mut()
+        .find(|l| l.id == id)
+        .ok_or_else(|| level_not_found(id))
+}
+
+impl Mutation<Workspace> for RoomDetect {
+    fn run(
+        &self,
+        input: LevelInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<DetectOutput>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let types = p.wall_types.clone();
+        let language = p.language.clone();
+        let level = level_mut(p, input.level_id)?;
+        let inverse = Inverse::new(
+            RoomRestore::NAME,
+            RestoreInput {
+                doc: input.doc,
+                level_id: level.id,
+                rooms: level.rooms.clone(),
+                room_counter: level.room_counter,
+            },
+        );
+        let output = detect_level(level, &types, &language);
+        Ok(Done { output, inverse })
+    }
+}
+
+// --- room.restore ----------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RestoreInput {
+    /// Document visé.
+    pub doc: String,
+    pub level_id: ProjectId,
+    /// Pièces du niveau, telles quelles.
+    pub rooms: Vec<Room>,
+    /// Compteur de pièces du niveau.
+    pub room_counter: u32,
+}
+
+pub struct RoomRestore;
+impl CommandInfo for RoomRestore {
+    type Input = RestoreInput;
+    type Output = Nothing;
+    const NAME: &'static str = "room.restore";
+    const SUMMARY_KEY: &'static str = "room-restore-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
+}
+
+impl Mutation<Workspace> for RoomRestore {
+    fn run(&self, input: RestoreInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let level = level_mut(p, input.level_id)?;
+        let rooms = std::mem::replace(&mut level.rooms, input.rooms);
+        let counter = std::mem::replace(&mut level.room_counter, input.room_counter);
+        Ok(Done {
+            output: Nothing {},
+            inverse: Inverse::new(
+                Self::NAME,
+                RestoreInput {
+                    doc: input.doc,
+                    level_id: input.level_id,
+                    rooms,
+                    room_counter: counter,
+                },
+            ),
+        })
+    }
+}
+
+// --- room.update -----------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UpdateInput {
+    /// Document visé.
+    pub doc: String,
+    pub room_id: ProjectId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1))]
+    pub name: Option<String>,
+    /// Usage de la pièce (liste fermée, libellés traduits).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<RoomUsage>,
+    /// Couleur `#rrggbb`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(regex(pattern = r"^#[0-9a-fA-F]{6}$"))]
+    pub color: Option<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct UpdateOutput {
+    pub room_id: ProjectId,
+}
+
+pub struct RoomUpdate;
+impl CommandInfo for RoomUpdate {
+    type Input = UpdateInput;
+    type Output = UpdateOutput;
+    const NAME: &'static str = "room.update";
+    const SUMMARY_KEY: &'static str = "room-update-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "room_not_found", "invalid_input"];
+}
+
+impl Mutation<Workspace> for RoomUpdate {
+    fn run(
+        &self,
+        input: UpdateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<UpdateOutput>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let level = p
+            .levels
+            .iter_mut()
+            .find(|l| l.rooms.iter().any(|r| r.id == input.room_id))
+            .ok_or_else(|| room_not_found(input.room_id))?;
+        if input.name.as_deref().is_some_and(|n| n.trim().is_empty()) {
+            return Err(crate::wall::invalid(Self::NAME, "/name"));
+        }
+        let inverse = Inverse::new(
+            RoomRestore::NAME,
+            RestoreInput {
+                doc: input.doc,
+                level_id: level.id,
+                rooms: level.rooms.clone(),
+                room_counter: level.room_counter,
+            },
+        );
+        let room = level
+            .rooms
+            .iter_mut()
+            .find(|r| r.id == input.room_id)
+            .expect("pièce trouvée");
+        if let Some(name) = input.name {
+            room.name = name;
+        }
+        if input.usage.is_some() {
+            room.usage = input.usage;
+        }
+        if input.color.is_some() {
+            room.color = input.color;
+        }
+        Ok(Done {
+            output: UpdateOutput {
+                room_id: input.room_id,
+            },
+            inverse,
+        })
+    }
+}
+
+// --- room.list -------------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListInput {
+    /// Document visé.
+    pub doc: String,
+    /// Seulement les pièces de ce niveau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_id: Option<ProjectId>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedRoom {
+    pub room_id: ProjectId,
+    pub level_id: ProjectId,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub usage: Option<RoomUsage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// Contour : anneau extérieur puis trous, en mm.
+    pub polygon: Region,
+    /// `closed` ou `not_closed`.
+    pub state: RoomState,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListOutput {
+    pub rooms: Vec<ListedRoom>,
+}
+
+pub struct RoomList;
+impl CommandInfo for RoomList {
+    type Input = ListInput;
+    type Output = ListOutput;
+    const NAME: &'static str = "room.list";
+    const SUMMARY_KEY: &'static str = "room-list-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
+}
+
+impl Query<Workspace> for RoomList {
+    fn run(&self, input: ListInput, ws: &Workspace) -> Result<ListOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        if let Some(id) = input.level_id {
+            if !p.levels.iter().any(|l| l.id == id) {
+                return Err(level_not_found(id));
+            }
+        }
+        let rooms = p
+            .levels
+            .iter()
+            .filter(|l| input.level_id.is_none_or(|id| id == l.id))
+            .flat_map(|l| {
+                l.rooms.iter().map(|r| ListedRoom {
+                    room_id: r.id,
+                    level_id: l.id,
+                    name: r.name.clone(),
+                    usage: r.usage,
+                    color: r.color.clone(),
+                    polygon: r.polygon.clone(),
+                    state: r.state,
+                })
+            })
+            .collect();
+        Ok(ListOutput { rooms })
+    }
+}
+
+pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_meta::<CommandSequence>(Kind::Write, sequence)?;
+    reg.register_mutation(RoomDetect)?;
+    reg.register_mutation(RoomUpdate)?;
+    reg.register_mutation(RoomRestore)?;
+    reg.register_query(RoomList)?;
+    reg.set_after_mutation(after_mutation);
+    Ok(())
+}

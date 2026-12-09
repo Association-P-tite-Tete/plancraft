@@ -68,7 +68,13 @@ impl<C> Entry<C> {
 pub struct Registry<C> {
     entries: BTreeMap<&'static str, Entry<C>>,
     recorder: Option<Recorder<C>>,
+    after_mutation: Option<AfterMutation<C>>,
 }
+
+/// Suite d'une commande modifiante réussie, dans la même opération d'historique : reçoit le
+/// contexte d'avant et celui d'après (modifiable) et l'inverse de la commande ; rend l'inverse
+/// complet (par exemple la détection des pièces après une commande de mur, S05.1).
+pub type AfterMutation<C> = fn(&C, &mut C, Inverse) -> Inverse;
 
 impl<C: Clone + 'static> Default for Registry<C> {
     fn default() -> Self {
@@ -82,6 +88,7 @@ impl<C: Clone + 'static> Registry<C> {
         let mut reg = Self {
             entries: BTreeMap::new(),
             recorder: None,
+            after_mutation: None,
         };
         builtin::register(&mut reg).expect("commandes intégrées valides");
         reg
@@ -126,6 +133,11 @@ impl<C: Clone + 'static> Registry<C> {
         run: MetaFn<C>,
     ) -> Result<(), CommandError> {
         self.insert::<I>(Run::Meta(kind, run))
+    }
+
+    /// Branche la suite appelée après chaque commande modifiante réussie, avant l'historique.
+    pub fn set_after_mutation(&mut self, after: AfterMutation<C>) {
+        self.after_mutation = Some(after);
     }
 
     /// Branche l'enregistreur appelé après chaque commande modifiante réussie (historique).
@@ -235,7 +247,10 @@ impl<C: Clone + 'static> Registry<C> {
             }),
             Run::Mutation(run) => {
                 let mut work = ctx.clone();
-                let (output, inverse, recorded) = run(input, &mut work)?;
+                let (output, mut inverse, recorded) = run(input, &mut work)?;
+                if let Some(after) = self.after_mutation {
+                    inverse = after(ctx, &mut work, inverse);
+                }
                 *ctx = work;
                 if let (Some(origin), Some(recorder)) = (record, self.recorder) {
                     recorder(

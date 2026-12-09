@@ -290,6 +290,104 @@
           }
         ]
       },
+      "Room": {
+        "additionalProperties": false,
+        "description": "Pièce d'un niveau (S05.1).",
+        "properties": {
+          "color": {
+            "description": "Couleur de remplissage `#rrggbb`.",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable, gardé quand les murs bougent.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "polygon": {
+            "description": "Contour calculé, faces intérieures des limites : anneau extérieur puis trous (poteaux,\nmurs isolés), en mm dans le repère du niveau.",
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/$defs/RoomState"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RoomUsage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "polygon"
+        ],
+        "type": "object"
+      },
+      "RoomState": {
+        "description": "État d'une pièce.",
+        "oneOf": [
+          {
+            "const": "closed",
+            "description": "Espace fermé par des murs, cloisons ou doublages.",
+            "type": "string"
+          },
+          {
+            "const": "not_closed",
+            "description": "Ses limites ne ferment plus l'espace : la pièce garde son dernier contour (REQ-05).",
+            "type": "string"
+          }
+        ]
+      },
+      "RoomUsage": {
+        "description": "Usage d'une pièce (S05.1/REQ-07) ; libellés traduits par `room-usage-<usage>`.",
+        "enum": [
+          "living",
+          "dining",
+          "kitchen",
+          "bedroom",
+          "office",
+          "bathroom",
+          "shower_room",
+          "wc",
+          "hallway",
+          "entrance",
+          "laundry",
+          "storage",
+          "dressing",
+          "garage",
+          "cellar",
+          "attic",
+          "technical_room",
+          "veranda",
+          "other"
+        ],
+        "type": "string"
+      },
       "Shutter": {
         "additionalProperties": false,
         "description": "Volet roulant d'une fenêtre (S03.5/REQ-07).",
@@ -534,6 +632,25 @@
         "description": "Nom, unique dans le projet (`R+1`).",
         "minLength": 1,
         "type": "string"
+      },
+      "room_counter": {
+        "description": "Compteur de pièces à remettre (annulation de `level.delete`).",
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "rooms": {
+        "description": "Pièces à remettre sur le niveau (annulation de `level.delete`).",
+        "items": {
+          "$ref": "#/$defs/Room"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
       },
       "storey_height": {
         "description": "Hauteur d'étage en mm.",

@@ -255,6 +255,8 @@ fn aller_retour_par_proprietes() {
                 storey_height: 2500.0,
                 floor_thickness: 200.0,
                 walls: Vec::new(),
+                rooms: Vec::new(),
+                room_counter: 0,
             });
         }
         let opened =
@@ -275,6 +277,8 @@ fn req13_cache_par_contenu() {
             storey_height: 2700.0,
             floor_thickness: 200.0,
             walls: Vec::new(),
+            rooms: Vec::new(),
+            room_counter: 0,
         });
     }
     // Résultat dérivé fictif par niveau (en attendant les maillages des murs).

@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Recalcule les pièces d'un niveau depuis les murs, cloisons et doublages en gardant les identifiants.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "level_id": {
+        "description": "Niveau dont les pièces sont recalculées.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id"
+    ],
+    "title": "LevelInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Bilan d'une détection.",
+    "properties": {
+      "created": {
+        "description": "Pièces nouvelles.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "unclosed": {
+        "description": "Pièces dont l'espace n'est plus fermé (REQ-05).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "updated": {
+        "description": "Pièces gardées, contour recalculé.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "created",
+      "updated",
+      "unclosed"
+    ],
+    "title": "DetectOutput",
+    "type": "object"
+  },
+  "title": "room.detect"
+}
