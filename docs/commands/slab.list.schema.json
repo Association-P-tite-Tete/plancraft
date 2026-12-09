@@ -85,6 +85,22 @@
             "format": "uuid",
             "type": "string"
           },
+          "net_polygon": {
+            "description": "Contour percé des trémies du niveau (S04.2) : toutes les couches y sont retirées.",
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
           "offset": {
             "description": "Décalage du dessus en mm.",
             "format": "double",
@@ -129,7 +145,8 @@
           "thickness",
           "top",
           "bottom",
-          "polygon"
+          "polygon",
+          "net_polygon"
         ],
         "type": "object"
       },

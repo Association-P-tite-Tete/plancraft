@@ -1,0 +1,28 @@
+{
+  "comment": "Pack France, domaine sécurité (S04.2). Règle non vérifiée ; la norme est citée par sa référence, jamais recopiée (INV-4).",
+  "rules": [
+    {
+      "id": "fr.safety.guardrail_height",
+      "country": "FR",
+      "domain": "safety",
+      "summary": {
+        "fr": "Un garde-corps qui protège d'une chute doit avoir une hauteur de protection au moins égale au minimum, mesurée depuis la zone où l'on se tient.",
+        "en": "A guardrail protecting against a fall must have a protective height at least equal to the minimum, measured from the standing area."
+      },
+      "versions": [
+        {
+          "valid_from": "1988-07-01",
+          "parameters": {
+            "min_height": {"value": 1000, "unit": "mm"}
+          },
+          "source": {
+            "text": "Norme NF P01-012 (dimensions des garde-corps), citée par référence",
+            "article": "hauteur de protection",
+            "version": "juillet 1988 (à vérifier)"
+          },
+          "status": "unverified"
+        }
+      ]
+    }
+  ]
+}

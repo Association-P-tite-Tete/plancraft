@@ -557,6 +557,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::slab::register(reg)?;
     crate::rules::register(reg)?;
     crate::ceiling::register(reg)?;
+    crate::slab_opening::register(reg)?;
     crate::history::register(reg)
 }
 

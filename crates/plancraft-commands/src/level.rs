@@ -101,6 +101,9 @@ pub struct CreateInput {
     /// (S04.1/REQ-01).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slabs: Option<Vec<plancraft_model::Slab>>,
+    /// Trémies à remettre (annulation de `level.delete`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slab_openings: Option<Vec<plancraft_model::SlabOpening>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -159,6 +162,7 @@ impl Mutation<Workspace> for LevelCreate {
             slabs: input
                 .slabs
                 .unwrap_or_else(|| vec![plancraft_model::Slab::for_level(id)]),
+            slab_openings: input.slab_openings.unwrap_or_default(),
         };
         check_overlap(p, &level)?;
         p.levels.push(level);
@@ -341,7 +345,8 @@ impl Mutation<Workspace> for LevelDelete {
                 .slabs
                 .iter()
                 .filter(|s| s.basis != plancraft_model::SlabBasis::Level)
-                .count();
+                .count()
+            + p.levels[i].slab_openings.len();
         if objects > 0 && !input.force.unwrap_or(false) {
             return Err(CommandError::new("level_not_empty")
                 .param("name", p.levels[i].name.clone())
@@ -365,6 +370,7 @@ impl Mutation<Workspace> for LevelDelete {
                     rooms: (!level.rooms.is_empty()).then_some(level.rooms),
                     room_counter: (level.room_counter > 0).then_some(level.room_counter),
                     slabs: Some(level.slabs),
+                    slab_openings: (!level.slab_openings.is_empty()).then_some(level.slab_openings),
                 },
             ),
         })

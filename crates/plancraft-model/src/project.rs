@@ -665,6 +665,50 @@ pub struct Level {
     /// par pièce ou par contour.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub slabs: Vec<Slab>,
+    /// Trémies du niveau (S04.2) : elles percent toutes les couches de tous les planchers du
+    /// niveau qu'elles recouvrent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub slab_openings: Vec<SlabOpening>,
+}
+
+/// Usage d'une trémie (S04.2/REQ-03).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SlabOpeningUsage {
+    /// Trémie d'escalier.
+    Stairs,
+    /// Gaine technique.
+    Shaft,
+    /// Conduit de fumée.
+    Flue,
+    /// Vide sur le niveau inférieur (mezzanine, double hauteur).
+    Void,
+}
+
+/// Garde-corps simple le long de côtés d'une trémie (S04.2/REQ-06), en attendant S03.8.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Guard {
+    /// Côtés protégés : le côté `i` va du sommet `i` au sommet `i + 1`.
+    #[schemars(length(min = 1))]
+    pub sides: Vec<usize>,
+    /// Hauteur en mm, prise dans le référentiel de règles à la pose (REQ-07).
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: f64,
+}
+
+/// Trémie : ouverture dans les planchers d'un niveau (S04.2).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SlabOpening {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Contour `[[x, y]…]` en mm dans le repère du niveau.
+    #[schemars(length(min = 3))]
+    pub polygon: Vec<[f64; 2]>,
+    pub usage: SlabOpeningUsage,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guard: Option<Guard>,
 }
 
 /// Type de plancher : couches du haut vers le bas (S04.1), revêtement en premier.
@@ -941,6 +985,7 @@ impl Project {
                 rooms: Vec::new(),
                 room_counter: 0,
                 slabs: vec![Slab::for_level(rdc_id)],
+                slab_openings: Vec::new(),
             }],
             assets: BTreeMap::new(),
             extensions: Extensions::new(),

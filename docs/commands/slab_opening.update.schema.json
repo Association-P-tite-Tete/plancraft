@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie le contour, l'usage ou le garde-corps d'une trémie.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_polygon",
+    "opening_not_found",
+    "opening_outside_slab",
+    "rule_missing_for_country"
+  ],
+  "input": {
+    "$defs": {
+      "GuardInput": {
+        "additionalProperties": false,
+        "description": "Garde-corps demandé : côtés protégés ; aucun côté : pas de garde-corps.",
+        "properties": {
+          "sides": {
+            "description": "Côtés protégés : le côté `i` va du sommet `i` au sommet `i + 1`.",
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sides"
+        ],
+        "type": "object"
+      },
+      "SlabOpeningUsage": {
+        "description": "Usage d'une trémie (S04.2/REQ-03).",
+        "oneOf": [
+          {
+            "const": "stairs",
+            "description": "Trémie d'escalier.",
+            "type": "string"
+          },
+          {
+            "const": "shaft",
+            "description": "Gaine technique.",
+            "type": "string"
+          },
+          {
+            "const": "flue",
+            "description": "Conduit de fumée.",
+            "type": "string"
+          },
+          {
+            "const": "void",
+            "description": "Vide sur le niveau inférieur (mezzanine, double hauteur).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "guard": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/GuardInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Garde-corps ; `{sides: []}` le retire."
+      },
+      "opening_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "polygon": {
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "minItems": 3,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "usage": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SlabOpeningUsage"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "opening_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified` ou `translation_missing`.",
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "rule_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "opening_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "opening_id",
+      "warnings"
+    ],
+    "title": "UpdateOutput",
+    "type": "object"
+  },
+  "title": "slab_opening.update"
+}

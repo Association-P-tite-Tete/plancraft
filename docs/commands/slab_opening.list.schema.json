@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les trémies avec usage, surface, garde-corps et planchers percés.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Guard": {
+        "additionalProperties": false,
+        "description": "Garde-corps simple le long de côtés d'une trémie (S04.2/REQ-06), en attendant S03.8.",
+        "properties": {
+          "height": {
+            "description": "Hauteur en mm, prise dans le référentiel de règles à la pose (REQ-07).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "sides": {
+            "description": "Côtés protégés : le côté `i` va du sommet `i` au sommet `i + 1`.",
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "sides",
+          "height"
+        ],
+        "type": "object"
+      },
+      "ListedOpening": {
+        "properties": {
+          "area_mm2": {
+            "description": "Surface en mm² (déduction des surfaces selon l'usage, REQ-09).",
+            "format": "double",
+            "type": "number"
+          },
+          "guard": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Guard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "opening_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "polygon": {
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "slab_ids": {
+            "description": "Planchers percés.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "usage": {
+            "$ref": "#/$defs/SlabOpeningUsage"
+          }
+        },
+        "required": [
+          "opening_id",
+          "level_id",
+          "polygon",
+          "usage",
+          "area_mm2",
+          "slab_ids"
+        ],
+        "type": "object"
+      },
+      "SlabOpeningUsage": {
+        "description": "Usage d'une trémie (S04.2/REQ-03).",
+        "oneOf": [
+          {
+            "const": "stairs",
+            "description": "Trémie d'escalier.",
+            "type": "string"
+          },
+          {
+            "const": "shaft",
+            "description": "Gaine technique.",
+            "type": "string"
+          },
+          {
+            "const": "flue",
+            "description": "Conduit de fumée.",
+            "type": "string"
+          },
+          {
+            "const": "void",
+            "description": "Vide sur le niveau inférieur (mezzanine, double hauteur).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "openings": {
+        "items": {
+          "$ref": "#/$defs/ListedOpening"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "openings"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "slab_opening.list"
+}

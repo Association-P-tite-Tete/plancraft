@@ -26,10 +26,16 @@ pub const SCHEMA: &str = include_str!("../../../data/rules/schema.json");
 
 /// Packs embarqués : `(chemin sous data/rules/, contenu)`. Tout fichier ajouté sous
 /// `data/rules/` doit figurer ici (vérifié par les tests).
-pub const BUILTIN_FILES: &[(&str, &str)] = &[(
-    "fr/surface.json",
-    include_str!("../../../data/rules/fr/surface.json"),
-)];
+pub const BUILTIN_FILES: &[(&str, &str)] = &[
+    (
+        "fr/safety.json",
+        include_str!("../../../data/rules/fr/safety.json"),
+    ),
+    (
+        "fr/surface.json",
+        include_str!("../../../data/rules/fr/surface.json"),
+    ),
+];
 
 /// Statut de vérification d'une version de règle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
