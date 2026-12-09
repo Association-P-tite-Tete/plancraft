@@ -6,6 +6,7 @@
     "doc_not_found",
     "invalid_input",
     "opening_out_of_wall",
+    "opening_too_high",
     "wall_not_found",
     "wall_too_short",
     "wall_too_thin"

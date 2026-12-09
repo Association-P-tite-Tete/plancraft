@@ -11,7 +11,7 @@ conteneur.
 
 ## Règles du format
 
-- **Version** : `schema_version`, entier. La version courante est `6`. Tout champ ajouté
+- **Version** : `schema_version`, entier. La version courante est `7`. Tout champ ajouté
   l'incrémente, avec une migration `n → n+1` sur le JSON brut, testée (INV-9). Un fichier plus
   récent que le logiciel est refusé (`schema_too_new`) ; un fichier plus ancien est migré à la
   lecture.
@@ -68,7 +68,10 @@ Un mur porte ses ouvertures dans `openings` (absent quand il n'y en a pas) : `id
 (`swing`, `double_swing`, `sliding_surface`, `pocket`), `offset` (mm entre le départ de la ligne
 tracée et le bord du tableau), `width` et `height` (tableau), `hinge_side` (`start` par défaut, ou
 `end`), `opens_to` (`left` ou `right` dans le sens du tracé) et `frame` (huisserie, 0 par défaut).
-Percement, débattement et logement de galandage se calculent.
+Une fenêtre (`single`, `double`, `tilt_turn`, `sliding`, `fixed`, `french_door`) porte aussi
+`sill` (allège en mm depuis le plancher fini), `shutter` (`{kind: "roller", box: "inside" |
+"outside", box_height}`) et `setting` (`inner`, `outer` ou `middle`). Percement, débattement,
+linteau et logement de galandage se calculent.
 
 ## Historique des versions
 
@@ -80,12 +83,13 @@ Percement, débattement et logement de galandage se calculent.
 | 4 | types de murs (`wall_types`) ; sur les murs, `walltype_id` et `reference` (S03.2) | aucune réécriture : champs facultatifs |
 | 5 | cloisons (`category: "partition"`) et doublages (`linings`) sur les murs (S03.3) | aucune réécriture : champs facultatifs |
 | 6 | ouvertures des murs (`openings`) (S03.4) | aucune réécriture : champ facultatif |
+| 7 | fenêtres : types d'ouverture, `sill`, `shutter`, `setting` (S03.5) | aucune réécriture : champs facultatifs |
 
 ## Exemple minimal
 
 ```json
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "id": "019b0a1e-9f40-7000-8000-000000000001",
   "name": "Essai",
   "country": "FR",

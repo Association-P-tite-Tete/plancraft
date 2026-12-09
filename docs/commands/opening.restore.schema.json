@@ -1,0 +1,289 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet une ouverture telle qu'elle était (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "opening_out_of_wall",
+    "opening_overlap",
+    "opening_too_high",
+    "wall_not_found",
+    "wall_too_thin"
+  ],
+  "input": {
+    "$defs": {
+      "HingeSide": {
+        "description": "Extrémité du tableau côté paumelles (ou côté logement d'une porte à galandage).",
+        "oneOf": [
+          {
+            "const": "start",
+            "description": "Bord du tableau le plus proche du départ du mur.",
+            "type": "string"
+          },
+          {
+            "const": "end",
+            "description": "Bord le plus proche de la fin du mur.",
+            "type": "string"
+          }
+        ]
+      },
+      "Opening": {
+        "additionalProperties": false,
+        "description": "Ouverture percée dans un mur (S03.4).",
+        "properties": {
+          "frame": {
+            "description": "Épaisseur d'huisserie en mm, de chaque côté du tableau (0 : sans huisserie).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur de tableau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "hinge_side": {
+            "$ref": "#/$defs/HingeSide",
+            "description": "Côté des paumelles (ou du logement d'une porte à galandage)."
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/OpeningKind"
+          },
+          "offset": {
+            "description": "Distance en mm entre le départ de la ligne tracée du mur et le bord du tableau.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "opens_to": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face vers laquelle la porte s'ouvre ou contre laquelle elle coulisse, dans le sens du tracé."
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WindowSetting"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Position de la menuiserie dans le mur (fenêtres ; absent : en tableau)."
+          },
+          "shutter": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Shutter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Volet roulant (fenêtres)."
+          },
+          "sill": {
+            "description": "Hauteur d'allège en mm depuis le plancher fini du niveau (fenêtres ; 0 pour une porte).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "width": {
+            "description": "Largeur de tableau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "offset",
+          "width",
+          "height",
+          "opens_to"
+        ],
+        "type": "object"
+      },
+      "OpeningKind": {
+        "description": "Type d'ouverture : portes (S03.4) et fenêtres (S03.5).",
+        "oneOf": [
+          {
+            "const": "swing",
+            "description": "Porte battante à un vantail.",
+            "type": "string"
+          },
+          {
+            "const": "double_swing",
+            "description": "Porte battante à deux vantaux égaux.",
+            "type": "string"
+          },
+          {
+            "const": "sliding_surface",
+            "description": "Porte coulissante en applique, le vantail glisse le long d'une face du mur.",
+            "type": "string"
+          },
+          {
+            "const": "pocket",
+            "description": "Porte à galandage, le vantail rentre dans un logement du mur.",
+            "type": "string"
+          },
+          {
+            "const": "single",
+            "description": "Fenêtre à un vantail (S03.5).",
+            "type": "string"
+          },
+          {
+            "const": "double",
+            "description": "Fenêtre à deux vantaux.",
+            "type": "string"
+          },
+          {
+            "const": "tilt_turn",
+            "description": "Fenêtre oscillo-battante (un vantail).",
+            "type": "string"
+          },
+          {
+            "const": "sliding",
+            "description": "Fenêtre coulissante (deux vantaux).",
+            "type": "string"
+          },
+          {
+            "const": "fixed",
+            "description": "Châssis fixe.",
+            "type": "string"
+          },
+          {
+            "const": "french_door",
+            "description": "Porte-fenêtre à deux vantaux, allège nulle.",
+            "type": "string"
+          }
+        ]
+      },
+      "Shutter": {
+        "additionalProperties": false,
+        "description": "Volet roulant d'une fenêtre (S03.5/REQ-07).",
+        "properties": {
+          "box": {
+            "$ref": "#/$defs/ShutterBox"
+          },
+          "box_height": {
+            "description": "Hauteur du coffre en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "kind": {
+            "$ref": "#/$defs/ShutterKind",
+            "default": "roller"
+          }
+        },
+        "required": [
+          "box",
+          "box_height"
+        ],
+        "type": "object"
+      },
+      "ShutterBox": {
+        "description": "Position du coffre de volet roulant.",
+        "oneOf": [
+          {
+            "const": "inside",
+            "description": "Coffre intérieur, pris dans la hauteur de la baie.",
+            "type": "string"
+          },
+          {
+            "const": "outside",
+            "description": "Coffre extérieur, au-dessus du linteau.",
+            "type": "string"
+          }
+        ]
+      },
+      "ShutterKind": {
+        "description": "Type de volet.",
+        "oneOf": [
+          {
+            "const": "roller",
+            "description": "Volet roulant à coffre.",
+            "type": "string"
+          }
+        ]
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      },
+      "WindowSetting": {
+        "description": "Position de la menuiserie d'une fenêtre dans l'épaisseur du mur (S03.5/REQ-09). L'intérieur\nest la face gauche du tracé, l'extérieur la face droite.",
+        "oneOf": [
+          {
+            "const": "inner",
+            "description": "Au nu intérieur.",
+            "type": "string"
+          },
+          {
+            "const": "outer",
+            "description": "Au nu extérieur.",
+            "type": "string"
+          },
+          {
+            "const": "middle",
+            "description": "En tableau, au milieu de l'épaisseur.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "index": {
+        "description": "Rang parmi les ouvertures du mur ; par défaut à la fin.",
+        "format": "uint",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "opening": {
+        "$ref": "#/$defs/Opening",
+        "description": "Ouverture complète : remplace celle de même identifiant, ou est remise au rang donné."
+      },
+      "wall_id": {
+        "description": "Mur hôte.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "wall_id",
+      "opening"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "opening.restore"
+}

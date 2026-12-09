@@ -41,12 +41,13 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
-| Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.update`](#openingupdate) |
+| Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave) |
 | Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.zoom`](#viewzoom) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
+| Fenêtres (`window.*`) | [`window.place`](#windowplace) |
 
 ## Archives (`archive.*`)
 
@@ -318,7 +319,7 @@ Entrée :
 | `height` | nombre | oui | Hauteur de tableau en mm. |
 | `hinge_side` | `start`, `end` ou `null` | non | Côté des paumelles ou du logement : `start` (défaut) ou `end`. |
 | `index` | entier ou `null` (min 0) | non | Rang parmi les ouvertures du mur (annulation) ; par défaut à la fin. |
-| `kind` | `swing`, `double_swing`, `sliding_surface`, `pocket` | oui | `swing`, `double_swing`, `sliding_surface` ou `pocket`. |
+| `kind` | `swing`, `double_swing`, `sliding_surface`, `pocket`, `single`, `double`, `tilt_turn`, `sliding`, `fixed`, `french_door` | oui | `swing`, `double_swing`, `sliding_surface` ou `pocket` (types de portes). |
 | `offset` | nombre | oui | Distance en mm entre le départ du mur et le bord du tableau. |
 | `opening_id` | texte ou `null` | non | Identifiant imposé (rejeu, annulation) ; par défaut un nouveau. |
 | `opens_to` | `left`, `right` ou `null` | non | Face vers laquelle la porte s'ouvre ou coulisse : `left` (défaut) ou `right`. |
@@ -754,19 +755,22 @@ Schéma : [`commands/lining.list.schema.json`](commands/lining.list.schema.json)
 
 ## Ouvertures (`opening.*`)
 
-Ouvertures percées dans les murs : portes (S03.4), fenêtres à venir (S03.5).
+Ouvertures percées dans les murs : portes (`door.place`, S03.4) et fenêtres (`window.place`,
+S03.5), qui partagent le même objet. Un type reste dans sa famille : une porte ne devient pas une
+fenêtre (`invalid_input` sur `/kind`).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `opening.delete` | write | Retire une ouverture ; le mur se referme. |
 | `opening.list` | read | Liste les ouvertures avec leurs cotes, leur passage libre et le logement d'un galandage. |
+| `opening.restore` | write | Remet une ouverture telle qu'elle était (annulation). |
 | `opening.update` | write | Modifie une ouverture (position, cotes, type) ou inverse ses paumelles ou son côté d'ouverture. |
 
 ### `opening.delete`
 
 **write** : Retire une ouverture ; le mur se referme.
 
-- En bref : entrée `{doc, opening_id}` ; le mur se referme ; sortie `{}` ; inverse : `door.place` au même rang, même identifiant
+- En bref : entrée `{doc, opening_id}` ; le mur se referme ; sortie `{}` ; inverse : `opening.restore` au même rang
 - Story : S03.4
 
 Entrée :
@@ -788,7 +792,7 @@ Schéma : [`commands/opening.delete.schema.json`](commands/opening.delete.schema
 
 **read** : Liste les ouvertures avec leurs cotes, leur passage libre et le logement d'un galandage.
 
-- En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{openings: [{opening_id, host_wall_id, level_id, kind, offset, width, height, hinge_side, opens_to, frame, clear_width, leaf_width, pocket?}]}` ; `width` et `height` = cotes de tableau, `clear_width` = passage libre, `leaf_width` = largeur d'un vantail (rayon du débattement), `pocket` = contour du logement d'un galandage
+- En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{openings: [{opening_id, host_wall_id, level_id, kind, offset, width, height, hinge_side, opens_to, frame, clear_width, leaf_width, pocket?, sill, head_height, visible_height, shutter?, setting?, window_outline?}]}` ; `width` et `height` = cotes de tableau, `clear_width` = passage libre, `leaf_width` = largeur d'un vantail (rayon du débattement), `pocket` = contour du logement d'un galandage, `head_height` = allège + hauteur (linteau), `visible_height` = hauteur moins un coffre intérieur, `window_outline` = menuiserie en plan à sa position dans le mur
 - Story : S03.4
 
 Entrée :
@@ -809,11 +813,35 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_foun
 
 Schéma : [`commands/opening.list.schema.json`](commands/opening.list.schema.json)
 
+### `opening.restore`
+
+**write** : Remet une ouverture telle qu'elle était (annulation).
+
+- En bref : entrée `{doc, wall_id, index?, opening}` (ouverture complète) ; remplace l'ouverture de même identifiant, ou la remet au rang `index` ; sert d'annulation à `opening.update` et `opening.delete` ; sortie `{}` ; inverse : `opening.restore` ou `opening.delete`
+- Story : S03.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `index` | entier ou `null` (min 0) | non | Rang parmi les ouvertures du mur ; par défaut à la fin. |
+| `opening` | Opening | oui | Ouverture complète : remplace celle de même identifiant, ou est remise au rang donné. |
+| `wall_id` | texte | oui | Mur hôte. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `opening_too_high`, `wall_not_found`, `wall_too_thin`.
+
+Schéma : [`commands/opening.restore.schema.json`](commands/opening.restore.schema.json)
+
 ### `opening.update`
 
 **write** : Modifie une ouverture (position, cotes, type) ou inverse ses paumelles ou son côté d'ouverture.
 
-- En bref : entrée `{doc, opening_id, offset?, width?, height?, kind?, flip?: "hinge" | "side", hinge_side?, opens_to?, frame?}` ; `flip` inverse les paumelles (`hinge`) ou le côté d'ouverture (`side`) après les autres changements ; mêmes contrôles que `door.place` ; sortie `{opening_id}` ; inverse : `opening.update` aux valeurs précédentes
+- En bref : entrée `{doc, opening_id, offset?, width?, height?, kind?, flip?: "hinge" | "side", hinge_side?, opens_to?, frame?, sill?, shutter?, remove_shutter?, setting?}` ; `flip` inverse les paumelles (`hinge`) ou le côté d'ouverture (`side`) après les autres changements ; `sill`, `shutter`, `remove_shutter` et `setting` pour les fenêtres seulement ; mêmes contrôles que `door.place` et `window.place` ; sortie `{opening_id}` ; inverse : `opening.restore` (ouverture précédente)
 - Story : S03.4
 
 Entrée :
@@ -825,10 +853,14 @@ Entrée :
 | `frame` | nombre ou `null` (min 0.0) | non |  |
 | `height` | nombre ou `null` | non |  |
 | `hinge_side` | `start`, `end` ou `null` | non |  |
-| `kind` | `swing`, `double_swing`, `sliding_surface`, `pocket` ou `null` | non |  |
+| `kind` | `swing`, `double_swing`, `sliding_surface`, `pocket`, `single`, `double`, `tilt_turn`, `sliding`, `fixed`, `french_door` ou `null` | non |  |
 | `offset` | nombre ou `null` | non |  |
 | `opening_id` | texte | oui | Ouverture à modifier. |
 | `opens_to` | `left`, `right` ou `null` | non |  |
+| `remove_shutter` | booléen ou `null` | non | `true` : retire le volet roulant. |
+| `setting` | `inner`, `outer`, `middle` ou `null` | non | Position de la menuiserie (fenêtres). |
+| `shutter` | Shutter ou `null` | non | Volet roulant à poser ou à changer (fenêtres). |
+| `sill` | nombre ou `null` (min 0.0) | non | Allège en mm (fenêtres). |
 | `width` | nombre ou `null` | non |  |
 
 Sortie :
@@ -837,7 +869,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `opening_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_not_found`, `opening_out_of_wall`, `opening_overlap`, `wall_too_thin`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_not_found`, `opening_out_of_wall`, `opening_overlap`, `opening_too_high`, `wall_too_thin`.
 
 Schéma : [`commands/opening.update.schema.json`](commands/opening.update.schema.json)
 
@@ -1392,7 +1424,7 @@ Schéma : [`commands/wall.set_type.schema.json`](commands/wall.set_type.schema.j
 
 **write** : Modifie un mur (extrémités, épaisseur, hauteur, alignement) ; les raccords suivent.
 
-- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `wall_too_thin` si un galandage ne tient plus ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
+- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `opening_too_high` si le mur abaissé passe sous un linteau de fenêtre, `wall_too_thin` si un galandage ne tient plus ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
 - Story : S03.1
 
 Entrée :
@@ -1413,7 +1445,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `wall_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `wall_not_found`, `wall_too_short`, `wall_too_thin`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_too_high`, `wall_not_found`, `wall_too_short`, `wall_too_thin`.
 
 Schéma : [`commands/wall.update.schema.json`](commands/wall.update.schema.json)
 
@@ -1565,3 +1597,57 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `material_not_found`, `walltype_not_found`.
 
 Schéma : [`commands/walltype.update.schema.json`](commands/walltype.update.schema.json)
+
+## Fenêtres (`window.*`)
+
+Une fenêtre est une ouverture (voir `opening.*`) : même repérage que les portes (`offset`, tableau),
+plus l'allège `sill` en mm depuis le plancher fini du niveau. Types : `single` (un vantail),
+`double` (deux vantaux), `tilt_turn` (oscillo-battante), `sliding` (coulissante), `fixed` (fixe),
+`french_door` (porte-fenêtre, allège forcée à 0). Linteau = allège + hauteur ; il ne doit pas
+dépasser la hauteur du mur, coffre de volet extérieur compris. Volet roulant `shutter` : `{kind:
+"roller", box: "inside" | "outside", box_height}` ; un coffre intérieur est pris dans la hauteur de
+la baie, un coffre extérieur se pose au-dessus du linteau. `setting` place la menuiserie au nu
+intérieur (`inner`, face gauche du tracé), extérieur (`outer`, face droite) ou en tableau
+(`middle`, défaut). En plan : menuiserie, vantaux ouvrants vers `opens_to`, lignes d'allège, coffre
+en tirets.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `window.place` | write | Pose une fenêtre ou une porte-fenêtre dans un mur, avec allège, volet roulant et position de la menuiserie. |
+
+### `window.place`
+
+**write** : Pose une fenêtre ou une porte-fenêtre dans un mur, avec allège, volet roulant et position de la menuiserie.
+
+- En bref : entrée `{doc, wall_id, offset, width, height, sill?, kind, shutter?, setting?, hinge_side?, opens_to?, frame?, opening_id?}` (allège par défaut 950) ; sortie `{opening_id, head_height}` ; inverse : `opening.delete`
+- Erreurs : `doc_not_found`, `wall_not_found`, `opening_out_of_wall`, `opening_overlap`, `opening_too_high` (linteau, ou coffre extérieur, au-dessus du mur), `invalid_input` (type de porte, coffre intérieur plus haut que la baie, cotes ≤ 0)
+- Story : S03.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `frame` | nombre ou `null` (min 0.0) | non | Dormant en mm de chaque côté du tableau (défaut 0). |
+| `height` | nombre | oui | Hauteur de baie en mm. |
+| `hinge_side` | `start`, `end` ou `null` | non | Côté des paumelles d'une fenêtre à un vantail : `start` (défaut) ou `end`. |
+| `kind` | `swing`, `double_swing`, `sliding_surface`, `pocket`, `single`, `double`, `tilt_turn`, `sliding`, `fixed`, `french_door` | oui | `single`, `double`, `tilt_turn`, `sliding`, `fixed` ou `french_door`. |
+| `offset` | nombre | oui | Distance en mm entre le départ du mur et le bord du tableau. |
+| `opening_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `opens_to` | `left`, `right` ou `null` | non | Face vers laquelle les vantaux s'ouvrent : `left` (défaut, l'intérieur) ou `right`. |
+| `setting` | `inner`, `outer`, `middle` ou `null` | non | Menuiserie au nu intérieur (`inner`), extérieur (`outer`) ou en tableau (`middle`, défaut). |
+| `shutter` | Shutter ou `null` | non | Volet roulant : `{kind: "roller", box: "inside" \| "outside", box_height}`. |
+| `sill` | nombre ou `null` (min 0.0) | non | Allège en mm depuis le plancher fini (défaut 950 ; forcée à 0 pour une porte-fenêtre). |
+| `wall_id` | texte | oui | Mur hôte. |
+| `width` | nombre | oui | Largeur de tableau en mm. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `head_height` | nombre | oui | Hauteur du linteau en mm : allège plus hauteur de baie. |
+| `opening_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `opening_too_high`, `wall_not_found`.
+
+Schéma : [`commands/window.place.schema.json`](commands/window.place.schema.json)

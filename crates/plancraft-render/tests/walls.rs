@@ -285,6 +285,9 @@ fn s03_4_portes() {
         hinge_side,
         opens_to,
         frame: 0.0,
+        sill: 0.0,
+        shutter: None,
+        setting: None,
     };
     // Tracé trigonométrique : l'intérieur est à gauche.
     let w = &mut p.levels[0].walls;
@@ -352,6 +355,93 @@ fn s03_4_portes() {
     let img = r.render(&scene, &v, Some(id(2)));
     let path = format!(
         "{}/tests/references/s03-4-portes.png",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    if std::env::var_os("PLANCRAFT_UPDATE_REFERENCES").is_some() {
+        std::fs::write(&path, img.to_png()).unwrap();
+        return;
+    }
+    let expected = Image::from_png(&std::fs::read(&path).expect("image de référence")).unwrap();
+    let d = img.difference(&expected, 64);
+    assert!(d <= 0.01, "{:.2} % des pixels diffèrent", d * 100.0);
+}
+
+/// Façade avec une fenêtre de chaque type (S03.5) : menuiserie, vantaux, allège, coffre.
+#[test]
+fn s03_5_fenetres() {
+    use plancraft_model::{
+        HingeSide, Opening, OpeningKind, Shutter, ShutterBox, ShutterKind, WallSide, WindowSetting,
+    };
+    let mut p = Project::new(
+        id(1),
+        id(2),
+        "Fenêtres",
+        "FR",
+        None,
+        Timestamp("2026-12-08T00:00:00Z".into()),
+    );
+    p.levels[0].walls.push(wall(80, [0.0, 0.0], [9000.0, 0.0]));
+    let kinds = [
+        OpeningKind::Single,
+        OpeningKind::Double,
+        OpeningKind::TiltTurn,
+        OpeningKind::Sliding,
+        OpeningKind::Fixed,
+        OpeningKind::FrenchDoor,
+    ];
+    for (i, kind) in kinds.into_iter().enumerate() {
+        let french = kind == OpeningKind::FrenchDoor;
+        p.levels[0].walls[0].openings.push(Opening {
+            id: id(90 + i as u128),
+            kind,
+            offset: 200.0 + 1450.0 * i as f64,
+            width: 1200.0,
+            height: if french { 2150.0 } else { 1250.0 },
+            hinge_side: HingeSide::Start,
+            opens_to: WallSide::Left,
+            frame: 0.0,
+            sill: if french { 0.0 } else { 950.0 },
+            shutter: (i == 1).then_some(Shutter {
+                kind: ShutterKind::Roller,
+                box_side: ShutterBox::Inside,
+                box_height: 200.0,
+            }),
+            setting: Some(if i == 0 {
+                WindowSetting::Inner
+            } else {
+                WindowSetting::Middle
+            }),
+        });
+    }
+    let scene = plan_scene(&p);
+    let cats = |n: u128| -> Vec<String> {
+        scene
+            .items
+            .iter()
+            .filter(|i| i.object_id == id(n))
+            .map(|i| i.category.clone())
+            .collect()
+    };
+    // Un vantail : trait, arc, menuiserie, deux lignes d'allège.
+    assert_eq!(cats(90), ["opening"; 5]);
+    // Deux vantaux avec coffre intérieur : 4 + menuiserie + 2 allèges + coffre caché.
+    assert_eq!(cats(91).iter().filter(|c| *c == "hidden").count(), 1);
+    assert_eq!(cats(91).len(), 8);
+    // Porte-fenêtre : pas de ligne d'allège.
+    assert_eq!(cats(95).len(), 5);
+    // Symboles distincts d'un type à l'autre.
+    let counts: Vec<usize> = (90..96).map(|n| cats(n).len()).collect();
+    assert_eq!(counts, [5, 8, 6, 5, 4, 5]);
+    let Some(mut r) = open() else { return };
+    let mut v = PlanView {
+        viewport: [640, 240],
+        grid: false,
+        ..PlanView::default()
+    };
+    v.fit([-300.0, -1000.0, 9300.0, 1600.0]);
+    let img = r.render(&scene, &v, Some(id(2)));
+    let path = format!(
+        "{}/tests/references/s03-5-fenetres.png",
         env!("CARGO_MANIFEST_DIR")
     );
     if std::env::var_os("PLANCRAFT_UPDATE_REFERENCES").is_some() {

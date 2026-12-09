@@ -331,6 +331,34 @@
           "$ref": "#/$defs/WallSide",
           "description": "Face vers laquelle la porte s'ouvre ou contre laquelle elle coulisse, dans le sens du tracé."
         },
+        "setting": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WindowSetting"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Position de la menuiserie dans le mur (fenêtres ; absent : en tableau)."
+        },
+        "shutter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Shutter"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Volet roulant (fenêtres)."
+        },
+        "sill": {
+          "description": "Hauteur d'allège en mm depuis le plancher fini du niveau (fenêtres ; 0 pour une porte).",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
         "width": {
           "description": "Largeur de tableau en mm.",
           "exclusiveMinimum": 0,
@@ -349,7 +377,7 @@
       "type": "object"
     },
     "OpeningKind": {
-      "description": "Type d'ouverture (S03.4 : portes ; les fenêtres viendront avec S03.5).",
+      "description": "Type d'ouverture : portes (S03.4) et fenêtres (S03.5).",
       "oneOf": [
         {
           "const": "swing",
@@ -370,6 +398,36 @@
           "const": "pocket",
           "description": "Porte à galandage, le vantail rentre dans un logement du mur.",
           "type": "string"
+        },
+        {
+          "const": "single",
+          "description": "Fenêtre à un vantail (S03.5).",
+          "type": "string"
+        },
+        {
+          "const": "double",
+          "description": "Fenêtre à deux vantaux.",
+          "type": "string"
+        },
+        {
+          "const": "tilt_turn",
+          "description": "Fenêtre oscillo-battante (un vantail).",
+          "type": "string"
+        },
+        {
+          "const": "sliding",
+          "description": "Fenêtre coulissante (deux vantaux).",
+          "type": "string"
+        },
+        {
+          "const": "fixed",
+          "description": "Châssis fixe.",
+          "type": "string"
+        },
+        {
+          "const": "french_door",
+          "description": "Porte-fenêtre à deux vantaux, allège nulle.",
+          "type": "string"
         }
       ]
     },
@@ -388,6 +446,55 @@
         "wall_thickness"
       ],
       "type": "object"
+    },
+    "Shutter": {
+      "additionalProperties": false,
+      "description": "Volet roulant d'une fenêtre (S03.5/REQ-07).",
+      "properties": {
+        "box": {
+          "$ref": "#/$defs/ShutterBox"
+        },
+        "box_height": {
+          "description": "Hauteur du coffre en mm.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "kind": {
+          "$ref": "#/$defs/ShutterKind",
+          "default": "roller"
+        }
+      },
+      "required": [
+        "box",
+        "box_height"
+      ],
+      "type": "object"
+    },
+    "ShutterBox": {
+      "description": "Position du coffre de volet roulant.",
+      "oneOf": [
+        {
+          "const": "inside",
+          "description": "Coffre intérieur, pris dans la hauteur de la baie.",
+          "type": "string"
+        },
+        {
+          "const": "outside",
+          "description": "Coffre extérieur, au-dessus du linteau.",
+          "type": "string"
+        }
+      ]
+    },
+    "ShutterKind": {
+      "description": "Type de volet.",
+      "oneOf": [
+        {
+          "const": "roller",
+          "description": "Volet roulant à coffre.",
+          "type": "string"
+        }
+      ]
     },
     "Timestamp": {
       "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
@@ -597,6 +704,26 @@
         "layers"
       ],
       "type": "object"
+    },
+    "WindowSetting": {
+      "description": "Position de la menuiserie d'une fenêtre dans l'épaisseur du mur (S03.5/REQ-09). L'intérieur\nest la face gauche du tracé, l'extérieur la face droite.",
+      "oneOf": [
+        {
+          "const": "inner",
+          "description": "Au nu intérieur.",
+          "type": "string"
+        },
+        {
+          "const": "outer",
+          "description": "Au nu extérieur.",
+          "type": "string"
+        },
+        {
+          "const": "middle",
+          "description": "En tableau, au milieu de l'épaisseur.",
+          "type": "string"
+        }
+      ]
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",

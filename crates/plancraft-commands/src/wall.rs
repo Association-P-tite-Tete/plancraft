@@ -237,6 +237,7 @@ impl CommandInfo for WallUpdate {
         "wall_not_found",
         "wall_too_short",
         "opening_out_of_wall",
+        "opening_too_high",
         "wall_too_thin",
         "invalid_input",
     ];
@@ -280,6 +281,8 @@ impl Mutation<Workspace> for WallUpdate {
                     "/start"
                 })
             })?;
+            crate::opening::too_high(o, input.height.unwrap_or(w.height))
+                .map_err(|e| e.at("/height"))?;
             if o.kind == plancraft_model::OpeningKind::Pocket
                 && input.thickness.unwrap_or(w.thickness) < plancraft_model::MIN_POCKET_WALL
             {

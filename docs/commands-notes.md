@@ -190,7 +190,7 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 
 ## wall.update
 
-- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `wall_too_thin` si un galandage ne tient plus ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
+- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `opening_too_high` si le mur abaissé passe sous un linteau de fenêtre, `wall_too_thin` si un galandage ne tient plus ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
 - Story : S03.1
 
 ## wall.delete
@@ -271,22 +271,48 @@ largeur de tableau − 2 × huisserie (`frame`).
 
 # Domaine opening : Ouvertures
 
-Ouvertures percées dans les murs : portes (S03.4), fenêtres à venir (S03.5).
+Ouvertures percées dans les murs : portes (`door.place`, S03.4) et fenêtres (`window.place`,
+S03.5), qui partagent le même objet. Un type reste dans sa famille : une porte ne devient pas une
+fenêtre (`invalid_input` sur `/kind`).
 
 ## opening.update
 
-- En bref : entrée `{doc, opening_id, offset?, width?, height?, kind?, flip?: "hinge" | "side", hinge_side?, opens_to?, frame?}` ; `flip` inverse les paumelles (`hinge`) ou le côté d'ouverture (`side`) après les autres changements ; mêmes contrôles que `door.place` ; sortie `{opening_id}` ; inverse : `opening.update` aux valeurs précédentes
+- En bref : entrée `{doc, opening_id, offset?, width?, height?, kind?, flip?: "hinge" | "side", hinge_side?, opens_to?, frame?, sill?, shutter?, remove_shutter?, setting?}` ; `flip` inverse les paumelles (`hinge`) ou le côté d'ouverture (`side`) après les autres changements ; `sill`, `shutter`, `remove_shutter` et `setting` pour les fenêtres seulement ; mêmes contrôles que `door.place` et `window.place` ; sortie `{opening_id}` ; inverse : `opening.restore` (ouverture précédente)
 - Story : S03.4
 
 ## opening.delete
 
-- En bref : entrée `{doc, opening_id}` ; le mur se referme ; sortie `{}` ; inverse : `door.place` au même rang, même identifiant
+- En bref : entrée `{doc, opening_id}` ; le mur se referme ; sortie `{}` ; inverse : `opening.restore` au même rang
 - Story : S03.4
 
 ## opening.list
 
-- En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{openings: [{opening_id, host_wall_id, level_id, kind, offset, width, height, hinge_side, opens_to, frame, clear_width, leaf_width, pocket?}]}` ; `width` et `height` = cotes de tableau, `clear_width` = passage libre, `leaf_width` = largeur d'un vantail (rayon du débattement), `pocket` = contour du logement d'un galandage
+- En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{openings: [{opening_id, host_wall_id, level_id, kind, offset, width, height, hinge_side, opens_to, frame, clear_width, leaf_width, pocket?, sill, head_height, visible_height, shutter?, setting?, window_outline?}]}` ; `width` et `height` = cotes de tableau, `clear_width` = passage libre, `leaf_width` = largeur d'un vantail (rayon du débattement), `pocket` = contour du logement d'un galandage, `head_height` = allège + hauteur (linteau), `visible_height` = hauteur moins un coffre intérieur, `window_outline` = menuiserie en plan à sa position dans le mur
 - Story : S03.4
+
+## opening.restore
+
+- En bref : entrée `{doc, wall_id, index?, opening}` (ouverture complète) ; remplace l'ouverture de même identifiant, ou la remet au rang `index` ; sert d'annulation à `opening.update` et `opening.delete` ; sortie `{}` ; inverse : `opening.restore` ou `opening.delete`
+- Story : S03.5
+
+# Domaine window : Fenêtres
+
+Une fenêtre est une ouverture (voir `opening.*`) : même repérage que les portes (`offset`, tableau),
+plus l'allège `sill` en mm depuis le plancher fini du niveau. Types : `single` (un vantail),
+`double` (deux vantaux), `tilt_turn` (oscillo-battante), `sliding` (coulissante), `fixed` (fixe),
+`french_door` (porte-fenêtre, allège forcée à 0). Linteau = allège + hauteur ; il ne doit pas
+dépasser la hauteur du mur, coffre de volet extérieur compris. Volet roulant `shutter` : `{kind:
+"roller", box: "inside" | "outside", box_height}` ; un coffre intérieur est pris dans la hauteur de
+la baie, un coffre extérieur se pose au-dessus du linteau. `setting` place la menuiserie au nu
+intérieur (`inner`, face gauche du tracé), extérieur (`outer`, face droite) ou en tableau
+(`middle`, défaut). En plan : menuiserie, vantaux ouvrants vers `opens_to`, lignes d'allège, coffre
+en tirets.
+
+## window.place
+
+- En bref : entrée `{doc, wall_id, offset, width, height, sill?, kind, shutter?, setting?, hinge_side?, opens_to?, frame?, opening_id?}` (allège par défaut 950) ; sortie `{opening_id, head_height}` ; inverse : `opening.delete`
+- Erreurs : `doc_not_found`, `wall_not_found`, `opening_out_of_wall`, `opening_overlap`, `opening_too_high` (linteau, ou coffre extérieur, au-dessus du mur), `invalid_input` (type de porte, coffre intérieur plus haut que la baie, cotes ≤ 0)
+- Story : S03.5
 
 # Domaine partition : Cloisons
 

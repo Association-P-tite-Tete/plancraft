@@ -1,11 +1,13 @@
-//! Ouvertures : `door.place`, `opening.update`, `opening.delete`, `opening.list` (S03.4).
+//! Ouvertures : `door.place` (S03.4), `window.place` (S03.5), `opening.update`, `opening.delete`,
+//! `opening.restore`, `opening.list`.
 //!
 //! Une ouverture est rangée dans son mur hôte, repérée par `offset` depuis l'extrémité de départ
 //! de la ligne tracée : elle suit le mur (REQ-11) et disparaît avec lui. Le percement et le
 //! logement d'une porte à galandage sont calculés à la lecture (`plancraft-geom`).
 
 use plancraft_model::{
-    HingeSide, Opening, OpeningKind, Project, ProjectId, Wall, WallSide, MIN_POCKET_WALL,
+    HingeSide, Opening, OpeningKind, Project, ProjectId, Shutter, ShutterBox, Wall, WallSide,
+    WindowSetting, MIN_POCKET_WALL,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -69,6 +71,21 @@ pub(crate) fn check(
     if !(o.frame.is_finite() && o.frame >= 0.0 && 2.0 * o.frame < o.width) {
         return Err(invalid(command, "/frame"));
     }
+    if !(o.sill.is_finite() && o.sill >= 0.0) {
+        return Err(invalid(command, "/sill"));
+    }
+    if let Some(sh) = o.shutter {
+        let fits = match sh.box_side {
+            ShutterBox::Inside => sh.box_height < o.height,
+            ShutterBox::Outside => true,
+        };
+        if !(pos(sh.box_height) && fits) {
+            return Err(invalid(command, "/shutter/box_height"));
+        }
+    }
+    if o.kind.is_window() {
+        too_high(o, w.height)?;
+    }
     if o.kind == OpeningKind::Pocket && w.thickness < MIN_POCKET_WALL {
         return Err(CommandError::new("wall_too_thin")
             .param("thickness", w.thickness)
@@ -87,6 +104,25 @@ pub(crate) fn check(
                 .param("opening_id", other.id.to_string())
                 .at("/offset"));
         }
+    }
+    Ok(())
+}
+
+/// Fenêtre (linteau, coffre extérieur compris) plus haute que le mur (S03.5/REQ-06).
+pub(crate) fn too_high(o: &Opening, wall_height: f64) -> Result<(), CommandError> {
+    if o.kind.is_window() && o.top() > wall_height + 1e-9 {
+        return Err(CommandError::new("opening_too_high")
+            .param("head_height", o.top())
+            .param("wall_height", wall_height)
+            .at("/height"));
+    }
+    Ok(())
+}
+
+/// Le type doit rester de la même famille (porte ou fenêtre) que la commande qui l'a posé.
+fn same_family(command: &str, kind: OpeningKind, window: bool) -> Result<(), CommandError> {
+    if kind.is_window() != window {
+        return Err(invalid(command, "/kind"));
     }
     Ok(())
 }
@@ -119,7 +155,7 @@ pub struct PlaceInput {
     /// Hauteur de tableau en mm.
     #[schemars(extend("exclusiveMinimum" = 0))]
     pub height: f64,
-    /// `swing`, `double_swing`, `sliding_surface` ou `pocket`.
+    /// `swing`, `double_swing`, `sliding_surface` ou `pocket` (types de portes).
     pub kind: OpeningKind,
     /// Côté des paumelles ou du logement : `start` (défaut) ou `end`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -186,7 +222,11 @@ impl Mutation<Workspace> for DoorPlace {
             hinge_side: input.hinge_side.unwrap_or_default(),
             opens_to: input.opens_to.unwrap_or_default(),
             frame: input.frame.unwrap_or(0.0),
+            sill: 0.0,
+            shutter: None,
+            setting: None,
         };
+        same_family(Self::NAME, o.kind, false)?;
         let w = &mut p.levels[li].walls[wi];
         check(Self::NAME, w, &o, None)?;
         let clear_width = o.clear_width();
@@ -209,6 +249,137 @@ impl Mutation<Workspace> for DoorPlace {
 
     /// Identifiant enregistré : le rejeu recrée la même porte.
     fn recorded_input(&self, input: &Value, output: &PlaceOutput) -> Value {
+        let mut v = input.clone();
+        v["opening_id"] = serde_json::to_value(output.opening_id).expect("identifiant");
+        v
+    }
+}
+
+// --- window.place ----------------------------------------------------------------------------
+
+/// Allège par défaut d'une fenêtre, en mm.
+pub const DEFAULT_SILL: f64 = 950.0;
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WindowInput {
+    /// Document visé.
+    pub doc: String,
+    /// Mur hôte.
+    pub wall_id: ProjectId,
+    /// Distance en mm entre le départ du mur et le bord du tableau.
+    pub offset: f64,
+    /// Largeur de tableau en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub width: f64,
+    /// Hauteur de baie en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: f64,
+    /// Allège en mm depuis le plancher fini (défaut 950 ; forcée à 0 pour une porte-fenêtre).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub sill: Option<f64>,
+    /// `single`, `double`, `tilt_turn`, `sliding`, `fixed` ou `french_door`.
+    pub kind: OpeningKind,
+    /// Volet roulant : `{kind: "roller", box: "inside" | "outside", box_height}`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shutter: Option<Shutter>,
+    /// Menuiserie au nu intérieur (`inner`), extérieur (`outer`) ou en tableau (`middle`, défaut).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setting: Option<WindowSetting>,
+    /// Côté des paumelles d'une fenêtre à un vantail : `start` (défaut) ou `end`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hinge_side: Option<HingeSide>,
+    /// Face vers laquelle les vantaux s'ouvrent : `left` (défaut, l'intérieur) ou `right`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opens_to: Option<WallSide>,
+    /// Dormant en mm de chaque côté du tableau (défaut 0).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub frame: Option<f64>,
+    /// Identifiant imposé (rejeu) ; par défaut un nouveau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opening_id: Option<ProjectId>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct WindowOutput {
+    pub opening_id: ProjectId,
+    /// Hauteur du linteau en mm : allège plus hauteur de baie.
+    pub head_height: f64,
+}
+
+pub struct WindowPlace;
+impl CommandInfo for WindowPlace {
+    type Input = WindowInput;
+    type Output = WindowOutput;
+    const NAME: &'static str = "window.place";
+    const SUMMARY_KEY: &'static str = "window-place-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "wall_not_found",
+        "opening_out_of_wall",
+        "opening_overlap",
+        "opening_too_high",
+        "invalid_input",
+    ];
+}
+
+impl Mutation<Workspace> for WindowPlace {
+    fn run(
+        &self,
+        input: WindowInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<WindowOutput>, CommandError> {
+        same_family(Self::NAME, input.kind, true)?;
+        let id = match input.opening_id {
+            Some(id) => id,
+            None => ws.new_id(),
+        };
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (li, wi) = locate(p, input.wall_id).ok_or_else(|| wall_not_found(input.wall_id))?;
+        if find(p, id).is_some() {
+            return Err(invalid(Self::NAME, "/opening_id"));
+        }
+        let o = Opening {
+            id,
+            kind: input.kind,
+            offset: input.offset,
+            width: input.width,
+            height: input.height,
+            hinge_side: input.hinge_side.unwrap_or_default(),
+            opens_to: input.opens_to.unwrap_or_default(),
+            frame: input.frame.unwrap_or(0.0),
+            // Porte-fenêtre : allège nulle quelle que soit l'entrée (REQ-04).
+            sill: if input.kind == OpeningKind::FrenchDoor {
+                0.0
+            } else {
+                input.sill.unwrap_or(DEFAULT_SILL)
+            },
+            shutter: input.shutter,
+            setting: Some(input.setting.unwrap_or_default()),
+        };
+        let w = &mut p.levels[li].walls[wi];
+        check(Self::NAME, w, &o, None)?;
+        let head_height = o.head_height();
+        w.openings.push(o);
+        Ok(Done {
+            output: WindowOutput {
+                opening_id: id,
+                head_height,
+            },
+            inverse: Inverse::new(
+                OpeningDelete::NAME,
+                DeleteInput {
+                    doc: input.doc,
+                    opening_id: id,
+                },
+            ),
+        })
+    }
+
+    /// Identifiant enregistré : le rejeu recrée la même fenêtre.
+    fn recorded_input(&self, input: &Value, output: &WindowOutput) -> Value {
         let mut v = input.clone();
         v["opening_id"] = serde_json::to_value(output.opening_id).expect("identifiant");
         v
@@ -254,6 +425,19 @@ pub struct UpdateInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0))]
     pub frame: Option<f64>,
+    /// Allège en mm (fenêtres).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub sill: Option<f64>,
+    /// Volet roulant à poser ou à changer (fenêtres).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shutter: Option<Shutter>,
+    /// `true` : retire le volet roulant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remove_shutter: Option<bool>,
+    /// Position de la menuiserie (fenêtres).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setting: Option<WindowSetting>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -272,6 +456,7 @@ impl CommandInfo for OpeningUpdate {
         "opening_not_found",
         "opening_out_of_wall",
         "opening_overlap",
+        "opening_too_high",
         "wall_too_thin",
         "invalid_input",
     ];
@@ -296,6 +481,22 @@ impl Mutation<Workspace> for OpeningUpdate {
         o.hinge_side = input.hinge_side.unwrap_or(o.hinge_side);
         o.opens_to = input.opens_to.unwrap_or(o.opens_to);
         o.frame = input.frame.unwrap_or(o.frame);
+        same_family(Self::NAME, o.kind, before.kind.is_window())?;
+        if o.kind.is_window() {
+            o.sill = input.sill.unwrap_or(o.sill);
+            if input.shutter.is_some() {
+                o.shutter = input.shutter;
+            }
+            if input.remove_shutter == Some(true) {
+                o.shutter = None;
+            }
+            o.setting = input.setting.or(o.setting);
+            if o.kind == OpeningKind::FrenchDoor {
+                o.sill = 0.0;
+            }
+        } else if input.sill.is_some() || input.shutter.is_some() || input.setting.is_some() {
+            return Err(invalid(Self::NAME, "/sill"));
+        }
         match input.flip {
             Some(Flip::Hinge) => {
                 o.hinge_side = match o.hinge_side {
@@ -318,18 +519,12 @@ impl Mutation<Workspace> for OpeningUpdate {
                 opening_id: before.id,
             },
             inverse: Inverse::new(
-                Self::NAME,
-                UpdateInput {
+                OpeningRestore::NAME,
+                RestoreInput {
                     doc: input.doc,
-                    opening_id: before.id,
-                    offset: Some(before.offset),
-                    width: Some(before.width),
-                    height: Some(before.height),
-                    kind: Some(before.kind),
-                    flip: None,
-                    hinge_side: Some(before.hinge_side),
-                    opens_to: Some(before.opens_to),
-                    frame: Some(before.frame),
+                    wall_id: w.id,
+                    index: Some(k),
+                    opening: before,
                 },
             ),
         })
@@ -366,21 +561,91 @@ impl Mutation<Workspace> for OpeningDelete {
         Ok(Done {
             output: Nothing {},
             inverse: Inverse::new(
-                DoorPlace::NAME,
-                PlaceInput {
+                OpeningRestore::NAME,
+                RestoreInput {
                     doc: input.doc,
                     wall_id: w.id,
-                    offset: o.offset,
-                    width: o.width,
-                    height: o.height,
-                    kind: o.kind,
-                    hinge_side: Some(o.hinge_side),
-                    opens_to: Some(o.opens_to),
-                    frame: Some(o.frame),
-                    opening_id: Some(o.id),
                     index: Some(k),
+                    opening: o,
                 },
             ),
+        })
+    }
+}
+
+// --- opening.restore -------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RestoreInput {
+    /// Document visé.
+    pub doc: String,
+    /// Mur hôte.
+    pub wall_id: ProjectId,
+    /// Rang parmi les ouvertures du mur ; par défaut à la fin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index: Option<usize>,
+    /// Ouverture complète : remplace celle de même identifiant, ou est remise au rang donné.
+    pub opening: Opening,
+}
+
+pub struct OpeningRestore;
+impl CommandInfo for OpeningRestore {
+    type Input = RestoreInput;
+    type Output = Nothing;
+    const NAME: &'static str = "opening.restore";
+    const SUMMARY_KEY: &'static str = "opening-restore-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "wall_not_found",
+        "opening_out_of_wall",
+        "opening_overlap",
+        "opening_too_high",
+        "wall_too_thin",
+        "invalid_input",
+    ];
+}
+
+impl Mutation<Workspace> for OpeningRestore {
+    fn run(&self, input: RestoreInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (li, wi) = locate(p, input.wall_id).ok_or_else(|| wall_not_found(input.wall_id))?;
+        let id = input.opening.id;
+        let existing = find(p, id);
+        if existing.is_some_and(|(l, w, _)| (l, w) != (li, wi)) {
+            return Err(invalid(Self::NAME, "/opening/id"));
+        }
+        let w = &mut p.levels[li].walls[wi];
+        let k = existing.map(|e| e.2);
+        check(Self::NAME, w, &input.opening, k)?;
+        let inverse = match k {
+            Some(k) => {
+                let before = std::mem::replace(&mut w.openings[k], input.opening);
+                Inverse::new(
+                    Self::NAME,
+                    RestoreInput {
+                        doc: input.doc,
+                        wall_id: input.wall_id,
+                        index: Some(k),
+                        opening: before,
+                    },
+                )
+            }
+            None => {
+                let at = input.index.unwrap_or(usize::MAX).min(w.openings.len());
+                w.openings.insert(at, input.opening);
+                Inverse::new(
+                    OpeningDelete::NAME,
+                    DeleteInput {
+                        doc: input.doc,
+                        opening_id: id,
+                    },
+                )
+            }
+        };
+        Ok(Done {
+            output: Nothing {},
+            inverse,
         })
     }
 }
@@ -421,6 +686,19 @@ pub struct ListedOpening {
     /// Logement d'une porte à galandage dans le mur (REQ-07).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pocket: Option<Vec<[f64; 2]>>,
+    /// Allège en mm (0 pour une porte).
+    pub sill: f64,
+    /// Hauteur du linteau en mm (allège + hauteur).
+    pub head_height: f64,
+    /// Hauteur de baie visible en mm (moins un coffre de volet intérieur).
+    pub visible_height: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shutter: Option<Shutter>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub setting: Option<WindowSetting>,
+    /// Contour en plan de la menuiserie d'une fenêtre, à sa position dans le mur (S03.5/REQ-09).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub window_outline: Option<Vec<[f64; 2]>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -471,6 +749,12 @@ impl Query<Workspace> for OpeningList {
                         clear_width: o.clear_width(),
                         leaf_width: o.leaf_width(),
                         pocket: plancraft_geom::pocket_outline(w, &p.wall_types, o),
+                        sill: o.sill,
+                        head_height: o.head_height(),
+                        visible_height: o.visible_height(),
+                        shutter: o.shutter,
+                        setting: o.setting,
+                        window_outline: plancraft_geom::window_outline(w, &p.wall_types, o),
                     });
                 }
             }
@@ -481,7 +765,9 @@ impl Query<Workspace> for OpeningList {
 
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(DoorPlace)?;
+    reg.register_mutation(WindowPlace)?;
     reg.register_mutation(OpeningUpdate)?;
     reg.register_mutation(OpeningDelete)?;
+    reg.register_mutation(OpeningRestore)?;
     reg.register_query(OpeningList)
 }

@@ -19,7 +19,9 @@
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::core::overlay_rule::OverlayRule;
 use i_overlay::float::single::SingleFloatOverlay;
-use plancraft_model::{Band, HingeSide, Opening, OpeningKind, Wall, WallSide, WallType};
+use plancraft_model::{
+    Band, HingeSide, Opening, OpeningKind, Wall, WallSide, WallType, WindowSetting,
+};
 
 /// Point `[x, y]` en millimètres.
 pub type Point = [f64; 2];
@@ -352,6 +354,34 @@ pub fn pocket_outline(w: &Wall, types: &[WallType], o: &Opening) -> Option<Vec<P
     let f = WallFrame::of(w, types);
     let mid = (f.lo + f.hi) / 2.0;
     Some(f.rect(a, b, mid - POCKET_DEPTH / 2.0, mid + POCKET_DEPTH / 2.0))
+}
+
+/// Épaisseur dessinée d'une menuiserie de fenêtre, en mm.
+pub const WINDOW_DEPTH: f64 = 70.0;
+
+/// Bande `[o1, o2]` (décalage le long de la normale) de la menuiserie d'une fenêtre selon sa
+/// position dans le mur : intérieur = face gauche du tracé (S03.5/REQ-09).
+pub fn window_band(f: &WallFrame, o: &Opening) -> Option<[f64; 2]> {
+    if !o.kind.is_window() {
+        return None;
+    }
+    let depth = WINDOW_DEPTH.min(f.hi - f.lo);
+    Some(match o.setting.unwrap_or_default() {
+        WindowSetting::Inner => [f.hi - depth, f.hi],
+        WindowSetting::Outer => [f.lo, f.lo + depth],
+        WindowSetting::Middle => {
+            let mid = (f.lo + f.hi) / 2.0;
+            [mid - depth / 2.0, mid + depth / 2.0]
+        }
+    })
+}
+
+/// Contour en plan de la menuiserie d'une fenêtre, sur la largeur du tableau.
+pub fn window_outline(w: &Wall, types: &[WallType], o: &Opening) -> Option<Vec<Point>> {
+    let f = WallFrame::of(w, types);
+    let [o1, o2] = window_band(&f, o)?;
+    let [a, b] = o.span();
+    Some(f.rect(a, b, o1, o2))
 }
 
 /// Point d'une face de mur à moins de `tolerance` de `p` (le plus proche), pour accrocher une
