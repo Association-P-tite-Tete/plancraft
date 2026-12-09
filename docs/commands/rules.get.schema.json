@@ -33,6 +33,14 @@
   "kind": "read",
   "output": {
     "$defs": {
+      "Nature": {
+        "description": "Nature d'une règle : texte réglementaire, ou règle de l'art (usage de la profession, non\nobligatoire pour une maison individuelle).",
+        "enum": [
+          "regulation",
+          "practice"
+        ],
+        "type": "string"
+      },
       "Parameter": {
         "additionalProperties": false,
         "description": "Paramètre d'une règle.",
@@ -64,6 +72,10 @@
           },
           "id": {
             "type": "string"
+          },
+          "nature": {
+            "$ref": "#/$defs/Nature",
+            "description": "`regulation` ou `practice` (règle de l'art, non obligatoire)."
           },
           "parameters": {
             "additionalProperties": {
@@ -103,6 +115,7 @@
           "id",
           "country",
           "domain",
+          "nature",
           "valid_from",
           "parameters",
           "source",

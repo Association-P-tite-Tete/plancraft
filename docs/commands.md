@@ -50,6 +50,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
+| Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
 | Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.zoom`](#viewzoom) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
@@ -752,6 +753,7 @@ Entrée :
 | `rooms` | tableau de Room ou `null` | non | Pièces à remettre sur le niveau (annulation de `level.delete`). |
 | `slab_openings` | tableau de SlabOpening ou `null` | non | Trémies à remettre (annulation de `level.delete`). |
 | `slabs` | tableau de Slab ou `null` | non | Planchers à remettre (annulation de `level.delete`) ; par défaut le plancher du niveau (S04.1/REQ-01). |
+| `stairs` | tableau de Stair ou `null` | non | Escaliers (S04.3), pour rétablir un niveau supprimé. |
 | `storey_height` | nombre (min 1.0) | oui | Hauteur d'étage en mm. |
 | `walls` | tableau de Wall ou `null` | non | Murs à remettre sur le niveau (annulation de `level.delete`). |
 
@@ -1441,7 +1443,8 @@ personne qui l'a vérifiée sur le texte officiel) ou `unverified`. Tout résult
 règle non vérifiée porte l'avertissement `rule_unverified`. Une règle absente pour un pays ou une
 date n'a jamais de valeur par défaut (`rule_missing_for_country`). Les règles sont rangées en packs
 par juridiction : `data/rules/<pays>/<domaine>.json`, validés par `data/rules/schema.json` (voir
-`data/rules/README.md`). Date de référence : le jour même.
+`data/rules/README.md`). Une règle de l'art (usage de la profession, non obligatoire) porte
+`nature: "practice"` ; par défaut `regulation`. Date de référence : le jour même.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
@@ -1860,6 +1863,214 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `opening_not_found`, `opening_outside_slab`, `rule_missing_for_country`.
 
 Schéma : [`commands/slab_opening.update.schema.json`](commands/slab_opening.update.schema.json)
+
+## Escaliers (`stair.*`)
+
+Escalier droit, quart tournant (gauche ou droite) ou demi-tour entre deux niveaux, enregistré sur
+son niveau de départ. Seuls les paramètres sont gardés : hauteur à monter (différence des sols
+finis sous le pied et sous l'arrivée), nombre de hauteurs, giron, tracé et contrôles sont
+recalculés à chaque lecture et suivent les niveaux et les trémies. Sans nombre imposé, le nombre
+de hauteurs est celui qui approche le plus la hauteur visée ; sans giron imposé, le giron est le
+milieu de la plage de Blondel, réduit pour tenir dans `max_run` si besoin ; si aucune
+combinaison ne tient (Blondel et hauteur maximale), l'escalier est créé au giron qui tient, avec
+`stair_blondel_out_of_range`. Ligne de foulée à 50 cm du limon intérieur (au milieu pour un
+escalier droit ou étroit) ; balancement : le giron est constant sur la ligne de foulée et
+l'orientation des nez tourne progressivement autour du virage. Hauteur visée, plage de Blondel et
+échappée viennent du référentiel (`<pays>.stairs.riser_height`, `.blondel`, `.headroom`), règles
+de l'art (`nature: "practice"`), non réglementaires pour une maison individuelle.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `stair.check` | read | Contrôle un escalier : hauteur de marche, loi de Blondel, échappée, trémie d'arrivée. |
+| `stair.create` | write | Crée un escalier droit, quart tournant ou demi-tour entre deux niveaux : marches, giron, emprise et reculement calculés. |
+| `stair.delete` | write | Supprime un escalier. |
+| `stair.list` | read | Liste les escaliers avec leurs paramètres et leur calcul. |
+| `stair.restore` | write | Remet les escaliers d'un niveau tels qu'ils étaient (annulation). |
+| `stair.update` | write | Modifie un escalier (forme, position, largeur, marches, giron, place disponible). |
+
+### `stair.check`
+
+**read** : Contrôle un escalier : hauteur de marche, loi de Blondel, échappée, trémie d'arrivée.
+
+- En bref : entrée `{doc, stair_id}` ; sortie `{stair_id, checks: [{id, value?, min?, max?, rule_id?, status: "pass"|"fail"|"no_rule", code?}], opening_id?, warnings}` ; contrôles `riser_height`, `blondel` (2 h + g), `headroom` (échappée minimale le long de la ligne de foulée, verticalement depuis chaque nez de marche : sous une trémie du niveau d'arrivée jusqu'au plafond de ce niveau, ailleurs jusqu'à la sous-face de son plancher) et `opening` ; codes `stair_riser_too_high`, `stair_blondel_out_of_range`, `stair_headroom_too_low`, `stair_no_opening` ; `opening_id` = trémie traversée (lien escalier-trémie)
+- Erreurs : `doc_not_found`, `stair_not_found`, `level_not_found`, `rule_missing_for_country`
+- Story : S04.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `stair_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `checks` | tableau de StairCheck | oui |  |
+| `opening_id` | texte ou `null` | non | Trémie du niveau d'arrivée traversée par l'escalier (lien escalier-trémie, S04.2/REQ-10). |
+| `stair_id` | texte | oui |  |
+| `warnings` | tableau de RuleWarning | oui | `rule_unverified` pour chaque règle non vérifiée utilisée. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `rule_missing_for_country`, `stair_not_found`.
+
+Schéma : [`commands/stair.check.schema.json`](commands/stair.check.schema.json)
+
+### `stair.create`
+
+**write** : Crée un escalier droit, quart tournant ou demi-tour entre deux niveaux : marches, giron, emprise et reculement calculés.
+
+- En bref : entrée `{doc, from_level_id, to_level_id, shape: "straight"|"quarter_left"|"quarter_right"|"half", origin: [x, y], direction_deg, width, risers?, going?, stringer?, max_run?, stair_id?}` ; `origin` = milieu de la première contremarche, `width` limons compris, `max_run` = reculement disponible ; sortie `{stair_id, rise, risers, riser_height, going, footprint, run, warnings}` ; inverse : `stair.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_input` (niveau d'arrivée identique ou plus bas, dimensions nulles, virage qui ne tient pas dans les girons), `rule_missing_for_country`
+- Story : S04.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `direction_deg` | nombre | oui | Direction de montée, en degrés. |
+| `doc` | texte | oui | Document visé. |
+| `from_level_id` | texte | oui | Niveau de départ. |
+| `going` | nombre ou `null` | non | Giron imposé en mm. |
+| `max_run` | nombre ou `null` | non | Reculement disponible en mm. |
+| `origin` | tableau de nombre | oui | Milieu de la première contremarche, en mm. |
+| `risers` | entier ou `null` (min 0) | non | Nombre de hauteurs imposé. |
+| `shape` | `straight`, `quarter_left`, `quarter_right`, `half` | oui | `straight`, `quarter_left`, `quarter_right` ou `half`. |
+| `stair_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `stringer` | nombre ou `null` | non | Épaisseur des limons en mm (0 par défaut). |
+| `to_level_id` | texte | oui | Niveau d'arrivée. |
+| `width` | nombre | oui | Largeur en mm, limons compris. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `footprint` | tableau de tableau de nombre | oui | Emprise au sol `[[x, y]…]`. |
+| `going` | nombre | oui |  |
+| `rise` | nombre | oui | Hauteur à monter en mm. |
+| `riser_height` | nombre | oui |  |
+| `risers` | entier (min 0) | oui | Nombre de hauteurs de marche. |
+| `run` | nombre | oui | Longueur de reculement en mm. |
+| `stair_id` | texte | oui |  |
+| `warnings` | tableau de RuleWarning | oui | `stair_blondel_out_of_range`, `rule_unverified`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `rule_missing_for_country`.
+
+Schéma : [`commands/stair.create.schema.json`](commands/stair.create.schema.json)
+
+### `stair.delete`
+
+**write** : Supprime un escalier.
+
+- En bref : entrée `{doc, stair_id}` ; sortie `{}` ; inverse : `stair.restore`
+- Erreurs : `doc_not_found`, `stair_not_found`
+- Story : S04.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `stair_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `stair_not_found`.
+
+Schéma : [`commands/stair.delete.schema.json`](commands/stair.delete.schema.json)
+
+### `stair.list`
+
+**read** : Liste les escaliers avec leurs paramètres et leur calcul.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{stairs: [{stair_id, from_level_id, stair, computed?, error?}]}` ; `computed` comme la sortie de `stair.create`, absent avec `error` si l'escalier ne se calcule plus (niveau d'arrivée supprimé)
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S04.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Niveau de départ ; par défaut tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `stairs` | tableau de ListedStair | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/stair.list.schema.json`](commands/stair.list.schema.json)
+
+### `stair.restore`
+
+**write** : Remet les escaliers d'un niveau tels qu'ils étaient (annulation).
+
+- En bref : entrée `{doc, level_id, stairs}` ; remet les escaliers d'un niveau tels quels ; annulation commune des commandes d'escaliers
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S04.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui |  |
+| `stairs` | tableau de Stair | oui | Escaliers du niveau, tels quels. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/stair.restore.schema.json`](commands/stair.restore.schema.json)
+
+### `stair.update`
+
+**write** : Modifie un escalier (forme, position, largeur, marches, giron, place disponible).
+
+- En bref : entrée `{doc, stair_id, to_level_id?, shape?, origin?, direction_deg?, width?, risers?, going?, stringer?, max_run?, reset?: ["risers"|"going"|"max_run"]}` ; `reset` rend un paramètre automatique ; sortie comme `stair.create` ; inverse : `stair.restore`
+- Erreurs : `doc_not_found`, `stair_not_found`, `level_not_found`, `invalid_input`, `rule_missing_for_country`
+- Story : S04.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `direction_deg` | nombre ou `null` | non |  |
+| `doc` | texte | oui | Document visé. |
+| `going` | nombre ou `null` | non |  |
+| `max_run` | nombre ou `null` | non |  |
+| `origin` | tableau de nombre ou `null` | non |  |
+| `reset` | tableau de `risers`, `going`, `max_run` | non | Paramètres imposés à rendre automatiques : `risers`, `going`, `max_run`. |
+| `risers` | entier ou `null` (min 0) | non |  |
+| `shape` | `straight`, `quarter_left`, `quarter_right`, `half` ou `null` | non |  |
+| `stair_id` | texte | oui |  |
+| `stringer` | nombre ou `null` | non |  |
+| `to_level_id` | texte ou `null` | non |  |
+| `width` | nombre ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `footprint` | tableau de tableau de nombre | oui | Emprise au sol `[[x, y]…]`. |
+| `going` | nombre | oui |  |
+| `rise` | nombre | oui | Hauteur à monter en mm. |
+| `riser_height` | nombre | oui |  |
+| `risers` | entier (min 0) | oui | Nombre de hauteurs de marche. |
+| `run` | nombre | oui | Longueur de reculement en mm. |
+| `stair_id` | texte | oui |  |
+| `warnings` | tableau de RuleWarning | oui | `stair_blondel_out_of_range`, `rule_unverified`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `rule_missing_for_country`, `stair_not_found`.
+
+Schéma : [`commands/stair.update.schema.json`](commands/stair.update.schema.json)
 
 ## Vue (`view.*`)
 

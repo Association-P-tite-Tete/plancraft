@@ -34,6 +34,7 @@ fn sample() -> Project {
         room_counter: 0,
         slabs: Vec::new(),
         slab_openings: Vec::new(),
+        stairs: Vec::new(),
     });
     p.levels.push(Level {
         id: id(4),
@@ -47,6 +48,7 @@ fn sample() -> Project {
         room_counter: 0,
         slabs: Vec::new(),
         slab_openings: Vec::new(),
+        stairs: Vec::new(),
     });
     p
 }
@@ -158,6 +160,7 @@ fn req05_aller_retour_par_proprietes() {
                 room_counter: 0,
                 slabs: Vec::new(),
                 slab_openings: Vec::new(),
+                stairs: Vec::new(),
             });
         }
         if next() % 2 == 0 {
@@ -484,6 +487,40 @@ fn s04_2_tremies_aller_retour_et_migration() {
     assert_eq!(plancraft_model::v10_to_v11(v10.clone()).unwrap(), v10);
     assert_eq!(
         read_project(&serde_json::to_vec(&v10).unwrap())
+            .unwrap()
+            .schema_version,
+        SCHEMA_VERSION
+    );
+}
+
+#[test]
+fn s04_3_escaliers_aller_retour_et_migration() {
+    let mut p = sample();
+    let to = p.levels[0].id;
+    p.levels[0].stairs.push(plancraft_model::Stair {
+        id: plancraft_model::ProjectId::nil(),
+        to_level_id: to,
+        shape: plancraft_model::StairShape::QuarterRight,
+        origin: [1000.0, 500.0],
+        direction_deg: 90.0,
+        width: 900.0,
+        risers: Some(16),
+        going: None,
+        stringer: 40.0,
+        max_run: Some(3000.0),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["levels"][0]["stairs"][0]["shape"], "quarter_right");
+    let mut bad = v.clone();
+    bad["levels"][0]["stairs"][0]["shape"] = json!("spiral");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    let mut v11: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    v11["schema_version"] = json!(11);
+    assert_eq!(plancraft_model::v11_to_v12(v11.clone()).unwrap(), v11);
+    assert_eq!(
+        read_project(&serde_json::to_vec(&v11).unwrap())
             .unwrap()
             .schema_version,
         SCHEMA_VERSION

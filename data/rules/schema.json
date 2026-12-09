@@ -31,6 +31,10 @@
           "propertyNames": {"pattern": "^[a-z]{2,3}$"},
           "additionalProperties": {"type": "string", "minLength": 1}
         },
+        "nature": {
+          "description": "regulation (texte réglementaire, par défaut) ou practice (règle de l'art, non obligatoire).",
+          "enum": ["regulation", "practice"]
+        },
         "check": {"$ref": "#/$defs/check"},
         "versions": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/version"}}
       }

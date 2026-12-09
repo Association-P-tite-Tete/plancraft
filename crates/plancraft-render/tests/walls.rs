@@ -647,3 +647,76 @@ fn s04_2_tremies() {
         );
     }
 }
+
+/// Escalier quart tournant (S04.3/REQ-11) : emprise, marches, ligne de foulée, flèche, ligne de
+/// coupe.
+#[test]
+fn s04_3_escalier() {
+    let mut p = Project::new(
+        id(1),
+        id(2),
+        "Maison",
+        "FR",
+        None,
+        Timestamp("2026-12-09T00:00:00Z".into()),
+    );
+    let pts = [
+        [-100.0, -100.0],
+        [5100.0, -100.0],
+        [5100.0, 4100.0],
+        [-100.0, 4100.0],
+    ];
+    for i in 0..4 {
+        p.levels[0]
+            .walls
+            .push(wall(100 + i as u128, pts[i], pts[(i + 1) % 4]));
+    }
+    let mut up = p.levels[0].clone();
+    up.id = id(3);
+    up.elevation = p.levels[0].top();
+    for (k, w) in up.walls.iter_mut().enumerate() {
+        w.id = id(200 + k as u128);
+    }
+    p.levels.push(up);
+    p.levels[0].stairs.push(plancraft_model::Stair {
+        id: id(9),
+        to_level_id: id(3),
+        shape: plancraft_model::StairShape::QuarterLeft,
+        origin: [1000.0, 600.0],
+        direction_deg: 0.0,
+        width: 900.0,
+        risers: None,
+        going: Some(250.0),
+        stringer: 0.0,
+        max_run: None,
+    });
+    let scene = plan_scene(&p);
+    let stair: Vec<_> = scene
+        .items
+        .iter()
+        .filter(|i| i.object_id == id(9) && i.level_id == id(2))
+        .collect();
+    // 16 hauteurs (2700 / 175 arrondi à 15, 180 mm) : emprise, 15 nez, coupe, foulée, flèche.
+    let hidden = stair.iter().filter(|i| i.category == "hidden").count();
+    assert!(hidden > 0 && hidden < 15, "{hidden}");
+    assert!(stair.len() >= 18, "{}", stair.len());
+    let Some(mut r) = open() else { return };
+    let mut v = PlanView {
+        viewport: [480, 380],
+        grid: false,
+        ..PlanView::default()
+    };
+    v.fit([-300.0, -300.0, 5300.0, 4300.0]);
+    let img = r.render(&scene, &v, Some(id(2)));
+    let path = format!(
+        "{}/tests/references/s04-3-escalier.png",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    if std::env::var_os("PLANCRAFT_UPDATE_REFERENCES").is_some() {
+        std::fs::write(&path, img.to_png()).unwrap();
+        return;
+    }
+    let expected = Image::from_png(&std::fs::read(&path).expect("image de référence")).unwrap();
+    let d = img.difference(&expected, 64);
+    assert!(d <= 0.01, "{:.2} % des pixels diffèrent", d * 100.0);
+}

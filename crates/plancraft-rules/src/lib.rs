@@ -32,6 +32,10 @@ pub const BUILTIN_FILES: &[(&str, &str)] = &[
         include_str!("../../../data/rules/fr/safety.json"),
     ),
     (
+        "fr/stairs.json",
+        include_str!("../../../data/rules/fr/stairs.json"),
+    ),
+    (
         "fr/surface.json",
         include_str!("../../../data/rules/fr/surface.json"),
     ),
@@ -45,6 +49,22 @@ pub enum Status {
     Verified,
     /// Saisie mais pas encore vérifiée : tout résultat qui l'utilise porte `rule_unverified`.
     Unverified,
+}
+
+/// Nature d'une règle : texte réglementaire, ou règle de l'art (usage de la profession, non
+/// obligatoire pour une maison individuelle).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Nature {
+    #[default]
+    Regulation,
+    Practice,
+}
+
+impl Nature {
+    fn is_regulation(&self) -> bool {
+        *self == Nature::Regulation
+    }
 }
 
 /// Paramètre d'une règle.
@@ -149,6 +169,9 @@ pub struct Rule {
     pub domain: String,
     /// Résumé reformulé, par langue.
     pub summary: BTreeMap<String, String>,
+    /// `regulation` (par défaut) ou `practice` (règle de l'art).
+    #[serde(default, skip_serializing_if = "Nature::is_regulation")]
+    pub nature: Nature,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub check: Option<Check>,
     pub versions: Vec<Version>,

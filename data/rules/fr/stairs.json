@@ -1,0 +1,79 @@
+{
+  "comment": "Pack France, domaine escaliers (S04.3). Règles de l'art (confort et usage de la profession), non réglementaires pour une maison individuelle ; valeurs reprises des guides publics de construction, à confirmer (S18.2).",
+  "rules": [
+    {
+      "id": "fr.stairs.blondel",
+      "country": "FR",
+      "domain": "stairs",
+      "summary": {
+        "fr": "Loi de Blondel : pour un pas confortable, deux hauteurs de marche plus un giron doivent rester dans la plage indiquée.",
+        "en": "Blondel's formula: for a comfortable stride, twice the riser height plus the going should stay within the given range."
+      },
+      "nature": "practice",
+      "versions": [
+        {
+          "valid_from": "1900-01-01",
+          "parameters": {
+            "min_pace": {"value": 600, "unit": "mm"},
+            "max_pace": {"value": 640, "unit": "mm"}
+          },
+          "source": {
+            "text": "Règle de l'art (formule de François Blondel, Cours d'architecture, 1675), reprise par les guides publics de construction",
+            "article": "2 h + g",
+            "version": "usage courant (à confirmer)"
+          },
+          "status": "unverified"
+        }
+      ]
+    },
+    {
+      "id": "fr.stairs.riser_height",
+      "country": "FR",
+      "domain": "stairs",
+      "summary": {
+        "fr": "Hauteur de marche visée pour un escalier de maison, et hauteur à ne pas dépasser pour rester confortable.",
+        "en": "Target riser height for a house staircase, and the height not to exceed to stay comfortable."
+      },
+      "nature": "practice",
+      "versions": [
+        {
+          "valid_from": "1900-01-01",
+          "parameters": {
+            "target_height": {"value": 175, "unit": "mm"},
+            "max_height": {"value": 200, "unit": "mm"}
+          },
+          "source": {
+            "text": "Règle de l'art, guides publics de construction (escalier privatif)",
+            "article": "hauteur de marche",
+            "version": "usage courant (à confirmer)"
+          },
+          "status": "unverified"
+        }
+      ]
+    },
+    {
+      "id": "fr.stairs.headroom",
+      "country": "FR",
+      "domain": "stairs",
+      "summary": {
+        "fr": "Échappée : hauteur libre minimale entre le nez de chaque marche et l'obstacle au-dessus, mesurée verticalement.",
+        "en": "Headroom: minimum clear height between each step nosing and the obstruction above, measured vertically."
+      },
+      "nature": "practice",
+      "versions": [
+        {
+          "valid_from": "1900-01-01",
+          "parameters": {
+            "min_headroom": {"value": 1900, "unit": "mm"}
+          },
+          "source": {
+            "text": "Règle de l'art, guides publics de construction",
+            "article": "échappée",
+            "version": "usage courant (à confirmer)"
+          },
+          "status": "unverified"
+        }
+      ]
+    }
+  ]
+}

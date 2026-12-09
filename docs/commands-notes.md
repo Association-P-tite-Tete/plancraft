@@ -465,7 +465,8 @@ personne qui l'a vérifiée sur le texte officiel) ou `unverified`. Tout résult
 règle non vérifiée porte l'avertissement `rule_unverified`. Une règle absente pour un pays ou une
 date n'a jamais de valeur par défaut (`rule_missing_for_country`). Les règles sont rangées en packs
 par juridiction : `data/rules/<pays>/<domaine>.json`, validés par `data/rules/schema.json` (voir
-`data/rules/README.md`). Date de référence : le jour même.
+`data/rules/README.md`). Une règle de l'art (usage de la profession, non obligatoire) porte
+`nature: "practice"` ; par défaut `regulation`. Date de référence : le jour même.
 
 ## rules.list
 
@@ -558,6 +559,57 @@ en pointillé sur le niveau juste en dessous.
 - En bref : entrée `{doc, level_id?}` ; sortie `{openings: [{opening_id, level_id, polygon, usage, area_mm2, guard?, slab_ids}]}` ; `slab_ids` = planchers percés ; sert à la déduction des surfaces selon l'usage (S05.2)
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S04.2
+
+# Domaine stair : Escaliers
+
+Escalier droit, quart tournant (gauche ou droite) ou demi-tour entre deux niveaux, enregistré sur
+son niveau de départ. Seuls les paramètres sont gardés : hauteur à monter (différence des sols
+finis sous le pied et sous l'arrivée), nombre de hauteurs, giron, tracé et contrôles sont
+recalculés à chaque lecture et suivent les niveaux et les trémies. Sans nombre imposé, le nombre
+de hauteurs est celui qui approche le plus la hauteur visée ; sans giron imposé, le giron est le
+milieu de la plage de Blondel, réduit pour tenir dans `max_run` si besoin ; si aucune
+combinaison ne tient (Blondel et hauteur maximale), l'escalier est créé au giron qui tient, avec
+`stair_blondel_out_of_range`. Ligne de foulée à 50 cm du limon intérieur (au milieu pour un
+escalier droit ou étroit) ; balancement : le giron est constant sur la ligne de foulée et
+l'orientation des nez tourne progressivement autour du virage. Hauteur visée, plage de Blondel et
+échappée viennent du référentiel (`<pays>.stairs.riser_height`, `.blondel`, `.headroom`), règles
+de l'art (`nature: "practice"`), non réglementaires pour une maison individuelle.
+
+## stair.create
+
+- En bref : entrée `{doc, from_level_id, to_level_id, shape: "straight"|"quarter_left"|"quarter_right"|"half", origin: [x, y], direction_deg, width, risers?, going?, stringer?, max_run?, stair_id?}` ; `origin` = milieu de la première contremarche, `width` limons compris, `max_run` = reculement disponible ; sortie `{stair_id, rise, risers, riser_height, going, footprint, run, warnings}` ; inverse : `stair.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_input` (niveau d'arrivée identique ou plus bas, dimensions nulles, virage qui ne tient pas dans les girons), `rule_missing_for_country`
+- Story : S04.3
+
+## stair.update
+
+- En bref : entrée `{doc, stair_id, to_level_id?, shape?, origin?, direction_deg?, width?, risers?, going?, stringer?, max_run?, reset?: ["risers"|"going"|"max_run"]}` ; `reset` rend un paramètre automatique ; sortie comme `stair.create` ; inverse : `stair.restore`
+- Erreurs : `doc_not_found`, `stair_not_found`, `level_not_found`, `invalid_input`, `rule_missing_for_country`
+- Story : S04.3
+
+## stair.delete
+
+- En bref : entrée `{doc, stair_id}` ; sortie `{}` ; inverse : `stair.restore`
+- Erreurs : `doc_not_found`, `stair_not_found`
+- Story : S04.3
+
+## stair.restore
+
+- En bref : entrée `{doc, level_id, stairs}` ; remet les escaliers d'un niveau tels quels ; annulation commune des commandes d'escaliers
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S04.3
+
+## stair.check
+
+- En bref : entrée `{doc, stair_id}` ; sortie `{stair_id, checks: [{id, value?, min?, max?, rule_id?, status: "pass"|"fail"|"no_rule", code?}], opening_id?, warnings}` ; contrôles `riser_height`, `blondel` (2 h + g), `headroom` (échappée minimale le long de la ligne de foulée, verticalement depuis chaque nez de marche : sous une trémie du niveau d'arrivée jusqu'au plafond de ce niveau, ailleurs jusqu'à la sous-face de son plancher) et `opening` ; codes `stair_riser_too_high`, `stair_blondel_out_of_range`, `stair_headroom_too_low`, `stair_no_opening` ; `opening_id` = trémie traversée (lien escalier-trémie)
+- Erreurs : `doc_not_found`, `stair_not_found`, `level_not_found`, `rule_missing_for_country`
+- Story : S04.3
+
+## stair.list
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{stairs: [{stair_id, from_level_id, stair, computed?, error?}]}` ; `computed` comme la sortie de `stair.create`, absent avec `error` si l'escalier ne se calcule plus (niveau d'arrivée supprimé)
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S04.3
 
 # Domaine view : Vue
 

@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Contrôle un escalier : hauteur de marche, loi de Blondel, échappée, trémie d'arrivée.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "rule_missing_for_country",
+    "stair_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "stair_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "stair_id"
+    ],
+    "title": "CheckInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "CheckStatus": {
+        "description": "Résultat d'un contrôle.",
+        "oneOf": [
+          {
+            "enum": [
+              "pass",
+              "fail"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "no_rule",
+            "description": "Pas de règle pour le pays du projet : pas de seuil inventé.",
+            "type": "string"
+          }
+        ]
+      },
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified` ou `translation_missing`.",
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "rule_id"
+        ],
+        "type": "object"
+      },
+      "StairCheck": {
+        "description": "Contrôle d'un escalier (REQ-08).",
+        "properties": {
+          "code": {
+            "description": "Code d'écart : `stair_riser_too_high`, `stair_blondel_out_of_range`,\n`stair_headroom_too_low`, `stair_no_opening`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "`riser_height`, `blondel`, `headroom` ou `opening`.",
+            "type": "string"
+          },
+          "max": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/$defs/CheckStatus"
+          },
+          "value": {
+            "description": "Valeur mesurée en mm (absente pour `opening`).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "checks": {
+        "items": {
+          "$ref": "#/$defs/StairCheck"
+        },
+        "type": "array"
+      },
+      "opening_id": {
+        "description": "Trémie du niveau d'arrivée traversée par l'escalier (lien escalier-trémie, S04.2/REQ-10).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "stair_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "`rule_unverified` pour chaque règle non vérifiée utilisée.",
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "stair_id",
+      "checks",
+      "warnings"
+    ],
+    "title": "CheckOutput",
+    "type": "object"
+  },
+  "title": "stair.check"
+}
