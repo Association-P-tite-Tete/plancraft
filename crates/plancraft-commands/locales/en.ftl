@@ -124,3 +124,8 @@ finding-below-min = { $property } is { $value }, below the minimum of { $limit }
 finding-above-max = { $property } is { $value }, above the maximum of { $limit }.
 warning-rule-unverified = Rule "{ $rule_id }" has not yet been checked against the official text.
 warning-translation-missing = The summary of rule "{ $rule_id }" is not translated: it is shown in the country's language.
+
+ceiling-set-summary = Sets the ceiling of a room: sloping planes (low line, low height, slope or high height) and maximum height.
+ceiling-height-at-summary = Returns the ceiling height of a room at a point.
+ceiling-below-summary = Returns the part of a room below a height threshold (by default the referential's) and its area.
+error-point-outside-room = The point is outside room "{ $room_id }".

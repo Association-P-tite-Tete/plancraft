@@ -499,3 +499,67 @@ fn s05_1_pieces() {
     let d = img.difference(&expected, 64);
     assert!(d <= 0.01, "{:.2} % des pixels diffèrent", d * 100.0);
 }
+
+/// Plafond rampant (S04.4/REQ-08) : ligne de 1,80 m tracée à y = 2000 dans des combles de 5 × 4 m.
+#[test]
+fn s04_4_ligne_de_seuil() {
+    let mut p = Project::new(
+        id(1),
+        id(2),
+        "Combles",
+        "FR",
+        None,
+        Timestamp("2026-12-09T00:00:00Z".into()),
+    );
+    let pts = [
+        [-100.0, -100.0],
+        [5100.0, -100.0],
+        [5100.0, 4100.0],
+        [-100.0, 4100.0],
+    ];
+    for i in 0..4 {
+        p.levels[0]
+            .walls
+            .push(wall(100 + i as u128, pts[i], pts[(i + 1) % 4]));
+    }
+    plancraft_commands::room::detect_level(&mut p.levels[0], &[], "fr");
+    p.levels[0].rooms[0].ceiling = Some(plancraft_model::Ceiling {
+        planes: vec![plancraft_model::CeilingPlane {
+            low_line: [[0.0, 0.0], [5000.0, 0.0]],
+            low_height: 1000.0,
+            slope_deg: (1600.0f64 / 4000.0).atan().to_degrees(),
+        }],
+        max_height: None,
+    });
+    let scene = plan_scene(&p);
+    let lines: Vec<&[[f64; 2]]> = scene
+        .items
+        .iter()
+        .filter(|i| i.category == "height_threshold")
+        .map(|i| i.shape.points())
+        .collect();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    let mut xs: Vec<f64> = lines[0].iter().map(|q| q[0]).collect();
+    xs.sort_by(f64::total_cmp);
+    assert!(lines[0].iter().all(|q| (q[1] - 2000.0).abs() < 1e-6));
+    assert!((xs[0] - 0.0).abs() < 1e-6 && (xs[1] - 5000.0).abs() < 1e-6);
+    let Some(mut r) = open() else { return };
+    let mut v = PlanView {
+        viewport: [480, 380],
+        grid: false,
+        ..PlanView::default()
+    };
+    v.fit([-300.0, -300.0, 5300.0, 4300.0]);
+    let img = r.render(&scene, &v, Some(id(2)));
+    let path = format!(
+        "{}/tests/references/s04-4-seuil.png",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    if std::env::var_os("PLANCRAFT_UPDATE_REFERENCES").is_some() {
+        std::fs::write(&path, img.to_png()).unwrap();
+        return;
+    }
+    let expected = Image::from_png(&std::fs::read(&path).expect("image de référence")).unwrap();
+    let d = img.difference(&expected, 64);
+    assert!(d <= 0.01, "{:.2} % des pixels diffèrent", d * 100.0);
+}

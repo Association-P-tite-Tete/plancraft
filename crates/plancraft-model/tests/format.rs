@@ -413,3 +413,43 @@ fn exemple_minimal_de_la_documentation() {
     let l = &p.levels[0];
     assert_eq!(l.slabs, vec![plancraft_model::Slab::for_level(l.id)]);
 }
+
+/// S04.4 : plafond rampant d'une pièce relu à l'identique ; une version 9 se lit sans plafond.
+#[test]
+fn s04_4_plafond_de_piece() {
+    let mut p = sample();
+    p.levels[0].rooms.push(plancraft_model::Room {
+        id: id(30),
+        name: "Combles".into(),
+        usage: None,
+        color: None,
+        polygon: vec![vec![
+            [0.0, 0.0],
+            [5000.0, 0.0],
+            [5000.0, 4000.0],
+            [0.0, 4000.0],
+        ]],
+        state: Default::default(),
+        ceiling: Some(plancraft_model::Ceiling {
+            planes: vec![plancraft_model::CeilingPlane {
+                low_line: [[0.0, 0.0], [5000.0, 0.0]],
+                low_height: 1000.0,
+                slope_deg: 30.0,
+            }],
+            max_height: Some(2300.0),
+        }),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let mut bad: Value = serde_json::from_slice(&bytes).unwrap();
+    bad["levels"][0]["rooms"][0]["ceiling"]["planes"][0]["slope_deg"] = json!(95);
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    let mut v9: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    v9["schema_version"] = json!(9);
+    assert_eq!(
+        read_project(&serde_json::to_vec(&v9).unwrap())
+            .unwrap()
+            .schema_version,
+        SCHEMA_VERSION
+    );
+}

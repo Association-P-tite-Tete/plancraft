@@ -12,6 +12,9 @@ use crate::scene::{Item, Layer, Point, Scene, Shape};
 /// contour), les doublages (contour tracé), puis le contour d'ensemble des murs raccordés (identifiant nul, non sélectionnable).
 pub fn plan_scene(p: &Project) -> Scene {
     let mut items = Vec::new();
+    // Seuil de hauteur des surfaces (S04.4/REQ-08), pris dans le référentiel de règles ; sans
+    // règle pour le pays, pas de ligne.
+    let threshold = plancraft_commands::ceiling::threshold(p).ok().map(|t| t.0);
     for level in &p.levels {
         // Pièces (S05.1) en premier, sous les murs : fond clair, alerte si non fermée.
         for room in &level.rooms {
@@ -31,6 +34,28 @@ pub fn plan_scene(p: &Project) -> Scene {
                 layers: Vec::new(),
                 stroke: false,
             });
+        }
+        // Ligne de seuil des plafonds rampants (S04.4/REQ-08), au-dessus du fond des pièces.
+        if let Some(t) = threshold {
+            let flat = plancraft_model::clear_height(level, &p.levels);
+            for room in level.rooms.iter().filter(|r| r.ceiling.is_some()) {
+                for seg in plancraft_geom::ceiling::threshold_lines(
+                    &room.polygon,
+                    room.ceiling.as_ref(),
+                    flat,
+                    t,
+                ) {
+                    items.push(Item {
+                        object_id: room.id,
+                        level_id: level.id,
+                        category: "height_threshold".into(),
+                        version: fingerprint(&seg),
+                        shape: Shape::Polyline(seg.to_vec()),
+                        layers: Vec::new(),
+                        stroke: true,
+                    });
+                }
+            }
         }
         let geom = plancraft_geom::level_walls_typed(&level.walls, &p.wall_types);
         for ((wall, pieces), layers) in level.walls.iter().zip(&geom.pieces).zip(&geom.layers) {

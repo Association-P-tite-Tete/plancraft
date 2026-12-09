@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Définit le plafond d'une pièce : pans inclinés (ligne basse, hauteur basse, pente ou hauteur haute) et hauteur maximale.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "room_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "PlaneInput": {
+        "additionalProperties": false,
+        "description": "Pan saisi : pente ou hauteur haute à une distance de la ligne basse.",
+        "properties": {
+          "high_height": {
+            "description": "Hauteur haute en mm, atteinte à `high_line_offset` de la ligne basse (REQ-02).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "high_line_offset": {
+            "description": "Distance en mm entre la ligne basse et la ligne haute.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "low_height": {
+            "description": "Hauteur le long de la ligne basse, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "low_line": {
+            "description": "Ligne basse `[[x, y], [x, y]]` en mm ; le plafond monte à sa gauche.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "slope_deg": {
+            "description": "Pente en degrés, de 0 à 89 (REQ-03).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "low_line",
+          "low_height"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "max_height": {
+        "description": "Hauteur maximale en mm (partie plate, REQ-05).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "planes": {
+        "description": "Pans du plafond ; vide : plafond plat à la hauteur sous plafond du niveau.",
+        "items": {
+          "$ref": "#/$defs/PlaneInput"
+        },
+        "type": "array"
+      },
+      "room_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "room_id",
+      "planes"
+    ],
+    "title": "SetInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "max_height": {
+        "description": "Hauteur sous plafond maximale dans la pièce, en mm.",
+        "format": "double",
+        "type": "number"
+      },
+      "min_height": {
+        "description": "Hauteur sous plafond minimale dans la pièce, en mm.",
+        "format": "double",
+        "type": "number"
+      },
+      "room_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "room_id",
+      "min_height",
+      "max_height"
+    ],
+    "title": "SetOutput",
+    "type": "object"
+  },
+  "title": "ceiling.set"
+}

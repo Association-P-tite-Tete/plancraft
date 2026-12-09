@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie la hauteur sous plafond d'une pièce en un point.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "point_outside_room",
+    "room_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "point": {
+        "description": "Point `[x, y]` en mm dans le repère du niveau.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "room_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "room_id",
+      "point"
+    ],
+    "title": "HeightAtInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "height": {
+        "description": "Hauteur sous plafond en mm.",
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "height"
+    ],
+    "title": "HeightAtOutput",
+    "type": "object"
+  },
+  "title": "ceiling.height_at"
+}

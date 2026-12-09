@@ -36,6 +36,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Archives (`archive.*`) | [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
+| Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
@@ -232,6 +233,109 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/autosave.tick.schema.json`](commands/autosave.tick.schema.json)
+
+## Plafonds (`ceiling.*`)
+
+Plafond d'une pièce : un ou plusieurs pans inclinés. Un pan part d'une ligne basse (deux points)
+à une hauteur basse et monte du côté **gauche** de la ligne (du premier vers le second point),
+avec une pente en degrés ou une hauteur haute atteinte à une distance donnée de la ligne basse.
+En chaque point, la hauteur est celle du pan le plus bas, plafonnée par `max_height` (partie
+plate). Sans plafond, la pièce a un plafond plat à la hauteur sous plafond du niveau. Le seuil des
+surfaces (1,80 m en France) vient du référentiel : règle `<pays>.surface.habitable`, paramètre
+`min_height`, à la date de dernière modification du projet ; la vue plan trace la ligne de ce
+seuil (pointillés) dans les pièces à plafond incliné.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `ceiling.below` | read | Renvoie la partie d'une pièce sous un seuil de hauteur (par défaut celui du référentiel) et sa surface. |
+| `ceiling.height_at` | read | Renvoie la hauteur sous plafond d'une pièce en un point. |
+| `ceiling.set` | write | Définit le plafond d'une pièce : pans inclinés (ligne basse, hauteur basse, pente ou hauteur haute) et hauteur maximale. |
+
+### `ceiling.below`
+
+**read** : Renvoie la partie d'une pièce sous un seuil de hauteur (par défaut celui du référentiel) et sa surface.
+
+- En bref : entrée `{doc, room_id, threshold?}` ; partie de la pièce dont la hauteur est sous le seuil (par défaut celui du référentiel) ; sortie `{room_id, threshold, rule_id?, polygon, area, warnings}` ; `polygon` = anneaux remplis pair-impair, `area` en mm² ; sert aux surfaces habitable et Carrez (S05.2, S05.6)
+- Erreurs : `doc_not_found`, `room_not_found`, `rule_missing_for_country`, `invalid_input`
+- Story : S04.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `room_id` | texte | oui |  |
+| `threshold` | nombre ou `null` | non | Seuil en mm ; par défaut celui du référentiel (`<pays>.surface.habitable`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area` | nombre | oui | Surface de cette partie en mm². |
+| `polygon` | tableau de tableau de tableau de nombre | oui | Partie de la pièce sous le seuil : anneaux remplis pair-impair, en mm. |
+| `room_id` | texte | oui |  |
+| `rule_id` | texte ou `null` | non | Règle qui donne le seuil (absente si le seuil est fourni). |
+| `threshold` | nombre | oui | Seuil retenu en mm. |
+| `warnings` | tableau de RuleWarning | oui | `rule_unverified` si le seuil vient d'une règle non vérifiée. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `room_not_found`, `rule_missing_for_country`.
+
+Schéma : [`commands/ceiling.below.schema.json`](commands/ceiling.below.schema.json)
+
+### `ceiling.height_at`
+
+**read** : Renvoie la hauteur sous plafond d'une pièce en un point.
+
+- En bref : entrée `{doc, room_id, point: [x, y]}` ; sortie `{height}` en mm
+- Erreurs : `doc_not_found`, `room_not_found`, `point_outside_room`
+- Story : S04.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `point` | tableau de nombre | oui | Point `[x, y]` en mm dans le repère du niveau. |
+| `room_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `height` | nombre | oui | Hauteur sous plafond en mm. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `point_outside_room`, `room_not_found`.
+
+Schéma : [`commands/ceiling.height_at.schema.json`](commands/ceiling.height_at.schema.json)
+
+### `ceiling.set`
+
+**write** : Définit le plafond d'une pièce : pans inclinés (ligne basse, hauteur basse, pente ou hauteur haute) et hauteur maximale.
+
+- En bref : entrée `{doc, room_id, planes: [{low_line: [[x, y], [x, y]], low_height, slope_deg? | high_height? + high_line_offset?}], max_height?}` ; `planes` vide : plafond plat ; sortie `{room_id, min_height, max_height}` ; inverse : `room.restore`
+- Erreurs : `doc_not_found`, `room_not_found`, `invalid_input` (hauteur négative, pente hors de 0 à 89°, ligne basse de longueur nulle, ni pente ni hauteur haute)
+- Story : S04.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `max_height` | nombre ou `null` | non | Hauteur maximale en mm (partie plate, REQ-05). |
+| `planes` | tableau de PlaneInput | oui | Pans du plafond ; vide : plafond plat à la hauteur sous plafond du niveau. |
+| `room_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `max_height` | nombre | oui | Hauteur sous plafond maximale dans la pièce, en mm. |
+| `min_height` | nombre | oui | Hauteur sous plafond minimale dans la pièce, en mm. |
+| `room_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `room_not_found`.
+
+Schéma : [`commands/ceiling.set.schema.json`](commands/ceiling.set.schema.json)
 
 ## Registre (`command.*`)
 

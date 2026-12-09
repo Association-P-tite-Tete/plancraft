@@ -1,0 +1,316 @@
+//! Plafonds rampants et hauteur variable par pièce (S04.4) : `ceiling.set`, `ceiling.height_at`,
+//! `ceiling.below`.
+//!
+//! Un plafond a un ou plusieurs pans, chacun donné par une ligne basse, une hauteur basse et soit
+//! une pente, soit une hauteur haute à une distance de la ligne basse ; il monte du côté gauche de
+//! la ligne basse. En chaque point la hauteur est celle du pan le plus bas, plafonnée par
+//! `max_height`. Sans plafond, une pièce a un plafond plat à la hauteur sous plafond du niveau.
+//!
+//! Le seuil de hauteur des surfaces (1,80 m en France) vient du référentiel de règles (INV-7) :
+//! règle `<pays>.surface.habitable`, paramètre `min_height`, à la date de dernière modification
+//! du projet.
+
+use plancraft_geom::ceiling::{below, contains, height_range};
+use plancraft_model::{clear_height, Ceiling, CeilingPlane, Level, Project, ProjectId, Room};
+use plancraft_rules::{Referential, RuleError, RuleWarning};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::project::Workspace;
+use crate::room::{RestoreInput, RoomRestore};
+use crate::wall::invalid;
+use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
+
+/// Pente maximale d'un pan, en degrés (REQ-10).
+const MAX_SLOPE_DEG: f64 = 89.0;
+
+/// Seuil de hauteur des surfaces du pays du projet, pris dans le référentiel, et avertissements de
+/// la règle (non vérifiée).
+pub fn threshold(p: &Project) -> Result<(f64, String, Vec<RuleWarning>), RuleError> {
+    let date = &p.modified_at.0[..10];
+    let r = Referential::builtin().find(&p.country, "surface", "habitable", date)?;
+    let t = r.number("min_height").ok_or_else(|| RuleError {
+        code: RuleError::RULE_MISSING_FOR_COUNTRY,
+        params: [("country".to_owned(), p.country.clone().into())].into(),
+    })?;
+    Ok((t, r.rule.id.clone(), r.warning().into_iter().collect()))
+}
+
+/// Pièce `id`, son niveau et la hauteur sous plafond du niveau.
+fn find_room(p: &Project, id: ProjectId) -> Result<(&Level, &Room, f64), CommandError> {
+    for l in &p.levels {
+        if let Some(r) = l.rooms.iter().find(|r| r.id == id) {
+            return Ok((l, r, clear_height(l, &p.levels)));
+        }
+    }
+    Err(CommandError::new("room_not_found")
+        .param("room_id", id.to_string())
+        .at("/room_id"))
+}
+
+// --- ceiling.set -----------------------------------------------------------------------------
+
+/// Pan saisi : pente ou hauteur haute à une distance de la ligne basse.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PlaneInput {
+    /// Ligne basse `[[x, y], [x, y]]` en mm ; le plafond monte à sa gauche.
+    pub low_line: [[f64; 2]; 2],
+    /// Hauteur le long de la ligne basse, en mm.
+    pub low_height: f64,
+    /// Hauteur haute en mm, atteinte à `high_line_offset` de la ligne basse (REQ-02).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub high_height: Option<f64>,
+    /// Distance en mm entre la ligne basse et la ligne haute.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub high_line_offset: Option<f64>,
+    /// Pente en degrés, de 0 à 89 (REQ-03).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_deg: Option<f64>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetInput {
+    /// Document visé.
+    pub doc: String,
+    pub room_id: ProjectId,
+    /// Pans du plafond ; vide : plafond plat à la hauteur sous plafond du niveau.
+    pub planes: Vec<PlaneInput>,
+    /// Hauteur maximale en mm (partie plate, REQ-05).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_height: Option<f64>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct SetOutput {
+    pub room_id: ProjectId,
+    /// Hauteur sous plafond minimale dans la pièce, en mm.
+    pub min_height: f64,
+    /// Hauteur sous plafond maximale dans la pièce, en mm.
+    pub max_height: f64,
+}
+
+pub struct CeilingSet;
+impl CommandInfo for CeilingSet {
+    type Input = SetInput;
+    type Output = SetOutput;
+    const NAME: &'static str = "ceiling.set";
+    const SUMMARY_KEY: &'static str = "ceiling-set-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "room_not_found", "invalid_input"];
+}
+
+fn plane(i: usize, p: &PlaneInput) -> Result<CeilingPlane, CommandError> {
+    let at = |f: &str| invalid(CeilingSet::NAME, &format!("/planes/{i}/{f}"));
+    let ok = |v: f64| v.is_finite() && v >= 0.0;
+    let [a, b] = p.low_line;
+    if (b[0] - a[0]).hypot(b[1] - a[1]) < 1e-6 {
+        return Err(at("low_line"));
+    }
+    if !ok(p.low_height) {
+        return Err(at("low_height"));
+    }
+    let slope = match (p.slope_deg, p.high_height, p.high_line_offset) {
+        (Some(s), None, None) => s,
+        (None, Some(h), Some(d)) => {
+            if !ok(h) {
+                return Err(at("high_height"));
+            }
+            if !(d.is_finite() && d > 0.0) {
+                return Err(at("high_line_offset"));
+            }
+            ((h - p.low_height) / d).atan().to_degrees()
+        }
+        _ => return Err(at("slope_deg")),
+    };
+    if !(slope.is_finite() && (0.0..=MAX_SLOPE_DEG).contains(&slope)) {
+        return Err(at(if p.slope_deg.is_some() {
+            "slope_deg"
+        } else {
+            "high_height"
+        }));
+    }
+    Ok(CeilingPlane {
+        low_line: p.low_line,
+        low_height: p.low_height,
+        slope_deg: slope,
+    })
+}
+
+impl Mutation<Workspace> for CeilingSet {
+    fn run(&self, input: SetInput, ws: &mut Workspace) -> Result<Done<SetOutput>, CommandError> {
+        let planes = input
+            .planes
+            .iter()
+            .enumerate()
+            .map(|(i, p)| plane(i, p))
+            .collect::<Result<Vec<_>, _>>()?;
+        if input
+            .max_height
+            .is_some_and(|m| !(m.is_finite() && m >= 0.0))
+        {
+            return Err(invalid(Self::NAME, "/max_height"));
+        }
+        let ceiling = (!planes.is_empty()).then_some(Ceiling {
+            planes,
+            max_height: input.max_height,
+        });
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (level, _, flat) = find_room(p, input.room_id)?;
+        let level_id = level.id;
+        let inverse = Inverse::new(
+            RoomRestore::NAME,
+            RestoreInput {
+                doc: input.doc,
+                level_id,
+                rooms: level.rooms.clone(),
+                room_counter: level.room_counter,
+            },
+        );
+        let level = p.levels.iter_mut().find(|l| l.id == level_id).unwrap();
+        let room = level
+            .rooms
+            .iter_mut()
+            .find(|r| r.id == input.room_id)
+            .unwrap();
+        room.ceiling = ceiling;
+        let (min_height, max_height) = height_range(&room.polygon, room.ceiling.as_ref(), flat);
+        Ok(Done {
+            output: SetOutput {
+                room_id: input.room_id,
+                min_height,
+                max_height,
+            },
+            inverse,
+        })
+    }
+}
+
+// --- ceiling.height_at -----------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HeightAtInput {
+    /// Document visé.
+    pub doc: String,
+    pub room_id: ProjectId,
+    /// Point `[x, y]` en mm dans le repère du niveau.
+    pub point: [f64; 2],
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct HeightAtOutput {
+    /// Hauteur sous plafond en mm.
+    pub height: f64,
+}
+
+pub struct CeilingHeightAt;
+impl CommandInfo for CeilingHeightAt {
+    type Input = HeightAtInput;
+    type Output = HeightAtOutput;
+    const NAME: &'static str = "ceiling.height_at";
+    const SUMMARY_KEY: &'static str = "ceiling-height-at-summary";
+    const ERRORS: &'static [&'static str] =
+        &["doc_not_found", "room_not_found", "point_outside_room"];
+}
+
+impl Query<Workspace> for CeilingHeightAt {
+    fn run(&self, input: HeightAtInput, ws: &Workspace) -> Result<HeightAtOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        let (_, room, flat) = find_room(p, input.room_id)?;
+        if !contains(&room.polygon, input.point) {
+            return Err(CommandError::new("point_outside_room")
+                .param("room_id", input.room_id.to_string())
+                .at("/point"));
+        }
+        Ok(HeightAtOutput {
+            height: plancraft_geom::ceiling::height_at(room.ceiling.as_ref(), flat, input.point),
+        })
+    }
+}
+
+// --- ceiling.below ---------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BelowInput {
+    /// Document visé.
+    pub doc: String,
+    pub room_id: ProjectId,
+    /// Seuil en mm ; par défaut celui du référentiel (`<pays>.surface.habitable`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub threshold: Option<f64>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct BelowOutput {
+    pub room_id: ProjectId,
+    /// Seuil retenu en mm.
+    pub threshold: f64,
+    /// Règle qui donne le seuil (absente si le seuil est fourni).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rule_id: Option<String>,
+    /// Partie de la pièce sous le seuil : anneaux remplis pair-impair, en mm.
+    pub polygon: Vec<Vec<[f64; 2]>>,
+    /// Surface de cette partie en mm².
+    pub area: f64,
+    /// `rule_unverified` si le seuil vient d'une règle non vérifiée.
+    pub warnings: Vec<RuleWarning>,
+}
+
+pub struct CeilingBelow;
+impl CommandInfo for CeilingBelow {
+    type Input = BelowInput;
+    type Output = BelowOutput;
+    const NAME: &'static str = "ceiling.below";
+    const SUMMARY_KEY: &'static str = "ceiling-below-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "room_not_found",
+        "rule_missing_for_country",
+        "invalid_input",
+    ];
+}
+
+impl Query<Workspace> for CeilingBelow {
+    fn run(&self, input: BelowInput, ws: &Workspace) -> Result<BelowOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        let (_, room, flat) = find_room(p, input.room_id)?;
+        let (t, rule_id, warnings) = match input.threshold {
+            Some(t) if t.is_finite() && t >= 0.0 => (t, None, Vec::new()),
+            Some(_) => return Err(invalid(Self::NAME, "/threshold")),
+            None => {
+                let (t, id, w) = threshold(p).map_err(|e| {
+                    let mut c = CommandError::new(e.code);
+                    for (k, v) in e.params {
+                        c = c.param(&k, v);
+                    }
+                    c.at("/threshold")
+                })?;
+                (t, Some(id), w)
+            }
+        };
+        let polygon = below(&room.polygon, room.ceiling.as_ref(), flat, t);
+        // Anneaux extérieurs dans le sens trigonométrique, trous dans l'autre : la somme des aires
+        // signées est la surface.
+        let area = polygon
+            .iter()
+            .map(|r| plancraft_geom::signed_area(r))
+            .sum::<f64>()
+            .abs();
+        Ok(BelowOutput {
+            room_id: input.room_id,
+            threshold: t,
+            rule_id,
+            polygon,
+            area,
+            warnings,
+        })
+    }
+}
+
+pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_mutation(CeilingSet)?;
+    reg.register_query(CeilingHeightAt)?;
+    reg.register_query(CeilingBelow)
+}

@@ -16,6 +16,7 @@
 //!
 //! Longueurs en millimètres (INV-8). Sans dépendance au système : compile pour le navigateur.
 
+pub mod ceiling;
 pub mod rooms;
 pub mod slabs;
 
@@ -756,4 +757,16 @@ fn ccw(mut poly: Vec<Point>) -> Vec<Point> {
         poly.reverse();
     }
     poly
+}
+
+/// Distance d'un point à un segment, en mm.
+pub(crate) fn segment_distance(p: Point, a: Point, b: Point) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let len2 = dx * dx + dy * dy;
+    let t = if len2 == 0.0 {
+        0.0
+    } else {
+        (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2).clamp(0.0, 1.0)
+    };
+    (p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dy)
 }
