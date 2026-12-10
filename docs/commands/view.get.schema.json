@@ -29,6 +29,30 @@
   },
   "kind": "read",
   "output": {
+    "$defs": {
+      "Ghost": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Neighbour",
+            "description": "Niveau voisin du niveau actif : `below` (par défaut) ou `above`."
+          },
+          {
+            "description": "Niveau désigné.",
+            "format": "uuid",
+            "type": "string"
+          }
+        ],
+        "description": "Choix du niveau fantôme (S01.8)."
+      },
+      "Neighbour": {
+        "description": "Niveau voisin.",
+        "enum": [
+          "below",
+          "above"
+        ],
+        "type": "string"
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
       "center": {
@@ -43,6 +67,25 @@
       "cut_height": {
         "format": "double",
         "type": "number"
+      },
+      "ghost": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Ghost"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Choix du niveau fantôme (`below`, `above` ou un identifiant) ; absent : aucun."
+      },
+      "ghost_level_id": {
+        "description": "Niveau fantôme effectivement dessiné.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "grid": {
         "type": "boolean"

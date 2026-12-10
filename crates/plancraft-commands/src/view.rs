@@ -55,6 +55,27 @@ pub struct PlanView {
     pub zoom: f64,
     /// Taille de la fenêtre en pixels.
     pub viewport: [u32; 2],
+    /// Niveau fantôme (S01.8) : niveau dessiné en grisé sous le niveau actif ; absent : aucun.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ghost: Option<Ghost>,
+}
+
+/// Choix du niveau fantôme (S01.8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum Ghost {
+    /// Niveau voisin du niveau actif : `below` (par défaut) ou `above`.
+    Neighbour(Neighbour),
+    /// Niveau désigné.
+    Level(ProjectId),
+}
+
+/// Niveau voisin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Neighbour {
+    Below,
+    Above,
 }
 
 impl Default for PlanView {
@@ -68,6 +89,7 @@ impl Default for PlanView {
             center: [4000.0, 4000.0],
             zoom: 1.0,
             viewport: [1280, 800],
+            ghost: None,
         }
     }
 }
@@ -129,6 +151,28 @@ impl PlanView {
 
     /// Niveau affiché : celui choisi s'il existe encore, sinon celui dont l'altitude est la plus
     /// proche de 0 (rez-de-chaussée).
+    /// Niveau fantôme effectif (REQ-01, REQ-02) : le niveau choisi s'il existe et diffère du
+    /// niveau actif, sinon le voisin demandé (immédiatement inférieur ou supérieur).
+    pub fn ghost_level(&self, p: &Project) -> Option<ProjectId> {
+        let active = self.active_level(p)?;
+        let elevation = p.levels.iter().find(|l| l.id == active)?.elevation;
+        match self.ghost? {
+            Ghost::Level(id) => (id != active && p.levels.iter().any(|l| l.id == id)).then_some(id),
+            Ghost::Neighbour(Neighbour::Below) => p
+                .levels
+                .iter()
+                .filter(|l| l.elevation < elevation)
+                .max_by(|a, b| a.elevation.total_cmp(&b.elevation))
+                .map(|l| l.id),
+            Ghost::Neighbour(Neighbour::Above) => p
+                .levels
+                .iter()
+                .filter(|l| l.elevation > elevation)
+                .min_by(|a, b| a.elevation.total_cmp(&b.elevation))
+                .map(|l| l.id),
+        }
+    }
+
     pub fn active_level(&self, p: &Project) -> Option<ProjectId> {
         if let Some(id) = self
             .level_id
@@ -279,6 +323,8 @@ impl Style {
 const BLACK: [u8; 4] = [0, 0, 0, 255];
 const LIGHT_GREY: [u8; 4] = [190, 190, 190, 255];
 const WHITE: [u8; 4] = [255, 255, 255, 255];
+/// Couleur du niveau fantôme (S01.8).
+pub const GHOST: [u8; 4] = [140, 165, 205, 255];
 /// Repères d'identifiants superposés aux rendus pour l'IA (S02.4).
 const LABEL_BLUE: [u8; 4] = [20, 90, 200, 255];
 
@@ -586,6 +632,12 @@ pub struct GetOutput {
     pub visible: BBox,
     /// Pas de la grille en mm.
     pub grid_step: f64,
+    /// Choix du niveau fantôme (`below`, `above` ou un identifiant) ; absent : aucun.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ghost: Option<Ghost>,
+    /// Niveau fantôme effectivement dessiné.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ghost_level_id: Option<ProjectId>,
 }
 
 /// Écart minimal entre deux lignes de grille, en pixels.
@@ -614,6 +666,8 @@ impl Query<Workspace> for ViewGet {
             viewport: v.viewport,
             visible: v.visible(),
             grid_step: grid_step(v.px_per_mm(), GRID_MIN_PX),
+            ghost: v.ghost,
+            ghost_level_id: v.ghost_level(p),
             view_id: input.view_id,
         })
     }
@@ -758,7 +812,75 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(ViewGet)?;
     reg.register_session(ViewZoom)?;
     reg.register_session(ViewPan)?;
-    reg.register_session(ViewFit)
+    reg.register_session(ViewFit)?;
+    reg.register_mutation(ViewSetGhostLevel)
+}
+
+// --- view.set_ghost_level --------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GhostInput {
+    /// Document visé.
+    pub doc: String,
+    /// Vue visée.
+    pub view_id: String,
+    /// Niveau fantôme : identifiant d'un niveau, `below` (niveau immédiatement inférieur),
+    /// `above` (immédiatement supérieur), ou `null` pour ne plus afficher de fantôme.
+    pub ghost_level_id: Option<Ghost>,
+}
+
+pub struct ViewSetGhostLevel;
+impl CommandInfo for ViewSetGhostLevel {
+    type Input = GhostInput;
+    type Output = ViewOutput;
+    const NAME: &'static str = "view.set_ghost_level";
+    const SUMMARY_KEY: &'static str = "view-set-ghost-level-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "level_not_found"];
+}
+impl Mutation<Workspace> for ViewSetGhostLevel {
+    fn run(&self, input: GhostInput, ws: &mut Workspace) -> Result<Done<ViewOutput>, CommandError> {
+        if let Some(Ghost::Level(id)) = input.ghost_level_id {
+            if !ws
+                .doc(&input.doc)?
+                .project
+                .levels
+                .iter()
+                .any(|l| l.id == id)
+            {
+                return Err(CommandError::new("level_not_found")
+                    .param("level_id", id.to_string())
+                    .at("/ghost_level_id"));
+            }
+        }
+        let v = view_mut(ws, &input.doc, &input.view_id)?;
+        let before = std::mem::replace(&mut v.ghost, input.ghost_level_id);
+        Ok(Done {
+            output: ViewOutput {
+                view_id: input.view_id.clone(),
+            },
+            inverse: Inverse::new(
+                Self::NAME,
+                GhostInput {
+                    doc: input.doc,
+                    view_id: input.view_id,
+                    ghost_level_id: before,
+                },
+            ),
+        })
+    }
+}
+
+/// Style du niveau fantôme (S01.8/REQ-03) : traits fins gris-bleu, sans remplissage ni hachure,
+/// dessinés par-dessus le niveau actif pour rester visibles dans les pièces.
+pub fn ghost_style() -> Style {
+    Style {
+        id: "ghost",
+        name: "Fantôme",
+        hatching: false,
+        categories: BTreeMap::new(),
+        fallback: solid(0.18, GHOST, None),
+    }
 }
 
 /// Vues créées avec chaque document : une vue plan `plan`.

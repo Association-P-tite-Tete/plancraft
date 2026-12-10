@@ -292,10 +292,16 @@ impl Query<Workspace> for ViewRender {
                 CommandError::new("render_unavailable").param("detail", e.to_string())
             })?);
         }
+        // Niveau fantôme de la vue, relatif au niveau rendu (S01.8/REQ-08).
+        let ghost = {
+            let mut g = v.clone();
+            g.level_id = level;
+            g.ghost_level(p)
+        };
         let img = guard
             .as_mut()
             .expect("rendu créé")
-            .render(&scene, &v, level);
+            .render_with_ghost(&scene, &v, level, ghost);
         Ok(RenderOutput {
             png_base64: base64::engine::general_purpose::STANDARD.encode(img.to_png()),
             width: img.width,

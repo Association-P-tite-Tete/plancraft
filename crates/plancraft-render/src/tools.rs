@@ -2,7 +2,7 @@
 //! la version web leur passent souris et clavier, dessinent l'aperçu et exécutent la commande
 //! rendue. Un outil n'écrit jamais dans le modèle : il produit un appel de commande (INV-2).
 
-use plancraft_model::{LengthUnit, ProjectId, WallAlignment};
+use plancraft_model::{LengthUnit, Project, ProjectId, WallAlignment};
 use serde_json::{json, Value};
 
 use crate::scene::Point;
@@ -29,6 +29,66 @@ pub struct CommandCall {
     pub input: Value,
 }
 
+/// Cible d'accrochage (S01.8/REQ-05) : un point (extrémité, angle) ou un segment (face).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SnapTarget {
+    Point(Point),
+    Segment(Point, Point),
+}
+
+/// Point accroché : l'angle ou l'extrémité la plus proche à moins de `tolerance`, sinon le point
+/// le plus proche d'une face à moins de `tolerance`, sinon `p` lui-même.
+pub fn snap(p: Point, targets: &[SnapTarget], tolerance: f64) -> Point {
+    let best = |cands: &mut dyn Iterator<Item = Point>| {
+        cands
+            .map(|q| (dist(p, q), q))
+            .filter(|(d, _)| *d <= tolerance)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, q)| q)
+    };
+    let mut points = targets.iter().filter_map(|t| match t {
+        SnapTarget::Point(q) => Some(*q),
+        SnapTarget::Segment(..) => None,
+    });
+    if let Some(q) = best(&mut points) {
+        return q;
+    }
+    let mut feet = targets.iter().filter_map(|t| match t {
+        SnapTarget::Segment(a, b) => {
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let l2 = dx * dx + dy * dy;
+            if l2 < 1e-12 {
+                return Some(*a);
+            }
+            let t = (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2).clamp(0.0, 1.0);
+            Some([a[0] + t * dx, a[1] + t * dy])
+        }
+        SnapTarget::Point(_) => None,
+    });
+    best(&mut feet).unwrap_or(p)
+}
+
+/// Cibles d'accrochage des murs d'un niveau : extrémités des axes, angles et faces des murs
+/// raccordés. Sert au niveau actif comme au niveau fantôme (S01.8/REQ-05).
+pub fn wall_snap_targets(p: &Project, level_id: ProjectId) -> Vec<SnapTarget> {
+    let Some(level) = p.levels.iter().find(|l| l.id == level_id) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for w in &level.walls {
+        out.push(SnapTarget::Point(w.start));
+        out.push(SnapTarget::Point(w.end));
+    }
+    let geom = plancraft_geom::level_walls_typed(&level.walls, &p.wall_types);
+    for ring in &geom.outline {
+        for (i, a) in ring.iter().enumerate() {
+            out.push(SnapTarget::Point(*a));
+            out.push(SnapTarget::Segment(*a, ring[(i + 1) % ring.len()]));
+        }
+    }
+    out
+}
+
 /// Outil « Mur » (S03.1, REQ-19 à REQ-22) : une chaîne de points, un seul `wall.create` à la fin.
 #[derive(Debug, Clone)]
 pub struct WallTool {
@@ -44,6 +104,10 @@ pub struct WallTool {
     /// Distance (mm) sous laquelle un clic sur le premier point ferme la chaîne ; l'application
     /// la tire de quelques pixels à l'échelle courante.
     pub close_tolerance: f64,
+    /// Cibles d'accrochage (murs du niveau actif et du niveau fantôme, S01.8) et distance (mm)
+    /// d'accrochage ; l'application la tire de quelques pixels à l'échelle courante.
+    pub snap_targets: Vec<SnapTarget>,
+    pub snap_tolerance: f64,
     points: Vec<Point>,
     cursor: Point,
     typed: String,
@@ -59,6 +123,8 @@ impl WallTool {
             alignment: None,
             unit,
             close_tolerance: 50.0,
+            snap_targets: Vec::new(),
+            snap_tolerance: 50.0,
             points: Vec::new(),
             cursor: [0.0, 0.0],
             typed: String::new(),
@@ -95,10 +161,11 @@ impl WallTool {
     pub fn handle(&mut self, event: ToolEvent) -> Option<CommandCall> {
         match event {
             ToolEvent::Move(p) => {
-                self.cursor = p;
+                self.cursor = snap(p, &self.snap_targets, self.snap_tolerance);
                 None
             }
             ToolEvent::Click(p) => {
+                let p = snap(p, &self.snap_targets, self.snap_tolerance);
                 self.cursor = p;
                 self.typed.clear();
                 let closes =

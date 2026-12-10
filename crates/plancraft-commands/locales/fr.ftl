@@ -221,3 +221,5 @@ object-get-summary = Donne toutes les propriétés d'un objet du projet, et ses 
 view-render-summary = Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs.
 error-image-too-large = Image trop grande : { $max } pixels de côté au plus.
 error-render-unavailable = Aucun moteur de rendu disponible sur cette machine.
+
+view-set-ghost-level-summary = Affiche en grisé un niveau voisin (inférieur, supérieur ou choisi) sous le niveau actif de la vue plan, ou le retire.
