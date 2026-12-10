@@ -553,3 +553,25 @@ fn s01_5_calques_par_defaut_et_migration() {
     bad["layers"][0]["color"] = json!("rouge");
     assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
 }
+
+#[test]
+fn s01_6_fiche_du_projet_aller_retour_et_migration() {
+    let mut p = sample();
+    p.info.client = Some(plancraft_model::Client {
+        name: Some("Mme Martin".into()),
+        email: Some("martin@exemple.fr".into()),
+        ..Default::default()
+    });
+    p.info.site_address = Some(plancraft_model::Address {
+        city: Some("Meursault".into()),
+        ..Default::default()
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["info"]["client"]["name"], "Mme Martin");
+    // Sans fiche, pas de champ `info`.
+    let v13: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v13.get("info").is_none());
+    assert_eq!(plancraft_model::v13_to_v14(v13.clone()).unwrap(), v13);
+}

@@ -57,6 +57,7 @@ pub mod rules;
 pub mod slab;
 pub mod slab_opening;
 pub mod stair;
+pub mod template;
 pub mod view;
 pub mod wall;
 pub mod walltype;

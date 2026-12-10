@@ -168,3 +168,9 @@ error-layer-name-taken = A layer named "{ $name }" already exists.
 error-layer-not-found = Layer "{ $layer_id }" does not exist.
 error-layer-protected = Layer "{ $layer }" is the default layer of a category: it cannot be deleted.
 error-layer-locked = Layer "{ $layer }" is locked: its objects cannot be modified.
+
+template-list-summary = Lists project templates: built-in ones and those saved by the user.
+template-save-summary = Saves the project as a user template, without the client details and, by default, without drawn objects.
+project-set-info-summary = Fills in the project details: client, designer (with logo) and site address.
+error-template-name-taken = A template named "{ $name }" already exists.
+error-template-not-found = Template "{ $template_id }" does not exist.

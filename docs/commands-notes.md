@@ -56,9 +56,15 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 ## project.new
 
-- En bref : entrée `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays
-- Erreurs : `template_not_found` (aucun gabarit avant S01.6)
-- Story : S01.1
+- En bref : entrée `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
+- Erreurs : `template_not_found`
+- Story : S01.1, S01.6
+
+## project.set_info
+
+- En bref : fiche du projet ; entrée `{doc, client?, designer?, site_address?}`, chaque partie remplacée en entier, `null` l'efface, absente reste inchangée ; client `{name?, address?, phone?, email?}`, concepteur `{company_name?, address?, company_id?, phone?, email?, logo_asset_id?}`, adresse `{lines?, postal_code?, city?, country?}` ; logo = ressource ajoutée par `asset.add` ; en France, `company_id` est un SIRET (14 chiffres, clé de Luhn) ; sortie `{}` ; annulation : fiche précédente
+- Erreurs : `doc_not_found`, `invalid_input` (courriel, SIRET), `asset_not_found`
+- Story : S01.6
 
 ## project.describe_schema
 
@@ -671,6 +677,24 @@ Accès à un objet quelconque du projet par son identifiant, quelle que soit sa 
 - En bref : entrée `{doc, object_ids, layer_id}` ; range les objets dans le calque (le calque par défaut de leur catégorie les y remet) ; sortie `{count}` ; refusé si le calque de départ ou d'arrivée est verrouillé
 - Erreurs : `doc_not_found`, `layer_not_found`, `object_not_found`, `layer_locked`
 - Story : S01.5
+
+# Domaine template : Gabarits
+
+Un gabarit est un point de départ de projet. Gabarit fourni : `maison-individuelle` (RDC et R+1,
+calques par défaut). Gabarits de l'utilisateur : archives `.plancraft` du stockage de
+l'application (`templates/<id>.plancraft`), nommés par le nom de leur projet. Un gabarit ne garde
+jamais la fiche client ni l'adresse du chantier.
+
+## template.list
+
+- En bref : entrée `{language?}` (langue des noms des gabarits fournis, défaut `fr`) ; sortie `{templates: [{template_id, name, source: "builtin"|"user"}]}`
+- Story : S01.6
+
+## template.save
+
+- En bref : entrée `{doc, name, include_objects?}` ; enregistre le projet comme gabarit de l'utilisateur : niveaux, calques, préférences, bibliothèques et fiche concepteur (avec son logo) ; avec `include_objects: true`, les objets dessinés aussi ; nom unique sans tenir compte de la casse ; sortie `{template_id}` ; hors historique
+- Erreurs : `doc_not_found`, `template_name_taken`, `io_error`
+- Story : S01.6
 
 # Domaine view : Vue
 

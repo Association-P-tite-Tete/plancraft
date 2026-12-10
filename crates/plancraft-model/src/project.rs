@@ -58,6 +58,9 @@ pub struct Project {
     pub modified_at: Timestamp,
     /// Niveaux du projet.
     pub levels: Vec<Level>,
+    /// Fiche du projet (S01.6) : client, concepteur, adresse du chantier.
+    #[serde(default, skip_serializing_if = "ProjectInfo::is_empty")]
+    pub info: ProjectInfo,
     /// Calques du projet (S01.5) : un calque par défaut par catégorie d'objets, puis ceux créés
     /// par l'utilisateur.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1049,6 +1052,7 @@ impl Project {
                 slab_openings: Vec::new(),
                 stairs: Vec::new(),
             }],
+            info: ProjectInfo::default(),
             layers: default_layers(id, language.unwrap_or(default_language)),
             object_layers: BTreeMap::new(),
             assets: BTreeMap::new(),
@@ -1068,6 +1072,77 @@ impl Project {
             .get(&object)
             .and_then(|id| self.layers.iter().find(|l| l.id == *id))
             .or_else(|| self.default_layer(category))
+    }
+}
+
+/// Adresse postale (S01.6).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Address {
+    /// Lignes de voie (numéro, rue, complément).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub postal_code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub city: Option<String>,
+    /// Pays, code ISO 3166-1 alpha-2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(regex(pattern = r"^[A-Z]{2}$"))]
+    pub country: Option<String>,
+}
+
+/// Client du projet (S01.6/REQ-05) : données personnelles, retirées des gabarits.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Client {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<Address>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phone: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+}
+
+/// Concepteur du projet (S01.6/REQ-06).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Designer {
+    /// Raison sociale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub company_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<Address>,
+    /// Identifiant d'entreprise (SIRET en France…), contrôlé selon le pays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub company_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phone: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+    /// Logo : identifiant d'une ressource du projet (image).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logo_asset_id: Option<String>,
+}
+
+/// Fiche du projet (S01.6).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectInfo {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client: Option<Client>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub designer: Option<Designer>,
+    /// Adresse du chantier, distincte de celle du client (REQ-07).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site_address: Option<Address>,
+}
+
+impl ProjectInfo {
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
     }
 }
 

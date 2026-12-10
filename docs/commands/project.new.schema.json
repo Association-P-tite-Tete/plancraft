@@ -33,7 +33,7 @@
         "type": "string"
       },
       "template_id": {
-        "description": "Gabarit de départ (S01.6).",
+        "description": "Gabarit de départ (S01.6) : `maison-individuelle` ou identifiant d'un gabarit de\nl'utilisateur (`template.list`).",
         "type": [
           "string",
           "null"
