@@ -451,7 +451,8 @@ pub struct NewInput {
     /// Langue des documents, BCP 47 (défaut : celle du pays).
     #[schemars(regex(pattern = r"^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$"))]
     pub language: Option<String>,
-    /// Gabarit de départ (S01.6).
+    /// Gabarit de départ (S01.6) : `maison-individuelle` ou identifiant d'un gabarit de
+    /// l'utilisateur (`template.list`).
     pub template_id: Option<String>,
 }
 
@@ -478,12 +479,6 @@ impl CommandInfo for ProjectNew {
 }
 impl Session<Workspace> for ProjectNew {
     fn run(&self, input: NewInput, ws: &mut Workspace) -> Result<NewOutput, CommandError> {
-        if let Some(t) = input.template_id {
-            // Les gabarits arrivent avec S01.6 : aucun n'existe encore.
-            return Err(CommandError::new("template_not_found")
-                .param("template_id", t)
-                .at("/template_id"));
-        }
         let country = input.country.as_deref().unwrap_or("FR");
         let mut project = Project::new(
             ws.new_id(),
@@ -497,8 +492,22 @@ impl Session<Workspace> for ProjectNew {
         project.wall_types = crate::walltype::library(country);
         // Bibliothèque de types de planchers du pays (S04.1/REQ-05).
         project.floor_types = crate::slab::library(country);
+        // Gabarit de départ (S01.6/REQ-02) : pays et langue du gabarit sauf s'ils sont donnés.
+        let (project, assets) = match &input.template_id {
+            Some(t) => {
+                let (mut p, assets) = crate::template::instantiate(ws, t, project)?;
+                if let Some(c) = &input.country {
+                    p.country = c.clone();
+                }
+                if let Some(l) = &input.language {
+                    p.language = l.clone();
+                }
+                (p, assets)
+            }
+            None => (project, BTreeMap::new()),
+        };
         let project_id = project.id;
-        let doc = ws.insert(Document::new(project));
+        let doc = ws.insert(crate::template::document(project, assets));
         Ok(NewOutput { doc, project_id })
     }
 }
@@ -561,6 +570,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::stair::register(reg)?;
     crate::describe::register(reg)?;
     crate::layer::register(reg)?;
+    crate::template::register(reg)?;
     crate::history::register(reg)
 }
 

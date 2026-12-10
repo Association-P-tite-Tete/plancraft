@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renseigne la fiche du projet : client, concepteur (avec logo) et adresse du chantier.",
+  "errors": [
+    "asset_not_found",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Address": {
+        "additionalProperties": false,
+        "description": "Adresse postale (S01.6).",
+        "properties": {
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "description": "Pays, code ISO 3166-1 alpha-2.",
+            "pattern": "^[A-Z]{2}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lines": {
+            "description": "Lignes de voie (numéro, rue, complément).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "postal_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Client": {
+        "additionalProperties": false,
+        "description": "Client du projet (S01.6/REQ-05) : données personnelles, retirées des gabarits.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Address"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Designer": {
+        "additionalProperties": false,
+        "description": "Concepteur du projet (S01.6/REQ-06).",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Address"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "company_id": {
+            "description": "Identifiant d'entreprise (SIRET en France…), contrôlé selon le pays.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "company_name": {
+            "description": "Raison sociale.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "logo_asset_id": {
+            "description": "Logo : identifiant d'une ressource du projet (image).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "client": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Client"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Fiche client (REQ-05) ; `null` l'efface ; absente : inchangée."
+      },
+      "designer": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Designer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Fiche concepteur (REQ-06) ; `null` l'efface ; absente : inchangée."
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "site_address": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Address"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Adresse du chantier (REQ-07) ; `null` l'efface ; absente : inchangée."
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "SetInfoInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "project.set_info"
+}

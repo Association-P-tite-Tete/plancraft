@@ -1,5 +1,39 @@
 {
   "$defs": {
+    "Address": {
+      "additionalProperties": false,
+      "description": "Adresse postale (S01.6).",
+      "properties": {
+        "city": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "country": {
+          "description": "Pays, code ISO 3166-1 alpha-2.",
+          "pattern": "^[A-Z]{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lines": {
+          "description": "Lignes de voie (numéro, rue, complément).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "postal_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "AreaUnit": {
       "description": "Unité de surface affichée.",
       "enum": [
@@ -102,6 +136,41 @@
       ],
       "type": "object"
     },
+    "Client": {
+      "additionalProperties": false,
+      "description": "Client du projet (S01.6/REQ-05) : données personnelles, retirées des gabarits.",
+      "properties": {
+        "address": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Address"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "email": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "phone": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "CoreReference": {
       "description": "Ligne de référence d'un mur typé : face ou milieu de sa partie porteuse.",
       "oneOf": [
@@ -121,6 +190,56 @@
           "type": "string"
         }
       ]
+    },
+    "Designer": {
+      "additionalProperties": false,
+      "description": "Concepteur du projet (S01.6/REQ-06).",
+      "properties": {
+        "address": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Address"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "company_id": {
+          "description": "Identifiant d'entreprise (SIRET en France…), contrôlé selon le pays.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "company_name": {
+          "description": "Raison sociale.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "email": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "logo_asset_id": {
+          "description": "Logo : identifiant d'une ressource du projet (image).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "phone": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
     },
     "DisplayUnits": {
       "additionalProperties": false,
@@ -727,6 +846,44 @@
       "required": [
         "wall_thickness"
       ],
+      "type": "object"
+    },
+    "ProjectInfo": {
+      "additionalProperties": false,
+      "description": "Fiche du projet (S01.6).",
+      "properties": {
+        "client": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Client"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "designer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Designer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "site_address": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Address"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Adresse du chantier, distincte de celle du client (REQ-07)."
+        }
+      },
       "type": "object"
     },
     "Room": {
@@ -1404,6 +1561,10 @@
       "description": "Identifiant stable du projet (UUID v7).",
       "format": "uuid",
       "type": "string"
+    },
+    "info": {
+      "$ref": "#/$defs/ProjectInfo",
+      "description": "Fiche du projet (S01.6) : client, concepteur, adresse du chantier."
     },
     "language": {
       "description": "Langue des documents produits, étiquette BCP 47 (ex. `fr-FR`).",

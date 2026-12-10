@@ -234,3 +234,8 @@ error-layer-name-taken = Un calque nommé « { $name } » existe déjà.
 error-layer-not-found = Le calque « { $layer_id } » n'existe pas.
 error-layer-protected = Le calque « { $layer } » est le calque par défaut d'une catégorie : il ne peut pas être supprimé.
 error-layer-locked = Le calque « { $layer } » est verrouillé : ses objets ne peuvent pas être modifiés.
+
+template-list-summary = Liste les gabarits de projet : fournis et enregistrés par l'utilisateur.
+template-save-summary = Enregistre le projet comme gabarit de l'utilisateur, sans fiche client et, par défaut, sans objets dessinés.
+project-set-info-summary = Renseigne la fiche du projet : client, concepteur (avec logo) et adresse du chantier.
+error-template-name-taken = Un gabarit nommé « { $name } » existe déjà.

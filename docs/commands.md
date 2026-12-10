@@ -47,12 +47,13 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Objets (`object.*`) | [`object.get`](#objectget), [`object.set_layer`](#objectset_layer) |
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
-| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave) |
+| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
+| Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.set_ghost_level`](#viewset_ghost_level), [`view.zoom`](#viewzoom) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
@@ -1384,6 +1385,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 | `project.new` | session | Crée un projet d'un niveau « RDC » et l'ouvre dans l'espace de travail. |
 | `project.open` | session | Ouvre un fichier .plancraft et renvoie l'identifiant du document. |
 | `project.save` | session | Enregistre le document dans un fichier .plancraft (écriture sûre). |
+| `project.set_info` | write | Renseigne la fiche du projet : client, concepteur (avec logo) et adresse du chantier. |
 
 ### `project.close`
 
@@ -1467,9 +1469,9 @@ Schéma : [`commands/project.describe_schema.schema.json`](commands/project.desc
 
 **session** : Crée un projet d'un niveau « RDC » et l'ouvre dans l'espace de travail.
 
-- En bref : entrée `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays
-- Erreurs : `template_not_found` (aucun gabarit avant S01.6)
-- Story : S01.1
+- En bref : entrée `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
+- Erreurs : `template_not_found`
+- Story : S01.1, S01.6
 
 Entrée :
 
@@ -1478,7 +1480,7 @@ Entrée :
 | `country` | texte ou `null` | non | Pays, code ISO 3166-1 alpha-2 (défaut `FR`). |
 | `language` | texte ou `null` | non | Langue des documents, BCP 47 (défaut : celle du pays). |
 | `name` | texte | oui | Nom du projet. |
-| `template_id` | texte ou `null` | non | Gabarit de départ (S01.6). |
+| `template_id` | texte ou `null` | non | Gabarit de départ (S01.6) : `maison-individuelle` ou identifiant d'un gabarit de l'utilisateur (`template.list`). |
 
 Sortie :
 
@@ -1555,6 +1557,31 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `path_required`.
 
 Schéma : [`commands/project.save.schema.json`](commands/project.save.schema.json)
+
+### `project.set_info`
+
+**write** : Renseigne la fiche du projet : client, concepteur (avec logo) et adresse du chantier.
+
+- En bref : fiche du projet ; entrée `{doc, client?, designer?, site_address?}`, chaque partie remplacée en entier, `null` l'efface, absente reste inchangée ; client `{name?, address?, phone?, email?}`, concepteur `{company_name?, address?, company_id?, phone?, email?, logo_asset_id?}`, adresse `{lines?, postal_code?, city?, country?}` ; logo = ressource ajoutée par `asset.add` ; en France, `company_id` est un SIRET (14 chiffres, clé de Luhn) ; sortie `{}` ; annulation : fiche précédente
+- Erreurs : `doc_not_found`, `invalid_input` (courriel, SIRET), `asset_not_found`
+- Story : S01.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `client` | Client ou `null` | non | Fiche client (REQ-05) ; `null` l'efface ; absente : inchangée. |
+| `designer` | Designer ou `null` | non | Fiche concepteur (REQ-06) ; `null` l'efface ; absente : inchangée. |
+| `doc` | texte | oui | Document visé. |
+| `site_address` | Address ou `null` | non | Adresse du chantier (REQ-07) ; `null` l'efface ; absente : inchangée. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/project.set_info.schema.json`](commands/project.set_info.schema.json)
 
 ## Pièces (`room.*`)
 
@@ -2317,6 +2344,67 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `rule_missing_for_country`, `stair_not_found`.
 
 Schéma : [`commands/stair.update.schema.json`](commands/stair.update.schema.json)
+
+## Gabarits (`template.*`)
+
+Un gabarit est un point de départ de projet. Gabarit fourni : `maison-individuelle` (RDC et R+1,
+calques par défaut). Gabarits de l'utilisateur : archives `.plancraft` du stockage de
+l'application (`templates/<id>.plancraft`), nommés par le nom de leur projet. Un gabarit ne garde
+jamais la fiche client ni l'adresse du chantier.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `template.list` | read | Liste les gabarits de projet : fournis et enregistrés par l'utilisateur. |
+| `template.save` | session | Enregistre le projet comme gabarit de l'utilisateur, sans fiche client et, par défaut, sans objets dessinés. |
+
+### `template.list`
+
+**read** : Liste les gabarits de projet : fournis et enregistrés par l'utilisateur.
+
+- En bref : entrée `{language?}` (langue des noms des gabarits fournis, défaut `fr`) ; sortie `{templates: [{template_id, name, source: "builtin"|"user"}]}`
+- Story : S01.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `language` | texte ou `null` | non | Langue des noms des gabarits fournis (défaut `fr`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `templates` | tableau de ListedTemplate | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/template.list.schema.json`](commands/template.list.schema.json)
+
+### `template.save`
+
+**session** : Enregistre le projet comme gabarit de l'utilisateur, sans fiche client et, par défaut, sans objets dessinés.
+
+- En bref : entrée `{doc, name, include_objects?}` ; enregistre le projet comme gabarit de l'utilisateur : niveaux, calques, préférences, bibliothèques et fiche concepteur (avec son logo) ; avec `include_objects: true`, les objets dessinés aussi ; nom unique sans tenir compte de la casse ; sortie `{template_id}` ; hors historique
+- Erreurs : `doc_not_found`, `template_name_taken`, `io_error`
+- Story : S01.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `include_objects` | booléen | non | Garder aussi les objets dessinés (REQ-04) ; par défaut : niveaux, calques, préférences et fiche concepteur seulement. |
+| `name` | texte | oui | Nom du gabarit, unique. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `template_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `template_name_taken`.
+
+Schéma : [`commands/template.save.schema.json`](commands/template.save.schema.json)
 
 ## Vue (`view.*`)
 

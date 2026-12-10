@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les gabarits de projet : fournis et enregistrés par l'utilisateur.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "language": {
+        "description": "Langue des noms des gabarits fournis (défaut `fr`).",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ListedTemplate": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/$defs/Source"
+          },
+          "template_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "template_id",
+          "name",
+          "source"
+        ],
+        "type": "object"
+      },
+      "Source": {
+        "description": "Origine d'un gabarit.",
+        "enum": [
+          "builtin",
+          "user"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "templates": {
+        "items": {
+          "$ref": "#/$defs/ListedTemplate"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "templates"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "template.list"
+}
