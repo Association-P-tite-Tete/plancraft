@@ -147,6 +147,20 @@
           "article": {
             "type": "string"
           },
+          "consulted_on": {
+            "description": "Date de consultation du texte (`AAAA-MM-JJ`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "consulted_via": {
+            "description": "Comment le texte a été lu, quand ce n'est pas sur le texte officiel lui-même.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "text": {
             "description": "Texte officiel (code, décret, arrêté, norme citée par référence).",
             "type": "string"

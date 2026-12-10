@@ -275,3 +275,110 @@ fn req12_pack_france() {
     }
     assert!(r.in_force("FR", None, "2026-12-09").count() >= 2);
 }
+
+/// Paramètre liste d'une règle.
+fn codes(r: &plancraft_rules::Resolved<'_>, name: &str) -> Vec<String> {
+    r.version
+        .parameters
+        .get(name)
+        .and_then(|p| p.value.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Calcul de référence d'un cas chiffré, d'après les seuls paramètres de la règle.
+fn evaluate(r: &plancraft_rules::Resolved<'_>, case: &Value) -> Value {
+    let id = r.rule.id.as_str();
+    let num = |v: &Value, k: &str| v[k].as_f64().unwrap();
+    match id {
+        "fr.surface.carrez_tolerance" => {
+            let (stated, actual) = (num(case, "stated"), num(case, "actual"));
+            json!((stated - actual) / stated > r.number("max_shortfall_ratio").unwrap() + 1e-12)
+        }
+        "fr.decence.main_room" => json!(case["rooms"].as_array().unwrap().iter().any(|room| {
+            let (a, h) = (num(room, "area"), num(room, "height"));
+            (a >= r.number("min_area").unwrap() && h >= r.number("min_ceiling_height").unwrap())
+                || a * h / 1000.0 >= r.number("min_volume").unwrap() - 1e-9
+        })),
+        _ => {
+            let skip: Vec<String> = [codes(r, "excluded"), codes(r, "deductions")].concat();
+            let min = r.number("min_height");
+            let inclusive = r
+                .version
+                .parameters
+                .get("threshold_inclusive")
+                .and_then(|p| p.value.as_bool())
+                .unwrap_or(false);
+            let total: f64 = case["zones"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|z| {
+                    z["kind"]
+                        .as_str()
+                        .is_none_or(|k| !skip.iter().any(|s| s == k))
+                })
+                .filter(|z| match (min, z["height"].as_f64()) {
+                    (Some(m), Some(h)) => {
+                        if inclusive {
+                            h > m
+                        } else {
+                            h >= m
+                        }
+                    }
+                    _ => true,
+                })
+                .map(|z| num(z, "area"))
+                .sum();
+            match r.number("min_lot_area") {
+                Some(m) if total < m => json!(0.0),
+                _ => json!(total),
+            }
+        }
+    }
+}
+
+/// S18.2/REQ-06 : au moins trois cas chiffrés par règle, dont un au seuil, tous justes avec les
+/// paramètres saisis.
+#[test]
+fn s18_2_cas_chiffres() {
+    let path = format!(
+        "{}/tests/data/fr-cas-chiffres.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let data: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let r = Referential::builtin();
+    let mut counts = std::collections::BTreeMap::new();
+    for case in data["cases"].as_array().unwrap() {
+        let id = case["rule"].as_str().unwrap();
+        let rule = r.get(id, "2026-12-10").unwrap();
+        let got = evaluate(&rule, case);
+        let expected = &case["expected"];
+        let ok = match (got.as_f64(), expected.as_f64()) {
+            (Some(g), Some(e)) => (g - e).abs() < 1e-9,
+            _ => &got == expected,
+        };
+        assert!(
+            ok,
+            "{id} « {} » : {got} au lieu de {expected}",
+            case["name"]
+        );
+        *counts.entry(id.to_owned()).or_insert(0) += 1;
+    }
+    let ids: Vec<String> = r
+        .in_force("FR", None, "2026-12-10")
+        .filter(|x| ["surface", "decence"].contains(&x.rule.domain.as_str()))
+        .map(|x| x.rule.id.clone())
+        .collect();
+    assert_eq!(ids.len(), 6, "{ids:?}");
+    for id in ids {
+        assert!(
+            counts.get(&id).copied().unwrap_or(0) >= 3,
+            "{id} : moins de 3 cas"
+        );
+    }
+}

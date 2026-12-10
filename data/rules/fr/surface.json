@@ -1,25 +1,59 @@
 {
-  "comment": "Pack France, domaine surface (S18.1). Règles non vérifiées : la vérification sur Légifrance, par une personne nommée, est l'objet de S18.2. Résumés reformulés.",
+  "comment": "Pack France, domaine surface (S18.1, sources relevées en S18.2). Règles non vérifiées tant que Cédric ne les a pas relues sur le texte officiel (S18.2/REQ-07). Résumés reformulés. Codes des listes : voir data/rules/README.md.",
   "rules": [
     {
       "id": "fr.surface.habitable",
       "country": "FR",
       "domain": "surface",
       "summary": {
-        "fr": "La surface habitable d'un logement est la surface de plancher construite, après déduction des murs, cloisons, marches et cages d'escalier, gaines, embrasures de portes et fenêtres. Les parties dont la hauteur sous plafond est inférieure au seuil ne sont pas comptées.",
-        "en": "The habitable floor area of a dwelling is the built floor area less walls, partitions, steps and stairwells, ducts, door and window reveals. Parts with a ceiling height below the threshold are not counted."
+        "fr": "La surface habitable d'un logement est la surface de plancher construite, après déduction des murs, cloisons, marches et cages d'escalier, gaines, embrasures de portes et fenêtres. Ne comptent pas les combles non aménagés, caves, sous-sols, remises, garages, terrasses, loggias, balcons, séchoirs extérieurs, vérandas, volumes vitrés, locaux communs et autres dépendances, ni les parties dont la hauteur sous plafond est inférieure au seuil. Le volume habitable est la somme des surfaces habitables multipliées par leur hauteur sous plafond.",
+        "en": "The habitable floor area of a dwelling is the built floor area less walls, partitions, steps and stairwells, ducts, door and window reveals. Unfinished attics, cellars, basements, sheds, garages, terraces, loggias, balconies, outdoor drying areas, verandas, glazed volumes, common premises and other outbuildings are not counted, nor are parts with a ceiling height below the threshold. The habitable volume is the sum of the habitable areas multiplied by their ceiling height."
       },
       "versions": [
         {
           "valid_from": "2021-07-01",
           "parameters": {
-            "min_height": {"value": 1800, "unit": "mm"}
+            "min_height": {
+              "value": 1800,
+              "unit": "mm"
+            },
+            "threshold_inclusive": {
+              "value": false
+            },
+            "deductions": {
+              "value": [
+                "walls",
+                "partitions",
+                "steps_and_stairwells",
+                "ducts",
+                "door_and_window_reveals"
+              ]
+            },
+            "excluded": {
+              "value": [
+                "unfinished_attics",
+                "cellars",
+                "basements",
+                "sheds",
+                "garages",
+                "terraces",
+                "loggias",
+                "balconies",
+                "outdoor_drying_areas",
+                "verandas",
+                "glazed_volumes",
+                "common_premises",
+                "outbuildings"
+              ]
+            }
           },
           "source": {
             "text": "Code de la construction et de l'habitation",
             "article": "R156-1",
-            "version": "partie réglementaire recodifiée, en vigueur depuis le 1er juillet 2021 (à vérifier)",
-            "url": "https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006074096"
+            "version": "créé par le décret n° 2021-872 du 30 juin 2021, en vigueur depuis le 1er juillet 2021 (remplace R111-2)",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043819221",
+            "consulted_on": "2026-12-10",
+            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : texte relu par l'index public de la page Légifrance de l'article et par le renvoi de l'article 4 du décret n° 2002-120 (version consolidée de décembre 2021) aux deuxième et troisième alinéas de R156-1"
           },
           "status": "unverified"
         }
@@ -30,19 +64,164 @@
       "country": "FR",
       "domain": "surface",
       "summary": {
-        "fr": "La superficie privative d'un lot de copropriété est celle des planchers des locaux clos et couverts, après déduction des murs, cloisons, marches et cages d'escalier, gaines, embrasures de portes et fenêtres. Les parties dont la hauteur est inférieure au seuil ne sont pas comptées.",
-        "en": "The private floor area of a co-ownership lot is the floor area of enclosed and covered premises, less walls, partitions, steps and stairwells, ducts, door and window reveals. Parts with a height below the threshold are not counted."
+        "fr": "La superficie privative d'un lot de copropriété est celle des planchers des locaux clos et couverts, après déduction des murs, cloisons, marches et cages d'escalier, gaines, embrasures de portes et fenêtres. Les parties dont la hauteur est inférieure au seuil ne sont pas comptées, ni les lots ou fractions de lots de moins de la surface minimale, ni les caves, garages et emplacements de stationnement.",
+        "en": "The private floor area of a co-ownership lot is the floor area of enclosed and covered premises, less walls, partitions, steps and stairwells, ducts, door and window reveals. Parts with a height below the threshold are not counted, nor are lots or parts of lots smaller than the minimum area, nor cellars, garages and parking spaces."
       },
       "versions": [
         {
           "valid_from": "1997-05-23",
           "parameters": {
-            "min_height": {"value": 1800, "unit": "mm"}
+            "min_height": {
+              "value": 1800,
+              "unit": "mm"
+            },
+            "threshold_inclusive": {
+              "value": false
+            },
+            "min_lot_area": {
+              "value": 8,
+              "unit": "m2"
+            },
+            "deductions": {
+              "value": [
+                "walls",
+                "partitions",
+                "steps_and_stairwells",
+                "ducts",
+                "door_and_window_reveals"
+              ]
+            },
+            "excluded": {
+              "value": [
+                "cellars",
+                "garages",
+                "parking_spaces"
+              ]
+            }
           },
           "source": {
-            "text": "Décret n° 67-223 du 17 mars 1967",
-            "article": "4-1",
-            "version": "article issu du décret n° 97-532 du 23 mai 1997 (à vérifier)"
+            "text": "Décret n° 67-223 du 17 mars 1967 (avec la loi n° 65-557 du 10 juillet 1965, article 46)",
+            "article": "4-1 et 4-2",
+            "version": "articles issus du décret n° 97-532 du 23 mai 1997",
+            "url": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000315098",
+            "consulted_on": "2026-12-10",
+            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : texte relu par l'INC (fiche du 9 juin 2021) et l'ANIL ; le seuil de 8 m² est placé à l'article 4-2 par une brève Dalloz, à l'article 4-1 par d'autres sources (à trancher à la relecture)"
+          },
+          "status": "unverified"
+        }
+      ]
+    },
+    {
+      "id": "fr.surface.carrez_tolerance",
+      "country": "FR",
+      "domain": "surface",
+      "summary": {
+        "fr": "Si la superficie réelle d'un lot vendu est inférieure de plus d'un vingtième à celle mentionnée dans l'acte, l'acquéreur peut demander une baisse du prix proportionnelle à la surface manquante, dans un délai d'un an après l'acte authentique.",
+        "en": "If the actual area of a sold lot is more than one twentieth below the area stated in the deed, the buyer can claim a price reduction in proportion to the missing area, within one year of the authentic deed."
+      },
+      "versions": [
+        {
+          "valid_from": "1997-06-19",
+          "parameters": {
+            "max_shortfall_ratio": {
+              "value": 0.05
+            },
+            "claim_delay_months": {
+              "value": 12
+            }
+          },
+          "source": {
+            "text": "Loi n° 65-557 du 10 juillet 1965 fixant le statut de la copropriété des immeubles bâtis",
+            "article": "46",
+            "version": "article issu de la loi n° 96-1107 du 18 décembre 1996 (version en vigueur à vérifier)",
+            "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000029946555",
+            "consulted_on": "2026-12-10",
+            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : relu par l'ANIL (fiche « Devenir propriétaire d'un logement en copropriété »)"
+          },
+          "status": "unverified"
+        }
+      ]
+    },
+    {
+      "id": "fr.surface.floor_area",
+      "country": "FR",
+      "domain": "surface",
+      "summary": {
+        "fr": "La surface de plancher est la somme des surfaces de plancher closes et couvertes de chaque niveau, mesurées au nu intérieur des façades, après déduction des embrasures des baies extérieures, des vides et trémies d'escaliers et d'ascenseurs, des parties de hauteur sous plafond inférieure ou égale au seuil, du stationnement, des combles non aménageables, des locaux techniques et des caves desservies par les parties communes d'un immeuble collectif, puis d'une part des surfaces d'habitation quand les logements sont desservis par des parties communes intérieures.",
+        "en": "The floor area is the sum of the enclosed and covered floor areas of each level, measured from the inside face of the facades, less reveals of external openings, stair and lift voids, parts with a ceiling height at or below the threshold, parking, attics that cannot be fitted out, technical rooms and cellars served by common parts of a collective building, then a share of the residential areas when dwellings are served by internal common parts."
+      },
+      "versions": [
+        {
+          "valid_from": "2016-01-01",
+          "parameters": {
+            "min_height": {
+              "value": 1800,
+              "unit": "mm"
+            },
+            "threshold_inclusive": {
+              "value": true
+            },
+            "deductions": {
+              "value": [
+                "external_opening_reveals",
+                "stair_and_lift_voids",
+                "low_height",
+                "parking",
+                "attics_not_convertible",
+                "technical_rooms_collective",
+                "cellars_via_common_parts",
+                "collective_residential_share"
+              ]
+            },
+            "collective_residential_share": {
+              "value": 0.1
+            }
+          },
+          "source": {
+            "text": "Code de l'urbanisme",
+            "article": "R111-22",
+            "version": "créé par le décret n° 2015-1783 du 28 décembre 2015, en vigueur depuis le 1er janvier 2016",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000031721274",
+            "consulted_on": "2026-12-10",
+            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : texte intégral lu sur l'impression Légifrance publiée par la commune de Mouans-Sartoux (septembre 2025) ; fiche service-public F2868 vérifiée le 6 novembre 2026"
+          },
+          "status": "unverified"
+        }
+      ]
+    },
+    {
+      "id": "fr.surface.footprint",
+      "country": "FR",
+      "domain": "surface",
+      "summary": {
+        "fr": "L'emprise au sol est la projection verticale du volume de la construction, débords et surplombs compris, sauf les ornements (modénatures, marquises) et les débords de toiture qui ne reposent ni sur des poteaux ni sur des encorbellements.",
+        "en": "The ground footprint is the vertical projection of the building volume, overhangs and projections included, except ornaments (mouldings, canopies) and roof overhangs that rest on neither posts nor corbels."
+      },
+      "versions": [
+        {
+          "valid_from": "2014-04-01",
+          "parameters": {
+            "included": {
+              "value": [
+                "overhangs",
+                "projections"
+              ]
+            },
+            "excluded": {
+              "value": [
+                "ornaments",
+                "canopies",
+                "unsupported_roof_overhangs"
+              ]
+            }
+          },
+          "source": {
+            "text": "Code de l'urbanisme",
+            "article": "R*420-1",
+            "version": "modifié par le décret n° 2014-253 du 27 février 2014, applicable aux demandes déposées à compter du 1er avril 2014",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000028678466",
+            "consulted_on": "2026-12-10",
+            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : texte intégral lu sur l'impression Légifrance publiée par la commune de Mouans-Sartoux (septembre 2025)"
           },
           "status": "unverified"
         }

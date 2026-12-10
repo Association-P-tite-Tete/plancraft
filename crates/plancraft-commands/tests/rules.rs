@@ -101,7 +101,16 @@ fn list_get_et_erreurs() {
         .iter()
         .map(|r| r["id"].as_str().unwrap())
         .collect();
-    assert_eq!(ids, ["fr.surface.carrez", "fr.surface.habitable"]);
+    assert_eq!(
+        ids,
+        [
+            "fr.surface.carrez",
+            "fr.surface.carrez_tolerance",
+            "fr.surface.floor_area",
+            "fr.surface.footprint",
+            "fr.surface.habitable"
+        ]
+    );
     let verified = run(&reg, &mut ws, "rules.list", json!({"status": "verified"}));
     assert_eq!(verified["rules"], json!([]));
     let got = run(

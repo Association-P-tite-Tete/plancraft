@@ -1,0 +1,26 @@
+{
+  "comment": "Cas chiffrés des règles de surfaces et de décence (S18.2/REQ-06). Surfaces en m², hauteurs sous plafond en mm. Zones sans `kind` : pièces ordinaires. Ces cas serviront aussi aux calculs de S05.2, S05.6 et S05.7.",
+  "cases": [
+    {"rule": "fr.surface.habitable", "name": "séjour et chambre sous 2,50 m", "zones": [{"area": 24.0, "height": 2500}, {"area": 11.5, "height": 2500}], "expected": 35.5},
+    {"rule": "fr.surface.habitable", "name": "comble aménagé : partie sous 1,80 m retirée", "zones": [{"area": 14.0, "height": 2300}, {"area": 6.0, "height": 1200}], "expected": 14.0},
+    {"rule": "fr.surface.habitable", "name": "au seuil : 1,80 m compte", "zones": [{"area": 5.0, "height": 1800}, {"area": 2.0, "height": 1799}], "expected": 5.0},
+    {"rule": "fr.surface.habitable", "name": "garage, véranda et balcon exclus", "zones": [{"area": 60.0, "height": 2500}, {"area": 18.0, "height": 2400, "kind": "garages"}, {"area": 12.0, "height": 2600, "kind": "verandas"}, {"area": 4.0, "height": 2500, "kind": "balconies"}], "expected": 60.0},
+    {"rule": "fr.surface.carrez", "name": "appartement de deux pièces", "zones": [{"area": 28.0, "height": 2600}, {"area": 12.0, "height": 2600}], "expected": 40.0},
+    {"rule": "fr.surface.carrez", "name": "au seuil : 1,80 m compte, cave exclue", "zones": [{"area": 20.0, "height": 1800}, {"area": 3.0, "height": 1700}, {"area": 6.0, "height": 2200, "kind": "cellars"}], "expected": 20.0},
+    {"rule": "fr.surface.carrez", "name": "lot de moins de 8 m² non compté", "zones": [{"area": 7.9, "height": 2500}], "expected": 0.0},
+    {"rule": "fr.surface.carrez", "name": "lot de 8 m² exactement compté", "zones": [{"area": 8.0, "height": 2500}], "expected": 8.0},
+    {"rule": "fr.surface.floor_area", "name": "maison de plain-pied", "zones": [{"area": 95.0, "height": 2500}], "expected": 95.0},
+    {"rule": "fr.surface.floor_area", "name": "au seuil : 1,80 m déduit", "zones": [{"area": 30.0, "height": 2400}, {"area": 8.0, "height": 1800}], "expected": 30.0},
+    {"rule": "fr.surface.floor_area", "name": "garage et comble non aménageable déduits", "zones": [{"area": 80.0, "height": 2500}, {"area": 20.0, "height": 2400, "kind": "parking"}, {"area": 40.0, "height": 2000, "kind": "attics_not_convertible"}], "expected": 80.0},
+    {"rule": "fr.surface.footprint", "name": "maison et terrasse couverte sur poteaux", "zones": [{"area": 100.0}, {"area": 15.0, "kind": "overhangs"}], "expected": 115.0},
+    {"rule": "fr.surface.footprint", "name": "débord de toit non soutenu exclu", "zones": [{"area": 100.0}, {"area": 8.0, "kind": "unsupported_roof_overhangs"}], "expected": 100.0},
+    {"rule": "fr.surface.footprint", "name": "marquise exclue, balcon en surplomb compris", "zones": [{"area": 90.0}, {"area": 2.0, "kind": "canopies"}, {"area": 6.0, "kind": "projections"}], "expected": 96.0},
+    {"rule": "fr.surface.carrez_tolerance", "name": "écart de 4 % : pas de baisse de prix", "stated": 50.0, "actual": 48.0, "expected": false},
+    {"rule": "fr.surface.carrez_tolerance", "name": "au seuil : 5 % exactement, pas de baisse", "stated": 60.0, "actual": 57.0, "expected": false},
+    {"rule": "fr.surface.carrez_tolerance", "name": "écart de 10 % : baisse possible", "stated": 50.0, "actual": 45.0, "expected": true},
+    {"rule": "fr.decence.main_room", "name": "pièce de 9 m² sous 2,20 m", "rooms": [{"area": 9.0, "height": 2200}], "expected": true},
+    {"rule": "fr.decence.main_room", "name": "7 m² sous 3 m : 21 m³ suffisent", "rooms": [{"area": 7.0, "height": 3000}], "expected": true},
+    {"rule": "fr.decence.main_room", "name": "trois pièces de 7 m² sous 2,20 m : non décent", "rooms": [{"area": 7.0, "height": 2200}, {"area": 7.0, "height": 2200}, {"area": 7.0, "height": 2200}], "expected": false},
+    {"rule": "fr.decence.main_room", "name": "au seuil du volume : 8 m² sous 2,50 m = 20 m³", "rooms": [{"area": 8.0, "height": 2500}], "expected": true}
+  ]
+}
