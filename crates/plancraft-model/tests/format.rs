@@ -526,3 +526,30 @@ fn s04_3_escaliers_aller_retour_et_migration() {
         SCHEMA_VERSION
     );
 }
+
+#[test]
+fn s01_5_calques_par_defaut_et_migration() {
+    use plancraft_model::{LayerCategory, ProjectId};
+    let p = sample();
+    // Un calque par défaut par catégorie, nommé dans la langue du projet.
+    assert_eq!(p.layers.len(), LayerCategory::ALL.len());
+    let walls = p.default_layer(LayerCategory::Wall).unwrap();
+    let wall_id = ProjectId::from_u128(42);
+    assert_eq!(
+        p.layer_of(wall_id, LayerCategory::Wall).unwrap().id,
+        walls.id
+    );
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    // Fichier v12 sans calques : la migration ajoute les mêmes calques par défaut.
+    let mut v12: Value = serde_json::from_slice(&bytes).unwrap();
+    v12.as_object_mut().unwrap().remove("layers");
+    v12["schema_version"] = json!(12);
+    let v13 = plancraft_model::v12_to_v13(v12.clone()).unwrap();
+    assert_eq!(plancraft_model::v12_to_v13(v13.clone()).unwrap(), v13);
+    let read = read_project(&serde_json::to_vec(&v12).unwrap()).unwrap();
+    assert_eq!(read.layers, p.layers);
+    let mut bad = serde_json::from_slice::<Value>(&bytes).unwrap();
+    bad["layers"][0]["color"] = json!("rouge");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+}

@@ -141,6 +141,50 @@
       ],
       "type": "object"
     },
+    "DrawingLayer": {
+      "additionalProperties": false,
+      "description": "Calque du projet (S01.5). La visibilité dépend de la vue (rangée dans la vue) ; le verrou\nvaut pour tout le projet.",
+      "properties": {
+        "color": {
+          "description": "Couleur `#rrggbb`.",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "default_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LayerCategory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Catégorie dont c'est le calque par défaut (calque protégé)."
+        },
+        "id": {
+          "description": "Identifiant stable (UUID ; dérivé du projet pour les calques par défaut).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "locked": {
+          "description": "Verrouillé : ses objets ne peuvent pas être modifiés.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Nom affiché, unique dans le projet.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
     "FloorType": {
       "additionalProperties": false,
       "description": "Type de plancher : couches du haut vers le bas (S04.1), revêtement en premier.",
@@ -249,6 +293,50 @@
         "load_bearing"
       ],
       "type": "object"
+    },
+    "LayerCategory": {
+      "description": "Catégorie fixe d'un objet, dérivée de son type (S01.5/REQ-01).",
+      "oneOf": [
+        {
+          "enum": [
+            "electrical",
+            "plumbing",
+            "furniture",
+            "text"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "wall",
+          "description": "Murs, cloisons et doublages.",
+          "type": "string"
+        },
+        {
+          "const": "opening",
+          "description": "Portes et fenêtres.",
+          "type": "string"
+        },
+        {
+          "const": "room",
+          "description": "Pièces.",
+          "type": "string"
+        },
+        {
+          "const": "slab",
+          "description": "Planchers et trémies.",
+          "type": "string"
+        },
+        {
+          "const": "stair",
+          "description": "Escaliers.",
+          "type": "string"
+        },
+        {
+          "const": "dimension",
+          "description": "Cotes.",
+          "type": "string"
+        }
+      ]
     },
     "LayerFunction": {
       "description": "Fonction d'une couche de mur.",
@@ -1322,6 +1410,13 @@
       "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
       "type": "string"
     },
+    "layers": {
+      "description": "Calques du projet (S01.5) : un calque par défaut par catégorie d'objets, puis ceux créés\npar l'utilisateur.",
+      "items": {
+        "$ref": "#/$defs/DrawingLayer"
+      },
+      "type": "array"
+    },
     "levels": {
       "description": "Niveaux du projet.",
       "items": {
@@ -1337,6 +1432,14 @@
       "description": "Nom du projet.",
       "minLength": 1,
       "type": "string"
+    },
+    "object_layers": {
+      "additionalProperties": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "description": "Calque des objets rangés ailleurs que dans le calque par défaut de leur catégorie\n(identifiant d'objet → identifiant de calque) ; absent : calque par défaut.",
+      "type": "object"
     },
     "preferences": {
       "$ref": "#/$defs/Preferences",

@@ -58,6 +58,9 @@ pub struct PlanView {
     /// Niveau fantôme (S01.8) : niveau dessiné en grisé sous le niveau actif ; absent : aucun.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ghost: Option<Ghost>,
+    /// Calques masqués dans cette vue (S01.5/REQ-05).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden_layers: Vec<ProjectId>,
 }
 
 /// Choix du niveau fantôme (S01.8).
@@ -90,6 +93,7 @@ impl Default for PlanView {
             zoom: 1.0,
             viewport: [1280, 800],
             ghost: None,
+            hidden_layers: Vec::new(),
         }
     }
 }
@@ -638,6 +642,9 @@ pub struct GetOutput {
     /// Niveau fantôme effectivement dessiné.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ghost_level_id: Option<ProjectId>,
+    /// Calques masqués dans la vue (S01.5).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hidden_layers: Vec<ProjectId>,
 }
 
 /// Écart minimal entre deux lignes de grille, en pixels.
@@ -668,6 +675,7 @@ impl Query<Workspace> for ViewGet {
             grid_step: grid_step(v.px_per_mm(), GRID_MIN_PX),
             ghost: v.ghost,
             ghost_level_id: v.ghost_level(p),
+            hidden_layers: v.hidden_layers.clone(),
             view_id: input.view_id,
         })
     }

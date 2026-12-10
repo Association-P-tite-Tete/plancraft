@@ -41,9 +41,10 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
+| Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
-| Objets (`object.*`) | [`object.get`](#objectget) |
+| Objets (`object.*`) | [`object.get`](#objectget), [`object.set_layer`](#objectset_layer) |
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave) |
@@ -720,6 +721,153 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `no
 
 Schéma : [`commands/history.undo.schema.json`](commands/history.undo.schema.json)
 
+## Calques (`layer.*`)
+
+Chaque objet a une catégorie fixe, dérivée de son type (`wall` : murs, cloisons, doublages ;
+`opening` : portes, fenêtres ; `room` ; `slab` : planchers, trémies ; `stair` ; puis `electrical`,
+`plumbing`, `furniture`, `dimension`, `text` pour les objets à venir) et exactement un calque :
+celui où il a été rangé, sinon le calque par défaut de sa catégorie, créé avec le projet et
+protégé. La visibilité d'un calque se règle par vue ; le verrou vaut pour tout le projet : toute
+commande qui modifierait, supprimerait ou créerait un objet d'un calque verrouillé est refusée
+avec `layer_locked` (contrôle commun du registre, après la commande et avant le recalcul des
+pièces). Toutes les commandes de calques s'annulent par `layer.restore`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `layer.create` | write | Crée un calque nommé, visible et déverrouillé. |
+| `layer.delete` | write | Supprime un calque ; ses objets reviennent dans le calque par défaut de leur catégorie. |
+| `layer.list` | read | Liste les calques du projet avec leur nombre d'objets et les vues où ils sont masqués. |
+| `layer.restore` | write | Remet l'état des calques (annulation). |
+| `layer.update` | write | Renomme un calque, change sa couleur, le verrouille ou le déverrouille, le masque ou l'affiche dans des vues. |
+
+### `layer.create`
+
+**write** : Crée un calque nommé, visible et déverrouillé.
+
+- En bref : entrée `{doc, name, color?: "#rrggbb", layer_id?}` ; calque visible et déverrouillé ; nom unique sans tenir compte de la casse ; sortie `{layer_id}`
+- Erreurs : `doc_not_found`, `layer_name_taken`
+- Story : S01.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `color` | texte ou `null` | non | Couleur `#rrggbb`. |
+| `doc` | texte | oui | Document visé. |
+| `layer_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `name` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `layer_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_name_taken`.
+
+Schéma : [`commands/layer.create.schema.json`](commands/layer.create.schema.json)
+
+### `layer.delete`
+
+**write** : Supprime un calque ; ses objets reviennent dans le calque par défaut de leur catégorie.
+
+- En bref : entrée `{doc, layer_id}` ; les objets du calque reviennent dans le calque par défaut de leur catégorie ; sortie `{moved}`
+- Erreurs : `doc_not_found`, `layer_not_found`, `layer_protected` (calque par défaut)
+- Story : S01.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `layer_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `moved` | entier (min 0) | oui | Objets revenus dans le calque par défaut de leur catégorie. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_not_found`, `layer_protected`.
+
+Schéma : [`commands/layer.delete.schema.json`](commands/layer.delete.schema.json)
+
+### `layer.list`
+
+**read** : Liste les calques du projet avec leur nombre d'objets et les vues où ils sont masqués.
+
+- En bref : entrée `{doc}` ; sortie `{layers: [{layer_id, name, color?, locked, default_for?, object_count, hidden_in}]}` ; `default_for` : catégorie dont c'est le calque par défaut ; `hidden_in` : vues où le calque est masqué
+- Story : S01.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `layers` | tableau de ListedLayer | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/layer.list.schema.json`](commands/layer.list.schema.json)
+
+### `layer.restore`
+
+**write** : Remet l'état des calques (annulation).
+
+- En bref : remet tout l'état des calques d'un document (calques, rangement des objets, calques masqués par vue) ; inverse de toutes les commandes de calques
+- Story : S01.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `hidden` | objet | non | Calques masqués, par vue. |
+| `layers` | tableau de DrawingLayer | oui |  |
+| `object_layers` | objet | non | Calque des objets rangés hors de leur calque par défaut. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/layer.restore.schema.json`](commands/layer.restore.schema.json)
+
+### `layer.update`
+
+**write** : Renomme un calque, change sa couleur, le verrouille ou le déverrouille, le masque ou l'affiche dans des vues.
+
+- En bref : entrée `{doc, layer_id, name?, color?, locked?, visibility?: {view_id: bool}}` ; `visibility` masque (`false`) ou affiche (`true`) le calque dans les vues nommées ; sortie `{layer_id}`
+- Erreurs : `doc_not_found`, `layer_not_found`, `layer_name_taken`, `view_not_found`
+- Story : S01.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `color` | texte ou `null` | non | Couleur `#rrggbb`. |
+| `doc` | texte | oui | Document visé. |
+| `layer_id` | texte | oui |  |
+| `locked` | booléen ou `null` | non |  |
+| `name` | texte ou `null` | non |  |
+| `visibility` | objet ou `null` | non | Visibilité par vue : `{ "plan": false }` masque le calque dans la vue `plan`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `layer_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_name_taken`, `layer_not_found`, `view_not_found`.
+
+Schéma : [`commands/layer.update.schema.json`](commands/layer.update.schema.json)
+
 ## Niveaux (`level.*`)
 
 Longueurs en millimètres. Un niveau occupe la tranche `[elevation, elevation + storey_height)` ;
@@ -991,6 +1139,7 @@ Accès à un objet quelconque du projet par son identifiant, quelle que soit sa 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `object.get` | read | Donne toutes les propriétés d'un objet du projet, et ses valeurs calculées. |
+| `object.set_layer` | write | Range des objets dans un calque. |
 
 ### `object.get`
 
@@ -998,7 +1147,7 @@ Accès à un objet quelconque du projet par son identifiant, quelle que soit sa 
 
 - En bref : entrée `{doc, object_id}` ; sortie `{units: "mm", object: {id, short_id, category, level_id, bbox, properties, computed}}` ; `properties` = toutes les propriétés enregistrées (une baie ou un doublage porte en plus `wall_id`) ; `computed` = valeurs calculées (longueur d'un mur, surface d'une pièce, marches d'un escalier…)
 - Erreurs : `doc_not_found`, `object_not_found`
-- Story : S02.4
+- Story : S02.4 ; `layer_category` et `layer_id` ajoutés par S01.5
 
 Entrée :
 
@@ -1017,6 +1166,32 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
 
 Schéma : [`commands/object.get.schema.json`](commands/object.get.schema.json)
+
+### `object.set_layer`
+
+**write** : Range des objets dans un calque.
+
+- En bref : entrée `{doc, object_ids, layer_id}` ; range les objets dans le calque (le calque par défaut de leur catégorie les y remet) ; sortie `{count}` ; refusé si le calque de départ ou d'arrivée est verrouillé
+- Erreurs : `doc_not_found`, `layer_not_found`, `object_not_found`, `layer_locked`
+- Story : S01.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `layer_id` | texte | oui |  |
+| `object_ids` | tableau de texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `count` | entier (min 0) | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `layer_not_found`, `object_not_found`.
+
+Schéma : [`commands/object.set_layer.schema.json`](commands/object.set_layer.schema.json)
 
 ## Ouvertures (`opening.*`)
 
@@ -1235,7 +1410,7 @@ Schéma : [`commands/project.close.schema.json`](commands/project.close.schema.j
 
 **read** : Décrit le projet pour une IA : niveaux, comptes et objets (identifiants, catégories, propriétés principales), avec filtres et pages.
 
-- En bref : lecture pour une IA ; entrée `{doc, detail?: "summary"|"full", level_ids?, categories?, bbox?, limit?, cursor?}` ; sortie `{units: "mm", project, levels: [{id, name, kind, elevation, storey_height, floor_thickness, counts, room_area_mm2}], totals: {objects, room_area_mm2}, objects?: [{id, short_id, category, level_id, bbox, props}], next_cursor?}` ; catégories `wall`, `partition`, `lining`, `door`, `window`, `room`, `slab`, `slab_opening`, `stair` ; `bbox` retient les objets dont l'emprise touche la zone ; `summary` ne donne que les comptes et surfaces ; 500 objets par page par défaut, `next_cursor` à repasser dans `cursor` ; `short_id` = 6 derniers chiffres hexadécimaux de l'identifiant (repères de `view.render`) ; les contours détaillés sont dans `object.get`
+- En bref : lecture pour une IA ; entrée `{doc, detail?: "summary"|"full", level_ids?, categories?, bbox?, limit?, cursor?}` ; sortie `{units: "mm", project, levels: [{id, name, kind, elevation, storey_height, floor_thickness, counts, room_area_mm2}], totals: {objects, room_area_mm2}, objects?: [{id, short_id, category, layer_category, layer_id, level_id, bbox, props}], next_cursor?}` ; catégories `wall`, `partition`, `lining`, `door`, `window`, `room`, `slab`, `slab_opening`, `stair`, ou catégories de calque (`opening` retient portes et fenêtres, S01.5) ; `bbox` retient les objets dont l'emprise touche la zone ; `summary` ne donne que les comptes et surfaces ; 500 objets par page par défaut, `next_cursor` à repasser dans `cursor` ; `short_id` = 6 derniers chiffres hexadécimaux de l'identifiant (repères de `view.render`) ; les contours détaillés sont dans `object.get`
 - Erreurs : `doc_not_found`, `level_not_found`, `invalid_input` (catégorie inconnue, curseur invalide)
 - Story : S02.4
 
@@ -1244,7 +1419,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `bbox` | tableau de nombre ou `null` | non | Zone `[xmin, ymin, xmax, ymax]` en mm : objets dont l'emprise la touche. |
-| `categories` | tableau de texte ou `null` | non | Catégories retenues : `wall`, `partition`, `lining`, `door`, `window`, `room`, `slab`, `slab_opening`, `stair`. |
+| `categories` | tableau de texte ou `null` | non | Catégories retenues : types (`wall`, `partition`, `lining`, `door`, `window`, `room`, `slab`, `slab_opening`, `stair`) ou catégories de calque (`wall`, `opening`, `room`, `slab`, `stair`…). |
 | `cursor` | texte ou `null` | non | Curseur rendu par la page précédente. |
 | `detail` | `summary`, `full` | non |  |
 | `doc` | texte | oui | Document visé. |
@@ -2213,6 +2388,7 @@ Sortie :
 | `ghost_level_id` | texte ou `null` | non | Niveau fantôme effectivement dessiné. |
 | `grid` | booléen | oui |  |
 | `grid_step` | nombre | oui | Pas de la grille en mm. |
+| `hidden_layers` | tableau de texte | oui | Calques masqués dans la vue (S01.5). |
 | `level_id` | texte ou `null` | non | Niveau affiché (après repli sur le rez-de-chaussée). |
 | `scale` | texte | oui | Échelle `1:50`. |
 | `style_id` | texte | oui |  |

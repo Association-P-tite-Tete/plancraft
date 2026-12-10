@@ -7,7 +7,7 @@
 //! `object.get`. Longueurs en millimètres, surfaces en mm² (INV-8).
 
 use plancraft_geom::slabs::{area, ring_region};
-use plancraft_model::{Level, Project, ProjectId, RoomState, WallCategory};
+use plancraft_model::{LayerCategory, Level, Project, ProjectId, RoomState, WallCategory};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -280,8 +280,9 @@ pub struct DescribeInput {
     /// Niveaux retenus (identifiants) ; par défaut tous.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level_ids: Option<Vec<ProjectId>>,
-    /// Catégories retenues : `wall`, `partition`, `lining`, `door`, `window`, `room`, `slab`,
-    /// `slab_opening`, `stair`.
+    /// Catégories retenues : types (`wall`, `partition`, `lining`, `door`, `window`, `room`,
+    /// `slab`, `slab_opening`, `stair`) ou catégories de calque (`wall`, `opening`, `room`,
+    /// `slab`, `stair`…).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub categories: Option<Vec<String>>,
     /// Zone `[xmin, ymin, xmax, ymax]` en mm : objets dont l'emprise la touche.
@@ -326,6 +327,12 @@ pub struct DescribedObject {
     /// Identifiant court (repères de `view.render`).
     pub short_id: String,
     pub category: &'static str,
+    /// Catégorie fixe du calque (`wall`, `opening`, `room`, `slab`, `stair`…), S01.5.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layer_category: Option<LayerCategory>,
+    /// Calque de l'objet (S01.5).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layer_id: Option<ProjectId>,
     pub level_id: ProjectId,
     /// Emprise `[xmin, ymin, xmax, ymax]` en mm.
     pub bbox: BBox,
@@ -375,7 +382,10 @@ impl Query<Workspace> for ProjectDescribe {
         }
         if let Some(cats) = &input.categories {
             for (i, c) in cats.iter().enumerate() {
-                if !CATEGORIES.contains(&c.as_str()) {
+                let layer_category = LayerCategory::ALL
+                    .iter()
+                    .any(|l| serde_json::to_value(l).is_ok_and(|v| v == c.as_str()));
+                if !CATEGORIES.contains(&c.as_str()) && !layer_category {
                     return Err(invalid(Self::NAME, &format!("/categories/{i}")));
                 }
             }
@@ -399,11 +409,10 @@ impl Query<Workspace> for ProjectDescribe {
             let mut counts = std::collections::BTreeMap::new();
             let mut room_area_mm2 = 0.0;
             for o in level_objects(p, l).into_iter().filter(|o| {
-                input
-                    .categories
-                    .as_ref()
-                    .is_none_or(|c| c.iter().any(|c| c == o.category))
-                    && input.bbox.as_ref().is_none_or(|b| intersects(b, &o.bbox))
+                input.categories.as_ref().is_none_or(|c| {
+                    c.iter()
+                        .any(|c| c == o.category || matches_layer_category(c, o.category))
+                }) && input.bbox.as_ref().is_none_or(|b| intersects(b, &o.bbox))
             }) {
                 *counts.entry(o.category).or_insert(0) += 1;
                 if o.category == "room" {
@@ -436,6 +445,8 @@ impl Query<Workspace> for ProjectDescribe {
                         short_id: short_id(o.id),
                         id: o.id,
                         category: o.category,
+                        layer_category: crate::layer::category_of(o.category),
+                        layer_id: crate::layer::layer_of(p, o.id, o.category).map(|l| l.id),
                         level_id: o.level_id,
                         bbox: o.bbox,
                         props: o.summary,
@@ -480,6 +491,12 @@ pub struct FullObject {
     pub id: ProjectId,
     pub short_id: String,
     pub category: &'static str,
+    /// Catégorie fixe du calque (`wall`, `opening`, `room`, `slab`, `stair`…), S01.5.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layer_category: Option<LayerCategory>,
+    /// Calque de l'objet (S01.5).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layer_id: Option<ProjectId>,
     pub level_id: ProjectId,
     pub bbox: BBox,
     /// Toutes les propriétés enregistrées, en mm.
@@ -524,6 +541,8 @@ impl Query<Workspace> for ObjectGet {
                 short_id: short_id(o.id),
                 id: o.id,
                 category: o.category,
+                layer_category: crate::layer::category_of(o.category),
+                layer_id: crate::layer::layer_of(p, o.id, o.category).map(|l| l.id),
                 level_id: o.level_id,
                 bbox: o.bbox,
                 properties: o.full,
@@ -531,6 +550,14 @@ impl Query<Workspace> for ObjectGet {
             },
         })
     }
+}
+
+/// Filtre `categories` par catégorie de calque (S01.5/REQ-10) : `opening` retient portes et
+/// fenêtres.
+fn matches_layer_category(filter: &str, kind: &str) -> bool {
+    crate::layer::category_of(kind)
+        .and_then(|c| serde_json::to_value(c).ok())
+        .is_some_and(|v| v == filter)
 }
 
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {

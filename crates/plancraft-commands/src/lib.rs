@@ -45,6 +45,7 @@ pub mod file;
 pub mod fs;
 pub mod history;
 pub mod i18n;
+pub mod layer;
 pub mod level;
 pub mod lining;
 pub mod opening;
@@ -69,4 +70,4 @@ pub use error::{codes, message_key, CommandError};
 #[cfg(not(target_arch = "wasm32"))]
 pub use project::SystemEnv;
 pub use project::{registry, Document, Env, IoError, SaveState, Workspace};
-pub use registry::{schema, AfterMutation, MetaFn, Outcome, Recorder, Registry};
+pub use registry::{schema, AfterMutation, Guard, MetaFn, Outcome, Recorder, Registry};

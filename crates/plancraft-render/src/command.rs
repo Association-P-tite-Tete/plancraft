@@ -176,7 +176,11 @@ impl Query<Workspace> for ViewRender {
             }
         }
         v.viewport = [w.max(1), h.max(1)];
-        let mut scene: Scene = plan_scene(p);
+        // Objets des calques masqués dans la vue retirés (S01.5/REQ-05).
+        let mut scene: Scene = plan_scene(&plancraft_commands::layer::visible_project(
+            p,
+            &v.hidden_layers,
+        ));
         // Objets à cadrer : ils doivent exister ; leur niveau sert de niveau par défaut.
         let mut target: Option<[f64; 4]> = input.bbox;
         let mut level = input.level_id;

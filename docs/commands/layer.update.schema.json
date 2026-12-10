@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renomme un calque, change sa couleur, le verrouille ou le déverrouille, le masque ou l'affiche dans des vues.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "layer_name_taken",
+    "layer_not_found",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "color": {
+        "description": "Couleur `#rrggbb`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "layer_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "locked": {
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "name": {
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "visibility": {
+        "additionalProperties": {
+          "type": "boolean"
+        },
+        "description": "Visibilité par vue : `{ \"plan\": false }` masque le calque dans la vue `plan`.",
+        "type": [
+          "object",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "layer_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "layer_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "layer_id"
+    ],
+    "title": "LayerOutput",
+    "type": "object"
+  },
+  "title": "layer.update"
+}

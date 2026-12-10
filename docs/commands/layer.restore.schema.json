@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet l'état des calques (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "DrawingLayer": {
+        "additionalProperties": false,
+        "description": "Calque du projet (S01.5). La visibilité dépend de la vue (rangée dans la vue) ; le verrou\nvaut pour tout le projet.",
+        "properties": {
+          "color": {
+            "description": "Couleur `#rrggbb`.",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_for": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LayerCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Catégorie dont c'est le calque par défaut (calque protégé)."
+          },
+          "id": {
+            "description": "Identifiant stable (UUID ; dérivé du projet pour les calques par défaut).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "locked": {
+            "description": "Verrouillé : ses objets ne peuvent pas être modifiés.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Nom affiché, unique dans le projet.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "LayerCategory": {
+        "description": "Catégorie fixe d'un objet, dérivée de son type (S01.5/REQ-01).",
+        "oneOf": [
+          {
+            "enum": [
+              "electrical",
+              "plumbing",
+              "furniture",
+              "text"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "wall",
+            "description": "Murs, cloisons et doublages.",
+            "type": "string"
+          },
+          {
+            "const": "opening",
+            "description": "Portes et fenêtres.",
+            "type": "string"
+          },
+          {
+            "const": "room",
+            "description": "Pièces.",
+            "type": "string"
+          },
+          {
+            "const": "slab",
+            "description": "Planchers et trémies.",
+            "type": "string"
+          },
+          {
+            "const": "stair",
+            "description": "Escaliers.",
+            "type": "string"
+          },
+          {
+            "const": "dimension",
+            "description": "Cotes.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "État complet des calques d'un document : ce que `layer.restore` remet.",
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "hidden": {
+        "additionalProperties": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "default": {},
+        "description": "Calques masqués, par vue.",
+        "type": "object"
+      },
+      "layers": {
+        "items": {
+          "$ref": "#/$defs/DrawingLayer"
+        },
+        "type": "array"
+      },
+      "object_layers": {
+        "additionalProperties": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "default": {},
+        "description": "Calque des objets rangés hors de leur calque par défaut.",
+        "type": "object"
+      }
+    },
+    "required": [
+      "doc",
+      "layers"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "layer.restore"
+}

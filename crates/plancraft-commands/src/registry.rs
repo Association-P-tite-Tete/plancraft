@@ -69,7 +69,13 @@ pub struct Registry<C> {
     entries: BTreeMap<&'static str, Entry<C>>,
     recorder: Option<Recorder<C>>,
     after_mutation: Option<AfterMutation<C>>,
+    guard: Option<Guard<C>>,
 }
+
+/// Contrôle commun à toutes les commandes modifiantes, avant leur suite : reçoit le contexte
+/// d'avant et celui d'après ; une erreur annule la commande (par exemple un objet d'un calque
+/// verrouillé modifié, S01.5/REQ-06).
+pub type Guard<C> = fn(&C, &C) -> Result<(), CommandError>;
 
 /// Suite d'une commande modifiante réussie, dans la même opération d'historique : reçoit le
 /// contexte d'avant et celui d'après (modifiable) et l'inverse de la commande ; rend l'inverse
@@ -89,6 +95,7 @@ impl<C: Clone + 'static> Registry<C> {
             entries: BTreeMap::new(),
             recorder: None,
             after_mutation: None,
+            guard: None,
         };
         builtin::register(&mut reg).expect("commandes intégrées valides");
         reg
@@ -133,6 +140,11 @@ impl<C: Clone + 'static> Registry<C> {
         run: MetaFn<C>,
     ) -> Result<(), CommandError> {
         self.insert::<I>(Run::Meta(kind, run))
+    }
+
+    /// Branche le contrôle commun appelé après chaque commande modifiante, avant sa suite.
+    pub fn set_guard(&mut self, guard: Guard<C>) {
+        self.guard = Some(guard);
     }
 
     /// Branche la suite appelée après chaque commande modifiante réussie, avant l'historique.
@@ -248,6 +260,9 @@ impl<C: Clone + 'static> Registry<C> {
             Run::Mutation(run) => {
                 let mut work = ctx.clone();
                 let (output, mut inverse, recorded) = run(input, &mut work)?;
+                if let Some(guard) = self.guard {
+                    guard(ctx, &work)?;
+                }
                 if let Some(after) = self.after_mutation {
                     inverse = after(ctx, &mut work, inverse);
                 }

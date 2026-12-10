@@ -230,3 +230,44 @@ fn s01_8_req08_fantome_dans_le_rendu() {
     let (_, img) = t.render(input).unwrap().unwrap();
     assert!(ghosts(&img) > 50, "{}", ghosts(&img));
 }
+
+/// S01.5 REQ-05 : un calque masqué dans la vue disparaît du rendu.
+#[test]
+fn s01_5_req05_calque_masque() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    let doc = t.doc.clone();
+    let input = json!({"width": 400, "height": 300});
+    let Some((_, img)) = t.render(input.clone()).unwrap() else {
+        return;
+    };
+    let dark_px = |img: &Image| {
+        (0..img.height)
+            .flat_map(|y| (0..img.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| dark(img.pixel(x, y)))
+            .count()
+    };
+    assert!(dark_px(&img) > 100);
+    let layers = t
+        .reg
+        .execute("layer.list", json!({"doc": doc}), &mut t.ws)
+        .unwrap()
+        .output["layers"]
+        .clone();
+    let murs = layers
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["default_for"] == "wall")
+        .unwrap()["layer_id"]
+        .clone();
+    t.reg
+        .execute(
+            "layer.update",
+            json!({"doc": doc, "layer_id": murs, "visibility": {"plan": false}}),
+            &mut t.ws,
+        )
+        .unwrap();
+    let (_, img) = t.render(input).unwrap().unwrap();
+    assert_eq!(dark_px(&img), 0);
+}

@@ -42,7 +42,7 @@
         ]
       },
       "categories": {
-        "description": "Catégories retenues : `wall`, `partition`, `lining`, `door`, `window`, `room`, `slab`,\n`slab_opening`, `stair`.",
+        "description": "Catégories retenues : types (`wall`, `partition`, `lining`, `door`, `window`, `room`,\n`slab`, `slab_opening`, `stair`) ou catégories de calque (`wall`, `opening`, `room`,\n`slab`, `stair`…).",
         "items": {
           "type": "string"
         },
@@ -164,6 +164,25 @@
             "format": "uuid",
             "type": "string"
           },
+          "layer_category": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LayerCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Catégorie fixe du calque (`wall`, `opening`, `room`, `slab`, `stair`…), S01.5."
+          },
+          "layer_id": {
+            "description": "Calque de l'objet (S01.5).",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "level_id": {
             "format": "uuid",
             "type": "string"
@@ -221,6 +240,50 @@
           "modified_at"
         ],
         "type": "object"
+      },
+      "LayerCategory": {
+        "description": "Catégorie fixe d'un objet, dérivée de son type (S01.5/REQ-01).",
+        "oneOf": [
+          {
+            "enum": [
+              "electrical",
+              "plumbing",
+              "furniture",
+              "text"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "wall",
+            "description": "Murs, cloisons et doublages.",
+            "type": "string"
+          },
+          {
+            "const": "opening",
+            "description": "Portes et fenêtres.",
+            "type": "string"
+          },
+          {
+            "const": "room",
+            "description": "Pièces.",
+            "type": "string"
+          },
+          {
+            "const": "slab",
+            "description": "Planchers et trémies.",
+            "type": "string"
+          },
+          {
+            "const": "stair",
+            "description": "Escaliers.",
+            "type": "string"
+          },
+          {
+            "const": "dimension",
+            "description": "Cotes.",
+            "type": "string"
+          }
+        ]
       },
       "Totals": {
         "properties": {

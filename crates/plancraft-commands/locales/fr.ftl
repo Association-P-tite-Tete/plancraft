@@ -223,3 +223,14 @@ error-image-too-large = Image trop grande : { $max } pixels de côté au plus.
 error-render-unavailable = Aucun moteur de rendu disponible sur cette machine.
 
 view-set-ghost-level-summary = Affiche en grisé un niveau voisin (inférieur, supérieur ou choisi) sous le niveau actif de la vue plan, ou le retire.
+
+layer-create-summary = Crée un calque nommé, visible et déverrouillé.
+layer-update-summary = Renomme un calque, change sa couleur, le verrouille ou le déverrouille, le masque ou l'affiche dans des vues.
+layer-delete-summary = Supprime un calque ; ses objets reviennent dans le calque par défaut de leur catégorie.
+layer-restore-summary = Remet l'état des calques (annulation).
+layer-list-summary = Liste les calques du projet avec leur nombre d'objets et les vues où ils sont masqués.
+object-set-layer-summary = Range des objets dans un calque.
+error-layer-name-taken = Un calque nommé « { $name } » existe déjà.
+error-layer-not-found = Le calque « { $layer_id } » n'existe pas.
+error-layer-protected = Le calque « { $layer } » est le calque par défaut d'une catégorie : il ne peut pas être supprimé.
+error-layer-locked = Le calque « { $layer } » est verrouillé : ses objets ne peuvent pas être modifiés.
