@@ -9,6 +9,7 @@ description = "Serveur MCP de PlanCraft (spécification 2026-07-28 seule) : les 
 [dependencies]
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 plancraft-commands = { version = "0.0.1", path = "../plancraft-commands" }
+plancraft-render = { version = "0.0.1", path = "../plancraft-render" }
 # Spécification 2026-07-28 seule (spike S00.11) : ni client, ni SSE côté client, ni élicitation.
 rmcp = { version = "=3.12.1", default-features = false, features = [
   "server",

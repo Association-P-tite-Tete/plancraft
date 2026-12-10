@@ -80,6 +80,12 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 - En bref : entrée `{doc}` ; sortie `{}` ; l'identifiant est ensuite refusé ; la récupération du projet est retirée
 - Story : S01.2
 
+## project.describe
+
+- En bref : lecture pour une IA ; entrée `{doc, detail?: "summary"|"full", level_ids?, categories?, bbox?, limit?, cursor?}` ; sortie `{units: "mm", project, levels: [{id, name, kind, elevation, storey_height, floor_thickness, counts, room_area_mm2}], totals: {objects, room_area_mm2}, objects?: [{id, short_id, category, level_id, bbox, props}], next_cursor?}` ; catégories `wall`, `partition`, `lining`, `door`, `window`, `room`, `slab`, `slab_opening`, `stair` ; `bbox` retient les objets dont l'emprise touche la zone ; `summary` ne donne que les comptes et surfaces ; 500 objets par page par défaut, `next_cursor` à repasser dans `cursor` ; `short_id` = 6 derniers chiffres hexadécimaux de l'identifiant (repères de `view.render`) ; les contours détaillés sont dans `object.get`
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_input` (catégorie inconnue, curseur invalide)
+- Story : S02.4
+
 # Domaine history : Historique
 
 Les opérations d'un groupe (`history.begin_group` … `history.end_group`) s'annulent et se
@@ -611,6 +617,16 @@ de l'art (`nature: "practice"`), non réglementaires pour une maison individuell
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S04.3
 
+# Domaine object : Objets
+
+Accès à un objet quelconque du projet par son identifiant, quelle que soit sa catégorie.
+
+## object.get
+
+- En bref : entrée `{doc, object_id}` ; sortie `{units: "mm", object: {id, short_id, category, level_id, bbox, properties, computed}}` ; `properties` = toutes les propriétés enregistrées (une baie ou un doublage porte en plus `wall_id`) ; `computed` = valeurs calculées (longueur d'un mur, surface d'une pièce, marches d'un escalier…)
+- Erreurs : `doc_not_found`, `object_not_found`
+- Story : S02.4
+
 # Domaine view : Vue
 
 État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs
@@ -646,6 +662,12 @@ noir).
 - En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés ou tout le niveau affiché, avec 5 % de marge ; niveau vide : cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
 - Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`
 - Story : S06.1
+
+## view.render
+
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; la vue `3d` arrive avec S06.2 ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
+- Story : S02.4
 
 # Domaine asset : Ressources
 

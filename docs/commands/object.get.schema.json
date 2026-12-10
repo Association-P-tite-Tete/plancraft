@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne toutes les propriétés d'un objet du projet, et ses valeurs calculées.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "object_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "object_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "object_id"
+    ],
+    "title": "GetInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "FullObject": {
+        "properties": {
+          "bbox": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "category": {
+            "type": "string"
+          },
+          "computed": {
+            "additionalProperties": true,
+            "description": "Valeurs calculées (surface, longueur, marches…).",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "properties": {
+            "description": "Toutes les propriétés enregistrées, en mm."
+          },
+          "short_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "short_id",
+          "category",
+          "level_id",
+          "bbox",
+          "properties",
+          "computed"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "object": {
+        "$ref": "#/$defs/FullObject"
+      },
+      "units": {
+        "description": "Unité des longueurs : `mm`.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "units",
+      "object"
+    ],
+    "title": "GetOutput",
+    "type": "object"
+  },
+  "title": "object.get"
+}

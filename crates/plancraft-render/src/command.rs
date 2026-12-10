@@ -1,0 +1,316 @@
+//! Commande `view.render` (S02.4) : image PNG d'une vue, pour l'IA.
+//!
+//! Elle vit avec le rendu (le registre des commandes ne dépend pas du GPU) ; [`registry`] donne
+//! le registre complet utilisé par la ligne de commande et le serveur MCP. Le rendu est créé au
+//! premier appel (GPU s'il y en a un, sinon adaptateur logiciel) et gardé pour les suivants.
+
+use std::sync::Mutex;
+
+use base64::Engine;
+use plancraft_commands::describe::short_id;
+use plancraft_commands::view::{view, view_not_found, PlanView};
+use plancraft_commands::{CommandError, CommandInfo, Query, Registry, Workspace};
+use plancraft_model::ProjectId;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::scene::{bbox, Item, Scene, Shape};
+use crate::{plan_scene, Adapter, PlanRenderer};
+
+/// Côté maximal d'une image, en pixels (REQ-09).
+pub const MAX_SIDE: u32 = 4096;
+/// Taille par défaut d'une image.
+pub const DEFAULT_SIZE: [u32; 2] = [1024, 768];
+/// Hauteur des repères, en pixels.
+const LABEL_PX: f64 = 12.0;
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RenderInput {
+    /// Document visé.
+    pub doc: String,
+    /// Vue : `plan` (vue plan du document) ou identifiant d'une autre vue ; `3d` arrive avec la
+    /// vue 3D (S06.2).
+    #[serde(default = "plan")]
+    pub view: String,
+    /// Niveau ; par défaut celui de la vue (ou celui des objets cadrés).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_id: Option<ProjectId>,
+    /// Zone à cadrer `[xmin, ymin, xmax, ymax]` en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bbox: Option<[f64; 4]>,
+    /// Objets à cadrer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub object_ids: Option<Vec<ProjectId>>,
+    /// Largeur en pixels (1024 par défaut, 4096 au plus).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1))]
+    pub width: Option<u32>,
+    /// Hauteur en pixels (768 par défaut, 4096 au plus).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1))]
+    pub height: Option<u32>,
+    /// Superpose l'identifiant court de chaque objet visible.
+    #[serde(default)]
+    pub labels: bool,
+}
+
+fn plan() -> String {
+    "plan".into()
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct RenderOutput {
+    /// Image PNG encodée en base64 (contenu image en MCP).
+    pub png_base64: String,
+    pub width: u32,
+    pub height: u32,
+    /// Échelle de la vue `1:50`.
+    pub scale: String,
+    pub level_id: Option<ProjectId>,
+    /// Partie du projet montrée `[xmin, ymin, xmax, ymax]` en mm.
+    pub bbox: [f64; 4],
+}
+
+/// `view.render` ; le rendu est créé au premier appel.
+pub struct ViewRender {
+    renderer: Mutex<Option<PlanRenderer>>,
+    adapter: Adapter,
+}
+
+impl ViewRender {
+    pub fn new(adapter: Adapter) -> Self {
+        Self {
+            renderer: Mutex::new(None),
+            adapter,
+        }
+    }
+}
+
+impl CommandInfo for ViewRender {
+    type Input = RenderInput;
+    type Output = RenderOutput;
+    const NAME: &'static str = "view.render";
+    const SUMMARY_KEY: &'static str = "view-render-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "view_not_found",
+        "level_not_found",
+        "object_not_found",
+        "image_too_large",
+        "render_unavailable",
+    ];
+}
+
+/// Segments d'un chiffre hexadécimal en sept segments, dans une case de 0,6 × 1.
+fn glyph(c: char) -> Vec<[[f64; 2]; 2]> {
+    const A: [[f64; 2]; 2] = [[0.0, 1.0], [0.6, 1.0]];
+    const B: [[f64; 2]; 2] = [[0.6, 1.0], [0.6, 0.5]];
+    const C: [[f64; 2]; 2] = [[0.6, 0.5], [0.6, 0.0]];
+    const D: [[f64; 2]; 2] = [[0.0, 0.0], [0.6, 0.0]];
+    const E: [[f64; 2]; 2] = [[0.0, 0.0], [0.0, 0.5]];
+    const F: [[f64; 2]; 2] = [[0.0, 0.5], [0.0, 1.0]];
+    const G: [[f64; 2]; 2] = [[0.0, 0.5], [0.6, 0.5]];
+    match c {
+        '0' => vec![A, B, C, D, E, F],
+        '1' => vec![B, C],
+        '2' => vec![A, B, G, E, D],
+        '3' => vec![A, B, G, C, D],
+        '4' => vec![F, G, B, C],
+        '5' => vec![A, F, G, C, D],
+        '6' => vec![A, F, G, E, D, C],
+        '7' => vec![A, B, C],
+        '8' => vec![A, B, C, D, E, F, G],
+        '9' => vec![A, B, C, D, F, G],
+        'a' => vec![A, B, C, E, F, G],
+        'b' => vec![C, D, E, F, G],
+        'c' => vec![A, D, E, F],
+        'd' => vec![B, C, D, E, G],
+        'e' => vec![A, D, E, F, G],
+        'f' => vec![A, E, F, G],
+        _ => Vec::new(),
+    }
+}
+
+/// Repère `text` centré sur `at`, de hauteur `h` mm.
+fn label(text: &str, at: [f64; 2], h: f64) -> Vec<Vec<[f64; 2]>> {
+    let advance = 0.9 * h;
+    let x0 = at[0] - advance * text.chars().count() as f64 / 2.0 + 0.15 * h;
+    let y0 = at[1] - h / 2.0;
+    text.chars()
+        .enumerate()
+        .flat_map(|(i, c)| {
+            glyph(c).into_iter().map(move |[p, q]| {
+                let f = |r: [f64; 2]| [x0 + i as f64 * advance + r[0] * h, y0 + r[1] * h];
+                vec![f(p), f(q)]
+            })
+        })
+        .collect()
+}
+
+fn union(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
+    [
+        a[0].min(b[0]),
+        a[1].min(b[1]),
+        a[2].max(b[2]),
+        a[3].max(b[3]),
+    ]
+}
+
+impl Query<Workspace> for ViewRender {
+    fn run(&self, input: RenderInput, ws: &Workspace) -> Result<RenderOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        if input.view == "3d" {
+            return Err(view_not_found(&input.view).at("/view"));
+        }
+        let mut v: PlanView = view(ws, &input.doc, &input.view)?.clone();
+        let (w, h) = (
+            input.width.unwrap_or(DEFAULT_SIZE[0]),
+            input.height.unwrap_or(DEFAULT_SIZE[1]),
+        );
+        for (side, path) in [(w, "/width"), (h, "/height")] {
+            if side > MAX_SIDE {
+                return Err(CommandError::new("image_too_large")
+                    .param("max", MAX_SIDE)
+                    .at(path));
+            }
+        }
+        v.viewport = [w.max(1), h.max(1)];
+        let mut scene: Scene = plan_scene(p);
+        // Objets à cadrer : ils doivent exister ; leur niveau sert de niveau par défaut.
+        let mut target: Option<[f64; 4]> = input.bbox;
+        let mut level = input.level_id;
+        if let Some(ids) = &input.object_ids {
+            for (i, id) in ids.iter().enumerate() {
+                let o = plancraft_commands::describe::find_object(p, *id).ok_or_else(|| {
+                    CommandError::new("object_not_found")
+                        .param("object_id", id.to_string())
+                        .at(format!("/object_ids/{i}"))
+                })?;
+                level = level.or(Some(o.level_id));
+                let items: Vec<&Item> = scene
+                    .items
+                    .iter()
+                    .filter(|it| it.object_id == *id)
+                    .collect();
+                let b = if items.is_empty() {
+                    o.bbox
+                } else {
+                    bbox(items.iter().flat_map(|it| it.shape.points().iter()))
+                };
+                target = Some(target.map_or(b, |t| union(t, b)));
+            }
+        }
+        if let Some(id) = level {
+            if !p.levels.iter().any(|l| l.id == id) {
+                return Err(CommandError::new("level_not_found")
+                    .param("level_id", id.to_string())
+                    .at("/level_id"));
+            }
+        }
+        let level = level.or_else(|| v.active_level(p));
+        // Sans zone ni objets : tout le niveau.
+        let target = target.or_else(|| {
+            let pts: Vec<&[f64; 2]> = scene
+                .items
+                .iter()
+                .filter(|it| Some(it.level_id) == level)
+                .flat_map(|it| it.shape.points().iter())
+                .collect();
+            (!pts.is_empty()).then(|| bbox(pts.into_iter()))
+        });
+        if let Some(t) = target {
+            v.fit(t);
+        }
+        if input.labels {
+            let k = v.px_per_mm();
+            let visible = v.visible();
+            let mut seen: Vec<(ProjectId, [f64; 4])> = Vec::new();
+            for it in scene
+                .items
+                .iter()
+                .filter(|it| Some(it.level_id) == level && !it.object_id.is_nil())
+            {
+                let b = it.bbox();
+                match seen.iter_mut().find(|(id, _)| *id == it.object_id) {
+                    Some((_, sb)) => *sb = union(*sb, b),
+                    None => seen.push((it.object_id, b)),
+                }
+            }
+            for (id, b) in seen {
+                let c = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
+                if c[0] < visible[0] || c[0] > visible[2] || c[1] < visible[1] || c[1] > visible[3]
+                {
+                    continue;
+                }
+                // Repère gardé entier dans l'image.
+                let text = short_id(id);
+                let h = LABEL_PX / k;
+                let half = [0.45 * h * text.len() as f64 + h, h];
+                let c = [
+                    c[0].clamp(
+                        visible[0] + half[0],
+                        (visible[2] - half[0]).max(visible[0] + half[0]),
+                    ),
+                    c[1].clamp(
+                        visible[1] + half[1],
+                        (visible[3] - half[1]).max(visible[1] + half[1]),
+                    ),
+                ];
+                // Fond blanc sous le repère, pour le lire par-dessus les traits.
+                let (hw, hh) = (half[0] - 0.5 * h, 0.75 * h);
+                scene.items.push(Item {
+                    object_id: ProjectId::nil(),
+                    level_id: level.unwrap_or_default(),
+                    category: "label_background".into(),
+                    version: 0,
+                    shape: Shape::Polygon(vec![
+                        [c[0] - hw, c[1] - hh],
+                        [c[0] + hw, c[1] - hh],
+                        [c[0] + hw, c[1] + hh],
+                        [c[0] - hw, c[1] + hh],
+                    ]),
+                    layers: Vec::new(),
+                    stroke: false,
+                });
+                for seg in label(&text, c, h) {
+                    scene.items.push(Item {
+                        object_id: ProjectId::nil(),
+                        level_id: level.unwrap_or_default(),
+                        category: "label".into(),
+                        version: 0,
+                        shape: Shape::Polyline(seg),
+                        layers: Vec::new(),
+                        stroke: true,
+                    });
+                }
+            }
+        }
+        let mut guard = self.renderer.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.is_none() {
+            *guard = Some(PlanRenderer::new(self.adapter).map_err(|e| {
+                CommandError::new("render_unavailable").param("detail", e.to_string())
+            })?);
+        }
+        let img = guard
+            .as_mut()
+            .expect("rendu créé")
+            .render(&scene, &v, level);
+        Ok(RenderOutput {
+            png_base64: base64::engine::general_purpose::STANDARD.encode(img.to_png()),
+            width: img.width,
+            height: img.height,
+            scale: format!("1:{}", v.scale),
+            level_id: level,
+            bbox: v.visible(),
+        })
+    }
+}
+
+/// Registre complet : commandes du projet et `view.render`.
+pub fn registry() -> Registry<Workspace> {
+    let mut reg = plancraft_commands::registry();
+    reg.register_query(ViewRender::new(Adapter::Auto))
+        .expect("view.render valide");
+    reg
+}

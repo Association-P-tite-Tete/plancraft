@@ -149,3 +149,9 @@ stair-restore-summary = Puts back the staircases of a level as they were (undo).
 stair-check-summary = Checks a staircase: riser height, Blondel's formula, headroom, arrival floor opening.
 stair-list-summary = Lists staircases with their parameters and computed values.
 error-stair-not-found = Staircase "{ $stair_id }" does not exist.
+
+project-describe-summary = Describes the project for an AI: levels, counts and objects (identifiers, categories, main properties), with filters and pages.
+object-get-summary = Returns every property of a project object, and its computed values.
+view-render-summary = Renders a project view as a PNG image, framed on an area or on objects, with optional labels.
+error-image-too-large = Image too large: at most { $max } pixels per side.
+error-render-unavailable = No renderer is available on this machine.

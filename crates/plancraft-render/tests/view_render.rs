@@ -1,0 +1,182 @@
+//! Tests de la story S02.4 : `view.render` (REQ-06 à REQ-09).
+//!
+//! Chaque test passe par le registre complet ; le verrou sérialise les rendus du binaire
+//! (lavapipe, voir tests/gpu/mod.rs).
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use base64::Engine;
+use plancraft_commands::{CommandError, Env, Registry, Workspace};
+use plancraft_render::command::registry;
+use plancraft_render::Image;
+use serde_json::{json, Value};
+
+static GPU: Mutex<()> = Mutex::new(());
+
+struct TestEnv(AtomicU64);
+impl Env for TestEnv {
+    fn now_millis(&self) -> i64 {
+        1_796_651_100_000
+    }
+    fn random_bytes(&self) -> [u8; 10] {
+        let mut b = [0u8; 10];
+        b[2..].copy_from_slice(&self.0.fetch_add(1, Ordering::SeqCst).to_be_bytes());
+        b
+    }
+}
+
+struct T {
+    reg: Registry<Workspace>,
+    ws: Workspace,
+    doc: String,
+    walls: Vec<String>,
+}
+
+impl T {
+    fn new() -> Self {
+        let reg = registry();
+        let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+        let doc = reg
+            .execute("project.new", json!({"name": "Maison"}), &mut ws)
+            .unwrap()
+            .output["doc"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let l0 = ws.docs[&doc].project.levels[0].id.to_string();
+        let walls = reg
+            .execute(
+                "wall.create",
+                json!({"doc": doc, "level_id": l0, "points": [[0, 0], [8000, 0], [8000, 6000], [0, 6000]], "closed": true, "thickness": 200}),
+                &mut ws,
+            )
+            .unwrap()
+            .output["wall_ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_owned())
+            .collect();
+        Self {
+            reg,
+            ws,
+            doc,
+            walls,
+        }
+    }
+
+    /// Rendu, ou `None` sans moteur de rendu (sauf si `PLANCRAFT_REQUIRE_GPU` est posé).
+    fn render(&mut self, mut input: Value) -> Result<Option<(Value, Image)>, CommandError> {
+        input["doc"] = self.doc.clone().into();
+        match self.reg.execute("view.render", input, &mut self.ws) {
+            Ok(o) => {
+                let png = base64::engine::general_purpose::STANDARD
+                    .decode(o.output["png_base64"].as_str().unwrap())
+                    .unwrap();
+                let img = Image::from_png(&png).expect("PNG valide");
+                Ok(Some((o.output, img)))
+            }
+            Err(e)
+                if e.code == "render_unavailable"
+                    && std::env::var_os("PLANCRAFT_REQUIRE_GPU").is_none() =>
+            {
+                Ok(None)
+            }
+            Err(e) => Err(e),
+        }
+    }
+}
+
+fn reference(img: &Image, name: &str) {
+    let path = format!("{}/tests/references/{name}.png", env!("CARGO_MANIFEST_DIR"));
+    if std::env::var_os("PLANCRAFT_UPDATE_REFERENCES").is_some() {
+        std::fs::write(&path, img.to_png()).unwrap();
+        return;
+    }
+    let expected = Image::from_png(&std::fs::read(&path).expect("image de référence")).unwrap();
+    let d = img.difference(&expected, 64);
+    assert!(
+        d <= 0.01,
+        "{name} : {:.2} % des pixels diffèrent",
+        d * 100.0
+    );
+}
+
+fn dark(p: [u8; 4]) -> bool {
+    p[0] < 128 && p[1] < 128 && p[2] < 128
+}
+
+#[test]
+fn req06_png_aux_dimensions_par_defaut() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    let Some((out, img)) = t.render(json!({"view": "plan"})).unwrap() else {
+        return;
+    };
+    assert_eq!(
+        (out["width"].clone(), out["height"].clone()),
+        (json!(1024), json!(768))
+    );
+    assert_eq!((img.width, img.height), (1024, 768));
+    assert_eq!(out["scale"], "1:50");
+    // Tout le niveau est cadré : la partie montrée contient les murs.
+    let b = &out["bbox"];
+    assert!(b[0].as_f64().unwrap() < -100.0 && b[2].as_f64().unwrap() > 8100.0);
+    assert!((0..img.width).any(|x| dark(img.pixel(x, img.height / 2))));
+}
+
+#[test]
+fn req07_cadrage_sur_un_objet() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    // Mur du bas, de (0, 0) à (8000, 0).
+    let w = t.walls[0].clone();
+    let Some((out, img)) = t
+        .render(json!({"object_ids": [w], "width": 400, "height": 300}))
+        .unwrap()
+    else {
+        return;
+    };
+    let b: Vec<f64> = serde_json::from_value(out["bbox"].clone()).unwrap();
+    // Cadré sur le mur : centré sur y = 0, le haut de la pièce (y = 6000) hors champ.
+    assert!(((b[1] + b[3]) / 2.0).abs() < 1.0, "{b:?}");
+    assert!(b[3] < 6000.0, "{b:?}");
+    reference(&img, "s02-4-cadrage-mur");
+    let e = t
+        .render(json!({"object_ids": ["01a24f84-4c00-7000-8000-00000000ffff"]}))
+        .unwrap_err();
+    assert_eq!(e.code, "object_not_found");
+}
+
+#[test]
+fn req08_reperes() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    let Some((_, img)) = t
+        .render(json!({"labels": true, "width": 480, "height": 380}))
+        .unwrap()
+    else {
+        return;
+    };
+    // Repères en bleu.
+    let blue = (0..img.height)
+        .flat_map(|y| (0..img.width).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            let p = img.pixel(x, y);
+            p[2] > 150 && p[0] < 100
+        })
+        .count();
+    reference(&img, "s02-4-reperes");
+    assert!(blue > 50, "{blue}");
+}
+
+#[test]
+fn req09_image_trop_grande() {
+    let mut t = T::new();
+    let e = t.render(json!({"width": 8000})).unwrap_err();
+    assert_eq!(e.code, "image_too_large");
+    assert_eq!(e.path.as_str(), "/width");
+    let e = t.render(json!({"view": "3d"})).unwrap_err();
+    assert_eq!(e.code, "view_not_found");
+}

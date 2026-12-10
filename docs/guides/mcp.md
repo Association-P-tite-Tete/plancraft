@@ -43,6 +43,9 @@ l'application (`PLANCRAFT_DATA_DIR` pour le changer).
 ## Résultats et erreurs
 
 - Succès : `structuredContent` = sortie de la commande, recopiée en texte JSON dans `content`.
+- Image : `view.render` rend en plus son PNG en contenu image (`type: "image"`, `mimeType:
+  "image/png"`) à la place du texte JSON ; pour comprendre un projet, commencer par
+  `project.describe` avec `detail: "summary"`, puis `view.render` avec `labels: true`.
 - Échec d'une commande : résultat `isError: true`, `structuredContent.error` =
   `{code, message_key, message, params, path}` (erreur structurée du registre, message traduit).
 - Outil inconnu ou ressource inconnue : erreur de protocole -32602.

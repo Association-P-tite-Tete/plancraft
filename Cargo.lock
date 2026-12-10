@@ -1526,6 +1526,7 @@ dependencies = [
  "clap",
  "plancraft-commands",
  "plancraft-mcp",
+ "plancraft-render",
  "predicates",
  "schemars",
  "serde",
@@ -1564,6 +1565,7 @@ version = "0.0.1"
 dependencies = [
  "axum",
  "plancraft-commands",
+ "plancraft-render",
  "rmcp",
  "serde_json",
  "tokio",
@@ -1586,6 +1588,7 @@ dependencies = [
 name = "plancraft-render"
 version = "0.0.1"
 dependencies = [
+ "base64",
  "bytemuck",
  "lyon",
  "plancraft-commands",
@@ -1594,6 +1597,8 @@ dependencies = [
  "png",
  "pollster",
  "rstar",
+ "schemars",
+ "serde",
  "serde_json",
  "wgpu",
 ]

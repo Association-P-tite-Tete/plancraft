@@ -43,15 +43,16 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
+| Objets (`object.*`) | [`object.get`](#objectget) |
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
-| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave) |
+| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
-| Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.zoom`](#viewzoom) |
+| Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.zoom`](#viewzoom) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
 | Fenêtres (`window.*`) | [`window.place`](#windowplace) |
@@ -983,6 +984,40 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_foun
 
 Schéma : [`commands/lining.list.schema.json`](commands/lining.list.schema.json)
 
+## Objets (`object.*`)
+
+Accès à un objet quelconque du projet par son identifiant, quelle que soit sa catégorie.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `object.get` | read | Donne toutes les propriétés d'un objet du projet, et ses valeurs calculées. |
+
+### `object.get`
+
+**read** : Donne toutes les propriétés d'un objet du projet, et ses valeurs calculées.
+
+- En bref : entrée `{doc, object_id}` ; sortie `{units: "mm", object: {id, short_id, category, level_id, bbox, properties, computed}}` ; `properties` = toutes les propriétés enregistrées (une baie ou un doublage porte en plus `wall_id`) ; `computed` = valeurs calculées (longueur d'un mur, surface d'une pièce, marches d'un escalier…)
+- Erreurs : `doc_not_found`, `object_not_found`
+- Story : S02.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `object_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `object` | FullObject | oui |  |
+| `units` | texte | oui | Unité des longueurs : `mm`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
+
+Schéma : [`commands/object.get.schema.json`](commands/object.get.schema.json)
+
 ## Ouvertures (`opening.*`)
 
 Ouvertures percées dans les murs : portes (`door.place`, S03.4) et fenêtres (`window.place`,
@@ -1169,6 +1204,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `project.close` | session | Ferme le document et libère son identifiant. |
+| `project.describe` | read | Décrit le projet pour une IA : niveaux, comptes et objets (identifiants, catégories, propriétés principales), avec filtres et pages. |
 | `project.describe_schema` | read | Renvoie le schéma de project.json et sa version. |
 | `project.new` | session | Crée un projet d'un niveau « RDC » et l'ouvre dans l'espace de travail. |
 | `project.open` | session | Ouvre un fichier .plancraft et renvoie l'identifiant du document. |
@@ -1194,6 +1230,41 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/project.close.schema.json`](commands/project.close.schema.json)
+
+### `project.describe`
+
+**read** : Décrit le projet pour une IA : niveaux, comptes et objets (identifiants, catégories, propriétés principales), avec filtres et pages.
+
+- En bref : lecture pour une IA ; entrée `{doc, detail?: "summary"|"full", level_ids?, categories?, bbox?, limit?, cursor?}` ; sortie `{units: "mm", project, levels: [{id, name, kind, elevation, storey_height, floor_thickness, counts, room_area_mm2}], totals: {objects, room_area_mm2}, objects?: [{id, short_id, category, level_id, bbox, props}], next_cursor?}` ; catégories `wall`, `partition`, `lining`, `door`, `window`, `room`, `slab`, `slab_opening`, `stair` ; `bbox` retient les objets dont l'emprise touche la zone ; `summary` ne donne que les comptes et surfaces ; 500 objets par page par défaut, `next_cursor` à repasser dans `cursor` ; `short_id` = 6 derniers chiffres hexadécimaux de l'identifiant (repères de `view.render`) ; les contours détaillés sont dans `object.get`
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_input` (catégorie inconnue, curseur invalide)
+- Story : S02.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bbox` | tableau de nombre ou `null` | non | Zone `[xmin, ymin, xmax, ymax]` en mm : objets dont l'emprise la touche. |
+| `categories` | tableau de texte ou `null` | non | Catégories retenues : `wall`, `partition`, `lining`, `door`, `window`, `room`, `slab`, `slab_opening`, `stair`. |
+| `cursor` | texte ou `null` | non | Curseur rendu par la page précédente. |
+| `detail` | `summary`, `full` | non |  |
+| `doc` | texte | oui | Document visé. |
+| `level_ids` | tableau de texte ou `null` | non | Niveaux retenus (identifiants) ; par défaut tous. |
+| `limit` | entier ou `null` (min 1) | non | Objets par page (500 par défaut). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `levels` | tableau de DescribedLevel | oui |  |
+| `next_cursor` | texte ou `null` | non | Curseur de la page suivante. |
+| `objects` | tableau de DescribedObject ou `null` | non | Objets (absent en `detail: "summary"`). |
+| `project` | DescribedProject | oui |  |
+| `totals` | Totals | oui |  |
+| `units` | texte | oui | Unité des longueurs : toujours `mm` (surfaces en mm²). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/project.describe.schema.json`](commands/project.describe.schema.json)
 
 ### `project.describe_schema`
 
@@ -2087,6 +2158,7 @@ noir).
 | `view.get` | read | Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille. |
 | `view.pan` | session | Déplace la vue plan. |
 | `view.plan.set` | write | Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille. |
+| `view.render` | read | Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs. |
 | `view.zoom` | session | Zoome la vue plan autour d'un point qui reste fixe à l'écran. |
 
 ### `view.fit`
@@ -2206,6 +2278,42 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `level_not_found`, `style_not_found`, `view_not_found`.
 
 Schéma : [`commands/view.plan.set.schema.json`](commands/view.plan.set.schema.json)
+
+### `view.render`
+
+**read** : Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs.
+
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; la vue `3d` arrive avec S06.2 ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
+- Story : S02.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bbox` | tableau de nombre ou `null` | non | Zone à cadrer `[xmin, ymin, xmax, ymax]` en mm. |
+| `doc` | texte | oui | Document visé. |
+| `height` | entier ou `null` (min 1) | non | Hauteur en pixels (768 par défaut, 4096 au plus). |
+| `labels` | booléen | non | Superpose l'identifiant court de chaque objet visible. |
+| `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue (ou celui des objets cadrés). |
+| `object_ids` | tableau de texte ou `null` | non | Objets à cadrer. |
+| `view` | texte | non | Vue : `plan` (vue plan du document) ou identifiant d'une autre vue ; `3d` arrive avec la vue 3D (S06.2). |
+| `width` | entier ou `null` (min 1) | non | Largeur en pixels (1024 par défaut, 4096 au plus). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bbox` | tableau de nombre | oui | Partie du projet montrée `[xmin, ymin, xmax, ymax]` en mm. |
+| `height` | entier (min 0) | oui |  |
+| `level_id` | texte ou `null` | non |  |
+| `png_base64` | texte | oui | Image PNG encodée en base64 (contenu image en MCP). |
+| `scale` | texte | oui | Échelle de la vue `1:50`. |
+| `width` | entier (min 0) | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `object_not_found`, `render_unavailable`, `view_not_found`.
+
+Schéma : [`commands/view.render.schema.json`](commands/view.render.schema.json)
 
 ### `view.zoom`
 

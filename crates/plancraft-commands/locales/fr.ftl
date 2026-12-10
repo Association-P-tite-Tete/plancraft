@@ -215,3 +215,9 @@ stair-restore-summary = Remet les escaliers d'un niveau tels qu'ils étaient (an
 stair-check-summary = Contrôle un escalier : hauteur de marche, loi de Blondel, échappée, trémie d'arrivée.
 stair-list-summary = Liste les escaliers avec leurs paramètres et leur calcul.
 error-stair-not-found = L'escalier « { $stair_id } » n'existe pas.
+
+project-describe-summary = Décrit le projet pour une IA : niveaux, comptes et objets (identifiants, catégories, propriétés principales), avec filtres et pages.
+object-get-summary = Donne toutes les propriétés d'un objet du projet, et ses valeurs calculées.
+view-render-summary = Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs.
+error-image-too-large = Image trop grande : { $max } pixels de côté au plus.
+error-render-unavailable = Aucun moteur de rendu disponible sur cette machine.
