@@ -82,7 +82,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 ## project.describe
 
-- En bref : lecture pour une IA ; entrée `{doc, detail?: "summary"|"full", level_ids?, categories?, bbox?, limit?, cursor?}` ; sortie `{units: "mm", project, levels: [{id, name, kind, elevation, storey_height, floor_thickness, counts, room_area_mm2}], totals: {objects, room_area_mm2}, objects?: [{id, short_id, category, level_id, bbox, props}], next_cursor?}` ; catégories `wall`, `partition`, `lining`, `door`, `window`, `room`, `slab`, `slab_opening`, `stair` ; `bbox` retient les objets dont l'emprise touche la zone ; `summary` ne donne que les comptes et surfaces ; 500 objets par page par défaut, `next_cursor` à repasser dans `cursor` ; `short_id` = 6 derniers chiffres hexadécimaux de l'identifiant (repères de `view.render`) ; les contours détaillés sont dans `object.get`
+- En bref : lecture pour une IA ; entrée `{doc, detail?: "summary"|"full", level_ids?, categories?, bbox?, limit?, cursor?}` ; sortie `{units: "mm", project, levels: [{id, name, kind, elevation, storey_height, floor_thickness, counts, room_area_mm2}], totals: {objects, room_area_mm2}, objects?: [{id, short_id, category, layer_category, layer_id, level_id, bbox, props}], next_cursor?}` ; catégories `wall`, `partition`, `lining`, `door`, `window`, `room`, `slab`, `slab_opening`, `stair`, ou catégories de calque (`opening` retient portes et fenêtres, S01.5) ; `bbox` retient les objets dont l'emprise touche la zone ; `summary` ne donne que les comptes et surfaces ; 500 objets par page par défaut, `next_cursor` à repasser dans `cursor` ; `short_id` = 6 derniers chiffres hexadécimaux de l'identifiant (repères de `view.render`) ; les contours détaillés sont dans `object.get`
 - Erreurs : `doc_not_found`, `level_not_found`, `invalid_input` (catégorie inconnue, curseur invalide)
 - Story : S02.4
 
@@ -155,6 +155,45 @@ Voir aussi le domaine `autosave` : même stockage.
 
 - En bref : entrée `{doc, archive_id}` (`recovery` pour la récupération) ; sortie `{doc, warnings}` : nouveau document ; une archive datée s'ouvre sans fichier, la récupération reprend le fichier du projet
 - Story : S01.7
+
+# Domaine layer : Calques
+
+Chaque objet a une catégorie fixe, dérivée de son type (`wall` : murs, cloisons, doublages ;
+`opening` : portes, fenêtres ; `room` ; `slab` : planchers, trémies ; `stair` ; puis `electrical`,
+`plumbing`, `furniture`, `dimension`, `text` pour les objets à venir) et exactement un calque :
+celui où il a été rangé, sinon le calque par défaut de sa catégorie, créé avec le projet et
+protégé. La visibilité d'un calque se règle par vue ; le verrou vaut pour tout le projet : toute
+commande qui modifierait, supprimerait ou créerait un objet d'un calque verrouillé est refusée
+avec `layer_locked` (contrôle commun du registre, après la commande et avant le recalcul des
+pièces). Toutes les commandes de calques s'annulent par `layer.restore`.
+
+## layer.create
+
+- En bref : entrée `{doc, name, color?: "#rrggbb", layer_id?}` ; calque visible et déverrouillé ; nom unique sans tenir compte de la casse ; sortie `{layer_id}`
+- Erreurs : `doc_not_found`, `layer_name_taken`
+- Story : S01.5
+
+## layer.update
+
+- En bref : entrée `{doc, layer_id, name?, color?, locked?, visibility?: {view_id: bool}}` ; `visibility` masque (`false`) ou affiche (`true`) le calque dans les vues nommées ; sortie `{layer_id}`
+- Erreurs : `doc_not_found`, `layer_not_found`, `layer_name_taken`, `view_not_found`
+- Story : S01.5
+
+## layer.delete
+
+- En bref : entrée `{doc, layer_id}` ; les objets du calque reviennent dans le calque par défaut de leur catégorie ; sortie `{moved}`
+- Erreurs : `doc_not_found`, `layer_not_found`, `layer_protected` (calque par défaut)
+- Story : S01.5
+
+## layer.list
+
+- En bref : entrée `{doc}` ; sortie `{layers: [{layer_id, name, color?, locked, default_for?, object_count, hidden_in}]}` ; `default_for` : catégorie dont c'est le calque par défaut ; `hidden_in` : vues où le calque est masqué
+- Story : S01.5
+
+## layer.restore
+
+- En bref : remet tout l'état des calques d'un document (calques, rangement des objets, calques masqués par vue) ; inverse de toutes les commandes de calques
+- Story : S01.5
 
 # Domaine level : Niveaux
 
@@ -625,7 +664,13 @@ Accès à un objet quelconque du projet par son identifiant, quelle que soit sa 
 
 - En bref : entrée `{doc, object_id}` ; sortie `{units: "mm", object: {id, short_id, category, level_id, bbox, properties, computed}}` ; `properties` = toutes les propriétés enregistrées (une baie ou un doublage porte en plus `wall_id`) ; `computed` = valeurs calculées (longueur d'un mur, surface d'une pièce, marches d'un escalier…)
 - Erreurs : `doc_not_found`, `object_not_found`
-- Story : S02.4
+- Story : S02.4 ; `layer_category` et `layer_id` ajoutés par S01.5
+
+## object.set_layer
+
+- En bref : entrée `{doc, object_ids, layer_id}` ; range les objets dans le calque (le calque par défaut de leur catégorie les y remet) ; sortie `{count}` ; refusé si le calque de départ ou d'arrivée est verrouillé
+- Erreurs : `doc_not_found`, `layer_not_found`, `object_not_found`, `layer_locked`
+- Story : S01.5
 
 # Domaine view : Vue
 

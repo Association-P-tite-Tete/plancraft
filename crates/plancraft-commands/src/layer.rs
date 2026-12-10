@@ -1,0 +1,573 @@
+//! Calques et catégories d'objets (S01.5) : `layer.create`, `layer.update`, `layer.delete`,
+//! `layer.list`, `layer.restore`, `object.set_layer`, et le contrôle du verrou commun à toutes
+//! les commandes modifiantes ([`guard`]).
+//!
+//! Chaque objet a une catégorie fixe, dérivée de son type ([`category_of`]), et exactement un
+//! calque : celui où il a été rangé (`Project::object_layers`), sinon le calque par défaut de sa
+//! catégorie. La visibilité d'un calque dépend de la vue (`PlanView::hidden_layers`) ; le verrou
+//! vaut pour tout le projet.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use plancraft_model::{DrawingLayer, LayerCategory, Project, ProjectId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::describe::{find_object, level_objects};
+use crate::file::Nothing;
+use crate::project::Workspace;
+use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
+
+/// Catégorie de calque d'un type d'objet de `project.describe` (`wall`, `door`…).
+pub fn category_of(kind: &str) -> Option<LayerCategory> {
+    Some(match kind {
+        "wall" | "partition" | "lining" => LayerCategory::Wall,
+        "door" | "window" => LayerCategory::Opening,
+        "room" => LayerCategory::Room,
+        "slab" | "slab_opening" => LayerCategory::Slab,
+        "stair" => LayerCategory::Stair,
+        _ => return None,
+    })
+}
+
+/// Calque d'un objet de type `kind`.
+pub fn layer_of<'a>(p: &'a Project, id: ProjectId, kind: &str) -> Option<&'a DrawingLayer> {
+    p.layer_of(id, category_of(kind)?)
+}
+
+/// Objets d'un projet : identifiant → (type, propriétés).
+fn objects(p: &Project) -> BTreeMap<ProjectId, (&'static str, Value)> {
+    p.levels
+        .iter()
+        .flat_map(|l| level_objects(p, l))
+        .map(|o| (o.id, (o.category, o.full)))
+        .collect()
+}
+
+fn locked_layers(p: &Project) -> BTreeSet<ProjectId> {
+    p.layers.iter().filter(|l| l.locked).map(|l| l.id).collect()
+}
+
+fn layer_locked(layer: &DrawingLayer, object: ProjectId) -> CommandError {
+    CommandError::new("layer_locked")
+        .param("layer", layer.name.clone())
+        .param("object_id", object.to_string())
+}
+
+/// Contrôle du verrou (S01.5/REQ-06), commun à toutes les commandes modifiantes : un objet d'un
+/// calque verrouillé ne peut être ni modifié, ni supprimé, ni créé. Les pièces et planchers
+/// recalculés à la suite d'une commande ne comptent pas (le contrôle passe avant).
+pub fn guard(before: &Workspace, after: &Workspace) -> Result<(), CommandError> {
+    for (name, doc) in &after.docs {
+        let Some(old) = before.docs.get(name).map(|d| &d.project) else {
+            continue;
+        };
+        let new = &doc.project;
+        let (old_locked, new_locked) = (locked_layers(old), locked_layers(new));
+        if old_locked.is_empty() && new_locked.is_empty() {
+            continue;
+        }
+        let (old_objects, new_objects) = (objects(old), objects(new));
+        for (id, (kind, full)) in &old_objects {
+            let Some(layer) = layer_of(old, *id, kind).filter(|l| old_locked.contains(&l.id))
+            else {
+                continue;
+            };
+            if new_objects.get(id).map(|(_, f)| f) != Some(full) {
+                return Err(layer_locked(layer, *id));
+            }
+        }
+        for (id, (kind, _)) in &new_objects {
+            if old_objects.contains_key(id) {
+                continue;
+            }
+            if let Some(layer) = layer_of(new, *id, kind).filter(|l| new_locked.contains(&l.id)) {
+                return Err(layer_locked(layer, *id));
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn layer_not_found(id: ProjectId) -> CommandError {
+    CommandError::new("layer_not_found")
+        .param("layer_id", id.to_string())
+        .at("/layer_id")
+}
+
+/// État complet des calques d'un document : ce que `layer.restore` remet.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RestoreInput {
+    /// Document visé.
+    pub doc: String,
+    pub layers: Vec<DrawingLayer>,
+    /// Calque des objets rangés hors de leur calque par défaut.
+    #[serde(default)]
+    pub object_layers: BTreeMap<ProjectId, ProjectId>,
+    /// Calques masqués, par vue.
+    #[serde(default)]
+    pub hidden: BTreeMap<String, Vec<ProjectId>>,
+}
+
+fn snapshot(ws: &Workspace, doc: &str) -> Result<RestoreInput, CommandError> {
+    let d = ws.doc(doc)?;
+    Ok(RestoreInput {
+        doc: doc.to_owned(),
+        layers: d.project.layers.clone(),
+        object_layers: d.project.object_layers.clone(),
+        hidden: d
+            .views
+            .iter()
+            .map(|(k, v)| (k.clone(), v.hidden_layers.clone()))
+            .collect(),
+    })
+}
+
+fn restore_inverse(state: RestoreInput) -> Inverse {
+    Inverse::new(LayerRestore::NAME, state)
+}
+
+fn check_color(color: &Option<String>) -> Result<(), CommandError> {
+    match color {
+        Some(c)
+            if !(c.len() == 7
+                && c.starts_with('#')
+                && c[1..].chars().all(|c| c.is_ascii_hexdigit())) =>
+        {
+            Err(CommandError::new(crate::codes::INVALID_INPUT)
+                .param("field", "/color")
+                .param("detail", "couleur #rrggbb attendue")
+                .at("/color"))
+        }
+        _ => Ok(()),
+    }
+}
+
+fn check_name(p: &Project, name: &str, except: Option<ProjectId>) -> Result<(), CommandError> {
+    let taken = p
+        .layers
+        .iter()
+        .any(|l| Some(l.id) != except && l.name.to_lowercase() == name.to_lowercase());
+    if taken {
+        return Err(CommandError::new("layer_name_taken")
+            .param("name", name.to_owned())
+            .at("/name"));
+    }
+    Ok(())
+}
+
+// --- layer.create ----------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreateInput {
+    /// Document visé.
+    pub doc: String,
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Couleur `#rrggbb`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// Identifiant imposé (rejeu) ; par défaut un nouveau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer_id: Option<ProjectId>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct LayerOutput {
+    pub layer_id: ProjectId,
+}
+
+pub struct LayerCreate;
+impl CommandInfo for LayerCreate {
+    type Input = CreateInput;
+    type Output = LayerOutput;
+    const NAME: &'static str = "layer.create";
+    const SUMMARY_KEY: &'static str = "layer-create-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "layer_name_taken"];
+}
+impl Mutation<Workspace> for LayerCreate {
+    fn run(
+        &self,
+        input: CreateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<LayerOutput>, CommandError> {
+        check_color(&input.color)?;
+        let before = snapshot(ws, &input.doc)?;
+        let new_id = ws.new_id();
+        let id = input.layer_id.unwrap_or(new_id);
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        check_name(p, &input.name, None)?;
+        p.layers.push(DrawingLayer {
+            id,
+            name: input.name,
+            color: input.color,
+            locked: false,
+            default_for: None,
+        });
+        Ok(Done {
+            output: LayerOutput { layer_id: id },
+            inverse: restore_inverse(before),
+        })
+    }
+}
+
+// --- layer.update ----------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UpdateInput {
+    /// Document visé.
+    pub doc: String,
+    pub layer_id: ProjectId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1))]
+    pub name: Option<String>,
+    /// Couleur `#rrggbb`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locked: Option<bool>,
+    /// Visibilité par vue : `{ "plan": false }` masque le calque dans la vue `plan`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visibility: Option<BTreeMap<String, bool>>,
+}
+
+pub struct LayerUpdate;
+impl CommandInfo for LayerUpdate {
+    type Input = UpdateInput;
+    type Output = LayerOutput;
+    const NAME: &'static str = "layer.update";
+    const SUMMARY_KEY: &'static str = "layer-update-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "layer_not_found",
+        "layer_name_taken",
+        "view_not_found",
+    ];
+}
+impl Mutation<Workspace> for LayerUpdate {
+    fn run(
+        &self,
+        input: UpdateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<LayerOutput>, CommandError> {
+        check_color(&input.color)?;
+        let before = snapshot(ws, &input.doc)?;
+        let doc = ws.doc_mut(&input.doc)?;
+        let id = input.layer_id;
+        if let Some(name) = &input.name {
+            check_name(&doc.project, name, Some(id))?;
+        }
+        let layer = doc
+            .project
+            .layers
+            .iter_mut()
+            .find(|l| l.id == id)
+            .ok_or_else(|| layer_not_found(id))?;
+        if let Some(name) = input.name {
+            layer.name = name;
+        }
+        if input.color.is_some() {
+            layer.color = input.color;
+        }
+        if let Some(locked) = input.locked {
+            layer.locked = locked;
+        }
+        for (view_id, visible) in input.visibility.unwrap_or_default() {
+            let view = doc
+                .views
+                .get_mut(&view_id)
+                .ok_or_else(|| crate::view::view_not_found(&view_id).at("/visibility"))?;
+            view.hidden_layers.retain(|l| *l != id);
+            if !visible {
+                view.hidden_layers.push(id);
+            }
+        }
+        Ok(Done {
+            output: LayerOutput { layer_id: id },
+            inverse: restore_inverse(before),
+        })
+    }
+}
+
+// --- layer.delete ----------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DeleteInput {
+    /// Document visé.
+    pub doc: String,
+    pub layer_id: ProjectId,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct DeleteOutput {
+    /// Objets revenus dans le calque par défaut de leur catégorie.
+    pub moved: usize,
+}
+
+pub struct LayerDelete;
+impl CommandInfo for LayerDelete {
+    type Input = DeleteInput;
+    type Output = DeleteOutput;
+    const NAME: &'static str = "layer.delete";
+    const SUMMARY_KEY: &'static str = "layer-delete-summary";
+    const ERRORS: &'static [&'static str] =
+        &["doc_not_found", "layer_not_found", "layer_protected"];
+}
+impl Mutation<Workspace> for LayerDelete {
+    fn run(
+        &self,
+        input: DeleteInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<DeleteOutput>, CommandError> {
+        let before = snapshot(ws, &input.doc)?;
+        let doc = ws.doc_mut(&input.doc)?;
+        let id = input.layer_id;
+        let layer = doc
+            .project
+            .layers
+            .iter()
+            .find(|l| l.id == id)
+            .ok_or_else(|| layer_not_found(id))?;
+        if layer.default_for.is_some() {
+            return Err(CommandError::new("layer_protected")
+                .param("layer", layer.name.clone())
+                .at("/layer_id"));
+        }
+        let existing = objects(&doc.project);
+        let p = &mut doc.project;
+        let mut moved = 0;
+        p.object_layers.retain(|object, layer| {
+            if *layer != id {
+                return true;
+            }
+            moved += usize::from(existing.contains_key(object));
+            false
+        });
+        p.layers.retain(|l| l.id != id);
+        for view in doc.views.values_mut() {
+            view.hidden_layers.retain(|l| *l != id);
+        }
+        Ok(Done {
+            output: DeleteOutput { moved },
+            inverse: restore_inverse(before),
+        })
+    }
+}
+
+// --- layer.restore ---------------------------------------------------------------------------
+
+pub struct LayerRestore;
+impl CommandInfo for LayerRestore {
+    type Input = RestoreInput;
+    type Output = Nothing;
+    const NAME: &'static str = "layer.restore";
+    const SUMMARY_KEY: &'static str = "layer-restore-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+}
+impl Mutation<Workspace> for LayerRestore {
+    fn run(&self, input: RestoreInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let before = snapshot(ws, &input.doc)?;
+        let doc = ws.doc_mut(&input.doc)?;
+        doc.project.layers = input.layers;
+        doc.project.object_layers = input.object_layers;
+        for (view_id, view) in doc.views.iter_mut() {
+            view.hidden_layers = input.hidden.get(view_id).cloned().unwrap_or_default();
+        }
+        Ok(Done {
+            output: Nothing {},
+            inverse: restore_inverse(before),
+        })
+    }
+}
+
+// --- layer.list ------------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListInput {
+    /// Document visé.
+    pub doc: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct ListedLayer {
+    pub layer_id: ProjectId,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    pub locked: bool,
+    /// Catégorie dont c'est le calque par défaut (calque protégé).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub default_for: Option<LayerCategory>,
+    /// Nombre d'objets du calque.
+    pub object_count: usize,
+    /// Vues où le calque est masqué.
+    pub hidden_in: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct ListOutput {
+    pub layers: Vec<ListedLayer>,
+}
+
+pub struct LayerList;
+impl CommandInfo for LayerList {
+    type Input = ListInput;
+    type Output = ListOutput;
+    const NAME: &'static str = "layer.list";
+    const SUMMARY_KEY: &'static str = "layer-list-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+}
+impl Query<Workspace> for LayerList {
+    fn run(&self, input: ListInput, ws: &Workspace) -> Result<ListOutput, CommandError> {
+        let doc = ws.doc(&input.doc)?;
+        let p = &doc.project;
+        let mut counts: BTreeMap<ProjectId, usize> = BTreeMap::new();
+        for (id, (kind, _)) in objects(p) {
+            if let Some(l) = layer_of(p, id, kind) {
+                *counts.entry(l.id).or_default() += 1;
+            }
+        }
+        Ok(ListOutput {
+            layers: p
+                .layers
+                .iter()
+                .map(|l| ListedLayer {
+                    layer_id: l.id,
+                    name: l.name.clone(),
+                    color: l.color.clone(),
+                    locked: l.locked,
+                    default_for: l.default_for,
+                    object_count: counts.get(&l.id).copied().unwrap_or(0),
+                    hidden_in: doc
+                        .views
+                        .iter()
+                        .filter(|(_, v)| v.hidden_layers.contains(&l.id))
+                        .map(|(k, _)| k.clone())
+                        .collect(),
+                })
+                .collect(),
+        })
+    }
+}
+
+// --- object.set_layer ------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetLayerInput {
+    /// Document visé.
+    pub doc: String,
+    #[schemars(length(min = 1))]
+    pub object_ids: Vec<ProjectId>,
+    pub layer_id: ProjectId,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct CountOutput {
+    pub count: usize,
+}
+
+pub struct ObjectSetLayer;
+impl CommandInfo for ObjectSetLayer {
+    type Input = SetLayerInput;
+    type Output = CountOutput;
+    const NAME: &'static str = "object.set_layer";
+    const SUMMARY_KEY: &'static str = "object-set-layer-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "layer_not_found",
+        "object_not_found",
+        "layer_locked",
+    ];
+}
+impl Mutation<Workspace> for ObjectSetLayer {
+    fn run(
+        &self,
+        input: SetLayerInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<CountOutput>, CommandError> {
+        let before = snapshot(ws, &input.doc)?;
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let target = p
+            .layers
+            .iter()
+            .find(|l| l.id == input.layer_id)
+            .cloned()
+            .ok_or_else(|| layer_not_found(input.layer_id))?;
+        for (i, id) in input.object_ids.iter().enumerate() {
+            let o = find_object(p, *id).ok_or_else(|| {
+                CommandError::new("object_not_found")
+                    .param("object_id", id.to_string())
+                    .at(format!("/object_ids/{i}"))
+            })?;
+            let category = category_of(o.category).ok_or_else(|| {
+                CommandError::new("object_not_found")
+                    .param("object_id", id.to_string())
+                    .at(format!("/object_ids/{i}"))
+            })?;
+            let current = p.layer_of(*id, category).cloned();
+            for layer in current.iter().chain([&target]) {
+                if layer.locked {
+                    return Err(layer_locked(layer, *id));
+                }
+            }
+            if target.default_for == Some(category) {
+                p.object_layers.remove(id);
+            } else {
+                p.object_layers.insert(*id, target.id);
+            }
+        }
+        Ok(Done {
+            output: CountOutput {
+                count: input.object_ids.iter().collect::<BTreeSet<_>>().len(),
+            },
+            inverse: restore_inverse(before),
+        })
+    }
+}
+
+pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_mutation(LayerCreate)?;
+    reg.register_mutation(LayerUpdate)?;
+    reg.register_mutation(LayerDelete)?;
+    reg.register_mutation(LayerRestore)?;
+    reg.register_query(LayerList)?;
+    reg.register_mutation(ObjectSetLayer)?;
+    reg.set_guard(guard);
+    Ok(())
+}
+
+/// Projet tel qu'une vue le montre (S01.5/REQ-05) : sans les objets des calques masqués dans la
+/// vue. Une ouverture ou un doublage disparaît aussi avec son mur.
+pub fn visible_project<'a>(p: &'a Project, hidden: &[ProjectId]) -> std::borrow::Cow<'a, Project> {
+    if hidden.is_empty() {
+        return std::borrow::Cow::Borrowed(p);
+    }
+    let shown =
+        |id: ProjectId, kind: &str| layer_of(p, id, kind).is_none_or(|l| !hidden.contains(&l.id));
+    let mut v = p.clone();
+    for level in &mut v.levels {
+        level.walls.retain(|w| {
+            let kind = match w.category {
+                plancraft_model::WallCategory::Partition => "partition",
+                _ => "wall",
+            };
+            shown(w.id, kind)
+        });
+        for w in &mut level.walls {
+            w.openings.retain(|o| shown(o.id, "door"));
+            w.linings.retain(|l| shown(l.id, "lining"));
+        }
+        level.rooms.retain(|r| shown(r.id, "room"));
+        level.slabs.retain(|s| shown(s.id, "slab"));
+        level.slab_openings.retain(|o| shown(o.id, "slab_opening"));
+        level.stairs.retain(|s| shown(s.id, "stair"));
+    }
+    std::borrow::Cow::Owned(v)
+}

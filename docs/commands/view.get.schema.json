@@ -95,6 +95,14 @@
         "format": "double",
         "type": "number"
       },
+      "hidden_layers": {
+        "description": "Calques masqués dans la vue (S01.5).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
       "level_id": {
         "description": "Niveau affiché (après repli sur le rez-de-chaussée).",
         "format": "uuid",
@@ -148,7 +156,8 @@
       "zoom",
       "viewport",
       "visible",
-      "grid_step"
+      "grid_step",
+      "hidden_layers"
     ],
     "title": "GetOutput",
     "type": "object"

@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les calques du projet avec leur nombre d'objets et les vues où ils sont masqués.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "LayerCategory": {
+        "description": "Catégorie fixe d'un objet, dérivée de son type (S01.5/REQ-01).",
+        "oneOf": [
+          {
+            "enum": [
+              "electrical",
+              "plumbing",
+              "furniture",
+              "text"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "wall",
+            "description": "Murs, cloisons et doublages.",
+            "type": "string"
+          },
+          {
+            "const": "opening",
+            "description": "Portes et fenêtres.",
+            "type": "string"
+          },
+          {
+            "const": "room",
+            "description": "Pièces.",
+            "type": "string"
+          },
+          {
+            "const": "slab",
+            "description": "Planchers et trémies.",
+            "type": "string"
+          },
+          {
+            "const": "stair",
+            "description": "Escaliers.",
+            "type": "string"
+          },
+          {
+            "const": "dimension",
+            "description": "Cotes.",
+            "type": "string"
+          }
+        ]
+      },
+      "ListedLayer": {
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default_for": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LayerCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Catégorie dont c'est le calque par défaut (calque protégé)."
+          },
+          "hidden_in": {
+            "description": "Vues où le calque est masqué.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "layer_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "object_count": {
+            "description": "Nombre d'objets du calque.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "layer_id",
+          "name",
+          "locked",
+          "object_count",
+          "hidden_in"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "layers": {
+        "items": {
+          "$ref": "#/$defs/ListedLayer"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "layers"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "layer.list"
+}

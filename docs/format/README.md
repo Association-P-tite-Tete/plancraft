@@ -11,7 +11,7 @@ conteneur.
 
 ## Règles du format
 
-- **Version** : `schema_version`, entier. La version courante est `12`. Tout champ ajouté
+- **Version** : `schema_version`, entier. La version courante est `13`. Tout champ ajouté
   l'incrémente, avec une migration `n → n+1` sur le JSON brut, testée (INV-9). Un fichier plus
   récent que le logiciel est refusé (`schema_too_new`) ; un fichier plus ancien est migré à la
   lecture.
@@ -114,12 +114,13 @@ plancher, sol fini des pièces qu'il porte, est à `elevation + offset`.
 | 10 | plafond des pièces (`ceiling`) (S04.4) | aucune réécriture : champ facultatif |
 | 11 | trémies des niveaux (`slab_openings` : contour, usage, garde-corps) (S04.2) | aucune réécriture : champ facultatif |
 | 12 | escaliers des niveaux (`stairs` : niveau d'arrivée, forme, origine, direction, largeur, marches, giron, limon, reculement) (S04.3) | aucune réécriture : champ facultatif |
+| 13 | calques (`layers` : nom, couleur, verrou, catégorie par défaut) et rangement des objets hors de leur calque par défaut (`object_layers`) (S01.5) | ajout des calques par défaut, d'identifiants dérivés du projet, nommés dans sa langue |
 
 ## Exemple minimal
 
 ```json
 {
-  "schema_version": 12,
+  "schema_version": 13,
   "id": "019b0a1e-9f40-7000-8000-000000000001",
   "name": "Essai",
   "country": "FR",

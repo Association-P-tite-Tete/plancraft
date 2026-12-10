@@ -157,3 +157,14 @@ error-image-too-large = Image too large: at most { $max } pixels per side.
 error-render-unavailable = No renderer is available on this machine.
 
 view-set-ghost-level-summary = Shows a neighbouring level (below, above or chosen) greyed out under the active level of the plan view, or removes it.
+
+layer-create-summary = Creates a named layer, visible and unlocked.
+layer-update-summary = Renames a layer, changes its colour, locks or unlocks it, hides or shows it in views.
+layer-delete-summary = Deletes a layer; its objects go back to the default layer of their category.
+layer-restore-summary = Restores the state of the layers (undo).
+layer-list-summary = Lists the project layers with their object count and the views where they are hidden.
+object-set-layer-summary = Moves objects to a layer.
+error-layer-name-taken = A layer named "{ $name }" already exists.
+error-layer-not-found = Layer "{ $layer_id }" does not exist.
+error-layer-protected = Layer "{ $layer }" is the default layer of a category: it cannot be deleted.
+error-layer-locked = Layer "{ $layer }" is locked: its objects cannot be modified.

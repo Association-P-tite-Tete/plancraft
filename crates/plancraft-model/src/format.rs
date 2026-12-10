@@ -6,7 +6,7 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 12;
+pub const SCHEMA_VERSION: u32 = 13;
 
 /// Migration du JSON brut d'une version `n` à `n + 1`.
 pub type Migration = fn(Value) -> Result<Value, FormatError>;
@@ -15,7 +15,7 @@ pub type Migration = fn(Value) -> Result<Value, FormatError>;
 /// `MIGRATIONS.len() + 1 == SCHEMA_VERSION`.
 pub const MIGRATIONS: &[Migration] = &[
     v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
-    v10_to_v11, v11_to_v12,
+    v10_to_v11, v11_to_v12, v12_to_v13,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et
@@ -134,6 +134,32 @@ pub fn v10_to_v11(value: Value) -> Result<Value, FormatError> {
 /// Version 11 → 12 (S04.3) : escaliers des niveaux (`stairs`) ; champ facultatif, rien à
 /// réécrire.
 pub fn v11_to_v12(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 12 → 13 (S01.5) : calques (`layers`) et rangement des objets (`object_layers`). Le
+/// projet reçoit les calques par défaut, d'identifiants dérivés du projet, nommés dans sa
+/// langue ; chaque objet est dans le calque par défaut de sa catégorie.
+pub fn v12_to_v13(mut value: Value) -> Result<Value, FormatError> {
+    let id = value
+        .get("id")
+        .and_then(Value::as_str)
+        .and_then(|s| crate::ProjectId::parse_str(s).ok())
+        .ok_or_else(|| FormatError::invalid("/id", "id invalide"))?;
+    let language = value
+        .get("language")
+        .and_then(Value::as_str)
+        .unwrap_or("en")
+        .to_owned();
+    if let Some(obj) = value.as_object_mut() {
+        if !obj.contains_key("layers") {
+            let layers = crate::project::default_layers(id, &language);
+            obj.insert(
+                "layers".into(),
+                serde_json::to_value(layers).expect("calques"),
+            );
+        }
+    }
     Ok(value)
 }
 

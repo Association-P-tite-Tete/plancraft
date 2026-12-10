@@ -58,6 +58,14 @@ pub struct Project {
     pub modified_at: Timestamp,
     /// Niveaux du projet.
     pub levels: Vec<Level>,
+    /// Calques du projet (S01.5) : un calque par défaut par catégorie d'objets, puis ceux créés
+    /// par l'utilisateur.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layers: Vec<DrawingLayer>,
+    /// Calque des objets rangés ailleurs que dans le calque par défaut de leur catégorie
+    /// (identifiant d'objet → identifiant de calque) ; absent : calque par défaut.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub object_layers: BTreeMap<ProjectId, ProjectId>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1041,10 +1049,130 @@ impl Project {
                 slab_openings: Vec::new(),
                 stairs: Vec::new(),
             }],
+            layers: default_layers(id, language.unwrap_or(default_language)),
+            object_layers: BTreeMap::new(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
     }
+
+    /// Calque par défaut d'une catégorie.
+    pub fn default_layer(&self, category: LayerCategory) -> Option<&DrawingLayer> {
+        self.layers.iter().find(|l| l.default_for == Some(category))
+    }
+
+    /// Calque d'un objet de la catégorie donnée (S01.5/REQ-02, REQ-03) : celui où il a été
+    /// rangé, sinon le calque par défaut de sa catégorie.
+    pub fn layer_of(&self, object: ProjectId, category: LayerCategory) -> Option<&DrawingLayer> {
+        self.object_layers
+            .get(&object)
+            .and_then(|id| self.layers.iter().find(|l| l.id == *id))
+            .or_else(|| self.default_layer(category))
+    }
+}
+
+/// Catégorie fixe d'un objet, dérivée de son type (S01.5/REQ-01).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum LayerCategory {
+    /// Murs, cloisons et doublages.
+    Wall,
+    /// Portes et fenêtres.
+    Opening,
+    /// Pièces.
+    Room,
+    /// Planchers et trémies.
+    Slab,
+    /// Escaliers.
+    Stair,
+    Electrical,
+    Plumbing,
+    Furniture,
+    /// Cotes.
+    Dimension,
+    Text,
+}
+
+impl LayerCategory {
+    /// Toutes les catégories, dans l'ordre des calques par défaut.
+    pub const ALL: [LayerCategory; 10] = [
+        Self::Wall,
+        Self::Opening,
+        Self::Room,
+        Self::Slab,
+        Self::Stair,
+        Self::Electrical,
+        Self::Plumbing,
+        Self::Furniture,
+        Self::Dimension,
+        Self::Text,
+    ];
+
+    /// Nom du calque par défaut, dans la langue du projet (français ou anglais).
+    pub fn default_name(self, language: &str) -> &'static str {
+        let fr = language.starts_with("fr");
+        match (self, fr) {
+            (Self::Wall, true) => "Murs",
+            (Self::Wall, false) => "Walls",
+            (Self::Opening, true) => "Ouvertures",
+            (Self::Opening, false) => "Openings",
+            (Self::Room, true) => "Pièces",
+            (Self::Room, false) => "Rooms",
+            (Self::Slab, true) => "Planchers",
+            (Self::Slab, false) => "Floors",
+            (Self::Stair, true) => "Escaliers",
+            (Self::Stair, false) => "Stairs",
+            (Self::Electrical, true) => "Électricité",
+            (Self::Electrical, false) => "Electrical",
+            (Self::Plumbing, true) => "Plomberie",
+            (Self::Plumbing, false) => "Plumbing",
+            (Self::Furniture, true) => "Mobilier",
+            (Self::Furniture, false) => "Furniture",
+            (Self::Dimension, true) => "Cotes",
+            (Self::Dimension, false) => "Dimensions",
+            (Self::Text, true) => "Textes",
+            (Self::Text, false) => "Text",
+        }
+    }
+}
+
+/// Calque du projet (S01.5). La visibilité dépend de la vue (rangée dans la vue) ; le verrou
+/// vaut pour tout le projet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DrawingLayer {
+    /// Identifiant stable (UUID ; dérivé du projet pour les calques par défaut).
+    pub id: ProjectId,
+    /// Nom affiché, unique dans le projet.
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Couleur `#rrggbb`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(regex(pattern = r"^#[0-9a-fA-F]{6}$"))]
+    pub color: Option<String>,
+    /// Verrouillé : ses objets ne peuvent pas être modifiés.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub locked: bool,
+    /// Catégorie dont c'est le calque par défaut (calque protégé).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_for: Option<LayerCategory>,
+}
+
+/// Calques par défaut d'un projet, un par catégorie, d'identifiants dérivés du projet.
+pub fn default_layers(project: ProjectId, language: &str) -> Vec<DrawingLayer> {
+    LayerCategory::ALL
+        .iter()
+        .enumerate()
+        .map(|(i, c)| DrawingLayer {
+            id: derived_id(project, i as u32, b"layer"),
+            name: c.default_name(language).to_owned(),
+            color: None,
+            locked: false,
+            default_for: Some(*c),
+        })
+        .collect()
 }
 
 /// Langue et unités d'affichage par défaut d'un pays (préférences, pas des règles).
