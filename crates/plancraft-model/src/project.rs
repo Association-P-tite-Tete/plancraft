@@ -69,6 +69,10 @@ pub struct Project {
     /// (identifiant d'objet → identifiant de calque) ; absent : calque par défaut.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub object_layers: BTreeMap<ProjectId, ProjectId>,
+    /// Élévations du projet (S06.3) : façades et élévations intérieures, recalculées depuis le
+    /// modèle à chaque lecture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub elevations: Vec<Elevation>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1055,6 +1059,7 @@ impl Project {
             info: ProjectInfo::default(),
             layers: default_layers(id, language.unwrap_or(default_language)),
             object_layers: BTreeMap::new(),
+            elevations: Vec::new(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
@@ -1211,6 +1216,48 @@ impl LayerCategory {
             (Self::Text, false) => "Text",
         }
     }
+}
+
+/// Sorte d'élévation (S06.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ElevationKind {
+    /// Façade : tout le bâtiment vu de l'extérieur, dans une direction.
+    Facade,
+    /// Élévation intérieure : un mur vu depuis la pièce d'un de ses côtés.
+    Interior,
+}
+
+/// Élévation du projet (S06.3) : seulement sa définition ; le dessin est calculé depuis le
+/// modèle à chaque lecture, il suit donc toutes les modifications (REQ-08).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Elevation {
+    /// Identifiant stable (UUID v7), qui sert aussi d'identifiant de vue.
+    pub id: ProjectId,
+    /// Nom affiché, unique dans le projet (ex. `Façade sud`).
+    #[schemars(length(min = 1))]
+    pub name: String,
+    pub kind: ElevationKind,
+    /// Façade : direction vers laquelle elle est tournée, en degrés depuis le nord (axe `+y`)
+    /// dans le sens horaire (0 nord, 90 est, 180 sud, 270 ouest). Intérieure : calculée depuis
+    /// le mur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 360.0))]
+    pub azimuth: Option<f64>,
+    /// Élévation intérieure : mur regardé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_id: Option<ProjectId>,
+    /// Élévation intérieure : côté du mur d'où il est regardé, dans le sens du tracé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub side: Option<WallSide>,
+    /// Profondeur de vue en mm depuis le plan de vue ; absente : sans limite (REQ-09).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub depth: Option<f64>,
+    /// Dénominateur de l'échelle (50 pour 1:50).
+    #[schemars(range(min = 1, max = 100000))]
+    pub scale: u32,
 }
 
 /// Calque du projet (S01.5). La visibilité dépend de la vue (rangée dans la vue) ; le verrou

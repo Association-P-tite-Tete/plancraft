@@ -245,3 +245,11 @@ test-long-task-summary = Commande longue de test : avance par étapes et publie 
 test-long-task-progress = Étape de test en cours
 error-cancelled = La commande a été arrêtée à la demande.
 error-test-failure = Échec simulé à l'étape { $step }.
+
+# Élévations (S06.3)
+elevation-create-summary = Crée une façade (direction ou les quatre façades) ou l'élévation intérieure d'un mur.
+elevation-update-summary = Modifie la profondeur, le nom ou l'échelle d'une élévation.
+elevation-delete-summary = Supprime une élévation.
+elevation-restore-summary = Remet les élévations du projet (annulation des commandes d'élévation).
+elevation-list-summary = Liste les élévations du projet.
+elevation-drawing-summary = Renvoie le dessin vectoriel d'une élévation, arêtes cachées retirées.

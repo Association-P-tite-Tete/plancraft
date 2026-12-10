@@ -575,3 +575,27 @@ fn s01_6_fiche_du_projet_aller_retour_et_migration() {
     assert!(v13.get("info").is_none());
     assert_eq!(plancraft_model::v13_to_v14(v13.clone()).unwrap(), v13);
 }
+
+/// S06.3 : élévations enregistrées (format v15), relues à l'identique ; un fichier v14 n'a rien
+/// à réécrire.
+#[test]
+fn s06_3_elevations_et_migration() {
+    let mut p = sample();
+    p.elevations.push(plancraft_model::Elevation {
+        id: plancraft_model::ProjectId::from_u128(77),
+        name: "Façade sud".into(),
+        kind: plancraft_model::ElevationKind::Facade,
+        azimuth: Some(180.0),
+        wall_id: None,
+        side: None,
+        depth: Some(1000.0),
+        scale: 50,
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["elevations"][0]["kind"], "facade");
+    let v14: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v14.get("elevations").is_none());
+    assert_eq!(plancraft_model::v14_to_v15(v14.clone()).unwrap(), v14);
+}

@@ -39,6 +39,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
+| Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
@@ -475,6 +476,179 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `wall_not_found`, `wall_too_thin`.
 
 Schéma : [`commands/door.place.schema.json`](commands/door.place.schema.json)
+
+## Élévations (`elevation.*`)
+
+Façades et élévations intérieures (S06.3). Le projet garde la définition de chaque élévation
+(direction ou mur et côté, profondeur, échelle) ; le dessin est recalculé depuis le modèle à
+chaque lecture et suit donc toute modification. Projection orthogonale, arêtes cachées retirées,
+sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert aussi de vue pour
+`view.render`. Repère du dessin : `u` en mm depuis le bord gauche, `z` altitude absolue. Un repère
+(triangle et nom) est dessiné en plan pour chaque élévation.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `elevation.create` | write | Crée une façade (direction ou les quatre façades) ou l'élévation intérieure d'un mur. |
+| `elevation.delete` | write | Supprime une élévation. |
+| `elevation.drawing` | read | Renvoie le dessin vectoriel d'une élévation, arêtes cachées retirées. |
+| `elevation.list` | read | Liste les élévations du projet. |
+| `elevation.restore` | write | Remet les élévations du projet (annulation des commandes d'élévation). |
+| `elevation.update` | write | Modifie la profondeur, le nom ou l'échelle d'une élévation. |
+
+### `elevation.create`
+
+**write** : Crée une façade (direction ou les quatre façades) ou l'élévation intérieure d'un mur.
+
+- En bref : entrée `{doc, kind: "facade"|"interior", direction?: "north"|"east"|"south"|"west"|degrés, all_facades?, wall_id?, side?: "left"|"right", depth?, name?, scale?}` ; sortie `{view_ids}` ; inverse : `elevation.restore`
+- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté.
+- Story : S06.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `all_facades` | booléen | non | Façade : les quatre façades, selon les axes principaux du bâtiment (REQ-02). |
+| `depth` | nombre ou `null` | non | Profondeur de vue en mm ; absente : sans limite (façade) ou jusqu'au mur (intérieure). |
+| `direction` | `north`, `east`, `south`, `west` ou nombre ou `null` | non | Façade : point cardinal (`north`, `east`, `south`, `west`) ou azimut en degrés depuis le nord, sens horaire. |
+| `doc` | texte | oui | Document visé. |
+| `ids` | tableau de texte ou `null` | non | Identifiants imposés (rejeu) ; par défaut de nouveaux. |
+| `kind` | `facade`, `interior` | oui |  |
+| `name` | texte ou `null` | non | Nom ; par défaut « Façade sud », « Élévation 1 »… |
+| `scale` | entier ou `null` (min 1, max 100000) | non | Dénominateur de l'échelle (50 par défaut). |
+| `side` | `left`, `right` ou `null` | non | Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens du tracé). |
+| `wall_id` | texte ou `null` | non | Élévation intérieure : mur regardé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_ids` | tableau de texte | oui | Vues créées : identifiants des élévations. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`.
+
+Schéma : [`commands/elevation.create.schema.json`](commands/elevation.create.schema.json)
+
+### `elevation.delete`
+
+**write** : Supprime une élévation.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `elevation.restore`
+- Story : S06.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Élévation visée. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/elevation.delete.schema.json`](commands/elevation.delete.schema.json)
+
+### `elevation.drawing`
+
+**read** : Renvoie le dessin vectoriel d'une élévation, arêtes cachées retirées.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
+- Story : S06.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Élévation visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `drawing` | Drawing | oui | Dessin vectoriel : traits `[u, z]` en mm (u depuis le bord gauche, z altitude), textes. |
+| `name` | texte | oui |  |
+| `paper_mm` | tableau de nombre | oui | Taille du dessin sur le papier `[largeur, hauteur]` en mm, à l'échelle (REQ-05). |
+| `scale` | texte | oui | Échelle `1:50`. |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`, `wall_not_found`.
+
+Schéma : [`commands/elevation.drawing.schema.json`](commands/elevation.drawing.schema.json)
+
+### `elevation.list`
+
+**read** : Liste les élévations du projet.
+
+- En bref : entrée `{doc}` ; sortie `{elevations: [{id, name, kind, azimuth?, wall_id?, side?, depth?, scale}]}`
+- Story : S06.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `elevations` | tableau de Elevation | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/elevation.list.schema.json`](commands/elevation.list.schema.json)
+
+### `elevation.restore`
+
+**write** : Remet les élévations du projet (annulation des commandes d'élévation).
+
+- En bref : inverse commun des commandes `elevation.*` : remet la liste complète des élévations
+- Story : S06.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `elevations` | tableau de Elevation | oui | Élévations du projet à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/elevation.restore.schema.json`](commands/elevation.restore.schema.json)
+
+### `elevation.update`
+
+**write** : Modifie la profondeur, le nom ou l'échelle d'une élévation.
+
+- En bref : entrée `{doc, view_id, depth?: mm|null, name?, scale?}` ; sortie `{view_id}` ; inverse : `elevation.restore`
+- Story : S06.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `depth` | nombre ou `null` | non | Profondeur de vue en mm ; `null` : sans limite. |
+| `doc` | texte | oui | Document visé. |
+| `name` | texte ou `null` | non |  |
+| `scale` | entier ou `null` (min 1, max 100000) | non | Dénominateur de l'échelle. |
+| `view_id` | texte | oui | Élévation visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/elevation.update.schema.json`](commands/elevation.update.schema.json)
 
 ## Types de planchers (`floortype.*`)
 
@@ -2565,7 +2739,7 @@ Entrée :
 | `labels` | booléen | non | Superpose l'identifiant court de chaque objet visible. |
 | `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue (ou celui des objets cadrés). |
 | `object_ids` | tableau de texte ou `null` | non | Objets à cadrer. |
-| `view` | texte | non | Vue : `plan` (vue plan du document) ou identifiant d'une autre vue ; `3d` arrive avec la vue 3D (S06.2). |
+| `view` | texte | non | Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3) ou d'une autre vue ; `3d` arrive avec la vue 3D (S06.2). |
 | `width` | entier ou `null` (min 1) | non | Largeur en pixels (1024 par défaut, 4096 au plus). |
 
 Sortie :

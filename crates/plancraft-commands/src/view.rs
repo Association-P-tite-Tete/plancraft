@@ -331,6 +331,16 @@ const WHITE: [u8; 4] = [255, 255, 255, 255];
 pub const GHOST: [u8; 4] = [140, 165, 205, 255];
 /// Repères d'identifiants superposés aux rendus pour l'IA (S02.4).
 const LABEL_BLUE: [u8; 4] = [20, 90, 200, 255];
+/// Trait de niveau des élévations (S06.3/REQ-10) : fin, en tirets mixtes.
+const LEVEL_MARK: CategoryStyle = CategoryStyle {
+    stroke_mm: 0.18,
+    color: BLACK,
+    dash: Dash::Dashed {
+        on_mm: 6.0,
+        off_mm: 1.5,
+    },
+    fill: None,
+};
 
 fn solid(stroke_mm: f64, color: [u8; 4], fill: Option<[u8; 4]>) -> CategoryStyle {
     CategoryStyle {
@@ -363,6 +373,12 @@ pub fn styles() -> Vec<Style> {
             ("stair", solid(0.25, BLACK, None)),
             ("label", solid(0.35, LABEL_BLUE, None)),
             ("label_background", solid(0.0, WHITE, Some(WHITE))),
+            // Élévations (S06.3) : arêtes vues, parties coupées, traits de niveau, repères.
+            ("elevation", solid(0.25, BLACK, None)),
+            ("elevation_cut", solid(0.7, BLACK, None)),
+            ("level_mark", LEVEL_MARK),
+            ("elevation_marker", solid(0.35, BLACK, None)),
+            ("text", solid(0.18, BLACK, None)),
             (
                 "height_threshold",
                 CategoryStyle {

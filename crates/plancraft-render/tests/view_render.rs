@@ -271,3 +271,118 @@ fn s01_5_req05_calque_masque() {
     let (_, img) = t.render(input).unwrap().unwrap();
     assert_eq!(dark_px(&img), 0);
 }
+
+/// S06.3 REQ-01, REQ-04, REQ-10 : rendu d'une façade (fenêtre, traits de niveau, altitudes).
+#[test]
+fn s06_3_facade_sud_rendue() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    let doc = t.doc.clone();
+    t.reg
+        .execute(
+            "window.place",
+            json!({"doc": doc, "wall_id": t.walls[0], "offset": 2000, "width": 1200, "height": 1250, "sill": 950, "kind": "double"}),
+            &mut t.ws,
+        )
+        .unwrap();
+    t.reg
+        .execute(
+            "level.create",
+            json!({"doc": doc, "name": "R+1", "kind": "storey", "storey_height": 2700, "floor_thickness": 200}),
+            &mut t.ws,
+        )
+        .unwrap();
+    let view = t
+        .reg
+        .execute(
+            "elevation.create",
+            json!({"doc": doc, "kind": "facade", "direction": "south"}),
+            &mut t.ws,
+        )
+        .unwrap()
+        .output["view_ids"][0]
+        .clone();
+    let Some((out, img)) = t
+        .render(json!({"view": view, "width": 600, "height": 300}))
+        .unwrap()
+    else {
+        return;
+    };
+    assert_eq!(out["scale"], "1:50");
+    reference(&img, "s06-3-facade-sud");
+}
+
+/// S06.3 REQ-07 : repère et nom de l'élévation sur le plan.
+#[test]
+fn s06_3_req07_repere_en_plan() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    let doc = t.doc.clone();
+    let input = json!({"width": 400, "height": 400, "bbox": [-1000, -4000, 9000, 6500]});
+    let Some((_, before)) = t.render(input.clone()).unwrap() else {
+        return;
+    };
+    t.reg
+        .execute(
+            "elevation.create",
+            json!({"doc": doc, "kind": "facade", "direction": "south"}),
+            &mut t.ws,
+        )
+        .unwrap();
+    let (_, after) = t.render(input).unwrap().unwrap();
+    // Sous le bâtiment (y < 0, bas de l'image) : le repère et son nom ajoutent des traits.
+    let changed = (after.height * 2 / 3..after.height)
+        .flat_map(|y| (0..after.width).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            let (a, b) = (after.pixel(x, y), before.pixel(x, y));
+            a.iter().zip(b.iter()).any(|(p, q)| p.abs_diff(*q) > 32)
+        })
+        .count();
+    assert!(changed > 100, "{changed}");
+    // Rien ne change au-dessus.
+    let above = (0..after.height / 2)
+        .flat_map(|y| (0..after.width).map(move |x| (x, y)))
+        .filter(|&(x, y)| after.pixel(x, y) != before.pixel(x, y))
+        .count();
+    assert_eq!(above, 0);
+    reference(&after, "s06-3-repere-plan");
+}
+
+/// S06.3 REQ-03, REQ-04 : élévation intérieure du mur sud, vue depuis la pièce.
+#[test]
+fn s06_3_interieure_rendue() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    let doc = t.doc.clone();
+    t.reg
+        .execute(
+            "window.place",
+            json!({"doc": doc, "wall_id": t.walls[0], "offset": 2000, "width": 1200, "height": 1250, "sill": 950, "kind": "single"}),
+            &mut t.ws,
+        )
+        .unwrap();
+    t.reg
+        .execute(
+            "door.place",
+            json!({"doc": doc, "wall_id": t.walls[0], "offset": 5000, "width": 900, "height": 2150, "kind": "swing"}),
+            &mut t.ws,
+        )
+        .unwrap();
+    let view = t
+        .reg
+        .execute(
+            "elevation.create",
+            json!({"doc": doc, "kind": "interior", "wall_id": t.walls[0], "side": "left"}),
+            &mut t.ws,
+        )
+        .unwrap()
+        .output["view_ids"][0]
+        .clone();
+    let Some((_, img)) = t
+        .render(json!({"view": view, "width": 600, "height": 300}))
+        .unwrap()
+    else {
+        return;
+    };
+    reference(&img, "s06-3-interieure");
+}

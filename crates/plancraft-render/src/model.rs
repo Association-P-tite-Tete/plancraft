@@ -184,6 +184,8 @@ pub fn plan_scene(p: &Project) -> Scene {
                 });
             }
         }
+        // Repères des élévations (S06.3/REQ-07).
+        items.extend(crate::elevation::markers(p, level));
         for ring in &geom.outline {
             let mut closed = ring.clone();
             if let Some(first) = ring.first() {

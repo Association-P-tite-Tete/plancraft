@@ -39,6 +39,7 @@ mod builtin;
 pub mod ceiling;
 mod command;
 pub mod describe;
+pub mod elevation;
 mod error;
 pub mod file;
 #[cfg(not(target_arch = "wasm32"))]

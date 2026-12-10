@@ -593,6 +593,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::describe::register(reg)?;
     crate::layer::register(reg)?;
     crate::template::register(reg)?;
+    crate::elevation::register(reg)?;
     crate::history::register(reg)
 }
 
