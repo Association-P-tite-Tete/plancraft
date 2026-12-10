@@ -20,7 +20,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    # L'image ubuntu-latest est passée à Ubuntu 26.04 (2026-12-07) sans dépôt Ubuntu pour apt :
+    # mesa-vulkan-drivers (lavapipe) ne s'installe plus. Ubuntu 24.04 garde le nom du contrôle
+    # requis, « rust (ubuntu-latest) », en attendant que l'image 26.04 le fournisse.
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}
     steps:
       - uses: actions/checkout@v5
       # Installe la version, les composants et les cibles de rust-toolchain.toml (REQ-02).
