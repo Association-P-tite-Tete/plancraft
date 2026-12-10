@@ -21,7 +21,8 @@ fn item(object: ProjectId, level: ProjectId, category: &str, shape: Shape) -> It
         object_id: object,
         level_id: level,
         category: category.into(),
-        version: 0,
+        // Empreinte des points : le pavage en cache est refait quand la cote change.
+        version: crate::model::fingerprint(shape.points()),
         shape,
         layers: Vec::new(),
         stroke: true,
@@ -47,6 +48,20 @@ pub fn elevation_scene(p: &Project, e: &Elevation) -> Result<(Scene, [f64; 4]), 
         ));
     }
     let mut bbox = d.bbox;
+    // Cotes automatiques de l'élévation (S07.1/REQ-11).
+    let t = plancraft_commands::dimension::Target::Elevation(e.id);
+    let dims = plancraft_commands::dimension::compute(p, t)?;
+    let style = plancraft_commands::dimension::style(p, e.id);
+    for it in crate::dimension::items(&dims, &style, e.scale, e.id) {
+        let b = it.bbox();
+        bbox = [
+            bbox[0].min(b[0]),
+            bbox[1].min(b[1]),
+            bbox[2].max(b[2]),
+            bbox[3].max(b[3]),
+        ];
+        items.push(it);
+    }
     for t in &d.texts {
         let h = t.height_mm * f64::from(e.scale);
         let at = [t.at[0] - h / 2.0, t.at[1] + h / 3.0];

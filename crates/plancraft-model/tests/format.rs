@@ -599,3 +599,30 @@ fn s06_3_elevations_et_migration() {
     assert!(v14.get("elevations").is_none());
     assert_eq!(plancraft_model::v14_to_v15(v14.clone()).unwrap(), v14);
 }
+
+/// S07.1 : cotation des vues (options automatiques, style) ; migration v15 → v16 sans réécriture.
+#[test]
+fn s07_1_cotation_et_migration() {
+    let mut p = sample();
+    let level = p.levels[0].id;
+    p.dimensions.insert(
+        level,
+        plancraft_model::ViewDimensions {
+            auto: Some(plancraft_model::AutoDimensions::default()),
+            style: Some(plancraft_model::DimensionStyle {
+                arrow: plancraft_model::DimensionArrow::Arrow,
+                ..plancraft_model::DimensionStyle::default_for(&p)
+            }),
+        },
+    );
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let d = &v["dimensions"][level.to_string()];
+    assert_eq!(d["auto"]["exterior"], true);
+    assert_eq!(d["style"]["arrow"], "arrow");
+    assert_eq!(d["style"]["unit"], "cm");
+    let v15: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v15.get("dimensions").is_none());
+    assert_eq!(plancraft_model::v15_to_v16(v15.clone()).unwrap(), v15);
+}

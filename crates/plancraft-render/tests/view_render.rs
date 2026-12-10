@@ -386,3 +386,90 @@ fn s06_3_interieure_rendue() {
     };
     reference(&img, "s06-3-interieure");
 }
+
+impl T {
+    fn ok(&mut self, name: &str, mut input: Value) -> Value {
+        input["doc"] = self.doc.clone().into();
+        self.reg
+            .execute(name, input, &mut self.ws)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+            .output
+    }
+
+    /// Maison 8 × 6 m avec deux fenêtres au sud, une à l'est, une cloison et une porte.
+    fn furnished(&mut self) {
+        let w = self.walls.clone();
+        for (wall, offset) in [(&w[0], 1000), (&w[0], 4500), (&w[1], 2000)] {
+            self.ok(
+                "window.place",
+                json!({"wall_id": wall, "offset": offset, "width": 1200, "height": 1250, "sill": 950, "kind": "double"}),
+            );
+        }
+        let l0 = self.ws.docs[&self.doc].project.levels[0].id.to_string();
+        let p = self.ok(
+            "partition.create",
+            json!({"level_id": l0, "points": [[4000, 100], [4000, 5900]]}),
+        )["wall_ids"][0]
+            .clone();
+        self.ok(
+            "door.place",
+            json!({"wall_id": p, "offset": 2500, "width": 830, "height": 2040, "kind": "swing"}),
+        );
+    }
+}
+
+/// S07.1 : plan coté automatiquement (chaînes, pièces, ouverture, notes), traits obliques.
+#[test]
+fn s07_1_plan_cote() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    t.furnished();
+    t.ok("dimension.auto", json!({"view_id": "plan"}));
+    let Some((_, img)) = t.render(json!({"width": 700, "height": 600})).unwrap() else {
+        return;
+    };
+    reference(&img, "s07-1-plan-cote");
+}
+
+/// S07.1 REQ-09 : le style change les extrémités (flèches au lieu de traits obliques).
+#[test]
+fn s07_1_req09_fleches() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    t.ok(
+        "dimension.auto",
+        json!({"view_id": "plan", "interior": false, "openings": false, "opening_heights": false}),
+    );
+    let input = json!({"width": 500, "height": 400});
+    let Some((_, ticks)) = t.render(input.clone()).unwrap() else {
+        return;
+    };
+    t.ok(
+        "dimension.auto_style",
+        json!({"view_id": "plan", "arrow": "arrow"}),
+    );
+    let (_, arrows) = t.render(input).unwrap().unwrap();
+    assert!(ticks.difference(&arrows, 64) > 0.0);
+    reference(&arrows, "s07-1-fleches");
+}
+
+/// S07.1 REQ-11 : façade cotée (hauteur d'étage, allège, baie).
+#[test]
+fn s07_1_req11_facade_cotee() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    t.furnished();
+    let view = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "direction": "south"}),
+    )["view_ids"][0]
+        .clone();
+    t.ok("dimension.auto", json!({"view_id": view}));
+    let Some((_, img)) = t
+        .render(json!({"view": view, "width": 700, "height": 350}))
+        .unwrap()
+    else {
+        return;
+    };
+    reference(&img, "s07-1-facade-cotee");
+}

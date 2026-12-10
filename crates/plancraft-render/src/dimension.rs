@@ -1,0 +1,181 @@
+//! Cotes dans le rendu (S07.1) : lignes d'attache, lignes de cote, extrémités du style
+//! (traits obliques, flèches, points), textes à la police à traits, lignes de rappel.
+
+use plancraft_commands::CommandError;
+use plancraft_geom::dimension::{Dimensions, Label};
+use plancraft_model::{DimensionArrow, DimensionStyle, LayerCategory, Project, ProjectId};
+
+use crate::scene::{Item, Point, Shape};
+use crate::text::{self, Align};
+
+/// Écart entre l'objet coté et sa ligne d'attache, en mm papier.
+const EXTENSION_GAP_MM: f64 = 1.0;
+/// Dépassement de la ligne d'attache au-delà de la ligne de cote, en mm papier.
+const EXTENSION_OVER_MM: f64 = 1.5;
+/// Longueur d'un trait oblique ou d'une flèche, en mm papier.
+const MARK_MM: f64 = 2.5;
+/// Diamètre d'un point, en mm papier.
+const DOT_MM: f64 = 1.0;
+
+fn item(level: ProjectId, object: ProjectId, category: &str, shape: Shape) -> Item {
+    Item {
+        object_id: object,
+        level_id: level,
+        category: category.into(),
+        // Empreinte des points : le pavage en cache est refait quand la cote change.
+        version: crate::model::fingerprint(shape.points()),
+        shape,
+        layers: Vec::new(),
+        stroke: true,
+    }
+}
+
+fn unit(a: Point, b: Point) -> Option<Point> {
+    let l = (b[0] - a[0]).hypot(b[1] - a[1]);
+    (l > 1e-9).then(|| [(b[0] - a[0]) / l, (b[1] - a[1]) / l])
+}
+
+fn add(a: Point, d: Point, k: f64) -> Point {
+    [a[0] + d[0] * k, a[1] + d[1] * k]
+}
+
+/// Traits d'un texte posé (centre, direction de lecture).
+pub fn label_strokes(l: &Label) -> Vec<Vec<Point>> {
+    let (c, s) = (l.angle.cos(), l.angle.sin());
+    text::strokes(&l.text, [0.0, -l.height / 2.0], l.height, Align::Center)
+        .into_iter()
+        .map(|line| {
+            line.into_iter()
+                .map(|[x, y]| [l.at[0] + x * c - y * s, l.at[1] + x * s + y * c])
+                .collect()
+        })
+        .collect()
+}
+
+/// Extrémité de cote au point `p` d'une ligne de direction `d` ; `outward` : sens qui sort de la
+/// cote (pour les flèches).
+fn mark(p: Point, d: Point, outward: f64, style: &DimensionStyle, k: f64) -> Shape {
+    let m = MARK_MM * k;
+    match style.arrow {
+        DimensionArrow::Tick => {
+            // Trait à 45° dans le sens horaire de la ligne (usage courant).
+            let t = [
+                (d[0] + d[1]) * std::f64::consts::FRAC_1_SQRT_2,
+                (d[1] - d[0]) * std::f64::consts::FRAC_1_SQRT_2,
+            ];
+            let t = [-t[1], t[0]];
+            Shape::Polyline(vec![add(p, t, -m / 2.0), add(p, t, m / 2.0)])
+        }
+        DimensionArrow::Arrow => {
+            // Pointe sur `p`, ouverte vers l'intérieur de la cote.
+            let back = [-d[0] * outward, -d[1] * outward];
+            let n = [-d[1], d[0]];
+            let base = add(p, back, m);
+            let w = m * 0.18;
+            Shape::Polygon(vec![p, add(base, n, w), add(base, n, -w)])
+        }
+        DimensionArrow::Dot => {
+            let r = DOT_MM * k / 2.0;
+            Shape::Polygon(
+                (0..12)
+                    .map(|i| {
+                        let a = i as f64 * std::f64::consts::TAU / 12.0;
+                        [p[0] + r * a.cos(), p[1] + r * a.sin()]
+                    })
+                    .collect(),
+            )
+        }
+    }
+}
+
+/// Éléments de scène des cotes `dims`, à l'échelle `1:scale`, rangés au niveau (ou à
+/// l'élévation) `level`.
+pub fn items(dims: &Dimensions, style: &DimensionStyle, scale: u32, level: ProjectId) -> Vec<Item> {
+    let k = f64::from(scale.max(1));
+    let mut out = Vec::new();
+    let mut extensions: Vec<[i64; 4]> = Vec::new();
+    for d in &dims.dimensions {
+        let object = d.objects.first().copied().unwrap_or_default();
+        // Lignes d'attache, une seule fois par point mesuré et position de ligne.
+        for (from, to) in [(d.a, d.line[0]), (d.b, d.line[1])] {
+            let Some(u) = unit(from, to) else {
+                continue;
+            };
+            let gap = EXTENSION_GAP_MM * k;
+            let len = (to[0] - from[0]).hypot(to[1] - from[1]);
+            if len <= gap {
+                continue;
+            }
+            let key = [from, to].map(|p| p.map(|v| (v * 10.0).round() as i64));
+            let key = [key[0][0], key[0][1], key[1][0], key[1][1]];
+            if extensions.contains(&key) {
+                continue;
+            }
+            extensions.push(key);
+            out.push(item(
+                level,
+                object,
+                "dimension",
+                Shape::Polyline(vec![add(from, u, gap), add(to, u, EXTENSION_OVER_MM * k)]),
+            ));
+        }
+        let Some(u) = unit(d.line[0], d.line[1]) else {
+            continue;
+        };
+        out.push(item(
+            level,
+            object,
+            "dimension",
+            Shape::Polyline(d.line.to_vec()),
+        ));
+        for (p, outward) in [(d.line[0], -1.0), (d.line[1], 1.0)] {
+            out.push(item(
+                level,
+                object,
+                "dimension_mark",
+                mark(p, u, outward, style, k),
+            ));
+        }
+        push_label(&d.label, level, object, &mut out);
+    }
+    for n in &dims.notes {
+        push_label(&n.label, level, n.object_id, &mut out);
+    }
+    out
+}
+
+fn push_label(l: &Label, level: ProjectId, object: ProjectId, out: &mut Vec<Item>) {
+    if let Some([a, b]) = l.leader {
+        out.push(item(
+            level,
+            object,
+            "dimension",
+            Shape::Polyline(vec![a, b]),
+        ));
+    }
+    for s in label_strokes(l) {
+        out.push(item(level, object, "text", Shape::Polyline(s)));
+    }
+}
+
+/// Cotes automatiques de tous les niveaux en plan, à l'échelle de la vue ; rien si le calque
+/// des cotes est masqué dans la vue.
+pub fn plan_items(
+    p: &Project,
+    scale: u32,
+    hidden_layers: &[ProjectId],
+) -> Result<Vec<Item>, CommandError> {
+    if p.default_layer(LayerCategory::Dimension)
+        .is_some_and(|l| hidden_layers.contains(&l.id))
+    {
+        return Ok(Vec::new());
+    }
+    let mut out = Vec::new();
+    for l in &p.levels {
+        let t = plancraft_commands::dimension::Target::Plan { level: l.id, scale };
+        let d = plancraft_commands::dimension::compute(p, t)?;
+        let st = plancraft_commands::dimension::style(p, l.id);
+        out.extend(items(&d, &st, scale, l.id));
+    }
+    Ok(out)
+}

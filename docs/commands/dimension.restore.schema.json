@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet la cotation des vues (annulation des commandes de cotation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "AutoDimensions": {
+        "additionalProperties": false,
+        "description": "Options de la cotation automatique d'une vue (S07.1). Seules les options sont enregistrées :\nles chaînes de cotes sont calculées à la lecture.",
+        "properties": {
+          "exterior": {
+            "description": "Chaînes extérieures de chaque côté du bâtiment (REQ-01, REQ-02).",
+            "type": "boolean"
+          },
+          "interior": {
+            "description": "Deux dimensions intérieures de chaque pièce (REQ-03).",
+            "type": "boolean"
+          },
+          "opening_heights": {
+            "description": "Largeur, hauteur et allège écrites près des fenêtres (REQ-05).",
+            "type": "boolean"
+          },
+          "openings": {
+            "description": "Largeur et position des ouvertures (REQ-04).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "exterior",
+          "interior",
+          "openings",
+          "opening_heights"
+        ],
+        "type": "object"
+      },
+      "DimensionArrow": {
+        "description": "Extrémité d'une ligne de cote.",
+        "oneOf": [
+          {
+            "const": "tick",
+            "description": "Trait oblique (usage français).",
+            "type": "string"
+          },
+          {
+            "const": "arrow",
+            "description": "Flèche.",
+            "type": "string"
+          },
+          {
+            "const": "dot",
+            "description": "Point.",
+            "type": "string"
+          }
+        ]
+      },
+      "DimensionStyle": {
+        "additionalProperties": false,
+        "description": "Style des cotes d'une vue (S07.1/REQ-08, REQ-09).",
+        "properties": {
+          "arrow": {
+            "$ref": "#/$defs/DimensionArrow"
+          },
+          "offset_mm": {
+            "description": "Distance entre le bâtiment et la première chaîne, puis entre deux chaînes, en mm sur le\npapier.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "precision": {
+            "description": "Pas d'arrondi des valeurs, dans l'unité de la cote (1 : au centimètre près en `cm`) ;\nune demi-unité s'arrondit au-dessus.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "text_mm": {
+            "description": "Hauteur des textes, en mm sur le papier.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "unit": {
+            "$ref": "#/$defs/DimensionUnit"
+          }
+        },
+        "required": [
+          "arrow",
+          "text_mm",
+          "unit",
+          "precision",
+          "offset_mm"
+        ],
+        "type": "object"
+      },
+      "DimensionUnit": {
+        "description": "Unité des valeurs de cote.",
+        "enum": [
+          "mm",
+          "cm",
+          "m"
+        ],
+        "type": "string"
+      },
+      "ViewDimensions": {
+        "additionalProperties": false,
+        "description": "Cotation d'une vue (S07.1) : niveau en plan ou élévation.",
+        "properties": {
+          "auto": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AutoDimensions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cotation automatique de la vue ; absente : aucune cote automatique."
+          },
+          "style": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/DimensionStyle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Style des cotes de la vue ; absent : style par défaut ([`DimensionStyle::default_for`])."
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "dimensions": {
+        "additionalProperties": {
+          "$ref": "#/$defs/ViewDimensions"
+        },
+        "description": "Cotation des vues du projet à remettre.",
+        "type": "object"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "dimensions"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "dimension.restore"
+}

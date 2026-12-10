@@ -235,6 +235,10 @@ impl Query<Workspace> for ViewRender {
             p,
             &v.hidden_layers,
         ));
+        // Cotes automatiques (S07.1), à l'échelle de la vue.
+        scene
+            .items
+            .extend(crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?);
         // Objets à cadrer : ils doivent exister ; leur niveau sert de niveau par défaut.
         let mut target: Option<[f64; 4]> = input.bbox;
         let mut level = input.level_id;

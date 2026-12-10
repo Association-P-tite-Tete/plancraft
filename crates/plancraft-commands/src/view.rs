@@ -379,6 +379,9 @@ pub fn styles() -> Vec<Style> {
             ("level_mark", LEVEL_MARK),
             ("elevation_marker", solid(0.35, BLACK, None)),
             ("text", solid(0.18, BLACK, None)),
+            // Cotes (S07.1) : lignes fines, extrémités plus marquées.
+            ("dimension", solid(0.18, BLACK, None)),
+            ("dimension_mark", solid(0.35, BLACK, Some(BLACK))),
             (
                 "height_threshold",
                 CategoryStyle {
@@ -425,6 +428,8 @@ pub fn styles() -> Vec<Style> {
             ("stair", solid(0.18, LIGHT_GREY, None)),
             ("label", solid(0.35, LABEL_BLUE, None)),
             ("label_background", solid(0.0, WHITE, Some(WHITE))),
+            ("dimension", solid(0.18, BLACK, None)),
+            ("dimension_mark", solid(0.25, BLACK, Some(BLACK))),
             (
                 "hidden",
                 CategoryStyle {

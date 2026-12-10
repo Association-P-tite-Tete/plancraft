@@ -131,6 +131,8 @@ pub(crate) fn instantiate(
         object_layers: t.object_layers,
         // Élévations : définies par rapport aux murs du gabarit, elles suivent ses niveaux.
         elevations: t.elevations,
+        // Cotation : options et styles par niveau ou élévation du gabarit.
+        dimensions: t.dimensions,
         assets: t.assets,
         extensions: t.extensions,
     };
@@ -239,6 +241,13 @@ pub fn as_template(p: &Project, include_objects: bool) -> Project {
         // Élévations intérieures : leur mur n'est plus là ; les façades restent.
         t.elevations
             .retain(|e| e.kind == plancraft_model::ElevationKind::Facade);
+        let views: Vec<ProjectId> = t
+            .levels
+            .iter()
+            .map(|l| l.id)
+            .chain(t.elevations.iter().map(|e| e.id))
+            .collect();
+        t.dimensions.retain(|id, _| views.contains(id));
         let logo = t
             .info
             .designer

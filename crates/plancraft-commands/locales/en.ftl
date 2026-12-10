@@ -188,3 +188,7 @@ elevation-delete-summary = Deletes an elevation.
 elevation-restore-summary = Restores the project's elevations (undo of elevation commands).
 elevation-list-summary = Lists the project's elevations.
 elevation-drawing-summary = Returns the vector drawing of an elevation, hidden edges removed.
+dimension-auto-summary = Dimensions a plan level or an elevation automatically (exterior chains, rooms, openings, heights); rerunning replaces the automatic dimensions only.
+dimension-auto-style-summary = Sets the dimension style of a view: end marks, text size, unit, rounding and chain spacing.
+dimension-restore-summary = Restores the dimension settings of the views (undo of dimension commands).
+dimension-list-summary = Returns the automatic dimensions of a view, computed from the current model.

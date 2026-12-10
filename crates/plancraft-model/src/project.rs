@@ -73,6 +73,11 @@ pub struct Project {
     /// modèle à chaque lecture.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub elevations: Vec<Elevation>,
+    /// Cotation des vues (S07.1), par niveau (vue plan) ou élévation : options de la cotation
+    /// automatique et style des cotes. Les cotes automatiques sont recalculées depuis le modèle
+    /// à chaque lecture : elles suivent toujours les murs et les ouvertures (REQ-06).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub dimensions: BTreeMap<ProjectId, ViewDimensions>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1060,6 +1065,7 @@ impl Project {
             layers: default_layers(id, language.unwrap_or(default_language)),
             object_layers: BTreeMap::new(),
             elevations: Vec::new(),
+            dimensions: BTreeMap::new(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
@@ -1258,6 +1264,117 @@ pub struct Elevation {
     /// Dénominateur de l'échelle (50 pour 1:50).
     #[schemars(range(min = 1, max = 100000))]
     pub scale: u32,
+}
+
+/// Cotation d'une vue (S07.1) : niveau en plan ou élévation.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ViewDimensions {
+    /// Cotation automatique de la vue ; absente : aucune cote automatique.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto: Option<AutoDimensions>,
+    /// Style des cotes de la vue ; absent : style par défaut ([`DimensionStyle::default_for`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<DimensionStyle>,
+}
+
+/// Options de la cotation automatique d'une vue (S07.1). Seules les options sont enregistrées :
+/// les chaînes de cotes sont calculées à la lecture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AutoDimensions {
+    /// Chaînes extérieures de chaque côté du bâtiment (REQ-01, REQ-02).
+    pub exterior: bool,
+    /// Deux dimensions intérieures de chaque pièce (REQ-03).
+    pub interior: bool,
+    /// Largeur et position des ouvertures (REQ-04).
+    pub openings: bool,
+    /// Largeur, hauteur et allège écrites près des fenêtres (REQ-05).
+    pub opening_heights: bool,
+}
+
+impl Default for AutoDimensions {
+    fn default() -> Self {
+        Self {
+            exterior: true,
+            interior: true,
+            openings: true,
+            opening_heights: true,
+        }
+    }
+}
+
+/// Extrémité d'une ligne de cote.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DimensionArrow {
+    /// Trait oblique (usage français).
+    #[default]
+    Tick,
+    /// Flèche.
+    Arrow,
+    /// Point.
+    Dot,
+}
+
+/// Unité des valeurs de cote.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DimensionUnit {
+    Mm,
+    #[default]
+    Cm,
+    M,
+}
+
+impl DimensionUnit {
+    /// Millimètres dans une unité.
+    pub fn mm(self) -> f64 {
+        match self {
+            Self::Mm => 1.0,
+            Self::Cm => 10.0,
+            Self::M => 1000.0,
+        }
+    }
+}
+
+/// Style des cotes d'une vue (S07.1/REQ-08, REQ-09).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DimensionStyle {
+    pub arrow: DimensionArrow,
+    /// Hauteur des textes, en mm sur le papier.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub text_mm: f64,
+    pub unit: DimensionUnit,
+    /// Pas d'arrondi des valeurs, dans l'unité de la cote (1 : au centimètre près en `cm`) ;
+    /// une demi-unité s'arrondit au-dessus.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub precision: f64,
+    /// Distance entre le bâtiment et la première chaîne, puis entre deux chaînes, en mm sur le
+    /// papier.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub offset_mm: f64,
+}
+
+impl DimensionStyle {
+    /// Style par défaut d'un projet : traits obliques, textes de 2,5 mm, chaînes tous les 8 mm,
+    /// valeurs dans l'unité d'affichage du projet (centimètres en France ; pieds et pouces non
+    /// pris en charge par les cotes : centimètres).
+    pub fn default_for(p: &Project) -> Self {
+        let (unit, precision) = match p.display_units.length {
+            LengthUnit::Millimeter => (DimensionUnit::Mm, 1.0),
+            LengthUnit::Meter => (DimensionUnit::M, 0.01),
+            LengthUnit::Centimeter | LengthUnit::FootInch => (DimensionUnit::Cm, 1.0),
+        };
+        Self {
+            arrow: DimensionArrow::Tick,
+            text_mm: 2.5,
+            unit,
+            precision,
+            offset_mm: 8.0,
+        }
+    }
 }
 
 /// Calque du projet (S01.5). La visibilité dépend de la vue (rangée dans la vue) ; le verrou

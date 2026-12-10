@@ -736,6 +736,42 @@ sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert 
 - En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
 - Story : S06.3
 
+# Domaine dimension : Cotes
+
+Cotation automatique (S07.1). Le projet garde, par niveau (vue plan) ou par élévation, les options
+de la cotation automatique et le style des cotes (`dimensions` du projet) ; les cotes sont
+recalculées depuis les murs et les ouvertures à chaque lecture : elles suivent toujours le modèle,
+et relancer `dimension.auto` ne remplace que les cotes automatiques. `view_id` désigne une vue plan
+de la session (son niveau actif) ou une élévation. En plan, quatre côtés selon les axes principaux
+du bâtiment, trois chaînes par côté de l'intérieur vers l'extérieur (ouvertures, décrochements,
+hors tout), une face de biais cotée parallèlement à elle-même ; en élévation, hauteurs des niveaux
+et allège et hauteur de chaque baie vue. Les textes sont placés sans se recouvrir : glissés le long
+de la cote, passés de l'autre côté de la ligne ou au-delà d'une extrémité, sinon éloignés avec une
+ligne de rappel.
+
+## dimension.auto
+
+- En bref : entrée `{doc, view_id, exterior?, interior?, openings?, opening_heights?}` (options vraies par défaut) ; sortie `{created, removed}` (cotes et notes automatiques après et avant) ; inverse : `dimension.restore`
+- `opening_heights` écrit près de chaque fenêtre « largeur × hauteur / all. allège » (`120 × 125 / all. 95`).
+- Story : S07.1
+
+## dimension.auto_style
+
+- En bref : entrée `{doc, view_id, arrow?: "tick"|"arrow"|"dot", text_mm?, unit?: "cm"|"mm"|"m", precision?, offset_mm?}` ; sortie `{view_id, style}` ; inverse : `dimension.restore`
+- Style par défaut : traits obliques, textes de 2,5 mm, chaînes tous les 8 mm (mm papier), unité d'affichage du projet (centimètres en France) au pas de 1. `precision` est le pas d'arrondi dans l'unité ; une demi-unité s'arrondit au-dessus (3425 mm au centimètre : `343`).
+- Story : S07.1
+
+## dimension.restore
+
+- En bref : inverse commun des commandes `dimension.*` : remet la cotation de toutes les vues
+- Story : S07.1
+
+## dimension.list
+
+- En bref : entrée `{doc, view_id}` ; sortie `{target_id, auto?, style, dimensions: {dimensions: [{kind, a, b, line, value, label: {text, at, angle, height, width, leader?}, objects}], notes: [{object_id, label}]}}`
+- `kind` : `exterior_openings`, `exterior_steps`, `exterior_overall`, `interior`, `opening`, `level_heights`, `opening_heights`. Points en mm du niveau, ou `[u, z]` du dessin d'une élévation.
+- Story : S07.1
+
 # Domaine view : Vue
 
 État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs

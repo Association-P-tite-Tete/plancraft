@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Règle le style des cotes d'une vue : extrémités, taille des textes, unité, arrondi, écart des chaînes.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "DimensionArrow": {
+        "description": "Extrémité d'une ligne de cote.",
+        "oneOf": [
+          {
+            "const": "tick",
+            "description": "Trait oblique (usage français).",
+            "type": "string"
+          },
+          {
+            "const": "arrow",
+            "description": "Flèche.",
+            "type": "string"
+          },
+          {
+            "const": "dot",
+            "description": "Point.",
+            "type": "string"
+          }
+        ]
+      },
+      "DimensionUnit": {
+        "description": "Unité des valeurs de cote.",
+        "enum": [
+          "mm",
+          "cm",
+          "m"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "arrow": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DimensionArrow"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Extrémités des lignes de cote : `tick` (trait oblique), `arrow`, `dot`."
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "offset_mm": {
+        "description": "Distance entre le bâtiment et la première chaîne, puis entre chaînes, en mm papier.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "precision": {
+        "description": "Pas d'arrondi dans l'unité (1 : au centimètre près en `cm`).",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "text_mm": {
+        "description": "Hauteur des textes en mm sur le papier.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "unit": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DimensionUnit"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Unité des valeurs : `cm`, `mm` ou `m`."
+      },
+      "view_id": {
+        "description": "Vue : vue plan (son niveau actif) ou identifiant d'élévation.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "StyleInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "DimensionArrow": {
+        "description": "Extrémité d'une ligne de cote.",
+        "oneOf": [
+          {
+            "const": "tick",
+            "description": "Trait oblique (usage français).",
+            "type": "string"
+          },
+          {
+            "const": "arrow",
+            "description": "Flèche.",
+            "type": "string"
+          },
+          {
+            "const": "dot",
+            "description": "Point.",
+            "type": "string"
+          }
+        ]
+      },
+      "DimensionStyle": {
+        "additionalProperties": false,
+        "description": "Style des cotes d'une vue (S07.1/REQ-08, REQ-09).",
+        "properties": {
+          "arrow": {
+            "$ref": "#/$defs/DimensionArrow"
+          },
+          "offset_mm": {
+            "description": "Distance entre le bâtiment et la première chaîne, puis entre deux chaînes, en mm sur le\npapier.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "precision": {
+            "description": "Pas d'arrondi des valeurs, dans l'unité de la cote (1 : au centimètre près en `cm`) ;\nune demi-unité s'arrondit au-dessus.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "text_mm": {
+            "description": "Hauteur des textes, en mm sur le papier.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "unit": {
+            "$ref": "#/$defs/DimensionUnit"
+          }
+        },
+        "required": [
+          "arrow",
+          "text_mm",
+          "unit",
+          "precision",
+          "offset_mm"
+        ],
+        "type": "object"
+      },
+      "DimensionUnit": {
+        "description": "Unité des valeurs de cote.",
+        "enum": [
+          "mm",
+          "cm",
+          "m"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "style": {
+        "$ref": "#/$defs/DimensionStyle",
+        "description": "Style appliqué."
+      },
+      "view_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id",
+      "style"
+    ],
+    "title": "StyleOutput",
+    "type": "object"
+  },
+  "title": "dimension.auto_style"
+}
