@@ -696,6 +696,46 @@ jamais la fiche client ni l'adresse du chantier.
 - Erreurs : `doc_not_found`, `template_name_taken`, `io_error`
 - Story : S01.6
 
+# Domaine elevation : Élévations
+
+Façades et élévations intérieures (S06.3). Le projet garde la définition de chaque élévation
+(direction ou mur et côté, profondeur, échelle) ; le dessin est recalculé depuis le modèle à
+chaque lecture et suit donc toute modification. Projection orthogonale, arêtes cachées retirées,
+sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert aussi de vue pour
+`view.render`. Repère du dessin : `u` en mm depuis le bord gauche, `z` altitude absolue. Un repère
+(triangle et nom) est dessiné en plan pour chaque élévation.
+
+## elevation.create
+
+- En bref : entrée `{doc, kind: "facade"|"interior", direction?: "north"|"east"|"south"|"west"|degrés, all_facades?, wall_id?, side?: "left"|"right", depth?, name?, scale?}` ; sortie `{view_ids}` ; inverse : `elevation.restore`
+- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté.
+- Story : S06.3
+
+## elevation.update
+
+- En bref : entrée `{doc, view_id, depth?: mm|null, name?, scale?}` ; sortie `{view_id}` ; inverse : `elevation.restore`
+- Story : S06.3
+
+## elevation.delete
+
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `elevation.restore`
+- Story : S06.3
+
+## elevation.restore
+
+- En bref : inverse commun des commandes `elevation.*` : remet la liste complète des élévations
+- Story : S06.3
+
+## elevation.list
+
+- En bref : entrée `{doc}` ; sortie `{elevations: [{id, name, kind, azimuth?, wall_id?, side?, depth?, scale}]}`
+- Story : S06.3
+
+## elevation.drawing
+
+- En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
+- Story : S06.3
+
 # Domaine view : Vue
 
 État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs

@@ -1,0 +1,345 @@
+//! S06.3 : commandes d'élévation (création, mise à jour, suppression, dessin, annulation).
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use plancraft_commands::{registry, CommandError, Env, Registry, Workspace};
+use serde_json::{json, Value};
+
+struct TestEnv(AtomicU64);
+impl Env for TestEnv {
+    fn now_millis(&self) -> i64 {
+        1_796_651_100_000
+    }
+    fn random_bytes(&self) -> [u8; 10] {
+        let mut b = [0u8; 10];
+        b[2..].copy_from_slice(&self.0.fetch_add(1, Ordering::SeqCst).to_be_bytes());
+        b
+    }
+}
+
+struct T {
+    reg: Registry<Workspace>,
+    ws: Workspace,
+    doc: String,
+    walls: Vec<String>,
+}
+
+impl T {
+    /// Maison 8 × 6 m (murs dans le sens trigonométrique : sud, est, nord, ouest), une fenêtre
+    /// 120 × 125 allège 95 dans le mur sud.
+    fn new() -> Self {
+        let reg = registry();
+        let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+        let doc = reg
+            .execute("project.new", json!({"name": "Maison"}), &mut ws)
+            .unwrap()
+            .output["doc"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let l0 = ws.docs[&doc].project.levels[0].id.to_string();
+        let walls: Vec<String> = reg
+            .execute(
+                "wall.create",
+                json!({"doc": doc, "level_id": l0, "points": [[0, 0], [8000, 0], [8000, 6000], [0, 6000]], "closed": true, "thickness": 200}),
+                &mut ws,
+            )
+            .unwrap()
+            .output["wall_ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_owned())
+            .collect();
+        let mut t = Self {
+            reg,
+            ws,
+            doc,
+            walls,
+        };
+        t.ok(
+            "window.place",
+            json!({"wall_id": t.walls[0], "offset": 2000, "width": 1200, "height": 1250, "sill": 950, "kind": "double"}),
+        );
+        t
+    }
+
+    fn run(&mut self, name: &str, mut input: Value) -> Result<Value, CommandError> {
+        input["doc"] = self.doc.clone().into();
+        self.reg
+            .execute(name, input, &mut self.ws)
+            .map(|o| o.output)
+    }
+
+    fn ok(&mut self, name: &str, input: Value) -> Value {
+        self.run(name, input)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+    }
+
+    fn drawing(&mut self, view: &Value) -> Value {
+        self.ok("elevation.drawing", json!({"view_id": view}))
+    }
+}
+
+fn window_id(t: &T) -> String {
+    t.ws.docs[&t.doc].project.levels[0].walls[0].openings[0]
+        .id
+        .to_string()
+}
+
+fn lines_of<'a>(d: &'a Value, id: &str) -> Vec<&'a Value> {
+    d["drawing"]["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|l| l["object_id"] == id)
+        .collect()
+}
+
+fn umin(lines: &[&Value]) -> f64 {
+    lines
+        .iter()
+        .flat_map(|l| [l["a"][0].as_f64().unwrap(), l["b"][0].as_f64().unwrap()])
+        .fold(f64::INFINITY, f64::min)
+}
+
+#[test]
+fn req01_facade_sud_fenetre_visible() {
+    let mut t = T::new();
+    let v = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "direction": "south"}),
+    );
+    let view = v["view_ids"][0].clone();
+    let list = t.ok("elevation.list", json!({}));
+    assert_eq!(list["elevations"][0]["name"], "Façade sud");
+    assert_eq!(list["elevations"][0]["azimuth"], 180.0);
+    let d = t.drawing(&view);
+    let w = window_id(&t);
+    // Contour, cadre et meneau de la fenêtre à deux vantaux.
+    assert!(lines_of(&d, &w).len() >= 9, "{d}");
+    // Façade nord : la fenêtre sud est cachée.
+    let v = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "direction": "north"}),
+    );
+    let d = t.drawing(&v["view_ids"][0]);
+    assert!(lines_of(&d, &w).is_empty());
+}
+
+#[test]
+fn req02_quatre_facades() {
+    let mut t = T::new();
+    let v = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "all_facades": true}),
+    );
+    assert_eq!(v["view_ids"].as_array().unwrap().len(), 4);
+    let list = t.ok("elevation.list", json!({}));
+    let names: Vec<&str> = list["elevations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        ["Façade nord", "Façade est", "Façade sud", "Façade ouest"]
+    );
+    // Annulation : les quatre vues disparaissent.
+    t.ok("history.undo", json!({}));
+    assert!(t.ok("elevation.list", json!({}))["elevations"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn req03_interieure_depuis_la_piece() {
+    let mut t = T::new();
+    let v = t.ok(
+        "elevation.create",
+        json!({"kind": "interior", "wall_id": t.walls[0], "side": "left"}),
+    );
+    let d = t.drawing(&v["view_ids"][0]);
+    assert_eq!(d["name"], "Élévation 1");
+    // Largeur : la pièce (intérieur des murs), 7,8 m ; fenêtre vue.
+    let b = &d["drawing"]["bbox"];
+    assert!(
+        (b[2].as_f64().unwrap() - b[0].as_f64().unwrap() - 7800.0).abs() < 1e-6,
+        "{b}"
+    );
+    assert!(!lines_of(&d, &window_id(&t)).is_empty());
+    // Sol, plafond et murs latéraux coupés (REQ-04).
+    let cuts = d["drawing"]["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|l| l["kind"] == "cut")
+        .count();
+    assert!(cuts >= 4);
+    let e = t
+        .run(
+            "elevation.create",
+            json!({"kind": "interior", "wall_id": "019b0a1e-9f40-7000-8000-000000000999", "side": "left"}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "wall_not_found");
+    let e = t
+        .run(
+            "elevation.create",
+            json!({"kind": "interior", "wall_id": t.walls[0]}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    let e = t
+        .run("elevation.create", json!({"kind": "facade"}))
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+}
+
+#[test]
+fn req05_echelle() {
+    let mut t = T::new();
+    let v = t.ok(
+        "elevation.create",
+        json!({"kind": "interior", "wall_id": t.walls[0], "side": "left", "scale": 50}),
+    );
+    let d = t.drawing(&v["view_ids"][0]);
+    assert_eq!(d["scale"], "1:50");
+    // 7,8 m au 1:50 : 156 mm sur le papier.
+    assert!((d["paper_mm"][0].as_f64().unwrap() - 156.0).abs() < 1e-6);
+}
+
+#[test]
+fn req08_fenetre_deplacee_elevation_a_jour() {
+    let mut t = T::new();
+    let v = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "direction": "south"}),
+    );
+    let view = v["view_ids"][0].clone();
+    let w = window_id(&t);
+    let before = umin(&lines_of(&t.drawing(&view), &w));
+    t.ok("opening.update", json!({"opening_id": w, "offset": 3000}));
+    let after = umin(&lines_of(&t.drawing(&view), &w));
+    assert!((after - before - 1000.0).abs() < 1e-6, "{before} {after}");
+}
+
+#[test]
+fn req09_profondeur_et_mise_a_jour() {
+    let mut t = T::new();
+    // Cloison intérieure parallèle à la façade sud, à 3 m : cachée derrière le mur sud…
+    let l0 = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    t.ok(
+        "wall.create",
+        json!({"level_id": l0, "points": [[0, 3000], [8000, 3000]], "thickness": 100}),
+    );
+    let v = t.ok(
+        "elevation.create",
+        json!({"kind": "interior", "wall_id": t.walls[0], "side": "left"}),
+    );
+    let view = v["view_ids"][0].clone();
+    let partition = t.ws.docs[&t.doc].project.levels[0]
+        .walls
+        .last()
+        .unwrap()
+        .id
+        .to_string();
+    // … mais devant l'observateur placé dans la pièce sud : depuis la cloison, on voit le mur sud.
+    let d = t.drawing(&view);
+    assert!(
+        lines_of(&d, &partition).is_empty(),
+        "derrière l'observateur"
+    );
+    // Façade nord sans limite : on voit le mur nord ; avec 100 mm, toujours lui seul.
+    let v = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "direction": "north", "depth": 100}),
+    );
+    let north = t.drawing(&v["view_ids"][0]);
+    let south_wall = &t.walls[0];
+    assert!(lines_of(&north, south_wall).is_empty());
+    // Mise à jour : profondeur retirée, puis nom et échelle.
+    let id = v["view_ids"][0].clone();
+    t.ok(
+        "elevation.update",
+        json!({"view_id": id, "depth": null, "name": "Nord", "scale": 100}),
+    );
+    let list = t.ok("elevation.list", json!({}));
+    let e = list["elevations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == id)
+        .unwrap()
+        .clone();
+    assert!(e.get("depth").is_none());
+    assert_eq!(e["name"], "Nord");
+    assert_eq!(e["scale"], 100);
+    t.ok("history.undo", json!({}));
+    let list = t.ok("elevation.list", json!({}));
+    assert!(list["elevations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e["id"] == id && e["depth"] == 100.0));
+    // Suppression, puis annulation.
+    t.ok("elevation.delete", json!({"view_id": id}));
+    let e = t
+        .run("elevation.drawing", json!({"view_id": id}))
+        .unwrap_err();
+    assert_eq!(e.code, "view_not_found");
+    t.ok("history.undo", json!({}));
+    t.ok("elevation.drawing", json!({"view_id": id}));
+}
+
+#[test]
+fn req10_traits_de_niveau() {
+    let mut t = T::new();
+    t.ok(
+        "level.create",
+        json!({"name": "R+1", "kind": "storey", "storey_height": 2700, "floor_thickness": 200}),
+    );
+    let v = t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "direction": "south"}),
+    );
+    let d = t.drawing(&v["view_ids"][0]);
+    let texts: Vec<&str> = d["drawing"]["texts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x["text"].as_str().unwrap())
+        .collect();
+    assert_eq!(texts, ["±0,00", "+2,70"]);
+}
+
+#[test]
+fn nom_deja_pris_et_rejeu() {
+    let mut t = T::new();
+    t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "direction": "south"}),
+    );
+    // Même direction : nom suivant libre.
+    t.ok(
+        "elevation.create",
+        json!({"kind": "facade", "direction": 180}),
+    );
+    let e = t
+        .run(
+            "elevation.create",
+            json!({"kind": "facade", "direction": "east", "name": "Façade sud"}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    let names: Vec<String> = t.ok("elevation.list", json!({}))["elevations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["name"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(names, ["Façade sud", "Façade sud 2"]);
+}

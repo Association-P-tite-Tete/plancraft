@@ -1557,6 +1557,8 @@ version = "0.0.1"
 dependencies = [
  "i_overlay",
  "plancraft-model",
+ "schemars",
+ "serde",
 ]
 
 [[package]]

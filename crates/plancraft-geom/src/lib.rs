@@ -17,6 +17,7 @@
 //! Longueurs en millimètres (INV-8). Sans dépendance au système : compile pour le navigateur.
 
 pub mod ceiling;
+pub mod elevation;
 pub mod rooms;
 pub mod slabs;
 pub mod stairs;

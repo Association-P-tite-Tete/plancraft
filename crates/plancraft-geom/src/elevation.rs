@@ -1,0 +1,1056 @@
+//! Élévations (S06.3) : projection orthogonale du modèle sur un plan vertical, arêtes cachées
+//! retirées, sortie vectorielle.
+//!
+//! Repère du dessin : `u` horizontal en mm (vers la droite de l'observateur, 0 au bord gauche
+//! du dessin), `z` altitude absolue en mm. Profondeur : distance au plan de vue, le long de la
+//! direction du regard.
+//!
+//! Méthode : chaque objet donne des **faces** planes convexes (qui cachent) et des **arêtes**
+//! (qui se dessinent). Une arête est coupée par chaque face tournée vers l'observateur et plus
+//! proche qu'elle là où leurs projections se recouvrent ; il reste les morceaux visibles
+//! (REQ-06). Calcul exact, sans trame : le résultat s'imprime à toute échelle.
+
+use plancraft_model::{
+    Elevation, ElevationKind, Level, OpeningKind, Project, ProjectId, Wall, WallSide,
+};
+
+use crate::{level_walls_typed, Point};
+
+/// Écart de profondeur sous lequel deux éléments sont au même plan (pas de masquage), en mm.
+const DEPTH_EPS: f64 = 0.5;
+/// Marge des faces pour le masquage, en mm : négative, la face déborde un peu, et une arête
+/// posée sur son bord est cachée par elle si elle est derrière (la face dessine ce bord) ; les
+/// faces découpées autour d'un trou ne laissent pas passer d'arête le long de leurs joints.
+const EDGE_EPS: f64 = -0.01;
+/// Morceau d'arête visible le plus court gardé, en mm.
+const MIN_PIECE: f64 = 0.5;
+/// Débord des traits de niveau de part et d'autre du bâtiment, en mm.
+const LEVEL_OVERHANG: f64 = 1000.0;
+/// Hauteur des textes, en mm papier.
+pub const TEXT_MM: f64 = 2.5;
+/// Élévation intérieure sans pièce trouvée : distance du plan de vue au mur, en mm.
+pub const INTERIOR_FALLBACK_DEPTH: f64 = 3000.0;
+/// Retrait du cadre des fenêtres dans le tableau, en mm.
+const WINDOW_FRAME: f64 = 50.0;
+
+/// Nature d'un trait d'élévation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LineKind {
+    /// Arête vue.
+    Visible,
+    /// Partie coupée par le plan de vue (sol, plafond et murs latéraux d'une élévation
+    /// intérieure, ligne de sol d'une façade), trait fort.
+    Cut,
+    /// Trait de niveau (REQ-10), en tirets.
+    Level,
+}
+
+/// Trait du dessin.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, schemars::JsonSchema)]
+pub struct Line {
+    /// Extrémités `[u, z]` en mm.
+    pub a: Point,
+    pub b: Point,
+    pub kind: LineKind,
+    /// Objet dessiné (mur, ouverture) ; absent pour un trait d'ensemble.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub object_id: Option<ProjectId>,
+}
+
+/// Texte du dessin (altitudes des niveaux).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, schemars::JsonSchema)]
+pub struct Text {
+    /// Point d'ancrage `[u, z]` en mm : coin bas droit du texte.
+    pub at: Point,
+    pub text: String,
+    /// Hauteur en mm papier.
+    pub height_mm: f64,
+}
+
+/// Dessin d'une élévation.
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, schemars::JsonSchema)]
+pub struct Drawing {
+    pub lines: Vec<Line>,
+    pub texts: Vec<Text>,
+    /// Emprise des traits `[umin, zmin, umax, zmax]` en mm.
+    pub bbox: [f64; 4],
+}
+
+/// Élévation impossible à dessiner.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ElevationError {
+    /// Le mur d'une élévation intérieure n'existe plus.
+    WallNotFound(ProjectId),
+    /// Définition incomplète (façade sans direction, intérieure sans mur ou sans côté).
+    Incomplete,
+}
+
+/// Point dans le repère de l'élévation : `[u, z, profondeur]`.
+type P3 = [f64; 3];
+
+/// Face plane convexe tournée vers l'observateur.
+struct Face {
+    pts: Vec<P3>,
+}
+
+struct Edge {
+    a: P3,
+    b: P3,
+    kind: LineKind,
+    object: Option<ProjectId>,
+}
+
+/// Repère de projection.
+#[derive(Debug, Clone, Copy)]
+struct Frame {
+    /// Direction du regard (horizontale, unitaire).
+    d: Point,
+    /// Droite de l'observateur.
+    r: Point,
+    /// Profondeur du plan de vue (`d · p` du plan).
+    front: f64,
+}
+
+impl Frame {
+    fn of(look: Point) -> Self {
+        Self {
+            d: look,
+            r: [look[1], -look[0]],
+            front: 0.0,
+        }
+    }
+
+    fn p3(&self, p: Point, z: f64) -> P3 {
+        [dot(p, self.r), z, dot(p, self.d) - self.front]
+    }
+}
+
+fn dot(a: Point, b: Point) -> f64 {
+    a[0] * b[0] + a[1] * b[1]
+}
+
+/// Direction vers laquelle une façade d'azimut `az` (degrés, depuis `+y`, sens horaire) est
+/// tournée.
+pub fn azimuth_normal(az: f64) -> Point {
+    let r = az.to_radians();
+    [r.sin(), r.cos()]
+}
+
+/// Azimut (degrés dans `[0, 360)`) d'une direction.
+pub fn normal_azimuth(n: Point) -> f64 {
+    n[0].atan2(n[1]).to_degrees().rem_euclid(360.0)
+}
+
+/// Azimuts des quatre façades selon les axes principaux du bâtiment (REQ-02) : orientation
+/// moyenne des murs, pondérée par leur longueur, modulo 90°. Sans mur : axes du projet.
+pub fn main_axes(p: &Project) -> [f64; 4] {
+    let (mut c, mut s) = (0.0, 0.0);
+    for w in p.levels.iter().flat_map(|l| &l.walls) {
+        let len = w.length();
+        let a = (w.end[1] - w.start[1]).atan2(w.end[0] - w.start[0]);
+        c += len * (4.0 * a).cos();
+        s += len * (4.0 * a).sin();
+    }
+    // Direction moyenne des murs (angle trigonométrique depuis +x, modulo 90°) ; les normales
+    // des façades ont pour azimut 90° moins leur angle, d'où le signe.
+    let theta = if c == 0.0 && s == 0.0 {
+        0.0
+    } else {
+        s.atan2(c).to_degrees() / 4.0
+    };
+    // Arrondi au milliardième de degré : des murs d'équerre donnent des axes ronds.
+    let base = ((-theta).rem_euclid(90.0) * 1e9).round() / 1e9 % 90.0;
+    let mut out = [0.0; 4];
+    for (k, o) in out.iter_mut().enumerate() {
+        *o = (base + 90.0 * k as f64) % 360.0;
+    }
+    // Au plus près du nord d'abord : nord, est, sud, ouest.
+    out.sort_by(|a, b| cardinal_gap(*a).total_cmp(&cardinal_gap(*b)));
+    let north = out[0];
+    [
+        north,
+        (north + 90.0) % 360.0,
+        (north + 180.0) % 360.0,
+        (north + 270.0) % 360.0,
+    ]
+}
+
+fn cardinal_gap(az: f64) -> f64 {
+    az.min(360.0 - az)
+}
+
+/// Point cardinal le plus proche d'un azimut : 0 nord, 1 est, 2 sud, 3 ouest.
+pub fn cardinal(az: f64) -> usize {
+    ((az.rem_euclid(360.0) + 45.0) / 90.0) as usize % 4
+}
+
+/// Dessin d'une élévation du projet (`lang` : format des altitudes).
+pub fn drawing(p: &Project, e: &Elevation, lang: &str) -> Result<Drawing, ElevationError> {
+    match e.kind {
+        ElevationKind::Facade => {
+            let az = e.azimuth.ok_or(ElevationError::Incomplete)?;
+            Ok(facade(p, az, e.depth, lang))
+        }
+        ElevationKind::Interior => {
+            let (wall_id, side) = match (e.wall_id, e.side) {
+                (Some(w), Some(s)) => (w, s),
+                _ => return Err(ElevationError::Incomplete),
+            };
+            interior(p, wall_id, side, e.depth)
+        }
+    }
+}
+
+/// Façade tournée vers l'azimut `az` (REQ-01).
+fn facade(p: &Project, az: f64, depth: Option<f64>, lang: &str) -> Drawing {
+    let n = azimuth_normal(az);
+    let mut frame = Frame::of([-n[0], -n[1]]);
+    // Plan de vue contre le point le plus proche du bâtiment.
+    let near = p
+        .levels
+        .iter()
+        .flat_map(|l| &l.walls)
+        .flat_map(|w| [w.start, w.end])
+        .map(|q| dot(q, frame.d))
+        .fold(f64::INFINITY, f64::min);
+    // Les murs ont une épaisseur : marge pour que leur face avant reste devant le plan.
+    let thick = p
+        .levels
+        .iter()
+        .flat_map(|l| &l.walls)
+        .map(|w| w.thickness)
+        .fold(0.0, f64::max);
+    frame.front = if near.is_finite() { near - thick } else { 0.0 };
+    let mut faces = Vec::new();
+    let mut edges = Vec::new();
+    for level in &p.levels {
+        walls(p, level, &frame, &mut faces, &mut edges);
+    }
+    let clip = Clip {
+        u: None,
+        z: None,
+        depth: depth.map(|d| d + nearest_depth(&faces)),
+    };
+    let mut d = finish(&clip, faces, edges);
+    // Ligne de sol et traits de niveau, de part et d'autre du bâtiment (REQ-10).
+    if !d.lines.is_empty() {
+        let [u0, _, u1, _] = d.bbox;
+        let ground = p
+            .levels
+            .iter()
+            .filter(|l| l.elevation <= 0.0)
+            .map(|l| l.elevation)
+            .fold(f64::NEG_INFINITY, f64::max);
+        let ground = if ground.is_finite() {
+            ground
+        } else {
+            p.levels.iter().map(|l| l.elevation).fold(0.0, f64::min)
+        };
+        d.lines.push(Line {
+            a: [u0 - LEVEL_OVERHANG / 2.0, ground],
+            b: [u1 + LEVEL_OVERHANG / 2.0, ground],
+            kind: LineKind::Cut,
+            object_id: None,
+        });
+        for l in &p.levels {
+            let a = [u0 - LEVEL_OVERHANG, l.elevation];
+            d.lines.push(Line {
+                a,
+                b: [u1 + LEVEL_OVERHANG, l.elevation],
+                kind: LineKind::Level,
+                object_id: None,
+            });
+            d.texts.push(Text {
+                at: [a[0], l.elevation],
+                text: altitude(l.elevation, lang),
+                height_mm: TEXT_MM,
+            });
+        }
+        d.bbox = bbox(&d.lines);
+    }
+    d
+}
+
+/// Profondeur du point le plus proche du plan de vue.
+fn nearest_depth(faces: &[Face]) -> f64 {
+    let m = faces
+        .iter()
+        .flat_map(|f| f.pts.iter().map(|q| q[2]))
+        .fold(f64::INFINITY, f64::min);
+    if m.is_finite() {
+        m
+    } else {
+        0.0
+    }
+}
+
+/// Élévation intérieure du mur `wall_id` vue depuis son côté `side` (REQ-03).
+fn interior(
+    p: &Project,
+    wall_id: ProjectId,
+    side: WallSide,
+    depth: Option<f64>,
+) -> Result<Drawing, ElevationError> {
+    let (level, w) = p
+        .levels
+        .iter()
+        .find_map(|l| l.walls.iter().find(|w| w.id == wall_id).map(|w| (l, w)))
+        .ok_or(ElevationError::WallNotFound(wall_id))?;
+    let len = w.length().max(f64::MIN_POSITIVE);
+    let dir = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
+    let left = [-dir[1], dir[0]];
+    let bands = w.bands(&p.wall_types);
+    let (lo, hi) = (bands[0].lo, bands[bands.len() - 1].hi);
+    // Côté regardé : normale vers l'observateur, face du mur de ce côté.
+    let (n, face_off) = match side {
+        WallSide::Left => (left, hi),
+        WallSide::Right => ([-left[0], -left[1]], lo),
+    };
+    let mut frame = Frame::of([-n[0], -n[1]]);
+    let mid = [(w.start[0] + w.end[0]) / 2.0, (w.start[1] + w.end[1]) / 2.0];
+    let face_mid = [mid[0] + left[0] * face_off, mid[1] + left[1] * face_off];
+    let face_depth = dot(face_mid, frame.d);
+    // Pièce du côté regardé : elle borne le dessin en largeur et place le plan de vue.
+    let probe = [face_mid[0] + n[0] * 100.0, face_mid[1] + n[1] * 100.0];
+    let room = level
+        .rooms
+        .iter()
+        .find(|r| r.polygon.first().is_some_and(|ring| contains(ring, probe)));
+    let (u_range, front) = match room.and_then(|r| r.polygon.first()) {
+        Some(ring) => {
+            let us = ring.iter().map(|q| dot(*q, frame.r));
+            let (u0, u1) = us.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), u| {
+                (a.min(u), b.max(u))
+            });
+            let near = ring
+                .iter()
+                .map(|q| dot(*q, frame.d))
+                .fold(f64::INFINITY, f64::min);
+            ([u0, u1], near)
+        }
+        None => {
+            let a = dot(w.start, frame.r);
+            let b = dot(w.end, frame.r);
+            ([a.min(b), a.max(b)], face_depth - INTERIOR_FALLBACK_DEPTH)
+        }
+    };
+    frame.front = front;
+    let z0 = level.elevation;
+    let above = p
+        .levels
+        .iter()
+        .filter(|l| l.elevation > level.elevation)
+        .min_by(|a, b| a.elevation.total_cmp(&b.elevation));
+    let ceiling = match above {
+        Some(a) => (a.elevation - a.floor_thickness - z0).min(w.height),
+        None => w.height,
+    };
+    let z1 = z0 + ceiling.max(1.0);
+    let mut faces = Vec::new();
+    let mut edges = Vec::new();
+    walls(p, level, &frame, &mut faces, &mut edges);
+    // Sans profondeur donnée : jusqu'au dos du mur regardé (ce qui est derrière est caché).
+    let limit = depth.unwrap_or(face_depth - front + w.thickness + 1.0);
+    let clip = Clip {
+        u: Some(u_range),
+        z: Some([z0, z1]),
+        depth: Some(limit),
+    };
+    let mut d = finish(&clip, faces, edges);
+    // Sol, plafond et murs latéraux coupés (REQ-04).
+    let [u0, u1] = u_range;
+    for (a, b) in [
+        ([u0, z0], [u1, z0]),
+        ([u0, z1], [u1, z1]),
+        ([u0, z0], [u0, z1]),
+        ([u1, z0], [u1, z1]),
+    ] {
+        d.lines.push(Line {
+            a,
+            b,
+            kind: LineKind::Cut,
+            object_id: None,
+        });
+    }
+    // Repère du dessin : u depuis le bord gauche de la pièce.
+    shift_u(&mut d, -u0);
+    d.bbox = bbox(&d.lines);
+    Ok(d)
+}
+
+/// Faces et arêtes des murs d'un niveau, ouvertures comprises.
+fn walls(p: &Project, level: &Level, frame: &Frame, faces: &mut Vec<Face>, edges: &mut Vec<Edge>) {
+    // Contours raccordés sans les percements du plan : les ouvertures sont percées dans les
+    // faces, à leur hauteur.
+    let solid: Vec<Wall> = level
+        .walls
+        .iter()
+        .map(|w| Wall {
+            openings: Vec::new(),
+            ..w.clone()
+        })
+        .collect();
+    let lw = level_walls_typed(&solid, &p.wall_types);
+    let z0 = level.elevation;
+    for (i, w) in level.walls.iter().enumerate() {
+        let z1 = z0 + w.height;
+        for poly in &lw.pieces[i] {
+            prism(w, poly, z0, z1, frame, faces, edges);
+        }
+        for o in &w.openings {
+            opening(p, w, o, z0, frame, faces, edges);
+        }
+    }
+}
+
+/// Corps d'un mur : prisme de son contour, percé de ses ouvertures.
+fn prism(
+    w: &Wall,
+    poly: &[Point],
+    z0: f64,
+    z1: f64,
+    frame: &Frame,
+    faces: &mut Vec<Face>,
+    edges: &mut Vec<Edge>,
+) {
+    let len = w.length().max(f64::MIN_POSITIVE);
+    let dir = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
+    let s_of = |q: Point| dot([q[0] - w.start[0], q[1] - w.start[1]], dir);
+    let holes: Vec<[f64; 4]> = w
+        .openings
+        .iter()
+        .map(|o| {
+            [
+                o.offset,
+                z0 + o.sill,
+                o.offset + o.width,
+                z0 + o.sill + o.height,
+            ]
+        })
+        .collect();
+    let hole_ids: Vec<ProjectId> = w.openings.iter().map(|o| o.id).collect();
+    let id = Some(w.id);
+    let n = poly.len();
+    for k in 0..n {
+        let (a, b) = (poly[k], poly[(k + 1) % n]);
+        // Arête verticale au sommet, arêtes basse et haute du côté.
+        edges.push(edge(frame, a, z0, a, z1, LineKind::Visible, id));
+        edges.push(edge(frame, a, z0, b, z0, LineKind::Visible, id));
+        edges.push(edge(frame, a, z1, b, z1, LineKind::Visible, id));
+        let e = [b[0] - a[0], b[1] - a[1]];
+        let el = (e[0] * e[0] + e[1] * e[1]).sqrt();
+        if el < 1e-9 {
+            continue;
+        }
+        // Contour dans le sens trigonométrique : normale extérieure à droite du côté.
+        let out = [e[1] / el, -e[0] / el];
+        if dot(out, frame.d) >= -1e-9 {
+            continue; // face de dos ou de chant : ne cache rien
+        }
+        let along = (e[0] * dir[1] - e[1] * dir[0]).abs() / el < 1e-6;
+        let (sa, sb) = (s_of(a), s_of(b));
+        let (face_holes, face_hole_ids): (Vec<[f64; 4]>, Vec<ProjectId>) = if along {
+            holes
+                .iter()
+                .zip(&hole_ids)
+                .filter(|(h, _)| h[2] > sa.min(sb) && h[0] < sa.max(sb))
+                .map(|(h, i)| (*h, *i))
+                .unzip()
+        } else {
+            (Vec::new(), Vec::new())
+        };
+        let at = |s: f64| {
+            if along && (sb - sa).abs() > 1e-9 {
+                let t = (s - sa) / (sb - sa);
+                [a[0] + t * e[0], a[1] + t * e[1]]
+            } else if s == 0.0 {
+                a
+            } else {
+                b
+            }
+        };
+        if face_holes.is_empty() {
+            faces.push(Face {
+                pts: vec![
+                    frame.p3(a, z0),
+                    frame.p3(b, z0),
+                    frame.p3(b, z1),
+                    frame.p3(a, z1),
+                ],
+            });
+            continue;
+        }
+        // Face percée : rectangles autour des trous (faces) et contours des trous (arêtes).
+        let (lo, hi) = (sa.min(sb), sa.max(sb));
+        for r in rects_around([lo, z0, hi, z1], &face_holes) {
+            faces.push(Face {
+                pts: vec![
+                    frame.p3(at(r[0]), r[1]),
+                    frame.p3(at(r[2]), r[1]),
+                    frame.p3(at(r[2]), r[3]),
+                    frame.p3(at(r[0]), r[3]),
+                ],
+            });
+        }
+        // Contour du trou : il appartient à l'ouverture.
+        for (h, oid) in face_holes.iter().zip(&face_hole_ids) {
+            let oid = Some(*oid);
+            let (s0, s1) = (h[0].max(lo), h[2].min(hi));
+            let (h0, h1) = (h[1].max(z0), h[3].min(z1));
+            for (pa, za, pb, zb) in [
+                (s0, h0, s1, h0),
+                (s1, h0, s1, h1),
+                (s1, h1, s0, h1),
+                (s0, h1, s0, h0),
+            ] {
+                edges.push(edge(frame, at(pa), za, at(pb), zb, LineKind::Visible, oid));
+            }
+        }
+    }
+}
+
+/// Rectangles `[s0, z0, s1, z1]` qui couvrent `outer` moins les trous (bandes verticales).
+fn rects_around(outer: [f64; 4], holes: &[[f64; 4]]) -> Vec<[f64; 4]> {
+    let mut xs: Vec<f64> = vec![outer[0], outer[2]];
+    for h in holes {
+        xs.push(h[0].clamp(outer[0], outer[2]));
+        xs.push(h[2].clamp(outer[0], outer[2]));
+    }
+    xs.sort_by(f64::total_cmp);
+    xs.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
+    let mut out = Vec::new();
+    for pair in xs.windows(2) {
+        let (x0, x1) = (pair[0], pair[1]);
+        if x1 - x0 < 1e-9 {
+            continue;
+        }
+        let xm = (x0 + x1) / 2.0;
+        let mut cuts: Vec<[f64; 2]> = holes
+            .iter()
+            .filter(|h| h[0] < xm && xm < h[2])
+            .map(|h| [h[1].max(outer[1]), h[3].min(outer[3])])
+            .filter(|c| c[1] > c[0])
+            .collect();
+        cuts.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        let mut z = outer[1];
+        for c in cuts {
+            if c[0] > z {
+                out.push([x0, z, x1, c[0]]);
+            }
+            z = z.max(c[1]);
+        }
+        if outer[3] > z {
+            out.push([x0, z, x1, outer[3]]);
+        }
+    }
+    out
+}
+
+/// Menuiserie d'une ouverture : plan au milieu du mur, qui cache ce qui est derrière, et ses
+/// traits (contour, cadre et meneau des fenêtres).
+fn opening(
+    p: &Project,
+    w: &Wall,
+    o: &plancraft_model::Opening,
+    z0: f64,
+    frame: &Frame,
+    faces: &mut Vec<Face>,
+    edges: &mut Vec<Edge>,
+) {
+    let len = w.length().max(f64::MIN_POSITIVE);
+    let dir = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
+    let left = [-dir[1], dir[0]];
+    let bands = w.bands(&p.wall_types);
+    let mid = (bands[0].lo + bands[bands.len() - 1].hi) / 2.0;
+    let at = |s: f64| {
+        [
+            w.start[0] + dir[0] * s + left[0] * mid,
+            w.start[1] + dir[1] * s + left[1] * mid,
+        ]
+    };
+    let (s0, s1) = (o.offset, o.offset + o.width);
+    let (h0, h1) = (z0 + o.sill, z0 + o.sill + o.height);
+    faces.push(Face {
+        pts: vec![
+            frame.p3(at(s0), h0),
+            frame.p3(at(s1), h0),
+            frame.p3(at(s1), h1),
+            frame.p3(at(s0), h1),
+        ],
+    });
+    let id = Some(o.id);
+    let mut rect = |a: f64, b: f64, c: f64, d: f64| {
+        for (pa, za, pb, zb) in [(a, b, c, b), (c, b, c, d), (c, d, a, d), (a, d, a, b)] {
+            edges.push(edge(frame, at(pa), za, at(pb), zb, LineKind::Visible, id));
+        }
+    };
+    rect(s0, h0, s1, h1);
+    if o.kind.is_window() {
+        let f = WINDOW_FRAME.min(o.width / 4.0).min(o.height / 4.0);
+        rect(s0 + f, h0 + f, s1 - f, h1 - f);
+        if o.leaf_width() < o.clear_width() - 1e-6 {
+            let sm = (s0 + s1) / 2.0;
+            edges.push(edge(
+                frame,
+                at(sm),
+                h0 + f,
+                at(sm),
+                h1 - f,
+                LineKind::Visible,
+                id,
+            ));
+        }
+    } else if matches!(o.kind, OpeningKind::DoubleSwing) {
+        let sm = (s0 + s1) / 2.0;
+        edges.push(edge(frame, at(sm), h0, at(sm), h1, LineKind::Visible, id));
+    }
+}
+
+fn edge(
+    frame: &Frame,
+    a: Point,
+    za: f64,
+    b: Point,
+    zb: f64,
+    kind: LineKind,
+    object: Option<ProjectId>,
+) -> Edge {
+    Edge {
+        a: frame.p3(a, za),
+        b: frame.p3(b, zb),
+        kind,
+        object,
+    }
+}
+
+/// Limites du dessin : largeur, hauteur, profondeur.
+struct Clip {
+    u: Option<[f64; 2]>,
+    z: Option<[f64; 2]>,
+    depth: Option<f64>,
+}
+
+impl Clip {
+    /// Demi-espaces `(axe, signe, borne)` : garde `signe * (p[axe] - borne) >= 0`.
+    fn planes(&self) -> Vec<(usize, f64, f64)> {
+        let mut v = vec![(2, 1.0, 0.0)];
+        if let Some([a, b]) = self.u {
+            v.push((0, 1.0, a));
+            v.push((0, -1.0, b));
+        }
+        if let Some([a, b]) = self.z {
+            v.push((1, 1.0, a));
+            v.push((1, -1.0, b));
+        }
+        if let Some(d) = self.depth {
+            v.push((2, -1.0, d));
+        }
+        v
+    }
+}
+
+/// Coupe, masquage et fusion : du modèle projeté au dessin.
+fn finish(clip: &Clip, faces: Vec<Face>, edges: Vec<Edge>) -> Drawing {
+    let planes = clip.planes();
+    let faces: Vec<Face> = faces
+        .into_iter()
+        .filter_map(|f| {
+            let mut pts = f.pts;
+            for &(axis, sign, bound) in &planes {
+                pts = clip_polygon(&pts, axis, sign, bound);
+                if pts.len() < 3 {
+                    return None;
+                }
+            }
+            Some(Face { pts })
+        })
+        .collect();
+    let occluders: Vec<Occluder> = faces.iter().filter_map(Occluder::of).collect();
+    let mut lines = Vec::new();
+    for e in edges {
+        let Some((a, b)) = clip_segment(e.a, e.b, &planes) else {
+            continue;
+        };
+        for (pa, pb) in visible(a, b, &occluders) {
+            lines.push(Line {
+                a: [pa[0], pa[1]],
+                b: [pb[0], pb[1]],
+                kind: e.kind,
+                object_id: e.object,
+            });
+        }
+    }
+    let lines = merge(lines);
+    let mut d = Drawing {
+        bbox: bbox(&lines),
+        lines,
+        texts: Vec::new(),
+    };
+    // Repère : u depuis le bord gauche du dessin.
+    if clip.u.is_none() && !d.lines.is_empty() {
+        let u0 = d.bbox[0];
+        shift_u(&mut d, -u0);
+        d.bbox = bbox(&d.lines);
+    }
+    d
+}
+
+fn shift_u(d: &mut Drawing, du: f64) {
+    for l in &mut d.lines {
+        l.a[0] += du;
+        l.b[0] += du;
+    }
+    for t in &mut d.texts {
+        t.at[0] += du;
+    }
+}
+
+fn bbox(lines: &[Line]) -> [f64; 4] {
+    let mut b = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    for l in lines {
+        for q in [l.a, l.b] {
+            b[0] = b[0].min(q[0]);
+            b[1] = b[1].min(q[1]);
+            b[2] = b[2].max(q[0]);
+            b[3] = b[3].max(q[1]);
+        }
+    }
+    if b[0].is_finite() {
+        b
+    } else {
+        [0.0; 4]
+    }
+}
+
+/// Polygone coupé par un demi-espace (Sutherland-Hodgman).
+fn clip_polygon(pts: &[P3], axis: usize, sign: f64, bound: f64) -> Vec<P3> {
+    let inside = |q: &P3| sign * (q[axis] - bound) >= -1e-9;
+    let mut out = Vec::with_capacity(pts.len() + 1);
+    for i in 0..pts.len() {
+        let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+        let (ia, ib) = (inside(&a), inside(&b));
+        if ia {
+            out.push(a);
+        }
+        if ia != ib {
+            let t = (bound - a[axis]) / (b[axis] - a[axis]);
+            out.push(lerp(a, b, t));
+        }
+    }
+    out
+}
+
+fn clip_segment(mut a: P3, mut b: P3, planes: &[(usize, f64, f64)]) -> Option<(P3, P3)> {
+    for &(axis, sign, bound) in planes {
+        let (fa, fb) = (sign * (a[axis] - bound), sign * (b[axis] - bound));
+        if fa < -1e-9 && fb < -1e-9 {
+            return None;
+        }
+        if fa < -1e-9 {
+            a = lerp(a, b, fa / (fa - fb));
+        } else if fb < -1e-9 {
+            b = lerp(a, b, fa / (fa - fb));
+        }
+    }
+    Some((a, b))
+}
+
+fn lerp(a: P3, b: P3, t: f64) -> P3 {
+    [
+        a[0] + t * (b[0] - a[0]),
+        a[1] + t * (b[1] - a[1]),
+        a[2] + t * (b[2] - a[2]),
+    ]
+}
+
+/// Face prête pour le masquage : contour projeté (sens trigonométrique), plan de profondeur.
+struct Occluder {
+    ring: Vec<Point>,
+    bbox: [f64; 4],
+    /// Profondeur `= k[0] u + k[1] z + k[2]`.
+    k: [f64; 3],
+    min_depth: f64,
+}
+
+impl Occluder {
+    fn of(f: &Face) -> Option<Self> {
+        let mut ring: Vec<Point> = f.pts.iter().map(|q| [q[0], q[1]]).collect();
+        let area = signed_area(&ring);
+        if area.abs() < 1.0 {
+            return None; // face vue de chant
+        }
+        if area < 0.0 {
+            ring.reverse();
+        }
+        // Plan par les trois sommets qui donnent le plus grand triangle.
+        let n = f.pts.len();
+        let (mut best, mut tri) = (0.0, (0, 1, 2));
+        for i in 0..n {
+            for j in i + 1..n {
+                for k in j + 1..n {
+                    let a = tri_area(f.pts[i], f.pts[j], f.pts[k]).abs();
+                    if a > best {
+                        best = a;
+                        tri = (i, j, k);
+                    }
+                }
+            }
+        }
+        let (p0, p1, p2) = (f.pts[tri.0], f.pts[tri.1], f.pts[tri.2]);
+        let det = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1]);
+        if det.abs() < 1e-9 {
+            return None;
+        }
+        let (du1, dz1, dd1) = (p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
+        let (du2, dz2, dd2) = (p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]);
+        let ku = (dd1 * dz2 - dd2 * dz1) / det;
+        let kz = (du1 * dd2 - du2 * dd1) / det;
+        let k = [ku, kz, p0[2] - ku * p0[0] - kz * p0[1]];
+        let mut bbox = [
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+        ];
+        for q in &ring {
+            bbox[0] = bbox[0].min(q[0]);
+            bbox[1] = bbox[1].min(q[1]);
+            bbox[2] = bbox[2].max(q[0]);
+            bbox[3] = bbox[3].max(q[1]);
+        }
+        let min_depth = f.pts.iter().map(|q| q[2]).fold(f64::INFINITY, f64::min);
+        Some(Self {
+            ring,
+            bbox,
+            k,
+            min_depth,
+        })
+    }
+
+    fn depth(&self, q: Point) -> f64 {
+        self.k[0] * q[0] + self.k[1] * q[1] + self.k[2]
+    }
+
+    /// Intervalle de `t` où le segment `a → b` (projeté) est caché par cette face.
+    fn hides(&self, a: P3, b: P3) -> Option<[f64; 2]> {
+        let max_depth = a[2].max(b[2]);
+        if self.min_depth >= max_depth - DEPTH_EPS {
+            return None;
+        }
+        let (umin, umax) = (a[0].min(b[0]), a[0].max(b[0]));
+        let (zmin, zmax) = (a[1].min(b[1]), a[1].max(b[1]));
+        let m = -EDGE_EPS + 1e-6;
+        if umax < self.bbox[0] - m
+            || umin > self.bbox[2] + m
+            || zmax < self.bbox[1] - m
+            || zmin > self.bbox[3] + m
+        {
+            return None;
+        }
+        // Cyrus-Beck : intérieur strict de la face (marge EDGE_EPS).
+        let (mut t0, mut t1) = (0.0f64, 1.0f64);
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let n = self.ring.len();
+        for i in 0..n {
+            let (p, q) = (self.ring[i], self.ring[(i + 1) % n]);
+            let e = [q[0] - p[0], q[1] - p[1]];
+            let el = (e[0] * e[0] + e[1] * e[1]).sqrt();
+            if el < 1e-12 {
+                continue;
+            }
+            // Intérieur à gauche du côté : f(t) = cross(e, x(t) - p) / el - EDGE_EPS > 0.
+            let f0 = (e[0] * (a[1] - p[1]) - e[1] * (a[0] - p[0])) / el - EDGE_EPS;
+            let df = (e[0] * d[1] - e[1] * d[0]) / el;
+            if df.abs() < 1e-12 {
+                if f0 <= 0.0 {
+                    return None;
+                }
+            } else {
+                let t = -f0 / df;
+                if df > 0.0 {
+                    t0 = t0.max(t);
+                } else {
+                    t1 = t1.min(t);
+                }
+            }
+            if t0 >= t1 {
+                return None;
+            }
+        }
+        // Caché où la face est devant l'arête : g(t) = prof_arête - prof_face - EPS > 0.
+        let g = |t: f64| {
+            let x = lerp(a, b, t);
+            x[2] - self.depth([x[0], x[1]]) - DEPTH_EPS
+        };
+        let (g0, g1) = (g(t0), g(t1));
+        match (g0 > 0.0, g1 > 0.0) {
+            (true, true) => Some([t0, t1]),
+            (false, false) => None,
+            (true, false) => Some([t0, t0 + (t1 - t0) * g0 / (g0 - g1)]),
+            (false, true) => Some([t0 + (t1 - t0) * g0 / (g0 - g1), t1]),
+        }
+    }
+}
+
+/// Morceaux visibles d'une arête.
+fn visible(a: P3, b: P3, occluders: &[Occluder]) -> Vec<(P3, P3)> {
+    let len = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
+    if len < MIN_PIECE {
+        return Vec::new(); // arête vue en bout
+    }
+    let mut hidden: Vec<[f64; 2]> = occluders.iter().filter_map(|o| o.hides(a, b)).collect();
+    hidden.sort_by(|x, y| x[0].total_cmp(&y[0]));
+    let mut out = Vec::new();
+    let mut t = 0.0;
+    for h in hidden {
+        if h[0] > t {
+            out.push([t, h[0]]);
+        }
+        t = t.max(h[1]);
+    }
+    if t < 1.0 {
+        out.push([t, 1.0]);
+    }
+    out.into_iter()
+        .filter(|[t0, t1]| (t1 - t0) * len >= MIN_PIECE)
+        .map(|[t0, t1]| (lerp(a, b, t0), lerp(a, b, t1)))
+        .collect()
+}
+
+/// Fusion des traits superposés (même droite, même nature) : un seul trait par portion.
+fn merge(lines: Vec<Line>) -> Vec<Line> {
+    struct Group {
+        dir: Point,
+        off: f64,
+        kind: LineKind,
+        spans: Vec<(f64, f64, Option<ProjectId>)>,
+    }
+    let mut groups: Vec<Group> = Vec::new();
+    for l in lines {
+        let d = [l.b[0] - l.a[0], l.b[1] - l.a[1]];
+        let len = (d[0] * d[0] + d[1] * d[1]).sqrt();
+        if len < MIN_PIECE {
+            continue;
+        }
+        let mut dir = [d[0] / len, d[1] / len];
+        // Sens canonique : vers u croissant, ou vers le haut si vertical.
+        if dir[0] < -1e-9 || (dir[0].abs() <= 1e-9 && dir[1] < 0.0) {
+            dir = [-dir[0], -dir[1]];
+        }
+        let off = l.a[0] * dir[1] - l.a[1] * dir[0];
+        let (s0, s1) = (dot(l.a, dir), dot(l.b, dir));
+        let span = (s0.min(s1), s0.max(s1), l.object_id);
+        match groups.iter_mut().find(|g| {
+            g.kind == l.kind
+                && (g.dir[0] - dir[0]).abs() < 1e-6
+                && (g.dir[1] - dir[1]).abs() < 1e-6
+                && (g.off - off).abs() < 0.05
+        }) {
+            Some(g) => g.spans.push(span),
+            None => groups.push(Group {
+                dir,
+                off,
+                kind: l.kind,
+                spans: vec![span],
+            }),
+        }
+    }
+    let mut out = Vec::new();
+    for mut g in groups {
+        g.spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut cur: Option<(f64, f64, Option<ProjectId>)> = None;
+        let point = |s: f64| {
+            [
+                g.dir[0] * s + g.dir[1] * g.off,
+                g.dir[1] * s - g.dir[0] * g.off,
+            ]
+        };
+        let flush = |c: (f64, f64, Option<ProjectId>), out: &mut Vec<Line>| {
+            out.push(Line {
+                a: point(c.0),
+                b: point(c.1),
+                kind: g.kind,
+                object_id: c.2,
+            });
+        };
+        for s in g.spans {
+            cur = match cur {
+                // Même objet et portions qui se touchent : une seule ligne.
+                Some(c) if s.0 <= c.1 + 0.05 && s.2 == c.2 => Some((c.0, c.1.max(s.1), c.2)),
+                // Objets différents : la portion déjà couverte n'est pas redessinée.
+                Some(c) if s.1 <= c.1 + 0.05 => Some(c),
+                Some(c) if s.0 <= c.1 + 0.05 => {
+                    flush(c, &mut out);
+                    Some((c.1, s.1, s.2))
+                }
+                Some(c) => {
+                    flush(c, &mut out);
+                    Some(s)
+                }
+                None => Some(s),
+            };
+        }
+        if let Some(c) = cur {
+            flush(c, &mut out);
+        }
+    }
+    out
+}
+
+fn signed_area(ring: &[Point]) -> f64 {
+    let n = ring.len();
+    (0..n)
+        .map(|i| {
+            let (a, b) = (ring[i], ring[(i + 1) % n]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum::<f64>()
+        / 2.0
+}
+
+fn tri_area(a: P3, b: P3, c: P3) -> f64 {
+    ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2.0
+}
+
+fn contains(polygon: &[Point], p: Point) -> bool {
+    let mut inside = false;
+    let n = polygon.len();
+    for i in 0..n {
+        let (a, b) = (polygon[i], polygon[(i + n - 1) % n]);
+        if (a[1] > p[1]) != (b[1] > p[1])
+            && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]
+        {
+            inside = !inside;
+        }
+    }
+    inside
+}
+
+/// Altitude d'un niveau en mètres, deux décimales, signée (`±0,00`, `+2,70`, `-2,50`).
+pub fn altitude(mm: f64, lang: &str) -> String {
+    let m = (mm / 10.0).round() / 100.0;
+    let sign = if m.abs() < 0.005 {
+        "±"
+    } else if m > 0.0 {
+        "+"
+    } else {
+        "-"
+    };
+    let s = format!("{sign}{:.2}", m.abs());
+    if lang.starts_with("fr") {
+        s.replace('.', ",")
+    } else {
+        s
+    }
+}
+
+/// Longueur sur le papier, en mm, d'une longueur du dessin à l'échelle `1:scale` (REQ-05).
+pub fn paper_mm(mm: f64, scale: u32) -> f64 {
+    mm / f64::from(scale.max(1))
+}

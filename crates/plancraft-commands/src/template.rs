@@ -129,6 +129,8 @@ pub(crate) fn instantiate(
         info: t.info,
         layers: t.layers,
         object_layers: t.object_layers,
+        // Élévations : définies par rapport aux murs du gabarit, elles suivent ses niveaux.
+        elevations: t.elevations,
         assets: t.assets,
         extensions: t.extensions,
     };
@@ -234,6 +236,9 @@ pub fn as_template(p: &Project, include_objects: bool) -> Project {
             level.stairs.clear();
         }
         t.object_layers.clear();
+        // Élévations intérieures : leur mur n'est plus là ; les façades restent.
+        t.elevations
+            .retain(|e| e.kind == plancraft_model::ElevationKind::Facade);
         let logo = t
             .info
             .designer
@@ -317,7 +322,7 @@ pub struct SetInfoInput {
 }
 
 /// Champ présent, même `null` : `Some(None)` (efface) ; absent : `None` (inchangé).
-fn present<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
+pub(crate) fn present<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
 where
     D: serde::Deserializer<'de>,
     T: Deserialize<'de>,
