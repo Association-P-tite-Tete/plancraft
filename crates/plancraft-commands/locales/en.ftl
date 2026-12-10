@@ -155,3 +155,5 @@ object-get-summary = Returns every property of a project object, and its compute
 view-render-summary = Renders a project view as a PNG image, framed on an area or on objects, with optional labels.
 error-image-too-large = Image too large: at most { $max } pixels per side.
 error-render-unavailable = No renderer is available on this machine.
+
+view-set-ghost-level-summary = Shows a neighbouring level (below, above or chosen) greyed out under the active level of the plan view, or removes it.

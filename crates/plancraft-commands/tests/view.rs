@@ -237,3 +237,57 @@ fn req04_styles_par_categorie() {
     assert!(style("standard").unwrap().hatching);
     assert!(!elec.hatching);
 }
+
+/// S01.8 : niveau fantôme (REQ-01, REQ-02, REQ-06, REQ-07 et annulation).
+#[test]
+fn s01_8_niveau_fantome() {
+    let mut t = T::new();
+    let rdc = t.ok("level.list", json!({}))["levels"][0]["level_id"].clone();
+    let r1 = t.ok(
+        "level.create",
+        json!({"name": "R+1", "kind": "storey", "storey_height": 2700, "floor_thickness": 200}),
+    )["level_id"]
+        .clone();
+    let r2 = t.ok(
+        "level.create",
+        json!({"name": "R+2", "kind": "storey", "storey_height": 2700, "floor_thickness": 200}),
+    )["level_id"]
+        .clone();
+    t.ok("view.plan.set", json!({"level_id": r1}));
+    assert!(t.get().get("ghost_level_id").is_none());
+    // REQ-02 : option active sans niveau choisi → niveau immédiatement inférieur.
+    t.ok("view.set_ghost_level", json!({"ghost_level_id": "below"}));
+    let v = t.get();
+    assert_eq!(v["ghost"], "below");
+    assert_eq!(v["ghost_level_id"], rdc);
+    t.ok("view.set_ghost_level", json!({"ghost_level_id": "above"}));
+    assert_eq!(t.get()["ghost_level_id"], r2);
+    // REQ-01 : niveau choisi.
+    t.ok("view.set_ghost_level", json!({"ghost_level_id": r2}));
+    assert_eq!(t.get()["ghost_level_id"], r2);
+    // Le fantôme suit le niveau actif : au RDC, rien en dessous.
+    t.ok("view.set_ghost_level", json!({"ghost_level_id": "below"}));
+    t.ok("view.plan.set", json!({"level_id": rdc}));
+    assert!(t.get().get("ghost_level_id").is_none());
+    t.ok("view.plan.set", json!({"level_id": r1}));
+    // REQ-06 : null → plus de fantôme.
+    t.ok("view.set_ghost_level", json!({"ghost_level_id": null}));
+    let v = t.get();
+    assert!(v.get("ghost").is_none() && v.get("ghost_level_id").is_none());
+    // Annulation : valeur précédente.
+    t.ok("history.undo", json!({}));
+    assert_eq!(t.get()["ghost"], "below");
+    // REQ-07 : niveau inconnu.
+    let e = t
+        .run(
+            "view.set_ghost_level",
+            json!({"ghost_level_id": "01a24f84-4c00-7000-8000-00000000ffff"}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "level_not_found");
+    assert_eq!(e.path.as_str(), "/ghost_level_id");
+    let e = t
+        .run("view.set_ghost_level", json!({"ghost_level_id": "beside"}))
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+}

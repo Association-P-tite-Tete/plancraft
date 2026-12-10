@@ -669,6 +669,12 @@ noir).
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
 - Story : S02.4
 
+## view.set_ghost_level
+
+- En bref : entrée `{doc, view_id, ghost_level_id}` ; `ghost_level_id` vaut l'identifiant d'un niveau, `"below"` (niveau immédiatement inférieur au niveau affiché), `"above"` (immédiatement supérieur) ou `null` (plus de fantôme) ; le fantôme suit le niveau affiché, il disparaît s'il n'y a pas de niveau voisin ou si le niveau choisi est le niveau affiché ; dessiné en contours bleu-gris (style `ghost`), sans fonds ni repères, jamais sélectionnable ; l'outil mur s'accroche à ses extrémités et à ses faces (`wall_snap_targets`) ; `view.get` rend `ghost` et `ghost_level_id` ; `view.render` le dessine ; sortie `{view_id}` ; annulation : valeur précédente
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
+- Story : S01.8
+
 # Domaine asset : Ressources
 
 Une ressource (image, PDF, modèle 3D) est identifiée par l'empreinte SHA-256 de son contenu :

@@ -18,7 +18,7 @@ pub mod model;
 pub mod scene;
 pub mod tools;
 
-use plancraft_commands::view::{grid_step, style, PlanView, Style, GRID_MIN_PX};
+use plancraft_commands::view::{ghost_style, grid_step, style, PlanView, Style, GRID_MIN_PX};
 use plancraft_model::ProjectId;
 
 pub use gpu::{Adapter, Camera, Gpu, GpuMesh, RenderError};
@@ -142,6 +142,8 @@ fn fingerprint(scene: &Scene, level: Option<ProjectId>) -> (usize, u64, u64) {
 pub struct PlanRenderer {
     gpu: Gpu,
     cache: Option<Cached>,
+    /// Pavage du niveau fantôme (S01.8), à part : il n'entre pas dans l'index de sélection.
+    ghost_cache: Option<Cached>,
     /// Nombre de pavages de niveau faits (tests du cache).
     pub tessellations: usize,
     /// Indices dessinés à la dernière image (tuiles visibles et grille ; mesures REQ-14).
@@ -154,6 +156,7 @@ impl PlanRenderer {
         Ok(Self {
             gpu: Gpu::new(adapter)?,
             cache: None,
+            ghost_cache: None,
             tessellations: 0,
             drawn_indices: 0,
         })
@@ -175,6 +178,52 @@ impl PlanRenderer {
             let st: Style = style(&view.style_id)
                 .or_else(|| style("standard"))
                 .expect("style standard");
+            let built = self.build(scene, view, level, &st, key, None);
+            self.cache = Some(built);
+        }
+        self.cache.as_ref().expect("cache rempli")
+    }
+
+    /// Prépare le pavage du niveau fantôme : contours seuls, dans le style fantôme.
+    fn prepare_ghost(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: ProjectId,
+        origin: Point,
+    ) -> &Cached {
+        let key = CacheKey {
+            level: Some(level),
+            scale: view.scale,
+            style: "ghost".into(),
+            fingerprint: fingerprint(scene, Some(level)),
+        };
+        // Même origine que le niveau affiché : les deux se dessinent avec la même caméra.
+        if self
+            .ghost_cache
+            .as_ref()
+            .is_none_or(|c| c.key != key || c.origin != origin)
+        {
+            let built = self.build(scene, view, Some(level), &ghost_style(), key, Some(origin));
+            self.ghost_cache = Some(built);
+        }
+        self.ghost_cache.as_ref().expect("cache rempli")
+    }
+
+    /// Pavage d'un niveau en tuiles ; `ghost_origin` : niveau fantôme, posé sur l'origine du niveau
+    /// affiché et dessiné en contours seuls, sans couches.
+    fn build(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        st: &Style,
+        key: CacheKey,
+        ghost_origin: Option<Point>,
+    ) -> Cached {
+        let ghost = ghost_origin.is_some();
+        {
+            let st = st.clone();
             let indices: Vec<usize> = level
                 .map(|l| scene.on_level(l).map(|(i, _)| i).collect())
                 .unwrap_or_default();
@@ -183,7 +232,7 @@ impl PlanRenderer {
                     .iter()
                     .flat_map(|&i| scene.items[i].shape.points().iter()),
             );
-            let origin = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
+            let origin = ghost_origin.unwrap_or([(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0]);
             // Chaque élément va dans la tuile de son centre, dans l'ordre de la scène.
             let mut tiles: std::collections::BTreeMap<(i64, i64), ([f64; 4], Mesh)> =
                 std::collections::BTreeMap::new();
@@ -216,11 +265,38 @@ impl PlanRenderer {
                     tb[2].max(ib[2] + m),
                     tb[3].max(ib[3] + m),
                 ];
-                mesh.append(&mesh::item_mesh(item, &st, f64::from(view.scale), origin));
+                if ghost {
+                    // Contours d'ensemble des murs plutôt que leurs morceaux (pas d'onglets aux
+                    // angles), ni fonds de pièces ni repères.
+                    let wall_piece =
+                        item.category == "wall" && matches!(item.shape, Shape::Polygon(_));
+                    if wall_piece
+                        || item.category.starts_with("room")
+                        || item.category.starts_with("label")
+                    {
+                        continue;
+                    }
+                    let outline = Item {
+                        stroke: true,
+                        layers: Vec::new(),
+                        ..item.clone()
+                    };
+                    mesh.append(&mesh::item_mesh(
+                        &outline,
+                        &st,
+                        f64::from(view.scale),
+                        origin,
+                    ));
+                } else {
+                    mesh.append(&mesh::item_mesh(item, &st, f64::from(view.scale), origin));
+                }
             }
             self.tessellations += 1;
-            self.cache = Some(Cached {
-                index: SpatialIndex::new(scene, indices.into_iter()),
+            Cached {
+                index: SpatialIndex::new(
+                    scene,
+                    if ghost { Vec::new() } else { indices }.into_iter(),
+                ),
                 tiles: tiles
                     .into_values()
                     .map(|(bbox, mesh)| Tile {
@@ -230,9 +306,8 @@ impl PlanRenderer {
                     .collect(),
                 origin,
                 key,
-            });
+            }
         }
-        self.cache.as_ref().expect("cache rempli")
     }
 
     /// Élément sous un pixel de la fenêtre (survol, sélection), à 4 pixels près.
@@ -252,8 +327,25 @@ impl PlanRenderer {
     /// Image de la vue : niveau affiché, style, échelle, grille (REQ-01 à REQ-05, REQ-10).
     #[cfg(not(target_arch = "wasm32"))]
     pub fn render(&mut self, scene: &Scene, view: &PlanView, level: Option<ProjectId>) -> Image {
+        self.render_with_ghost(scene, view, level, None)
+    }
+
+    /// Image de la vue avec, par-dessus le niveau affiché, le niveau fantôme `ghost` en traits
+    /// grisés (S01.8/REQ-01, REQ-03). Le fantôme n'entre pas dans la sélection (REQ-04).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn render_with_ghost(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        ghost: Option<ProjectId>,
+    ) -> Image {
         let k = view.px_per_mm();
         let origin = self.prepare(scene, view, level).origin;
+        let ghost = ghost.filter(|g| Some(*g) != level);
+        if let Some(g) = ghost {
+            self.prepare_ghost(scene, view, g, origin);
+        }
         let grid_mesh = view.grid.then(|| {
             let g = mesh::grid(view.visible(), grid_step(k, GRID_MIN_PX), 1.0 / k, origin);
             self.gpu.upload(&g)
@@ -280,6 +372,20 @@ impl PlanRenderer {
                 })
                 .map(|t| &t.mesh),
         );
+        // Fantôme par-dessus le niveau affiché (traits seuls : il reste visible dans les pièces).
+        if let (Some(_), Some(g)) = (ghost, self.ghost_cache.as_ref()) {
+            meshes.extend(
+                g.tiles
+                    .iter()
+                    .filter(|t| {
+                        t.bbox[0] <= visible[2]
+                            && t.bbox[2] >= visible[0]
+                            && t.bbox[1] <= visible[3]
+                            && t.bbox[3] >= visible[1]
+                    })
+                    .map(|t| &t.mesh),
+            );
+        }
         self.drawn_indices = meshes.iter().map(|m| u64::from(m.indices())).sum();
         self.gpu
             .render(&meshes, camera, view.viewport[0], view.viewport[1])

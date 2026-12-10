@@ -720,3 +720,88 @@ fn s04_3_escalier() {
     let d = img.difference(&expected, 64);
     assert!(d <= 0.01, "{:.2} % des pixels diffèrent", d * 100.0);
 }
+
+/// Niveau fantôme (S01.8) : RDC 5 × 4 m avec un refend ; R+1 plus petit, décalé. Le RDC se
+/// dessine en traits grisés sur le R+1 (REQ-01, REQ-03), ne se sélectionne pas (REQ-04), sert
+/// d'accrochage (REQ-05) et disparaît sans fantôme (REQ-06).
+#[test]
+fn s01_8_niveau_fantome() {
+    let mut p = project();
+    let mut up = p.levels[0].clone();
+    up.id = id(3);
+    up.elevation = p.levels[0].top();
+    up.slabs.clear();
+    up.rooms.clear();
+    let pts = [
+        [1000.0, 1000.0],
+        [4000.0, 1000.0],
+        [4000.0, 3500.0],
+        [1000.0, 3500.0],
+    ];
+    up.walls = (0..4)
+        .map(|i| wall(300 + i as u128, pts[i], pts[(i + 1) % 4]))
+        .collect();
+    p.levels.push(up);
+    let scene = plan_scene(&p);
+    // REQ-05 : un clic près d'un angle du RDC s'accroche à cet angle.
+    let mut tool = plancraft_render::tools::WallTool::new(
+        "doc",
+        id(3),
+        plancraft_model::LengthUnit::Millimeter,
+    );
+    tool.snap_targets = plancraft_render::tools::wall_snap_targets(&p, id(2));
+    tool.snap_tolerance = 50.0;
+    tool.handle(plancraft_render::tools::ToolEvent::Click([-80.0, -120.0]));
+    let corner = tool.points()[0];
+    assert!(
+        plancraft_render::tools::wall_snap_targets(&p, id(2))
+            .contains(&plancraft_render::tools::SnapTarget::Point(corner)),
+        "{corner:?}"
+    );
+    assert!(
+        corner[0] < 0.0 && corner[1] < 0.0,
+        "angle extérieur : {corner:?}"
+    );
+    // Près d'une face, sans angle proche : projeté sur la face.
+    tool.handle(plancraft_render::tools::ToolEvent::Click([2000.0, 4130.0]));
+    assert!(
+        (tool.points()[1][1] - 4100.0).abs() < 1e-6,
+        "{:?}",
+        tool.points()[1]
+    );
+    let Some(mut r) = open() else { return };
+    let mut v = PlanView {
+        viewport: [480, 380],
+        grid: false,
+        ..PlanView::default()
+    };
+    v.fit([-300.0, -300.0, 5300.0, 4300.0]);
+    let ghost_px = |img: &plancraft_render::Image| {
+        let g = plancraft_commands::view::GHOST;
+        (0..img.height)
+            .flat_map(|y| (0..img.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| {
+                let q = img.pixel(x, y);
+                (0..3).all(|c| q[c].abs_diff(g[c]) < 40) && q[2] > q[0] + 30
+            })
+            .count()
+    };
+    let without = r.render(&scene, &v, Some(id(3)));
+    assert_eq!(ghost_px(&without), 0, "REQ-06 : pas de fantôme");
+    let img = r.render_with_ghost(&scene, &v, Some(id(3)), Some(id(2)));
+    assert!(ghost_px(&img) > 200, "REQ-03 : {}", ghost_px(&img));
+    // REQ-04 : le refend du RDC (x = 2500, hors des murs du R+1) n'est pas sélectionnable.
+    let s = v.to_screen([2500.0, 600.0]);
+    assert!(r.pick(&scene, &v, Some(id(3)), s).is_none());
+    let path = format!(
+        "{}/tests/references/s01-8-fantome.png",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    if std::env::var_os("PLANCRAFT_UPDATE_REFERENCES").is_some() {
+        std::fs::write(&path, img.to_png()).unwrap();
+        return;
+    }
+    let expected = Image::from_png(&std::fs::read(&path).expect("image de référence")).unwrap();
+    let d = img.difference(&expected, 64);
+    assert!(d <= 0.01, "{:.2} % des pixels diffèrent", d * 100.0);
+}

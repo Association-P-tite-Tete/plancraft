@@ -180,3 +180,53 @@ fn req09_image_trop_grande() {
     let e = t.render(json!({"view": "3d"})).unwrap_err();
     assert_eq!(e.code, "view_not_found");
 }
+
+/// S01.8 REQ-08 : `view.render` dessine le niveau fantôme réglé sur la vue.
+#[test]
+fn s01_8_req08_fantome_dans_le_rendu() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    let doc = t.doc.clone();
+    let r1 = t
+        .reg
+        .execute(
+            "level.create",
+            json!({"doc": doc, "name": "R+1", "kind": "storey", "storey_height": 2700, "floor_thickness": 200}),
+            &mut t.ws,
+        )
+        .unwrap()
+        .output["level_id"]
+        .clone();
+    t.reg
+        .execute(
+            "wall.create",
+            json!({"doc": doc, "level_id": r1, "points": [[2000, 2000], [6000, 2000], [6000, 4000], [2000, 4000]], "closed": true, "thickness": 200}),
+            &mut t.ws,
+        )
+        .unwrap();
+    let ghosts = |img: &Image| {
+        (0..img.height)
+            .flat_map(|y| (0..img.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| {
+                // Teinte du fantôme (bleu-gris), même pâlie par l'anticrénelage du trait fin.
+                let p = img.pixel(x, y);
+                p[2] as i32 - p[0] as i32 > 8
+            })
+            .count()
+    };
+    let input =
+        json!({"level_id": r1, "width": 400, "height": 300, "bbox": [-500, -500, 8500, 6500]});
+    let Some((_, img)) = t.render(input.clone()).unwrap() else {
+        return;
+    };
+    assert_eq!(ghosts(&img), 0);
+    t.reg
+        .execute(
+            "view.set_ghost_level",
+            json!({"doc": doc, "view_id": "plan", "ghost_level_id": "below"}),
+            &mut t.ws,
+        )
+        .unwrap();
+    let (_, img) = t.render(input).unwrap().unwrap();
+    assert!(ghosts(&img) > 50, "{}", ghosts(&img));
+}

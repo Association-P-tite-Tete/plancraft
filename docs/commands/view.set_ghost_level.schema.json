@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Affiche en grisé un niveau voisin (inférieur, supérieur ou choisi) sous le niveau actif de la vue plan, ou le retire.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Ghost": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Neighbour",
+            "description": "Niveau voisin du niveau actif : `below` (par défaut) ou `above`."
+          },
+          {
+            "description": "Niveau désigné.",
+            "format": "uuid",
+            "type": "string"
+          }
+        ],
+        "description": "Choix du niveau fantôme (S01.8)."
+      },
+      "Neighbour": {
+        "description": "Niveau voisin.",
+        "enum": [
+          "below",
+          "above"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "ghost_level_id": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Ghost"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Niveau fantôme : identifiant d'un niveau, `below` (niveau immédiatement inférieur),\n`above` (immédiatement supérieur), ou `null` pour ne plus afficher de fantôme."
+      },
+      "view_id": {
+        "description": "Vue visée.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "GhostInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "view_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id"
+    ],
+    "title": "ViewOutput",
+    "type": "object"
+  },
+  "title": "view.set_ghost_level"
+}
