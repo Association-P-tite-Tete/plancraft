@@ -371,6 +371,7 @@ Sortie :
 | `examples` | tableau de DescribedExample | non | Exemples d'appel (S02.5) : entrée et sortie attendue. |
 | `input_schema` | valeur JSON | oui |  |
 | `kind` | `read`, `write`, `session` | oui |  |
+| `long_running` | booléen | non | Commande longue, servie en tâche aux clients MCP qui le demandent (S02.6/REQ-02). |
 | `name` | texte | oui |  |
 | `output_schema` | valeur JSON | oui |  |
 | `summary_key` | texte | oui |  |

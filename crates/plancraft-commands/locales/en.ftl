@@ -174,3 +174,9 @@ template-save-summary = Saves the project as a user template, without the client
 project-set-info-summary = Fills in the project details: client, designer (with logo) and site address.
 error-template-name-taken = A template named "{ $name }" already exists.
 error-template-not-found = Template "{ $template_id }" does not exist.
+
+# Test commands (S02.6), not in the published registry
+test-long-task-summary = Long-running test command: advances step by step and reports its progress.
+test-long-task-progress = Test step in progress
+error-cancelled = The command was stopped on request.
+error-test-failure = Simulated failure at step { $step }.

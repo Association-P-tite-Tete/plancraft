@@ -60,6 +60,10 @@ pub trait CommandInfo {
     const ERRORS: &'static [&'static str] = &[];
     /// Exemples d'appel publiés dans le catalogue et vérifiés en CI (S02.5/REQ-04, REQ-08).
     const EXAMPLES: &'static [Example] = &[];
+    /// Commande longue (rendu HD, export, import) : un client MCP qui déclare l'extension Tasks
+    /// la reçoit en tâche suivie, et elle publie sa progression par
+    /// [`Workspace::progress`](crate::Workspace::progress) (S02.6/REQ-02).
+    const LONG_RUNNING: bool = false;
 }
 
 /// Exemple d'appel d'une commande : entrée et sortie attendue, en texte JSON.

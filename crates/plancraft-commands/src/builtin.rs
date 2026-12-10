@@ -44,6 +44,9 @@ pub struct DescribeOutput {
     pub input_schema: Value,
     pub output_schema: Value,
     pub errors: Vec<String>,
+    /// Commande longue, servie en tâche aux clients MCP qui le demandent (S02.6/REQ-02).
+    #[serde(default)]
+    pub long_running: bool,
     /// Exemples d'appel (S02.5) : entrée et sortie attendue.
     #[serde(default)]
     pub examples: Vec<DescribedExample>,
@@ -101,6 +104,7 @@ fn describe<C: Clone + 'static>(reg: &Registry<C>, input: Value) -> Result<Value
         input_schema: e.input_schema.clone(),
         output_schema: e.output_schema.clone(),
         errors: e.errors.iter().map(|c| (*c).to_owned()).collect(),
+        long_running: e.long_running,
         examples: e
             .examples
             .iter()

@@ -43,6 +43,7 @@ pub(crate) struct Entry<C> {
     pub(crate) summary_key: &'static str,
     pub(crate) errors: Vec<&'static str>,
     pub(crate) examples: &'static [Example],
+    pub(crate) long_running: bool,
     pub(crate) input_schema: Value,
     pub(crate) output_schema: Value,
     validator: jsonschema::Validator,
@@ -187,6 +188,7 @@ impl<C: Clone + 'static> Registry<C> {
                 summary_key: I::SUMMARY_KEY,
                 errors,
                 examples: I::EXAMPLES,
+                long_running: I::LONG_RUNNING,
                 input_schema,
                 output_schema,
                 validator,
@@ -326,6 +328,11 @@ impl<C: Clone + 'static> Registry<C> {
     /// Commandes triées par nom.
     pub(crate) fn entries(&self) -> impl Iterator<Item = &Entry<C>> {
         self.entries.values()
+    }
+
+    /// Vrai si `name` est une commande longue, à servir en tâche (S02.6/REQ-02).
+    pub fn is_long_running(&self, name: &str) -> bool {
+        self.entries.get(name).is_some_and(|e| e.long_running)
     }
 
     /// Noms des commandes enregistrées, triés.

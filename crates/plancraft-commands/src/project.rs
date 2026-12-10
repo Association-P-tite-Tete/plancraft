@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use crate::autosave::AutosaveSettings;
 use crate::history::{History, DEFAULT_HISTORY_LIMIT};
+use crate::progress::Progress;
 use crate::{CommandError, CommandInfo, Example, Query, Registry, Session};
 
 /// Horloge et source d'aléa fournies par l'hôte (application, CLI, navigateur, tests).
@@ -362,6 +363,8 @@ pub struct Workspace {
     pub autosave: AutosaveSettings,
     next_doc: u64,
     env: Arc<dyn Env>,
+    /// Progression de la commande longue en cours, branchée par l'appelant (S02.6).
+    progress: Option<Arc<dyn Progress>>,
 }
 
 impl Workspace {
@@ -373,7 +376,26 @@ impl Workspace {
             autosave: AutosaveSettings::default(),
             next_doc: 1,
             env,
+            progress: None,
         }
+    }
+
+    /// Branche (ou retire) le récepteur de progression des commandes longues (S02.6).
+    pub fn set_progress(&mut self, progress: Option<Arc<dyn Progress>>) {
+        self.progress = progress;
+    }
+
+    /// Publie la progression d'une commande longue (S02.6/REQ-04) et vérifie le jeton
+    /// d'annulation : rend l'erreur `cancelled` si l'arrêt est demandé (REQ-06). Sans récepteur
+    /// branché, ne fait rien.
+    pub fn progress(&self, percent: u8, message_key: &str) -> Result<(), CommandError> {
+        if let Some(p) = &self.progress {
+            if p.is_cancelled() {
+                return Err(CommandError::new(crate::codes::CANCELLED));
+            }
+            p.report(percent.min(100), message_key);
+        }
+        Ok(())
     }
 
     /// Nouvel identifiant UUID v7 (ordonné dans le temps).

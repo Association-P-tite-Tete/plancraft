@@ -10,6 +10,8 @@ pub mod codes {
     pub const INVALID_COMMAND_NAME: &str = "invalid_command_name";
     pub const INVALID_INPUT: &str = "invalid_input";
     pub const INVALID_OUTPUT: &str = "invalid_output";
+    /// Commande longue arrêtée à la demande (annulation coopérative, S02.6/REQ-06).
+    pub const CANCELLED: &str = "cancelled";
 }
 
 /// Erreur d'une commande : un code stable pour les machines, une clé de traduction et ses

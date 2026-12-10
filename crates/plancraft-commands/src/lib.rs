@@ -50,6 +50,7 @@ pub mod level;
 pub mod lining;
 pub mod opening;
 pub mod partition;
+pub mod progress;
 pub mod project;
 mod registry;
 pub mod room;
@@ -58,6 +59,7 @@ pub mod slab;
 pub mod slab_opening;
 pub mod stair;
 pub mod template;
+pub mod testing;
 pub mod view;
 pub mod wall;
 pub mod walltype;
@@ -68,6 +70,7 @@ pub use command::{
     Session,
 };
 pub use error::{codes, message_key, CommandError};
+pub use progress::Progress;
 #[cfg(not(target_arch = "wasm32"))]
 pub use project::SystemEnv;
 pub use project::{registry, Document, Env, IoError, SaveState, Workspace};

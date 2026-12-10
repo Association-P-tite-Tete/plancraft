@@ -322,5 +322,9 @@ pub fn registry() -> Registry<Workspace> {
     let mut reg = plancraft_commands::registry();
     reg.register_query(ViewRender::new(Adapter::Auto))
         .expect("view.render valide");
+    // Commandes de test (S02.6) : seulement si la variable d'environnement les demande.
+    if plancraft_commands::testing::enabled() {
+        plancraft_commands::testing::register(&mut reg).expect("commandes de test valides");
+    }
     reg
 }

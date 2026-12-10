@@ -239,3 +239,9 @@ template-list-summary = Liste les gabarits de projet : fournis et enregistrés p
 template-save-summary = Enregistre le projet comme gabarit de l'utilisateur, sans fiche client et, par défaut, sans objets dessinés.
 project-set-info-summary = Renseigne la fiche du projet : client, concepteur (avec logo) et adresse du chantier.
 error-template-name-taken = Un gabarit nommé « { $name } » existe déjà.
+
+# Commandes de test (S02.6), absentes du registre publié
+test-long-task-summary = Commande longue de test : avance par étapes et publie sa progression.
+test-long-task-progress = Étape de test en cours
+error-cancelled = La commande a été arrêtée à la demande.
+error-test-failure = Échec simulé à l'étape { $step }.
