@@ -42,7 +42,11 @@ Le serveur suit la **spécification MCP 2026-07-28**, la dernière publiée, et 
   Pas de transport HTTP+SSE historique.
 - **Listes en cache** : `tools/list`, `resources/list`, `resources/read` renvoient `ttlMs` et `cacheScope`.
 - **Extension Tasks** (`io.modelcontextprotocol/tasks`) pour les opérations longues : rendus HD,
-  export PDF A0, IFC, import de scans (`tasks/get`, `tasks/update`, `subscriptions/listen`).
+  export PDF A0, IFC, import de scans. Le serveur décide seul : une commande marquée
+  `long_running` appelée par un client qui déclare l'extension devient une tâche (`tasks/get`,
+  annulation par `tasks/cancel`, `tasks/update` pour les réponses d'entrée) ; sans l'extension,
+  l'appel reste direct. Progression dans `statusMessage` (« 40 % … »). Abonnement
+  `subscriptions/listen` aux tâches (`taskIds`) : attend sa prise en charge par rmcp (S02.6).
 - **Requêtes multi-allers-retours (MRTR)** pour la boucle de validation : un outil renvoie
   `input_required` (ex. « valider cette implantation de cuisine ? »), le client relance avec
   `inputResponses`.

@@ -78,6 +78,11 @@
       "kind": {
         "$ref": "#/$defs/Kind"
       },
+      "long_running": {
+        "default": false,
+        "description": "Commande longue, servie en tâche aux clients MCP qui le demandent (S02.6/REQ-02).",
+        "type": "boolean"
+      },
       "name": {
         "type": "string"
       },
