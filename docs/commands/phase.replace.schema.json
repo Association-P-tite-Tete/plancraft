@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les phases des objets (annulation des commandes de phase).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "CreatedPhase": {
+        "description": "Phase de création d'un objet (S16.2).",
+        "oneOf": [
+          {
+            "const": "existing",
+            "description": "Présent avant les travaux.",
+            "type": "string"
+          },
+          {
+            "const": "new",
+            "description": "Construit par les travaux.",
+            "type": "string"
+          }
+        ]
+      },
+      "ObjectPhase": {
+        "additionalProperties": false,
+        "description": "Phase d'un objet (S16.2) : création, démolition, caractère provisoire (étaiement,\nprotection).",
+        "properties": {
+          "created": {
+            "$ref": "#/$defs/CreatedPhase"
+          },
+          "demolished": {
+            "description": "Démoli par les travaux (objets existants seulement).",
+            "type": "boolean"
+          },
+          "temporary": {
+            "description": "Provisoire : absent de la vue projet (REQ-07).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "created"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "phases": {
+        "additionalProperties": {
+          "$ref": "#/$defs/ObjectPhase"
+        },
+        "description": "Phases des objets à remettre.",
+        "type": "object"
+      }
+    },
+    "required": [
+      "doc",
+      "phases"
+    ],
+    "title": "ReplaceInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "phase.replace"
+}

@@ -50,6 +50,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Objets (`object.*`) | [`object.get`](#objectget), [`object.set_layer`](#objectset_layer) |
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
+| Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
@@ -1831,6 +1832,173 @@ Sortie de la commande :
 
 Schéma : [`commands/partition.create.schema.json`](commands/partition.create.schema.json)
 
+## Phases des objets (`phase.*`)
+
+Phase de chaque objet dessiné (murs, cloisons, doublages, portes, fenêtres, planchers, trémies,
+escaliers), rangée à part dans le projet : création `existing` ou `new`, démoli, provisoire. Un
+objet sans phase rangée est neuf. Un objet créé reçoit la phase active du projet
+(`project.set_info {active_phase}`) ; sa phase est gardée s'il est supprimé, pour qu'une annulation
+le remette tel quel. Les pièces suivent leurs murs et n'ont pas de phase (`phase_not_applicable`).
+Une vue enregistrée ou ouverte qui porte une phase ne dessine que ses objets : sans le neuf en état
+des lieux et en démolition, sans les démolis ni les provisoires en projet (les styles de phase
+viennent avec S16.1).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `phase.demolish` | write | Démolit les objets existants désignés ; un objet neuf désigné est supprimé. |
+| `phase.list` | read | Donne la phase de chaque objet, la phase active, les démolitions partielles et les rebouchages. |
+| `phase.replace` | write | Remet les phases des objets (annulation des commandes de phase). |
+| `phase.restore` | write | Retire la démolition des objets désignés. |
+| `phase.rollback` | write | Remet des niveaux et les phases des objets (annulation d'une démolition qui a supprimé des objets neufs). |
+| `phase.set` | write | Fixe la phase de création (existant ou neuf) des objets désignés, et leur caractère provisoire. |
+
+### `phase.demolish`
+
+**write** : Démolit les objets existants désignés ; un objet neuf désigné est supprimé.
+
+- En bref : entrée `{doc, object_ids}` ; sortie `{demolished, deleted}` ; un objet existant est marqué démoli, un objet neuf est supprimé (un plancher lié au niveau ou à une pièce ne se supprime pas : `phase_not_applicable`) ; inverse : `phase.replace`, ou `phase.rollback` quand des objets ont été supprimés
+- Story : S16.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `object_ids` | tableau de texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `deleted` | entier (min 0) | oui | Objets neufs supprimés (REQ-04). |
+| `demolished` | entier (min 0) | oui | Objets existants marqués démolis. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`, `phase_not_applicable`.
+
+Schéma : [`commands/phase.demolish.schema.json`](commands/phase.demolish.schema.json)
+
+### `phase.list`
+
+**read** : Donne la phase de chaque objet, la phase active, les démolitions partielles et les rebouchages.
+
+- En bref : entrée `{doc}` ; sortie `{active_phase, objects: [{object_id, kind, level_id, created, demolished?, temporary?}], works: [{kind: "partial_demolition"|"infill", opening_id, wall_id, volume_mm3}]}`
+- `works` : ouverture neuve dans un mur existant conservé, volume de mur démoli (largeur × hauteur de tableau × épaisseur) ; ouverture existante démolie dans un mur conservé, rebouchage neuf du même volume. Données des métrés (S16.3).
+- Story : S16.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `active_phase` | `existing`, `new` | oui | Phase donnée aux objets créés. |
+| `objects` | tableau de ListedPhase | oui | Phase de chaque objet. |
+| `works` | tableau de Work | oui | Démolitions partielles et rebouchages. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/phase.list.schema.json`](commands/phase.list.schema.json)
+
+### `phase.replace`
+
+**write** : Remet les phases des objets (annulation des commandes de phase).
+
+- En bref : entrée `{doc, phases}` ; remet les phases des objets (annulation)
+- Story : S16.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `phases` | objet | oui | Phases des objets à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/phase.replace.schema.json`](commands/phase.replace.schema.json)
+
+### `phase.restore`
+
+**write** : Retire la démolition des objets désignés.
+
+- En bref : entrée `{doc, object_ids}` ; sortie `{count}` (objets qui n'étaient plus démolis) ; inverse : `phase.replace`
+- Story : S16.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `object_ids` | tableau de texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `count` | entier (min 0) | oui | Nombre d'objets changés. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`, `phase_not_applicable`.
+
+Schéma : [`commands/phase.restore.schema.json`](commands/phase.restore.schema.json)
+
+### `phase.rollback`
+
+**write** : Remet des niveaux et les phases des objets (annulation d'une démolition qui a supprimé des objets neufs).
+
+- En bref : entrée `{doc, levels, phases}` ; remet des niveaux entiers et les phases (annulation d'une démolition qui a supprimé des objets neufs)
+- Story : S16.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `levels` | tableau de Level | oui | Niveaux à remettre tels quels (par identifiant). |
+| `phases` | objet | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/phase.rollback.schema.json`](commands/phase.rollback.schema.json)
+
+### `phase.set`
+
+**write** : Fixe la phase de création (existant ou neuf) des objets désignés, et leur caractère provisoire.
+
+- En bref : entrée `{doc, object_ids, created: "existing"|"new", temporary?}` ; sortie `{count}` (objets changés) ; un objet passé en neuf n'est plus démoli ; inverse : `phase.replace`
+- Erreurs : `doc_not_found`, `object_not_found`, `phase_not_applicable`
+- Story : S16.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `created` | `existing`, `new` | oui | Phase de création : `existing` ou `new`. |
+| `doc` | texte | oui | Document visé. |
+| `object_ids` | tableau de texte | oui |  |
+| `temporary` | booléen ou `null` | non | Provisoire (étaiement, protection) ; absent : inchangé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `count` | entier (min 0) | oui | Nombre d'objets changés. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`, `phase_not_applicable`.
+
+Schéma : [`commands/phase.set.schema.json`](commands/phase.set.schema.json)
+
 ## Projet (`project.*`)
 
 Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`, renvoyé par
@@ -2021,7 +2189,8 @@ Schéma : [`commands/project.save.schema.json`](commands/project.save.schema.jso
 
 **write** : Renseigne la fiche du projet : client, concepteur (avec logo) et adresse du chantier.
 
-- En bref : fiche du projet ; entrée `{doc, client?, designer?, site_address?}`, chaque partie remplacée en entier, `null` l'efface, absente reste inchangée ; client `{name?, address?, phone?, email?}`, concepteur `{company_name?, address?, company_id?, phone?, email?, logo_asset_id?}`, adresse `{lines?, postal_code?, city?, country?}` ; logo = ressource ajoutée par `asset.add` ; en France, `company_id` est un SIRET (14 chiffres, clé de Luhn) ; sortie `{}` ; annulation : fiche précédente
+- En bref : fiche du projet ; entrée `{doc, client?, designer?, site_address?, active_phase?}`, chaque partie remplacée en entier, `null` l'efface, absente reste inchangée ; client `{name?, address?, phone?, email?}`, concepteur `{company_name?, address?, company_id?, phone?, email?, logo_asset_id?}`, adresse `{lines?, postal_code?, city?, country?}` ; logo = ressource ajoutée par `asset.add` ; en France, `company_id` est un SIRET (14 chiffres, clé de Luhn) ; sortie `{}` ; annulation : fiche précédente
+- `active_phase` (S16.2) : phase de création donnée aux objets créés ensuite, `existing` ou `new` (`null` : neuf).
 - Erreurs : `doc_not_found`, `invalid_input` (courriel, SIRET), `asset_not_found`
 - Story : S01.6
 
@@ -2029,6 +2198,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `active_phase` | `existing`, `new` ou `null` | non | Phase donnée aux objets créés (S16.2/REQ-02) : `existing` ou `new` ; `null` : neuf. |
 | `client` | Client ou `null` | non | Fiche client (REQ-05) ; `null` l'efface ; absente : inchangée. |
 | `designer` | Designer ou `null` | non | Fiche concepteur (REQ-06) ; `null` l'efface ; absente : inchangée. |
 | `doc` | texte | oui | Document visé. |

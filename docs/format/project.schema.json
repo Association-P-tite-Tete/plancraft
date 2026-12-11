@@ -324,6 +324,21 @@
         }
       ]
     },
+    "CreatedPhase": {
+      "description": "Phase de création d'un objet (S16.2).",
+      "oneOf": [
+        {
+          "const": "existing",
+          "description": "Présent avant les travaux.",
+          "type": "string"
+        },
+        {
+          "const": "new",
+          "description": "Construit par les travaux.",
+          "type": "string"
+        }
+      ]
+    },
     "Designer": {
       "additionalProperties": false,
       "description": "Concepteur du projet (S01.6/REQ-06).",
@@ -1082,6 +1097,27 @@
         }
       ]
     },
+    "ObjectPhase": {
+      "additionalProperties": false,
+      "description": "Phase d'un objet (S16.2) : création, démolition, caractère provisoire (étaiement,\nprotection).",
+      "properties": {
+        "created": {
+          "$ref": "#/$defs/CreatedPhase"
+        },
+        "demolished": {
+          "description": "Démoli par les travaux (objets existants seulement).",
+          "type": "boolean"
+        },
+        "temporary": {
+          "description": "Provisoire : absent de la vue projet (REQ-07).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "created"
+      ],
+      "type": "object"
+    },
     "Opening": {
       "additionalProperties": false,
       "description": "Ouverture percée dans un mur (S03.4).",
@@ -1240,6 +1276,17 @@
       "additionalProperties": false,
       "description": "Fiche du projet (S01.6).",
       "properties": {
+        "active_phase": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CreatedPhase"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Phase de création donnée aux objets créés (S16.2/REQ-02) ; absente : neuf."
+        },
         "client": {
           "anyOf": [
             {
@@ -2144,6 +2191,13 @@
         "type": "string"
       },
       "description": "Calque des objets rangés ailleurs que dans le calque par défaut de leur catégorie\n(identifiant d'objet → identifiant de calque) ; absent : calque par défaut.",
+      "type": "object"
+    },
+    "phases": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ObjectPhase"
+      },
+      "description": "Phases des objets (S16.2), par identifiant d'objet ; absent : objet neuf, ni démoli ni\nprovisoire.",
       "type": "object"
     },
     "preferences": {

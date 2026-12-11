@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Fixe la phase de création (existant ou neuf) des objets désignés, et leur caractère provisoire.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "object_not_found",
+    "phase_not_applicable"
+  ],
+  "input": {
+    "$defs": {
+      "CreatedPhase": {
+        "description": "Phase de création d'un objet (S16.2).",
+        "oneOf": [
+          {
+            "const": "existing",
+            "description": "Présent avant les travaux.",
+            "type": "string"
+          },
+          {
+            "const": "new",
+            "description": "Construit par les travaux.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "created": {
+        "$ref": "#/$defs/CreatedPhase",
+        "description": "Phase de création : `existing` ou `new`."
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "object_ids": {
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "minItems": 1,
+        "type": "array"
+      },
+      "temporary": {
+        "description": "Provisoire (étaiement, protection) ; absent : inchangé.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "object_ids",
+      "created"
+    ],
+    "title": "SetInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "count": {
+        "description": "Nombre d'objets changés.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "count"
+    ],
+    "title": "CountOutput",
+    "type": "object"
+  },
+  "title": "phase.set"
+}
