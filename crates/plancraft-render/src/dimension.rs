@@ -252,3 +252,27 @@ pub fn plan_items(
     }
     Ok(out)
 }
+
+/// Cotes temporaires de l'outil (S07.4/REQ-01) dans leur style distinct (catégories
+/// `temporary` et `temporary_mark`) ; rien sans sélection (REQ-08).
+pub fn temporary_items(
+    tool: &crate::tools::TemporaryTool,
+    style: &DimensionStyle,
+    scale: u32,
+) -> Vec<Item> {
+    let Some(level) = tool.level_id() else {
+        return Vec::new();
+    };
+    let dims = tool.drawing(style, scale);
+    items(&dims, style, scale, level)
+        .into_iter()
+        .map(|mut it| {
+            it.category = if it.category == "dimension_mark" {
+                "temporary_mark".into()
+            } else {
+                "temporary".into()
+            };
+            it
+        })
+        .collect()
+}
