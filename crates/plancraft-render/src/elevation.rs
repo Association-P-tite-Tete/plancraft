@@ -51,8 +51,12 @@ pub fn elevation_scene(p: &Project, e: &Elevation) -> Result<(Scene, [f64; 4]), 
     // Cotes automatiques de l'élévation (S07.1/REQ-11).
     let t = plancraft_commands::dimension::Target::Elevation(e.id);
     let dims = plancraft_commands::dimension::compute(p, t)?;
+    let manual = plancraft_commands::annotation::compute(p, t, &dims);
     let style = plancraft_commands::dimension::style(p, e.id);
-    for it in crate::dimension::items(&dims, &style, e.scale, e.id) {
+    let all = crate::dimension::items(&dims, &style, e.scale, e.id)
+        .into_iter()
+        .chain(crate::dimension::items(&manual, &style, e.scale, e.id));
+    for it in all {
         let b = it.bbox();
         bbox = [
             bbox[0].min(b[0]),

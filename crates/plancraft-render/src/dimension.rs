@@ -2,7 +2,7 @@
 //! (traits obliques, flèches, points), textes à la police à traits, lignes de rappel.
 
 use plancraft_commands::CommandError;
-use plancraft_geom::dimension::{Dimensions, Label};
+use plancraft_geom::dimension::{DimensionKind, Dimensions, Label};
 use plancraft_model::{DimensionArrow, DimensionStyle, LayerCategory, Project, ProjectId};
 
 use crate::scene::{Item, Point, Shape};
@@ -119,6 +119,36 @@ pub fn items(dims: &Dimensions, style: &DimensionStyle, scale: u32, level: Proje
                 Shape::Polyline(vec![add(from, u, gap), add(to, u, EXTENSION_OVER_MM * k)]),
             ));
         }
+        if let Some(arc) = d.arc {
+            // Cote angulaire : arc de cote, extrémités tangentes.
+            let n = ((arc.sweep.abs() * arc.radius / (k * 0.5)).ceil() as usize).clamp(8, 180);
+            let pts: Vec<Point> = (0..=n)
+                .map(|i| {
+                    let a = arc.start + arc.sweep * i as f64 / n as f64;
+                    [
+                        arc.center[0] + arc.radius * a.cos(),
+                        arc.center[1] + arc.radius * a.sin(),
+                    ]
+                })
+                .collect();
+            out.push(item(level, object, "dimension", Shape::Polyline(pts)));
+            let s = arc.sweep.signum();
+            for (a, outward) in [(arc.start, -1.0), (arc.start + arc.sweep, 1.0)] {
+                let p = [
+                    arc.center[0] + arc.radius * a.cos(),
+                    arc.center[1] + arc.radius * a.sin(),
+                ];
+                let tangent = [-a.sin() * s, a.cos() * s];
+                out.push(item(
+                    level,
+                    object,
+                    "dimension_mark",
+                    mark(p, tangent, outward, style, k),
+                ));
+            }
+            push_label(&d.label, level, object, &mut out);
+            continue;
+        }
         let Some(u) = unit(d.line[0], d.line[1]) else {
             continue;
         };
@@ -128,7 +158,13 @@ pub fn items(dims: &Dimensions, style: &DimensionStyle, scale: u32, level: Proje
             "dimension",
             Shape::Polyline(d.line.to_vec()),
         ));
-        for (p, outward) in [(d.line[0], -1.0), (d.line[1], 1.0)] {
+        // Rayon : extrémité sur l'arc seulement.
+        let ends: &[(Point, f64)] = if d.kind == DimensionKind::Radius {
+            &[(d.line[1], 1.0)]
+        } else {
+            &[(d.line[0], -1.0), (d.line[1], 1.0)]
+        };
+        for &(p, outward) in ends {
             out.push(item(
                 level,
                 object,
@@ -140,6 +176,29 @@ pub fn items(dims: &Dimensions, style: &DimensionStyle, scale: u32, level: Proje
     }
     for n in &dims.notes {
         push_label(&n.label, level, n.object_id, &mut out);
+    }
+    // Repères d'altitude : triangle pointe sur le point visé, trait d'appui, valeur.
+    for m in &dims.marks {
+        let h = MARK_MM * k;
+        let p = m.at;
+        let tri = vec![
+            p,
+            [p[0] - h * 0.5, p[1] + h * 0.8],
+            [p[0] + h * 0.5, p[1] + h * 0.8],
+            p,
+        ];
+        out.push(item(level, m.id, "dimension", Shape::Polyline(tri)));
+        let right = m.label.at[0] + m.label.width / 2.0;
+        out.push(item(
+            level,
+            m.id,
+            "dimension",
+            Shape::Polyline(vec![
+                [p[0] - h * 0.5, p[1] + h * 0.8],
+                [right, p[1] + h * 0.8],
+            ]),
+        ));
+        push_label(&m.label, level, m.id, &mut out);
     }
     out
 }
@@ -155,6 +214,18 @@ fn push_label(l: &Label, level: ProjectId, object: ProjectId, out: &mut Vec<Item
     }
     for s in label_strokes(l) {
         out.push(item(level, object, "text", Shape::Polyline(s)));
+    }
+    // Texte forcé (S07.2/REQ-09) : souligné, pour le distinguer d'une valeur mesurée.
+    if l.forced {
+        let (c, s) = (l.angle.cos(), l.angle.sin());
+        let y = -l.height / 2.0 - l.height * 0.35;
+        let at = |x: f64| [l.at[0] + x * c - y * s, l.at[1] + x * s + y * c];
+        out.push(item(
+            level,
+            object,
+            "dimension",
+            Shape::Polyline(vec![at(-l.width / 2.0), at(l.width / 2.0)]),
+        ));
     }
 }
 
@@ -174,8 +245,10 @@ pub fn plan_items(
     for l in &p.levels {
         let t = plancraft_commands::dimension::Target::Plan { level: l.id, scale };
         let d = plancraft_commands::dimension::compute(p, t)?;
+        let manual = plancraft_commands::annotation::compute(p, t, &d);
         let st = plancraft_commands::dimension::style(p, l.id);
         out.extend(items(&d, &st, scale, l.id));
+        out.extend(items(&manual, &st, scale, l.id));
     }
     Ok(out)
 }

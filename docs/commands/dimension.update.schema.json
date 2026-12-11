@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie le décalage, le texte forcé ou l'orientation d'une cote manuelle.",
+  "errors": [
+    "command_not_found",
+    "dimension_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "DimensionOrientation": {
+        "description": "Orientation d'une cote linéaire (S07.2/REQ-02).",
+        "oneOf": [
+          {
+            "const": "aligned",
+            "description": "Parallèle aux deux accroches : distance vraie.",
+            "type": "string"
+          },
+          {
+            "const": "horizontal",
+            "description": "Composante horizontale (`x` en plan, `u` en élévation).",
+            "type": "string"
+          },
+          {
+            "const": "vertical",
+            "description": "Composante verticale (`y` en plan, altitude en élévation).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "dimension_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "offset_mm": {
+        "description": "Décalage de la ligne de cote en mm papier.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "orientation": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DimensionOrientation"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Cote linéaire : `aligned`, `horizontal`, `vertical`."
+      },
+      "override_text": {
+        "description": "Texte forcé ; `null` : la valeur revient.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "dimension_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "dimension_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "dimension_id"
+    ],
+    "title": "DimensionOutput",
+    "type": "object"
+  },
+  "title": "dimension.update"
+}

@@ -1276,6 +1276,115 @@ pub struct ViewDimensions {
     /// Style des cotes de la vue ; absent : style par défaut ([`DimensionStyle::default_for`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub style: Option<DimensionStyle>,
+    /// Cotes posées à la main (S07.2), accrochées aux objets ou à des points libres ; valeur et
+    /// position recalculées à chaque lecture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub manual: Vec<ManualDimension>,
+    /// Repères d'altitude (S07.2/REQ-07).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub level_marks: Vec<LevelMark>,
+}
+
+impl ViewDimensions {
+    /// Rien d'enregistré : ni options, ni style, ni cote, ni repère.
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
+    }
+}
+
+/// Sorte de cote manuelle (S07.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ManualDimensionKind {
+    /// Distance entre deux accroches.
+    Linear,
+    /// Angle entre deux murs.
+    Angular,
+    /// Rayon du cercle qui passe par trois accroches.
+    Radius,
+}
+
+/// Orientation d'une cote linéaire (S07.2/REQ-02).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DimensionOrientation {
+    /// Parallèle aux deux accroches : distance vraie.
+    #[default]
+    Aligned,
+    /// Composante horizontale (`x` en plan, `u` en élévation).
+    Horizontal,
+    /// Composante verticale (`y` en plan, altitude en élévation).
+    Vertical,
+}
+
+/// Point d'un objet visé par une accroche.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AnchorRef {
+    /// Mur : départ de la ligne tracée ; ouverture : bord du tableau côté départ du mur.
+    Start,
+    /// Mur : fin de la ligne tracée ; ouverture : bord du tableau côté fin du mur.
+    End,
+    /// Mur : coin de la face gauche au départ (raccord compris).
+    StartLeft,
+    /// Mur : coin de la face droite au départ.
+    StartRight,
+    /// Mur : coin de la face gauche à la fin.
+    EndLeft,
+    /// Mur : coin de la face droite à la fin.
+    EndRight,
+    /// Milieu du mur ou de l'ouverture.
+    Center,
+    /// Repère d'altitude : haut du mur.
+    Top,
+    /// Repère d'altitude : allège de l'ouverture.
+    Sill,
+    /// Repère d'altitude : linteau de l'ouverture.
+    Head,
+}
+
+/// Accroche d'une cote ou d'un repère : un point d'un objet (`object_id` et `ref`) ou un point
+/// libre (`point`), qui ne bouge pas avec les objets (REQ-06).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Anchor {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub object_id: Option<ProjectId>,
+    /// Point de l'objet ; absent : l'objet entier (mur d'une cote angulaire) ou son milieu.
+    #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
+    pub reference: Option<AnchorRef>,
+    /// Point libre `[x, y]` en mm (`[u, z]` dans une élévation).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub point: Option<[f64; 2]>,
+}
+
+/// Cote manuelle (S07.2).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ManualDimension {
+    pub id: ProjectId,
+    pub kind: ManualDimensionKind,
+    /// Deux accroches (linéaire), deux murs (angulaire) ou trois points d'un arc (rayon).
+    pub anchors: Vec<Anchor>,
+    /// Cote linéaire seulement.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub orientation: DimensionOrientation,
+    /// Décalage de la ligne de cote depuis les points cotés, en mm papier (signé : à gauche de
+    /// la direction de cote quand il est positif ; rayon de l'arc d'une cote angulaire).
+    pub offset_mm: f64,
+    /// Texte affiché à la place de la valeur, dans un style distinct (REQ-09).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1))]
+    pub override_text: Option<String>,
+}
+
+/// Repère d'altitude (S07.2/REQ-07) : altitude du point visé par rapport au zéro du projet,
+/// recalculée à chaque lecture.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LevelMark {
+    pub id: ProjectId,
+    pub anchor: Anchor,
 }
 
 /// Options de la cotation automatique d'une vue (S07.1). Seules les options sont enregistrées :

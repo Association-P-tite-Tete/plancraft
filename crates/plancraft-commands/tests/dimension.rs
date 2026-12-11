@@ -313,6 +313,7 @@ fn overlaps(l: &Value) -> Vec<(String, String)> {
             height: v["height"].as_f64().unwrap(),
             width: v["width"].as_f64().unwrap(),
             leader: None,
+            forced: false,
         })
         .collect();
     let mut out = Vec::new();

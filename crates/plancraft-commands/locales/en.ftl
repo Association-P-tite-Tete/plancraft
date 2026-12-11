@@ -192,3 +192,7 @@ dimension-auto-summary = Dimensions a plan level or an elevation automatically (
 dimension-auto-style-summary = Sets the dimension style of a view: end marks, text size, unit, rounding and chain spacing.
 dimension-restore-summary = Restores the dimension settings of the views (undo of dimension commands).
 dimension-list-summary = Returns the automatic dimensions of a view, computed from the current model.
+dimension-create-summary = Places a manual dimension (linear, angular or radius) attached to objects or free points; it follows the objects.
+dimension-update-summary = Changes the offset, forced text or orientation of a manual dimension.
+dimension-delete-summary = Deletes a manual dimension or a level mark.
+level-mark-create-summary = Places a level mark showing the height of the target point above the project zero (+2.70).

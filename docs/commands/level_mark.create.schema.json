@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose un repère d'altitude qui affiche l'altitude du point visé par rapport au zéro du projet (+2,70).",
+  "errors": [
+    "anchor_not_found",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "AnchorRef": {
+        "description": "Point d'un objet visé par une accroche.",
+        "oneOf": [
+          {
+            "const": "start",
+            "description": "Mur : départ de la ligne tracée ; ouverture : bord du tableau côté départ du mur.",
+            "type": "string"
+          },
+          {
+            "const": "end",
+            "description": "Mur : fin de la ligne tracée ; ouverture : bord du tableau côté fin du mur.",
+            "type": "string"
+          },
+          {
+            "const": "start_left",
+            "description": "Mur : coin de la face gauche au départ (raccord compris).",
+            "type": "string"
+          },
+          {
+            "const": "start_right",
+            "description": "Mur : coin de la face droite au départ.",
+            "type": "string"
+          },
+          {
+            "const": "end_left",
+            "description": "Mur : coin de la face gauche à la fin.",
+            "type": "string"
+          },
+          {
+            "const": "end_right",
+            "description": "Mur : coin de la face droite à la fin.",
+            "type": "string"
+          },
+          {
+            "const": "center",
+            "description": "Milieu du mur ou de l'ouverture.",
+            "type": "string"
+          },
+          {
+            "const": "top",
+            "description": "Repère d'altitude : haut du mur.",
+            "type": "string"
+          },
+          {
+            "const": "sill",
+            "description": "Repère d'altitude : allège de l'ouverture.",
+            "type": "string"
+          },
+          {
+            "const": "head",
+            "description": "Repère d'altitude : linteau de l'ouverture.",
+            "type": "string"
+          }
+        ]
+      },
+      "ObjectRef": {
+        "additionalProperties": false,
+        "description": "Objet visé par un repère d'altitude.",
+        "properties": {
+          "object_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AnchorRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mur : `top` (haut du mur) ; ouverture : `sill` (défaut) ou `head`."
+          }
+        },
+        "required": [
+          "object_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "mark_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "object_ref": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ObjectRef"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Objet visé en plan : mur, ouverture, plancher, pièce."
+      },
+      "point": {
+        "description": "Point visé `[x, y]` en plan (dessus du plancher du niveau) ou `[u, z]` en élévation.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "view_id": {
+        "description": "Vue : vue plan (son niveau actif) ou identifiant d'élévation.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "MarkInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "elevation_mm": {
+        "description": "Altitude par rapport au zéro du projet, en mm.",
+        "format": "double",
+        "type": "number"
+      },
+      "mark_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "mark_id",
+      "elevation_mm"
+    ],
+    "title": "MarkOutput",
+    "type": "object"
+  },
+  "title": "level_mark.create"
+}

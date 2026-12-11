@@ -73,6 +73,17 @@
             "minItems": 2,
             "type": "array"
           },
+          "arc": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/DimensionArc"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cote angulaire : arc de cote à la place de la ligne."
+          },
           "b": {
             "items": {
               "format": "double",
@@ -81,6 +92,14 @@
             "maxItems": 2,
             "minItems": 2,
             "type": "array"
+          },
+          "id": {
+            "description": "Cote manuelle : son identifiant (S07.2).",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "kind": {
             "$ref": "#/$defs/DimensionKind"
@@ -125,6 +144,39 @@
           "value",
           "label",
           "objects"
+        ],
+        "type": "object"
+      },
+      "DimensionArc": {
+        "description": "Arc d'une cote angulaire : centre, rayon, angle de départ et balayage (radians, sens\ntrigonométrique si positif).",
+        "properties": {
+          "center": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "radius": {
+            "format": "double",
+            "type": "number"
+          },
+          "start": {
+            "format": "double",
+            "type": "number"
+          },
+          "sweep": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "center",
+          "radius",
+          "start",
+          "sweep"
         ],
         "type": "object"
       },
@@ -185,6 +237,21 @@
             "const": "opening_heights",
             "description": "Allège et hauteur d'une baie en élévation (REQ-11).",
             "type": "string"
+          },
+          {
+            "const": "linear",
+            "description": "Cote manuelle linéaire (S07.2).",
+            "type": "string"
+          },
+          {
+            "const": "angular",
+            "description": "Cote manuelle angulaire, en degrés (S07.2).",
+            "type": "string"
+          },
+          {
+            "const": "radius",
+            "description": "Cote manuelle de rayon (S07.2).",
+            "type": "string"
           }
         ]
       },
@@ -244,6 +311,13 @@
             },
             "type": "array"
           },
+          "marks": {
+            "description": "Repères d'altitude (S07.2).",
+            "items": {
+              "$ref": "#/$defs/Mark"
+            },
+            "type": "array"
+          },
           "notes": {
             "items": {
               "$ref": "#/$defs/Note"
@@ -253,7 +327,8 @@
         },
         "required": [
           "dimensions",
-          "notes"
+          "notes",
+          "marks"
         ],
         "type": "object"
       },
@@ -274,6 +349,10 @@
             "maxItems": 2,
             "minItems": 2,
             "type": "array"
+          },
+          "forced": {
+            "description": "Texte forcé à la place de la valeur (S07.2/REQ-09), dessiné dans un style distinct.",
+            "type": "boolean"
           },
           "height": {
             "description": "Hauteur des capitales.",
@@ -311,7 +390,43 @@
           "at",
           "angle",
           "height",
-          "width"
+          "width",
+          "forced"
+        ],
+        "type": "object"
+      },
+      "Mark": {
+        "description": "Repère d'altitude posé (S07.2/REQ-07).",
+        "properties": {
+          "at": {
+            "description": "Point visé.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "elevation": {
+            "description": "Altitude par rapport au zéro du projet, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/$defs/Label",
+            "description": "Texte signé en mètres (`+2,70`)."
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "elevation",
+          "label"
         ],
         "type": "object"
       },
@@ -348,7 +463,11 @@
       },
       "dimensions": {
         "$ref": "#/$defs/Dimensions",
-        "description": "Cotes calculées, en mm du plan (ou `[u, z]` du dessin d'une élévation)."
+        "description": "Cotes automatiques calculées, en mm du plan (ou `[u, z]` du dessin d'une élévation)."
+      },
+      "manual": {
+        "$ref": "#/$defs/Dimensions",
+        "description": "Cotes manuelles et repères d'altitude (S07.2), calculés depuis leurs accroches."
       },
       "style": {
         "$ref": "#/$defs/DimensionStyle"
@@ -362,7 +481,8 @@
     "required": [
       "target_id",
       "style",
-      "dimensions"
+      "dimensions",
+      "manual"
     ],
     "title": "ListOutput",
     "type": "object"

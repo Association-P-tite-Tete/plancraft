@@ -84,6 +84,12 @@ pub enum DimensionKind {
     LevelHeights,
     /// Allège et hauteur d'une baie en élévation (REQ-11).
     OpeningHeights,
+    /// Cote manuelle linéaire (S07.2).
+    Linear,
+    /// Cote manuelle angulaire, en degrés (S07.2).
+    Angular,
+    /// Cote manuelle de rayon (S07.2).
+    Radius,
 }
 
 /// Texte posé : centre de sa boîte, direction de lecture, hauteur et largeur en mm du dessin.
@@ -101,6 +107,9 @@ pub struct Label {
     /// Ligne de rappel du texte déplacé hors de sa place jusqu'à sa cote.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub leader: Option<[Point; 2]>,
+    /// Texte forcé à la place de la valeur (S07.2/REQ-09), dessiné dans un style distinct.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub forced: bool,
 }
 
 impl Label {
@@ -166,6 +175,34 @@ pub struct Dimension {
     pub label: Label,
     /// Objets cotés (murs, ouvertures, pièces, niveaux).
     pub objects: Vec<ProjectId>,
+    /// Cote manuelle : son identifiant (S07.2).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<ProjectId>,
+    /// Cote angulaire : arc de cote à la place de la ligne.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arc: Option<DimensionArc>,
+}
+
+/// Arc d'une cote angulaire : centre, rayon, angle de départ et balayage (radians, sens
+/// trigonométrique si positif).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, schemars::JsonSchema)]
+pub struct DimensionArc {
+    pub center: Point,
+    pub radius: f64,
+    pub start: f64,
+    pub sweep: f64,
+}
+
+/// Repère d'altitude posé (S07.2/REQ-07).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, schemars::JsonSchema)]
+pub struct Mark {
+    pub id: ProjectId,
+    /// Point visé.
+    pub at: Point,
+    /// Altitude par rapport au zéro du projet, en mm.
+    pub elevation: f64,
+    /// Texte signé en mètres (`+2,70`).
+    pub label: Label,
 }
 
 /// Note posée près d'un objet : largeur sur hauteur et allège d'une fenêtre (REQ-05).
@@ -180,6 +217,9 @@ pub struct Note {
 pub struct Dimensions {
     pub dimensions: Vec<Dimension>,
     pub notes: Vec<Note>,
+    /// Repères d'altitude (S07.2).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<Mark>,
 }
 
 impl Dimensions {
@@ -194,6 +234,7 @@ impl Dimensions {
             .iter()
             .map(|d| &d.label)
             .chain(self.notes.iter().map(|n| &n.label))
+            .chain(self.marks.iter().map(|m| &m.label))
     }
 }
 
@@ -201,30 +242,30 @@ impl Dimensions {
 
 /// Point d'une chaîne : abscisse le long de la ligne, point mesuré, objet.
 #[derive(Debug, Clone, Copy)]
-struct Stop {
-    s: f64,
-    at: Point,
-    object: Option<ProjectId>,
+pub(crate) struct Stop {
+    pub(crate) s: f64,
+    pub(crate) at: Point,
+    pub(crate) object: Option<ProjectId>,
 }
 
 /// Chaîne de cotes le long de `t`, ligne à l'ordonnée `h` le long de `n` (`p = s t + h n`).
-struct Chain {
-    kind: DimensionKind,
-    t: Point,
-    n: Point,
-    h: f64,
-    stops: Vec<Stop>,
-    objects: Vec<ProjectId>,
+pub(crate) struct Chain {
+    pub(crate) kind: DimensionKind,
+    pub(crate) t: Point,
+    pub(crate) n: Point,
+    pub(crate) h: f64,
+    pub(crate) stops: Vec<Stop>,
+    pub(crate) objects: Vec<ProjectId>,
 }
 
 /// Paramètres de dessin : hauteur des textes et distance entre chaînes, en mm du dessin.
 #[derive(Debug, Clone, Copy)]
-struct Sizes {
-    text: f64,
-    offset: f64,
+pub(crate) struct Sizes {
+    pub(crate) text: f64,
+    pub(crate) offset: f64,
 }
 
-fn sizes(style: &DimensionStyle, scale: u32) -> Sizes {
+pub(crate) fn sizes(style: &DimensionStyle, scale: u32) -> Sizes {
     let k = f64::from(scale.max(1));
     Sizes {
         text: style.text_mm * k,
@@ -232,17 +273,17 @@ fn sizes(style: &DimensionStyle, scale: u32) -> Sizes {
     }
 }
 
-fn add(a: Point, b: Point, k: f64) -> Point {
+pub(crate) fn add(a: Point, b: Point, k: f64) -> Point {
     [a[0] + b[0] * k, a[1] + b[1] * k]
 }
 
-fn len(a: Point, b: Point) -> f64 {
+pub(crate) fn len(a: Point, b: Point) -> f64 {
     (b[0] - a[0]).hypot(b[1] - a[1])
 }
 
 /// Direction de lecture d'un texte posé le long de `t` : vers la droite, ou vers le haut pour
 /// un texte vertical.
-fn readable(t: Point) -> Point {
+pub(crate) fn readable(t: Point) -> Point {
     if t[0] < -1e-9 || (t[0].abs() <= 1e-9 && t[1] < 0.0) {
         [-t[0], -t[1]]
     } else {
@@ -250,7 +291,7 @@ fn readable(t: Point) -> Point {
     }
 }
 
-fn label(text: String, at: Point, dir: Point, h: f64) -> Label {
+pub(crate) fn label(text: String, at: Point, dir: Point, h: f64) -> Label {
     let d = readable(dir);
     Label {
         width: text_width(&text, h),
@@ -259,12 +300,13 @@ fn label(text: String, at: Point, dir: Point, h: f64) -> Label {
         angle: d[1].atan2(d[0]),
         height: h,
         leader: None,
+        forced: false,
     }
 }
 
 /// Cotes d'une chaîne : une par intervalle entre deux points consécutifs, texte au-dessus de la
 /// ligne (côté `n`).
-fn chain_dimensions(
+pub(crate) fn chain_dimensions(
     c: Chain,
     sz: Sizes,
     style: &DimensionStyle,
@@ -301,6 +343,8 @@ fn chain_dimensions(
             value,
             label: label(text, at, c.t, sz.text),
             objects,
+            id: None,
+            arc: None,
         });
     }
 }
@@ -557,8 +601,9 @@ pub fn plan(
     let mut d = Dimensions {
         dimensions: dims,
         notes,
+        marks: Vec::new(),
     };
-    place_labels(&mut d);
+    place_labels(&mut d, Vec::new());
     d
 }
 
@@ -1056,8 +1101,9 @@ pub fn elevation(
     let mut d = Dimensions {
         dimensions: dims,
         notes: Vec::new(),
+        marks: Vec::new(),
     };
-    place_labels(&mut d);
+    place_labels(&mut d, Vec::new());
     d
 }
 
@@ -1084,8 +1130,8 @@ fn bbox_of(points: impl Iterator<Item = Point>) -> [f64; 4] {
 
 /// Écarte les textes qui se recouvrent : glissement le long de la cote, passage de l'autre côté
 /// de la ligne, sortie au-delà d'une extrémité, puis éloignement avec une ligne de rappel.
-fn place_labels(d: &mut Dimensions) {
-    let mut placed: Vec<Label> = Vec::new();
+/// `placed` : textes déjà posés, qui ne bougent pas ; renvoie tous les textes posés.
+pub(crate) fn place_labels(d: &mut Dimensions, mut placed: Vec<Label>) -> Vec<Label> {
     for dim in &mut d.dimensions {
         let l = &dim.label;
         let dir = l.dir();
@@ -1148,6 +1194,17 @@ fn place_labels(d: &mut Dimensions) {
         placed.push(chosen.clone());
         note.label = chosen;
     }
+    for mark in &mut d.marks {
+        let l = &mark.label;
+        let chosen = if placed.iter().any(|p| p.overlaps(l)) {
+            escape(l, &placed, mark.at, [0.0, 1.0])
+        } else {
+            l.clone()
+        };
+        placed.push(chosen.clone());
+        mark.label = chosen;
+    }
+    placed
 }
 
 /// Éloigne un texte de sa place, alternativement de part et d'autre, jusqu'à une place libre ;

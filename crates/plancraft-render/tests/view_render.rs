@@ -473,3 +473,47 @@ fn s07_1_req11_facade_cotee() {
     };
     reference(&img, "s07-1-facade-cotee");
 }
+
+/// S07.2 : cotes manuelles (linéaire à texte forcé souligné, angulaire, rayon) et repère
+/// d'altitude.
+#[test]
+fn s07_2_cotes_manuelles() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    let w = t.walls.clone();
+    let input = json!({"width": 600, "height": 500, "bbox": [-1500, -1500, 9500, 7500]});
+    t.ok(
+        "dimension.create",
+        json!({"view_id": "plan", "kind": "linear", "anchors": [{"object_id": w[0], "ref": "start"}, {"object_id": w[0], "ref": "end"}], "offset_mm": -10}),
+    );
+    let Some((_, plain)) = t.render(input.clone()).unwrap() else {
+        return;
+    };
+    let id = t.ws.docs[&t.doc]
+        .project
+        .dimensions
+        .values()
+        .next()
+        .unwrap()
+        .manual[0]
+        .id;
+    t.ok(
+        "dimension.update",
+        json!({"dimension_id": id, "override_text": "800 env."}),
+    );
+    t.ok(
+        "dimension.create",
+        json!({"view_id": "plan", "kind": "angular", "anchors": [{"object_id": w[0]}, {"object_id": w[1]}], "offset_mm": 15}),
+    );
+    t.ok(
+        "dimension.create",
+        json!({"view_id": "plan", "kind": "radius", "anchors": [{"point": [4000, 1000]}, {"point": [2500, 2500]}, {"point": [1000, 1000]}]}),
+    );
+    t.ok(
+        "level_mark.create",
+        json!({"view_id": "plan", "point": [2000, 4000]}),
+    );
+    let (_, img) = t.render(input).unwrap().unwrap();
+    assert!(plain.difference(&img, 64) > 0.0);
+    reference(&img, "s07-2-cotes-manuelles");
+}
