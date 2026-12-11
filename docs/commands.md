@@ -38,13 +38,14 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
-| Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore) |
+| Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
+| Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
 | Objets (`object.*`) | [`object.get`](#objectget), [`object.set_layer`](#objectset_layer) |
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
@@ -444,8 +445,11 @@ ligne de rappel.
 | --- | --- | --- |
 | `dimension.auto` | write | Cote automatiquement un niveau en plan ou une élévation (chaînes extérieures, pièces, ouvertures, hauteurs) ; relancée, elle ne remplace que les cotes automatiques. |
 | `dimension.auto_style` | write | Règle le style des cotes d'une vue : extrémités, taille des textes, unité, arrondi, écart des chaînes. |
+| `dimension.create` | write | Pose une cote manuelle (linéaire, angulaire ou de rayon) accrochée aux objets ou à des points libres ; elle suit les objets. |
+| `dimension.delete` | write | Supprime une cote manuelle ou un repère d'altitude. |
 | `dimension.list` | read | Renvoie les cotes automatiques d'une vue, calculées depuis le modèle. |
 | `dimension.restore` | write | Remet la cotation des vues (annulation des commandes de cotation). |
+| `dimension.update` | write | Modifie le décalage, le texte forcé ou l'orientation d'une cote manuelle. |
 
 ### `dimension.auto`
 
@@ -508,12 +512,67 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found
 
 Schéma : [`commands/dimension.auto_style.schema.json`](commands/dimension.auto_style.schema.json)
 
+### `dimension.create`
+
+**write** : Pose une cote manuelle (linéaire, angulaire ou de rayon) accrochée aux objets ou à des points libres ; elle suit les objets.
+
+- En bref : entrée `{doc, view_id, kind: "linear"|"angular"|"radius", anchors: [{object_id, ref?} | {point}], orientation?: "aligned"|"horizontal"|"vertical", offset_mm?, override_text?}` ; sortie `{dimension_id, value}` (mm, ou degrés pour une cote angulaire) ; inverse : `dimension.restore`
+- Cote manuelle (S07.2) : deux accroches (linéaire), deux murs (angulaire, `object_id` sans `ref`), trois points d'un arc (rayon). `ref` d'un mur : `start`, `end` (ligne tracée), `start_left`, `start_right`, `end_left`, `end_right` (coins des faces, raccords compris), `center` ; d'une ouverture : `start`, `end`, `center`. Un point libre ne suit pas les objets. Valeur et position recalculées à chaque lecture ; supprimer un objet accroché supprime la cote dans la même opération (une annulation remet les deux). Dans une élévation, accroches par points libres `[u, z]` seulement.
+- `offset_mm` : décalage de la ligne de cote en mm papier (8 par défaut ; positif à gauche de la direction de cote), rayon de l'arc d'une cote angulaire. `override_text` s'affiche souligné à la place de la valeur.
+- Story : S07.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `anchors` | tableau de Anchor | oui | Deux accroches (linéaire), deux murs (angulaire), trois points d'un arc (rayon). Chaque accroche : `{object_id, ref?}` ou `{point: [x, y]}`. |
+| `dimension_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `doc` | texte | oui | Document visé. |
+| `kind` | `linear`, `angular`, `radius` | oui |  |
+| `offset_mm` | nombre ou `null` | non | Décalage de la ligne de cote en mm papier (défaut 8 ; signé) ; rayon de l'arc d'une cote angulaire. |
+| `orientation` | `aligned`, `horizontal`, `vertical` ou `null` | non | Cote linéaire : `aligned` (défaut), `horizontal`, `vertical`. |
+| `override_text` | texte ou `null` | non | Texte affiché à la place de la valeur (REQ-09). |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif) ou identifiant d'élévation. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dimension_id` | texte | oui |  |
+| `value` | nombre | oui | Valeur mesurée : mm (linéaire, rayon) ou degrés (angulaire). |
+
+Erreurs : `anchor_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/dimension.create.schema.json`](commands/dimension.create.schema.json)
+
+### `dimension.delete`
+
+**write** : Supprime une cote manuelle ou un repère d'altitude.
+
+- En bref : entrée `{doc, dimension_id}` (cote manuelle ou repère d'altitude) ; sortie `{}` ; inverse : `dimension.restore`
+- Story : S07.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dimension_id` | texte | oui | Cote manuelle ou repère d'altitude. |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `dimension_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/dimension.delete.schema.json`](commands/dimension.delete.schema.json)
+
 ### `dimension.list`
 
 **read** : Renvoie les cotes automatiques d'une vue, calculées depuis le modèle.
 
-- En bref : entrée `{doc, view_id}` ; sortie `{target_id, auto?, style, dimensions: {dimensions: [{kind, a, b, line, value, label: {text, at, angle, height, width, leader?}, objects}], notes: [{object_id, label}]}}`
-- `kind` : `exterior_openings`, `exterior_steps`, `exterior_overall`, `interior`, `opening`, `level_heights`, `opening_heights`. Points en mm du niveau, ou `[u, z]` du dessin d'une élévation.
+- En bref : entrée `{doc, view_id}` ; sortie `{target_id, auto?, style, dimensions: {dimensions: [{kind, a, b, line, value, label: {text, at, angle, height, width, leader?, forced?}, objects, id?, arc?}], notes: [{object_id, label}]}, manual: {dimensions, marks: [{id, at, elevation, label}]}}`
+- `kind` : `exterior_openings`, `exterior_steps`, `exterior_overall`, `interior`, `opening`, `level_heights`, `opening_heights` ; cotes manuelles (S07.2) : `linear`, `angular`, `radius`. Points en mm du niveau, ou `[u, z]` du dessin d'une élévation.
 - Story : S07.1
 
 Entrée :
@@ -528,7 +587,8 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `auto` | AutoDimensions ou `null` | non | Options de la cotation automatique ; absentes : pas de cotation automatique. |
-| `dimensions` | Dimensions | oui | Cotes calculées, en mm du plan (ou `[u, z]` du dessin d'une élévation). |
+| `dimensions` | Dimensions | oui | Cotes automatiques calculées, en mm du plan (ou `[u, z]` du dessin d'une élévation). |
+| `manual` | Dimensions | oui | Cotes manuelles et repères d'altitude (S07.2), calculés depuis leurs accroches. |
 | `style` | DimensionStyle | oui |  |
 | `target_id` | texte | oui | Niveau ou élévation coté. |
 
@@ -557,6 +617,33 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/dimension.restore.schema.json`](commands/dimension.restore.schema.json)
+
+### `dimension.update`
+
+**write** : Modifie le décalage, le texte forcé ou l'orientation d'une cote manuelle.
+
+- En bref : entrée `{doc, dimension_id, offset_mm?, override_text?: texte|null, orientation?}` ; sortie `{dimension_id}` ; inverse : `dimension.restore`
+- Story : S07.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dimension_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+| `offset_mm` | nombre ou `null` | non | Décalage de la ligne de cote en mm papier. |
+| `orientation` | `aligned`, `horizontal`, `vertical` ou `null` | non | Cote linéaire : `aligned`, `horizontal`, `vertical`. |
+| `override_text` | texte ou `null` | non | Texte forcé ; `null` : la valeur revient. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dimension_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `dimension_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/dimension.update.schema.json`](commands/dimension.update.schema.json)
 
 ## Portes (`door.*`)
 
@@ -1342,6 +1429,43 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_name_taken`, `level_not_found`, `level_overlap`.
 
 Schéma : [`commands/level.update.schema.json`](commands/level.update.schema.json)
+
+## Repères d'altitude (`level_mark.*`)
+
+Repères d'altitude (S07.2), rangés avec la cotation de leur vue ; supprimés par `dimension.delete`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `level_mark.create` | write | Pose un repère d'altitude qui affiche l'altitude du point visé par rapport au zéro du projet (+2,70). |
+
+### `level_mark.create`
+
+**write** : Pose un repère d'altitude qui affiche l'altitude du point visé par rapport au zéro du projet (+2,70).
+
+- En bref : entrée `{doc, view_id, point?: [x, y], object_ref?: {object_id, ref?}}` ; sortie `{mark_id, elevation_mm}` ; inverse : `dimension.restore`
+- Altitude par rapport au zéro du projet, recalculée à chaque lecture : en plan, un point vise le dessus du plancher du niveau de la vue ; un mur, son pied (`ref: "top"` : son haut) ; une ouverture, son allège (`ref: "head"` : son linteau) ; un plancher, son dessus. En élévation, `point: [u, z]` vise l'altitude `z`. Affichage signé en mètres à deux décimales (`+2,70`, `-2,40`).
+- Story : S07.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `mark_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `object_ref` | ObjectRef ou `null` | non | Objet visé en plan : mur, ouverture, plancher, pièce. |
+| `point` | tableau de nombre ou `null` | non | Point visé `[x, y]` en plan (dessus du plancher du niveau) ou `[u, z]` en élévation. |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif) ou identifiant d'élévation. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `elevation_mm` | nombre | oui | Altitude par rapport au zéro du projet, en mm. |
+| `mark_id` | texte | oui |  |
+
+Erreurs : `anchor_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/level_mark.create.schema.json`](commands/level_mark.create.schema.json)
 
 ## Doublages (`lining.*`)
 

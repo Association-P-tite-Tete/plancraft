@@ -16,6 +16,7 @@
 //!
 //! Longueurs en millimètres (INV-8). Sans dépendance au système : compile pour le navigateur.
 
+pub mod annotation;
 pub mod ceiling;
 pub mod dimension;
 pub mod elevation;

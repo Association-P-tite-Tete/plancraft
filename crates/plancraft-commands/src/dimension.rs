@@ -310,8 +310,10 @@ pub struct ListOutput {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auto: Option<AutoDimensions>,
     pub style: DimensionStyle,
-    /// Cotes calculées, en mm du plan (ou `[u, z]` du dessin d'une élévation).
+    /// Cotes automatiques calculées, en mm du plan (ou `[u, z]` du dessin d'une élévation).
     pub dimensions: Dimensions,
+    /// Cotes manuelles et repères d'altitude (S07.2), calculés depuis leurs accroches.
+    pub manual: Dimensions,
 }
 
 pub struct DimensionList;
@@ -327,11 +329,14 @@ impl Query<Workspace> for DimensionList {
     fn run(&self, input: ListInput, ws: &Workspace) -> Result<ListOutput, CommandError> {
         let t = target(ws, &input.doc, &input.view_id)?;
         let p = &ws.doc(&input.doc)?.project;
+        let dimensions = compute(p, t)?;
+        let manual = crate::annotation::compute(p, t, &dimensions);
         Ok(ListOutput {
             target_id: t.id(),
             auto: p.dimensions.get(&t.id()).and_then(|d| d.auto),
             style: style(p, t.id()),
-            dimensions: compute(p, t)?,
+            dimensions,
+            manual,
         })
     }
 }

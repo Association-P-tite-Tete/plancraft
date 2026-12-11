@@ -768,9 +768,36 @@ ligne de rappel.
 
 ## dimension.list
 
-- En bref : entrée `{doc, view_id}` ; sortie `{target_id, auto?, style, dimensions: {dimensions: [{kind, a, b, line, value, label: {text, at, angle, height, width, leader?}, objects}], notes: [{object_id, label}]}}`
-- `kind` : `exterior_openings`, `exterior_steps`, `exterior_overall`, `interior`, `opening`, `level_heights`, `opening_heights`. Points en mm du niveau, ou `[u, z]` du dessin d'une élévation.
+- En bref : entrée `{doc, view_id}` ; sortie `{target_id, auto?, style, dimensions: {dimensions: [{kind, a, b, line, value, label: {text, at, angle, height, width, leader?, forced?}, objects, id?, arc?}], notes: [{object_id, label}]}, manual: {dimensions, marks: [{id, at, elevation, label}]}}`
+- `kind` : `exterior_openings`, `exterior_steps`, `exterior_overall`, `interior`, `opening`, `level_heights`, `opening_heights` ; cotes manuelles (S07.2) : `linear`, `angular`, `radius`. Points en mm du niveau, ou `[u, z]` du dessin d'une élévation.
 - Story : S07.1
+
+## dimension.create
+
+- En bref : entrée `{doc, view_id, kind: "linear"|"angular"|"radius", anchors: [{object_id, ref?} | {point}], orientation?: "aligned"|"horizontal"|"vertical", offset_mm?, override_text?}` ; sortie `{dimension_id, value}` (mm, ou degrés pour une cote angulaire) ; inverse : `dimension.restore`
+- Cote manuelle (S07.2) : deux accroches (linéaire), deux murs (angulaire, `object_id` sans `ref`), trois points d'un arc (rayon). `ref` d'un mur : `start`, `end` (ligne tracée), `start_left`, `start_right`, `end_left`, `end_right` (coins des faces, raccords compris), `center` ; d'une ouverture : `start`, `end`, `center`. Un point libre ne suit pas les objets. Valeur et position recalculées à chaque lecture ; supprimer un objet accroché supprime la cote dans la même opération (une annulation remet les deux). Dans une élévation, accroches par points libres `[u, z]` seulement.
+- `offset_mm` : décalage de la ligne de cote en mm papier (8 par défaut ; positif à gauche de la direction de cote), rayon de l'arc d'une cote angulaire. `override_text` s'affiche souligné à la place de la valeur.
+- Story : S07.2
+
+## dimension.update
+
+- En bref : entrée `{doc, dimension_id, offset_mm?, override_text?: texte|null, orientation?}` ; sortie `{dimension_id}` ; inverse : `dimension.restore`
+- Story : S07.2
+
+## dimension.delete
+
+- En bref : entrée `{doc, dimension_id}` (cote manuelle ou repère d'altitude) ; sortie `{}` ; inverse : `dimension.restore`
+- Story : S07.2
+
+# Domaine level_mark : Repères d'altitude
+
+Repères d'altitude (S07.2), rangés avec la cotation de leur vue ; supprimés par `dimension.delete`.
+
+## level_mark.create
+
+- En bref : entrée `{doc, view_id, point?: [x, y], object_ref?: {object_id, ref?}}` ; sortie `{mark_id, elevation_mm}` ; inverse : `dimension.restore`
+- Altitude par rapport au zéro du projet, recalculée à chaque lecture : en plan, un point vise le dessus du plancher du niveau de la vue ; un mur, son pied (`ref: "top"` : son haut) ; une ouverture, son allège (`ref: "head"` : son linteau) ; un plancher, son dessus. En élévation, `point: [u, z]` vise l'altitude `z`. Affichage signé en mètres à deux décimales (`+2,70`, `-2,40`).
+- Story : S07.2
 
 # Domaine view : Vue
 

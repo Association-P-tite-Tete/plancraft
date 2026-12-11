@@ -6,7 +6,13 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 16;
+pub const SCHEMA_VERSION: u32 = 17;
+
+/// Version 16 → 17 (S07.2) : cotes manuelles (`manual`) et repères d'altitude (`level_marks`)
+/// de la cotation des vues ; champs facultatifs, rien à réécrire.
+pub fn v16_to_v17(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
 
 /// Version 15 → 16 (S07.1) : cotation des vues (`dimensions`) ; champ facultatif, rien à
 /// réécrire.
@@ -27,7 +33,7 @@ pub type Migration = fn(Value) -> Result<Value, FormatError>;
 /// `MIGRATIONS.len() + 1 == SCHEMA_VERSION`.
 pub const MIGRATIONS: &[Migration] = &[
     v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
-    v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16,
+    v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16, v16_to_v17,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et

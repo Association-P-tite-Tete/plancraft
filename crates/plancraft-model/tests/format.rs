@@ -613,6 +613,7 @@ fn s07_1_cotation_et_migration() {
                 arrow: plancraft_model::DimensionArrow::Arrow,
                 ..plancraft_model::DimensionStyle::default_for(&p)
             }),
+            ..Default::default()
         },
     );
     let bytes = write_project(&p);
@@ -625,4 +626,57 @@ fn s07_1_cotation_et_migration() {
     let v15: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
     assert!(v15.get("dimensions").is_none());
     assert_eq!(plancraft_model::v15_to_v16(v15.clone()).unwrap(), v15);
+}
+
+/// S07.2 : cotes manuelles et repères d'altitude ; migration v16 → v17 sans réécriture.
+#[test]
+fn s07_2_cotes_manuelles_et_migration() {
+    use plancraft_model::{
+        Anchor, AnchorRef, DimensionOrientation, LevelMark, ManualDimension, ManualDimensionKind,
+        ProjectId, ViewDimensions,
+    };
+    let mut p = sample();
+    let level = p.levels[0].id;
+    let wall = ProjectId::from_u128(5);
+    p.dimensions.insert(
+        level,
+        ViewDimensions {
+            manual: vec![ManualDimension {
+                id: ProjectId::from_u128(6),
+                kind: ManualDimensionKind::Linear,
+                anchors: vec![
+                    Anchor {
+                        object_id: Some(wall),
+                        reference: Some(AnchorRef::StartLeft),
+                        point: None,
+                    },
+                    Anchor {
+                        object_id: None,
+                        reference: None,
+                        point: Some([1000.0, 0.0]),
+                    },
+                ],
+                orientation: DimensionOrientation::Horizontal,
+                offset_mm: -8.0,
+                override_text: Some("400 env.".into()),
+            }],
+            level_marks: vec![LevelMark {
+                id: ProjectId::from_u128(7),
+                anchor: Anchor {
+                    object_id: None,
+                    reference: None,
+                    point: Some([0.0, 0.0]),
+                },
+            }],
+            ..Default::default()
+        },
+    );
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let d = &v["dimensions"][level.to_string()]["manual"][0];
+    assert_eq!(d["anchors"][0]["ref"], "start_left");
+    assert_eq!(d["orientation"], "horizontal");
+    let v16: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert_eq!(plancraft_model::v16_to_v17(v16.clone()).unwrap(), v16);
 }

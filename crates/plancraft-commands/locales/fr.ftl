@@ -257,3 +257,7 @@ dimension-auto-summary = Cote automatiquement un niveau en plan ou une élévati
 dimension-auto-style-summary = Règle le style des cotes d'une vue : extrémités, taille des textes, unité, arrondi, écart des chaînes.
 dimension-restore-summary = Remet la cotation des vues (annulation des commandes de cotation).
 dimension-list-summary = Renvoie les cotes automatiques d'une vue, calculées depuis le modèle.
+dimension-create-summary = Pose une cote manuelle (linéaire, angulaire ou de rayon) accrochée aux objets ou à des points libres ; elle suit les objets.
+dimension-update-summary = Modifie le décalage, le texte forcé ou l'orientation d'une cote manuelle.
+dimension-delete-summary = Supprime une cote manuelle ou un repère d'altitude.
+level-mark-create-summary = Pose un repère d'altitude qui affiche l'altitude du point visé par rapport au zéro du projet (+2,70).
