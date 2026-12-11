@@ -1,5 +1,5 @@
 {
-  "comment": "Pack France, domaine surface (S18.1, sources relevées en S18.2). Règles non vérifiées tant que Cédric ne les a pas relues sur le texte officiel (S18.2/REQ-07). Résumés reformulés. Codes des listes : voir data/rules/README.md.",
+  "comment": "Pack France, domaine surface (S18.1, sources relevées en S18.2). Surface habitable, minimum par habitant, surface de plancher et tolérance Carrez (version de 2014) relues par Cédric sur le texte officiel le 2026-12-11 ; Carrez et emprise au sol encore à relire (S18.2/REQ-07). Résumés reformulés. Codes des listes : voir data/rules/README.md.",
   "rules": [
     {
       "id": "fr.surface.habitable",
@@ -50,12 +50,60 @@
           "source": {
             "text": "Code de la construction et de l'habitation",
             "article": "R156-1",
-            "version": "créé par le décret n° 2021-872 du 30 juin 2021, en vigueur depuis le 1er juillet 2021 (remplace R111-2)",
+            "version": "créé par le décret n° 2021-872 du 30 juin 2021, en vigueur depuis le 1er juillet 2021",
             "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043819221",
-            "consulted_on": "2026-12-10",
-            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : texte relu par l'index public de la page Légifrance de l'article et par le renvoi de l'article 4 du décret n° 2002-120 (version consolidée de décembre 2021) aux deuxième et troisième alinéas de R156-1"
+            "consulted_on": "2026-12-11",
+            "consulted_via": "texte officiel de l'article R156-1 (version en vigueur depuis le 1er juillet 2021, créé par le décret n° 2021-872 du 30 juin 2021) relu par Cédric Petitcuenot le 2026-12-11"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-11",
+          "verified_by": "Cédric Petitcuenot"
+        }
+      ]
+    },
+    {
+      "id": "fr.surface.habitable_minimum",
+      "country": "FR",
+      "domain": "surface",
+      "summary": {
+        "fr": "Un logement neuf doit offrir une surface et un volume habitables minimaux par habitant prévu au programme : une valeur pour chacun des premiers habitants, une valeur plus faible pour chaque habitant au-delà.",
+        "en": "A new dwelling must provide a minimum habitable area and volume per occupant planned in the building programme: one value for each of the first occupants, a lower value for each occupant beyond them."
+      },
+      "versions": [
+        {
+          "valid_from": "2021-07-01",
+          "parameters": {
+            "first_occupants": {
+              "value": 4
+            },
+            "area_per_first_occupant": {
+              "value": 14,
+              "unit": "m2"
+            },
+            "volume_per_first_occupant": {
+              "value": 33,
+              "unit": "m3"
+            },
+            "area_per_extra_occupant": {
+              "value": 10,
+              "unit": "m2"
+            },
+            "volume_per_extra_occupant": {
+              "value": 23,
+              "unit": "m3"
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation",
+            "article": "R156-1",
+            "version": "créé par le décret n° 2021-872 du 30 juin 2021, en vigueur depuis le 1er juillet 2021",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043819221",
+            "consulted_on": "2026-12-11",
+            "consulted_via": "texte officiel de l'article R156-1, premier alinéa, relu par Cédric Petitcuenot le 2026-12-11"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-11",
+          "verified_by": "Cédric Petitcuenot"
         }
       ]
     },
@@ -105,7 +153,7 @@
             "version": "articles issus du décret n° 97-532 du 23 mai 1997",
             "url": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000315098",
             "consulted_on": "2026-12-10",
-            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : texte relu par l'INC (fiche du 9 juin 2021) et l'ANIL ; le seuil de 8 m² est placé à l'article 4-2 par une brève Dalloz, à l'article 4-1 par d'autres sources (à trancher à la relecture)"
+            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : définition relue par l'INC (fiche du 9 juin 2021) et l'ANIL. Le texte officiel de l'article 46 de la loi n° 65-557 (version du 22 décembre 2014), relu par Cédric Petitcuenot le 2026-12-11, confirme l'exclusion des caves, garages et emplacements de stationnement et renvoie le seuil de surface au décret prévu à l'article 47 ; reste à relire les articles 4-1 et 4-2 du décret n° 67-223 (déductions, 1,80 m, seuil de 8 m²)"
           },
           "status": "unverified"
         }
@@ -133,12 +181,35 @@
           "source": {
             "text": "Loi n° 65-557 du 10 juillet 1965 fixant le statut de la copropriété des immeubles bâtis",
             "article": "46",
-            "version": "article issu de la loi n° 96-1107 du 18 décembre 1996 (version en vigueur à vérifier)",
+            "version": "article issu de la loi n° 96-1107 du 18 décembre 1996, jusqu'à sa modification du 20 décembre 2014",
             "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000029946555",
             "consulted_on": "2026-12-10",
             "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : relu par l'ANIL (fiche « Devenir propriétaire d'un logement en copropriété »)"
           },
-          "status": "unverified"
+          "status": "unverified",
+          "valid_until": "2014-12-22"
+        },
+        {
+          "valid_from": "2014-12-22",
+          "parameters": {
+            "max_shortfall_ratio": {
+              "value": 0.05
+            },
+            "claim_delay_months": {
+              "value": 12
+            }
+          },
+          "source": {
+            "text": "Loi n° 65-557 du 10 juillet 1965 fixant le statut de la copropriété des immeubles bâtis",
+            "article": "46",
+            "version": "modifié par la loi n° 2014-1545 du 20 décembre 2014 (article 15), en vigueur depuis le 22 décembre 2014",
+            "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000029946555",
+            "consulted_on": "2026-12-11",
+            "consulted_via": "texte officiel de l'article 46 (version en vigueur depuis le 22 décembre 2014) relu par Cédric Petitcuenot le 2026-12-11"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-11",
+          "verified_by": "Cédric Petitcuenot"
         }
       ]
     },
@@ -182,10 +253,12 @@
             "article": "R111-22",
             "version": "créé par le décret n° 2015-1783 du 28 décembre 2015, en vigueur depuis le 1er janvier 2016",
             "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000031721274",
-            "consulted_on": "2026-12-10",
-            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : texte intégral lu sur l'impression Légifrance publiée par la commune de Mouans-Sartoux (septembre 2025) ; fiche service-public F2868 vérifiée le 6 novembre 2026"
+            "consulted_on": "2026-12-11",
+            "consulted_via": "texte officiel de l'article R111-22 (version en vigueur depuis le 1er janvier 2016, créé par le décret n° 2015-1783 du 28 décembre 2015) relu par Cédric Petitcuenot le 2026-12-11"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-11",
+          "verified_by": "Cédric Petitcuenot"
         }
       ]
     },

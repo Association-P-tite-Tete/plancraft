@@ -270,9 +270,21 @@ fn req12_pack_france() {
             found.version.parameters["min_height"].unit.as_deref(),
             Some("mm")
         );
-        // Pas encore vérifiées sur le texte officiel (S18.2).
-        assert!(found.warning().is_some());
     }
+    // Surface habitable relue sur R156-1 (S18.2) ; Carrez attend la relecture du décret
+    // n° 67-223.
+    let habitable = r.find("FR", "surface", "habitable", "2026-12-09").unwrap();
+    assert!(habitable.warning().is_none());
+    assert_eq!(
+        habitable.version.verified_by.as_deref(),
+        Some("Cédric Petitcuenot")
+    );
+    let carrez = r.find("FR", "surface", "carrez", "2026-12-09").unwrap();
+    assert!(carrez.warning().is_some());
+    // Tolérance Carrez : version de 2014 relue, version antérieure non vérifiée.
+    let t = "fr.surface.carrez_tolerance";
+    assert!(r.get(t, "2026-12-09").unwrap().warning().is_none());
+    assert!(r.get(t, "2010-01-01").unwrap().warning().is_some());
     assert!(r.in_force("FR", None, "2026-12-09").count() >= 2);
 }
 
@@ -298,6 +310,24 @@ fn evaluate(r: &plancraft_rules::Resolved<'_>, case: &Value) -> Value {
         "fr.surface.carrez_tolerance" => {
             let (stated, actual) = (num(case, "stated"), num(case, "actual"));
             json!((stated - actual) / stated > r.number("max_shortfall_ratio").unwrap() + 1e-12)
+        }
+        "fr.surface.habitable_minimum" => {
+            let n = num(case, "occupants");
+            let first = r.number("first_occupants").unwrap();
+            let (a1, v1) = (
+                r.number("area_per_first_occupant").unwrap(),
+                r.number("volume_per_first_occupant").unwrap(),
+            );
+            let (a2, v2) = (
+                r.number("area_per_extra_occupant").unwrap(),
+                r.number("volume_per_extra_occupant").unwrap(),
+            );
+            let (area, volume) = if n <= first {
+                (n * a1, n * v1)
+            } else {
+                (first * a1 + (n - first) * a2, first * v1 + (n - first) * v2)
+            };
+            json!([area, volume])
         }
         "fr.decence.main_room" => json!(case["rooms"].as_array().unwrap().iter().any(|room| {
             let (a, h) = (num(room, "area"), num(room, "height"));
@@ -374,7 +404,7 @@ fn s18_2_cas_chiffres() {
         .filter(|x| ["surface", "decence"].contains(&x.rule.domain.as_str()))
         .map(|x| x.rule.id.clone())
         .collect();
-    assert_eq!(ids.len(), 6, "{ids:?}");
+    assert_eq!(ids.len(), 7, "{ids:?}");
     for id in ids {
         assert!(
             counts.get(&id).copied().unwrap_or(0) >= 3,
