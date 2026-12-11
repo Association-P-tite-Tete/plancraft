@@ -8,6 +8,18 @@
     "level_not_found"
   ],
   "input": {
+    "$defs": {
+      "ViewPhase": {
+        "description": "Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.",
+        "enum": [
+          "existing",
+          "demolition",
+          "project",
+          "overlay"
+        ],
+        "type": "string"
+      }
+    },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
@@ -22,6 +34,17 @@
           "string",
           "null"
         ]
+      },
+      "phase": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ViewPhase"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Pièces selon l'état d'une phase (S16.1/REQ-09) : `existing`, `demolition`, `project` ou\n`overlay` ; absente : pièces du modèle."
       }
     },
     "required": [

@@ -81,5 +81,6 @@ pub fn house(rdc: ProjectId, etage: ProjectId) -> Scene {
                 &[("concrete", 200.0)],
             ),
         ],
+        ..Default::default()
     }
 }

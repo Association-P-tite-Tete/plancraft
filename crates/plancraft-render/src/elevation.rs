@@ -76,7 +76,13 @@ pub fn elevation_scene(p: &Project, e: &Elevation) -> Result<(Scene, [f64; 4]), 
             items.push(item(ProjectId::nil(), e.id, "text", Shape::Polyline(s)));
         }
     }
-    Ok((Scene { items }, bbox))
+    Ok((
+        Scene {
+            items,
+            ..Default::default()
+        },
+        bbox,
+    ))
 }
 
 /// Repères des élévations sur le plan d'un niveau : triangle tourné vers ce qui est regardé et

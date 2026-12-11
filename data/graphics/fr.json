@@ -1,0 +1,9 @@
+{
+  "country": "FR",
+  "description": "Code graphique des plans de phase : usage professionnel français (démoli en jaune, neuf en rouge, existant conservé en noir), sans valeur réglementaire.",
+  "phases": {
+    "kept": { "color": "#000000", "line": "solid", "hatch": "none" },
+    "demolished": { "color": "#E8C800", "line": "dashed", "hatch": "diagonal" },
+    "new": { "color": "#D62828", "line": "solid", "hatch": "solid" }
+  }
+}

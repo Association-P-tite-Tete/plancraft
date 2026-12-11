@@ -17,6 +17,7 @@ pub mod hatch;
 pub mod index;
 pub mod mesh;
 pub mod model;
+pub mod phase;
 pub mod scene;
 pub mod text;
 pub mod tools;
@@ -271,8 +272,8 @@ impl PlanRenderer {
                 if ghost {
                     // Contours d'ensemble des murs plutôt que leurs morceaux (pas d'onglets aux
                     // angles), ni fonds de pièces ni repères.
-                    let wall_piece =
-                        item.category == "wall" && matches!(item.shape, Shape::Polygon(_));
+                    let wall_piece = scene::base_category(&item.category) == "wall"
+                        && matches!(item.shape, Shape::Polygon(_));
                     if wall_piece
                         || item.category.starts_with("room")
                         || item.category.starts_with("label")
@@ -291,7 +292,18 @@ impl PlanRenderer {
                         origin,
                     ));
                 } else {
-                    mesh.append(&mesh::item_mesh(item, &st, f64::from(view.scale), origin));
+                    // Apparence de l'état de phase (S16.1), d'après le suffixe de la catégorie.
+                    let look = item
+                        .category
+                        .split_once('@')
+                        .and_then(|(_, state)| scene.phase_looks.get(state));
+                    mesh.append(&mesh::item_mesh_phased(
+                        item,
+                        &st,
+                        look,
+                        f64::from(view.scale),
+                        origin,
+                    ));
                 }
             }
             self.tessellations += 1;

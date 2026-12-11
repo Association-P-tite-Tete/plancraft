@@ -757,3 +757,41 @@ fn s16_2_phases_et_migration() {
     assert!(v18.get("phases").is_none());
     assert_eq!(plancraft_model::v18_to_v19(v18.clone()).unwrap(), v18);
 }
+
+#[test]
+fn s16_1_styles_de_phase_et_migration() {
+    use plancraft_model::{
+        CreatedPhase, ObjectPhase, PhaseHatch, PhaseLine, PhaseState, PhaseStyle,
+    };
+    let mut p = sample();
+    p.phase_styles.insert(
+        PhaseState::Demolished,
+        PhaseStyle {
+            color: Some("#FF8000".into()),
+            line: Some(PhaseLine::Dashed),
+            hatch: Some(PhaseHatch::Cross),
+        },
+    );
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        v["phase_styles"]["demolished"],
+        json!({"color": "#FF8000", "line": "dashed", "hatch": "cross"})
+    );
+    // État d'un objet dans une vue de phase (REQ-01).
+    let st = |created, demolished| {
+        ObjectPhase {
+            created,
+            demolished,
+            temporary: false,
+        }
+        .state()
+    };
+    assert_eq!(st(CreatedPhase::Existing, false), PhaseState::Kept);
+    assert_eq!(st(CreatedPhase::Existing, true), PhaseState::Demolished);
+    assert_eq!(st(CreatedPhase::New, false), PhaseState::New);
+    let v19: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v19.get("phase_styles").is_none());
+    assert_eq!(plancraft_model::v19_to_v20(v19.clone()).unwrap(), v19);
+}

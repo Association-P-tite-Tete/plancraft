@@ -125,6 +125,7 @@ fn req02_epaisseur_reelle() {
             [2000.0, 0.0],
             &[("plaster", 200.0)],
         )],
+        ..Default::default()
     };
     let mut v = view(200, 200);
     v.center = [0.0, 0.0];
@@ -148,6 +149,7 @@ fn req03_hachure_par_materiau() {
             [1000.0, 0.0],
             &[("masonry", 200.0), ("insulation", 100.0)],
         )],
+        ..Default::default()
     };
     let mut v = view(320, 160);
     v.center = [0.0, 0.0];
@@ -210,6 +212,7 @@ fn req05_epaisseur_de_trait_papier() {
             category: "furniture".into(),
             ..wall(1, lvl, [0.0, 0.0], [1.0, 0.0], &[])
         }],
+        ..Default::default()
     };
     let mut r = renderer!();
     let mut line = |scale: u32| {
@@ -299,7 +302,10 @@ fn req14_index_spatial() {
             &[("masonry", 200.0)],
         ));
     }
-    let scene = Scene { items };
+    let scene = Scene {
+        items,
+        ..Default::default()
+    };
     let index = SpatialIndex::new(&scene, 0..scene.items.len());
     let start = Instant::now();
     let mut found = 0;
@@ -334,6 +340,7 @@ fn req14_image_independante_de_la_taille_du_projet() {
                 wall(i, lvl, [x, y], [x + 600.0, y], &[("masonry", 200.0)])
             })
             .collect(),
+        ..Default::default()
     };
     let mut v = view(400, 300);
     v.center = [5000.0, 5000.0];

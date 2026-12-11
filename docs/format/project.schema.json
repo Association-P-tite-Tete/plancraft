@@ -1256,6 +1256,60 @@
         }
       ]
     },
+    "PhaseHatch": {
+      "description": "Remplissage des parties coupées d'un état de phase : aucun (hachures des matériaux), aplat\nclair, hachures obliques ou croisées de la couleur de l'état.",
+      "enum": [
+        "none",
+        "solid",
+        "diagonal",
+        "cross"
+      ],
+      "type": "string"
+    },
+    "PhaseLine": {
+      "description": "Trait des contours d'un état de phase.",
+      "enum": [
+        "solid",
+        "dashed",
+        "dotted"
+      ],
+      "type": "string"
+    },
+    "PhaseStyle": {
+      "additionalProperties": false,
+      "description": "Style d'un état de phase (S16.1/REQ-07) ; un champ absent vient du code graphique du pays.",
+      "properties": {
+        "color": {
+          "description": "Couleur `#RRGGBB`.",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hatch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PhaseHatch"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PhaseLine"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Preferences": {
       "additionalProperties": false,
       "description": "Valeurs par défaut des outils de dessin d'un projet.",
@@ -2191,6 +2245,22 @@
         "type": "string"
       },
       "description": "Calque des objets rangés ailleurs que dans le calque par défaut de leur catégorie\n(identifiant d'objet → identifiant de calque) ; absent : calque par défaut.",
+      "type": "object"
+    },
+    "phase_styles": {
+      "additionalProperties": false,
+      "description": "Styles de phase propres au projet (S16.1/REQ-07), par état ; ce qui n'y est pas vient du\ncode graphique du pack pays (REQ-10), à défaut de l'usage français (REQ-06).",
+      "properties": {
+        "demolished": {
+          "$ref": "#/$defs/PhaseStyle"
+        },
+        "kept": {
+          "$ref": "#/$defs/PhaseStyle"
+        },
+        "new": {
+          "$ref": "#/$defs/PhaseStyle"
+        }
+      },
       "type": "object"
     },
     "phases": {

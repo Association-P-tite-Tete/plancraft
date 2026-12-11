@@ -202,7 +202,10 @@ pub fn plan_scene(p: &Project) -> Scene {
             });
         }
     }
-    Scene { items }
+    Scene {
+        items,
+        ..Default::default()
+    }
 }
 
 /// Couches hachurées selon leur matériau ; les matériaux sans hachure sont omis.

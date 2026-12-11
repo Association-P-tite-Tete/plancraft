@@ -444,6 +444,10 @@ pub struct ListInput {
     /// Seulement les pièces de ce niveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level_id: Option<ProjectId>,
+    /// Pièces selon l'état d'une phase (S16.1/REQ-09) : `existing`, `demolition`, `project` ou
+    /// `overlay` ; absente : pièces du modèle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<plancraft_model::ViewPhase>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -483,6 +487,7 @@ impl Query<Workspace> for RoomList {
                 return Err(level_not_found(id));
             }
         }
+        let p = crate::phase::visible_project(p, input.phase);
         let rooms = p
             .levels
             .iter()

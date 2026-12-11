@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Règle la couleur, le trait et la hachure d'un état de phase (conservé, démoli, neuf).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "PhaseHatch": {
+        "description": "Remplissage des parties coupées d'un état de phase : aucun (hachures des matériaux), aplat\nclair, hachures obliques ou croisées de la couleur de l'état.",
+        "enum": [
+          "none",
+          "solid",
+          "diagonal",
+          "cross"
+        ],
+        "type": "string"
+      },
+      "PhaseLine": {
+        "description": "Trait des contours d'un état de phase.",
+        "enum": [
+          "solid",
+          "dashed",
+          "dotted"
+        ],
+        "type": "string"
+      },
+      "PhaseState": {
+        "description": "État d'un objet dans une vue de phase (S16.1) : existant conservé, démoli, neuf.",
+        "enum": [
+          "kept",
+          "demolished",
+          "new"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "color": {
+        "description": "Couleur `#RRGGBB` ; `null` : celle du code graphique du pays ; absente : inchangée.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "hatch": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PhaseHatch"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Hachure : `none`, `solid`, `diagonal` ou `cross` ; `null` : celle du pays ; absente :\ninchangée."
+      },
+      "line": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PhaseLine"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Trait : `solid`, `dashed` ou `dotted` ; `null` : celui du pays ; absent : inchangé."
+      },
+      "state": {
+        "$ref": "#/$defs/PhaseState",
+        "description": "État : `kept` (existant conservé), `demolished` ou `new`."
+      }
+    },
+    "required": [
+      "doc",
+      "state"
+    ],
+    "title": "StyleInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "phase.style"
+}
