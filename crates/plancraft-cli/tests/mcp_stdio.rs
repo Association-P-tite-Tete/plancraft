@@ -326,7 +326,7 @@ fn s18_1_req08_explication_de_regle() {
     let out = c.ok("rules.explain", json!({ "id": "fr.surface.habitable" }));
     assert_eq!(out["source"]["article"], "R156-1");
     assert_eq!(out["parameters"]["min_height"]["value"], 1800);
-    assert_eq!(out["status"], "unverified");
+    assert_eq!(out["status"], "verified");
     assert!(!out["summary"].as_str().unwrap().is_empty());
 }
 

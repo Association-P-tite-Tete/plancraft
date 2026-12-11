@@ -1,0 +1,42 @@
+{
+  "comment": "Pack France, domaine décence (S18.2). Règle non vérifiée tant que Cédric ne l'a pas relue sur le texte officiel (REQ-07). Résumé reformulé.",
+  "rules": [
+    {
+      "id": "fr.decence.main_room",
+      "country": "FR",
+      "domain": "decence",
+      "summary": {
+        "fr": "Un logement décent a au moins une pièce principale d'une surface habitable d'au moins la surface minimale avec une hauteur sous plafond d'au moins la hauteur minimale, ou d'un volume habitable d'au moins le volume minimal. Surface et volume se calculent comme la surface habitable.",
+        "en": "A decent dwelling has at least one main room whose habitable area is at least the minimum area with a ceiling height of at least the minimum height, or whose habitable volume is at least the minimum volume. Area and volume are computed as for the habitable floor area."
+      },
+      "versions": [
+        {
+          "valid_from": "2021-07-01",
+          "parameters": {
+            "min_area": {
+              "value": 9,
+              "unit": "m2"
+            },
+            "min_ceiling_height": {
+              "value": 2200,
+              "unit": "mm"
+            },
+            "min_volume": {
+              "value": 20,
+              "unit": "m3"
+            }
+          },
+          "source": {
+            "text": "Décret n° 2002-120 du 30 janvier 2002 relatif aux caractéristiques du logement décent",
+            "article": "4",
+            "version": "modifié par le décret n° 2021-872 du 30 juin 2021 (renvoi à R156-1 du code de la construction et de l'habitation)",
+            "url": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000217837",
+            "consulted_on": "2026-12-10",
+            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : texte lu dans la version consolidée de décembre 2021 publiée par Sites & Cités, et dans la version de 2011 publiée par la CAF"
+          },
+          "status": "unverified"
+        }
+      ]
+    }
+  ]
+}

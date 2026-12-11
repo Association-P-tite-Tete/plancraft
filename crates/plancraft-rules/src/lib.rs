@@ -28,6 +28,10 @@ pub const SCHEMA: &str = include_str!("../../../data/rules/schema.json");
 /// `data/rules/` doit figurer ici (vérifié par les tests).
 pub const BUILTIN_FILES: &[(&str, &str)] = &[
     (
+        "fr/decence.json",
+        include_str!("../../../data/rules/fr/decence.json"),
+    ),
+    (
         "fr/safety.json",
         include_str!("../../../data/rules/fr/safety.json"),
     ),
@@ -90,6 +94,12 @@ pub struct Source {
     /// Lien public vers le texte.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+    /// Date de consultation du texte (`AAAA-MM-JJ`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consulted_on: Option<String>,
+    /// Comment le texte a été lu, quand ce n'est pas sur le texte officiel lui-même.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consulted_via: Option<String>,
 }
 
 /// Version datée d'une règle.

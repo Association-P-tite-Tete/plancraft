@@ -66,7 +66,7 @@
             "additionalProperties": false,
             "required": ["value"],
             "properties": {
-              "value": {"type": ["number", "string", "boolean"]},
+              "value": {"description": "Nombre, texte, booléen ou liste de codes (déductions, exclusions).", "type": ["number", "string", "boolean", "array"], "items": {"type": "string", "minLength": 1}},
               "unit": {"description": "mm, mm2, m2, deg… ; absente : sans unité.", "type": "string"}
             }
           }
@@ -79,7 +79,9 @@
             "text": {"description": "Texte officiel (code, décret, arrêté, norme citée par référence).", "type": "string", "minLength": 1},
             "article": {"type": "string", "minLength": 1},
             "version": {"description": "Version du texte (date de la version en vigueur, texte modificatif).", "type": "string", "minLength": 1},
-            "url": {"description": "Lien public vers le texte ; obligatoire pour une règle vérifiée.", "type": "string", "pattern": "^https://"}
+            "url": {"description": "Lien public vers le texte ; obligatoire pour une règle vérifiée.", "type": "string", "pattern": "^https://"},
+            "consulted_on": {"description": "Date de consultation du texte.", "$ref": "#/$defs/date"},
+            "consulted_via": {"description": "Comment le texte a été lu (texte officiel, copie, fiche officielle) quand ce n'est pas le texte officiel lui-même.", "type": "string", "minLength": 1}
           }
         },
         "status": {"enum": ["verified", "unverified"]},

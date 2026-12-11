@@ -30,3 +30,31 @@ Une règle saisie est `unverified` : tout résultat qui l'utilise affiche « rè
 Elle devient `verified` quand une personne l'a relue sur le texte officiel (Légifrance pour la
 France) : renseigner `verified_on`, `verified_by` et le lien `url`. La CI refuse un fichier non
 conforme au schéma, sans source, ou non embarqué (`cargo test -p plancraft-rules`).
+
+## Sources lues ailleurs que sur le texte officiel
+
+Légifrance refuse les lectures automatiques (HTTP 403). Quand le texte a été lu sur une copie
+(impression Légifrance publiée par une collectivité, version consolidée publiée par un organisme
+public) ou sur une fiche officielle, la source le dit dans `consulted_via`, avec la date de
+consultation dans `consulted_on`. Une telle règle reste `unverified` jusqu'à la relecture humaine
+sur le texte officiel.
+
+## Codes des listes
+
+Les paramètres listes (`deductions`, `excluded`, `included`) contiennent des codes stables,
+traduits par l'interface :
+
+- Déductions communes : `walls`, `partitions`, `steps_and_stairwells`, `ducts`,
+  `door_and_window_reveals`.
+- Exclusions de la surface habitable : `unfinished_attics`, `cellars`, `basements`, `sheds`,
+  `garages`, `terraces`, `loggias`, `balconies`, `outdoor_drying_areas`, `verandas`,
+  `glazed_volumes`, `common_premises`, `outbuildings`.
+- Exclusions Carrez : `cellars`, `garages`, `parking_spaces`.
+- Déductions de la surface de plancher : `external_opening_reveals`, `stair_and_lift_voids`,
+  `low_height`, `parking`, `attics_not_convertible`, `technical_rooms_collective`,
+  `cellars_via_common_parts`, `collective_residential_share`.
+- Emprise au sol : comprises `overhangs`, `projections` ; exclues `ornaments`, `canopies`,
+  `unsupported_roof_overhangs`.
+
+`threshold_inclusive` dit si une hauteur égale au seuil est exclue (`true`, surface de plancher :
+« inférieure ou égale ») ou comptée (`false`, surface habitable et Carrez : « inférieure »).

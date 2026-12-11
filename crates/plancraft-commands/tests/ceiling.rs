@@ -189,13 +189,10 @@ fn req07_req09_zone_sous_le_seuil() {
     let room = t.attic();
     t.ramp(&room);
     let out = t.run("ceiling.below", json!({"room_id": room}));
-    // Seuil du référentiel (règle française, non vérifiée).
+    // Seuil du référentiel (règle française, vérifiée sur R156-1 en S18.2).
     assert_eq!(out["threshold"], json!(1800.0));
     assert_eq!(out["rule_id"], json!("fr.surface.habitable"));
-    assert_eq!(
-        out["warnings"],
-        json!([{"code": "rule_unverified", "rule_id": "fr.surface.habitable"}])
-    );
+    assert_eq!(out["warnings"], json!([]));
     let b = bbox(&out["polygon"]);
     for (got, want) in b.iter().zip([0.0, 0.0, 5000.0, 2000.0]) {
         assert!((got - want).abs() < 1e-6, "{b:?}");
