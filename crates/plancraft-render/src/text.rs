@@ -10,7 +10,7 @@ use crate::scene::Point;
 /// Hauteur des capitales dans la grille.
 const CAP: f64 = 6.0;
 /// Avance d'un caractère, en hauteurs de capitale.
-pub const ADVANCE: f64 = 0.85;
+pub const ADVANCE: f64 = plancraft_geom::dimension::TEXT_ADVANCE;
 
 /// Traits d'un caractère, sur la grille 4 × 6 (origine en bas à gauche).
 fn glyph(c: char) -> &'static [&'static [(f64, f64)]] {
@@ -292,12 +292,8 @@ pub enum Align {
 
 /// Largeur d'un texte de hauteur `h`.
 pub fn width(text: &str, h: f64) -> f64 {
-    let n = text.chars().count() as f64;
-    if n == 0.0 {
-        0.0
-    } else {
-        (n - 1.0) * ADVANCE * h + 4.0 / CAP * h
-    }
+    // Mesure partagée avec le placement des textes de cote (`plancraft-geom`).
+    plancraft_geom::dimension::text_width(text, h)
 }
 
 /// Traits du texte `text`, de hauteur de capitale `h`, posé sur la ligne de base passant par

@@ -253,3 +253,7 @@ elevation-delete-summary = Supprime une élévation.
 elevation-restore-summary = Remet les élévations du projet (annulation des commandes d'élévation).
 elevation-list-summary = Liste les élévations du projet.
 elevation-drawing-summary = Renvoie le dessin vectoriel d'une élévation, arêtes cachées retirées.
+dimension-auto-summary = Cote automatiquement un niveau en plan ou une élévation (chaînes extérieures, pièces, ouvertures, hauteurs) ; relancée, elle ne remplace que les cotes automatiques.
+dimension-auto-style-summary = Règle le style des cotes d'une vue : extrémités, taille des textes, unité, arrondi, écart des chaînes.
+dimension-restore-summary = Remet la cotation des vues (annulation des commandes de cotation).
+dimension-list-summary = Renvoie les cotes automatiques d'une vue, calculées depuis le modèle.

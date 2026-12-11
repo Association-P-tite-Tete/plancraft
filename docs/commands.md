@@ -38,6 +38,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
+| Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
@@ -425,6 +426,137 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/command.sequence.schema.json`](commands/command.sequence.schema.json)
+
+## Cotes (`dimension.*`)
+
+Cotation automatique (S07.1). Le projet garde, par niveau (vue plan) ou par élévation, les options
+de la cotation automatique et le style des cotes (`dimensions` du projet) ; les cotes sont
+recalculées depuis les murs et les ouvertures à chaque lecture : elles suivent toujours le modèle,
+et relancer `dimension.auto` ne remplace que les cotes automatiques. `view_id` désigne une vue plan
+de la session (son niveau actif) ou une élévation. En plan, quatre côtés selon les axes principaux
+du bâtiment, trois chaînes par côté de l'intérieur vers l'extérieur (ouvertures, décrochements,
+hors tout), une face de biais cotée parallèlement à elle-même ; en élévation, hauteurs des niveaux
+et allège et hauteur de chaque baie vue. Les textes sont placés sans se recouvrir : glissés le long
+de la cote, passés de l'autre côté de la ligne ou au-delà d'une extrémité, sinon éloignés avec une
+ligne de rappel.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `dimension.auto` | write | Cote automatiquement un niveau en plan ou une élévation (chaînes extérieures, pièces, ouvertures, hauteurs) ; relancée, elle ne remplace que les cotes automatiques. |
+| `dimension.auto_style` | write | Règle le style des cotes d'une vue : extrémités, taille des textes, unité, arrondi, écart des chaînes. |
+| `dimension.list` | read | Renvoie les cotes automatiques d'une vue, calculées depuis le modèle. |
+| `dimension.restore` | write | Remet la cotation des vues (annulation des commandes de cotation). |
+
+### `dimension.auto`
+
+**write** : Cote automatiquement un niveau en plan ou une élévation (chaînes extérieures, pièces, ouvertures, hauteurs) ; relancée, elle ne remplace que les cotes automatiques.
+
+- En bref : entrée `{doc, view_id, exterior?, interior?, openings?, opening_heights?}` (options vraies par défaut) ; sortie `{created, removed}` (cotes et notes automatiques après et avant) ; inverse : `dimension.restore`
+- `opening_heights` écrit près de chaque fenêtre « largeur × hauteur / all. allège » (`120 × 125 / all. 95`).
+- Story : S07.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `exterior` | booléen ou `null` | non | Chaînes extérieures (défaut : oui). |
+| `interior` | booléen ou `null` | non | Deux dimensions intérieures par pièce (défaut : oui). |
+| `opening_heights` | booléen ou `null` | non | Largeur × hauteur et allège près des fenêtres (défaut : oui). |
+| `openings` | booléen ou `null` | non | Largeur et position des ouvertures (défaut : oui). |
+| `view_id` | texte | oui | Vue cotée : vue plan (son niveau actif) ou identifiant d'élévation. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `created` | entier (min 0) | oui | Cotes et notes automatiques de la vue après la commande. |
+| `removed` | entier (min 0) | oui | Cotes et notes automatiques remplacées. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`, `wall_not_found`.
+
+Schéma : [`commands/dimension.auto.schema.json`](commands/dimension.auto.schema.json)
+
+### `dimension.auto_style`
+
+**write** : Règle le style des cotes d'une vue : extrémités, taille des textes, unité, arrondi, écart des chaînes.
+
+- En bref : entrée `{doc, view_id, arrow?: "tick"|"arrow"|"dot", text_mm?, unit?: "cm"|"mm"|"m", precision?, offset_mm?}` ; sortie `{view_id, style}` ; inverse : `dimension.restore`
+- Style par défaut : traits obliques, textes de 2,5 mm, chaînes tous les 8 mm (mm papier), unité d'affichage du projet (centimètres en France) au pas de 1. `precision` est le pas d'arrondi dans l'unité ; une demi-unité s'arrondit au-dessus (3425 mm au centimètre : `343`).
+- Story : S07.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `arrow` | `tick`, `arrow`, `dot` ou `null` | non | Extrémités des lignes de cote : `tick` (trait oblique), `arrow`, `dot`. |
+| `doc` | texte | oui | Document visé. |
+| `offset_mm` | nombre ou `null` | non | Distance entre le bâtiment et la première chaîne, puis entre chaînes, en mm papier. |
+| `precision` | nombre ou `null` | non | Pas d'arrondi dans l'unité (1 : au centimètre près en `cm`). |
+| `text_mm` | nombre ou `null` | non | Hauteur des textes en mm sur le papier. |
+| `unit` | `mm`, `cm`, `m` ou `null` | non | Unité des valeurs : `cm`, `mm` ou `m`. |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif) ou identifiant d'élévation. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `style` | DimensionStyle | oui | Style appliqué. |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/dimension.auto_style.schema.json`](commands/dimension.auto_style.schema.json)
+
+### `dimension.list`
+
+**read** : Renvoie les cotes automatiques d'une vue, calculées depuis le modèle.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{target_id, auto?, style, dimensions: {dimensions: [{kind, a, b, line, value, label: {text, at, angle, height, width, leader?}, objects}], notes: [{object_id, label}]}}`
+- `kind` : `exterior_openings`, `exterior_steps`, `exterior_overall`, `interior`, `opening`, `level_heights`, `opening_heights`. Points en mm du niveau, ou `[u, z]` du dessin d'une élévation.
+- Story : S07.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif) ou identifiant d'élévation. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `auto` | AutoDimensions ou `null` | non | Options de la cotation automatique ; absentes : pas de cotation automatique. |
+| `dimensions` | Dimensions | oui | Cotes calculées, en mm du plan (ou `[u, z]` du dessin d'une élévation). |
+| `style` | DimensionStyle | oui |  |
+| `target_id` | texte | oui | Niveau ou élévation coté. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`, `wall_not_found`.
+
+Schéma : [`commands/dimension.list.schema.json`](commands/dimension.list.schema.json)
+
+### `dimension.restore`
+
+**write** : Remet la cotation des vues (annulation des commandes de cotation).
+
+- En bref : inverse commun des commandes `dimension.*` : remet la cotation de toutes les vues
+- Story : S07.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dimensions` | objet | oui | Cotation des vues du projet à remettre. |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/dimension.restore.schema.json`](commands/dimension.restore.schema.json)
 
 ## Portes (`door.*`)
 

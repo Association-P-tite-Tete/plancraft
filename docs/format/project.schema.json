@@ -70,6 +70,35 @@
       ],
       "type": "object"
     },
+    "AutoDimensions": {
+      "additionalProperties": false,
+      "description": "Options de la cotation automatique d'une vue (S07.1). Seules les options sont enregistrées :\nles chaînes de cotes sont calculées à la lecture.",
+      "properties": {
+        "exterior": {
+          "description": "Chaînes extérieures de chaque côté du bâtiment (REQ-01, REQ-02).",
+          "type": "boolean"
+        },
+        "interior": {
+          "description": "Deux dimensions intérieures de chaque pièce (REQ-03).",
+          "type": "boolean"
+        },
+        "opening_heights": {
+          "description": "Largeur, hauteur et allège écrites près des fenêtres (REQ-05).",
+          "type": "boolean"
+        },
+        "openings": {
+          "description": "Largeur et position des ouvertures (REQ-04).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "exterior",
+        "interior",
+        "openings",
+        "opening_heights"
+      ],
+      "type": "object"
+    },
     "Ceiling": {
       "additionalProperties": false,
       "description": "Plafond d'une pièce (S04.4) : un ou plusieurs pans ; en chaque point la hauteur est celle du\npan le plus bas, plafonnée à `max_height` (faux plafond plat).",
@@ -240,6 +269,73 @@
         }
       },
       "type": "object"
+    },
+    "DimensionArrow": {
+      "description": "Extrémité d'une ligne de cote.",
+      "oneOf": [
+        {
+          "const": "tick",
+          "description": "Trait oblique (usage français).",
+          "type": "string"
+        },
+        {
+          "const": "arrow",
+          "description": "Flèche.",
+          "type": "string"
+        },
+        {
+          "const": "dot",
+          "description": "Point.",
+          "type": "string"
+        }
+      ]
+    },
+    "DimensionStyle": {
+      "additionalProperties": false,
+      "description": "Style des cotes d'une vue (S07.1/REQ-08, REQ-09).",
+      "properties": {
+        "arrow": {
+          "$ref": "#/$defs/DimensionArrow"
+        },
+        "offset_mm": {
+          "description": "Distance entre le bâtiment et la première chaîne, puis entre deux chaînes, en mm sur le\npapier.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "precision": {
+          "description": "Pas d'arrondi des valeurs, dans l'unité de la cote (1 : au centimètre près en `cm`) ;\nune demi-unité s'arrondit au-dessus.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "text_mm": {
+          "description": "Hauteur des textes, en mm sur le papier.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "unit": {
+          "$ref": "#/$defs/DimensionUnit"
+        }
+      },
+      "required": [
+        "arrow",
+        "text_mm",
+        "unit",
+        "precision",
+        "offset_mm"
+      ],
+      "type": "object"
+    },
+    "DimensionUnit": {
+      "description": "Unité des valeurs de cote.",
+      "enum": [
+        "mm",
+        "cm",
+        "m"
+      ],
+      "type": "string"
     },
     "DisplayUnits": {
       "additionalProperties": false,
@@ -1412,6 +1508,35 @@
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
       "type": "string"
     },
+    "ViewDimensions": {
+      "additionalProperties": false,
+      "description": "Cotation d'une vue (S07.1) : niveau en plan ou élévation.",
+      "properties": {
+        "auto": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AutoDimensions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Cotation automatique de la vue ; absente : aucune cote automatique."
+        },
+        "style": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DimensionStyle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Style des cotes de la vue ; absent : style par défaut ([`DimensionStyle::default_for`])."
+        }
+      },
+      "type": "object"
+    },
     "Wall": {
       "additionalProperties": false,
       "description": "Mur droit (S03.1). Seuls ses paramètres sont enregistrés : contour et raccords avec les murs\nvoisins sont calculés (`plancraft-geom`).",
@@ -1626,6 +1751,13 @@
     "created_at": {
       "$ref": "#/$defs/Timestamp",
       "description": "Date de création (UTC)."
+    },
+    "dimensions": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ViewDimensions"
+      },
+      "description": "Cotation des vues (S07.1), par niveau (vue plan) ou élévation : options de la cotation\nautomatique et style des cotes. Les cotes automatiques sont recalculées depuis le modèle\nà chaque lecture : elles suivent toujours les murs et les ouvertures (REQ-06).",
+      "type": "object"
     },
     "display_units": {
       "$ref": "#/$defs/DisplayUnits",
