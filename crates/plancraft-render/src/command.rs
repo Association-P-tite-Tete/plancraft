@@ -240,8 +240,11 @@ impl Query<Workspace> for ViewRender {
         };
         v.viewport = [w.max(1), h.max(1)];
         // Objets des calques masqués dans la vue retirés (S01.5/REQ-05).
+        // Objets hors de la phase de la vue retirés (S16.2/REQ-07 : provisoires absents de la
+        // vue projet).
+        let phased = plancraft_commands::phase::visible_project(p, v.phase);
         let mut scene: Scene = plan_scene(&plancraft_commands::layer::visible_project(
-            p,
+            &phased,
             &v.hidden_layers,
         ));
         // Cotes automatiques (S07.1), à l'échelle de la vue.

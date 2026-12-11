@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne la phase de chaque objet, la phase active, les démolitions partielles et les rebouchages.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "CreatedPhase": {
+        "description": "Phase de création d'un objet (S16.2).",
+        "oneOf": [
+          {
+            "const": "existing",
+            "description": "Présent avant les travaux.",
+            "type": "string"
+          },
+          {
+            "const": "new",
+            "description": "Construit par les travaux.",
+            "type": "string"
+          }
+        ]
+      },
+      "ListedPhase": {
+        "properties": {
+          "created": {
+            "$ref": "#/$defs/CreatedPhase"
+          },
+          "demolished": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/$defs/PhasedKind"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "object_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "temporary": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "object_id",
+          "kind",
+          "level_id",
+          "created",
+          "demolished",
+          "temporary"
+        ],
+        "type": "object"
+      },
+      "PhasedKind": {
+        "description": "Sorte d'objet qui porte une phase.",
+        "enum": [
+          "wall",
+          "partition",
+          "lining",
+          "door",
+          "window",
+          "slab",
+          "slab_opening",
+          "stair"
+        ],
+        "type": "string"
+      },
+      "Work": {
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/WorkKind"
+          },
+          "opening_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "volume_mm3": {
+            "description": "Volume de mur en mm³ : largeur × hauteur de tableau × épaisseur du mur.",
+            "format": "double",
+            "type": "number"
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "opening_id",
+          "wall_id",
+          "volume_mm3"
+        ],
+        "type": "object"
+      },
+      "WorkKind": {
+        "description": "Ouvrage induit par une ouverture (données des métrés, S16.3).",
+        "oneOf": [
+          {
+            "const": "partial_demolition",
+            "description": "Ouverture neuve percée dans un mur existant : volume de mur démoli (REQ-05).",
+            "type": "string"
+          },
+          {
+            "const": "infill",
+            "description": "Ouverture existante démolie : rebouchage, ouvrage neuf (REQ-06).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "active_phase": {
+        "$ref": "#/$defs/CreatedPhase",
+        "description": "Phase donnée aux objets créés."
+      },
+      "objects": {
+        "description": "Phase de chaque objet.",
+        "items": {
+          "$ref": "#/$defs/ListedPhase"
+        },
+        "type": "array"
+      },
+      "works": {
+        "description": "Démolitions partielles et rebouchages.",
+        "items": {
+          "$ref": "#/$defs/Work"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "active_phase",
+      "objects",
+      "works"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "phase.list"
+}

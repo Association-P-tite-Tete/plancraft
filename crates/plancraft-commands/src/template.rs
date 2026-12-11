@@ -135,6 +135,8 @@ pub(crate) fn instantiate(
         dimensions: t.dimensions,
         // Vues enregistrées du gabarit (S06.6) : elles visent ses niveaux et ses calques.
         views: t.views,
+        // Phases des objets du gabarit.
+        phases: t.phases,
         assets: t.assets,
         extensions: t.extensions,
     };
@@ -240,6 +242,7 @@ pub fn as_template(p: &Project, include_objects: bool) -> Project {
             level.stairs.clear();
         }
         t.object_layers.clear();
+        t.phases.clear();
         // Élévations intérieures : leur mur n'est plus là ; les façades restent.
         t.elevations
             .retain(|e| e.kind == plancraft_model::ElevationKind::Facade);
@@ -330,6 +333,14 @@ pub struct SetInfoInput {
         skip_serializing_if = "Option::is_none"
     )]
     pub site_address: Option<Option<Address>>,
+    /// Phase donnée aux objets créés (S16.2/REQ-02) : `existing` ou `new` ; `null` : neuf.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Option<plancraft_model::CreatedPhase>")]
+    pub active_phase: Option<Option<plancraft_model::CreatedPhase>>,
 }
 
 /// Champ présent, même `null` : `Some(None)` (efface) ; absent : `None` (inchangé).
@@ -426,6 +437,9 @@ impl Mutation<Workspace> for ProjectSetInfo {
         if let Some(a) = input.site_address {
             p.info.site_address = a;
         }
+        if let Some(a) = input.active_phase {
+            p.info.active_phase = a;
+        }
         Ok(Done {
             output: Nothing {},
             inverse: Inverse::new(
@@ -435,6 +449,7 @@ impl Mutation<Workspace> for ProjectSetInfo {
                     client: Some(before.client),
                     designer: Some(before.designer),
                     site_address: Some(before.site_address),
+                    active_phase: Some(before.active_phase),
                 },
             ),
         })

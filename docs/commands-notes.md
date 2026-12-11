@@ -62,7 +62,8 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 ## project.set_info
 
-- En bref : fiche du projet ; entrée `{doc, client?, designer?, site_address?}`, chaque partie remplacée en entier, `null` l'efface, absente reste inchangée ; client `{name?, address?, phone?, email?}`, concepteur `{company_name?, address?, company_id?, phone?, email?, logo_asset_id?}`, adresse `{lines?, postal_code?, city?, country?}` ; logo = ressource ajoutée par `asset.add` ; en France, `company_id` est un SIRET (14 chiffres, clé de Luhn) ; sortie `{}` ; annulation : fiche précédente
+- En bref : fiche du projet ; entrée `{doc, client?, designer?, site_address?, active_phase?}`, chaque partie remplacée en entier, `null` l'efface, absente reste inchangée ; client `{name?, address?, phone?, email?}`, concepteur `{company_name?, address?, company_id?, phone?, email?, logo_asset_id?}`, adresse `{lines?, postal_code?, city?, country?}` ; logo = ressource ajoutée par `asset.add` ; en France, `company_id` est un SIRET (14 chiffres, clé de Luhn) ; sortie `{}` ; annulation : fiche précédente
+- `active_phase` (S16.2) : phase de création donnée aux objets créés ensuite, `existing` ou `new` (`null` : neuf).
 - Erreurs : `doc_not_found`, `invalid_input` (courriel, SIRET), `asset_not_found`
 - Story : S01.6
 
@@ -892,6 +893,49 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 - En bref : entrée `{doc, view_id, ghost_level_id}` ; `ghost_level_id` vaut l'identifiant d'un niveau, `"below"` (niveau immédiatement inférieur au niveau affiché), `"above"` (immédiatement supérieur) ou `null` (plus de fantôme) ; le fantôme suit le niveau affiché, il disparaît s'il n'y a pas de niveau voisin ou si le niveau choisi est le niveau affiché ; dessiné en contours bleu-gris (style `ghost`), sans fonds ni repères, jamais sélectionnable ; l'outil mur s'accroche à ses extrémités et à ses faces (`wall_snap_targets`) ; `view.get` rend `ghost` et `ghost_level_id` ; `view.render` le dessine ; sortie `{view_id}` ; annulation : valeur précédente
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
 - Story : S01.8
+
+# Domaine phase : Phases des objets
+
+Phase de chaque objet dessiné (murs, cloisons, doublages, portes, fenêtres, planchers, trémies,
+escaliers), rangée à part dans le projet : création `existing` ou `new`, démoli, provisoire. Un
+objet sans phase rangée est neuf. Un objet créé reçoit la phase active du projet
+(`project.set_info {active_phase}`) ; sa phase est gardée s'il est supprimé, pour qu'une annulation
+le remette tel quel. Les pièces suivent leurs murs et n'ont pas de phase (`phase_not_applicable`).
+Une vue enregistrée ou ouverte qui porte une phase ne dessine que ses objets : sans le neuf en état
+des lieux et en démolition, sans les démolis ni les provisoires en projet (les styles de phase
+viennent avec S16.1).
+
+## phase.set
+
+- En bref : entrée `{doc, object_ids, created: "existing"|"new", temporary?}` ; sortie `{count}` (objets changés) ; un objet passé en neuf n'est plus démoli ; inverse : `phase.replace`
+- Erreurs : `doc_not_found`, `object_not_found`, `phase_not_applicable`
+- Story : S16.2
+
+## phase.demolish
+
+- En bref : entrée `{doc, object_ids}` ; sortie `{demolished, deleted}` ; un objet existant est marqué démoli, un objet neuf est supprimé (un plancher lié au niveau ou à une pièce ne se supprime pas : `phase_not_applicable`) ; inverse : `phase.replace`, ou `phase.rollback` quand des objets ont été supprimés
+- Story : S16.2
+
+## phase.restore
+
+- En bref : entrée `{doc, object_ids}` ; sortie `{count}` (objets qui n'étaient plus démolis) ; inverse : `phase.replace`
+- Story : S16.2
+
+## phase.replace
+
+- En bref : entrée `{doc, phases}` ; remet les phases des objets (annulation)
+- Story : S16.2
+
+## phase.rollback
+
+- En bref : entrée `{doc, levels, phases}` ; remet des niveaux entiers et les phases (annulation d'une démolition qui a supprimé des objets neufs)
+- Story : S16.2
+
+## phase.list
+
+- En bref : entrée `{doc}` ; sortie `{active_phase, objects: [{object_id, kind, level_id, created, demolished?, temporary?}], works: [{kind: "partial_demolition"|"infill", opening_id, wall_id, volume_mm3}]}`
+- `works` : ouverture neuve dans un mur existant conservé, volume de mur démoli (largeur × hauteur de tableau × épaisseur) ; ouverture existante démolie dans un mur conservé, rebouchage neuf du même volume. Données des métrés (S16.3).
+- Story : S16.2
 
 # Domaine asset : Ressources
 

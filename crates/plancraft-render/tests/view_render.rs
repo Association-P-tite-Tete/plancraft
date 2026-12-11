@@ -579,3 +579,58 @@ fn s06_6_vue_enregistree_rendue() {
     let (_, after) = t.render(input).unwrap().unwrap();
     assert!(after.difference(&saved, 16) > 0.001);
 }
+
+/// S16.2 REQ-07 : un objet provisoire est absent de la vue projet.
+#[test]
+fn s16_2_provisoire_absent_de_la_vue_projet() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    let doc = t.doc.clone();
+    let level = t.ws.docs[&doc].project.levels[0].id;
+    let etai = t
+        .reg
+        .execute(
+            "wall.create",
+            json!({"doc": doc, "level_id": level, "points": [[0, 3000], [8000, 3000]], "thickness": 100}),
+            &mut t.ws,
+        )
+        .unwrap()
+        .output["wall_ids"][0]
+        .clone();
+    let views = t
+        .reg
+        .execute("view.list", json!({"doc": doc}), &mut t.ws)
+        .unwrap()
+        .output["views"]
+        .clone();
+    let projet = views
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["builtin"] == "project")
+        .unwrap()["view_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let mut input = json!({"width": 400, "height": 300, "bbox": [-500, -500, 8500, 6500]});
+    input["view"] = projet.into();
+    let Some((_, with)) = t.render(input.clone()).unwrap() else {
+        return;
+    };
+    t.reg
+        .execute(
+            "phase.set",
+            json!({"doc": doc, "object_ids": [etai], "created": "new", "temporary": true}),
+            &mut t.ws,
+        )
+        .unwrap();
+    let (_, without) = t.render(input.clone()).unwrap().unwrap();
+    assert!(without.difference(&with, 16) > 0.001);
+    // Les pièces suivront la phase avec les vues de phase (S16.1/REQ-09) ; seul le mur est
+    // retiré ici. Hors de la vue projet, il reste dessiné.
+    let (_, plan) = t
+        .render(json!({"width": 400, "height": 300, "bbox": [-500, -500, 8500, 6500]}))
+        .unwrap()
+        .unwrap();
+    assert!(plan.difference(&with, 0) == 0.0);
+}

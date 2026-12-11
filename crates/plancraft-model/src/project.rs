@@ -82,6 +82,10 @@ pub struct Project {
     /// réappliqués à la demande ; elles dessinent toujours l'état courant du modèle (REQ-07).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub views: Vec<SavedView>,
+    /// Phases des objets (S16.2), par identifiant d'objet ; absent : objet neuf, ni démoli ni
+    /// provisoire.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub phases: BTreeMap<ProjectId, ObjectPhase>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1071,6 +1075,7 @@ impl Project {
             elevations: Vec::new(),
             dimensions: BTreeMap::new(),
             views: Vec::new(),
+            phases: BTreeMap::new(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
@@ -1161,6 +1166,9 @@ pub struct ProjectInfo {
     /// Adresse du chantier, distincte de celle du client (REQ-07).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site_address: Option<Address>,
+    /// Phase de création donnée aux objets créés (S16.2/REQ-02) ; absente : neuf.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_phase: Option<CreatedPhase>,
 }
 
 impl ProjectInfo {
@@ -1518,6 +1526,56 @@ pub struct DrawingLayer {
     /// Catégorie dont c'est le calque par défaut (calque protégé).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_for: Option<LayerCategory>,
+}
+
+/// Phase de création d'un objet (S16.2).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CreatedPhase {
+    /// Présent avant les travaux.
+    Existing,
+    /// Construit par les travaux.
+    #[default]
+    New,
+}
+
+/// Phase d'un objet (S16.2) : création, démolition, caractère provisoire (étaiement,
+/// protection).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ObjectPhase {
+    pub created: CreatedPhase,
+    /// Démoli par les travaux (objets existants seulement).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub demolished: bool,
+    /// Provisoire : absent de la vue projet (REQ-07).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub temporary: bool,
+}
+
+impl ObjectPhase {
+    /// Phase par défaut (neuf, ni démoli ni provisoire) : elle n'est pas rangée.
+    pub fn is_default(&self) -> bool {
+        self == &Self::default()
+    }
+
+    /// Montré dans une vue de phase : état des lieux sans le neuf ; démolition et projet
+    /// sans le neuf ou sans les démolis ; projet sans les provisoires.
+    pub fn shown_in(&self, phase: ViewPhase) -> bool {
+        let existing = self.created == CreatedPhase::Existing;
+        match phase {
+            ViewPhase::Existing | ViewPhase::Demolition => existing,
+            ViewPhase::Project => !self.demolished && !self.temporary,
+            ViewPhase::Overlay => true,
+        }
+    }
+}
+
+impl Project {
+    /// Phase de l'objet `id` (par défaut : neuf).
+    pub fn phase_of(&self, id: ProjectId) -> ObjectPhase {
+        self.phases.get(&id).copied().unwrap_or_default()
+    }
 }
 
 /// Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.

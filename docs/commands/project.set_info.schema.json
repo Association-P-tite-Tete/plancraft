@@ -78,6 +78,21 @@
         },
         "type": "object"
       },
+      "CreatedPhase": {
+        "description": "Phase de création d'un objet (S16.2).",
+        "oneOf": [
+          {
+            "const": "existing",
+            "description": "Présent avant les travaux.",
+            "type": "string"
+          },
+          {
+            "const": "new",
+            "description": "Construit par les travaux.",
+            "type": "string"
+          }
+        ]
+      },
       "Designer": {
         "additionalProperties": false,
         "description": "Concepteur du projet (S01.6/REQ-06).",
@@ -132,6 +147,17 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "active_phase": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/CreatedPhase"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Phase donnée aux objets créés (S16.2/REQ-02) : `existing` ou `new` ; `null` : neuf."
+      },
       "client": {
         "anyOf": [
           {

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Démolit les objets existants désignés ; un objet neuf désigné est supprimé.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "object_not_found",
+    "phase_not_applicable"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "object_ids": {
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "minItems": 1,
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "object_ids"
+    ],
+    "title": "ObjectsInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "deleted": {
+        "description": "Objets neufs supprimés (REQ-04).",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "demolished": {
+        "description": "Objets existants marqués démolis.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "demolished",
+      "deleted"
+    ],
+    "title": "DemolishOutput",
+    "type": "object"
+  },
+  "title": "phase.demolish"
+}

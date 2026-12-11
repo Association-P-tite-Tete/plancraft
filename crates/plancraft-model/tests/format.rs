@@ -719,3 +719,41 @@ fn s06_6_vues_enregistrees_et_migration() {
     bad["views"][0]["scale"] = json!(0);
     assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
 }
+
+/// S16.2 : phases des objets et phase active ; migration v18 → v19 sans réécriture.
+#[test]
+fn s16_2_phases_et_migration() {
+    use plancraft_model::{CreatedPhase, ObjectPhase, ViewPhase};
+    let mut p = sample();
+    let wall = id(42);
+    assert_eq!(p.phase_of(wall), ObjectPhase::default());
+    p.phases.insert(
+        wall,
+        ObjectPhase {
+            created: CreatedPhase::Existing,
+            demolished: true,
+            temporary: false,
+        },
+    );
+    p.info.active_phase = Some(CreatedPhase::Existing);
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        v["phases"][wall.to_string()],
+        json!({"created": "existing", "demolished": true})
+    );
+    assert_eq!(v["info"]["active_phase"], "existing");
+    // Montré selon la phase de la vue.
+    let ph = p.phase_of(wall);
+    assert!(ph.shown_in(ViewPhase::Existing) && ph.shown_in(ViewPhase::Demolition));
+    assert!(!ph.shown_in(ViewPhase::Project));
+    let temp = ObjectPhase {
+        temporary: true,
+        ..Default::default()
+    };
+    assert!(!temp.shown_in(ViewPhase::Project) && !temp.shown_in(ViewPhase::Existing));
+    let v18: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v18.get("phases").is_none());
+    assert_eq!(plancraft_model::v18_to_v19(v18.clone()).unwrap(), v18);
+}

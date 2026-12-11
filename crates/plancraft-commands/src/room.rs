@@ -193,6 +193,11 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
             }
         }
     }
+    // Phase active donnée aux objets créés (S16.2/REQ-02).
+    for (doc, step) in crate::phase::assign(before, after) {
+        steps.push(step);
+        target_doc = Some(doc);
+    }
     // Cotes et repères accrochés à un objet disparu (S07.2/REQ-05).
     for (doc, step) in crate::annotation::prune(before, after) {
         steps.push(step);
