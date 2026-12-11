@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use plancraft_cli::{exit, run_steps, Report, RunError, Script, Step};
-use plancraft_commands::{i18n, CommandError, SystemEnv, Workspace};
+use plancraft_commands::{i18n, CommandError, Progress, SystemEnv, Workspace};
 use plancraft_render::command::registry;
 use serde_json::{json, Value};
 
@@ -46,6 +46,9 @@ enum Cmd {
         /// Enregistre le projet après une exécution entièrement réussie.
         #[arg(long, requires = "project")]
         save: bool,
+        /// Affiche la progression des commandes longues sur la sortie d'erreur.
+        #[arg(long)]
+        progress: bool,
         /// Nom de la commande à exécuter ; l'argument est alors son entrée JSON (défaut `{}`).
         #[arg(long)]
         command: Option<String>,
@@ -146,10 +149,23 @@ fn steps_of(command: Option<String>, arg: Option<String>) -> Result<Vec<Step>, C
     }
 }
 
+/// Progression des commandes longues, une ligne par étape sur la sortie d'erreur (S02.6/REQ-11).
+struct StderrProgress {
+    lang: String,
+}
+
+impl Progress for StderrProgress {
+    fn report(&self, percent: u8, message_key: &str) {
+        let message = i18n::translate(&self.lang, message_key, &Default::default());
+        eprintln!("progression {percent} % {message}");
+    }
+}
+
 fn run(
     lang: &str,
     project: Option<String>,
     save: bool,
+    progress: bool,
     command: Option<String>,
     arg: Option<String>,
 ) -> Report {
@@ -166,6 +182,11 @@ fn run(
     let mut ws = Workspace::new(Arc::new(SystemEnv::new()));
     // Pas de sauvegarde de récupération pour une exécution en ligne de commande.
     ws.autosave.enabled = false;
+    if progress {
+        ws.set_progress(Some(Arc::new(StderrProgress {
+            lang: lang.to_owned(),
+        })));
+    }
     let doc = match &project {
         Some(path) => match reg.execute("project.open", json!({ "path": path }), &mut ws) {
             Ok(o) => {
@@ -208,10 +229,11 @@ fn main() -> ExitCode {
         Cmd::Run {
             project,
             save,
+            progress,
             command,
             arg,
         } => {
-            let report = run(lang, project, save, command, arg);
+            let report = run(lang, project, save, progress, command, arg);
             let value = serde_json::to_value(&report).expect("rapport sérialisable");
             emit(cli.format, lang, &value, Some(&report));
             report.exit_code()

@@ -157,6 +157,13 @@ error-image-too-large = Image too large: at most { $max } pixels per side.
 error-render-unavailable = No renderer is available on this machine.
 
 view-set-ghost-level-summary = Shows a neighbouring level (below, above or chosen) greyed out under the active level of the plan view, or removes it.
+view-save-summary = Saves a named view (level, visible layers, phase, scale, style, framing) from an open view.
+view-update-summary = Changes the name or settings of a saved view.
+view-delete-summary = Deletes a saved view.
+view-restore-summary = Restores the saved views (undo of saved view commands).
+view-list-summary = Lists the project's saved views with their name, kind and settings.
+view-apply-summary = Applies a saved view to an open view: level, visible layers, phase, scale, style and framing.
+error-view-name-taken = A view named "{ $name }" already exists.
 
 layer-create-summary = Creates a named layer, visible and unlocked.
 layer-update-summary = Renames a layer, changes its colour, locks or unlocks it, hides or shows it in views.
@@ -168,3 +175,33 @@ error-layer-name-taken = A layer named "{ $name }" already exists.
 error-layer-not-found = Layer "{ $layer_id }" does not exist.
 error-layer-protected = Layer "{ $layer }" is the default layer of a category: it cannot be deleted.
 error-layer-locked = Layer "{ $layer }" is locked: its objects cannot be modified.
+
+template-list-summary = Lists project templates: built-in ones and those saved by the user.
+template-save-summary = Saves the project as a user template, without the client details and, by default, without drawn objects.
+project-set-info-summary = Fills in the project details: client, designer (with logo) and site address.
+error-template-name-taken = A template named "{ $name }" already exists.
+error-template-not-found = Template "{ $template_id }" does not exist.
+
+# Test commands (S02.6), not in the published registry
+test-long-task-summary = Long-running test command: advances step by step and reports its progress.
+test-long-task-progress = Test step in progress
+error-cancelled = The command was stopped on request.
+error-test-failure = Simulated failure at step { $step }.
+
+# Elevations (S06.3)
+elevation-create-summary = Creates a facade (one direction or all four) or the interior elevation of a wall.
+elevation-update-summary = Changes the depth, name or scale of an elevation.
+elevation-delete-summary = Deletes an elevation.
+elevation-restore-summary = Restores the project's elevations (undo of elevation commands).
+elevation-list-summary = Lists the project's elevations.
+elevation-drawing-summary = Returns the vector drawing of an elevation, hidden edges removed.
+dimension-auto-summary = Dimensions a plan level or an elevation automatically (exterior chains, rooms, openings, heights); rerunning replaces the automatic dimensions only.
+dimension-auto-style-summary = Sets the dimension style of a view: end marks, text size, unit, rounding and chain spacing.
+dimension-restore-summary = Restores the dimension settings of the views (undo of dimension commands).
+dimension-list-summary = Returns the automatic dimensions of a view, computed from the current model.
+dimension-temporary-summary = Returns the temporary dimensions of a wall (length, distances to neighbouring parallel walls) or an opening (width, distances to the wall ends), without saving anything.
+error-invalid-length = Cannot read “{ $text }”: type a positive length or a simple calculation, such as 350-7 or 120/2.
+dimension-create-summary = Places a manual dimension (linear, angular or radius) attached to objects or free points; it follows the objects.
+dimension-update-summary = Changes the offset, forced text or orientation of a manual dimension.
+dimension-delete-summary = Deletes a manual dimension or a level mark.
+level-mark-create-summary = Places a level mark showing the height of the target point above the project zero (+2.70).

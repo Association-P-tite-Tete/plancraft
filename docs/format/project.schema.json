@@ -1,5 +1,132 @@
 {
   "$defs": {
+    "Address": {
+      "additionalProperties": false,
+      "description": "Adresse postale (S01.6).",
+      "properties": {
+        "city": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "country": {
+          "description": "Pays, code ISO 3166-1 alpha-2.",
+          "pattern": "^[A-Z]{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lines": {
+          "description": "Lignes de voie (numéro, rue, complément).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "postal_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Anchor": {
+      "additionalProperties": false,
+      "description": "Accroche d'une cote ou d'un repère : un point d'un objet (`object_id` et `ref`) ou un point\nlibre (`point`), qui ne bouge pas avec les objets (REQ-06).",
+      "properties": {
+        "object_id": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "point": {
+          "description": "Point libre `[x, y]` en mm (`[u, z]` dans une élévation).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnchorRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Point de l'objet ; absent : l'objet entier (mur d'une cote angulaire) ou son milieu."
+        }
+      },
+      "type": "object"
+    },
+    "AnchorRef": {
+      "description": "Point d'un objet visé par une accroche.",
+      "oneOf": [
+        {
+          "const": "start",
+          "description": "Mur : départ de la ligne tracée ; ouverture : bord du tableau côté départ du mur.",
+          "type": "string"
+        },
+        {
+          "const": "end",
+          "description": "Mur : fin de la ligne tracée ; ouverture : bord du tableau côté fin du mur.",
+          "type": "string"
+        },
+        {
+          "const": "start_left",
+          "description": "Mur : coin de la face gauche au départ (raccord compris).",
+          "type": "string"
+        },
+        {
+          "const": "start_right",
+          "description": "Mur : coin de la face droite au départ.",
+          "type": "string"
+        },
+        {
+          "const": "end_left",
+          "description": "Mur : coin de la face gauche à la fin.",
+          "type": "string"
+        },
+        {
+          "const": "end_right",
+          "description": "Mur : coin de la face droite à la fin.",
+          "type": "string"
+        },
+        {
+          "const": "center",
+          "description": "Milieu du mur ou de l'ouverture.",
+          "type": "string"
+        },
+        {
+          "const": "top",
+          "description": "Repère d'altitude : haut du mur.",
+          "type": "string"
+        },
+        {
+          "const": "sill",
+          "description": "Repère d'altitude : allège de l'ouverture.",
+          "type": "string"
+        },
+        {
+          "const": "head",
+          "description": "Repère d'altitude : linteau de l'ouverture.",
+          "type": "string"
+        }
+      ]
+    },
     "AreaUnit": {
       "description": "Unité de surface affichée.",
       "enum": [
@@ -35,6 +162,46 @@
         "size"
       ],
       "type": "object"
+    },
+    "AutoDimensions": {
+      "additionalProperties": false,
+      "description": "Options de la cotation automatique d'une vue (S07.1). Seules les options sont enregistrées :\nles chaînes de cotes sont calculées à la lecture.",
+      "properties": {
+        "exterior": {
+          "description": "Chaînes extérieures de chaque côté du bâtiment (REQ-01, REQ-02).",
+          "type": "boolean"
+        },
+        "interior": {
+          "description": "Deux dimensions intérieures de chaque pièce (REQ-03).",
+          "type": "boolean"
+        },
+        "opening_heights": {
+          "description": "Largeur, hauteur et allège écrites près des fenêtres (REQ-05).",
+          "type": "boolean"
+        },
+        "openings": {
+          "description": "Largeur et position des ouvertures (REQ-04).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "exterior",
+        "interior",
+        "openings",
+        "opening_heights"
+      ],
+      "type": "object"
+    },
+    "BuiltinView": {
+      "description": "Vue fournie à la création d'un projet (S06.6/REQ-03).",
+      "enum": [
+        "general",
+        "electrical",
+        "plumbing",
+        "demolition",
+        "project"
+      ],
+      "type": "string"
     },
     "Ceiling": {
       "additionalProperties": false,
@@ -102,6 +269,41 @@
       ],
       "type": "object"
     },
+    "Client": {
+      "additionalProperties": false,
+      "description": "Client du projet (S01.6/REQ-05) : données personnelles, retirées des gabarits.",
+      "properties": {
+        "address": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Address"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "email": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "phone": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "CoreReference": {
       "description": "Ligne de référence d'un mur typé : face ou milieu de sa partie porteuse.",
       "oneOf": [
@@ -121,6 +323,143 @@
           "type": "string"
         }
       ]
+    },
+    "Designer": {
+      "additionalProperties": false,
+      "description": "Concepteur du projet (S01.6/REQ-06).",
+      "properties": {
+        "address": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Address"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "company_id": {
+          "description": "Identifiant d'entreprise (SIRET en France…), contrôlé selon le pays.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "company_name": {
+          "description": "Raison sociale.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "email": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "logo_asset_id": {
+          "description": "Logo : identifiant d'une ressource du projet (image).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "phone": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "DimensionArrow": {
+      "description": "Extrémité d'une ligne de cote.",
+      "oneOf": [
+        {
+          "const": "tick",
+          "description": "Trait oblique (usage français).",
+          "type": "string"
+        },
+        {
+          "const": "arrow",
+          "description": "Flèche.",
+          "type": "string"
+        },
+        {
+          "const": "dot",
+          "description": "Point.",
+          "type": "string"
+        }
+      ]
+    },
+    "DimensionOrientation": {
+      "description": "Orientation d'une cote linéaire (S07.2/REQ-02).",
+      "oneOf": [
+        {
+          "const": "aligned",
+          "description": "Parallèle aux deux accroches : distance vraie.",
+          "type": "string"
+        },
+        {
+          "const": "horizontal",
+          "description": "Composante horizontale (`x` en plan, `u` en élévation).",
+          "type": "string"
+        },
+        {
+          "const": "vertical",
+          "description": "Composante verticale (`y` en plan, altitude en élévation).",
+          "type": "string"
+        }
+      ]
+    },
+    "DimensionStyle": {
+      "additionalProperties": false,
+      "description": "Style des cotes d'une vue (S07.1/REQ-08, REQ-09).",
+      "properties": {
+        "arrow": {
+          "$ref": "#/$defs/DimensionArrow"
+        },
+        "offset_mm": {
+          "description": "Distance entre le bâtiment et la première chaîne, puis entre deux chaînes, en mm sur le\npapier.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "precision": {
+          "description": "Pas d'arrondi des valeurs, dans l'unité de la cote (1 : au centimètre près en `cm`) ;\nune demi-unité s'arrondit au-dessus.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "text_mm": {
+          "description": "Hauteur des textes, en mm sur le papier.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "unit": {
+          "$ref": "#/$defs/DimensionUnit"
+        }
+      },
+      "required": [
+        "arrow",
+        "text_mm",
+        "unit",
+        "precision",
+        "offset_mm"
+      ],
+      "type": "object"
+    },
+    "DimensionUnit": {
+      "description": "Unité des valeurs de cote.",
+      "enum": [
+        "mm",
+        "cm",
+        "m"
+      ],
+      "type": "string"
     },
     "DisplayUnits": {
       "additionalProperties": false,
@@ -184,6 +523,92 @@
         "name"
       ],
       "type": "object"
+    },
+    "Elevation": {
+      "additionalProperties": false,
+      "description": "Élévation du projet (S06.3) : seulement sa définition ; le dessin est calculé depuis le\nmodèle à chaque lecture, il suit donc toutes les modifications (REQ-08).",
+      "properties": {
+        "azimuth": {
+          "description": "Façade : direction vers laquelle elle est tournée, en degrés depuis le nord (axe `+y`)\ndans le sens horaire (0 nord, 90 est, 180 sud, 270 ouest). Intérieure : calculée depuis\nle mur.",
+          "format": "double",
+          "maximum": 360.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "depth": {
+          "description": "Profondeur de vue en mm depuis le plan de vue ; absente : sans limite (REQ-09).",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7), qui sert aussi d'identifiant de vue.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ElevationKind"
+        },
+        "name": {
+          "description": "Nom affiché, unique dans le projet (ex. `Façade sud`).",
+          "minLength": 1,
+          "type": "string"
+        },
+        "scale": {
+          "description": "Dénominateur de l'échelle (50 pour 1:50).",
+          "format": "uint32",
+          "maximum": 100000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "side": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WallSide"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Élévation intérieure : côté du mur d'où il est regardé, dans le sens du tracé."
+        },
+        "wall_id": {
+          "description": "Élévation intérieure : mur regardé.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "scale"
+      ],
+      "type": "object"
+    },
+    "ElevationKind": {
+      "description": "Sorte d'élévation (S06.3).",
+      "oneOf": [
+        {
+          "const": "facade",
+          "description": "Façade : tout le bâtiment vu de l'extérieur, dans une direction.",
+          "type": "string"
+        },
+        {
+          "const": "interior",
+          "description": "Élévation intérieure : un mur vu depuis la pièce d'un de ses côtés.",
+          "type": "string"
+        }
+      ]
     },
     "FloorType": {
       "additionalProperties": false,
@@ -498,6 +923,24 @@
         }
       ]
     },
+    "LevelMark": {
+      "additionalProperties": false,
+      "description": "Repère d'altitude (S07.2/REQ-07) : altitude du point visé par rapport au zéro du projet,\nrecalculée à chaque lecture.",
+      "properties": {
+        "anchor": {
+          "$ref": "#/$defs/Anchor"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "anchor"
+      ],
+      "type": "object"
+    },
     "Lining": {
       "additionalProperties": false,
       "description": "Doublage plaqué contre une face de mur (S03.3).",
@@ -571,6 +1014,70 @@
         {
           "const": "framed",
           "description": "Plaque sur ossature métallique, avec lame d'air contre le mur ; l'ossature est dans\nl'épaisseur de l'isolant.",
+          "type": "string"
+        }
+      ]
+    },
+    "ManualDimension": {
+      "additionalProperties": false,
+      "description": "Cote manuelle (S07.2).",
+      "properties": {
+        "anchors": {
+          "description": "Deux accroches (linéaire), deux murs (angulaire) ou trois points d'un arc (rayon).",
+          "items": {
+            "$ref": "#/$defs/Anchor"
+          },
+          "type": "array"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ManualDimensionKind"
+        },
+        "offset_mm": {
+          "description": "Décalage de la ligne de cote depuis les points cotés, en mm papier (signé : à gauche de\nla direction de cote quand il est positif ; rayon de l'arc d'une cote angulaire).",
+          "format": "double",
+          "type": "number"
+        },
+        "orientation": {
+          "$ref": "#/$defs/DimensionOrientation",
+          "description": "Cote linéaire seulement."
+        },
+        "override_text": {
+          "description": "Texte affiché à la place de la valeur, dans un style distinct (REQ-09).",
+          "minLength": 1,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "anchors",
+        "offset_mm"
+      ],
+      "type": "object"
+    },
+    "ManualDimensionKind": {
+      "description": "Sorte de cote manuelle (S07.2).",
+      "oneOf": [
+        {
+          "const": "linear",
+          "description": "Distance entre deux accroches.",
+          "type": "string"
+        },
+        {
+          "const": "angular",
+          "description": "Angle entre deux murs.",
+          "type": "string"
+        },
+        {
+          "const": "radius",
+          "description": "Rayon du cercle qui passe par trois accroches.",
           "type": "string"
         }
       ]
@@ -729,6 +1236,44 @@
       ],
       "type": "object"
     },
+    "ProjectInfo": {
+      "additionalProperties": false,
+      "description": "Fiche du projet (S01.6).",
+      "properties": {
+        "client": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Client"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "designer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Designer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "site_address": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Address"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Adresse du chantier, distincte de celle du client (REQ-07)."
+        }
+      },
+      "type": "object"
+    },
     "Room": {
       "additionalProperties": false,
       "description": "Pièce d'un niveau (S05.1).",
@@ -837,6 +1382,95 @@
         "other"
       ],
       "type": "string"
+    },
+    "SavedView": {
+      "additionalProperties": false,
+      "description": "Vue enregistrée (S06.6) : réglages d'affichage nommés, sans copie du modèle.",
+      "properties": {
+        "bbox": {
+          "description": "Cadrage `[xmin, ymin, xmax, ymax]` en mm ; absent : celui de la vue où elle est\nappliquée.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "builtin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuiltinView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Vue fournie dont elle est issue."
+        },
+        "id": {
+          "description": "Identifiant stable (UUID ; dérivé du projet pour les vues fournies).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "layers": {
+          "description": "Calques visibles ; absent : tous les calques, ceux créés plus tard compris.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "level_id": {
+          "description": "Niveau affiché ; absent : celui de la vue où elle est appliquée.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Nom affiché, unique dans le projet.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ViewPhase"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Phase montrée (E16) ; absente : tous les objets."
+        },
+        "scale": {
+          "description": "Dénominateur de l'échelle (50 pour 1:50).",
+          "format": "uint32",
+          "maximum": 100000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "style_id": {
+          "description": "Style d'affichage (`standard`, `electricite`, `plomberie`).",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "scale",
+        "style_id"
+      ],
+      "type": "object"
     },
     "Shutter": {
       "additionalProperties": false,
@@ -1169,6 +1803,59 @@
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
       "type": "string"
     },
+    "ViewDimensions": {
+      "additionalProperties": false,
+      "description": "Cotation d'une vue (S07.1) : niveau en plan ou élévation.",
+      "properties": {
+        "auto": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AutoDimensions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Cotation automatique de la vue ; absente : aucune cote automatique."
+        },
+        "level_marks": {
+          "description": "Repères d'altitude (S07.2/REQ-07).",
+          "items": {
+            "$ref": "#/$defs/LevelMark"
+          },
+          "type": "array"
+        },
+        "manual": {
+          "description": "Cotes posées à la main (S07.2), accrochées aux objets ou à des points libres ; valeur et\nposition recalculées à chaque lecture.",
+          "items": {
+            "$ref": "#/$defs/ManualDimension"
+          },
+          "type": "array"
+        },
+        "style": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DimensionStyle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Style des cotes de la vue ; absent : style par défaut ([`DimensionStyle::default_for`])."
+        }
+      },
+      "type": "object"
+    },
+    "ViewPhase": {
+      "description": "Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.",
+      "enum": [
+        "existing",
+        "demolition",
+        "project",
+        "overlay"
+      ],
+      "type": "string"
+    },
     "Wall": {
       "additionalProperties": false,
       "description": "Mur droit (S03.1). Seuls ses paramètres sont enregistrés : contour et raccords avec les murs\nvoisins sont calculés (`plancraft-geom`).",
@@ -1384,9 +2071,23 @@
       "$ref": "#/$defs/Timestamp",
       "description": "Date de création (UTC)."
     },
+    "dimensions": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ViewDimensions"
+      },
+      "description": "Cotation des vues (S07.1), par niveau (vue plan) ou élévation : options de la cotation\nautomatique et style des cotes. Les cotes automatiques sont recalculées depuis le modèle\nà chaque lecture : elles suivent toujours les murs et les ouvertures (REQ-06).",
+      "type": "object"
+    },
     "display_units": {
       "$ref": "#/$defs/DisplayUnits",
       "description": "Unités d'affichage ; le fichier stocke toujours des millimètres."
+    },
+    "elevations": {
+      "description": "Élévations du projet (S06.3) : façades et élévations intérieures, recalculées depuis le\nmodèle à chaque lecture.",
+      "items": {
+        "$ref": "#/$defs/Elevation"
+      },
+      "type": "array"
     },
     "extensions": {
       "additionalProperties": true,
@@ -1404,6 +2105,10 @@
       "description": "Identifiant stable du projet (UUID v7).",
       "format": "uuid",
       "type": "string"
+    },
+    "info": {
+      "$ref": "#/$defs/ProjectInfo",
+      "description": "Fiche du projet (S01.6) : client, concepteur, adresse du chantier."
     },
     "language": {
       "description": "Langue des documents produits, étiquette BCP 47 (ex. `fr-FR`).",
@@ -1450,6 +2155,13 @@
       "format": "uint32",
       "minimum": 0,
       "type": "integer"
+    },
+    "views": {
+      "description": "Vues enregistrées (S06.6) : niveau, calques visibles, phase, échelle, style et cadrage,\nréappliqués à la demande ; elles dessinent toujours l'état courant du modèle (REQ-07).",
+      "items": {
+        "$ref": "#/$defs/SavedView"
+      },
+      "type": "array"
     },
     "wall_types": {
       "description": "Types de murs du projet (S03.2) : bibliothèque du pays à la création, puis ceux du projet.",

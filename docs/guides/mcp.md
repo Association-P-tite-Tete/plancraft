@@ -72,14 +72,33 @@ l'application (`PLANCRAFT_DATA_DIR` pour le changer).
 - Sécurité locale : seuls les hôtes de boucle locale (`localhost`, `127.0.0.1`, `::1`) sont
   acceptés, et toute requête portant un en-tête `Origin` (page web) est refusée (403).
 
+## Tâches (opérations longues)
+
+Le serveur déclare l'extension `io.modelcontextprotocol/tasks`. Un client qui la déclare aussi
+dans `_meta` (`clientCapabilities.extensions`) reçoit les commandes longues (rendu HD, exports,
+imports : `long_running: true` dans `command.describe`) en tâche : `tools/call` rend aussitôt
+`resultType: "task"` et un `taskId`.
+
+- `tasks/get` : état (`working`, `completed`, `failed`, `cancelled`), progression en tête de
+  `statusMessage` (`40 % …`), puis le résultat de l'outil dans `result`, ou l'erreur structurée
+  de la commande dans `error.data.error`.
+- `tasks/cancel` : arrêt coopératif ; une commande modifiante arrêtée laisse le projet intact.
+- Conservation : 15 minutes ; ensuite `tasks/get` rend l'erreur -32602.
+- Sans l'extension, la même commande répond directement, comme les autres.
+- Pas encore d'abonnement `subscriptions/listen` aux tâches : interroger `tasks/get` au rythme de
+  `pollIntervalMs`.
+
+En ligne de commande, `plancraft-cli run --progress` affiche la progression des commandes longues
+sur la sortie d'erreur.
+
 ## Non pris en charge
 
-Roots, Sampling et Logging ne sont pas déclarés. Les extensions Tasks, MRTR, MCP Apps et
-l'autorisation distante arrivent avec leurs stories (S02.6 à S02.9).
+Roots, Sampling et Logging ne sont pas déclarés. MRTR, MCP Apps et l'autorisation distante
+arrivent avec leurs stories (S02.7 à S02.9).
 
 ## Conformité
 
-La suite `crates/plancraft-cli/tests/mcp_stdio.rs` et `mcp_http.rs` vérifie le comportement
+La suite `crates/plancraft-cli/tests/mcp_stdio.rs`, `mcp_http.rs` et `mcp_tasks.rs` vérifie le comportement
 attendu par la spécification 2026-07-28 (requêtes valides et invalides par méthode) ; elle tourne
 dans la CI avec `cargo test --workspace`. Il n'existe pas encore de banc de conformité officiel
 pour cette version (spike S00.11). Les requêtes hors spécification (ancienne version, poignée de

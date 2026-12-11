@@ -34,11 +34,14 @@
 //! assert_eq!(out.output["text"], "salut");
 //! ```
 
+pub mod annotation;
 pub mod autosave;
 mod builtin;
 pub mod ceiling;
 mod command;
 pub mod describe;
+pub mod dimension;
+pub mod elevation;
 mod error;
 pub mod file;
 #[cfg(not(target_arch = "wasm32"))]
@@ -50,13 +53,17 @@ pub mod level;
 pub mod lining;
 pub mod opening;
 pub mod partition;
+pub mod progress;
 pub mod project;
 mod registry;
 pub mod room;
 pub mod rules;
+pub mod saved_view;
 pub mod slab;
 pub mod slab_opening;
 pub mod stair;
+pub mod template;
+pub mod testing;
 pub mod view;
 pub mod wall;
 pub mod walltype;
@@ -67,6 +74,7 @@ pub use command::{
     Session,
 };
 pub use error::{codes, message_key, CommandError};
+pub use progress::Progress;
 #[cfg(not(target_arch = "wasm32"))]
 pub use project::SystemEnv;
 pub use project::{registry, Document, Env, IoError, SaveState, Workspace};

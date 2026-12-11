@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose une cote manuelle (linéaire, angulaire ou de rayon) accrochée aux objets ou à des points libres ; elle suit les objets.",
+  "errors": [
+    "anchor_not_found",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Anchor": {
+        "additionalProperties": false,
+        "description": "Accroche d'une cote ou d'un repère : un point d'un objet (`object_id` et `ref`) ou un point\nlibre (`point`), qui ne bouge pas avec les objets (REQ-06).",
+        "properties": {
+          "object_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "point": {
+            "description": "Point libre `[x, y]` en mm (`[u, z]` dans une élévation).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AnchorRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Point de l'objet ; absent : l'objet entier (mur d'une cote angulaire) ou son milieu."
+          }
+        },
+        "type": "object"
+      },
+      "AnchorRef": {
+        "description": "Point d'un objet visé par une accroche.",
+        "oneOf": [
+          {
+            "const": "start",
+            "description": "Mur : départ de la ligne tracée ; ouverture : bord du tableau côté départ du mur.",
+            "type": "string"
+          },
+          {
+            "const": "end",
+            "description": "Mur : fin de la ligne tracée ; ouverture : bord du tableau côté fin du mur.",
+            "type": "string"
+          },
+          {
+            "const": "start_left",
+            "description": "Mur : coin de la face gauche au départ (raccord compris).",
+            "type": "string"
+          },
+          {
+            "const": "start_right",
+            "description": "Mur : coin de la face droite au départ.",
+            "type": "string"
+          },
+          {
+            "const": "end_left",
+            "description": "Mur : coin de la face gauche à la fin.",
+            "type": "string"
+          },
+          {
+            "const": "end_right",
+            "description": "Mur : coin de la face droite à la fin.",
+            "type": "string"
+          },
+          {
+            "const": "center",
+            "description": "Milieu du mur ou de l'ouverture.",
+            "type": "string"
+          },
+          {
+            "const": "top",
+            "description": "Repère d'altitude : haut du mur.",
+            "type": "string"
+          },
+          {
+            "const": "sill",
+            "description": "Repère d'altitude : allège de l'ouverture.",
+            "type": "string"
+          },
+          {
+            "const": "head",
+            "description": "Repère d'altitude : linteau de l'ouverture.",
+            "type": "string"
+          }
+        ]
+      },
+      "DimensionOrientation": {
+        "description": "Orientation d'une cote linéaire (S07.2/REQ-02).",
+        "oneOf": [
+          {
+            "const": "aligned",
+            "description": "Parallèle aux deux accroches : distance vraie.",
+            "type": "string"
+          },
+          {
+            "const": "horizontal",
+            "description": "Composante horizontale (`x` en plan, `u` en élévation).",
+            "type": "string"
+          },
+          {
+            "const": "vertical",
+            "description": "Composante verticale (`y` en plan, altitude en élévation).",
+            "type": "string"
+          }
+        ]
+      },
+      "ManualDimensionKind": {
+        "description": "Sorte de cote manuelle (S07.2).",
+        "oneOf": [
+          {
+            "const": "linear",
+            "description": "Distance entre deux accroches.",
+            "type": "string"
+          },
+          {
+            "const": "angular",
+            "description": "Angle entre deux murs.",
+            "type": "string"
+          },
+          {
+            "const": "radius",
+            "description": "Rayon du cercle qui passe par trois accroches.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "anchors": {
+        "description": "Deux accroches (linéaire), deux murs (angulaire), trois points d'un arc (rayon). Chaque\naccroche : `{object_id, ref?}` ou `{point: [x, y]}`.",
+        "items": {
+          "$ref": "#/$defs/Anchor"
+        },
+        "maxItems": 3,
+        "minItems": 2,
+        "type": "array"
+      },
+      "dimension_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "kind": {
+        "$ref": "#/$defs/ManualDimensionKind"
+      },
+      "offset_mm": {
+        "description": "Décalage de la ligne de cote en mm papier (défaut 8 ; signé) ; rayon de l'arc d'une\ncote angulaire.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "orientation": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DimensionOrientation"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Cote linéaire : `aligned` (défaut), `horizontal`, `vertical`."
+      },
+      "override_text": {
+        "description": "Texte affiché à la place de la valeur (REQ-09).",
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "view_id": {
+        "description": "Vue : vue plan (son niveau actif) ou identifiant d'élévation.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id",
+      "kind",
+      "anchors"
+    ],
+    "title": "CreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "dimension_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "value": {
+        "description": "Valeur mesurée : mm (linéaire, rayon) ou degrés (angulaire).",
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "dimension_id",
+      "value"
+    ],
+    "title": "CreateOutput",
+    "type": "object"
+  },
+  "title": "dimension.create"
+}

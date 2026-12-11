@@ -8,21 +8,27 @@
 //! - Les documents ouverts vivent dans l'espace de travail du processus : l'identifiant renvoyé
 //!   par `project.open` sert aux appels suivants (REQ-09), sur stdio comme en HTTP.
 //! - Transports : stdio (REQ-06) et Streamable HTTP sans session (REQ-07, REQ-08).
-//! - Capacités déclarées : outils et ressources seulement (REQ-15).
+//! - Capacités déclarées : outils, ressources et l'extension Tasks (S02.6). Une commande longue
+//!   du registre appelée par un client qui déclare l'extension devient une tâche suivie par
+//!   `tasks/get` et arrêtée par `tasks/cancel` ; sans l'extension, l'appel reste direct.
 
 use std::borrow::Cow;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use plancraft_commands::{i18n, CommandError, Env, Origin, Registry, Workspace};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use plancraft_commands::{codes, i18n, CommandError, Env, Origin, Progress, Registry, Workspace};
 use plancraft_render::command::registry;
 use rmcp::model::{
-    CacheScope, CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock,
-    Implementation, JsonObject, ListResourcesResult, ListToolsResult, PaginatedRequestParams,
-    ProtocolVersion, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
-    ResourceContents, ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
+    CacheScope, CallToolRequestParams, CallToolResponse, CallToolResult, CancelTaskParams,
+    ContentBlock, CreateTaskResult, GetTaskParams, GetTaskResult, Implementation, JsonObject,
+    ListResourcesResult, ListToolsResult, PaginatedRequestParams, ProtocolVersion,
+    ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
+    ResourceContents, ServerCapabilities, ServerConfig, Tool, ToolAnnotations, UpdateTaskParams,
 };
 use rmcp::service::RequestContext;
+use rmcp::task_manager::{TaskContext, TaskExit, TaskManager, TaskOptions};
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler, ServiceExt};
 use serde_json::{json, Map, Value};
 
@@ -41,6 +47,15 @@ pub const RESOURCE_COMMANDS: &str = "plancraft://commands";
 /// Schéma de `project.json` (S01.1), en ressource.
 pub const RESOURCE_PROJECT_SCHEMA: &str = "plancraft://schema/project";
 
+/// Durée de conservation d'une tâche, en millisecondes : 15 minutes (S02.6, hypothèse de la
+/// story). Une tâche encore en cours à cette échéance est arrêtée et marquée échouée ; une tâche
+/// terminée est libérée une durée de conservation après sa fin (REQ-10).
+pub const TASK_TTL_MS: u64 = 15 * 60 * 1000;
+/// Variable d'environnement qui remplace [`TASK_TTL_MS`] (tests).
+pub const TASK_TTL_ENV: &str = "PLANCRAFT_TASK_TTL_MS";
+/// Intervalle d'interrogation conseillé aux clients, en millisecondes.
+pub const TASK_POLL_MS: u64 = 500;
+
 /// Intervalle de vérification de la sauvegarde automatique (S01.7) pendant que le serveur tourne.
 const AUTOSAVE_POLL: Duration = Duration::from_secs(15);
 
@@ -50,6 +65,8 @@ pub struct PlanCraftServer {
     registry: Arc<Registry<Workspace>>,
     workspace: Arc<Mutex<Workspace>>,
     lang: String,
+    tasks: TaskManager,
+    task_ttl_ms: u64,
 }
 
 impl PlanCraftServer {
@@ -60,10 +77,16 @@ impl PlanCraftServer {
 
     /// Serveur sur un espace de travail préparé (réglages de sauvegarde, documents ouverts).
     pub fn with_workspace(workspace: Workspace, lang: &str) -> Self {
+        let task_ttl_ms = std::env::var(TASK_TTL_ENV)
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(TASK_TTL_MS);
         Self {
             registry: Arc::new(registry()),
             workspace: Arc::new(Mutex::new(workspace)),
             lang: lang.to_owned(),
+            tasks: TaskManager::new(),
+            task_ttl_ms,
         }
     }
 
@@ -79,6 +102,23 @@ impl PlanCraftServer {
         self.registry
             .execute_from(name, input, &mut ws, Origin::Mcp)
             .map(|o| o.output)
+    }
+
+    /// Exécute une commande longue en publiant sa progression dans `progress` (S02.6).
+    pub fn execute_with_progress(
+        &self,
+        name: &str,
+        input: Value,
+        progress: Arc<dyn Progress>,
+    ) -> Result<Value, CommandError> {
+        let mut ws = self.ws();
+        ws.set_progress(Some(progress));
+        let result = self
+            .registry
+            .execute_from(name, input, &mut ws, Origin::Mcp)
+            .map(|o| o.output);
+        ws.set_progress(None);
+        result
     }
 
     /// Erreur structurée du registre, avec son message traduit (REQ-11).
@@ -125,6 +165,7 @@ impl PlanCraftServer {
         let mut meta = JsonObject::new();
         meta.insert("plancraft/kind".into(), d["kind"].clone());
         meta.insert("plancraft/errors".into(), d["errors"].clone());
+        meta.insert("plancraft/long_running".into(), d["long_running"].clone());
         Some(
             Tool::new(name.to_owned(), summary, input)
                 .with_raw_output_schema(Arc::new(output))
@@ -141,15 +182,7 @@ impl PlanCraftServer {
     ) -> Result<CallToolResult, McpError> {
         let input = Value::Object(arguments.unwrap_or_default());
         match self.execute(name, input) {
-            Ok(output) => {
-                // Une image rendue (`view.render`) va aussi en contenu image (S02.4/REQ-10).
-                let png = output["png_base64"].as_str().map(str::to_owned);
-                let mut result = CallToolResult::structured(output);
-                if let Some(png) = png {
-                    result.content = vec![ContentBlock::image(png, "image/png")];
-                }
-                Ok(result)
-            }
+            Ok(output) => Ok(success(output)),
             // Outil inconnu : erreur de protocole (paramètres invalides), pas résultat d'outil.
             Err(e) if e.code == "command_not_found" => Err(McpError::invalid_params(
                 format!("outil inconnu : {name}"),
@@ -249,6 +282,110 @@ impl PlanCraftServer {
             }
         });
     }
+
+    /// Lance une commande longue en tâche (S02.6/REQ-03) et rend aussitôt son état initial.
+    ///
+    /// La commande tourne sur un fil bloquant ; sa progression devient le message d'état de la
+    /// tâche (« 40 % … », REQ-04) et le jeton d'annulation suit `tasks/cancel` (REQ-06) ou
+    /// l'expiration de la tâche (REQ-10).
+    pub fn spawn_task(&self, name: &str, arguments: Option<JsonObject>) -> rmcp::model::Task {
+        let server = self.clone();
+        let name = name.to_owned();
+        let input = Value::Object(arguments.unwrap_or_default());
+        let options = TaskOptions::new()
+            .with_ttl_ms(self.task_ttl_ms)
+            .with_poll_interval_ms(TASK_POLL_MS)
+            .with_status_message(status_message(0, ""));
+        self.tasks.spawn(options, move |ctx| {
+            Box::pin(async move {
+                // Posé quand la tâche est abandonnée (expiration) : la commande s'arrête aussi.
+                let abandoned = Arc::new(AtomicBool::new(false));
+                let _guard = SetOnDrop(abandoned.clone());
+                let sink = Arc::new(TaskProgress {
+                    ctx,
+                    lang: server.lang.clone(),
+                    abandoned,
+                });
+                let worker = server.clone();
+                let result = tokio::task::spawn_blocking(move || {
+                    worker.execute_with_progress(&name, input, sink)
+                })
+                .await
+                .map_err(|e| TaskExit::Error(McpError::internal_error(e.to_string(), None)))?;
+                match result {
+                    Ok(output) => Ok(success(output)),
+                    Err(e) if e.code == codes::CANCELLED => Err(TaskExit::Cancelled),
+                    // Échec : l'erreur structurée du registre, dans les données de l'erreur
+                    // (REQ-08).
+                    Err(e) => {
+                        let error = server.error_value(&e);
+                        let message = format!(
+                            "{} ({})",
+                            error["message"].as_str().unwrap_or_default(),
+                            e.code
+                        );
+                        Err(TaskExit::Error(McpError::internal_error(
+                            message,
+                            Some(json!({ "error": error })),
+                        )))
+                    }
+                }
+            })
+        })
+    }
+
+    /// Nombre de tâches en cours.
+    pub fn running_tasks(&self) -> usize {
+        self.tasks.running_task_count()
+    }
+}
+
+/// Résultat d'outil d'une commande réussie : la sortie en contenu structuré ; une image rendue
+/// (`view.render`) va aussi en contenu image (S02.4/REQ-10).
+fn success(output: Value) -> CallToolResult {
+    let png = output["png_base64"].as_str().map(str::to_owned);
+    let mut result = CallToolResult::structured(output);
+    if let Some(png) = png {
+        result.content = vec![ContentBlock::image(png, "image/png")];
+    }
+    result
+}
+
+/// Message d'état d'une tâche : la progression en tête, lisible par une machine (`42 %`).
+fn status_message(percent: u8, message: &str) -> String {
+    if message.is_empty() {
+        format!("{percent} %")
+    } else {
+        format!("{percent} % {message}")
+    }
+}
+
+/// Progression d'une commande longue vers l'état de sa tâche.
+struct TaskProgress {
+    ctx: TaskContext,
+    lang: String,
+    abandoned: Arc<AtomicBool>,
+}
+
+impl Progress for TaskProgress {
+    fn report(&self, percent: u8, message_key: &str) {
+        let message = i18n::translate(&self.lang, message_key, &Map::new());
+        self.ctx
+            .set_status_message(status_message(percent, &message));
+    }
+
+    fn is_cancelled(&self) -> bool {
+        self.abandoned.load(Ordering::Relaxed) || self.ctx.is_cancel_requested()
+    }
+}
+
+/// Pose le drapeau quand l'opération de la tâche est abandonnée (expiration, arrêt du serveur).
+struct SetOnDrop(Arc<AtomicBool>);
+
+impl Drop for SetOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
 }
 
 fn object(v: &Value) -> JsonObject {
@@ -260,10 +397,12 @@ fn object(v: &Value) -> JsonObject {
 
 impl ServerHandler for PlanCraftServer {
     fn get_info(&self) -> ServerConfig {
-        // Outils et ressources seulement : ni roots, ni sampling, ni logging (REQ-15).
+        // Outils, ressources et tâches seulement : ni roots, ni sampling, ni logging (S02.3/REQ-15,
+        // S02.6/REQ-01).
         let capabilities = ServerCapabilities::builder()
             .enable_tools()
             .enable_resources()
+            .enable_tasks()
             .build();
         let mut info = ServerConfig::new(capabilities);
         info.server_info = Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION"));
@@ -297,9 +436,44 @@ impl ServerHandler for PlanCraftServer {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
+        // Le serveur décide seul : une commande longue devient une tâche si le client déclare
+        // l'extension ; sinon l'appel reste direct (S02.6/REQ-03).
+        let tasks = context
+            .client_capabilities()
+            .is_some_and(|c| c.supports_tasks());
+        if tasks && self.registry.is_long_running(&request.name) {
+            let task = self.spawn_task(&request.name, request.arguments);
+            return Ok(CallToolResponse::Task(CreateTaskResult::new(task)));
+        }
         self.call(&request.name, request.arguments).map(Into::into)
+    }
+
+    async fn get_task(
+        &self,
+        request: GetTaskParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<GetTaskResult, McpError> {
+        Ok(GetTaskResult::new(self.tasks.get_task(&request.task_id)?))
+    }
+
+    /// Aucune commande ne demande d'entrée en cours de tâche : les réponses sont ignorées.
+    async fn update_task(
+        &self,
+        request: UpdateTaskParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<(), McpError> {
+        self.tasks
+            .update_task(&request.task_id, request.input_responses)
+    }
+
+    async fn cancel_task(
+        &self,
+        request: CancelTaskParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<(), McpError> {
+        self.tasks.cancel_task(&request.task_id)
     }
 
     async fn list_resources(

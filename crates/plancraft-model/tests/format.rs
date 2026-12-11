@@ -553,3 +553,169 @@ fn s01_5_calques_par_defaut_et_migration() {
     bad["layers"][0]["color"] = json!("rouge");
     assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
 }
+
+#[test]
+fn s01_6_fiche_du_projet_aller_retour_et_migration() {
+    let mut p = sample();
+    p.info.client = Some(plancraft_model::Client {
+        name: Some("Mme Martin".into()),
+        email: Some("martin@exemple.fr".into()),
+        ..Default::default()
+    });
+    p.info.site_address = Some(plancraft_model::Address {
+        city: Some("Meursault".into()),
+        ..Default::default()
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["info"]["client"]["name"], "Mme Martin");
+    // Sans fiche, pas de champ `info`.
+    let v13: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v13.get("info").is_none());
+    assert_eq!(plancraft_model::v13_to_v14(v13.clone()).unwrap(), v13);
+}
+
+/// S06.3 : élévations enregistrées (format v15), relues à l'identique ; un fichier v14 n'a rien
+/// à réécrire.
+#[test]
+fn s06_3_elevations_et_migration() {
+    let mut p = sample();
+    p.elevations.push(plancraft_model::Elevation {
+        id: plancraft_model::ProjectId::from_u128(77),
+        name: "Façade sud".into(),
+        kind: plancraft_model::ElevationKind::Facade,
+        azimuth: Some(180.0),
+        wall_id: None,
+        side: None,
+        depth: Some(1000.0),
+        scale: 50,
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["elevations"][0]["kind"], "facade");
+    let v14: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v14.get("elevations").is_none());
+    assert_eq!(plancraft_model::v14_to_v15(v14.clone()).unwrap(), v14);
+}
+
+/// S07.1 : cotation des vues (options automatiques, style) ; migration v15 → v16 sans réécriture.
+#[test]
+fn s07_1_cotation_et_migration() {
+    let mut p = sample();
+    let level = p.levels[0].id;
+    p.dimensions.insert(
+        level,
+        plancraft_model::ViewDimensions {
+            auto: Some(plancraft_model::AutoDimensions::default()),
+            style: Some(plancraft_model::DimensionStyle {
+                arrow: plancraft_model::DimensionArrow::Arrow,
+                ..plancraft_model::DimensionStyle::default_for(&p)
+            }),
+            ..Default::default()
+        },
+    );
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let d = &v["dimensions"][level.to_string()];
+    assert_eq!(d["auto"]["exterior"], true);
+    assert_eq!(d["style"]["arrow"], "arrow");
+    assert_eq!(d["style"]["unit"], "cm");
+    let v15: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v15.get("dimensions").is_none());
+    assert_eq!(plancraft_model::v15_to_v16(v15.clone()).unwrap(), v15);
+}
+
+/// S07.2 : cotes manuelles et repères d'altitude ; migration v16 → v17 sans réécriture.
+#[test]
+fn s07_2_cotes_manuelles_et_migration() {
+    use plancraft_model::{
+        Anchor, AnchorRef, DimensionOrientation, LevelMark, ManualDimension, ManualDimensionKind,
+        ProjectId, ViewDimensions,
+    };
+    let mut p = sample();
+    let level = p.levels[0].id;
+    let wall = ProjectId::from_u128(5);
+    p.dimensions.insert(
+        level,
+        ViewDimensions {
+            manual: vec![ManualDimension {
+                id: ProjectId::from_u128(6),
+                kind: ManualDimensionKind::Linear,
+                anchors: vec![
+                    Anchor {
+                        object_id: Some(wall),
+                        reference: Some(AnchorRef::StartLeft),
+                        point: None,
+                    },
+                    Anchor {
+                        object_id: None,
+                        reference: None,
+                        point: Some([1000.0, 0.0]),
+                    },
+                ],
+                orientation: DimensionOrientation::Horizontal,
+                offset_mm: -8.0,
+                override_text: Some("400 env.".into()),
+            }],
+            level_marks: vec![LevelMark {
+                id: ProjectId::from_u128(7),
+                anchor: Anchor {
+                    object_id: None,
+                    reference: None,
+                    point: Some([0.0, 0.0]),
+                },
+            }],
+            ..Default::default()
+        },
+    );
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let d = &v["dimensions"][level.to_string()]["manual"][0];
+    assert_eq!(d["anchors"][0]["ref"], "start_left");
+    assert_eq!(d["orientation"], "horizontal");
+    let v16: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert_eq!(plancraft_model::v16_to_v17(v16.clone()).unwrap(), v16);
+}
+
+/// S06.6 : vues enregistrées ; migration v17 → v18 qui ajoute les vues fournies.
+#[test]
+fn s06_6_vues_enregistrees_et_migration() {
+    use plancraft_model::{BuiltinView, LayerCategory, ViewPhase};
+    let mut p = sample();
+    // Vues fournies à la création, nommées dans la langue du projet.
+    let names: Vec<&str> = p.views.iter().map(|v| v.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "Plan général",
+            "Électricité",
+            "Plomberie",
+            "Démolition",
+            "Projet"
+        ]
+    );
+    let elec = &p.views[1];
+    assert_eq!(elec.builtin, Some(BuiltinView::Electrical));
+    let layers = elec.layers.as_ref().unwrap();
+    assert!(layers.contains(&p.default_layer(LayerCategory::Electrical).unwrap().id));
+    assert!(!layers.contains(&p.default_layer(LayerCategory::Furniture).unwrap().id));
+    assert_eq!(p.views[3].phase, Some(ViewPhase::Demolition));
+    p.views[0].bbox = Some([0.0, 0.0, 8000.0, 6000.0]);
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    // Fichier v17 sans vues : la migration ajoute les mêmes vues fournies.
+    let mut v17: Value = serde_json::from_slice(&bytes).unwrap();
+    v17.as_object_mut().unwrap().remove("views");
+    v17["schema_version"] = json!(17);
+    let v18 = plancraft_model::v17_to_v18(v17.clone()).unwrap();
+    assert_eq!(plancraft_model::v17_to_v18(v18.clone()).unwrap(), v18);
+    let read = read_project(&serde_json::to_vec(&v17).unwrap()).unwrap();
+    assert_eq!(read.views, sample().views);
+    let mut bad: Value = serde_json::from_slice(&bytes).unwrap();
+    bad["views"][0]["scale"] = json!(0);
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+}

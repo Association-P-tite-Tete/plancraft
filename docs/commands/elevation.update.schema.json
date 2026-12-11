@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie la profondeur, le nom ou l'échelle d'une élévation.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "depth": {
+        "description": "Profondeur de vue en mm ; `null` : sans limite.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "name": {
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "scale": {
+        "description": "Dénominateur de l'échelle.",
+        "format": "uint32",
+        "maximum": 100000,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "view_id": {
+        "description": "Élévation visée.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "view_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id"
+    ],
+    "title": "ViewOutput",
+    "type": "object"
+  },
+  "title": "elevation.update"
+}

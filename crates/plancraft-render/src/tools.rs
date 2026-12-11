@@ -2,7 +2,10 @@
 //! la version web leur passent souris et clavier, dessinent l'aperçu et exécutent la commande
 //! rendue. Un outil n'écrit jamais dans le modèle : il produit un appel de commande (INV-2).
 
-use plancraft_model::{LengthUnit, Project, ProjectId, WallAlignment};
+use plancraft_commands::CommandError;
+use plancraft_geom::dimension::Dimensions;
+use plancraft_geom::temporary::{Temporary, TemporaryDimension, TemporaryId};
+use plancraft_model::{DimensionStyle, LengthUnit, Project, ProjectId, WallAlignment};
 use serde_json::{json, Value};
 
 use crate::scene::Point;
@@ -265,7 +268,14 @@ fn dist(a: Point, b: Point) -> f64 {
 /// unité, celle du projet (pieds décimaux pour l'unité pieds et pouces).
 pub fn parse_length(text: &str, unit: LengthUnit) -> Option<f64> {
     let t = text.trim().to_lowercase().replace(',', ".");
-    let (num, factor) = if let Some(n) = t.strip_suffix("mm") {
+    let (num, factor) = split_unit(&t, unit);
+    let v: f64 = num.trim().parse().ok()?;
+    (v.is_finite() && v > 0.0).then_some(v * factor)
+}
+
+/// Texte sans son unité finale, et facteur vers les mm (unité du projet sans unité tapée).
+fn split_unit(t: &str, unit: LengthUnit) -> (&str, f64) {
+    if let Some(n) = t.strip_suffix("mm") {
         (n, 1.0)
     } else if let Some(n) = t.strip_suffix("cm") {
         (n, 10.0)
@@ -278,8 +288,422 @@ pub fn parse_length(text: &str, unit: LengthUnit) -> Option<f64> {
             LengthUnit::Meter => 1000.0,
             LengthUnit::FootInch => 304.8,
         };
-        (t.as_str(), f)
+        (t, f)
+    }
+}
+
+/// Profondeur maximale de parenthèses acceptée par l'évaluateur.
+const MAX_DEPTH: usize = 32;
+
+/// Évalue une expression simple (S07.4/REQ-09) : nombres (point ou virgule décimale), `+`, `-`,
+/// `*` ou `×`, `/` ou `÷`, parenthèses et moins unaire. Rien d'autre n'est accepté : aucun nom,
+/// aucune fonction, aucun code exécuté. `None` si l'expression est mal formée ou non finie.
+pub fn eval_expression(text: &str) -> Option<f64> {
+    let mut tokens = Vec::new();
+    let mut chars = text.chars().peekable();
+    while let Some(&c) = chars.peek() {
+        match c {
+            c if c.is_whitespace() => {
+                chars.next();
+            }
+            '0'..='9' | '.' | ',' => {
+                let mut num = String::new();
+                while let Some(&d) = chars.peek() {
+                    match d {
+                        '0'..='9' => num.push(d),
+                        '.' | ',' => num.push('.'),
+                        _ => break,
+                    }
+                    chars.next();
+                }
+                tokens.push(Token::Num(num.parse().ok()?));
+            }
+            '+' => {
+                chars.next();
+                tokens.push(Token::Op('+'));
+            }
+            '-' | '\u{2212}' => {
+                chars.next();
+                tokens.push(Token::Op('-'));
+            }
+            '*' | '×' => {
+                chars.next();
+                tokens.push(Token::Op('*'));
+            }
+            '/' | '÷' => {
+                chars.next();
+                tokens.push(Token::Op('/'));
+            }
+            '(' | ')' => {
+                chars.next();
+                tokens.push(Token::Op(c));
+            }
+            _ => return None,
+        }
+    }
+    let mut p = Parser { tokens, pos: 0 };
+    let v = p.expr(0)?;
+    (p.pos == p.tokens.len() && v.is_finite()).then_some(v)
+}
+
+/// Longueur saisie en mm (REQ-09) : expression simple, unité finale facultative (`mm`, `cm`,
+/// `m`), sinon celle du projet : « 350-7 » en cm donne 3430 mm. `None` si mal formée ou
+/// négative.
+pub fn eval_length(text: &str, unit: LengthUnit) -> Option<f64> {
+    let t = text.trim().to_lowercase();
+    let (expr, factor) = split_unit(&t, unit);
+    let v = eval_expression(expr)? * factor;
+    (v >= 0.0).then_some(v)
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Token {
+    Num(f64),
+    Op(char),
+}
+
+struct Parser {
+    tokens: Vec<Token>,
+    pos: usize,
+}
+
+impl Parser {
+    fn peek(&self) -> Option<Token> {
+        self.tokens.get(self.pos).copied()
+    }
+
+    fn expr(&mut self, depth: usize) -> Option<f64> {
+        let mut v = self.term(depth)?;
+        while let Some(Token::Op(c @ ('+' | '-'))) = self.peek() {
+            self.pos += 1;
+            let r = self.term(depth)?;
+            v = if c == '+' { v + r } else { v - r };
+        }
+        Some(v)
+    }
+
+    fn term(&mut self, depth: usize) -> Option<f64> {
+        let mut v = self.factor(depth)?;
+        while let Some(Token::Op(c @ ('*' | '/'))) = self.peek() {
+            self.pos += 1;
+            let r = self.factor(depth)?;
+            v = if c == '*' { v * r } else { v / r };
+        }
+        Some(v)
+    }
+
+    fn factor(&mut self, depth: usize) -> Option<f64> {
+        if depth > MAX_DEPTH {
+            return None;
+        }
+        match self.peek()? {
+            Token::Num(n) => {
+                self.pos += 1;
+                Some(n)
+            }
+            Token::Op('-') => {
+                self.pos += 1;
+                Some(-self.factor(depth + 1)?)
+            }
+            Token::Op('+') => {
+                self.pos += 1;
+                self.factor(depth + 1)
+            }
+            Token::Op('(') => {
+                self.pos += 1;
+                let v = self.expr(depth + 1)?;
+                matches!(self.peek()?, Token::Op(')')).then_some(())?;
+                self.pos += 1;
+                Some(v)
+            }
+            Token::Op(_) => None,
+        }
+    }
+}
+
+/// Objet sélectionné, figé au moment de la sélection : ce qu'il faut pour traduire une cote en
+/// commande.
+#[derive(Debug, Clone, PartialEq)]
+enum Subject {
+    Wall {
+        start: Point,
+        end: Point,
+    },
+    Opening {
+        offset: f64,
+        width: f64,
+        wall_length: f64,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct Selection {
+    object_id: ProjectId,
+    temporary: Temporary,
+    subject: Subject,
+}
+
+/// Cotes temporaires pilotantes (S07.4) : l'application sélectionne un objet, l'outil montre ses
+/// cotes ; un clic sur une cote ouvre la saisie, Entrée rend **un seul** appel de commande
+/// (`wall.update` ou `opening.update`, REQ-05) ; Échap ferme la saisie puis vide la sélection
+/// (REQ-08). Si la commande refuse la valeur, l'application passe l'erreur à [`Self::fail`] :
+/// le message traduit s'affiche et l'objet reste en place (REQ-07).
+#[derive(Debug, Clone)]
+pub struct TemporaryTool {
+    pub doc: String,
+    /// Unité des valeurs tapées sans unité (unité d'affichage du projet).
+    pub unit: LengthUnit,
+    /// Langue des messages d'erreur.
+    pub lang: String,
+    /// Choix contraire de REQ-06 : garder fixe l'autre côté (fin du mur pour sa longueur, bord
+    /// de fin de l'ouverture pour sa largeur, bord opposé de l'ouverture pour ses distances, qui
+    /// la redimensionnent au lieu de la déplacer).
+    pub keep_far: bool,
+    /// Distance (mm) sous laquelle un clic prend une cote ; l'application la tire de quelques
+    /// pixels à l'échelle courante.
+    pub pick_tolerance: f64,
+    selection: Option<Selection>,
+    active: Option<TemporaryId>,
+    typed: String,
+    error: Option<String>,
+}
+
+impl TemporaryTool {
+    pub fn new(doc: impl Into<String>, unit: LengthUnit, lang: impl Into<String>) -> Self {
+        Self {
+            doc: doc.into(),
+            unit,
+            lang: lang.into(),
+            keep_far: false,
+            pick_tolerance: 200.0,
+            selection: None,
+            active: None,
+            typed: String::new(),
+            error: None,
+        }
+    }
+
+    /// Sélectionne l'objet `id` et calcule ses cotes (REQ-01) ; à rappeler après chaque commande
+    /// réussie pour suivre le modèle. Une sélection sans cotes (objet d'un autre genre) vide
+    /// l'outil.
+    pub fn select(&mut self, p: &Project, id: ProjectId) -> Result<(), CommandError> {
+        self.active = None;
+        self.typed.clear();
+        self.error = None;
+        self.selection = None;
+        let temporary = plancraft_commands::dimension::temporary(p, id)?;
+        let subject = p
+            .levels
+            .iter()
+            .flat_map(|l| &l.walls)
+            .find_map(|w| {
+                if w.id == id {
+                    return Some(Subject::Wall {
+                        start: w.start,
+                        end: w.end,
+                    });
+                }
+                let o = w.openings.iter().find(|o| o.id == id)?;
+                Some(Subject::Opening {
+                    offset: o.offset,
+                    width: o.width,
+                    wall_length: w.length(),
+                })
+            })
+            .expect("objet coté");
+        self.selection = Some(Selection {
+            object_id: id,
+            temporary,
+            subject,
+        });
+        Ok(())
+    }
+
+    /// Vide la sélection : plus aucune cote (REQ-08).
+    pub fn clear(&mut self) {
+        self.selection = None;
+        self.active = None;
+        self.typed.clear();
+        self.error = None;
+    }
+
+    pub fn object_id(&self) -> Option<ProjectId> {
+        self.selection.as_ref().map(|s| s.object_id)
+    }
+
+    pub fn level_id(&self) -> Option<ProjectId> {
+        self.selection.as_ref().map(|s| s.temporary.level_id)
+    }
+
+    /// Cotes affichées (vide sans sélection).
+    pub fn dimensions(&self) -> &[TemporaryDimension] {
+        self.selection
+            .as_ref()
+            .map_or(&[], |s| s.temporary.dimensions.as_slice())
+    }
+
+    /// Cote en cours de saisie.
+    pub fn active(&self) -> Option<TemporaryId> {
+        self.active
+    }
+
+    pub fn typed(&self) -> &str {
+        &self.typed
+    }
+
+    /// Message d'erreur traduit de la dernière saisie refusée (REQ-07).
+    pub fn error(&self) -> Option<&str> {
+        self.error.as_deref()
+    }
+
+    /// Ouvre la saisie d'une cote (REQ-04) ; faux si l'objet n'a pas cette cote.
+    pub fn pick(&mut self, id: TemporaryId) -> bool {
+        if !self.dimensions().iter().any(|d| d.id == id) {
+            return false;
+        }
+        self.active = Some(id);
+        self.typed.clear();
+        self.error = None;
+        true
+    }
+
+    /// Cotes dessinées, texte tapé à la place de la valeur de la cote en saisie.
+    pub fn drawing(&self, style: &DimensionStyle, scale: u32) -> Dimensions {
+        let edit = self.active.map(|id| (id, self.typed.as_str()));
+        plancraft_geom::temporary::drawing(self.dimensions(), style, scale, &self.lang, edit)
+    }
+
+    /// Erreur rendue par la commande : message traduit affiché, saisie gardée pour la corriger ;
+    /// l'objet n'a pas bougé puisque la commande a été refusée (REQ-07).
+    pub fn fail(&mut self, error: &CommandError) {
+        self.error = Some(error.message(&self.lang));
+    }
+
+    /// Traite un évènement ; rend l'appel de commande quand une valeur est validée.
+    pub fn handle(&mut self, event: ToolEvent) -> Option<CommandCall> {
+        match event {
+            ToolEvent::Move(_) => None,
+            ToolEvent::Click(p) => {
+                let hit = self
+                    .dimensions()
+                    .iter()
+                    .map(|d| (segment_dist(p, d.from, d.to), d.id))
+                    .filter(|(d, _)| *d <= self.pick_tolerance)
+                    .min_by(|a, b| a.0.total_cmp(&b.0))
+                    .map(|(_, id)| id);
+                if let Some(id) = hit {
+                    self.pick(id);
+                }
+                None
+            }
+            ToolEvent::Char(c) => {
+                if self.active.is_some() {
+                    self.typed.push(c);
+                    self.error = None;
+                }
+                None
+            }
+            ToolEvent::Backspace => {
+                self.typed.pop();
+                None
+            }
+            ToolEvent::Enter => self.commit(),
+            ToolEvent::Escape => {
+                if self.active.is_some() {
+                    self.active = None;
+                    self.typed.clear();
+                    self.error = None;
+                } else {
+                    self.clear();
+                }
+                None
+            }
+        }
+    }
+
+    /// Valeur tapée → un seul appel de commande (REQ-04, REQ-05, REQ-06).
+    fn commit(&mut self) -> Option<CommandCall> {
+        let id = self.active?;
+        let sel = self.selection.as_ref()?;
+        let current = sel.temporary.dimensions.iter().find(|d| d.id == id)?.value;
+        let Some(v) = eval_length(&self.typed, self.unit) else {
+            let mut params = serde_json::Map::new();
+            params.insert("text".into(), self.typed.clone().into());
+            self.error = Some(plancraft_commands::i18n::translate(
+                &self.lang,
+                "error-invalid-length",
+                &params,
+            ));
+            return None;
+        };
+        let call = |command: &'static str, mut input: Value| {
+            input["doc"] = self.doc.clone().into();
+            CommandCall { command, input }
+        };
+        Some(match sel.subject {
+            Subject::Wall { start, end } => {
+                let len = dist(start, end);
+                let d = [(end[0] - start[0]) / len, (end[1] - start[1]) / len];
+                let n = [-d[1], d[0]];
+                let input = match id {
+                    TemporaryId::Length if self.keep_far => json!({
+                        "wall_id": sel.object_id,
+                        "start": [end[0] - d[0] * v, end[1] - d[1] * v],
+                    }),
+                    TemporaryId::Length => json!({
+                        "wall_id": sel.object_id,
+                        "end": [start[0] + d[0] * v, start[1] + d[1] * v],
+                    }),
+                    // Le voisin reste fixe : le mur sélectionné se déplace parallèlement.
+                    TemporaryId::NeighborLeft | TemporaryId::NeighborRight => {
+                        let k = if id == TemporaryId::NeighborLeft {
+                            current - v
+                        } else {
+                            v - current
+                        };
+                        let mv = |q: Point| [q[0] + n[0] * k, q[1] + n[1] * k];
+                        json!({"wall_id": sel.object_id, "start": mv(start), "end": mv(end)})
+                    }
+                    _ => return None,
+                };
+                call("wall.update", input)
+            }
+            Subject::Opening {
+                offset,
+                width,
+                wall_length,
+            } => {
+                let far = self.keep_far;
+                let (o, w) = match id {
+                    TemporaryId::Width if far => (offset + width - v, v),
+                    TemporaryId::Width => (offset, v),
+                    TemporaryId::OffsetStart if far => (v, offset + width - v),
+                    TemporaryId::OffsetStart => (v, width),
+                    TemporaryId::OffsetEnd if far => (offset, wall_length - v - offset),
+                    TemporaryId::OffsetEnd => (wall_length - width - v, width),
+                    _ => return None,
+                };
+                let mut input = json!({"opening_id": sel.object_id});
+                if (o - offset).abs() > 1e-9 {
+                    input["offset"] = o.into();
+                }
+                if (w - width).abs() > 1e-9 {
+                    input["width"] = w.into();
+                }
+                call("opening.update", input)
+            }
+        })
+    }
+}
+
+/// Distance de `p` au segment `[a, b]`.
+fn segment_dist(p: Point, a: Point, b: Point) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let l2 = dx * dx + dy * dy;
+    let t = if l2 < 1e-12 {
+        0.0
+    } else {
+        (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2).clamp(0.0, 1.0)
     };
-    let v: f64 = num.trim().parse().ok()?;
-    (v.is_finite() && v > 0.0).then_some(v * factor)
+    dist(p, [a[0] + t * dx, a[1] + t * dy])
 }

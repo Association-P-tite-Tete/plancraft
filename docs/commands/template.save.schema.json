@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Enregistre le projet comme gabarit de l'utilisateur, sans fiche client et, par défaut, sans objets dessinés.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "io_error",
+    "template_name_taken"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "include_objects": {
+        "default": false,
+        "description": "Garder aussi les objets dessinés (REQ-04) ; par défaut : niveaux, calques, préférences\net fiche concepteur seulement.",
+        "type": "boolean"
+      },
+      "name": {
+        "description": "Nom du gabarit, unique.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "name"
+    ],
+    "title": "SaveInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "template_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "template_id"
+    ],
+    "title": "SaveOutput",
+    "type": "object"
+  },
+  "title": "template.save"
+}

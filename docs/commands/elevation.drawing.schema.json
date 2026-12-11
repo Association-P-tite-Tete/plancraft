@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie le dessin vectoriel d'une élévation, arêtes cachées retirées.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found",
+    "wall_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "view_id": {
+        "description": "Élévation visée.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "DrawingInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Drawing": {
+        "description": "Dessin d'une élévation.",
+        "properties": {
+          "bbox": {
+            "description": "Emprise des traits `[umin, zmin, umax, zmax]` en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/$defs/Line"
+            },
+            "type": "array"
+          },
+          "texts": {
+            "items": {
+              "$ref": "#/$defs/Text"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines",
+          "texts",
+          "bbox"
+        ],
+        "type": "object"
+      },
+      "Line": {
+        "description": "Trait du dessin.",
+        "properties": {
+          "a": {
+            "description": "Extrémités `[u, z]` en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "b": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/$defs/LineKind"
+          },
+          "object_id": {
+            "description": "Objet dessiné (mur, ouverture) ; absent pour un trait d'ensemble.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "LineKind": {
+        "description": "Nature d'un trait d'élévation.",
+        "oneOf": [
+          {
+            "const": "visible",
+            "description": "Arête vue.",
+            "type": "string"
+          },
+          {
+            "const": "cut",
+            "description": "Partie coupée par le plan de vue (sol, plafond et murs latéraux d'une élévation\nintérieure, ligne de sol d'une façade), trait fort.",
+            "type": "string"
+          },
+          {
+            "const": "level",
+            "description": "Trait de niveau (REQ-10), en tirets.",
+            "type": "string"
+          }
+        ]
+      },
+      "Text": {
+        "description": "Texte du dessin (altitudes des niveaux).",
+        "properties": {
+          "at": {
+            "description": "Point d'ancrage `[u, z]` en mm : coin bas droit du texte.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "height_mm": {
+            "description": "Hauteur en mm papier.",
+            "format": "double",
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "text",
+          "height_mm"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "drawing": {
+        "$ref": "#/$defs/Drawing",
+        "description": "Dessin vectoriel : traits `[u, z]` en mm (u depuis le bord gauche, z altitude), textes."
+      },
+      "name": {
+        "type": "string"
+      },
+      "paper_mm": {
+        "description": "Taille du dessin sur le papier `[largeur, hauteur]` en mm, à l'échelle (REQ-05).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "scale": {
+        "description": "Échelle `1:50`.",
+        "type": "string"
+      },
+      "view_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id",
+      "name",
+      "scale",
+      "paper_mm",
+      "drawing"
+    ],
+    "title": "DrawingOutput",
+    "type": "object"
+  },
+  "title": "elevation.drawing"
+}

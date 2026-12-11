@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les vues enregistrées (annulation des commandes de vues enregistrées).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "BuiltinView": {
+        "description": "Vue fournie à la création d'un projet (S06.6/REQ-03).",
+        "enum": [
+          "general",
+          "electrical",
+          "plumbing",
+          "demolition",
+          "project"
+        ],
+        "type": "string"
+      },
+      "SavedView": {
+        "additionalProperties": false,
+        "description": "Vue enregistrée (S06.6) : réglages d'affichage nommés, sans copie du modèle.",
+        "properties": {
+          "bbox": {
+            "description": "Cadrage `[xmin, ymin, xmax, ymax]` en mm ; absent : celui de la vue où elle est\nappliquée.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "builtin": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BuiltinView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Vue fournie dont elle est issue."
+          },
+          "id": {
+            "description": "Identifiant stable (UUID ; dérivé du projet pour les vues fournies).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "layers": {
+            "description": "Calques visibles ; absent : tous les calques, ceux créés plus tard compris.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "level_id": {
+            "description": "Niveau affiché ; absent : celui de la vue où elle est appliquée.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Nom affiché, unique dans le projet.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ViewPhase"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Phase montrée (E16) ; absente : tous les objets."
+          },
+          "scale": {
+            "description": "Dénominateur de l'échelle (50 pour 1:50).",
+            "format": "uint32",
+            "maximum": 100000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "style_id": {
+            "description": "Style d'affichage (`standard`, `electricite`, `plomberie`).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "scale",
+          "style_id"
+        ],
+        "type": "object"
+      },
+      "ViewPhase": {
+        "description": "Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.",
+        "enum": [
+          "existing",
+          "demolition",
+          "project",
+          "overlay"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "views": {
+        "description": "Vues enregistrées à remettre.",
+        "items": {
+          "$ref": "#/$defs/SavedView"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "views"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "view.restore"
+}

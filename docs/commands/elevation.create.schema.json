@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée une façade (direction ou les quatre façades) ou l'élévation intérieure d'un mur.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "wall_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Cardinal": {
+        "description": "Point cardinal d'une façade.",
+        "enum": [
+          "north",
+          "east",
+          "south",
+          "west"
+        ],
+        "type": "string"
+      },
+      "Direction": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Cardinal"
+          },
+          {
+            "format": "double",
+            "type": "number"
+          }
+        ],
+        "description": "Direction d'une façade : point cardinal, ou azimut en degrés depuis le nord (sens horaire)."
+      },
+      "ElevationKind": {
+        "description": "Sorte d'élévation (S06.3).",
+        "oneOf": [
+          {
+            "const": "facade",
+            "description": "Façade : tout le bâtiment vu de l'extérieur, dans une direction.",
+            "type": "string"
+          },
+          {
+            "const": "interior",
+            "description": "Élévation intérieure : un mur vu depuis la pièce d'un de ses côtés.",
+            "type": "string"
+          }
+        ]
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "all_facades": {
+        "description": "Façade : les quatre façades, selon les axes principaux du bâtiment (REQ-02).",
+        "type": "boolean"
+      },
+      "depth": {
+        "description": "Profondeur de vue en mm ; absente : sans limite (façade) ou jusqu'au mur (intérieure).",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "direction": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Direction"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Façade : point cardinal (`north`, `east`, `south`, `west`) ou azimut en degrés depuis le\nnord, sens horaire."
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "ids": {
+        "description": "Identifiants imposés (rejeu) ; par défaut de nouveaux.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "kind": {
+        "$ref": "#/$defs/ElevationKind"
+      },
+      "name": {
+        "description": "Nom ; par défaut « Façade sud », « Élévation 1 »…",
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "scale": {
+        "description": "Dénominateur de l'échelle (50 par défaut).",
+        "format": "uint32",
+        "maximum": 100000,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "side": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/WallSide"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens\ndu tracé)."
+      },
+      "wall_id": {
+        "description": "Élévation intérieure : mur regardé.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "kind"
+    ],
+    "title": "CreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "view_ids": {
+        "description": "Vues créées : identifiants des élévations.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "view_ids"
+    ],
+    "title": "CreateOutput",
+    "type": "object"
+  },
+  "title": "elevation.create"
+}

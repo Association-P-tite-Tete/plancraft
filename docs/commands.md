@@ -38,22 +38,26 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
+| Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
+| Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
+| Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
 | Objets (`object.*`) | [`object.get`](#objectget), [`object.set_layer`](#objectset_layer) |
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
-| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave) |
+| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
-| Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.set_ghost_level`](#viewset_ghost_level), [`view.zoom`](#viewzoom) |
+| Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
+| Vue (`view.*`) | [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
 | Fenêtres (`window.*`) | [`window.place`](#windowplace) |
@@ -370,6 +374,7 @@ Sortie :
 | `examples` | tableau de DescribedExample | non | Exemples d'appel (S02.5) : entrée et sortie attendue. |
 | `input_schema` | valeur JSON | oui |  |
 | `kind` | `read`, `write`, `session` | oui |  |
+| `long_running` | booléen | non | Commande longue, servie en tâche aux clients MCP qui le demandent (S02.6/REQ-02). |
 | `name` | texte | oui |  |
 | `output_schema` | valeur JSON | oui |  |
 | `summary_key` | texte | oui |  |
@@ -423,6 +428,251 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/command.sequence.schema.json`](commands/command.sequence.schema.json)
 
+## Cotes (`dimension.*`)
+
+Cotation automatique (S07.1). Le projet garde, par niveau (vue plan) ou par élévation, les options
+de la cotation automatique et le style des cotes (`dimensions` du projet) ; les cotes sont
+recalculées depuis les murs et les ouvertures à chaque lecture : elles suivent toujours le modèle,
+et relancer `dimension.auto` ne remplace que les cotes automatiques. `view_id` désigne une vue plan
+de la session (son niveau actif) ou une élévation. En plan, quatre côtés selon les axes principaux
+du bâtiment, trois chaînes par côté de l'intérieur vers l'extérieur (ouvertures, décrochements,
+hors tout), une face de biais cotée parallèlement à elle-même ; en élévation, hauteurs des niveaux
+et allège et hauteur de chaque baie vue. Les textes sont placés sans se recouvrir : glissés le long
+de la cote, passés de l'autre côté de la ligne ou au-delà d'une extrémité, sinon éloignés avec une
+ligne de rappel.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `dimension.auto` | write | Cote automatiquement un niveau en plan ou une élévation (chaînes extérieures, pièces, ouvertures, hauteurs) ; relancée, elle ne remplace que les cotes automatiques. |
+| `dimension.auto_style` | write | Règle le style des cotes d'une vue : extrémités, taille des textes, unité, arrondi, écart des chaînes. |
+| `dimension.create` | write | Pose une cote manuelle (linéaire, angulaire ou de rayon) accrochée aux objets ou à des points libres ; elle suit les objets. |
+| `dimension.delete` | write | Supprime une cote manuelle ou un repère d'altitude. |
+| `dimension.list` | read | Renvoie les cotes automatiques d'une vue, calculées depuis le modèle. |
+| `dimension.restore` | write | Remet la cotation des vues (annulation des commandes de cotation). |
+| `dimension.temporary` | read | Donne les cotes temporaires d'un mur (longueur, distances aux murs parallèles voisins) ou d'une ouverture (largeur, distances aux extrémités du mur), sans rien enregistrer. |
+| `dimension.update` | write | Modifie le décalage, le texte forcé ou l'orientation d'une cote manuelle. |
+
+### `dimension.auto`
+
+**write** : Cote automatiquement un niveau en plan ou une élévation (chaînes extérieures, pièces, ouvertures, hauteurs) ; relancée, elle ne remplace que les cotes automatiques.
+
+- En bref : entrée `{doc, view_id, exterior?, interior?, openings?, opening_heights?}` (options vraies par défaut) ; sortie `{created, removed}` (cotes et notes automatiques après et avant) ; inverse : `dimension.restore`
+- `opening_heights` écrit près de chaque fenêtre « largeur × hauteur / all. allège » (`120 × 125 / all. 95`).
+- Story : S07.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `exterior` | booléen ou `null` | non | Chaînes extérieures (défaut : oui). |
+| `interior` | booléen ou `null` | non | Deux dimensions intérieures par pièce (défaut : oui). |
+| `opening_heights` | booléen ou `null` | non | Largeur × hauteur et allège près des fenêtres (défaut : oui). |
+| `openings` | booléen ou `null` | non | Largeur et position des ouvertures (défaut : oui). |
+| `view_id` | texte | oui | Vue cotée : vue plan (son niveau actif) ou identifiant d'élévation. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `created` | entier (min 0) | oui | Cotes et notes automatiques de la vue après la commande. |
+| `removed` | entier (min 0) | oui | Cotes et notes automatiques remplacées. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`, `wall_not_found`.
+
+Schéma : [`commands/dimension.auto.schema.json`](commands/dimension.auto.schema.json)
+
+### `dimension.auto_style`
+
+**write** : Règle le style des cotes d'une vue : extrémités, taille des textes, unité, arrondi, écart des chaînes.
+
+- En bref : entrée `{doc, view_id, arrow?: "tick"|"arrow"|"dot", text_mm?, unit?: "cm"|"mm"|"m", precision?, offset_mm?}` ; sortie `{view_id, style}` ; inverse : `dimension.restore`
+- Style par défaut : traits obliques, textes de 2,5 mm, chaînes tous les 8 mm (mm papier), unité d'affichage du projet (centimètres en France) au pas de 1. `precision` est le pas d'arrondi dans l'unité ; une demi-unité s'arrondit au-dessus (3425 mm au centimètre : `343`).
+- Story : S07.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `arrow` | `tick`, `arrow`, `dot` ou `null` | non | Extrémités des lignes de cote : `tick` (trait oblique), `arrow`, `dot`. |
+| `doc` | texte | oui | Document visé. |
+| `offset_mm` | nombre ou `null` | non | Distance entre le bâtiment et la première chaîne, puis entre chaînes, en mm papier. |
+| `precision` | nombre ou `null` | non | Pas d'arrondi dans l'unité (1 : au centimètre près en `cm`). |
+| `text_mm` | nombre ou `null` | non | Hauteur des textes en mm sur le papier. |
+| `unit` | `mm`, `cm`, `m` ou `null` | non | Unité des valeurs : `cm`, `mm` ou `m`. |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif) ou identifiant d'élévation. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `style` | DimensionStyle | oui | Style appliqué. |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/dimension.auto_style.schema.json`](commands/dimension.auto_style.schema.json)
+
+### `dimension.create`
+
+**write** : Pose une cote manuelle (linéaire, angulaire ou de rayon) accrochée aux objets ou à des points libres ; elle suit les objets.
+
+- En bref : entrée `{doc, view_id, kind: "linear"|"angular"|"radius", anchors: [{object_id, ref?} | {point}], orientation?: "aligned"|"horizontal"|"vertical", offset_mm?, override_text?}` ; sortie `{dimension_id, value}` (mm, ou degrés pour une cote angulaire) ; inverse : `dimension.restore`
+- Cote manuelle (S07.2) : deux accroches (linéaire), deux murs (angulaire, `object_id` sans `ref`), trois points d'un arc (rayon). `ref` d'un mur : `start`, `end` (ligne tracée), `start_left`, `start_right`, `end_left`, `end_right` (coins des faces, raccords compris), `center` ; d'une ouverture : `start`, `end`, `center`. Un point libre ne suit pas les objets. Valeur et position recalculées à chaque lecture ; supprimer un objet accroché supprime la cote dans la même opération (une annulation remet les deux). Dans une élévation, accroches par points libres `[u, z]` seulement.
+- `offset_mm` : décalage de la ligne de cote en mm papier (8 par défaut ; positif à gauche de la direction de cote), rayon de l'arc d'une cote angulaire. `override_text` s'affiche souligné à la place de la valeur.
+- Story : S07.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `anchors` | tableau de Anchor | oui | Deux accroches (linéaire), deux murs (angulaire), trois points d'un arc (rayon). Chaque accroche : `{object_id, ref?}` ou `{point: [x, y]}`. |
+| `dimension_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `doc` | texte | oui | Document visé. |
+| `kind` | `linear`, `angular`, `radius` | oui |  |
+| `offset_mm` | nombre ou `null` | non | Décalage de la ligne de cote en mm papier (défaut 8 ; signé) ; rayon de l'arc d'une cote angulaire. |
+| `orientation` | `aligned`, `horizontal`, `vertical` ou `null` | non | Cote linéaire : `aligned` (défaut), `horizontal`, `vertical`. |
+| `override_text` | texte ou `null` | non | Texte affiché à la place de la valeur (REQ-09). |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif) ou identifiant d'élévation. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dimension_id` | texte | oui |  |
+| `value` | nombre | oui | Valeur mesurée : mm (linéaire, rayon) ou degrés (angulaire). |
+
+Erreurs : `anchor_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/dimension.create.schema.json`](commands/dimension.create.schema.json)
+
+### `dimension.delete`
+
+**write** : Supprime une cote manuelle ou un repère d'altitude.
+
+- En bref : entrée `{doc, dimension_id}` (cote manuelle ou repère d'altitude) ; sortie `{}` ; inverse : `dimension.restore`
+- Story : S07.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dimension_id` | texte | oui | Cote manuelle ou repère d'altitude. |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `dimension_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/dimension.delete.schema.json`](commands/dimension.delete.schema.json)
+
+### `dimension.list`
+
+**read** : Renvoie les cotes automatiques d'une vue, calculées depuis le modèle.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{target_id, auto?, style, dimensions: {dimensions: [{kind, a, b, line, value, label: {text, at, angle, height, width, leader?, forced?}, objects, id?, arc?}], notes: [{object_id, label}]}, manual: {dimensions, marks: [{id, at, elevation, label}]}}`
+- `kind` : `exterior_openings`, `exterior_steps`, `exterior_overall`, `interior`, `opening`, `level_heights`, `opening_heights` ; cotes manuelles (S07.2) : `linear`, `angular`, `radius`. Points en mm du niveau, ou `[u, z]` du dessin d'une élévation.
+- Story : S07.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif) ou identifiant d'élévation. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `auto` | AutoDimensions ou `null` | non | Options de la cotation automatique ; absentes : pas de cotation automatique. |
+| `dimensions` | Dimensions | oui | Cotes automatiques calculées, en mm du plan (ou `[u, z]` du dessin d'une élévation). |
+| `manual` | Dimensions | oui | Cotes manuelles et repères d'altitude (S07.2), calculés depuis leurs accroches. |
+| `style` | DimensionStyle | oui |  |
+| `target_id` | texte | oui | Niveau ou élévation coté. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`, `wall_not_found`.
+
+Schéma : [`commands/dimension.list.schema.json`](commands/dimension.list.schema.json)
+
+### `dimension.restore`
+
+**write** : Remet la cotation des vues (annulation des commandes de cotation).
+
+- En bref : inverse commun des commandes `dimension.*` : remet la cotation de toutes les vues
+- Story : S07.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dimensions` | objet | oui | Cotation des vues du projet à remettre. |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/dimension.restore.schema.json`](commands/dimension.restore.schema.json)
+
+### `dimension.temporary`
+
+**read** : Donne les cotes temporaires d'un mur (longueur, distances aux murs parallèles voisins) ou d'une ouverture (largeur, distances aux extrémités du mur), sans rien enregistrer.
+
+- En bref : entrée `{doc, object_id}` (mur ou ouverture) ; sortie `{level_id, dimensions: [{id, value, from, to, other_id?}]}` ; lecture seule, rien n'est enregistré
+- `id` : mur `length` (ligne tracée), `neighbor_left`, `neighbor_right` (distance libre, face à face, au mur parallèle le plus proche de chaque côté du tracé, mesurée au milieu de la partie commune ; `other_id` : ce mur) ; ouverture `width`, `offset_start`, `offset_end` (du début du mur au tableau, du tableau à la fin du mur). Valeurs en mm, points en mm du niveau.
+- Pour piloter une cote, l'interface appelle `wall.update` ou `opening.update` avec la valeur voulue (outil `TemporaryTool` de la vue plan) : longueur → fin du mur déplacée, début fixe ; distance à un voisin → mur sélectionné déplacé parallèlement ; largeur → bord de départ fixe ; distance à une extrémité → ouverture déplacée.
+- Story : S07.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `object_id` | texte | oui | Objet sélectionné : mur ou ouverture. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dimensions` | tableau de TemporaryDimension | oui |  |
+| `level_id` | texte | oui | Niveau de l'objet. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
+
+Schéma : [`commands/dimension.temporary.schema.json`](commands/dimension.temporary.schema.json)
+
+### `dimension.update`
+
+**write** : Modifie le décalage, le texte forcé ou l'orientation d'une cote manuelle.
+
+- En bref : entrée `{doc, dimension_id, offset_mm?, override_text?: texte|null, orientation?}` ; sortie `{dimension_id}` ; inverse : `dimension.restore`
+- Story : S07.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dimension_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+| `offset_mm` | nombre ou `null` | non | Décalage de la ligne de cote en mm papier. |
+| `orientation` | `aligned`, `horizontal`, `vertical` ou `null` | non | Cote linéaire : `aligned`, `horizontal`, `vertical`. |
+| `override_text` | texte ou `null` | non | Texte forcé ; `null` : la valeur revient. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dimension_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `dimension_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/dimension.update.schema.json`](commands/dimension.update.schema.json)
+
 ## Portes (`door.*`)
 
 Une porte est une ouverture rangée dans son mur hôte (voir `opening.*` pour la modifier, la
@@ -473,6 +723,179 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `wall_not_found`, `wall_too_thin`.
 
 Schéma : [`commands/door.place.schema.json`](commands/door.place.schema.json)
+
+## Élévations (`elevation.*`)
+
+Façades et élévations intérieures (S06.3). Le projet garde la définition de chaque élévation
+(direction ou mur et côté, profondeur, échelle) ; le dessin est recalculé depuis le modèle à
+chaque lecture et suit donc toute modification. Projection orthogonale, arêtes cachées retirées,
+sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert aussi de vue pour
+`view.render`. Repère du dessin : `u` en mm depuis le bord gauche, `z` altitude absolue. Un repère
+(triangle et nom) est dessiné en plan pour chaque élévation.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `elevation.create` | write | Crée une façade (direction ou les quatre façades) ou l'élévation intérieure d'un mur. |
+| `elevation.delete` | write | Supprime une élévation. |
+| `elevation.drawing` | read | Renvoie le dessin vectoriel d'une élévation, arêtes cachées retirées. |
+| `elevation.list` | read | Liste les élévations du projet. |
+| `elevation.restore` | write | Remet les élévations du projet (annulation des commandes d'élévation). |
+| `elevation.update` | write | Modifie la profondeur, le nom ou l'échelle d'une élévation. |
+
+### `elevation.create`
+
+**write** : Crée une façade (direction ou les quatre façades) ou l'élévation intérieure d'un mur.
+
+- En bref : entrée `{doc, kind: "facade"|"interior", direction?: "north"|"east"|"south"|"west"|degrés, all_facades?, wall_id?, side?: "left"|"right", depth?, name?, scale?}` ; sortie `{view_ids}` ; inverse : `elevation.restore`
+- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté.
+- Story : S06.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `all_facades` | booléen | non | Façade : les quatre façades, selon les axes principaux du bâtiment (REQ-02). |
+| `depth` | nombre ou `null` | non | Profondeur de vue en mm ; absente : sans limite (façade) ou jusqu'au mur (intérieure). |
+| `direction` | `north`, `east`, `south`, `west` ou nombre ou `null` | non | Façade : point cardinal (`north`, `east`, `south`, `west`) ou azimut en degrés depuis le nord, sens horaire. |
+| `doc` | texte | oui | Document visé. |
+| `ids` | tableau de texte ou `null` | non | Identifiants imposés (rejeu) ; par défaut de nouveaux. |
+| `kind` | `facade`, `interior` | oui |  |
+| `name` | texte ou `null` | non | Nom ; par défaut « Façade sud », « Élévation 1 »… |
+| `scale` | entier ou `null` (min 1, max 100000) | non | Dénominateur de l'échelle (50 par défaut). |
+| `side` | `left`, `right` ou `null` | non | Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens du tracé). |
+| `wall_id` | texte ou `null` | non | Élévation intérieure : mur regardé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_ids` | tableau de texte | oui | Vues créées : identifiants des élévations. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`.
+
+Schéma : [`commands/elevation.create.schema.json`](commands/elevation.create.schema.json)
+
+### `elevation.delete`
+
+**write** : Supprime une élévation.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `elevation.restore`
+- Story : S06.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Élévation visée. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/elevation.delete.schema.json`](commands/elevation.delete.schema.json)
+
+### `elevation.drawing`
+
+**read** : Renvoie le dessin vectoriel d'une élévation, arêtes cachées retirées.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
+- Story : S06.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Élévation visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `drawing` | Drawing | oui | Dessin vectoriel : traits `[u, z]` en mm (u depuis le bord gauche, z altitude), textes. |
+| `name` | texte | oui |  |
+| `paper_mm` | tableau de nombre | oui | Taille du dessin sur le papier `[largeur, hauteur]` en mm, à l'échelle (REQ-05). |
+| `scale` | texte | oui | Échelle `1:50`. |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`, `wall_not_found`.
+
+Schéma : [`commands/elevation.drawing.schema.json`](commands/elevation.drawing.schema.json)
+
+### `elevation.list`
+
+**read** : Liste les élévations du projet.
+
+- En bref : entrée `{doc}` ; sortie `{elevations: [{id, name, kind, azimuth?, wall_id?, side?, depth?, scale}]}`
+- Story : S06.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `elevations` | tableau de Elevation | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/elevation.list.schema.json`](commands/elevation.list.schema.json)
+
+### `elevation.restore`
+
+**write** : Remet les élévations du projet (annulation des commandes d'élévation).
+
+- En bref : inverse commun des commandes `elevation.*` : remet la liste complète des élévations
+- Story : S06.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `elevations` | tableau de Elevation | oui | Élévations du projet à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/elevation.restore.schema.json`](commands/elevation.restore.schema.json)
+
+### `elevation.update`
+
+**write** : Modifie la profondeur, le nom ou l'échelle d'une élévation.
+
+- En bref : entrée `{doc, view_id, depth?: mm|null, name?, scale?}` ; sortie `{view_id}` ; inverse : `elevation.restore`
+- Story : S06.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `depth` | nombre ou `null` | non | Profondeur de vue en mm ; `null` : sans limite. |
+| `doc` | texte | oui | Document visé. |
+| `name` | texte ou `null` | non |  |
+| `scale` | entier ou `null` (min 1, max 100000) | non | Dénominateur de l'échelle. |
+| `view_id` | texte | oui | Élévation visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/elevation.update.schema.json`](commands/elevation.update.schema.json)
 
 ## Types de planchers (`floortype.*`)
 
@@ -1035,6 +1458,43 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_name_tak
 
 Schéma : [`commands/level.update.schema.json`](commands/level.update.schema.json)
 
+## Repères d'altitude (`level_mark.*`)
+
+Repères d'altitude (S07.2), rangés avec la cotation de leur vue ; supprimés par `dimension.delete`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `level_mark.create` | write | Pose un repère d'altitude qui affiche l'altitude du point visé par rapport au zéro du projet (+2,70). |
+
+### `level_mark.create`
+
+**write** : Pose un repère d'altitude qui affiche l'altitude du point visé par rapport au zéro du projet (+2,70).
+
+- En bref : entrée `{doc, view_id, point?: [x, y], object_ref?: {object_id, ref?}}` ; sortie `{mark_id, elevation_mm}` ; inverse : `dimension.restore`
+- Altitude par rapport au zéro du projet, recalculée à chaque lecture : en plan, un point vise le dessus du plancher du niveau de la vue ; un mur, son pied (`ref: "top"` : son haut) ; une ouverture, son allège (`ref: "head"` : son linteau) ; un plancher, son dessus. En élévation, `point: [u, z]` vise l'altitude `z`. Affichage signé en mètres à deux décimales (`+2,70`, `-2,40`).
+- Story : S07.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `mark_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `object_ref` | ObjectRef ou `null` | non | Objet visé en plan : mur, ouverture, plancher, pièce. |
+| `point` | tableau de nombre ou `null` | non | Point visé `[x, y]` en plan (dessus du plancher du niveau) ou `[u, z]` en élévation. |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif) ou identifiant d'élévation. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `elevation_mm` | nombre | oui | Altitude par rapport au zéro du projet, en mm. |
+| `mark_id` | texte | oui |  |
+
+Erreurs : `anchor_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/level_mark.create.schema.json`](commands/level_mark.create.schema.json)
+
 ## Doublages (`lining.*`)
 
 Un doublage est plaqué contre une face de mur : `side` `left` ou `right` dans le sens du tracé (un
@@ -1384,6 +1844,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 | `project.new` | session | Crée un projet d'un niveau « RDC » et l'ouvre dans l'espace de travail. |
 | `project.open` | session | Ouvre un fichier .plancraft et renvoie l'identifiant du document. |
 | `project.save` | session | Enregistre le document dans un fichier .plancraft (écriture sûre). |
+| `project.set_info` | write | Renseigne la fiche du projet : client, concepteur (avec logo) et adresse du chantier. |
 
 ### `project.close`
 
@@ -1467,9 +1928,9 @@ Schéma : [`commands/project.describe_schema.schema.json`](commands/project.desc
 
 **session** : Crée un projet d'un niveau « RDC » et l'ouvre dans l'espace de travail.
 
-- En bref : entrée `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays
-- Erreurs : `template_not_found` (aucun gabarit avant S01.6)
-- Story : S01.1
+- En bref : entrée `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
+- Erreurs : `template_not_found`
+- Story : S01.1, S01.6
 
 Entrée :
 
@@ -1478,7 +1939,7 @@ Entrée :
 | `country` | texte ou `null` | non | Pays, code ISO 3166-1 alpha-2 (défaut `FR`). |
 | `language` | texte ou `null` | non | Langue des documents, BCP 47 (défaut : celle du pays). |
 | `name` | texte | oui | Nom du projet. |
-| `template_id` | texte ou `null` | non | Gabarit de départ (S01.6). |
+| `template_id` | texte ou `null` | non | Gabarit de départ (S01.6) : `maison-individuelle` ou identifiant d'un gabarit de l'utilisateur (`template.list`). |
 
 Sortie :
 
@@ -1555,6 +2016,31 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `path_required`.
 
 Schéma : [`commands/project.save.schema.json`](commands/project.save.schema.json)
+
+### `project.set_info`
+
+**write** : Renseigne la fiche du projet : client, concepteur (avec logo) et adresse du chantier.
+
+- En bref : fiche du projet ; entrée `{doc, client?, designer?, site_address?}`, chaque partie remplacée en entier, `null` l'efface, absente reste inchangée ; client `{name?, address?, phone?, email?}`, concepteur `{company_name?, address?, company_id?, phone?, email?, logo_asset_id?}`, adresse `{lines?, postal_code?, city?, country?}` ; logo = ressource ajoutée par `asset.add` ; en France, `company_id` est un SIRET (14 chiffres, clé de Luhn) ; sortie `{}` ; annulation : fiche précédente
+- Erreurs : `doc_not_found`, `invalid_input` (courriel, SIRET), `asset_not_found`
+- Story : S01.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `client` | Client ou `null` | non | Fiche client (REQ-05) ; `null` l'efface ; absente : inchangée. |
+| `designer` | Designer ou `null` | non | Fiche concepteur (REQ-06) ; `null` l'efface ; absente : inchangée. |
+| `doc` | texte | oui | Document visé. |
+| `site_address` | Address ou `null` | non | Adresse du chantier (REQ-07) ; `null` l'efface ; absente : inchangée. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/project.set_info.schema.json`](commands/project.set_info.schema.json)
 
 ## Pièces (`room.*`)
 
@@ -2318,24 +2804,143 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_foun
 
 Schéma : [`commands/stair.update.schema.json`](commands/stair.update.schema.json)
 
+## Gabarits (`template.*`)
+
+Un gabarit est un point de départ de projet. Gabarit fourni : `maison-individuelle` (RDC et R+1,
+calques par défaut). Gabarits de l'utilisateur : archives `.plancraft` du stockage de
+l'application (`templates/<id>.plancraft`), nommés par le nom de leur projet. Un gabarit ne garde
+jamais la fiche client ni l'adresse du chantier.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `template.list` | read | Liste les gabarits de projet : fournis et enregistrés par l'utilisateur. |
+| `template.save` | session | Enregistre le projet comme gabarit de l'utilisateur, sans fiche client et, par défaut, sans objets dessinés. |
+
+### `template.list`
+
+**read** : Liste les gabarits de projet : fournis et enregistrés par l'utilisateur.
+
+- En bref : entrée `{language?}` (langue des noms des gabarits fournis, défaut `fr`) ; sortie `{templates: [{template_id, name, source: "builtin"|"user"}]}`
+- Story : S01.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `language` | texte ou `null` | non | Langue des noms des gabarits fournis (défaut `fr`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `templates` | tableau de ListedTemplate | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/template.list.schema.json`](commands/template.list.schema.json)
+
+### `template.save`
+
+**session** : Enregistre le projet comme gabarit de l'utilisateur, sans fiche client et, par défaut, sans objets dessinés.
+
+- En bref : entrée `{doc, name, include_objects?}` ; enregistre le projet comme gabarit de l'utilisateur : niveaux, calques, préférences, bibliothèques et fiche concepteur (avec son logo) ; avec `include_objects: true`, les objets dessinés aussi ; nom unique sans tenir compte de la casse ; sortie `{template_id}` ; hors historique
+- Erreurs : `doc_not_found`, `template_name_taken`, `io_error`
+- Story : S01.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `include_objects` | booléen | non | Garder aussi les objets dessinés (REQ-04) ; par défaut : niveaux, calques, préférences et fiche concepteur seulement. |
+| `name` | texte | oui | Nom du gabarit, unique. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `template_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `template_name_taken`.
+
+Schéma : [`commands/template.save.schema.json`](commands/template.save.schema.json)
+
 ## Vue (`view.*`)
 
 État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs
 en millimètres, repère du projet (y vers le haut). Le zoom 1 montre le plan à sa taille papier
 (échelle `1:50` par défaut, 96 pixels par pouce) ; les traits sont en millimètres papier. Seul
 `view.plan.set` entre dans l'historique : zoomer, déplacer et cadrer ne s'annulent pas. Styles
-fournis : `standard` (murs hachurés) et `electricite` (murs en gris clair, symboles électriques en
-noir).
+fournis : `standard` (murs hachurés), `electricite` (murs en gris clair, symboles électriques en
+noir) et `plomberie` (murs en gris clair, appareils sanitaires et réseaux en noir).
+
+Vues enregistrées (S06.6) : réglages nommés rangés dans le projet (niveau, calques visibles, phase,
+échelle, style, cadrage), sans copie du modèle. Un projet neuf en reçoit cinq : Plan général,
+Électricité, Plomberie, Démolition (phase `demolition`) et Projet (phase `project`). Leur
+identifiant sert aussi de vue à `view.render`. La phase est rangée dès maintenant ; les objets
+seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `view.apply` | session | Applique une vue enregistrée à une vue ouverte : niveau, calques visibles, phase, échelle, style et cadrage. |
+| `view.delete` | write | Supprime une vue enregistrée. |
 | `view.fit` | session | Cadre dans la vue tous les objets du niveau affiché. |
 | `view.get` | read | Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille. |
+| `view.list` | read | Liste les vues enregistrées du projet avec leur nom, leur sorte et leurs réglages. |
 | `view.pan` | session | Déplace la vue plan. |
 | `view.plan.set` | write | Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille. |
 | `view.render` | read | Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs. |
+| `view.restore` | write | Remet les vues enregistrées (annulation des commandes de vues enregistrées). |
+| `view.save` | write | Enregistre une vue nommée (niveau, calques visibles, phase, échelle, style, cadrage), à partir d'une vue ouverte. |
 | `view.set_ghost_level` | write | Affiche en grisé un niveau voisin (inférieur, supérieur ou choisi) sous le niveau actif de la vue plan, ou le retire. |
+| `view.update` | write | Modifie le nom ou les réglages d'une vue enregistrée. |
 | `view.zoom` | session | Zoome la vue plan autour d'un point qui reste fixe à l'écran. |
+
+### `view.apply`
+
+**session** : Applique une vue enregistrée à une vue ouverte : niveau, calques visibles, phase, échelle, style et cadrage.
+
+- En bref : entrée `{doc, view_id, target_view_id?}` (vue ouverte, `plan` par défaut) ; sortie `{}` ; état d'affichage seulement, hors historique
+- Recopie niveau (s'il est enregistré et existe encore), calques masqués (tous les calques hors des visibles), phase, échelle, style ; cadre `bbox` s'il est enregistré. `view.get` rend aussi `phase`.
+- Story : S06.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `target_view_id` | texte ou `null` | non | Vue ouverte qui reprend ses réglages (par défaut `plan`). |
+| `view_id` | texte | oui | Vue enregistrée à appliquer. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.apply.schema.json`](commands/view.apply.schema.json)
+
+### `view.delete`
+
+**write** : Supprime une vue enregistrée.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `view.restore`. Le refus `view_in_use` (vue posée sur une planche) viendra avec les planches (E11).
+- Story : S06.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Vue enregistrée. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.delete.schema.json`](commands/view.delete.schema.json)
 
 ### `view.fit`
 
@@ -2390,6 +2995,7 @@ Sortie :
 | `grid_step` | nombre | oui | Pas de la grille en mm. |
 | `hidden_layers` | tableau de texte | oui | Calques masqués dans la vue (S01.5). |
 | `level_id` | texte ou `null` | non | Niveau affiché (après repli sur le rez-de-chaussée). |
+| `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non | Phase montrée (S06.6, E16). |
 | `scale` | texte | oui | Échelle `1:50`. |
 | `style_id` | texte | oui |  |
 | `view_id` | texte | oui |  |
@@ -2400,6 +3006,29 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
 
 Schéma : [`commands/view.get.schema.json`](commands/view.get.schema.json)
+
+### `view.list`
+
+**read** : Liste les vues enregistrées du projet avec leur nom, leur sorte et leurs réglages.
+
+- En bref : entrée `{doc}` ; sortie `{views: [{view_id, name, kind: "plan", builtin?, level_id?, layers?, phase?, scale: "1:50", style_id, bbox?}]}`
+- Story : S06.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `views` | tableau de ListedView | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/view.list.schema.json`](commands/view.list.schema.json)
 
 ### `view.pan`
 
@@ -2444,7 +3073,7 @@ Entrée :
 | `grid` | booléen ou `null` | non | Grille affichée. |
 | `level_id` | texte ou `null` | non | Niveau affiché. |
 | `scale` | texte ou `null` | non | Échelle `1:50`. |
-| `style_id` | texte ou `null` | non | Style d'affichage : `standard` ou `electricite`. |
+| `style_id` | texte ou `null` | non | Style d'affichage : `standard`, `electricite` ou `plomberie`. |
 | `view_id` | texte | oui | Vue visée (`plan` : vue créée avec le document). |
 | `viewport` | tableau de entier (min 0) ou `null` | non | Taille de la fenêtre en pixels `[largeur, hauteur]`. |
 
@@ -2476,7 +3105,7 @@ Entrée :
 | `labels` | booléen | non | Superpose l'identifiant court de chaque objet visible. |
 | `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue (ou celui des objets cadrés). |
 | `object_ids` | tableau de texte ou `null` | non | Objets à cadrer. |
-| `view` | texte | non | Vue : `plan` (vue plan du document) ou identifiant d'une autre vue ; `3d` arrive avec la vue 3D (S06.2). |
+| `view` | texte | non | Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3), d'une vue enregistrée (S06.6) ou d'une autre vue ouverte ; `3d` arrive avec la vue 3D (S06.2). |
 | `width` | entier ou `null` (min 1) | non | Largeur en pixels (1024 par défaut, 4096 au plus). |
 
 Sortie :
@@ -2493,6 +3122,62 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `object_not_found`, `render_unavailable`, `view_not_found`.
 
 Schéma : [`commands/view.render.schema.json`](commands/view.render.schema.json)
+
+### `view.restore`
+
+**write** : Remet les vues enregistrées (annulation des commandes de vues enregistrées).
+
+- En bref : entrée `{doc, views}` ; remet la liste des vues enregistrées (annulation des trois commandes ci-dessus)
+- Story : S06.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `views` | tableau de SavedView | oui | Vues enregistrées à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/view.restore.schema.json`](commands/view.restore.schema.json)
+
+### `view.save`
+
+**write** : Enregistre une vue nommée (niveau, calques visibles, phase, échelle, style, cadrage), à partir d'une vue ouverte.
+
+- En bref : entrée `{doc, name, from_view_id?, level_id?, layers?, phase?: "existing"|"demolition"|"project"|"overlay", scale?: "1:50", style_id?, bbox?: [xmin, ymin, xmax, ymax], view_id?}` ; sortie `{view_id}` ; inverse : `view.restore`
+- Les réglages partent de la vue ouverte `from_view_id` (`plan` par défaut) : niveau affiché, calques non masqués (absent s'il n'y a rien de masqué : tous les calques, même ceux créés ensuite), phase, échelle, style, partie visible ; les champs donnés les remplacent. Nom unique sans tenir compte de la casse.
+- Erreurs : `doc_not_found`, `view_not_found`, `view_name_taken`, `level_not_found`, `layer_not_found`, `style_not_found`, `invalid_scale`, `invalid_input`
+- Story : S06.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bbox` | tableau de nombre ou `null` | non | Cadrage `[xmin, ymin, xmax, ymax]` en mm. |
+| `doc` | texte | oui | Document visé. |
+| `from_view_id` | texte ou `null` | non | Vue ouverte dont les réglages sont repris (par défaut `plan`) ; les champs donnés ci-dessous les remplacent. |
+| `layers` | tableau de texte ou `null` | non | Calques visibles. |
+| `level_id` | texte ou `null` | non |  |
+| `name` | texte | oui | Nom, unique dans le projet. |
+| `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non |  |
+| `scale` | texte ou `null` | non | Échelle `1:50`. |
+| `style_id` | texte ou `null` | non | Style : `standard`, `electricite`, `plomberie`. |
+| `view_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `layer_not_found`, `level_not_found`, `style_not_found`, `view_name_taken`, `view_not_found`.
+
+Schéma : [`commands/view.save.schema.json`](commands/view.save.schema.json)
 
 ### `view.set_ghost_level`
 
@@ -2519,6 +3204,37 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `view_not_found`.
 
 Schéma : [`commands/view.set_ghost_level.schema.json`](commands/view.set_ghost_level.schema.json)
+
+### `view.update`
+
+**write** : Modifie le nom ou les réglages d'une vue enregistrée.
+
+- En bref : entrée `{doc, view_id, name?, level_id?, layers?, phase?, scale?, style_id?, bbox?}` ; `null` pour `level_id`, `layers`, `phase` ou `bbox` remet « celui de la vue où elle est appliquée », « tous les calques », « tous les objets » ; sortie `{view_id}` ; inverse : `view.restore`
+- Story : S06.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bbox` | tableau de nombre ou `null` | non | Cadrage ; `null` : celui de la vue où elle est appliquée. |
+| `doc` | texte | oui | Document visé. |
+| `layers` | tableau de texte ou `null` | non | Calques visibles ; `null` : tous. |
+| `level_id` | texte ou `null` | non | Niveau ; `null` : celui de la vue où elle est appliquée. |
+| `name` | texte ou `null` | non |  |
+| `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non | Phase ; `null` : tous les objets. |
+| `scale` | texte ou `null` | non | Échelle `1:50`. |
+| `style_id` | texte ou `null` | non |  |
+| `view_id` | texte | oui | Vue enregistrée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `layer_not_found`, `level_not_found`, `style_not_found`, `view_name_taken`, `view_not_found`.
+
+Schéma : [`commands/view.update.schema.json`](commands/view.update.schema.json)
 
 ### `view.zoom`
 

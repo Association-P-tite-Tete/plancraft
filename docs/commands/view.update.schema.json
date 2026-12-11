@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie le nom ou les réglages d'une vue enregistrée.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_scale",
+    "layer_not_found",
+    "level_not_found",
+    "style_not_found",
+    "view_name_taken",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "ViewPhase": {
+        "description": "Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.",
+        "enum": [
+          "existing",
+          "demolition",
+          "project",
+          "overlay"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "bbox": {
+        "description": "Cadrage ; `null` : celui de la vue où elle est appliquée.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 4,
+        "minItems": 4,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "layers": {
+        "description": "Calques visibles ; `null` : tous.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "level_id": {
+        "description": "Niveau ; `null` : celui de la vue où elle est appliquée.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "name": {
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "phase": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ViewPhase"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Phase ; `null` : tous les objets."
+      },
+      "scale": {
+        "description": "Échelle `1:50`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "style_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "view_id": {
+        "description": "Vue enregistrée.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "view_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id"
+    ],
+    "title": "SavedViewOutput",
+    "type": "object"
+  },
+  "title": "view.update"
+}

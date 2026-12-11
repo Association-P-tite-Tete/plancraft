@@ -10,12 +10,15 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod command;
+pub mod dimension;
+pub mod elevation;
 pub mod gpu;
 pub mod hatch;
 pub mod index;
 pub mod mesh;
 pub mod model;
 pub mod scene;
+pub mod text;
 pub mod tools;
 
 use plancraft_commands::view::{ghost_style, grid_step, style, PlanView, Style, GRID_MIN_PX};

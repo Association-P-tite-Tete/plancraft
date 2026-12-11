@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use plancraft_model::{LengthUnit, Project, ProjectId};
+use plancraft_model::{LengthUnit, Project, ProjectId, ViewPhase};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -43,7 +43,7 @@ pub struct PlanView {
     pub level_id: Option<ProjectId>,
     /// Hauteur de coupe au-dessus du plancher du niveau, en mm.
     pub cut_height: f64,
-    /// Style d'affichage (`standard`, `electricite`).
+    /// Style d'affichage (`standard`, `electricite`, `plomberie`).
     pub style_id: String,
     /// Dénominateur de l'échelle (50 pour 1:50).
     pub scale: u32,
@@ -61,6 +61,9 @@ pub struct PlanView {
     /// Calques masqués dans cette vue (S01.5/REQ-05).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_layers: Vec<ProjectId>,
+    /// Phase montrée (E16), reprise d'une vue enregistrée (S06.6) ; absente : tous les objets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<ViewPhase>,
 }
 
 /// Choix du niveau fantôme (S01.8).
@@ -94,6 +97,7 @@ impl Default for PlanView {
             viewport: [1280, 800],
             ghost: None,
             hidden_layers: Vec::new(),
+            phase: None,
         }
     }
 }
@@ -331,6 +335,19 @@ const WHITE: [u8; 4] = [255, 255, 255, 255];
 pub const GHOST: [u8; 4] = [140, 165, 205, 255];
 /// Repères d'identifiants superposés aux rendus pour l'IA (S02.4).
 const LABEL_BLUE: [u8; 4] = [20, 90, 200, 255];
+/// Trait de niveau des élévations (S06.3/REQ-10) : fin, en tirets mixtes.
+const LEVEL_MARK: CategoryStyle = CategoryStyle {
+    stroke_mm: 0.18,
+    color: BLACK,
+    dash: Dash::Dashed {
+        on_mm: 6.0,
+        off_mm: 1.5,
+    },
+    fill: None,
+};
+
+/// Couleur des cotes temporaires (S07.4), distincte des cotes du dessin.
+const TEMPORARY_BLUE: [u8; 4] = [0, 122, 204, 255];
 
 fn solid(stroke_mm: f64, color: [u8; 4], fill: Option<[u8; 4]>) -> CategoryStyle {
     CategoryStyle {
@@ -363,6 +380,21 @@ pub fn styles() -> Vec<Style> {
             ("stair", solid(0.25, BLACK, None)),
             ("label", solid(0.35, LABEL_BLUE, None)),
             ("label_background", solid(0.0, WHITE, Some(WHITE))),
+            // Élévations (S06.3) : arêtes vues, parties coupées, traits de niveau, repères.
+            ("elevation", solid(0.25, BLACK, None)),
+            ("elevation_cut", solid(0.7, BLACK, None)),
+            ("level_mark", LEVEL_MARK),
+            ("elevation_marker", solid(0.35, BLACK, None)),
+            ("text", solid(0.18, BLACK, None)),
+            // Cotes (S07.1) : lignes fines, extrémités plus marquées.
+            ("dimension", solid(0.18, BLACK, None)),
+            ("dimension_mark", solid(0.35, BLACK, Some(BLACK))),
+            // Cotes temporaires (S07.4) : couleur d'interface, jamais imprimées comme cotes.
+            ("temporary", solid(0.25, TEMPORARY_BLUE, None)),
+            (
+                "temporary_mark",
+                solid(0.35, TEMPORARY_BLUE, Some(TEMPORARY_BLUE)),
+            ),
             (
                 "height_threshold",
                 CategoryStyle {
@@ -409,6 +441,13 @@ pub fn styles() -> Vec<Style> {
             ("stair", solid(0.18, LIGHT_GREY, None)),
             ("label", solid(0.35, LABEL_BLUE, None)),
             ("label_background", solid(0.0, WHITE, Some(WHITE))),
+            ("dimension", solid(0.18, BLACK, None)),
+            ("dimension_mark", solid(0.25, BLACK, Some(BLACK))),
+            ("temporary", solid(0.25, TEMPORARY_BLUE, None)),
+            (
+                "temporary_mark",
+                solid(0.35, TEMPORARY_BLUE, Some(TEMPORARY_BLUE)),
+            ),
             (
                 "hidden",
                 CategoryStyle {
@@ -436,7 +475,18 @@ pub fn styles() -> Vec<Style> {
         ]),
         fallback: solid(0.18, LIGHT_GREY, None),
     };
-    vec![standard, electricite]
+    // Plomberie (S06.6/REQ-04) : comme le style électricité, appareils sanitaires et réseaux en
+    // noir, symboles électriques grisés.
+    let mut plomberie = electricite.clone();
+    plomberie.id = "plomberie";
+    plomberie.name = "Plomberie";
+    plomberie
+        .categories
+        .insert("plumbing", solid(0.35, BLACK, None));
+    plomberie
+        .categories
+        .insert("electrical", solid(0.18, LIGHT_GREY, None));
+    vec![standard, electricite, plomberie]
 }
 
 /// Style d'identifiant `id`.
@@ -472,7 +522,7 @@ pub fn view<'a>(ws: &'a Workspace, doc: &str, view: &str) -> Result<&'a PlanView
 }
 
 /// Lit `1:50` (ou `50`) : dénominateur d'échelle entre 1 et 100 000.
-fn parse_scale(s: &str) -> Result<u32, CommandError> {
+pub(crate) fn parse_scale(s: &str) -> Result<u32, CommandError> {
     let bad = || {
         CommandError::new("invalid_scale")
             .param("scale", s.to_owned())
@@ -503,7 +553,7 @@ pub struct PlanSetInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0))]
     pub cut_height: Option<f64>,
-    /// Style d'affichage : `standard` ou `electricite`.
+    /// Style d'affichage : `standard`, `electricite` ou `plomberie`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub style_id: Option<String>,
     /// Échelle `1:50`.
@@ -645,6 +695,9 @@ pub struct GetOutput {
     /// Calques masqués dans la vue (S01.5).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub hidden_layers: Vec<ProjectId>,
+    /// Phase montrée (S06.6, E16).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phase: Option<ViewPhase>,
 }
 
 /// Écart minimal entre deux lignes de grille, en pixels.
@@ -676,6 +729,7 @@ impl Query<Workspace> for ViewGet {
             ghost: v.ghost,
             ghost_level_id: v.ghost_level(p),
             hidden_layers: v.hidden_layers.clone(),
+            phase: v.phase,
             view_id: input.view_id,
         })
     }

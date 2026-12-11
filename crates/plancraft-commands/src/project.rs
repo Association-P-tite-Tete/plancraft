@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use crate::autosave::AutosaveSettings;
 use crate::history::{History, DEFAULT_HISTORY_LIMIT};
+use crate::progress::Progress;
 use crate::{CommandError, CommandInfo, Example, Query, Registry, Session};
 
 /// Horloge et source d'aléa fournies par l'hôte (application, CLI, navigateur, tests).
@@ -362,6 +363,8 @@ pub struct Workspace {
     pub autosave: AutosaveSettings,
     next_doc: u64,
     env: Arc<dyn Env>,
+    /// Progression de la commande longue en cours, branchée par l'appelant (S02.6).
+    progress: Option<Arc<dyn Progress>>,
 }
 
 impl Workspace {
@@ -373,7 +376,26 @@ impl Workspace {
             autosave: AutosaveSettings::default(),
             next_doc: 1,
             env,
+            progress: None,
         }
+    }
+
+    /// Branche (ou retire) le récepteur de progression des commandes longues (S02.6).
+    pub fn set_progress(&mut self, progress: Option<Arc<dyn Progress>>) {
+        self.progress = progress;
+    }
+
+    /// Publie la progression d'une commande longue (S02.6/REQ-04) et vérifie le jeton
+    /// d'annulation : rend l'erreur `cancelled` si l'arrêt est demandé (REQ-06). Sans récepteur
+    /// branché, ne fait rien.
+    pub fn progress(&self, percent: u8, message_key: &str) -> Result<(), CommandError> {
+        if let Some(p) = &self.progress {
+            if p.is_cancelled() {
+                return Err(CommandError::new(crate::codes::CANCELLED));
+            }
+            p.report(percent.min(100), message_key);
+        }
+        Ok(())
     }
 
     /// Nouvel identifiant UUID v7 (ordonné dans le temps).
@@ -451,7 +473,8 @@ pub struct NewInput {
     /// Langue des documents, BCP 47 (défaut : celle du pays).
     #[schemars(regex(pattern = r"^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$"))]
     pub language: Option<String>,
-    /// Gabarit de départ (S01.6).
+    /// Gabarit de départ (S01.6) : `maison-individuelle` ou identifiant d'un gabarit de
+    /// l'utilisateur (`template.list`).
     pub template_id: Option<String>,
 }
 
@@ -478,12 +501,6 @@ impl CommandInfo for ProjectNew {
 }
 impl Session<Workspace> for ProjectNew {
     fn run(&self, input: NewInput, ws: &mut Workspace) -> Result<NewOutput, CommandError> {
-        if let Some(t) = input.template_id {
-            // Les gabarits arrivent avec S01.6 : aucun n'existe encore.
-            return Err(CommandError::new("template_not_found")
-                .param("template_id", t)
-                .at("/template_id"));
-        }
         let country = input.country.as_deref().unwrap_or("FR");
         let mut project = Project::new(
             ws.new_id(),
@@ -497,8 +514,22 @@ impl Session<Workspace> for ProjectNew {
         project.wall_types = crate::walltype::library(country);
         // Bibliothèque de types de planchers du pays (S04.1/REQ-05).
         project.floor_types = crate::slab::library(country);
+        // Gabarit de départ (S01.6/REQ-02) : pays et langue du gabarit sauf s'ils sont donnés.
+        let (project, assets) = match &input.template_id {
+            Some(t) => {
+                let (mut p, assets) = crate::template::instantiate(ws, t, project)?;
+                if let Some(c) = &input.country {
+                    p.country = c.clone();
+                }
+                if let Some(l) = &input.language {
+                    p.language = l.clone();
+                }
+                (p, assets)
+            }
+            None => (project, BTreeMap::new()),
+        };
         let project_id = project.id;
-        let doc = ws.insert(Document::new(project));
+        let doc = ws.insert(crate::template::document(project, assets));
         Ok(NewOutput { doc, project_id })
     }
 }
@@ -548,6 +579,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
 
     crate::level::register(reg)?;
     crate::view::register(reg)?;
+    crate::saved_view::register(reg)?;
     crate::wall::register(reg)?;
     crate::walltype::register(reg)?;
     crate::partition::register(reg)?;
@@ -561,6 +593,10 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::stair::register(reg)?;
     crate::describe::register(reg)?;
     crate::layer::register(reg)?;
+    crate::template::register(reg)?;
+    crate::elevation::register(reg)?;
+    crate::dimension::register(reg)?;
+    crate::annotation::register(reg)?;
     crate::history::register(reg)
 }
 

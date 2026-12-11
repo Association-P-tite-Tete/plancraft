@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Cote automatiquement un niveau en plan ou une élévation (chaînes extérieures, pièces, ouvertures, hauteurs) ; relancée, elle ne remplace que les cotes automatiques.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found",
+    "wall_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "exterior": {
+        "description": "Chaînes extérieures (défaut : oui).",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "interior": {
+        "description": "Deux dimensions intérieures par pièce (défaut : oui).",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "opening_heights": {
+        "description": "Largeur × hauteur et allège près des fenêtres (défaut : oui).",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "openings": {
+        "description": "Largeur et position des ouvertures (défaut : oui).",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "view_id": {
+        "description": "Vue cotée : vue plan (son niveau actif) ou identifiant d'élévation.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "AutoInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "created": {
+        "description": "Cotes et notes automatiques de la vue après la commande.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "removed": {
+        "description": "Cotes et notes automatiques remplacées.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "created",
+      "removed"
+    ],
+    "title": "AutoOutput",
+    "type": "object"
+  },
+  "title": "dimension.auto"
+}

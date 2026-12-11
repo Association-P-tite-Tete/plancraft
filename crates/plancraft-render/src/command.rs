@@ -29,8 +29,8 @@ const LABEL_PX: f64 = 12.0;
 pub struct RenderInput {
     /// Document visé.
     pub doc: String,
-    /// Vue : `plan` (vue plan du document) ou identifiant d'une autre vue ; `3d` arrive avec la
-    /// vue 3D (S06.2).
+    /// Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3), d'une vue
+    /// enregistrée (S06.6) ou d'une autre vue ouverte ; `3d` arrive avec la vue 3D (S06.2).
     #[serde(default = "plan")]
     pub view: String,
     /// Niveau ; par défaut celui de la vue (ou celui des objets cadrés).
@@ -84,6 +84,56 @@ impl ViewRender {
             renderer: Mutex::new(None),
             adapter,
         }
+    }
+}
+
+impl ViewRender {
+    fn renderer(&self) -> Result<std::sync::MutexGuard<'_, Option<PlanRenderer>>, CommandError> {
+        let mut guard = self.renderer.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.is_none() {
+            *guard = Some(PlanRenderer::new(self.adapter).map_err(|e| {
+                CommandError::new("render_unavailable").param("detail", e.to_string())
+            })?);
+        }
+        Ok(guard)
+    }
+
+    /// Image d'une élévation (S06.3), cadrée sur tout le dessin, sans grille.
+    fn render_elevation(
+        &self,
+        p: &plancraft_model::Project,
+        e: &plancraft_model::Elevation,
+        viewport: [u32; 2],
+    ) -> Result<RenderOutput, CommandError> {
+        let (scene, bbox) = crate::elevation::elevation_scene(p, e)?;
+        let mut v = PlanView {
+            level_id: Some(e.id),
+            scale: e.scale,
+            grid: false,
+            viewport,
+            ..PlanView::default()
+        };
+        let margin = 0.05 * (bbox[2] - bbox[0]).max(bbox[3] - bbox[1]).max(1000.0);
+        v.fit([
+            bbox[0] - margin,
+            bbox[1] - margin,
+            bbox[2] + margin,
+            bbox[3] + margin,
+        ]);
+        let mut guard = self.renderer()?;
+        let img =
+            guard
+                .as_mut()
+                .expect("rendu créé")
+                .render_with_ghost(&scene, &v, Some(e.id), None);
+        Ok(RenderOutput {
+            png_base64: base64::engine::general_purpose::STANDARD.encode(img.to_png()),
+            width: img.width,
+            height: img.height,
+            scale: format!("1:{}", v.scale),
+            level_id: None,
+            bbox: v.visible(),
+        })
     }
 }
 
@@ -163,7 +213,6 @@ impl Query<Workspace> for ViewRender {
         if input.view == "3d" {
             return Err(view_not_found(&input.view).at("/view"));
         }
-        let mut v: PlanView = view(ws, &input.doc, &input.view)?.clone();
         let (w, h) = (
             input.width.unwrap_or(DEFAULT_SIZE[0]),
             input.height.unwrap_or(DEFAULT_SIZE[1]),
@@ -175,14 +224,32 @@ impl Query<Workspace> for ViewRender {
                     .at(path));
             }
         }
+        // Élévation (S06.3) : son identifiant sert de vue.
+        if let Some(e) = plancraft_commands::elevation::by_view(p, &input.view) {
+            return self.render_elevation(p, e, [w.max(1), h.max(1)]);
+        }
+        // Vue enregistrée (S06.6/REQ-06) : ses réglages appliqués à la vue plan du document.
+        let saved = plancraft_commands::saved_view::by_view(p, &input.view);
+        let mut v: PlanView = match saved {
+            Some(s) => {
+                let mut v = view(ws, &input.doc, plancraft_commands::view::DEFAULT_VIEW)?.clone();
+                plancraft_commands::saved_view::apply(p, s, &mut v);
+                v
+            }
+            None => view(ws, &input.doc, &input.view)?.clone(),
+        };
         v.viewport = [w.max(1), h.max(1)];
         // Objets des calques masqués dans la vue retirés (S01.5/REQ-05).
         let mut scene: Scene = plan_scene(&plancraft_commands::layer::visible_project(
             p,
             &v.hidden_layers,
         ));
+        // Cotes automatiques (S07.1), à l'échelle de la vue.
+        scene
+            .items
+            .extend(crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?);
         // Objets à cadrer : ils doivent exister ; leur niveau sert de niveau par défaut.
-        let mut target: Option<[f64; 4]> = input.bbox;
+        let mut target: Option<[f64; 4]> = input.bbox.or(saved.and_then(|s| s.bbox));
         let mut level = input.level_id;
         if let Some(ids) = &input.object_ids {
             for (i, id) in ids.iter().enumerate() {
@@ -290,12 +357,7 @@ impl Query<Workspace> for ViewRender {
                 }
             }
         }
-        let mut guard = self.renderer.lock().unwrap_or_else(|e| e.into_inner());
-        if guard.is_none() {
-            *guard = Some(PlanRenderer::new(self.adapter).map_err(|e| {
-                CommandError::new("render_unavailable").param("detail", e.to_string())
-            })?);
-        }
+        let mut guard = self.renderer()?;
         // Niveau fantôme de la vue, relatif au niveau rendu (S01.8/REQ-08).
         let ghost = {
             let mut g = v.clone();
@@ -322,5 +384,9 @@ pub fn registry() -> Registry<Workspace> {
     let mut reg = plancraft_commands::registry();
     reg.register_query(ViewRender::new(Adapter::Auto))
         .expect("view.render valide");
+    // Commandes de test (S02.6) : seulement si la variable d'environnement les demande.
+    if plancraft_commands::testing::enabled() {
+        plancraft_commands::testing::register(&mut reg).expect("commandes de test valides");
+    }
     reg
 }

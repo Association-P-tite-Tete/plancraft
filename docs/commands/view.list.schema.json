@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les vues enregistrées du projet avec leur nom, leur sorte et leurs réglages.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "BuiltinView": {
+        "description": "Vue fournie à la création d'un projet (S06.6/REQ-03).",
+        "enum": [
+          "general",
+          "electrical",
+          "plumbing",
+          "demolition",
+          "project"
+        ],
+        "type": "string"
+      },
+      "ListedView": {
+        "properties": {
+          "bbox": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "builtin": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BuiltinView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/ViewKind",
+            "description": "Sorte de vue (REQ-10)."
+          },
+          "layers": {
+            "description": "Calques visibles ; absent : tous.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ViewPhase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scale": {
+            "description": "Échelle `1:50`.",
+            "type": "string"
+          },
+          "style_id": {
+            "type": "string"
+          },
+          "view_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "view_id",
+          "name",
+          "kind",
+          "scale",
+          "style_id"
+        ],
+        "type": "object"
+      },
+      "ViewKind": {
+        "description": "Sorte de vue enregistrée.",
+        "enum": [
+          "plan"
+        ],
+        "type": "string"
+      },
+      "ViewPhase": {
+        "description": "Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.",
+        "enum": [
+          "existing",
+          "demolition",
+          "project",
+          "overlay"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "views": {
+        "items": {
+          "$ref": "#/$defs/ListedView"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "views"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "view.list"
+}

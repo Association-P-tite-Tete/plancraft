@@ -1,0 +1,376 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet la cotation des vues (annulation des commandes de cotation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Anchor": {
+        "additionalProperties": false,
+        "description": "Accroche d'une cote ou d'un repère : un point d'un objet (`object_id` et `ref`) ou un point\nlibre (`point`), qui ne bouge pas avec les objets (REQ-06).",
+        "properties": {
+          "object_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "point": {
+            "description": "Point libre `[x, y]` en mm (`[u, z]` dans une élévation).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AnchorRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Point de l'objet ; absent : l'objet entier (mur d'une cote angulaire) ou son milieu."
+          }
+        },
+        "type": "object"
+      },
+      "AnchorRef": {
+        "description": "Point d'un objet visé par une accroche.",
+        "oneOf": [
+          {
+            "const": "start",
+            "description": "Mur : départ de la ligne tracée ; ouverture : bord du tableau côté départ du mur.",
+            "type": "string"
+          },
+          {
+            "const": "end",
+            "description": "Mur : fin de la ligne tracée ; ouverture : bord du tableau côté fin du mur.",
+            "type": "string"
+          },
+          {
+            "const": "start_left",
+            "description": "Mur : coin de la face gauche au départ (raccord compris).",
+            "type": "string"
+          },
+          {
+            "const": "start_right",
+            "description": "Mur : coin de la face droite au départ.",
+            "type": "string"
+          },
+          {
+            "const": "end_left",
+            "description": "Mur : coin de la face gauche à la fin.",
+            "type": "string"
+          },
+          {
+            "const": "end_right",
+            "description": "Mur : coin de la face droite à la fin.",
+            "type": "string"
+          },
+          {
+            "const": "center",
+            "description": "Milieu du mur ou de l'ouverture.",
+            "type": "string"
+          },
+          {
+            "const": "top",
+            "description": "Repère d'altitude : haut du mur.",
+            "type": "string"
+          },
+          {
+            "const": "sill",
+            "description": "Repère d'altitude : allège de l'ouverture.",
+            "type": "string"
+          },
+          {
+            "const": "head",
+            "description": "Repère d'altitude : linteau de l'ouverture.",
+            "type": "string"
+          }
+        ]
+      },
+      "AutoDimensions": {
+        "additionalProperties": false,
+        "description": "Options de la cotation automatique d'une vue (S07.1). Seules les options sont enregistrées :\nles chaînes de cotes sont calculées à la lecture.",
+        "properties": {
+          "exterior": {
+            "description": "Chaînes extérieures de chaque côté du bâtiment (REQ-01, REQ-02).",
+            "type": "boolean"
+          },
+          "interior": {
+            "description": "Deux dimensions intérieures de chaque pièce (REQ-03).",
+            "type": "boolean"
+          },
+          "opening_heights": {
+            "description": "Largeur, hauteur et allège écrites près des fenêtres (REQ-05).",
+            "type": "boolean"
+          },
+          "openings": {
+            "description": "Largeur et position des ouvertures (REQ-04).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "exterior",
+          "interior",
+          "openings",
+          "opening_heights"
+        ],
+        "type": "object"
+      },
+      "DimensionArrow": {
+        "description": "Extrémité d'une ligne de cote.",
+        "oneOf": [
+          {
+            "const": "tick",
+            "description": "Trait oblique (usage français).",
+            "type": "string"
+          },
+          {
+            "const": "arrow",
+            "description": "Flèche.",
+            "type": "string"
+          },
+          {
+            "const": "dot",
+            "description": "Point.",
+            "type": "string"
+          }
+        ]
+      },
+      "DimensionOrientation": {
+        "description": "Orientation d'une cote linéaire (S07.2/REQ-02).",
+        "oneOf": [
+          {
+            "const": "aligned",
+            "description": "Parallèle aux deux accroches : distance vraie.",
+            "type": "string"
+          },
+          {
+            "const": "horizontal",
+            "description": "Composante horizontale (`x` en plan, `u` en élévation).",
+            "type": "string"
+          },
+          {
+            "const": "vertical",
+            "description": "Composante verticale (`y` en plan, altitude en élévation).",
+            "type": "string"
+          }
+        ]
+      },
+      "DimensionStyle": {
+        "additionalProperties": false,
+        "description": "Style des cotes d'une vue (S07.1/REQ-08, REQ-09).",
+        "properties": {
+          "arrow": {
+            "$ref": "#/$defs/DimensionArrow"
+          },
+          "offset_mm": {
+            "description": "Distance entre le bâtiment et la première chaîne, puis entre deux chaînes, en mm sur le\npapier.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "precision": {
+            "description": "Pas d'arrondi des valeurs, dans l'unité de la cote (1 : au centimètre près en `cm`) ;\nune demi-unité s'arrondit au-dessus.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "text_mm": {
+            "description": "Hauteur des textes, en mm sur le papier.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "unit": {
+            "$ref": "#/$defs/DimensionUnit"
+          }
+        },
+        "required": [
+          "arrow",
+          "text_mm",
+          "unit",
+          "precision",
+          "offset_mm"
+        ],
+        "type": "object"
+      },
+      "DimensionUnit": {
+        "description": "Unité des valeurs de cote.",
+        "enum": [
+          "mm",
+          "cm",
+          "m"
+        ],
+        "type": "string"
+      },
+      "LevelMark": {
+        "additionalProperties": false,
+        "description": "Repère d'altitude (S07.2/REQ-07) : altitude du point visé par rapport au zéro du projet,\nrecalculée à chaque lecture.",
+        "properties": {
+          "anchor": {
+            "$ref": "#/$defs/Anchor"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "anchor"
+        ],
+        "type": "object"
+      },
+      "ManualDimension": {
+        "additionalProperties": false,
+        "description": "Cote manuelle (S07.2).",
+        "properties": {
+          "anchors": {
+            "description": "Deux accroches (linéaire), deux murs (angulaire) ou trois points d'un arc (rayon).",
+            "items": {
+              "$ref": "#/$defs/Anchor"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/ManualDimensionKind"
+          },
+          "offset_mm": {
+            "description": "Décalage de la ligne de cote depuis les points cotés, en mm papier (signé : à gauche de\nla direction de cote quand il est positif ; rayon de l'arc d'une cote angulaire).",
+            "format": "double",
+            "type": "number"
+          },
+          "orientation": {
+            "$ref": "#/$defs/DimensionOrientation",
+            "description": "Cote linéaire seulement."
+          },
+          "override_text": {
+            "description": "Texte affiché à la place de la valeur, dans un style distinct (REQ-09).",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "anchors",
+          "offset_mm"
+        ],
+        "type": "object"
+      },
+      "ManualDimensionKind": {
+        "description": "Sorte de cote manuelle (S07.2).",
+        "oneOf": [
+          {
+            "const": "linear",
+            "description": "Distance entre deux accroches.",
+            "type": "string"
+          },
+          {
+            "const": "angular",
+            "description": "Angle entre deux murs.",
+            "type": "string"
+          },
+          {
+            "const": "radius",
+            "description": "Rayon du cercle qui passe par trois accroches.",
+            "type": "string"
+          }
+        ]
+      },
+      "ViewDimensions": {
+        "additionalProperties": false,
+        "description": "Cotation d'une vue (S07.1) : niveau en plan ou élévation.",
+        "properties": {
+          "auto": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AutoDimensions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cotation automatique de la vue ; absente : aucune cote automatique."
+          },
+          "level_marks": {
+            "description": "Repères d'altitude (S07.2/REQ-07).",
+            "items": {
+              "$ref": "#/$defs/LevelMark"
+            },
+            "type": "array"
+          },
+          "manual": {
+            "description": "Cotes posées à la main (S07.2), accrochées aux objets ou à des points libres ; valeur et\nposition recalculées à chaque lecture.",
+            "items": {
+              "$ref": "#/$defs/ManualDimension"
+            },
+            "type": "array"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/DimensionStyle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Style des cotes de la vue ; absent : style par défaut ([`DimensionStyle::default_for`])."
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "dimensions": {
+        "additionalProperties": {
+          "$ref": "#/$defs/ViewDimensions"
+        },
+        "description": "Cotation des vues du projet à remettre.",
+        "type": "object"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "dimensions"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "dimension.restore"
+}

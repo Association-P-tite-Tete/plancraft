@@ -1,0 +1,491 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie les cotes automatiques d'une vue, calculées depuis le modèle.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found",
+    "wall_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "view_id": {
+        "description": "Vue : vue plan (son niveau actif) ou identifiant d'élévation.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "AutoDimensions": {
+        "additionalProperties": false,
+        "description": "Options de la cotation automatique d'une vue (S07.1). Seules les options sont enregistrées :\nles chaînes de cotes sont calculées à la lecture.",
+        "properties": {
+          "exterior": {
+            "description": "Chaînes extérieures de chaque côté du bâtiment (REQ-01, REQ-02).",
+            "type": "boolean"
+          },
+          "interior": {
+            "description": "Deux dimensions intérieures de chaque pièce (REQ-03).",
+            "type": "boolean"
+          },
+          "opening_heights": {
+            "description": "Largeur, hauteur et allège écrites près des fenêtres (REQ-05).",
+            "type": "boolean"
+          },
+          "openings": {
+            "description": "Largeur et position des ouvertures (REQ-04).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "exterior",
+          "interior",
+          "openings",
+          "opening_heights"
+        ],
+        "type": "object"
+      },
+      "Dimension": {
+        "description": "Cote automatique : entre deux points mesurés, ligne de cote et texte.",
+        "properties": {
+          "a": {
+            "description": "Points mesurés, sur les objets.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "arc": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/DimensionArc"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cote angulaire : arc de cote à la place de la ligne."
+          },
+          "b": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "id": {
+            "description": "Cote manuelle : son identifiant (S07.2).",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/DimensionKind"
+          },
+          "label": {
+            "$ref": "#/$defs/Label"
+          },
+          "line": {
+            "description": "Extrémités de la ligne de cote (en face de `a` puis de `b`).",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "objects": {
+            "description": "Objets cotés (murs, ouvertures, pièces, niveaux).",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "value": {
+            "description": "Longueur mesurée en mm.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "a",
+          "b",
+          "line",
+          "value",
+          "label",
+          "objects"
+        ],
+        "type": "object"
+      },
+      "DimensionArc": {
+        "description": "Arc d'une cote angulaire : centre, rayon, angle de départ et balayage (radians, sens\ntrigonométrique si positif).",
+        "properties": {
+          "center": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "radius": {
+            "format": "double",
+            "type": "number"
+          },
+          "start": {
+            "format": "double",
+            "type": "number"
+          },
+          "sweep": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "center",
+          "radius",
+          "start",
+          "sweep"
+        ],
+        "type": "object"
+      },
+      "DimensionArrow": {
+        "description": "Extrémité d'une ligne de cote.",
+        "oneOf": [
+          {
+            "const": "tick",
+            "description": "Trait oblique (usage français).",
+            "type": "string"
+          },
+          {
+            "const": "arrow",
+            "description": "Flèche.",
+            "type": "string"
+          },
+          {
+            "const": "dot",
+            "description": "Point.",
+            "type": "string"
+          }
+        ]
+      },
+      "DimensionKind": {
+        "description": "Nature d'une cote automatique.",
+        "oneOf": [
+          {
+            "const": "exterior_openings",
+            "description": "Chaîne extérieure des ouvertures (la plus proche du bâtiment, REQ-02).",
+            "type": "string"
+          },
+          {
+            "const": "exterior_steps",
+            "description": "Chaîne extérieure des décrochements de façade.",
+            "type": "string"
+          },
+          {
+            "const": "exterior_overall",
+            "description": "Longueur hors tout d'un côté.",
+            "type": "string"
+          },
+          {
+            "const": "interior",
+            "description": "Dimension intérieure d'une pièce (REQ-03).",
+            "type": "string"
+          },
+          {
+            "const": "opening",
+            "description": "Largeur et position d'une ouverture entre les murs voisins (REQ-04).",
+            "type": "string"
+          },
+          {
+            "const": "level_heights",
+            "description": "Hauteurs des niveaux en élévation (REQ-11).",
+            "type": "string"
+          },
+          {
+            "const": "opening_heights",
+            "description": "Allège et hauteur d'une baie en élévation (REQ-11).",
+            "type": "string"
+          },
+          {
+            "const": "linear",
+            "description": "Cote manuelle linéaire (S07.2).",
+            "type": "string"
+          },
+          {
+            "const": "angular",
+            "description": "Cote manuelle angulaire, en degrés (S07.2).",
+            "type": "string"
+          },
+          {
+            "const": "radius",
+            "description": "Cote manuelle de rayon (S07.2).",
+            "type": "string"
+          }
+        ]
+      },
+      "DimensionStyle": {
+        "additionalProperties": false,
+        "description": "Style des cotes d'une vue (S07.1/REQ-08, REQ-09).",
+        "properties": {
+          "arrow": {
+            "$ref": "#/$defs/DimensionArrow"
+          },
+          "offset_mm": {
+            "description": "Distance entre le bâtiment et la première chaîne, puis entre deux chaînes, en mm sur le\npapier.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "precision": {
+            "description": "Pas d'arrondi des valeurs, dans l'unité de la cote (1 : au centimètre près en `cm`) ;\nune demi-unité s'arrondit au-dessus.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "text_mm": {
+            "description": "Hauteur des textes, en mm sur le papier.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "unit": {
+            "$ref": "#/$defs/DimensionUnit"
+          }
+        },
+        "required": [
+          "arrow",
+          "text_mm",
+          "unit",
+          "precision",
+          "offset_mm"
+        ],
+        "type": "object"
+      },
+      "DimensionUnit": {
+        "description": "Unité des valeurs de cote.",
+        "enum": [
+          "mm",
+          "cm",
+          "m"
+        ],
+        "type": "string"
+      },
+      "Dimensions": {
+        "description": "Cotes automatiques d'une vue.",
+        "properties": {
+          "dimensions": {
+            "items": {
+              "$ref": "#/$defs/Dimension"
+            },
+            "type": "array"
+          },
+          "marks": {
+            "description": "Repères d'altitude (S07.2).",
+            "items": {
+              "$ref": "#/$defs/Mark"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/$defs/Note"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dimensions",
+          "notes",
+          "marks"
+        ],
+        "type": "object"
+      },
+      "Label": {
+        "description": "Texte posé : centre de sa boîte, direction de lecture, hauteur et largeur en mm du dessin.",
+        "properties": {
+          "angle": {
+            "description": "Direction de lecture, en radians depuis `+x` (dans `(-π/2, π/2]` : lisible du bas ou\nde la droite).",
+            "format": "double",
+            "type": "number"
+          },
+          "at": {
+            "description": "Centre de la boîte du texte.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "forced": {
+            "description": "Texte forcé à la place de la valeur (S07.2/REQ-09), dessiné dans un style distinct.",
+            "type": "boolean"
+          },
+          "height": {
+            "description": "Hauteur des capitales.",
+            "format": "double",
+            "type": "number"
+          },
+          "leader": {
+            "description": "Ligne de rappel du texte déplacé hors de sa place jusqu'à sa cote.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "width": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "text",
+          "at",
+          "angle",
+          "height",
+          "width",
+          "forced"
+        ],
+        "type": "object"
+      },
+      "Mark": {
+        "description": "Repère d'altitude posé (S07.2/REQ-07).",
+        "properties": {
+          "at": {
+            "description": "Point visé.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "elevation": {
+            "description": "Altitude par rapport au zéro du projet, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/$defs/Label",
+            "description": "Texte signé en mètres (`+2,70`)."
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "elevation",
+          "label"
+        ],
+        "type": "object"
+      },
+      "Note": {
+        "description": "Note posée près d'un objet : largeur sur hauteur et allège d'une fenêtre (REQ-05).",
+        "properties": {
+          "label": {
+            "$ref": "#/$defs/Label"
+          },
+          "object_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "object_id",
+          "label"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "auto": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/AutoDimensions"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Options de la cotation automatique ; absentes : pas de cotation automatique."
+      },
+      "dimensions": {
+        "$ref": "#/$defs/Dimensions",
+        "description": "Cotes automatiques calculées, en mm du plan (ou `[u, z]` du dessin d'une élévation)."
+      },
+      "manual": {
+        "$ref": "#/$defs/Dimensions",
+        "description": "Cotes manuelles et repères d'altitude (S07.2), calculés depuis leurs accroches."
+      },
+      "style": {
+        "$ref": "#/$defs/DimensionStyle"
+      },
+      "target_id": {
+        "description": "Niveau ou élévation coté.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "target_id",
+      "style",
+      "dimensions",
+      "manual"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "dimension.list"
+}

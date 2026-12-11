@@ -56,9 +56,15 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 ## project.new
 
-- En bref : entrée `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays
-- Erreurs : `template_not_found` (aucun gabarit avant S01.6)
-- Story : S01.1
+- En bref : entrée `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
+- Erreurs : `template_not_found`
+- Story : S01.1, S01.6
+
+## project.set_info
+
+- En bref : fiche du projet ; entrée `{doc, client?, designer?, site_address?}`, chaque partie remplacée en entier, `null` l'efface, absente reste inchangée ; client `{name?, address?, phone?, email?}`, concepteur `{company_name?, address?, company_id?, phone?, email?, logo_asset_id?}`, adresse `{lines?, postal_code?, city?, country?}` ; logo = ressource ajoutée par `asset.add` ; en France, `company_id` est un SIRET (14 chiffres, clé de Luhn) ; sortie `{}` ; annulation : fiche précédente
+- Erreurs : `doc_not_found`, `invalid_input` (courriel, SIRET), `asset_not_found`
+- Story : S01.6
 
 ## project.describe_schema
 
@@ -672,14 +678,148 @@ Accès à un objet quelconque du projet par son identifiant, quelle que soit sa 
 - Erreurs : `doc_not_found`, `layer_not_found`, `object_not_found`, `layer_locked`
 - Story : S01.5
 
+# Domaine template : Gabarits
+
+Un gabarit est un point de départ de projet. Gabarit fourni : `maison-individuelle` (RDC et R+1,
+calques par défaut). Gabarits de l'utilisateur : archives `.plancraft` du stockage de
+l'application (`templates/<id>.plancraft`), nommés par le nom de leur projet. Un gabarit ne garde
+jamais la fiche client ni l'adresse du chantier.
+
+## template.list
+
+- En bref : entrée `{language?}` (langue des noms des gabarits fournis, défaut `fr`) ; sortie `{templates: [{template_id, name, source: "builtin"|"user"}]}`
+- Story : S01.6
+
+## template.save
+
+- En bref : entrée `{doc, name, include_objects?}` ; enregistre le projet comme gabarit de l'utilisateur : niveaux, calques, préférences, bibliothèques et fiche concepteur (avec son logo) ; avec `include_objects: true`, les objets dessinés aussi ; nom unique sans tenir compte de la casse ; sortie `{template_id}` ; hors historique
+- Erreurs : `doc_not_found`, `template_name_taken`, `io_error`
+- Story : S01.6
+
+# Domaine elevation : Élévations
+
+Façades et élévations intérieures (S06.3). Le projet garde la définition de chaque élévation
+(direction ou mur et côté, profondeur, échelle) ; le dessin est recalculé depuis le modèle à
+chaque lecture et suit donc toute modification. Projection orthogonale, arêtes cachées retirées,
+sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert aussi de vue pour
+`view.render`. Repère du dessin : `u` en mm depuis le bord gauche, `z` altitude absolue. Un repère
+(triangle et nom) est dessiné en plan pour chaque élévation.
+
+## elevation.create
+
+- En bref : entrée `{doc, kind: "facade"|"interior", direction?: "north"|"east"|"south"|"west"|degrés, all_facades?, wall_id?, side?: "left"|"right", depth?, name?, scale?}` ; sortie `{view_ids}` ; inverse : `elevation.restore`
+- Direction en degrés : azimut depuis le nord (axe `+y`), sens horaire ; `all_facades` crée les quatre façades selon les axes principaux des murs. Intérieure : le mur vu depuis son côté `side` (dans le sens du tracé), bornée par la pièce de ce côté.
+- Story : S06.3
+
+## elevation.update
+
+- En bref : entrée `{doc, view_id, depth?: mm|null, name?, scale?}` ; sortie `{view_id}` ; inverse : `elevation.restore`
+- Story : S06.3
+
+## elevation.delete
+
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `elevation.restore`
+- Story : S06.3
+
+## elevation.restore
+
+- En bref : inverse commun des commandes `elevation.*` : remet la liste complète des élévations
+- Story : S06.3
+
+## elevation.list
+
+- En bref : entrée `{doc}` ; sortie `{elevations: [{id, name, kind, azimuth?, wall_id?, side?, depth?, scale}]}`
+- Story : S06.3
+
+## elevation.drawing
+
+- En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
+- Story : S06.3
+
+# Domaine dimension : Cotes
+
+Cotation automatique (S07.1). Le projet garde, par niveau (vue plan) ou par élévation, les options
+de la cotation automatique et le style des cotes (`dimensions` du projet) ; les cotes sont
+recalculées depuis les murs et les ouvertures à chaque lecture : elles suivent toujours le modèle,
+et relancer `dimension.auto` ne remplace que les cotes automatiques. `view_id` désigne une vue plan
+de la session (son niveau actif) ou une élévation. En plan, quatre côtés selon les axes principaux
+du bâtiment, trois chaînes par côté de l'intérieur vers l'extérieur (ouvertures, décrochements,
+hors tout), une face de biais cotée parallèlement à elle-même ; en élévation, hauteurs des niveaux
+et allège et hauteur de chaque baie vue. Les textes sont placés sans se recouvrir : glissés le long
+de la cote, passés de l'autre côté de la ligne ou au-delà d'une extrémité, sinon éloignés avec une
+ligne de rappel.
+
+## dimension.auto
+
+- En bref : entrée `{doc, view_id, exterior?, interior?, openings?, opening_heights?}` (options vraies par défaut) ; sortie `{created, removed}` (cotes et notes automatiques après et avant) ; inverse : `dimension.restore`
+- `opening_heights` écrit près de chaque fenêtre « largeur × hauteur / all. allège » (`120 × 125 / all. 95`).
+- Story : S07.1
+
+## dimension.auto_style
+
+- En bref : entrée `{doc, view_id, arrow?: "tick"|"arrow"|"dot", text_mm?, unit?: "cm"|"mm"|"m", precision?, offset_mm?}` ; sortie `{view_id, style}` ; inverse : `dimension.restore`
+- Style par défaut : traits obliques, textes de 2,5 mm, chaînes tous les 8 mm (mm papier), unité d'affichage du projet (centimètres en France) au pas de 1. `precision` est le pas d'arrondi dans l'unité ; une demi-unité s'arrondit au-dessus (3425 mm au centimètre : `343`).
+- Story : S07.1
+
+## dimension.restore
+
+- En bref : inverse commun des commandes `dimension.*` : remet la cotation de toutes les vues
+- Story : S07.1
+
+## dimension.list
+
+- En bref : entrée `{doc, view_id}` ; sortie `{target_id, auto?, style, dimensions: {dimensions: [{kind, a, b, line, value, label: {text, at, angle, height, width, leader?, forced?}, objects, id?, arc?}], notes: [{object_id, label}]}, manual: {dimensions, marks: [{id, at, elevation, label}]}}`
+- `kind` : `exterior_openings`, `exterior_steps`, `exterior_overall`, `interior`, `opening`, `level_heights`, `opening_heights` ; cotes manuelles (S07.2) : `linear`, `angular`, `radius`. Points en mm du niveau, ou `[u, z]` du dessin d'une élévation.
+- Story : S07.1
+
+## dimension.create
+
+- En bref : entrée `{doc, view_id, kind: "linear"|"angular"|"radius", anchors: [{object_id, ref?} | {point}], orientation?: "aligned"|"horizontal"|"vertical", offset_mm?, override_text?}` ; sortie `{dimension_id, value}` (mm, ou degrés pour une cote angulaire) ; inverse : `dimension.restore`
+- Cote manuelle (S07.2) : deux accroches (linéaire), deux murs (angulaire, `object_id` sans `ref`), trois points d'un arc (rayon). `ref` d'un mur : `start`, `end` (ligne tracée), `start_left`, `start_right`, `end_left`, `end_right` (coins des faces, raccords compris), `center` ; d'une ouverture : `start`, `end`, `center`. Un point libre ne suit pas les objets. Valeur et position recalculées à chaque lecture ; supprimer un objet accroché supprime la cote dans la même opération (une annulation remet les deux). Dans une élévation, accroches par points libres `[u, z]` seulement.
+- `offset_mm` : décalage de la ligne de cote en mm papier (8 par défaut ; positif à gauche de la direction de cote), rayon de l'arc d'une cote angulaire. `override_text` s'affiche souligné à la place de la valeur.
+- Story : S07.2
+
+## dimension.update
+
+- En bref : entrée `{doc, dimension_id, offset_mm?, override_text?: texte|null, orientation?}` ; sortie `{dimension_id}` ; inverse : `dimension.restore`
+- Story : S07.2
+
+## dimension.delete
+
+- En bref : entrée `{doc, dimension_id}` (cote manuelle ou repère d'altitude) ; sortie `{}` ; inverse : `dimension.restore`
+- Story : S07.2
+
+## dimension.temporary
+
+- En bref : entrée `{doc, object_id}` (mur ou ouverture) ; sortie `{level_id, dimensions: [{id, value, from, to, other_id?}]}` ; lecture seule, rien n'est enregistré
+- `id` : mur `length` (ligne tracée), `neighbor_left`, `neighbor_right` (distance libre, face à face, au mur parallèle le plus proche de chaque côté du tracé, mesurée au milieu de la partie commune ; `other_id` : ce mur) ; ouverture `width`, `offset_start`, `offset_end` (du début du mur au tableau, du tableau à la fin du mur). Valeurs en mm, points en mm du niveau.
+- Pour piloter une cote, l'interface appelle `wall.update` ou `opening.update` avec la valeur voulue (outil `TemporaryTool` de la vue plan) : longueur → fin du mur déplacée, début fixe ; distance à un voisin → mur sélectionné déplacé parallèlement ; largeur → bord de départ fixe ; distance à une extrémité → ouverture déplacée.
+- Story : S07.4
+
+# Domaine level_mark : Repères d'altitude
+
+Repères d'altitude (S07.2), rangés avec la cotation de leur vue ; supprimés par `dimension.delete`.
+
+## level_mark.create
+
+- En bref : entrée `{doc, view_id, point?: [x, y], object_ref?: {object_id, ref?}}` ; sortie `{mark_id, elevation_mm}` ; inverse : `dimension.restore`
+- Altitude par rapport au zéro du projet, recalculée à chaque lecture : en plan, un point vise le dessus du plancher du niveau de la vue ; un mur, son pied (`ref: "top"` : son haut) ; une ouverture, son allège (`ref: "head"` : son linteau) ; un plancher, son dessus. En élévation, `point: [u, z]` vise l'altitude `z`. Affichage signé en mètres à deux décimales (`+2,70`, `-2,40`).
+- Story : S07.2
+
 # Domaine view : Vue
 
 État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs
 en millimètres, repère du projet (y vers le haut). Le zoom 1 montre le plan à sa taille papier
 (échelle `1:50` par défaut, 96 pixels par pouce) ; les traits sont en millimètres papier. Seul
 `view.plan.set` entre dans l'historique : zoomer, déplacer et cadrer ne s'annulent pas. Styles
-fournis : `standard` (murs hachurés) et `electricite` (murs en gris clair, symboles électriques en
-noir).
+fournis : `standard` (murs hachurés), `electricite` (murs en gris clair, symboles électriques en
+noir) et `plomberie` (murs en gris clair, appareils sanitaires et réseaux en noir).
+
+Vues enregistrées (S06.6) : réglages nommés rangés dans le projet (niveau, calques visibles, phase,
+échelle, style, cadrage), sans copie du modèle. Un projet neuf en reçoit cinq : Plan général,
+Électricité, Plomberie, Démolition (phase `demolition`) et Projet (phase `project`). Leur
+identifiant sert aussi de vue à `view.render`. La phase est rangée dès maintenant ; les objets
+seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.plan.set
 
@@ -713,6 +853,39 @@ noir).
 - En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; la vue `3d` arrive avec S06.2 ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
 - Story : S02.4
+
+## view.save
+
+- En bref : entrée `{doc, name, from_view_id?, level_id?, layers?, phase?: "existing"|"demolition"|"project"|"overlay", scale?: "1:50", style_id?, bbox?: [xmin, ymin, xmax, ymax], view_id?}` ; sortie `{view_id}` ; inverse : `view.restore`
+- Les réglages partent de la vue ouverte `from_view_id` (`plan` par défaut) : niveau affiché, calques non masqués (absent s'il n'y a rien de masqué : tous les calques, même ceux créés ensuite), phase, échelle, style, partie visible ; les champs donnés les remplacent. Nom unique sans tenir compte de la casse.
+- Erreurs : `doc_not_found`, `view_not_found`, `view_name_taken`, `level_not_found`, `layer_not_found`, `style_not_found`, `invalid_scale`, `invalid_input`
+- Story : S06.6
+
+## view.update
+
+- En bref : entrée `{doc, view_id, name?, level_id?, layers?, phase?, scale?, style_id?, bbox?}` ; `null` pour `level_id`, `layers`, `phase` ou `bbox` remet « celui de la vue où elle est appliquée », « tous les calques », « tous les objets » ; sortie `{view_id}` ; inverse : `view.restore`
+- Story : S06.6
+
+## view.delete
+
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `view.restore`. Le refus `view_in_use` (vue posée sur une planche) viendra avec les planches (E11).
+- Story : S06.6
+
+## view.restore
+
+- En bref : entrée `{doc, views}` ; remet la liste des vues enregistrées (annulation des trois commandes ci-dessus)
+- Story : S06.6
+
+## view.list
+
+- En bref : entrée `{doc}` ; sortie `{views: [{view_id, name, kind: "plan", builtin?, level_id?, layers?, phase?, scale: "1:50", style_id, bbox?}]}`
+- Story : S06.6
+
+## view.apply
+
+- En bref : entrée `{doc, view_id, target_view_id?}` (vue ouverte, `plan` par défaut) ; sortie `{}` ; état d'affichage seulement, hors historique
+- Recopie niveau (s'il est enregistré et existe encore), calques masqués (tous les calques hors des visibles), phase, échelle, style ; cadre `bbox` s'il est enregistré. `view.get` rend aussi `phase`.
+- Story : S06.6
 
 ## view.set_ghost_level
 

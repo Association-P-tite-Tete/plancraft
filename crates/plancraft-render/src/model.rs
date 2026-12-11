@@ -184,6 +184,8 @@ pub fn plan_scene(p: &Project) -> Scene {
                 });
             }
         }
+        // Repères des élévations (S06.3/REQ-07).
+        items.extend(crate::elevation::markers(p, level));
         for ring in &geom.outline {
             let mut closed = ring.clone();
             if let Some(first) = ring.first() {
@@ -443,7 +445,7 @@ fn hatch_family(material_id: &str) -> Option<&'static str> {
 
 /// Empreinte d'une forme (FNV-1a des coordonnées) : le pavage en cache est refait quand la
 /// géométrie change, y compris par un raccord avec un mur voisin.
-fn fingerprint(points: &[Point]) -> u64 {
+pub(crate) fn fingerprint(points: &[Point]) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for p in points {
         for v in p {

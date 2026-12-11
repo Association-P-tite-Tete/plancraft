@@ -62,6 +62,13 @@ error-level-not-empty = Le niveau « { $name } » contient { $objects } objet(s)
 
 view-plan-set-summary = Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille.
 view-get-summary = Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille.
+view-save-summary = Enregistre une vue nommée (niveau, calques visibles, phase, échelle, style, cadrage), à partir d'une vue ouverte.
+view-update-summary = Modifie le nom ou les réglages d'une vue enregistrée.
+view-delete-summary = Supprime une vue enregistrée.
+view-restore-summary = Remet les vues enregistrées (annulation des commandes de vues enregistrées).
+view-list-summary = Liste les vues enregistrées du projet avec leur nom, leur sorte et leurs réglages.
+view-apply-summary = Applique une vue enregistrée à une vue ouverte : niveau, calques visibles, phase, échelle, style et cadrage.
+error-view-name-taken = Une vue nommée « { $name } » existe déjà.
 view-zoom-summary = Zoome la vue plan autour d'un point qui reste fixe à l'écran.
 view-pan-summary = Déplace la vue plan.
 view-fit-summary = Cadre dans la vue tous les objets du niveau affiché.
@@ -234,3 +241,32 @@ error-layer-name-taken = Un calque nommé « { $name } » existe déjà.
 error-layer-not-found = Le calque « { $layer_id } » n'existe pas.
 error-layer-protected = Le calque « { $layer } » est le calque par défaut d'une catégorie : il ne peut pas être supprimé.
 error-layer-locked = Le calque « { $layer } » est verrouillé : ses objets ne peuvent pas être modifiés.
+
+template-list-summary = Liste les gabarits de projet : fournis et enregistrés par l'utilisateur.
+template-save-summary = Enregistre le projet comme gabarit de l'utilisateur, sans fiche client et, par défaut, sans objets dessinés.
+project-set-info-summary = Renseigne la fiche du projet : client, concepteur (avec logo) et adresse du chantier.
+error-template-name-taken = Un gabarit nommé « { $name } » existe déjà.
+
+# Commandes de test (S02.6), absentes du registre publié
+test-long-task-summary = Commande longue de test : avance par étapes et publie sa progression.
+test-long-task-progress = Étape de test en cours
+error-cancelled = La commande a été arrêtée à la demande.
+error-test-failure = Échec simulé à l'étape { $step }.
+
+# Élévations (S06.3)
+elevation-create-summary = Crée une façade (direction ou les quatre façades) ou l'élévation intérieure d'un mur.
+elevation-update-summary = Modifie la profondeur, le nom ou l'échelle d'une élévation.
+elevation-delete-summary = Supprime une élévation.
+elevation-restore-summary = Remet les élévations du projet (annulation des commandes d'élévation).
+elevation-list-summary = Liste les élévations du projet.
+elevation-drawing-summary = Renvoie le dessin vectoriel d'une élévation, arêtes cachées retirées.
+dimension-auto-summary = Cote automatiquement un niveau en plan ou une élévation (chaînes extérieures, pièces, ouvertures, hauteurs) ; relancée, elle ne remplace que les cotes automatiques.
+dimension-auto-style-summary = Règle le style des cotes d'une vue : extrémités, taille des textes, unité, arrondi, écart des chaînes.
+dimension-restore-summary = Remet la cotation des vues (annulation des commandes de cotation).
+dimension-list-summary = Renvoie les cotes automatiques d'une vue, calculées depuis le modèle.
+dimension-temporary-summary = Donne les cotes temporaires d'un mur (longueur, distances aux murs parallèles voisins) ou d'une ouverture (largeur, distances aux extrémités du mur), sans rien enregistrer.
+error-invalid-length = Valeur « { $text } » illisible : tape une longueur positive ou un calcul simple, par exemple 350-7 ou 120/2.
+dimension-create-summary = Pose une cote manuelle (linéaire, angulaire ou de rayon) accrochée aux objets ou à des points libres ; elle suit les objets.
+dimension-update-summary = Modifie le décalage, le texte forcé ou l'orientation d'une cote manuelle.
+dimension-delete-summary = Supprime une cote manuelle ou un repère d'altitude.
+level-mark-create-summary = Pose un repère d'altitude qui affiche l'altitude du point visé par rapport au zéro du projet (+2,70).

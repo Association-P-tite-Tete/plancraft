@@ -58,6 +58,9 @@ pub struct Project {
     pub modified_at: Timestamp,
     /// Niveaux du projet.
     pub levels: Vec<Level>,
+    /// Fiche du projet (S01.6) : client, concepteur, adresse du chantier.
+    #[serde(default, skip_serializing_if = "ProjectInfo::is_empty")]
+    pub info: ProjectInfo,
     /// Calques du projet (S01.5) : un calque par défaut par catégorie d'objets, puis ceux créés
     /// par l'utilisateur.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -66,6 +69,19 @@ pub struct Project {
     /// (identifiant d'objet → identifiant de calque) ; absent : calque par défaut.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub object_layers: BTreeMap<ProjectId, ProjectId>,
+    /// Élévations du projet (S06.3) : façades et élévations intérieures, recalculées depuis le
+    /// modèle à chaque lecture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub elevations: Vec<Elevation>,
+    /// Cotation des vues (S07.1), par niveau (vue plan) ou élévation : options de la cotation
+    /// automatique et style des cotes. Les cotes automatiques sont recalculées depuis le modèle
+    /// à chaque lecture : elles suivent toujours les murs et les ouvertures (REQ-06).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub dimensions: BTreeMap<ProjectId, ViewDimensions>,
+    /// Vues enregistrées (S06.6) : niveau, calques visibles, phase, échelle, style et cadrage,
+    /// réappliqués à la demande ; elles dessinent toujours l'état courant du modèle (REQ-07).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub views: Vec<SavedView>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1049,11 +1065,22 @@ impl Project {
                 slab_openings: Vec::new(),
                 stairs: Vec::new(),
             }],
+            info: ProjectInfo::default(),
             layers: default_layers(id, language.unwrap_or(default_language)),
             object_layers: BTreeMap::new(),
+            elevations: Vec::new(),
+            dimensions: BTreeMap::new(),
+            views: Vec::new(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
+        .with_builtin_views()
+    }
+
+    /// Le projet avec les vues fournies (S06.6/REQ-03) à la place de ses vues enregistrées.
+    fn with_builtin_views(mut self) -> Self {
+        self.views = builtin_views(self.id, &self.layers, &self.language);
+        self
     }
 
     /// Calque par défaut d'une catégorie.
@@ -1068,6 +1095,77 @@ impl Project {
             .get(&object)
             .and_then(|id| self.layers.iter().find(|l| l.id == *id))
             .or_else(|| self.default_layer(category))
+    }
+}
+
+/// Adresse postale (S01.6).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Address {
+    /// Lignes de voie (numéro, rue, complément).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub postal_code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub city: Option<String>,
+    /// Pays, code ISO 3166-1 alpha-2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(regex(pattern = r"^[A-Z]{2}$"))]
+    pub country: Option<String>,
+}
+
+/// Client du projet (S01.6/REQ-05) : données personnelles, retirées des gabarits.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Client {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<Address>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phone: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+}
+
+/// Concepteur du projet (S01.6/REQ-06).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Designer {
+    /// Raison sociale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub company_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<Address>,
+    /// Identifiant d'entreprise (SIRET en France…), contrôlé selon le pays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub company_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phone: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+    /// Logo : identifiant d'une ressource du projet (image).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logo_asset_id: Option<String>,
+}
+
+/// Fiche du projet (S01.6).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectInfo {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client: Option<Client>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub designer: Option<Designer>,
+    /// Adresse du chantier, distincte de celle du client (REQ-07).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site_address: Option<Address>,
+}
+
+impl ProjectInfo {
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
     }
 }
 
@@ -1138,6 +1236,268 @@ impl LayerCategory {
     }
 }
 
+/// Sorte d'élévation (S06.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ElevationKind {
+    /// Façade : tout le bâtiment vu de l'extérieur, dans une direction.
+    Facade,
+    /// Élévation intérieure : un mur vu depuis la pièce d'un de ses côtés.
+    Interior,
+}
+
+/// Élévation du projet (S06.3) : seulement sa définition ; le dessin est calculé depuis le
+/// modèle à chaque lecture, il suit donc toutes les modifications (REQ-08).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Elevation {
+    /// Identifiant stable (UUID v7), qui sert aussi d'identifiant de vue.
+    pub id: ProjectId,
+    /// Nom affiché, unique dans le projet (ex. `Façade sud`).
+    #[schemars(length(min = 1))]
+    pub name: String,
+    pub kind: ElevationKind,
+    /// Façade : direction vers laquelle elle est tournée, en degrés depuis le nord (axe `+y`)
+    /// dans le sens horaire (0 nord, 90 est, 180 sud, 270 ouest). Intérieure : calculée depuis
+    /// le mur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 360.0))]
+    pub azimuth: Option<f64>,
+    /// Élévation intérieure : mur regardé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_id: Option<ProjectId>,
+    /// Élévation intérieure : côté du mur d'où il est regardé, dans le sens du tracé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub side: Option<WallSide>,
+    /// Profondeur de vue en mm depuis le plan de vue ; absente : sans limite (REQ-09).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub depth: Option<f64>,
+    /// Dénominateur de l'échelle (50 pour 1:50).
+    #[schemars(range(min = 1, max = 100000))]
+    pub scale: u32,
+}
+
+/// Cotation d'une vue (S07.1) : niveau en plan ou élévation.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ViewDimensions {
+    /// Cotation automatique de la vue ; absente : aucune cote automatique.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto: Option<AutoDimensions>,
+    /// Style des cotes de la vue ; absent : style par défaut ([`DimensionStyle::default_for`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<DimensionStyle>,
+    /// Cotes posées à la main (S07.2), accrochées aux objets ou à des points libres ; valeur et
+    /// position recalculées à chaque lecture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub manual: Vec<ManualDimension>,
+    /// Repères d'altitude (S07.2/REQ-07).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub level_marks: Vec<LevelMark>,
+}
+
+impl ViewDimensions {
+    /// Rien d'enregistré : ni options, ni style, ni cote, ni repère.
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
+    }
+}
+
+/// Sorte de cote manuelle (S07.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ManualDimensionKind {
+    /// Distance entre deux accroches.
+    Linear,
+    /// Angle entre deux murs.
+    Angular,
+    /// Rayon du cercle qui passe par trois accroches.
+    Radius,
+}
+
+/// Orientation d'une cote linéaire (S07.2/REQ-02).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DimensionOrientation {
+    /// Parallèle aux deux accroches : distance vraie.
+    #[default]
+    Aligned,
+    /// Composante horizontale (`x` en plan, `u` en élévation).
+    Horizontal,
+    /// Composante verticale (`y` en plan, altitude en élévation).
+    Vertical,
+}
+
+/// Point d'un objet visé par une accroche.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AnchorRef {
+    /// Mur : départ de la ligne tracée ; ouverture : bord du tableau côté départ du mur.
+    Start,
+    /// Mur : fin de la ligne tracée ; ouverture : bord du tableau côté fin du mur.
+    End,
+    /// Mur : coin de la face gauche au départ (raccord compris).
+    StartLeft,
+    /// Mur : coin de la face droite au départ.
+    StartRight,
+    /// Mur : coin de la face gauche à la fin.
+    EndLeft,
+    /// Mur : coin de la face droite à la fin.
+    EndRight,
+    /// Milieu du mur ou de l'ouverture.
+    Center,
+    /// Repère d'altitude : haut du mur.
+    Top,
+    /// Repère d'altitude : allège de l'ouverture.
+    Sill,
+    /// Repère d'altitude : linteau de l'ouverture.
+    Head,
+}
+
+/// Accroche d'une cote ou d'un repère : un point d'un objet (`object_id` et `ref`) ou un point
+/// libre (`point`), qui ne bouge pas avec les objets (REQ-06).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Anchor {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub object_id: Option<ProjectId>,
+    /// Point de l'objet ; absent : l'objet entier (mur d'une cote angulaire) ou son milieu.
+    #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
+    pub reference: Option<AnchorRef>,
+    /// Point libre `[x, y]` en mm (`[u, z]` dans une élévation).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub point: Option<[f64; 2]>,
+}
+
+/// Cote manuelle (S07.2).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ManualDimension {
+    pub id: ProjectId,
+    pub kind: ManualDimensionKind,
+    /// Deux accroches (linéaire), deux murs (angulaire) ou trois points d'un arc (rayon).
+    pub anchors: Vec<Anchor>,
+    /// Cote linéaire seulement.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub orientation: DimensionOrientation,
+    /// Décalage de la ligne de cote depuis les points cotés, en mm papier (signé : à gauche de
+    /// la direction de cote quand il est positif ; rayon de l'arc d'une cote angulaire).
+    pub offset_mm: f64,
+    /// Texte affiché à la place de la valeur, dans un style distinct (REQ-09).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1))]
+    pub override_text: Option<String>,
+}
+
+/// Repère d'altitude (S07.2/REQ-07) : altitude du point visé par rapport au zéro du projet,
+/// recalculée à chaque lecture.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LevelMark {
+    pub id: ProjectId,
+    pub anchor: Anchor,
+}
+
+/// Options de la cotation automatique d'une vue (S07.1). Seules les options sont enregistrées :
+/// les chaînes de cotes sont calculées à la lecture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AutoDimensions {
+    /// Chaînes extérieures de chaque côté du bâtiment (REQ-01, REQ-02).
+    pub exterior: bool,
+    /// Deux dimensions intérieures de chaque pièce (REQ-03).
+    pub interior: bool,
+    /// Largeur et position des ouvertures (REQ-04).
+    pub openings: bool,
+    /// Largeur, hauteur et allège écrites près des fenêtres (REQ-05).
+    pub opening_heights: bool,
+}
+
+impl Default for AutoDimensions {
+    fn default() -> Self {
+        Self {
+            exterior: true,
+            interior: true,
+            openings: true,
+            opening_heights: true,
+        }
+    }
+}
+
+/// Extrémité d'une ligne de cote.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DimensionArrow {
+    /// Trait oblique (usage français).
+    #[default]
+    Tick,
+    /// Flèche.
+    Arrow,
+    /// Point.
+    Dot,
+}
+
+/// Unité des valeurs de cote.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DimensionUnit {
+    Mm,
+    #[default]
+    Cm,
+    M,
+}
+
+impl DimensionUnit {
+    /// Millimètres dans une unité.
+    pub fn mm(self) -> f64 {
+        match self {
+            Self::Mm => 1.0,
+            Self::Cm => 10.0,
+            Self::M => 1000.0,
+        }
+    }
+}
+
+/// Style des cotes d'une vue (S07.1/REQ-08, REQ-09).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DimensionStyle {
+    pub arrow: DimensionArrow,
+    /// Hauteur des textes, en mm sur le papier.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub text_mm: f64,
+    pub unit: DimensionUnit,
+    /// Pas d'arrondi des valeurs, dans l'unité de la cote (1 : au centimètre près en `cm`) ;
+    /// une demi-unité s'arrondit au-dessus.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub precision: f64,
+    /// Distance entre le bâtiment et la première chaîne, puis entre deux chaînes, en mm sur le
+    /// papier.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub offset_mm: f64,
+}
+
+impl DimensionStyle {
+    /// Style par défaut d'un projet : traits obliques, textes de 2,5 mm, chaînes tous les 8 mm,
+    /// valeurs dans l'unité d'affichage du projet (centimètres en France ; pieds et pouces non
+    /// pris en charge par les cotes : centimètres).
+    pub fn default_for(p: &Project) -> Self {
+        let (unit, precision) = match p.display_units.length {
+            LengthUnit::Millimeter => (DimensionUnit::Mm, 1.0),
+            LengthUnit::Meter => (DimensionUnit::M, 0.01),
+            LengthUnit::Centimeter | LengthUnit::FootInch => (DimensionUnit::Cm, 1.0),
+        };
+        Self {
+            arrow: DimensionArrow::Tick,
+            text_mm: 2.5,
+            unit,
+            precision,
+            offset_mm: 8.0,
+        }
+    }
+}
+
 /// Calque du projet (S01.5). La visibilité dépend de la vue (rangée dans la vue) ; le verrou
 /// vaut pour tout le projet.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1158,6 +1518,161 @@ pub struct DrawingLayer {
     /// Catégorie dont c'est le calque par défaut (calque protégé).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_for: Option<LayerCategory>,
+}
+
+/// Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ViewPhase {
+    Existing,
+    Demolition,
+    Project,
+    Overlay,
+}
+
+/// Vue fournie à la création d'un projet (S06.6/REQ-03).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BuiltinView {
+    General,
+    Electrical,
+    Plumbing,
+    Demolition,
+    Project,
+}
+
+impl BuiltinView {
+    pub const ALL: [BuiltinView; 5] = [
+        Self::General,
+        Self::Electrical,
+        Self::Plumbing,
+        Self::Demolition,
+        Self::Project,
+    ];
+
+    /// Nom de la vue dans la langue du projet (français, sinon anglais).
+    pub fn default_name(self, language: &str) -> &'static str {
+        let fr = language.starts_with("fr");
+        match (self, fr) {
+            (Self::General, true) => "Plan général",
+            (Self::General, false) => "General plan",
+            (Self::Electrical, true) => "Électricité",
+            (Self::Electrical, false) => "Electrical",
+            (Self::Plumbing, true) => "Plomberie",
+            (Self::Plumbing, false) => "Plumbing",
+            (Self::Demolition, true) => "Démolition",
+            (Self::Demolition, false) => "Demolition",
+            (Self::Project, true) => "Projet",
+            (Self::Project, false) => "Project",
+        }
+    }
+
+    /// Style d'affichage de la vue (S06.6/REQ-04).
+    pub fn style_id(self) -> &'static str {
+        match self {
+            Self::Electrical => "electricite",
+            Self::Plumbing => "plomberie",
+            _ => "standard",
+        }
+    }
+
+    /// Catégories dont les calques par défaut sont visibles ; `None` : tous les calques.
+    pub fn categories(self) -> Option<&'static [LayerCategory]> {
+        use LayerCategory as C;
+        match self {
+            Self::Electrical => Some(&[
+                C::Wall,
+                C::Opening,
+                C::Room,
+                C::Electrical,
+                C::Dimension,
+                C::Text,
+            ]),
+            Self::Plumbing => Some(&[
+                C::Wall,
+                C::Opening,
+                C::Room,
+                C::Plumbing,
+                C::Dimension,
+                C::Text,
+            ]),
+            _ => None,
+        }
+    }
+
+    pub fn phase(self) -> Option<ViewPhase> {
+        match self {
+            Self::Demolition => Some(ViewPhase::Demolition),
+            Self::Project => Some(ViewPhase::Project),
+            _ => None,
+        }
+    }
+}
+
+/// Échelle des vues fournies (1:50).
+pub const DEFAULT_VIEW_SCALE: u32 = 50;
+
+/// Vue enregistrée (S06.6) : réglages d'affichage nommés, sans copie du modèle.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SavedView {
+    /// Identifiant stable (UUID ; dérivé du projet pour les vues fournies).
+    pub id: ProjectId,
+    /// Nom affiché, unique dans le projet.
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Vue fournie dont elle est issue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub builtin: Option<BuiltinView>,
+    /// Niveau affiché ; absent : celui de la vue où elle est appliquée.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_id: Option<ProjectId>,
+    /// Calques visibles ; absent : tous les calques, ceux créés plus tard compris.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layers: Option<Vec<ProjectId>>,
+    /// Phase montrée (E16) ; absente : tous les objets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<ViewPhase>,
+    /// Dénominateur de l'échelle (50 pour 1:50).
+    #[schemars(range(min = 1, max = 100_000))]
+    pub scale: u32,
+    /// Style d'affichage (`standard`, `electricite`, `plomberie`).
+    #[schemars(length(min = 1))]
+    pub style_id: String,
+    /// Cadrage `[xmin, ymin, xmax, ymax]` en mm ; absent : celui de la vue où elle est
+    /// appliquée.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bbox: Option<[f64; 4]>,
+}
+
+/// Vues fournies d'un projet (S06.6/REQ-03), d'identifiants dérivés du projet ; les calques
+/// visibles sont les calques par défaut des catégories de chaque vue.
+pub fn builtin_views(
+    project: ProjectId,
+    layers: &[DrawingLayer],
+    language: &str,
+) -> Vec<SavedView> {
+    BuiltinView::ALL
+        .iter()
+        .enumerate()
+        .map(|(i, b)| SavedView {
+            id: derived_id(project, i as u32, b"view"),
+            name: b.default_name(language).to_owned(),
+            builtin: Some(*b),
+            level_id: None,
+            layers: b.categories().map(|cats| {
+                layers
+                    .iter()
+                    .filter(|l| l.default_for.is_some_and(|c| cats.contains(&c)))
+                    .map(|l| l.id)
+                    .collect()
+            }),
+            phase: b.phase(),
+            scale: DEFAULT_VIEW_SCALE,
+            style_id: b.style_id().to_owned(),
+            bbox: None,
+        })
+        .collect()
 }
 
 /// Calques par défaut d'un projet, un par catégorie, d'identifiants dérivés du projet.

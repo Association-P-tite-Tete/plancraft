@@ -1,0 +1,547 @@
+//! Élévations (S06.3) : façades et élévations intérieures.
+//!
+//! Le projet ne garde que la définition de chaque élévation (direction ou mur et côté,
+//! profondeur, échelle) ; le dessin est calculé à la lecture par `plancraft_geom::elevation`,
+//! toujours à jour du modèle (REQ-08). L'identifiant d'une élévation sert d'identifiant de vue
+//! (`view.render`).
+
+use plancraft_geom::elevation::{self, Drawing, ElevationError};
+use plancraft_model::{Elevation, ElevationKind, Project, ProjectId, WallSide};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::file::Nothing;
+use crate::project::Workspace;
+use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
+
+/// Échelle par défaut des élévations (1:50).
+pub const DEFAULT_SCALE: u32 = 50;
+
+/// Point cardinal d'une façade.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Cardinal {
+    North,
+    East,
+    South,
+    West,
+}
+
+impl Cardinal {
+    fn azimuth(self) -> f64 {
+        match self {
+            Self::North => 0.0,
+            Self::East => 90.0,
+            Self::South => 180.0,
+            Self::West => 270.0,
+        }
+    }
+}
+
+/// Direction d'une façade : point cardinal, ou azimut en degrés depuis le nord (sens horaire).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum Direction {
+    Cardinal(Cardinal),
+    Degrees(f64),
+}
+
+impl Direction {
+    fn azimuth(self) -> f64 {
+        match self {
+            Self::Cardinal(c) => c.azimuth(),
+            Self::Degrees(d) => d.rem_euclid(360.0),
+        }
+    }
+}
+
+fn invalid(command: &str, path: &str, detail: &str) -> CommandError {
+    CommandError::new(crate::codes::INVALID_INPUT)
+        .param("command", command.to_owned())
+        .param("field", path.to_owned())
+        .param("detail", detail.to_owned())
+        .at(path.to_owned())
+}
+
+fn wall_not_found(id: ProjectId) -> CommandError {
+    CommandError::new("wall_not_found")
+        .param("wall_id", id.to_string())
+        .at("/wall_id")
+}
+
+fn view_not_found(id: ProjectId) -> CommandError {
+    crate::view::view_not_found(&id.to_string())
+}
+
+/// Élévation `id` du projet.
+pub fn find(p: &Project, id: ProjectId) -> Result<&Elevation, CommandError> {
+    p.elevations
+        .iter()
+        .find(|e| e.id == id)
+        .ok_or_else(|| view_not_found(id))
+}
+
+/// Élévation désignée par un identifiant de vue (texte), s'il en est une.
+pub fn by_view<'a>(p: &'a Project, view: &str) -> Option<&'a Elevation> {
+    let id: ProjectId = view.parse().ok()?;
+    p.elevations.iter().find(|e| e.id == id)
+}
+
+fn is_fr(p: &Project) -> bool {
+    p.language.starts_with("fr")
+}
+
+/// Nom par défaut d'une façade, dans la langue du projet.
+fn facade_name(p: &Project, az: f64) -> String {
+    let k = elevation::cardinal(az);
+    if is_fr(p) {
+        ["Façade nord", "Façade est", "Façade sud", "Façade ouest"][k].to_owned()
+    } else {
+        [
+            "North elevation",
+            "East elevation",
+            "South elevation",
+            "West elevation",
+        ][k]
+            .to_owned()
+    }
+}
+
+/// `base`, ou `base 2`, `base 3`… : premier nom libre.
+fn free_name(p: &Project, base: &str, taken: &[String]) -> String {
+    let used = |n: &str| p.elevations.iter().any(|e| e.name == n) || taken.iter().any(|t| t == n);
+    if !used(base) {
+        return base.to_owned();
+    }
+    (2..)
+        .map(|k| format!("{base} {k}"))
+        .find(|n| !used(n))
+        .expect("nom libre")
+}
+
+/// Dessin d'une élévation, erreurs du registre.
+pub fn drawing(p: &Project, e: &Elevation) -> Result<Drawing, CommandError> {
+    elevation::drawing(p, e, &p.language).map_err(|err| match err {
+        ElevationError::WallNotFound(id) => wall_not_found(id),
+        ElevationError::Incomplete => CommandError::new("invalid_project")
+            .param("field", "/elevations")
+            .param("elevation_id", e.id.to_string()),
+    })
+}
+
+// --- elevation.restore (inverse commun) --------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RestoreInput {
+    /// Document visé.
+    pub doc: String,
+    /// Élévations du projet à remettre.
+    pub elevations: Vec<Elevation>,
+}
+
+/// `elevation.restore` : remet la liste des élévations (annulation des commandes `elevation.*`).
+pub struct ElevationRestore;
+impl CommandInfo for ElevationRestore {
+    type Input = RestoreInput;
+    type Output = Nothing;
+    const NAME: &'static str = "elevation.restore";
+    const SUMMARY_KEY: &'static str = "elevation-restore-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+}
+impl Mutation<Workspace> for ElevationRestore {
+    fn run(&self, input: RestoreInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let before = std::mem::replace(&mut p.elevations, input.elevations);
+        Ok(Done {
+            output: Nothing {},
+            inverse: restore(&input.doc, before),
+        })
+    }
+}
+
+fn restore(doc: &str, elevations: Vec<Elevation>) -> Inverse {
+    Inverse::new(
+        ElevationRestore::NAME,
+        RestoreInput {
+            doc: doc.to_owned(),
+            elevations,
+        },
+    )
+}
+
+// --- elevation.create ----------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreateInput {
+    /// Document visé.
+    pub doc: String,
+    pub kind: ElevationKind,
+    /// Façade : point cardinal (`north`, `east`, `south`, `west`) ou azimut en degrés depuis le
+    /// nord, sens horaire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction: Option<Direction>,
+    /// Façade : les quatre façades, selon les axes principaux du bâtiment (REQ-02).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub all_facades: bool,
+    /// Élévation intérieure : mur regardé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_id: Option<ProjectId>,
+    /// Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens
+    /// du tracé).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub side: Option<WallSide>,
+    /// Profondeur de vue en mm ; absente : sans limite (façade) ou jusqu'au mur (intérieure).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub depth: Option<f64>,
+    /// Nom ; par défaut « Façade sud », « Élévation 1 »…
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1))]
+    pub name: Option<String>,
+    /// Dénominateur de l'échelle (50 par défaut).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1, max = 100000))]
+    pub scale: Option<u32>,
+    /// Identifiants imposés (rejeu) ; par défaut de nouveaux.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ids: Option<Vec<ProjectId>>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct CreateOutput {
+    /// Vues créées : identifiants des élévations.
+    pub view_ids: Vec<ProjectId>,
+}
+
+/// Élévation à créer : azimut, mur, côté, nom par défaut.
+type Def = (Option<f64>, Option<ProjectId>, Option<WallSide>, String);
+
+pub struct ElevationCreate;
+impl CommandInfo for ElevationCreate {
+    type Input = CreateInput;
+    type Output = CreateOutput;
+    const NAME: &'static str = "elevation.create";
+    const SUMMARY_KEY: &'static str = "elevation-create-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "wall_not_found", "invalid_input"];
+}
+
+impl Mutation<Workspace> for ElevationCreate {
+    fn run(
+        &self,
+        input: CreateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<CreateOutput>, CommandError> {
+        let name = Self::NAME;
+        let p = &ws.doc(&input.doc)?.project;
+        let scale = input.scale.unwrap_or(DEFAULT_SCALE);
+        // Définitions : (azimut, mur, côté, nom par défaut).
+        let mut defs: Vec<Def> = Vec::new();
+        match input.kind {
+            ElevationKind::Facade => {
+                if input.wall_id.is_some() || input.side.is_some() {
+                    return Err(invalid(name, "/wall_id", "façade : pas de mur ni de côté"));
+                }
+                let azimuths: Vec<f64> = if input.all_facades {
+                    elevation::main_axes(p).to_vec()
+                } else {
+                    let d = input.direction.ok_or_else(|| {
+                        invalid(name, "/direction", "direction ou all_facades attendu")
+                    })?;
+                    vec![d.azimuth()]
+                };
+                for az in azimuths {
+                    defs.push((Some(az), None, None, facade_name(p, az)));
+                }
+            }
+            ElevationKind::Interior => {
+                if input.all_facades || input.direction.is_some() {
+                    return Err(invalid(
+                        name,
+                        "/direction",
+                        "élévation intérieure : mur et côté, pas de direction",
+                    ));
+                }
+                let wall = input
+                    .wall_id
+                    .ok_or_else(|| invalid(name, "/wall_id", "mur attendu"))?;
+                let side = input
+                    .side
+                    .ok_or_else(|| invalid(name, "/side", "côté attendu"))?;
+                if !p.levels.iter().flat_map(|l| &l.walls).any(|w| w.id == wall) {
+                    return Err(wall_not_found(wall));
+                }
+                let base = if is_fr(p) { "Élévation" } else { "Elevation" };
+                let n = p
+                    .elevations
+                    .iter()
+                    .filter(|e| e.kind == ElevationKind::Interior)
+                    .count()
+                    + 1;
+                defs.push((None, Some(wall), Some(side), format!("{base} {n}")));
+            }
+        }
+        if input.name.is_some() && defs.len() > 1 {
+            return Err(invalid(name, "/name", "un nom pour une seule élévation"));
+        }
+        if let Some(n) = &input.name {
+            if p.elevations.iter().any(|e| &e.name == n) {
+                return Err(invalid(name, "/name", "nom déjà pris"));
+            }
+        }
+        if let Some(ids) = &input.ids {
+            if ids.len() != defs.len() {
+                return Err(invalid(name, "/ids", "un identifiant par élévation"));
+            }
+        }
+        let ids: Vec<ProjectId> = match &input.ids {
+            Some(ids) => ids.clone(),
+            None => defs.iter().map(|_| ws.new_id()).collect(),
+        };
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let before = p.elevations.clone();
+        let mut taken: Vec<String> = Vec::new();
+        for (id, (azimuth, wall_id, side, default_name)) in ids.iter().zip(defs) {
+            let n = match &input.name {
+                Some(n) => n.clone(),
+                None => free_name(p, &default_name, &taken),
+            };
+            taken.push(n.clone());
+            p.elevations.push(Elevation {
+                id: *id,
+                name: n,
+                kind: input.kind,
+                azimuth,
+                wall_id,
+                side,
+                depth: input.depth,
+                scale,
+            });
+        }
+        Ok(Done {
+            output: CreateOutput { view_ids: ids },
+            inverse: restore(&input.doc, before),
+        })
+    }
+
+    fn recorded_input(&self, input: &Value, output: &CreateOutput) -> Value {
+        let mut v = input.clone();
+        v["ids"] = serde_json::to_value(&output.view_ids).expect("identifiants");
+        v
+    }
+}
+
+// --- elevation.update ----------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UpdateInput {
+    /// Document visé.
+    pub doc: String,
+    /// Élévation visée.
+    pub view_id: ProjectId,
+    /// Profondeur de vue en mm ; `null` : sans limite.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::template::present"
+    )]
+    #[schemars(with = "Option<f64>")]
+    pub depth: Option<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1))]
+    pub name: Option<String>,
+    /// Dénominateur de l'échelle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1, max = 100000))]
+    pub scale: Option<u32>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct ViewOutput {
+    pub view_id: ProjectId,
+}
+
+pub struct ElevationUpdate;
+impl CommandInfo for ElevationUpdate {
+    type Input = UpdateInput;
+    type Output = ViewOutput;
+    const NAME: &'static str = "elevation.update";
+    const SUMMARY_KEY: &'static str = "elevation-update-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "invalid_input"];
+}
+
+impl Mutation<Workspace> for ElevationUpdate {
+    fn run(
+        &self,
+        input: UpdateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<ViewOutput>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        find(p, input.view_id)?;
+        if let Some(n) = &input.name {
+            if p.elevations
+                .iter()
+                .any(|e| &e.name == n && e.id != input.view_id)
+            {
+                return Err(invalid(Self::NAME, "/name", "nom déjà pris"));
+            }
+        }
+        if let Some(Some(d)) = input.depth {
+            if d <= 0.0 {
+                return Err(invalid(
+                    Self::NAME,
+                    "/depth",
+                    "profondeur positive attendue",
+                ));
+            }
+        }
+        let before = p.elevations.clone();
+        let e = p
+            .elevations
+            .iter_mut()
+            .find(|e| e.id == input.view_id)
+            .expect("élévation trouvée");
+        if let Some(d) = input.depth {
+            e.depth = d;
+        }
+        if let Some(n) = input.name {
+            e.name = n;
+        }
+        if let Some(s) = input.scale {
+            e.scale = s;
+        }
+        Ok(Done {
+            output: ViewOutput {
+                view_id: input.view_id,
+            },
+            inverse: restore(&input.doc, before),
+        })
+    }
+}
+
+// --- elevation.delete ----------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DeleteInput {
+    /// Document visé.
+    pub doc: String,
+    /// Élévation visée.
+    pub view_id: ProjectId,
+}
+
+pub struct ElevationDelete;
+impl CommandInfo for ElevationDelete {
+    type Input = DeleteInput;
+    type Output = Nothing;
+    const NAME: &'static str = "elevation.delete";
+    const SUMMARY_KEY: &'static str = "elevation-delete-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found"];
+}
+
+impl Mutation<Workspace> for ElevationDelete {
+    fn run(&self, input: DeleteInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        find(p, input.view_id)?;
+        let before = p.elevations.clone();
+        p.elevations.retain(|e| e.id != input.view_id);
+        Ok(Done {
+            output: Nothing {},
+            inverse: restore(&input.doc, before),
+        })
+    }
+}
+
+// --- elevation.list ------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListInput {
+    /// Document visé.
+    pub doc: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListOutput {
+    pub elevations: Vec<Elevation>,
+}
+
+pub struct ElevationList;
+impl CommandInfo for ElevationList {
+    type Input = ListInput;
+    type Output = ListOutput;
+    const NAME: &'static str = "elevation.list";
+    const SUMMARY_KEY: &'static str = "elevation-list-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+}
+
+impl Query<Workspace> for ElevationList {
+    fn run(&self, input: ListInput, ws: &Workspace) -> Result<ListOutput, CommandError> {
+        Ok(ListOutput {
+            elevations: ws.doc(&input.doc)?.project.elevations.clone(),
+        })
+    }
+}
+
+// --- elevation.drawing ---------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DrawingInput {
+    /// Document visé.
+    pub doc: String,
+    /// Élévation visée.
+    pub view_id: ProjectId,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct DrawingOutput {
+    pub view_id: ProjectId,
+    pub name: String,
+    /// Échelle `1:50`.
+    pub scale: String,
+    /// Taille du dessin sur le papier `[largeur, hauteur]` en mm, à l'échelle (REQ-05).
+    pub paper_mm: [f64; 2],
+    /// Dessin vectoriel : traits `[u, z]` en mm (u depuis le bord gauche, z altitude), textes.
+    pub drawing: Drawing,
+}
+
+pub struct ElevationDrawing;
+impl CommandInfo for ElevationDrawing {
+    type Input = DrawingInput;
+    type Output = DrawingOutput;
+    const NAME: &'static str = "elevation.drawing";
+    const SUMMARY_KEY: &'static str = "elevation-drawing-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "wall_not_found"];
+}
+
+impl Query<Workspace> for ElevationDrawing {
+    fn run(&self, input: DrawingInput, ws: &Workspace) -> Result<DrawingOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        let e = find(p, input.view_id)?;
+        let d = drawing(p, e)?;
+        let [u0, z0, u1, z1] = d.bbox;
+        Ok(DrawingOutput {
+            view_id: e.id,
+            name: e.name.clone(),
+            scale: format!("1:{}", e.scale),
+            paper_mm: [
+                elevation::paper_mm(u1 - u0, e.scale),
+                elevation::paper_mm(z1 - z0, e.scale),
+            ],
+            drawing: d,
+        })
+    }
+}
+
+pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_mutation(ElevationCreate)?;
+    reg.register_mutation(ElevationUpdate)?;
+    reg.register_mutation(ElevationDelete)?;
+    reg.register_mutation(ElevationRestore)?;
+    reg.register_query(ElevationList)?;
+    reg.register_query(ElevationDrawing)
+}

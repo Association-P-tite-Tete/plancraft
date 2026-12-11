@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les élévations du projet.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Elevation": {
+        "additionalProperties": false,
+        "description": "Élévation du projet (S06.3) : seulement sa définition ; le dessin est calculé depuis le\nmodèle à chaque lecture, il suit donc toutes les modifications (REQ-08).",
+        "properties": {
+          "azimuth": {
+            "description": "Façade : direction vers laquelle elle est tournée, en degrés depuis le nord (axe `+y`)\ndans le sens horaire (0 nord, 90 est, 180 sud, 270 ouest). Intérieure : calculée depuis\nle mur.",
+            "format": "double",
+            "maximum": 360.0,
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "depth": {
+            "description": "Profondeur de vue en mm depuis le plan de vue ; absente : sans limite (REQ-09).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7), qui sert aussi d'identifiant de vue.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/ElevationKind"
+          },
+          "name": {
+            "description": "Nom affiché, unique dans le projet (ex. `Façade sud`).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "scale": {
+            "description": "Dénominateur de l'échelle (50 pour 1:50).",
+            "format": "uint32",
+            "maximum": 100000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WallSide"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Élévation intérieure : côté du mur d'où il est regardé, dans le sens du tracé."
+          },
+          "wall_id": {
+            "description": "Élévation intérieure : mur regardé.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "scale"
+        ],
+        "type": "object"
+      },
+      "ElevationKind": {
+        "description": "Sorte d'élévation (S06.3).",
+        "oneOf": [
+          {
+            "const": "facade",
+            "description": "Façade : tout le bâtiment vu de l'extérieur, dans une direction.",
+            "type": "string"
+          },
+          {
+            "const": "interior",
+            "description": "Élévation intérieure : un mur vu depuis la pièce d'un de ses côtés.",
+            "type": "string"
+          }
+        ]
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "elevations": {
+        "items": {
+          "$ref": "#/$defs/Elevation"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "elevations"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "elevation.list"
+}
