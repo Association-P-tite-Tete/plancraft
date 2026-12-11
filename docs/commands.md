@@ -57,7 +57,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
-| Vue (`view.*`) | [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.set_ghost_level`](#viewset_ghost_level), [`view.zoom`](#viewzoom) |
+| Vue (`view.*`) | [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
 | Fenêtres (`window.*`) | [`window.place`](#windowplace) |
@@ -2871,18 +2871,76 @@ Schéma : [`commands/template.save.schema.json`](commands/template.save.schema.j
 en millimètres, repère du projet (y vers le haut). Le zoom 1 montre le plan à sa taille papier
 (échelle `1:50` par défaut, 96 pixels par pouce) ; les traits sont en millimètres papier. Seul
 `view.plan.set` entre dans l'historique : zoomer, déplacer et cadrer ne s'annulent pas. Styles
-fournis : `standard` (murs hachurés) et `electricite` (murs en gris clair, symboles électriques en
-noir).
+fournis : `standard` (murs hachurés), `electricite` (murs en gris clair, symboles électriques en
+noir) et `plomberie` (murs en gris clair, appareils sanitaires et réseaux en noir).
+
+Vues enregistrées (S06.6) : réglages nommés rangés dans le projet (niveau, calques visibles, phase,
+échelle, style, cadrage), sans copie du modèle. Un projet neuf en reçoit cinq : Plan général,
+Électricité, Plomberie, Démolition (phase `demolition`) et Projet (phase `project`). Leur
+identifiant sert aussi de vue à `view.render`. La phase est rangée dès maintenant ; les objets
+seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `view.apply` | session | Applique une vue enregistrée à une vue ouverte : niveau, calques visibles, phase, échelle, style et cadrage. |
+| `view.delete` | write | Supprime une vue enregistrée. |
 | `view.fit` | session | Cadre dans la vue tous les objets du niveau affiché. |
 | `view.get` | read | Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille. |
+| `view.list` | read | Liste les vues enregistrées du projet avec leur nom, leur sorte et leurs réglages. |
 | `view.pan` | session | Déplace la vue plan. |
 | `view.plan.set` | write | Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille. |
 | `view.render` | read | Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs. |
+| `view.restore` | write | Remet les vues enregistrées (annulation des commandes de vues enregistrées). |
+| `view.save` | write | Enregistre une vue nommée (niveau, calques visibles, phase, échelle, style, cadrage), à partir d'une vue ouverte. |
 | `view.set_ghost_level` | write | Affiche en grisé un niveau voisin (inférieur, supérieur ou choisi) sous le niveau actif de la vue plan, ou le retire. |
+| `view.update` | write | Modifie le nom ou les réglages d'une vue enregistrée. |
 | `view.zoom` | session | Zoome la vue plan autour d'un point qui reste fixe à l'écran. |
+
+### `view.apply`
+
+**session** : Applique une vue enregistrée à une vue ouverte : niveau, calques visibles, phase, échelle, style et cadrage.
+
+- En bref : entrée `{doc, view_id, target_view_id?}` (vue ouverte, `plan` par défaut) ; sortie `{}` ; état d'affichage seulement, hors historique
+- Recopie niveau (s'il est enregistré et existe encore), calques masqués (tous les calques hors des visibles), phase, échelle, style ; cadre `bbox` s'il est enregistré. `view.get` rend aussi `phase`.
+- Story : S06.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `target_view_id` | texte ou `null` | non | Vue ouverte qui reprend ses réglages (par défaut `plan`). |
+| `view_id` | texte | oui | Vue enregistrée à appliquer. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.apply.schema.json`](commands/view.apply.schema.json)
+
+### `view.delete`
+
+**write** : Supprime une vue enregistrée.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `view.restore`. Le refus `view_in_use` (vue posée sur une planche) viendra avec les planches (E11).
+- Story : S06.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Vue enregistrée. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.delete.schema.json`](commands/view.delete.schema.json)
 
 ### `view.fit`
 
@@ -2937,6 +2995,7 @@ Sortie :
 | `grid_step` | nombre | oui | Pas de la grille en mm. |
 | `hidden_layers` | tableau de texte | oui | Calques masqués dans la vue (S01.5). |
 | `level_id` | texte ou `null` | non | Niveau affiché (après repli sur le rez-de-chaussée). |
+| `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non | Phase montrée (S06.6, E16). |
 | `scale` | texte | oui | Échelle `1:50`. |
 | `style_id` | texte | oui |  |
 | `view_id` | texte | oui |  |
@@ -2947,6 +3006,29 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
 
 Schéma : [`commands/view.get.schema.json`](commands/view.get.schema.json)
+
+### `view.list`
+
+**read** : Liste les vues enregistrées du projet avec leur nom, leur sorte et leurs réglages.
+
+- En bref : entrée `{doc}` ; sortie `{views: [{view_id, name, kind: "plan", builtin?, level_id?, layers?, phase?, scale: "1:50", style_id, bbox?}]}`
+- Story : S06.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `views` | tableau de ListedView | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/view.list.schema.json`](commands/view.list.schema.json)
 
 ### `view.pan`
 
@@ -2991,7 +3073,7 @@ Entrée :
 | `grid` | booléen ou `null` | non | Grille affichée. |
 | `level_id` | texte ou `null` | non | Niveau affiché. |
 | `scale` | texte ou `null` | non | Échelle `1:50`. |
-| `style_id` | texte ou `null` | non | Style d'affichage : `standard` ou `electricite`. |
+| `style_id` | texte ou `null` | non | Style d'affichage : `standard`, `electricite` ou `plomberie`. |
 | `view_id` | texte | oui | Vue visée (`plan` : vue créée avec le document). |
 | `viewport` | tableau de entier (min 0) ou `null` | non | Taille de la fenêtre en pixels `[largeur, hauteur]`. |
 
@@ -3023,7 +3105,7 @@ Entrée :
 | `labels` | booléen | non | Superpose l'identifiant court de chaque objet visible. |
 | `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue (ou celui des objets cadrés). |
 | `object_ids` | tableau de texte ou `null` | non | Objets à cadrer. |
-| `view` | texte | non | Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3) ou d'une autre vue ; `3d` arrive avec la vue 3D (S06.2). |
+| `view` | texte | non | Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3), d'une vue enregistrée (S06.6) ou d'une autre vue ouverte ; `3d` arrive avec la vue 3D (S06.2). |
 | `width` | entier ou `null` (min 1) | non | Largeur en pixels (1024 par défaut, 4096 au plus). |
 
 Sortie :
@@ -3040,6 +3122,62 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `object_not_found`, `render_unavailable`, `view_not_found`.
 
 Schéma : [`commands/view.render.schema.json`](commands/view.render.schema.json)
+
+### `view.restore`
+
+**write** : Remet les vues enregistrées (annulation des commandes de vues enregistrées).
+
+- En bref : entrée `{doc, views}` ; remet la liste des vues enregistrées (annulation des trois commandes ci-dessus)
+- Story : S06.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `views` | tableau de SavedView | oui | Vues enregistrées à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/view.restore.schema.json`](commands/view.restore.schema.json)
+
+### `view.save`
+
+**write** : Enregistre une vue nommée (niveau, calques visibles, phase, échelle, style, cadrage), à partir d'une vue ouverte.
+
+- En bref : entrée `{doc, name, from_view_id?, level_id?, layers?, phase?: "existing"|"demolition"|"project"|"overlay", scale?: "1:50", style_id?, bbox?: [xmin, ymin, xmax, ymax], view_id?}` ; sortie `{view_id}` ; inverse : `view.restore`
+- Les réglages partent de la vue ouverte `from_view_id` (`plan` par défaut) : niveau affiché, calques non masqués (absent s'il n'y a rien de masqué : tous les calques, même ceux créés ensuite), phase, échelle, style, partie visible ; les champs donnés les remplacent. Nom unique sans tenir compte de la casse.
+- Erreurs : `doc_not_found`, `view_not_found`, `view_name_taken`, `level_not_found`, `layer_not_found`, `style_not_found`, `invalid_scale`, `invalid_input`
+- Story : S06.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bbox` | tableau de nombre ou `null` | non | Cadrage `[xmin, ymin, xmax, ymax]` en mm. |
+| `doc` | texte | oui | Document visé. |
+| `from_view_id` | texte ou `null` | non | Vue ouverte dont les réglages sont repris (par défaut `plan`) ; les champs donnés ci-dessous les remplacent. |
+| `layers` | tableau de texte ou `null` | non | Calques visibles. |
+| `level_id` | texte ou `null` | non |  |
+| `name` | texte | oui | Nom, unique dans le projet. |
+| `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non |  |
+| `scale` | texte ou `null` | non | Échelle `1:50`. |
+| `style_id` | texte ou `null` | non | Style : `standard`, `electricite`, `plomberie`. |
+| `view_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `layer_not_found`, `level_not_found`, `style_not_found`, `view_name_taken`, `view_not_found`.
+
+Schéma : [`commands/view.save.schema.json`](commands/view.save.schema.json)
 
 ### `view.set_ghost_level`
 
@@ -3066,6 +3204,37 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `view_not_found`.
 
 Schéma : [`commands/view.set_ghost_level.schema.json`](commands/view.set_ghost_level.schema.json)
+
+### `view.update`
+
+**write** : Modifie le nom ou les réglages d'une vue enregistrée.
+
+- En bref : entrée `{doc, view_id, name?, level_id?, layers?, phase?, scale?, style_id?, bbox?}` ; `null` pour `level_id`, `layers`, `phase` ou `bbox` remet « celui de la vue où elle est appliquée », « tous les calques », « tous les objets » ; sortie `{view_id}` ; inverse : `view.restore`
+- Story : S06.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bbox` | tableau de nombre ou `null` | non | Cadrage ; `null` : celui de la vue où elle est appliquée. |
+| `doc` | texte | oui | Document visé. |
+| `layers` | tableau de texte ou `null` | non | Calques visibles ; `null` : tous. |
+| `level_id` | texte ou `null` | non | Niveau ; `null` : celui de la vue où elle est appliquée. |
+| `name` | texte ou `null` | non |  |
+| `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non | Phase ; `null` : tous les objets. |
+| `scale` | texte ou `null` | non | Échelle `1:50`. |
+| `style_id` | texte ou `null` | non |  |
+| `view_id` | texte | oui | Vue enregistrée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `layer_not_found`, `level_not_found`, `style_not_found`, `view_name_taken`, `view_not_found`.
+
+Schéma : [`commands/view.update.schema.json`](commands/view.update.schema.json)
 
 ### `view.zoom`
 

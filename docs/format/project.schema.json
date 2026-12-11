@@ -192,6 +192,17 @@
       ],
       "type": "object"
     },
+    "BuiltinView": {
+      "description": "Vue fournie à la création d'un projet (S06.6/REQ-03).",
+      "enum": [
+        "general",
+        "electrical",
+        "plumbing",
+        "demolition",
+        "project"
+      ],
+      "type": "string"
+    },
     "Ceiling": {
       "additionalProperties": false,
       "description": "Plafond d'une pièce (S04.4) : un ou plusieurs pans ; en chaque point la hauteur est celle du\npan le plus bas, plafonnée à `max_height` (faux plafond plat).",
@@ -1372,6 +1383,95 @@
       ],
       "type": "string"
     },
+    "SavedView": {
+      "additionalProperties": false,
+      "description": "Vue enregistrée (S06.6) : réglages d'affichage nommés, sans copie du modèle.",
+      "properties": {
+        "bbox": {
+          "description": "Cadrage `[xmin, ymin, xmax, ymax]` en mm ; absent : celui de la vue où elle est\nappliquée.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "builtin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuiltinView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Vue fournie dont elle est issue."
+        },
+        "id": {
+          "description": "Identifiant stable (UUID ; dérivé du projet pour les vues fournies).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "layers": {
+          "description": "Calques visibles ; absent : tous les calques, ceux créés plus tard compris.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "level_id": {
+          "description": "Niveau affiché ; absent : celui de la vue où elle est appliquée.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Nom affiché, unique dans le projet.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ViewPhase"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Phase montrée (E16) ; absente : tous les objets."
+        },
+        "scale": {
+          "description": "Dénominateur de l'échelle (50 pour 1:50).",
+          "format": "uint32",
+          "maximum": 100000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "style_id": {
+          "description": "Style d'affichage (`standard`, `electricite`, `plomberie`).",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "scale",
+        "style_id"
+      ],
+      "type": "object"
+    },
     "Shutter": {
       "additionalProperties": false,
       "description": "Volet roulant d'une fenêtre (S03.5/REQ-07).",
@@ -1746,6 +1846,16 @@
       },
       "type": "object"
     },
+    "ViewPhase": {
+      "description": "Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.",
+      "enum": [
+        "existing",
+        "demolition",
+        "project",
+        "overlay"
+      ],
+      "type": "string"
+    },
     "Wall": {
       "additionalProperties": false,
       "description": "Mur droit (S03.1). Seuls ses paramètres sont enregistrés : contour et raccords avec les murs\nvoisins sont calculés (`plancraft-geom`).",
@@ -2045,6 +2155,13 @@
       "format": "uint32",
       "minimum": 0,
       "type": "integer"
+    },
+    "views": {
+      "description": "Vues enregistrées (S06.6) : niveau, calques visibles, phase, échelle, style et cadrage,\nréappliqués à la demande ; elles dessinent toujours l'état courant du modèle (REQ-07).",
+      "items": {
+        "$ref": "#/$defs/SavedView"
+      },
+      "type": "array"
     },
     "wall_types": {
       "description": "Types de murs du projet (S03.2) : bibliothèque du pays à la création, puis ceux du projet.",

@@ -517,3 +517,65 @@ fn s07_2_cotes_manuelles() {
     assert!(plain.difference(&img, 64) > 0.0);
     reference(&img, "s07-2-cotes-manuelles");
 }
+
+/// S06.6 REQ-04, REQ-06, REQ-07 : une vue enregistrée se dessine avec ses réglages (style
+/// Électricité : murs grisés) et montre l'état courant du modèle.
+#[test]
+fn s06_6_vue_enregistree_rendue() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    let doc = t.doc.clone();
+    let views = t
+        .reg
+        .execute("view.list", json!({"doc": doc}), &mut t.ws)
+        .unwrap()
+        .output["views"]
+        .clone();
+    let elec = views
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["builtin"] == "electrical")
+        .unwrap()["view_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let size = json!({"width": 400, "height": 300});
+    let mut input = size.clone();
+    input["view"] = elec.clone().into();
+    let Some((out, saved)) = t.render(input.clone()).unwrap() else {
+        return;
+    };
+    assert_eq!(out["scale"], "1:50");
+    // Murs grisés : aucun pixel sombre dans le style Électricité.
+    let dark_px = |img: &Image| {
+        (0..img.height)
+            .flat_map(|y| (0..img.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| dark(img.pixel(x, y)))
+            .count()
+    };
+    assert_eq!(dark_px(&saved), 0);
+    let (_, plan) = t.render(size.clone()).unwrap().unwrap();
+    assert!(dark_px(&plan) > 0);
+    // Même rendu que la vue ouverte une fois la vue appliquée (REQ-06).
+    t.reg
+        .execute(
+            "view.apply",
+            json!({"doc": doc, "view_id": elec}),
+            &mut t.ws,
+        )
+        .unwrap();
+    let (_, applied) = t.render(size).unwrap().unwrap();
+    assert!(applied.difference(&saved, 0) == 0.0);
+    // Mur ajouté : visible dans la vue enregistrée (REQ-07).
+    let level = t.ws.docs[&doc].project.levels[0].id;
+    t.reg
+        .execute(
+            "wall.create",
+            json!({"doc": doc, "level_id": level, "points": [[0, 3000], [8000, 3000]]}),
+            &mut t.ws,
+        )
+        .unwrap();
+    let (_, after) = t.render(input).unwrap().unwrap();
+    assert!(after.difference(&saved, 16) > 0.001);
+}

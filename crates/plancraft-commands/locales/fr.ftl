@@ -62,6 +62,13 @@ error-level-not-empty = Le niveau « { $name } » contient { $objects } objet(s)
 
 view-plan-set-summary = Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille.
 view-get-summary = Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille.
+view-save-summary = Enregistre une vue nommée (niveau, calques visibles, phase, échelle, style, cadrage), à partir d'une vue ouverte.
+view-update-summary = Modifie le nom ou les réglages d'une vue enregistrée.
+view-delete-summary = Supprime une vue enregistrée.
+view-restore-summary = Remet les vues enregistrées (annulation des commandes de vues enregistrées).
+view-list-summary = Liste les vues enregistrées du projet avec leur nom, leur sorte et leurs réglages.
+view-apply-summary = Applique une vue enregistrée à une vue ouverte : niveau, calques visibles, phase, échelle, style et cadrage.
+error-view-name-taken = Une vue nommée « { $name } » existe déjà.
 view-zoom-summary = Zoome la vue plan autour d'un point qui reste fixe à l'écran.
 view-pan-summary = Déplace la vue plan.
 view-fit-summary = Cadre dans la vue tous les objets du niveau affiché.
