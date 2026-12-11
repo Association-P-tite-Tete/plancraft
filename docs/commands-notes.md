@@ -789,6 +789,13 @@ ligne de rappel.
 - En bref : entrée `{doc, dimension_id}` (cote manuelle ou repère d'altitude) ; sortie `{}` ; inverse : `dimension.restore`
 - Story : S07.2
 
+## dimension.temporary
+
+- En bref : entrée `{doc, object_id}` (mur ou ouverture) ; sortie `{level_id, dimensions: [{id, value, from, to, other_id?}]}` ; lecture seule, rien n'est enregistré
+- `id` : mur `length` (ligne tracée), `neighbor_left`, `neighbor_right` (distance libre, face à face, au mur parallèle le plus proche de chaque côté du tracé, mesurée au milieu de la partie commune ; `other_id` : ce mur) ; ouverture `width`, `offset_start`, `offset_end` (du début du mur au tableau, du tableau à la fin du mur). Valeurs en mm, points en mm du niveau.
+- Pour piloter une cote, l'interface appelle `wall.update` ou `opening.update` avec la valeur voulue (outil `TemporaryTool` de la vue plan) : longueur → fin du mur déplacée, début fixe ; distance à un voisin → mur sélectionné déplacé parallèlement ; largeur → bord de départ fixe ; distance à une extrémité → ouverture déplacée.
+- Story : S07.4
+
 # Domaine level_mark : Repères d'altitude
 
 Repères d'altitude (S07.2), rangés avec la cotation de leur vue ; supprimés par `dimension.delete`.

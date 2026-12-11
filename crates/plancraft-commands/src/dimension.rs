@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 
 use plancraft_geom::dimension::{self, Dimensions};
+use plancraft_geom::temporary::Temporary;
 use plancraft_model::{
     AutoDimensions, DimensionArrow, DimensionStyle, DimensionUnit, Project, ProjectId,
     ViewDimensions,
@@ -341,9 +342,46 @@ impl Query<Workspace> for DimensionList {
     }
 }
 
+// --- dimension.temporary (S07.4) -------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TemporaryInput {
+    /// Document visé.
+    pub doc: String,
+    /// Objet sélectionné : mur ou ouverture.
+    pub object_id: ProjectId,
+}
+
+pub struct DimensionTemporary;
+impl CommandInfo for DimensionTemporary {
+    type Input = TemporaryInput;
+    type Output = Temporary;
+    const NAME: &'static str = "dimension.temporary";
+    const SUMMARY_KEY: &'static str = "dimension-temporary-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "object_not_found"];
+}
+
+/// Cotes temporaires de l'objet `id`, calculées depuis le modèle (lecture seule, rien n'est
+/// enregistré).
+pub fn temporary(p: &Project, id: ProjectId) -> Result<Temporary, CommandError> {
+    plancraft_geom::temporary::temporary(p, id).ok_or_else(|| {
+        CommandError::new("object_not_found")
+            .param("object_id", id.to_string())
+            .at("/object_id")
+    })
+}
+
+impl Query<Workspace> for DimensionTemporary {
+    fn run(&self, input: TemporaryInput, ws: &Workspace) -> Result<Temporary, CommandError> {
+        temporary(&ws.doc(&input.doc)?.project, input.object_id)
+    }
+}
+
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(DimensionAuto)?;
     reg.register_mutation(DimensionAutoStyle)?;
     reg.register_mutation(DimensionRestore)?;
-    reg.register_query(DimensionList)
+    reg.register_query(DimensionList)?;
+    reg.register_query(DimensionTemporary)
 }

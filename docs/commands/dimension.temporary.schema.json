@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne les cotes temporaires d'un mur (longueur, distances aux murs parallèles voisins) ou d'une ouverture (largeur, distances aux extrémités du mur), sans rien enregistrer.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "object_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "object_id": {
+        "description": "Objet sélectionné : mur ou ouverture.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "object_id"
+    ],
+    "title": "TemporaryInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "TemporaryDimension": {
+        "description": "Cote temporaire : valeur en mm entre deux points mesurés (`from`, `to`, mm du niveau).",
+        "properties": {
+          "from": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "id": {
+            "$ref": "#/$defs/TemporaryId"
+          },
+          "other_id": {
+            "description": "Mur voisin mesuré (distances aux murs parallèles).",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "value": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "value",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "TemporaryId": {
+        "description": "Cote temporaire pilotable.",
+        "oneOf": [
+          {
+            "const": "length",
+            "description": "Longueur du mur (ligne tracée).",
+            "type": "string"
+          },
+          {
+            "const": "neighbor_left",
+            "description": "Distance libre au mur parallèle voisin, à gauche du tracé.",
+            "type": "string"
+          },
+          {
+            "const": "neighbor_right",
+            "description": "Distance libre au mur parallèle voisin, à droite du tracé.",
+            "type": "string"
+          },
+          {
+            "const": "width",
+            "description": "Largeur de tableau de l'ouverture.",
+            "type": "string"
+          },
+          {
+            "const": "offset_start",
+            "description": "Distance du début du mur au tableau.",
+            "type": "string"
+          },
+          {
+            "const": "offset_end",
+            "description": "Distance du tableau à la fin du mur.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Objet sélectionné et ses cotes temporaires.",
+    "properties": {
+      "dimensions": {
+        "items": {
+          "$ref": "#/$defs/TemporaryDimension"
+        },
+        "type": "array"
+      },
+      "level_id": {
+        "description": "Niveau de l'objet.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "level_id",
+      "dimensions"
+    ],
+    "title": "Temporary",
+    "type": "object"
+  },
+  "title": "dimension.temporary"
+}

@@ -342,6 +342,9 @@ const LEVEL_MARK: CategoryStyle = CategoryStyle {
     fill: None,
 };
 
+/// Couleur des cotes temporaires (S07.4), distincte des cotes du dessin.
+const TEMPORARY_BLUE: [u8; 4] = [0, 122, 204, 255];
+
 fn solid(stroke_mm: f64, color: [u8; 4], fill: Option<[u8; 4]>) -> CategoryStyle {
     CategoryStyle {
         stroke_mm,
@@ -382,6 +385,12 @@ pub fn styles() -> Vec<Style> {
             // Cotes (S07.1) : lignes fines, extrémités plus marquées.
             ("dimension", solid(0.18, BLACK, None)),
             ("dimension_mark", solid(0.35, BLACK, Some(BLACK))),
+            // Cotes temporaires (S07.4) : couleur d'interface, jamais imprimées comme cotes.
+            ("temporary", solid(0.25, TEMPORARY_BLUE, None)),
+            (
+                "temporary_mark",
+                solid(0.35, TEMPORARY_BLUE, Some(TEMPORARY_BLUE)),
+            ),
             (
                 "height_threshold",
                 CategoryStyle {
@@ -430,6 +439,11 @@ pub fn styles() -> Vec<Style> {
             ("label_background", solid(0.0, WHITE, Some(WHITE))),
             ("dimension", solid(0.18, BLACK, None)),
             ("dimension_mark", solid(0.25, BLACK, Some(BLACK))),
+            ("temporary", solid(0.25, TEMPORARY_BLUE, None)),
+            (
+                "temporary_mark",
+                solid(0.35, TEMPORARY_BLUE, Some(TEMPORARY_BLUE)),
+            ),
             (
                 "hidden",
                 CategoryStyle {
