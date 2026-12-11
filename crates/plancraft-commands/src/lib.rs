@@ -58,6 +58,7 @@ pub mod project;
 mod registry;
 pub mod room;
 pub mod rules;
+pub mod saved_view;
 pub mod slab;
 pub mod slab_opening;
 pub mod stair;

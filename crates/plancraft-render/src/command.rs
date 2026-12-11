@@ -29,8 +29,8 @@ const LABEL_PX: f64 = 12.0;
 pub struct RenderInput {
     /// Document visé.
     pub doc: String,
-    /// Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3) ou d'une autre
-    /// vue ; `3d` arrive avec la vue 3D (S06.2).
+    /// Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3), d'une vue
+    /// enregistrée (S06.6) ou d'une autre vue ouverte ; `3d` arrive avec la vue 3D (S06.2).
     #[serde(default = "plan")]
     pub view: String,
     /// Niveau ; par défaut celui de la vue (ou celui des objets cadrés).
@@ -228,7 +228,16 @@ impl Query<Workspace> for ViewRender {
         if let Some(e) = plancraft_commands::elevation::by_view(p, &input.view) {
             return self.render_elevation(p, e, [w.max(1), h.max(1)]);
         }
-        let mut v: PlanView = view(ws, &input.doc, &input.view)?.clone();
+        // Vue enregistrée (S06.6/REQ-06) : ses réglages appliqués à la vue plan du document.
+        let saved = plancraft_commands::saved_view::by_view(p, &input.view);
+        let mut v: PlanView = match saved {
+            Some(s) => {
+                let mut v = view(ws, &input.doc, plancraft_commands::view::DEFAULT_VIEW)?.clone();
+                plancraft_commands::saved_view::apply(p, s, &mut v);
+                v
+            }
+            None => view(ws, &input.doc, &input.view)?.clone(),
+        };
         v.viewport = [w.max(1), h.max(1)];
         // Objets des calques masqués dans la vue retirés (S01.5/REQ-05).
         let mut scene: Scene = plan_scene(&plancraft_commands::layer::visible_project(
@@ -240,7 +249,7 @@ impl Query<Workspace> for ViewRender {
             .items
             .extend(crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?);
         // Objets à cadrer : ils doivent exister ; leur niveau sert de niveau par défaut.
-        let mut target: Option<[f64; 4]> = input.bbox;
+        let mut target: Option<[f64; 4]> = input.bbox.or(saved.and_then(|s| s.bbox));
         let mut level = input.level_id;
         if let Some(ids) = &input.object_ids {
             for (i, id) in ids.iter().enumerate() {

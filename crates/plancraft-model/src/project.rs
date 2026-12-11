@@ -78,6 +78,10 @@ pub struct Project {
     /// à chaque lecture : elles suivent toujours les murs et les ouvertures (REQ-06).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub dimensions: BTreeMap<ProjectId, ViewDimensions>,
+    /// Vues enregistrées (S06.6) : niveau, calques visibles, phase, échelle, style et cadrage,
+    /// réappliqués à la demande ; elles dessinent toujours l'état courant du modèle (REQ-07).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub views: Vec<SavedView>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1066,9 +1070,17 @@ impl Project {
             object_layers: BTreeMap::new(),
             elevations: Vec::new(),
             dimensions: BTreeMap::new(),
+            views: Vec::new(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
+        .with_builtin_views()
+    }
+
+    /// Le projet avec les vues fournies (S06.6/REQ-03) à la place de ses vues enregistrées.
+    fn with_builtin_views(mut self) -> Self {
+        self.views = builtin_views(self.id, &self.layers, &self.language);
+        self
     }
 
     /// Calque par défaut d'une catégorie.
@@ -1506,6 +1518,161 @@ pub struct DrawingLayer {
     /// Catégorie dont c'est le calque par défaut (calque protégé).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_for: Option<LayerCategory>,
+}
+
+/// Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ViewPhase {
+    Existing,
+    Demolition,
+    Project,
+    Overlay,
+}
+
+/// Vue fournie à la création d'un projet (S06.6/REQ-03).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BuiltinView {
+    General,
+    Electrical,
+    Plumbing,
+    Demolition,
+    Project,
+}
+
+impl BuiltinView {
+    pub const ALL: [BuiltinView; 5] = [
+        Self::General,
+        Self::Electrical,
+        Self::Plumbing,
+        Self::Demolition,
+        Self::Project,
+    ];
+
+    /// Nom de la vue dans la langue du projet (français, sinon anglais).
+    pub fn default_name(self, language: &str) -> &'static str {
+        let fr = language.starts_with("fr");
+        match (self, fr) {
+            (Self::General, true) => "Plan général",
+            (Self::General, false) => "General plan",
+            (Self::Electrical, true) => "Électricité",
+            (Self::Electrical, false) => "Electrical",
+            (Self::Plumbing, true) => "Plomberie",
+            (Self::Plumbing, false) => "Plumbing",
+            (Self::Demolition, true) => "Démolition",
+            (Self::Demolition, false) => "Demolition",
+            (Self::Project, true) => "Projet",
+            (Self::Project, false) => "Project",
+        }
+    }
+
+    /// Style d'affichage de la vue (S06.6/REQ-04).
+    pub fn style_id(self) -> &'static str {
+        match self {
+            Self::Electrical => "electricite",
+            Self::Plumbing => "plomberie",
+            _ => "standard",
+        }
+    }
+
+    /// Catégories dont les calques par défaut sont visibles ; `None` : tous les calques.
+    pub fn categories(self) -> Option<&'static [LayerCategory]> {
+        use LayerCategory as C;
+        match self {
+            Self::Electrical => Some(&[
+                C::Wall,
+                C::Opening,
+                C::Room,
+                C::Electrical,
+                C::Dimension,
+                C::Text,
+            ]),
+            Self::Plumbing => Some(&[
+                C::Wall,
+                C::Opening,
+                C::Room,
+                C::Plumbing,
+                C::Dimension,
+                C::Text,
+            ]),
+            _ => None,
+        }
+    }
+
+    pub fn phase(self) -> Option<ViewPhase> {
+        match self {
+            Self::Demolition => Some(ViewPhase::Demolition),
+            Self::Project => Some(ViewPhase::Project),
+            _ => None,
+        }
+    }
+}
+
+/// Échelle des vues fournies (1:50).
+pub const DEFAULT_VIEW_SCALE: u32 = 50;
+
+/// Vue enregistrée (S06.6) : réglages d'affichage nommés, sans copie du modèle.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SavedView {
+    /// Identifiant stable (UUID ; dérivé du projet pour les vues fournies).
+    pub id: ProjectId,
+    /// Nom affiché, unique dans le projet.
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Vue fournie dont elle est issue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub builtin: Option<BuiltinView>,
+    /// Niveau affiché ; absent : celui de la vue où elle est appliquée.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_id: Option<ProjectId>,
+    /// Calques visibles ; absent : tous les calques, ceux créés plus tard compris.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layers: Option<Vec<ProjectId>>,
+    /// Phase montrée (E16) ; absente : tous les objets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<ViewPhase>,
+    /// Dénominateur de l'échelle (50 pour 1:50).
+    #[schemars(range(min = 1, max = 100_000))]
+    pub scale: u32,
+    /// Style d'affichage (`standard`, `electricite`, `plomberie`).
+    #[schemars(length(min = 1))]
+    pub style_id: String,
+    /// Cadrage `[xmin, ymin, xmax, ymax]` en mm ; absent : celui de la vue où elle est
+    /// appliquée.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bbox: Option<[f64; 4]>,
+}
+
+/// Vues fournies d'un projet (S06.6/REQ-03), d'identifiants dérivés du projet ; les calques
+/// visibles sont les calques par défaut des catégories de chaque vue.
+pub fn builtin_views(
+    project: ProjectId,
+    layers: &[DrawingLayer],
+    language: &str,
+) -> Vec<SavedView> {
+    BuiltinView::ALL
+        .iter()
+        .enumerate()
+        .map(|(i, b)| SavedView {
+            id: derived_id(project, i as u32, b"view"),
+            name: b.default_name(language).to_owned(),
+            builtin: Some(*b),
+            level_id: None,
+            layers: b.categories().map(|cats| {
+                layers
+                    .iter()
+                    .filter(|l| l.default_for.is_some_and(|c| cats.contains(&c)))
+                    .map(|l| l.id)
+                    .collect()
+            }),
+            phase: b.phase(),
+            scale: DEFAULT_VIEW_SCALE,
+            style_id: b.style_id().to_owned(),
+            bbox: None,
+        })
+        .collect()
 }
 
 /// Calques par défaut d'un projet, un par catégorie, d'identifiants dérivés du projet.

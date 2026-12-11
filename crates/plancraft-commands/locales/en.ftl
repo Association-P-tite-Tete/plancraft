@@ -157,6 +157,13 @@ error-image-too-large = Image too large: at most { $max } pixels per side.
 error-render-unavailable = No renderer is available on this machine.
 
 view-set-ghost-level-summary = Shows a neighbouring level (below, above or chosen) greyed out under the active level of the plan view, or removes it.
+view-save-summary = Saves a named view (level, visible layers, phase, scale, style, framing) from an open view.
+view-update-summary = Changes the name or settings of a saved view.
+view-delete-summary = Deletes a saved view.
+view-restore-summary = Restores the saved views (undo of saved view commands).
+view-list-summary = Lists the project's saved views with their name, kind and settings.
+view-apply-summary = Applies a saved view to an open view: level, visible layers, phase, scale, style and framing.
+error-view-name-taken = A view named "{ $name }" already exists.
 
 layer-create-summary = Creates a named layer, visible and unlocked.
 layer-update-summary = Renames a layer, changes its colour, locks or unlocks it, hides or shows it in views.

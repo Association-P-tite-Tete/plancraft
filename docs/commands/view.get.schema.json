@@ -51,6 +51,16 @@
           "above"
         ],
         "type": "string"
+      },
+      "ViewPhase": {
+        "description": "Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.",
+        "enum": [
+          "existing",
+          "demolition",
+          "project",
+          "overlay"
+        ],
+        "type": "string"
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -110,6 +120,17 @@
           "string",
           "null"
         ]
+      },
+      "phase": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ViewPhase"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Phase montrée (S06.6, E16)."
       },
       "scale": {
         "description": "Échelle `1:50`.",

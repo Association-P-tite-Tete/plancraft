@@ -680,3 +680,42 @@ fn s07_2_cotes_manuelles_et_migration() {
     let v16: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
     assert_eq!(plancraft_model::v16_to_v17(v16.clone()).unwrap(), v16);
 }
+
+/// S06.6 : vues enregistrées ; migration v17 → v18 qui ajoute les vues fournies.
+#[test]
+fn s06_6_vues_enregistrees_et_migration() {
+    use plancraft_model::{BuiltinView, LayerCategory, ViewPhase};
+    let mut p = sample();
+    // Vues fournies à la création, nommées dans la langue du projet.
+    let names: Vec<&str> = p.views.iter().map(|v| v.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "Plan général",
+            "Électricité",
+            "Plomberie",
+            "Démolition",
+            "Projet"
+        ]
+    );
+    let elec = &p.views[1];
+    assert_eq!(elec.builtin, Some(BuiltinView::Electrical));
+    let layers = elec.layers.as_ref().unwrap();
+    assert!(layers.contains(&p.default_layer(LayerCategory::Electrical).unwrap().id));
+    assert!(!layers.contains(&p.default_layer(LayerCategory::Furniture).unwrap().id));
+    assert_eq!(p.views[3].phase, Some(ViewPhase::Demolition));
+    p.views[0].bbox = Some([0.0, 0.0, 8000.0, 6000.0]);
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    // Fichier v17 sans vues : la migration ajoute les mêmes vues fournies.
+    let mut v17: Value = serde_json::from_slice(&bytes).unwrap();
+    v17.as_object_mut().unwrap().remove("views");
+    v17["schema_version"] = json!(17);
+    let v18 = plancraft_model::v17_to_v18(v17.clone()).unwrap();
+    assert_eq!(plancraft_model::v17_to_v18(v18.clone()).unwrap(), v18);
+    let read = read_project(&serde_json::to_vec(&v17).unwrap()).unwrap();
+    assert_eq!(read.views, sample().views);
+    let mut bad: Value = serde_json::from_slice(&bytes).unwrap();
+    bad["views"][0]["scale"] = json!(0);
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+}

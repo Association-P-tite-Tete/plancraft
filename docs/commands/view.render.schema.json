@@ -67,7 +67,7 @@
       },
       "view": {
         "default": "plan",
-        "description": "Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3) ou d'une autre\nvue ; `3d` arrive avec la vue 3D (S06.2).",
+        "description": "Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3), d'une vue\nenregistrée (S06.6) ou d'une autre vue ouverte ; `3d` arrive avec la vue 3D (S06.2).",
         "type": "string"
       },
       "width": {
