@@ -129,14 +129,16 @@ pub trait Session<C>: CommandInfo + Send + Sync + 'static {
     fn run(&self, input: Self::Input, ctx: &mut C) -> Result<Self::Output, CommandError>;
 }
 
-/// Vérifie qu'un nom suit `domaine.verbe` : au moins deux segments `[a-z][a-z0-9_]*` séparés par
-/// des points (ex. `wall.create`, `room.label.update`).
+/// Vérifie qu'un nom suit `domaine.verbe` : au moins deux segments `[a-z0-9_]+` séparés par des
+/// points, le domaine commençant par une lettre (ex. `wall.create`, `room.label.update`,
+/// `view.3d.set_camera`).
 pub fn is_valid_name(name: &str) -> bool {
     let mut segments = 0;
     for seg in name.split('.') {
         let mut chars = seg.chars();
         match chars.next() {
             Some(c) if c.is_ascii_lowercase() => {}
+            Some(c) if c.is_ascii_digit() && segments > 0 => {}
             _ => return false,
         }
         if !chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {

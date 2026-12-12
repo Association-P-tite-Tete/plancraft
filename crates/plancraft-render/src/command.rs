@@ -8,7 +8,7 @@ use std::sync::Mutex;
 
 use base64::Engine;
 use plancraft_commands::describe::short_id;
-use plancraft_commands::view::{view, view_not_found, PlanView};
+use plancraft_commands::view::{view, PlanView};
 use plancraft_commands::{CommandError, CommandInfo, Query, Registry, Workspace};
 use plancraft_model::ProjectId;
 use schemars::JsonSchema;
@@ -29,11 +29,12 @@ const LABEL_PX: f64 = 12.0;
 pub struct RenderInput {
     /// Document visé.
     pub doc: String,
-    /// Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3), d'une vue
-    /// enregistrée (S06.6) ou d'une autre vue ouverte ; `3d` arrive avec la vue 3D (S06.2).
+    /// Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une
+    /// élévation (S06.3), d'une vue enregistrée (S06.6) ou d'une autre vue ouverte.
     #[serde(default = "plan")]
     pub view: String,
-    /// Niveau ; par défaut celui de la vue (ou celui des objets cadrés).
+    /// Niveau ; par défaut celui de la vue (ou celui des objets cadrés). En 3D : seul ce niveau
+    /// est montré.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level_id: Option<ProjectId>,
     /// Zone à cadrer `[xmin, ymin, xmax, ymax]` en mm.
@@ -50,7 +51,7 @@ pub struct RenderInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 1))]
     pub height: Option<u32>,
-    /// Superpose l'identifiant court de chaque objet visible.
+    /// Superpose l'identifiant court de chaque objet visible (vue plan).
     #[serde(default)]
     pub labels: bool,
 }
@@ -65,10 +66,11 @@ pub struct RenderOutput {
     pub png_base64: String,
     pub width: u32,
     pub height: u32,
-    /// Échelle de la vue `1:50`.
+    /// Échelle de la vue `1:50` ; `perspective` pour la vue 3D.
     pub scale: String,
     pub level_id: Option<ProjectId>,
-    /// Partie du projet montrée `[xmin, ymin, xmax, ymax]` en mm.
+    /// Partie du projet montrée `[xmin, ymin, xmax, ymax]` en mm (en 3D : emprise en plan des
+    /// niveaux montrés).
     pub bbox: [f64; 4],
 }
 
@@ -149,6 +151,75 @@ impl ViewRender {
     }
 }
 
+impl ViewRender {
+    /// Image d'une vue 3D (S06.2) : caméra de la vue, ou cadrage automatique sur les objets ou la
+    /// zone demandés ; ombres comprises.
+    fn render_3d(
+        &self,
+        ws: &Workspace,
+        input: &RenderInput,
+        view_id: &str,
+        viewport: [u32; 2],
+    ) -> Result<RenderOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        let mut v = plancraft_commands::view3d::view3d(ws, &input.doc, view_id)?.clone();
+        if let Some(id) = input.level_id {
+            if !p.levels.iter().any(|l| l.id == id) {
+                return Err(CommandError::new("level_not_found")
+                    .param("level_id", id.to_string())
+                    .at("/level_id"));
+            }
+            v.visible_levels = Some(vec![id]);
+        }
+        let mut guard = self.renderer()?;
+        let r = guard.as_mut().expect("rendu créé");
+        let scene = r.scene_3d(p, &v);
+        // Cadrage demandé : emprise 3D des objets, ou zone en plan sur la hauteur du projet.
+        let mut target: Option<[[f64; 3]; 2]> = None;
+        if let Some(ids) = &input.object_ids {
+            for (i, id) in ids.iter().enumerate() {
+                let b = scene.object_bbox(*id).or_else(|| {
+                    plancraft_commands::describe::find_object(p, *id)
+                        .map(|o| [[o.bbox[0], o.bbox[1], 0.0], [o.bbox[2], o.bbox[3], 0.0]])
+                });
+                let b = b.ok_or_else(|| {
+                    CommandError::new("object_not_found")
+                        .param("object_id", id.to_string())
+                        .at(format!("/object_ids/{i}"))
+                })?;
+                target = Some(target.map_or(b, |[lo, hi]| {
+                    [
+                        [lo[0].min(b[0][0]), lo[1].min(b[0][1]), lo[2].min(b[0][2])],
+                        [hi[0].max(b[1][0]), hi[1].max(b[1][1]), hi[2].max(b[1][2])],
+                    ]
+                }));
+            }
+        }
+        if let (None, Some(b)) = (target, input.bbox) {
+            let [lo, hi] = plancraft_commands::view3d::extent(p, &v)
+                .unwrap_or([[0.0, 0.0, 0.0], [0.0, 0.0, 2700.0]]);
+            target = Some([[b[0], b[1], lo[2]], [b[2], b[3], hi[2]]]);
+        }
+        let cam = match target {
+            Some(b) => plancraft_commands::view3d::auto_camera(p, &v, Some(b)),
+            None => v.camera(p),
+        };
+        let bbox = plancraft_commands::view3d::extent(p, &v)
+            .map_or(plancraft_commands::view::EMPTY_EXTENT, |[lo, hi]| {
+                [lo[0], lo[1], hi[0], hi[1]]
+            });
+        let img = r.render_3d_with(p, &v, &cam, viewport, true);
+        Ok(RenderOutput {
+            png_base64: base64::engine::general_purpose::STANDARD.encode(img.to_png()),
+            width: img.width,
+            height: img.height,
+            scale: "perspective".into(),
+            level_id: input.level_id,
+            bbox,
+        })
+    }
+}
+
 impl CommandInfo for ViewRender {
     type Input = RenderInput;
     type Output = RenderOutput;
@@ -222,9 +293,6 @@ fn union(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
 impl Query<Workspace> for ViewRender {
     fn run(&self, input: RenderInput, ws: &Workspace) -> Result<RenderOutput, CommandError> {
         let p = &ws.doc(&input.doc)?.project;
-        if input.view == "3d" {
-            return Err(view_not_found(&input.view).at("/view"));
-        }
         let (w, h) = (
             input.width.unwrap_or(DEFAULT_SIZE[0]),
             input.height.unwrap_or(DEFAULT_SIZE[1]),
@@ -235,6 +303,11 @@ impl Query<Workspace> for ViewRender {
                     .param("max", MAX_SIDE)
                     .at(path));
             }
+        }
+        // Vue 3D (S06.2).
+        if ws.doc(&input.doc)?.views_3d.contains_key(&input.view) {
+            let view_id = input.view.clone();
+            return self.render_3d(ws, &input, &view_id, [w.max(1), h.max(1)]);
         }
         // Élévation (S06.3) : son identifiant sert de vue.
         if let Some(e) = plancraft_commands::elevation::by_view(p, &input.view) {
@@ -401,11 +474,79 @@ impl Query<Workspace> for ViewRender {
     }
 }
 
+// --- view.3d.pick ------------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PickInput {
+    /// Document visé.
+    pub doc: String,
+    /// Vue 3D visée (`3d` par défaut).
+    #[serde(default = "view_3d")]
+    pub view_id: String,
+    /// Pixel cliqué `[x, y]`, origine en haut à gauche.
+    pub pixel: [f64; 2],
+    /// Taille de l'image en pixels `[largeur, hauteur]` (1024 × 768 par défaut, comme
+    /// `view.render`).
+    #[serde(default)]
+    pub viewport: Option<[u32; 2]>,
+}
+
+fn view_3d() -> String {
+    plancraft_commands::view3d::DEFAULT_VIEW_3D.into()
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct PickOutput {
+    /// Objet touché, le même identifiant que dans la vue plan ; absent : rien (ciel, sol).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub object_id: Option<ProjectId>,
+    /// Partie touchée : `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`,
+    /// `stair`, `ceiling`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub part: Option<String>,
+    /// Point touché `[x, y, z]` en mm.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub point: Option<[f64; 3]>,
+}
+
+/// `view.3d.pick` : sélection dans la vue 3D par lancer de rayon (S06.2/REQ-10), sans GPU.
+pub struct View3dPick;
+impl CommandInfo for View3dPick {
+    type Input = PickInput;
+    type Output = PickOutput;
+    const NAME: &'static str = "view.3d.pick";
+    const SUMMARY_KEY: &'static str = "view-3d-pick-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found"];
+}
+impl Query<Workspace> for View3dPick {
+    fn run(&self, input: PickInput, ws: &Workspace) -> Result<PickOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        let v = plancraft_commands::view3d::view3d(ws, &input.doc, &input.view_id)?;
+        let viewport = input.viewport.unwrap_or(DEFAULT_SIZE);
+        let scene = crate::model3d::scene_3d(p, v);
+        let hit = crate::view3d::pick(&scene, &v.camera(p), viewport, input.pixel);
+        Ok(match hit {
+            Some((id, part, point)) => PickOutput {
+                object_id: Some(id),
+                part: Some(part.to_owned()),
+                point: Some(point),
+            },
+            None => PickOutput {
+                object_id: None,
+                part: None,
+                point: None,
+            },
+        })
+    }
+}
+
 /// Registre complet : commandes du projet et `view.render`.
 pub fn registry() -> Registry<Workspace> {
     let mut reg = plancraft_commands::registry();
     reg.register_query(ViewRender::new(Adapter::Auto))
         .expect("view.render valide");
+    reg.register_query(View3dPick).expect("view.3d.pick valide");
     // Commandes de test (S02.6) : seulement si la variable d'environnement les demande.
     if plancraft_commands::testing::enabled() {
         plancraft_commands::testing::register(&mut reg).expect("commandes de test valides");

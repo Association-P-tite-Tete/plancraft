@@ -159,6 +159,12 @@ error-stair-not-found = Staircase "{ $stair_id }" does not exist.
 project-describe-summary = Describes the project for an AI: levels, counts and objects (identifiers, categories, main properties), with filters and pages.
 object-get-summary = Returns every property of a project object, and its computed values.
 view-render-summary = Renders a project view as a PNG image, framed on an area or on objects, with optional labels.
+view-3d-set-camera-summary = Places the 3D view camera at a position, facing a target point.
+view-3d-mode-summary = Sets the 3D view: orbit or walk, eye height, visible levels.
+view-3d-orbit-summary = Turns the 3D view camera around its target point and moves it closer or further.
+view-3d-walk-summary = Moves the walk camera forward, back, sideways or turns it, at eye height, without going through walls.
+view-3d-get-summary = Describes the 3D view: mode, camera, field of view, eye height, visible levels.
+view-3d-pick-summary = Gives the visible object under a pixel of the 3D view, the same as the plan selection.
 error-image-too-large = Image too large: at most { $max } pixels per side.
 error-render-unavailable = No renderer is available on this machine.
 

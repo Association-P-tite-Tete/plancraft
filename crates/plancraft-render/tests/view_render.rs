@@ -177,7 +177,8 @@ fn req09_image_trop_grande() {
     let e = t.render(json!({"width": 8000})).unwrap_err();
     assert_eq!(e.code, "image_too_large");
     assert_eq!(e.path.as_str(), "/width");
-    let e = t.render(json!({"view": "3d"})).unwrap_err();
+    // Vue inconnue (la vue `3d` existe depuis S06.2).
+    let e = t.render(json!({"view": "inconnue"})).unwrap_err();
     assert_eq!(e.code, "view_not_found");
 }
 
@@ -631,4 +632,80 @@ fn s16_2_provisoire_absent_de_la_vue_projet() {
     // Hors des vues de phase, il reste dessiné, sans code de phase (S16.1).
     let (_, plan) = t.render(plain).unwrap().unwrap();
     assert!(plan.difference(&plan_before, 0) == 0.0);
+}
+
+#[test]
+fn s06_2_req11_set_camera_puis_rendu_3d() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    let doc = t.doc.clone();
+    t.reg
+        .execute(
+            "view.3d.set_camera",
+            json!({"doc": doc, "view_id": "3d", "position": [-6000, -9000, 7000], "target": [4000, 3000, 1000], "fov_deg": 45}),
+            &mut t.ws,
+        )
+        .unwrap();
+    let Some((out, img)) = t
+        .render(json!({"view": "3d", "width": 400, "height": 300}))
+        .unwrap()
+    else {
+        return;
+    };
+    assert_eq!(out["scale"], "perspective");
+    assert_eq!((img.width, img.height), (400, 300));
+    reference(&img, "s06-2-camera");
+    // Cadrage sur un mur : autre image.
+    let w = t.walls[0].clone();
+    let (_, framed) = t
+        .render(json!({"view": "3d", "object_ids": [w], "width": 400, "height": 300}))
+        .unwrap()
+        .unwrap();
+    assert!(img.difference(&framed, 32) > 0.05);
+    // Niveau inconnu, vue inconnue.
+    let e = t
+        .render(json!({"view": "3d", "level_id": "0193d2a1-0000-7000-8000-00000000ffff"}))
+        .unwrap_err();
+    assert_eq!(e.code, "level_not_found");
+    assert_eq!(
+        t.render(json!({"view": "4d"})).unwrap_err().code,
+        "view_not_found"
+    );
+}
+
+#[test]
+fn s06_2_req10_pick_par_commande() {
+    let mut t = T::new();
+    let doc = t.doc.clone();
+    // Face au mur sud, depuis le sud : le centre de l'image est sur le mur.
+    t.reg
+        .execute(
+            "view.3d.set_camera",
+            json!({"doc": doc, "position": [4000, -8000, 1200], "target": [4000, 0, 1200]}),
+            &mut t.ws,
+        )
+        .unwrap();
+    let out = t
+        .reg
+        .execute(
+            "view.3d.pick",
+            json!({"doc": doc, "pixel": [320, 240], "viewport": [640, 480]}),
+            &mut t.ws,
+        )
+        .unwrap()
+        .output;
+    assert_eq!(out["object_id"], json!(t.walls[0]));
+    assert_eq!(out["part"], "wall");
+    assert!((out["point"][1].as_f64().unwrap() + 100.0).abs() < 1.0);
+    // Ciel : rien.
+    let out = t
+        .reg
+        .execute(
+            "view.3d.pick",
+            json!({"doc": doc, "pixel": [320, 5], "viewport": [640, 480]}),
+            &mut t.ws,
+        )
+        .unwrap()
+        .output;
+    assert!(out.get("object_id").is_none());
 }
