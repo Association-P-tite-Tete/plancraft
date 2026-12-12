@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les packs de règles chargés : juridiction, parent, version, date de publication, nombre de règles et de règles vérifiées.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "PacksListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ListedPack": {
+        "description": "Pack chargé.",
+        "properties": {
+          "domains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "jurisdiction": {
+            "description": "ISO 3166-1 alpha-2 (pays) ou ISO 3166-2 (région).",
+            "type": "string"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "parent": {
+            "description": "Pack parent déclaré par le manifeste.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "published_on": {
+            "description": "Date de publication `AAAA-MM-JJ`.",
+            "type": "string"
+          },
+          "rules": {
+            "description": "Nombre de règles du pack.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "verified": {
+            "description": "Nombre de règles dont la version en vigueur aujourd'hui est vérifiée.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "jurisdiction",
+          "version",
+          "published_on",
+          "languages",
+          "domains",
+          "rules",
+          "verified"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "packs": {
+        "description": "Packs embarqués et chargés à chaud, triés par juridiction.",
+        "items": {
+          "$ref": "#/$defs/ListedPack"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "packs"
+    ],
+    "title": "PacksListOutput",
+    "type": "object"
+  },
+  "title": "rules.packs.list"
+}

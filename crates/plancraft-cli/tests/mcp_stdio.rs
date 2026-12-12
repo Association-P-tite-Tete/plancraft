@@ -330,6 +330,36 @@ fn s18_1_req08_explication_de_regle() {
     assert!(!out["summary"].as_str().unwrap().is_empty());
 }
 
+/// S23.1/REQ-07, REQ-10 : packs listés par l'outil MCP, pack chargé à chaud sans redémarrer.
+#[test]
+fn s23_1_packs_de_regles() {
+    let mut c = Client::start("s23_1");
+    let out = c.ok("rules.packs.list", json!({}));
+    let fr = out["packs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["jurisdiction"] == "FR")
+        .expect("pack FR listé")
+        .clone();
+    assert!(fr["version"].as_str().is_some_and(|v| !v.is_empty()));
+    assert_eq!(fr["rules"], 11);
+    assert!(fr["verified"].as_u64().unwrap() >= 1);
+    let xx = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../plancraft-rules/tests/data/packs/xx"
+    );
+    let out = c.ok("rules.packs.load", json!({ "path": xx }));
+    assert_eq!(out, json!({"jurisdiction": "XX", "rules": 1}));
+    let out = c.ok("rules.list", json!({ "country": "XX" }));
+    assert_eq!(out["rules"][0]["id"], "xx.surface.min_height");
+    assert_eq!(out["rules"][0]["jurisdiction"], "XX");
+    // Deuxième chargement : conflit, jamais de choix implicite.
+    let r = c.tool("rules.packs.load", json!({ "path": xx }));
+    assert_eq!(r["isError"], true);
+    assert_eq!(r["structuredContent"]["error"]["code"], "pack_conflict");
+}
+
 /// S02.4/REQ-10 : `view.render` par MCP rend un contenu image PNG.
 #[test]
 fn s02_4_req10_rendu_en_contenu_image() {

@@ -1,19 +1,23 @@
-//! Référentiel de règles sourcées de PlanCraft (S18.1).
+//! Référentiel de règles sourcées de PlanCraft (S18.1), rangé en packs par juridiction (S23.1).
 //!
 //! Toute valeur réglementaire (seuil de hauteur, largeur de passage…) vient d'un fichier de
 //! données versionné, jamais du code (INV-7). Une règle porte un identifiant `pays.domaine.nom`,
-//! un résumé reformulé par langue et des **versions datées** : chacune a ses paramètres, sa source
-//! (texte, article, version, lien), son statut (`verified` / `unverified`) et, si elle est
-//! vérifiée, la date et le nom de la personne qui l'a vérifiée.
+//! un résumé reformulé par langue, des **versions datées** (chacune a ses paramètres, sa source,
+//! son statut `verified` / `unverified` et, si elle est vérifiée, la date et le nom de la personne
+//! qui l'a vérifiée) et au moins un **cas de test**, exécuté à chaque chargement.
 //!
-//! Les règles sont rangées en **packs par juridiction** : `data/rules/<pays>/<domaine>.json`,
-//! validés par `data/rules/schema.json`. Le choix de version se fait par date : `valid_from`
-//! inclus, `valid_until` exclu. Une règle absente pour un pays ou une date n'a **jamais** de
-//! valeur par défaut (`rule_missing_for_country`).
+//! Les règles sont rangées en **packs par juridiction** : un dossier `data/rules/<juridiction>/`
+//! avec un manifeste `pack.json` (validé par `data/rules/pack.schema.json` : juridiction ISO 3166,
+//! parent éventuel, version, date de publication, langues, domaines) et un fichier
+//! `<domaine>.json` par domaine (validé par `data/rules/schema.json`). Une région hérite des
+//! règles de son parent et les surcharge à identifiant égal. La résolution se fait d'abord par
+//! juridiction, puis par date : `valid_from` inclus, `valid_until` exclu. Une règle absente pour
+//! une juridiction ou une date n'a **jamais** de valeur par défaut (`rule_missing_for_country`).
 //!
-//! Sans dépendance au système : compile pour le navigateur (packs embarqués).
+//! Sans dépendance au système : compile pour le navigateur (packs embarqués ; un pack chargé à
+//! chaud est lu par l'appelant, voir [`Pack::parse`]).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 use plancraft_model::{Project, ProjectId};
@@ -21,12 +25,22 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// Schéma des fichiers de règles.
+/// Schéma des fichiers de règles (un fichier par domaine d'un pack).
 pub const SCHEMA: &str = include_str!("../../../data/rules/schema.json");
 
+/// Schéma du manifeste `pack.json` d'un pack (S23.1).
+pub const PACK_SCHEMA: &str = include_str!("../../../data/rules/pack.schema.json");
+
+/// Nom du manifeste dans le dossier d'un pack.
+pub const MANIFEST: &str = "pack.json";
+
 /// Packs embarqués : `(chemin sous data/rules/, contenu)`. Tout fichier ajouté sous
-/// `data/rules/` doit figurer ici (vérifié par les tests).
+/// `data/rules/<juridiction>/` doit figurer ici (vérifié par les tests).
 pub const BUILTIN_FILES: &[(&str, &str)] = &[
+    (
+        "fr/pack.json",
+        include_str!("../../../data/rules/fr/pack.json"),
+    ),
     (
         "fr/decence.json",
         include_str!("../../../data/rules/fr/decence.json"),
@@ -44,6 +58,29 @@ pub const BUILTIN_FILES: &[(&str, &str)] = &[
         include_str!("../../../data/rules/fr/surface.json"),
     ),
 ];
+
+/// Code de juridiction valide : ISO 3166-1 alpha-2 pour un pays (`BE`), ISO 3166-2 pour une
+/// région (`BE-BRU`, `CH-VD`, `CA-QC` : pays, tiret, 1 à 3 lettres ou chiffres).
+pub fn is_jurisdiction(code: &str) -> bool {
+    let (country, region) = match code.split_once('-') {
+        Some((c, r)) => (c, Some(r)),
+        None => (code, None),
+    };
+    country.len() == 2
+        && country.bytes().all(|b| b.is_ascii_uppercase())
+        && region.is_none_or(|r| {
+            (1..=3).contains(&r.len())
+                && r.bytes()
+                    .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        })
+}
+
+/// Pays (ISO 3166-1 alpha-2) d'une juridiction : `CH` pour `CH-VD`.
+pub fn country_of(jurisdiction: &str) -> &str {
+    jurisdiction
+        .split_once('-')
+        .map_or(jurisdiction, |(country, _)| country)
+}
 
 /// Statut de vérification d'une version de règle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -168,13 +205,31 @@ pub struct Check {
     pub severity: Severity,
 }
 
+/// Cas de test d'une règle (S23.1/REQ-09), exécuté à chaque chargement du pack.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Case {
+    pub name: String,
+    /// Date `AAAA-MM-JJ` : la version en vigueur à cette date est testée.
+    pub date: String,
+    /// Valeurs attendues des paramètres.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub parameters: BTreeMap<String, Value>,
+    /// Valeur mesurée de la propriété contrôlée (règle à contrôle).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub measure: Option<f64>,
+    /// Écart attendu pour `measure`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finding: Option<bool>,
+}
+
 /// Règle sourcée.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Rule {
     /// `pays.domaine.nom`.
     pub id: String,
-    /// Code ISO 3166-1 alpha-2.
+    /// Code ISO 3166-1 alpha-2 (pays de la juridiction du pack).
     pub country: String,
     pub domain: String,
     /// Résumé reformulé, par langue.
@@ -185,6 +240,63 @@ pub struct Rule {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub check: Option<Check>,
     pub versions: Vec<Version>,
+    /// Cas de test (au moins un).
+    #[serde(default)]
+    pub cases: Vec<Case>,
+}
+
+impl Rule {
+    /// Exécute les cas de test : rend le rang et la raison du premier cas faux.
+    pub fn run_cases(&self) -> Result<(), (usize, String)> {
+        for (i, c) in self.cases.iter().enumerate() {
+            run_case(self, c).map_err(|d| (i, format!("cas « {} » : {d}", c.name)))?;
+        }
+        Ok(())
+    }
+}
+
+fn run_case(r: &Rule, c: &Case) -> Result<(), String> {
+    let v = r
+        .versions
+        .iter()
+        .find(|v| v.valid_on(&c.date))
+        .ok_or_else(|| format!("aucune version en vigueur le {}", c.date))?;
+    for (name, want) in &c.parameters {
+        let got = &v
+            .parameters
+            .get(name)
+            .ok_or_else(|| format!("paramètre {name} absent"))?
+            .value;
+        let same = match (got.as_f64(), want.as_f64()) {
+            (Some(g), Some(w)) => (g - w).abs() < 1e-9,
+            _ => got == want,
+        };
+        if !same {
+            return Err(format!("{name} vaut {got}, attendu {want}"));
+        }
+    }
+    if let Some(measure) = c.measure {
+        let check = r
+            .check
+            .as_ref()
+            .ok_or("mesure sur une règle sans contrôle")?;
+        let limit = v
+            .parameters
+            .get(&check.parameter)
+            .and_then(|p| p.value.as_f64())
+            .ok_or_else(|| format!("paramètre numérique {} absent", check.parameter))?;
+        let finding = match check.evaluator {
+            Evaluator::Min => measure < limit,
+            Evaluator::Max => measure > limit,
+        };
+        if Some(finding) != c.finding {
+            return Err(format!(
+                "mesure {measure} : écart {finding}, attendu {:?}",
+                c.finding
+            ));
+        }
+    }
+    Ok(())
 }
 
 #[derive(Debug, Deserialize)]
@@ -199,24 +311,29 @@ struct RuleFile {
 /// Erreur du référentiel : code stable, paramètres pour le message traduit.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RuleError {
-    /// `invalid_rule_file`, `rule_not_found`, `rule_missing_for_country`.
+    /// `invalid_rule_file`, `invalid_pack`, `pack_conflict`, `rule_not_found`,
+    /// `rule_missing_for_country`, ou le code d'erreur de lecture rendu par l'appelant.
     pub code: &'static str,
     pub params: BTreeMap<String, Value>,
 }
 
 impl RuleError {
     pub const INVALID_RULE_FILE: &'static str = "invalid_rule_file";
+    pub const INVALID_PACK: &'static str = "invalid_pack";
+    pub const PACK_CONFLICT: &'static str = "pack_conflict";
     pub const RULE_NOT_FOUND: &'static str = "rule_not_found";
     pub const RULE_MISSING_FOR_COUNTRY: &'static str = "rule_missing_for_country";
 
-    fn new(code: &'static str) -> Self {
+    /// Erreur de code `code`, sans paramètre.
+    pub fn new(code: &'static str) -> Self {
         Self {
             code,
             params: BTreeMap::new(),
         }
     }
 
-    fn param(mut self, k: &str, v: impl Into<Value>) -> Self {
+    /// Ajoute un paramètre.
+    pub fn param(mut self, k: &str, v: impl Into<Value>) -> Self {
         self.params.insert(k.to_owned(), v.into());
         self
     }
@@ -224,6 +341,15 @@ impl RuleError {
     fn invalid(file: &str, detail: impl Into<String>) -> Self {
         Self::new(Self::INVALID_RULE_FILE)
             .param("file", file)
+            .param("detail", detail.into())
+    }
+
+    /// Pack refusé (REQ-08) : fichier, chemin JSON (pointeur RFC 6901) de l'erreur dans ce
+    /// fichier, détail.
+    pub fn invalid_pack(file: &str, pointer: &str, detail: impl Into<String>) -> Self {
+        Self::new(Self::INVALID_PACK)
+            .param("file", file)
+            .param("pointer", pointer)
             .param("detail", detail.into())
     }
 }
@@ -238,15 +364,17 @@ pub struct RuleWarning {
 
 /// Langue d'origine d'un pays (sous-étiquette principale), pour le résumé de repli.
 pub fn origin_language(country: &str) -> &'static str {
-    let (lang, _) = plancraft_model::country_defaults(country);
+    let (lang, _) = plancraft_model::country_defaults(country_of(country));
     &lang[..lang.find('-').unwrap_or(lang.len())]
 }
 
-/// Règle et version retenues pour une date.
+/// Règle et version retenues pour une juridiction et une date.
 #[derive(Debug, Clone, Copy)]
 pub struct Resolved<'a> {
     pub rule: &'a Rule,
     pub version: &'a Version,
+    /// Juridiction du pack qui a servi la règle (la région, ou son parent par héritage).
+    pub jurisdiction: &'a str,
 }
 
 impl Resolved<'_> {
@@ -264,39 +392,256 @@ impl Resolved<'_> {
     }
 }
 
-/// Ensemble de règles chargées.
-#[derive(Debug, Clone, Default)]
-pub struct Referential {
+/// Manifeste `pack.json` d'un pack (S23.1/REQ-02).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Manifest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comment: Option<String>,
+    /// ISO 3166-1 alpha-2 (pays) ou ISO 3166-2 (région).
+    pub jurisdiction: String,
+    /// Pack parent ; absent pour une région : son pays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    /// `MAJEUR.MINEUR.CORRECTIF`.
+    pub version: String,
+    /// Date de publication `AAAA-MM-JJ`.
+    pub published_on: String,
+    /// Langues des résumés.
+    pub languages: Vec<String>,
+    /// Domaines : un fichier `<domaine>.json` chacun.
+    pub domains: Vec<String>,
+}
+
+impl Manifest {
+    /// Pack où chercher une règle absente : le parent déclaré, sinon le pays d'une région.
+    pub fn parent_jurisdiction(&self) -> Option<&str> {
+        self.parent.as_deref().or_else(|| {
+            self.jurisdiction
+                .contains('-')
+                .then(|| country_of(&self.jurisdiction))
+        })
+    }
+}
+
+/// Pack de règles d'une juridiction.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pack {
+    pub manifest: Manifest,
     rules: Vec<Rule>,
+}
+
+fn validator(schema: &str) -> jsonschema::Validator {
+    let schema: Value = serde_json::from_str(schema).expect("schéma JSON");
+    jsonschema::draft202012::new(&schema).expect("schéma valide")
+}
+
+/// Premier écart au schéma : `(pointeur, détail)`.
+fn schema_error(validator: &jsonschema::Validator, value: &Value) -> Option<(String, String)> {
+    validator
+        .iter_errors(value)
+        .next()
+        .map(|e| (e.instance_path().as_str().to_owned(), e.to_string()))
+}
+
+impl Pack {
+    /// Lit un pack : manifeste `manifest` (texte de `pack.json`), puis chaque fichier
+    /// `<domaine>.json` rendu par `read` (nom relatif au dossier du pack). `base` préfixe les
+    /// noms de fichiers des erreurs (nom du dossier). Contrôles : schémas, juridiction et parent,
+    /// règles du pays et des domaines déclarés, résumés dans les langues déclarées, identifiants
+    /// uniques, versions sans chevauchement, cas de test justes. Erreur : `invalid_pack` avec le
+    /// fichier et le chemin JSON, ou l'erreur rendue par `read`.
+    pub fn parse(
+        base: &str,
+        manifest: &str,
+        read: &mut dyn FnMut(&str) -> Result<String, RuleError>,
+    ) -> Result<Pack, RuleError> {
+        let file = |name: &str| {
+            if base.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{base}/{name}")
+            }
+        };
+        let mfile = file(MANIFEST);
+        let bad = |f: &str, p: &str, d: String| RuleError::invalid_pack(f, p, d);
+        let value: Value =
+            serde_json::from_str(manifest).map_err(|e| bad(&mfile, "", e.to_string()))?;
+        if let Some((p, d)) = schema_error(&validator(PACK_SCHEMA), &value) {
+            return Err(bad(&mfile, &p, d));
+        }
+        let manifest: Manifest =
+            serde_json::from_value(value).map_err(|e| bad(&mfile, "", e.to_string()))?;
+        let j = manifest.jurisdiction.clone();
+        let country = country_of(&j).to_owned();
+        if let Some(parent) = &manifest.parent {
+            if !j.contains('-') {
+                return Err(bad(
+                    &mfile,
+                    "/parent",
+                    "un pack de pays n'a pas de parent".into(),
+                ));
+            }
+            if *parent == j || country_of(parent) != country {
+                return Err(bad(
+                    &mfile,
+                    "/parent",
+                    format!("le parent de {j} doit être une autre juridiction de {country}"),
+                ));
+            }
+        }
+        let origin = origin_language(&country);
+        if !manifest.languages.iter().any(|l| l == origin) {
+            return Err(bad(
+                &mfile,
+                "/languages",
+                format!("langue du pays ({origin}) manquante"),
+            ));
+        }
+        let rules_validator = validator(SCHEMA);
+        let mut rules: Vec<Rule> = Vec::new();
+        for domain in &manifest.domains {
+            let name = format!("{domain}.json");
+            let f = file(&name);
+            let text = read(&name)?;
+            let value: Value =
+                serde_json::from_str(&text).map_err(|e| bad(&f, "", e.to_string()))?;
+            if let Some((p, d)) = schema_error(&rules_validator, &value) {
+                return Err(bad(&f, &p, d));
+            }
+            let parsed: RuleFile =
+                serde_json::from_value(value).map_err(|e| bad(&f, "", e.to_string()))?;
+            for (i, r) in parsed.rules.into_iter().enumerate() {
+                let at = format!("/rules/{i}");
+                let fail = |p: &str, d: String| Err(bad(&f, p, format!("{} : {d}", r.id)));
+                if r.country != country {
+                    return fail(&at, format!("règle de {} dans le pack {j}", r.country));
+                }
+                if r.domain != *domain {
+                    return fail(&at, format!("domaine {} dans le fichier {name}", r.domain));
+                }
+                if let Some(l) = r.summary.keys().find(|l| !manifest.languages.contains(l)) {
+                    return fail(
+                        &format!("{at}/summary"),
+                        format!("langue {l} non déclarée par le manifeste"),
+                    );
+                }
+                if let Err(d) = check_rule(&r) {
+                    return fail(&at, d);
+                }
+                if rules.iter().any(|o| o.id == r.id) {
+                    return fail(&at, "identifiant en double dans le pack".into());
+                }
+                if r.cases.is_empty() {
+                    return fail(&at, "aucun cas de test".into());
+                }
+                if let Err((k, d)) = r.run_cases() {
+                    return fail(&format!("{at}/cases/{k}"), d);
+                }
+                rules.push(r);
+            }
+        }
+        rules.sort_by(|a, b| a.id.cmp(&b.id));
+        Ok(Pack { manifest, rules })
+    }
+
+    /// Juridiction du pack.
+    pub fn jurisdiction(&self) -> &str {
+        &self.manifest.jurisdiction
+    }
+
+    /// Règles du pack, triées par identifiant.
+    pub fn rules(&self) -> &[Rule] {
+        &self.rules
+    }
+
+    /// Règle `id` du pack (sans héritage).
+    pub fn rule(&self, id: &str) -> Option<&Rule> {
+        self.rules.iter().find(|r| r.id == id)
+    }
+
+    /// Nombre de règles dont la version en vigueur à `date` est vérifiée (REQ-10).
+    pub fn verified(&self, date: &str) -> usize {
+        self.rules
+            .iter()
+            .filter(|r| {
+                r.versions
+                    .iter()
+                    .find(|v| v.valid_on(date))
+                    .is_some_and(|v| v.status == Status::Verified)
+            })
+            .count()
+    }
+}
+
+/// Ensemble des packs chargés.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Referential {
+    packs: Vec<Pack>,
 }
 
 impl Referential {
     /// Packs embarqués (toutes juridictions livrées).
     pub fn builtin() -> &'static Referential {
         static R: OnceLock<Referential> = OnceLock::new();
-        R.get_or_init(|| Self::load(BUILTIN_FILES).expect("packs de règles embarqués valides"))
+        R.get_or_init(|| {
+            Self::from_files(BUILTIN_FILES).expect("packs de règles embarqués valides")
+        })
     }
 
-    /// Charge des fichiers de règles `(nom, contenu JSON)` : schéma, puis contrôles de cohérence
-    /// (identifiant = pays + domaine, langue du pays présente, versions sans chevauchement,
-    /// paramètre du contrôle présent dans chaque version, identifiants uniques).
+    /// Packs donnés par fichiers `(<dossier>/<fichier>, contenu)` : chaque dossier qui a un
+    /// `pack.json` est un pack, dont le nom est sa juridiction en minuscules.
+    pub fn from_files(files: &[(&str, &str)]) -> Result<Self, RuleError> {
+        let mut r = Self::default();
+        let dirs: BTreeSet<&str> = files
+            .iter()
+            .filter_map(|(n, _)| n.strip_suffix(&format!("/{MANIFEST}")))
+            .collect();
+        for dir in dirs {
+            let manifest = files
+                .iter()
+                .find(|(n, _)| *n == format!("{dir}/{MANIFEST}"))
+                .map_or("", |f| f.1);
+            let pack = Pack::parse(dir, manifest, &mut |name| {
+                let path = format!("{dir}/{name}");
+                files
+                    .iter()
+                    .find(|(n, _)| *n == path)
+                    .map(|f| f.1.to_owned())
+                    .ok_or_else(|| RuleError::invalid_pack(&path, "", "fichier absent"))
+            })?;
+            if pack.jurisdiction().to_lowercase() != dir {
+                return Err(RuleError::invalid_pack(
+                    &format!("{dir}/{MANIFEST}"),
+                    "/jurisdiction",
+                    format!("le dossier {dir} ne porte pas le nom de sa juridiction"),
+                ));
+            }
+            r.add(pack)?;
+        }
+        Ok(r)
+    }
+
+    /// Fichiers de règles sans manifeste `(nom, contenu JSON)`, rangés dans un pack implicite
+    /// par pays (tests et outils) : schéma, puis contrôles de cohérence (identifiant = pays +
+    /// domaine, langue du pays présente, versions sans chevauchement, paramètre du contrôle
+    /// présent dans chaque version, identifiants uniques, cas de test justes).
     pub fn load(files: &[(&str, &str)]) -> Result<Self, RuleError> {
-        let schema: Value = serde_json::from_str(SCHEMA).expect("schéma des règles");
-        let validator = jsonschema::draft202012::new(&schema).expect("schéma des règles valide");
+        let validator = validator(SCHEMA);
         let mut rules: Vec<Rule> = Vec::new();
         for (name, text) in files {
             let value: Value =
                 serde_json::from_str(text).map_err(|e| RuleError::invalid(name, e.to_string()))?;
-            if let Some(err) = validator.iter_errors(&value).next() {
-                return Err(RuleError::invalid(
-                    name,
-                    format!("{} : {err}", err.instance_path().as_str()),
-                ));
+            if let Some((p, d)) = schema_error(&validator, &value) {
+                return Err(RuleError::invalid(name, format!("{p} : {d}")));
             }
             let file: RuleFile = serde_json::from_value(value)
                 .map_err(|e| RuleError::invalid(name, e.to_string()))?;
             for r in file.rules {
-                check_rule(name, &r)?;
+                check_rule(&r).map_err(|d| RuleError::invalid(name, format!("{} : {d}", r.id)))?;
+                if let Err((_, d)) = r.run_cases() {
+                    return Err(RuleError::invalid(name, format!("{} : {d}", r.id)));
+                }
                 if rules.iter().any(|o| o.id == r.id) {
                     return Err(RuleError::invalid(
                         name,
@@ -307,47 +652,138 @@ impl Referential {
             }
         }
         rules.sort_by(|a, b| a.id.cmp(&b.id));
-        Ok(Self { rules })
+        let mut by_country: BTreeMap<String, Vec<Rule>> = BTreeMap::new();
+        for r in rules {
+            by_country.entry(r.country.clone()).or_default().push(r);
+        }
+        let packs = by_country
+            .into_iter()
+            .map(|(country, rules)| Pack {
+                manifest: Manifest {
+                    comment: None,
+                    jurisdiction: country.clone(),
+                    parent: None,
+                    version: "0.0.0".to_owned(),
+                    published_on: "0000-00-00".to_owned(),
+                    languages: vec![origin_language(&country).to_owned()],
+                    domains: rules
+                        .iter()
+                        .map(|r| r.domain.clone())
+                        .collect::<BTreeSet<_>>()
+                        .into_iter()
+                        .collect(),
+                },
+                rules,
+            })
+            .collect();
+        Ok(Self { packs })
     }
 
-    /// Toutes les règles, triées par identifiant.
-    pub fn rules(&self) -> &[Rule] {
-        &self.rules
+    /// Ajoute un pack (chargement à chaud, REQ-07). Deux packs pour une même juridiction :
+    /// `pack_conflict`, jamais de choix implicite.
+    pub fn add(&mut self, pack: Pack) -> Result<(), RuleError> {
+        if self.pack(pack.jurisdiction()).is_some() {
+            return Err(
+                RuleError::new(RuleError::PACK_CONFLICT).param("jurisdiction", pack.jurisdiction())
+            );
+        }
+        self.packs.push(pack);
+        self.packs
+            .sort_by(|a, b| a.jurisdiction().cmp(b.jurisdiction()));
+        Ok(())
     }
 
-    /// Règle `id` dans sa version en vigueur à `date` (REQ-04).
+    /// Packs chargés, triés par juridiction.
+    pub fn packs(&self) -> &[Pack] {
+        &self.packs
+    }
+
+    /// Pack d'une juridiction.
+    pub fn pack(&self, jurisdiction: &str) -> Option<&Pack> {
+        self.packs.iter().find(|p| p.jurisdiction() == jurisdiction)
+    }
+
+    /// Toutes les règles de tous les packs (par juridiction, puis identifiant).
+    pub fn rules(&self) -> impl Iterator<Item = &Rule> {
+        self.packs.iter().flat_map(|p| p.rules.iter())
+    }
+
+    /// Packs consultés pour une juridiction, du plus précis au plus général : le sien, puis son
+    /// parent, et ainsi de suite (REQ-04). Une région sans pack chargé passe à son pays.
+    pub fn chain(&self, jurisdiction: &str) -> Vec<&Pack> {
+        let mut out: Vec<&Pack> = Vec::new();
+        let mut next = Some(jurisdiction.to_owned());
+        while let Some(current) = next.take() {
+            match self.pack(&current) {
+                Some(p) if !out.iter().any(|q| q.jurisdiction() == p.jurisdiction()) => {
+                    out.push(p);
+                    next = p.manifest.parent_jurisdiction().map(str::to_owned);
+                }
+                Some(_) => break,
+                None => {
+                    next = current
+                        .contains('-')
+                        .then(|| country_of(&current).to_owned());
+                }
+            }
+        }
+        out
+    }
+
+    /// Règle `id` pour une juridiction à une date : d'abord la juridiction (le pack le plus
+    /// précis qui a cette règle, REQ-04, REQ-05), puis la date. Pas de repli sur le parent si la
+    /// règle régionale n'a pas de version à cette date.
+    pub fn resolve(
+        &self,
+        jurisdiction: &str,
+        id: &str,
+        date: &str,
+    ) -> Result<Resolved<'_>, RuleError> {
+        for p in self.chain(jurisdiction) {
+            if let Some(rule) = p.rule(id) {
+                let version = rule
+                    .versions
+                    .iter()
+                    .find(|v| v.valid_on(date))
+                    .ok_or_else(|| {
+                        RuleError::new(RuleError::RULE_MISSING_FOR_COUNTRY)
+                            .param("country", jurisdiction)
+                            .param("id", id)
+                            .param("date", date)
+                    })?;
+                return Ok(Resolved {
+                    rule,
+                    version,
+                    jurisdiction: p.jurisdiction(),
+                });
+            }
+        }
+        Err(RuleError::new(RuleError::RULE_NOT_FOUND).param("id", id))
+    }
+
+    /// Règle `id` dans sa version en vigueur à `date`, pour le pays de son préfixe (S18.1/REQ-04).
     pub fn get(&self, id: &str, date: &str) -> Result<Resolved<'_>, RuleError> {
-        let rule = self
-            .rules
-            .iter()
-            .find(|r| r.id == id)
-            .ok_or_else(|| RuleError::new(RuleError::RULE_NOT_FOUND).param("id", id))?;
-        let version = rule
-            .versions
-            .iter()
-            .find(|v| v.valid_on(date))
-            .ok_or_else(|| {
-                RuleError::new(RuleError::RULE_MISSING_FOR_COUNTRY)
-                    .param("country", rule.country.clone())
-                    .param("id", id)
-                    .param("date", date)
-            })?;
-        Ok(Resolved { rule, version })
+        let country = id.split('.').next().unwrap_or_default().to_uppercase();
+        self.resolve(&country, id, date)
     }
 
-    /// Règle `nom` du domaine pour un pays à une date, sans valeur par défaut (REQ-04, REQ-06).
+    /// Règle `nom` du domaine pour une juridiction à une date, sans valeur par défaut
+    /// (S18.1/REQ-04, REQ-06).
     pub fn find(
         &self,
-        country: &str,
+        jurisdiction: &str,
         domain: &str,
         name: &str,
         date: &str,
     ) -> Result<Resolved<'_>, RuleError> {
-        let id = format!("{}.{domain}.{name}", country.to_lowercase());
-        self.get(&id, date).map_err(|e| {
+        let id = format!(
+            "{}.{domain}.{name}",
+            country_of(jurisdiction).to_lowercase()
+        );
+        self.resolve(jurisdiction, &id, date).map_err(|e| {
             if e.code == RuleError::RULE_NOT_FOUND {
                 RuleError::new(RuleError::RULE_MISSING_FOR_COUNTRY)
-                    .param("country", country)
+                    .param("country", jurisdiction)
                     .param("id", id)
                     .param("date", date)
             } else {
@@ -356,34 +792,44 @@ impl Referential {
         })
     }
 
-    /// Règles en vigueur à `date` d'un pays et éventuellement de quelques domaines.
+    /// Règles en vigueur à `date` d'une juridiction (héritage compris, triées par identifiant)
+    /// et éventuellement de quelques domaines.
     pub fn in_force<'a>(
         &'a self,
-        country: &'a str,
-        domains: Option<&'a [String]>,
-        date: &'a str,
-    ) -> impl Iterator<Item = Resolved<'a>> + 'a {
-        self.rules
-            .iter()
-            .filter(move |r| r.country == country)
-            .filter(move |r| domains.is_none_or(|d| d.contains(&r.domain)))
-            .filter_map(move |r| {
-                r.versions
-                    .iter()
-                    .find(|v| v.valid_on(date))
-                    .map(|version| Resolved { rule: r, version })
-            })
+        jurisdiction: &str,
+        domains: Option<&[String]>,
+        date: &str,
+    ) -> std::vec::IntoIter<Resolved<'a>> {
+        let mut seen: BTreeSet<&str> = BTreeSet::new();
+        let mut out: Vec<Resolved<'a>> = Vec::new();
+        for p in self.chain(jurisdiction) {
+            for r in &p.rules {
+                // La règle la plus précise masque celle du parent, même sans version à la date.
+                if !seen.insert(&r.id) || domains.is_some_and(|d| !d.contains(&r.domain)) {
+                    continue;
+                }
+                if let Some(version) = r.versions.iter().find(|v| v.valid_on(date)) {
+                    out.push(Resolved {
+                        rule: r,
+                        version,
+                        jurisdiction: p.jurisdiction(),
+                    });
+                }
+            }
+        }
+        out.sort_by(|a, b| a.rule.id.cmp(&b.rule.id));
+        out.into_iter()
     }
 }
 
-fn check_rule(file: &str, r: &Rule) -> Result<(), RuleError> {
-    let bad = |d: String| Err(RuleError::invalid(file, format!("{} : {d}", r.id)));
+/// Contrôles de cohérence d'une règle : rend le détail du premier écart.
+fn check_rule(r: &Rule) -> Result<(), String> {
     let prefix = format!("{}.{}.", r.country.to_lowercase(), r.domain);
     if !r.id.starts_with(&prefix) {
-        return bad(format!("l'identifiant doit commencer par {prefix}"));
+        return Err(format!("l'identifiant doit commencer par {prefix}"));
     }
     if !r.summary.contains_key(origin_language(&r.country)) {
-        return bad(format!(
+        return Err(format!(
             "résumé dans la langue du pays ({}) manquant",
             origin_language(&r.country)
         ));
@@ -392,13 +838,13 @@ fn check_rule(file: &str, r: &Rule) -> Result<(), RuleError> {
     versions.sort_by(|a, b| a.valid_from.cmp(&b.valid_from));
     for (i, v) in versions.iter().enumerate() {
         if v.valid_until.as_ref().is_some_and(|u| *u <= v.valid_from) {
-            return bad(format!("version du {} : fin avant le début", v.valid_from));
+            return Err(format!("version du {} : fin avant le début", v.valid_from));
         }
         if let Some(next) = versions.get(i + 1) {
             match &v.valid_until {
                 Some(u) if *u <= next.valid_from => {}
                 _ => {
-                    return bad(format!(
+                    return Err(format!(
                         "versions du {} et du {} qui se chevauchent",
                         v.valid_from, next.valid_from
                     ))
@@ -411,7 +857,7 @@ fn check_rule(file: &str, r: &Rule) -> Result<(), RuleError> {
                 .and_then(|p| p.value.as_f64())
                 .is_none()
             {
-                return bad(format!(
+                return Err(format!(
                     "version du {} : paramètre numérique {} absent",
                     v.valid_from, c.parameter
                 ));
@@ -425,6 +871,8 @@ fn check_rule(file: &str, r: &Rule) -> Result<(), RuleError> {
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Finding {
     pub rule_id: String,
+    /// Juridiction du pack qui a servi la règle (S23.1).
+    pub jurisdiction: String,
     pub severity: Severity,
     /// `finding-below-min` ou `finding-above-max`.
     pub message_key: String,
@@ -475,7 +923,8 @@ fn objects(p: &Project, kind: ObjectKind, property: &str) -> Vec<(ProjectId, f64
     out
 }
 
-/// Évalue les contrôles des règles du pays du projet en vigueur à `date` (REQ-07).
+/// Évalue les contrôles des règles du pays du projet (sa juridiction, héritage compris) en
+/// vigueur à `date` (S18.1/REQ-07).
 pub fn check(
     referential: &Referential,
     project: &Project,
@@ -507,6 +956,7 @@ pub fn check(
                 }
                 report.findings.push(Finding {
                     rule_id: r.rule.id.clone(),
+                    jurisdiction: r.jurisdiction.to_owned(),
                     severity: c.severity,
                     message_key: key.to_owned(),
                     object_ids: vec![id],

@@ -54,7 +54,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
-| Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
+| Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist), [`rules.packs.list`](#rulespackslist), [`rules.packs.load`](#rulespacksload) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
@@ -2450,8 +2450,13 @@ paramètres, sa source (texte, article, version, lien) et son statut : `verified
 personne qui l'a vérifiée sur le texte officiel) ou `unverified`. Tout résultat calculé avec une
 règle non vérifiée porte l'avertissement `rule_unverified`. Une règle absente pour un pays ou une
 date n'a jamais de valeur par défaut (`rule_missing_for_country`). Les règles sont rangées en packs
-par juridiction : `data/rules/<pays>/<domaine>.json`, validés par `data/rules/schema.json` (voir
-`data/rules/README.md`). Une règle de l'art (usage de la profession, non obligatoire) porte
+par juridiction (S23.1) : un dossier `data/rules/<juridiction>/` avec un manifeste `pack.json`
+(validé par `data/rules/pack.schema.json` : juridiction ISO 3166-1 alpha-2 ou ISO 3166-2, parent
+éventuel, version, date de publication, langues, domaines) et un fichier `<domaine>.json` par
+domaine (validé par `data/rules/schema.json`, voir `data/rules/README.md`). Chaque règle porte au
+moins un cas de test, exécuté à chaque chargement. Une région hérite des règles de son parent (par
+défaut son pays) et les surcharge à identifiant égal ; la juridiction se résout d'abord, la date
+ensuite. Les sorties portent `jurisdiction`, le pack qui a servi la règle. Une règle de l'art (usage de la profession, non obligatoire) porte
 `nature: "practice"` ; par défaut `regulation`. Date de référence : le jour même.
 
 | Commande | Nature | Résumé |
@@ -2460,13 +2465,15 @@ par juridiction : `data/rules/<pays>/<domaine>.json`, validés par `data/rules/s
 | `rules.explain` | read | Explique une règle : résumé reformulé, paramètres, source officielle et lien. |
 | `rules.get` | read | Renvoie une règle dans sa version en vigueur à une date : paramètres, source, statut. |
 | `rules.list` | read | Liste les règles du référentiel (pays, domaine, statut de vérification). |
+| `rules.packs.list` | read | Liste les packs de règles chargés : juridiction, parent, version, date de publication, nombre de règles et de règles vérifiées. |
+| `rules.packs.load` | session | Charge à chaud un pack de règles depuis son dossier (manifeste pack.json et un fichier par domaine), sans redémarrer. |
 
 ### `rules.check`
 
 **read** : Contrôle le projet avec les règles de son pays et renvoie les écarts et les objets concernés.
 
-- En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
-- Story : S18.1
+- En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, jurisdiction, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
+- Story : S18.1, S23.1
 
 Entrée :
 
@@ -2490,14 +2497,15 @@ Schéma : [`commands/rules.check.schema.json`](commands/rules.check.schema.json)
 
 **read** : Explique une règle : résumé reformulé, paramètres, source officielle et lien.
 
-- En bref : entrée `{id, language?}` ; sortie `{id, summary, language, parameters, source: {text, article, version, url?}, verified_on?, status, warnings}` ; sans traduction, résumé dans la langue du pays et avertissement `translation_missing`
-- Story : S18.1
+- En bref : entrée `{id, jurisdiction?, language?}` ; sortie `{id, jurisdiction, summary, language, parameters, source: {text, article, version, url?}, verified_on?, status, warnings}` ; sans traduction, résumé dans la langue du pays et avertissement `translation_missing`
+- Story : S18.1, S23.1
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `id` | texte | oui |  |
+| `jurisdiction` | texte ou `null` | non | Juridiction ; par défaut le pays du préfixe de l'identifiant (S23.1). |
 | `language` | texte ou `null` | non | Langue du résumé (BCP 47) ; par défaut celle du pays de la règle. |
 
 Sortie :
@@ -2505,6 +2513,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `id` | texte | oui |  |
+| `jurisdiction` | texte | oui | Juridiction du pack qui a servi la règle (S23.1). |
 | `language` | texte | oui | Langue du résumé rendu. |
 | `parameters` | objet | oui |  |
 | `source` | Source | oui |  |
@@ -2521,9 +2530,9 @@ Schéma : [`commands/rules.explain.schema.json`](commands/rules.explain.schema.j
 
 **read** : Renvoie une règle dans sa version en vigueur à une date : paramètres, source, statut.
 
-- En bref : entrée `{id, date?: "AAAA-MM-JJ"}` ; sortie `{rule: {id, country, domain, valid_from, valid_until?, parameters, source, status, verified_on?, verified_by?}, warnings}`
-- Erreurs : `rule_not_found`, `rule_missing_for_country` (aucune version à cette date), `invalid_input`
-- Story : S18.1
+- En bref : entrée `{id, jurisdiction?, date?: "AAAA-MM-JJ"}` ; `jurisdiction` par défaut : le pays du préfixe de l'identifiant ; sortie `{rule: {id, country, jurisdiction, domain, valid_from, valid_until?, parameters, source, status, verified_on?, verified_by?}, warnings}`
+- Erreurs : `rule_not_found`, `rule_missing_for_country` (aucune version à cette date), `invalid_input` (date ou juridiction mal formée)
+- Story : S18.1, S23.1
 
 Entrée :
 
@@ -2531,6 +2540,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `date` | texte ou `null` | non | Date `AAAA-MM-JJ` ; par défaut aujourd'hui. |
 | `id` | texte | oui | Identifiant `pays.domaine.nom`. |
+| `jurisdiction` | texte ou `null` | non | Juridiction (ISO 3166-1 alpha-2 ou ISO 3166-2) ; par défaut le pays du préfixe de l'identifiant. Une région hérite des règles de son parent (S23.1). |
 
 Sortie :
 
@@ -2547,8 +2557,8 @@ Schéma : [`commands/rules.get.schema.json`](commands/rules.get.schema.json)
 
 **read** : Liste les règles du référentiel (pays, domaine, statut de vérification).
 
-- En bref : entrée `{country?, domain?, status?}` ; sortie `{rules: [{id, country, domain, status, verified_on?}]}` ; statut de la version en vigueur aujourd'hui
-- Story : S18.1
+- En bref : entrée `{country?, jurisdiction?, domain?, status?}` ; sortie `{rules: [{id, country, jurisdiction, domain, status, verified_on?}]}` ; statut de la version en vigueur aujourd'hui ; une règle surchargée par une région est listée une fois par pack
+- Story : S18.1, S23.1
 
 Entrée :
 
@@ -2556,6 +2566,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `country` | texte ou `null` | non | Pays (ISO 3166-1 alpha-2). |
 | `domain` | texte ou `null` | non |  |
+| `jurisdiction` | texte ou `null` | non | Seulement les règles du pack de cette juridiction (S23.1). |
 | `status` | `verified`, `unverified` ou `null` | non | Statut de la version en vigueur aujourd'hui. |
 
 Sortie :
@@ -2567,6 +2578,53 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/rules.list.schema.json`](commands/rules.list.schema.json)
+
+### `rules.packs.list`
+
+**read** : Liste les packs de règles chargés : juridiction, parent, version, date de publication, nombre de règles et de règles vérifiées.
+
+- En bref : entrée `{}` ; sortie `{packs: [{jurisdiction, parent?, version, published_on, languages, domains, rules, verified}]}` ; packs embarqués et chargés à chaud, triés par juridiction ; `verified` : règles dont la version en vigueur aujourd'hui est vérifiée
+- Story : S23.1
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `packs` | tableau de ListedPack | oui | Packs embarqués et chargés à chaud, triés par juridiction. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/rules.packs.list.schema.json`](commands/rules.packs.list.schema.json)
+
+### `rules.packs.load`
+
+**session** : Charge à chaud un pack de règles depuis son dossier (manifeste pack.json et un fichier par domaine), sans redémarrer.
+
+- En bref : entrée `{path}` (dossier du pack, nommé d'après sa juridiction en minuscules) ; lit `pack.json` puis un `<domaine>.json` par domaine déclaré, valide, exécute les cas de test et sert les règles sans redémarrer ; sortie `{jurisdiction, rules}`
+- Erreurs : `invalid_pack` (paramètres `file`, `pointer` : chemin JSON de l'erreur dans ce fichier, `detail`), `pack_conflict` (juridiction déjà chargée, jamais de choix implicite), `file_not_found`, `io_error`
+- Annulation : aucune ; le pack vit dans la session, hors historique du projet, et disparaît à sa fermeture
+- Story : S23.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `path` | texte | oui | Dossier du pack (`…/<juridiction>/`, avec `pack.json` et un `<domaine>.json` par domaine). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `jurisdiction` | texte | oui |  |
+| `rules` | entier (min 0) | oui | Nombre de règles chargées. |
+
+Erreurs : `command_not_found`, `file_not_found`, `invalid_input`, `invalid_pack`, `io_error`, `pack_conflict`.
+
+Schéma : [`commands/rules.packs.load.schema.json`](commands/rules.packs.load.schema.json)
 
 ## Planchers (`slab.*`)
 

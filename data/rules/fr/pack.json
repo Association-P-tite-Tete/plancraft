@@ -1,0 +1,8 @@
+{
+  "comment": "Pack France : règles françaises d'E18 (S18.1, S18.2), identifiants inchangés.",
+  "jurisdiction": "FR",
+  "version": "1.0.0",
+  "published_on": "2026-12-12",
+  "languages": ["fr", "en"],
+  "domains": ["decence", "safety", "stairs", "surface"]
+}

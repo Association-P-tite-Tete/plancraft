@@ -22,6 +22,9 @@
           },
           "status": "unverified"
         }
+      ],
+      "cases": [
+        {"name": "hauteur de protection en vigueur", "date": "2026-12-12", "parameters": {"min_height": 1000}}
       ]
     }
   ]

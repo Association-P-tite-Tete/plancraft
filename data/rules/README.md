@@ -1,14 +1,32 @@
-# Référentiel de règles (S18.1)
+# Référentiel de règles (S18.1, S23.1)
 
 Toute valeur réglementaire utilisée par PlanCraft (seuil de hauteur des surfaces, largeur de
 passage, distance…) vient de ces fichiers, jamais du code (invariant INV-7).
 
-## Organisation
+## Organisation (packs par juridiction, S23.1)
 
-- `schema.json` : schéma JSON (2020-12) de tous les fichiers de règles.
-- `<pays>/<domaine>.json` : un pack par juridiction (code pays ISO en minuscules), un fichier par
-  domaine (`surface`, `electricity`, `accessibility`, `urbanism`…). Chaque fichier est embarqué
-  dans le logiciel par `crates/plancraft-rules/src/lib.rs` (`BUILTIN_FILES`).
+- `schema.json` : schéma JSON (2020-12) des fichiers de règles.
+- `pack.schema.json` : schéma JSON du manifeste d'un pack.
+- `<juridiction>/` : un **pack** par juridiction, dossier nommé d'après son code en minuscules
+  (`fr`, `be`, `be-bru`, `ch-vd`). Il contient :
+  - `pack.json`, le manifeste : `jurisdiction` (ISO 3166-1 alpha-2 pour un pays, `FR` ; ISO 3166-2
+    pour une région, `BE-BRU`, `CH-VD`, `CA-QC`), `parent` éventuel (une région hérite par défaut
+    de son pays ; un pays n'a pas de parent), `version` (`MAJEUR.MINEUR.CORRECTIF`),
+    `published_on`, `languages` (la langue du pays obligatoire) et `domains` ;
+  - un fichier `<domaine>.json` par domaine déclaré (`surface`, `electricity`, `accessibility`,
+    `urbanism`…), ni plus ni moins.
+- Chaque fichier d'un pack livré est embarqué dans le logiciel par
+  `crates/plancraft-rules/src/lib.rs` (`BUILTIN_FILES`). Un pack ajouté hors du logiciel se charge
+  sans recompiler par la commande `rules.packs.load {"path": ".../<juridiction>"}` ;
+  `rules.packs.list` liste les packs chargés.
+
+## Héritage et surcharge
+
+Quand une règle manque dans un pack régional, la règle de même identifiant du pack parent
+s'applique ; quand elle existe dans les deux, celle de la région l'emporte. Les identifiants
+gardent le préfixe du pays (`ch.stairs.min_width` dans `ch` comme dans `ch-vd`). La juridiction se
+résout d'abord, la date ensuite : une règle régionale sans version à la date ne retombe pas sur le
+parent. Deux packs pour la même juridiction sont refusés (`pack_conflict`).
 
 ## Une règle
 
@@ -19,6 +37,9 @@ passage, distance…) vient de ces fichiers, jamais du code (invariant INV-7).
   l'art, usage de la profession non obligatoire, par exemple la loi de Blondel).
 - `check` (facultatif) : contrôle évalué par `rules.check` (`min` ou `max` d'une propriété d'objet
   comparée à un paramètre).
+- `cases` : au moins un **cas de test**, exécuté à chaque chargement du pack et par la CI. Un cas
+  a un `name`, une `date` et les valeurs attendues des `parameters` de la version en vigueur à
+  cette date ; pour une règle à contrôle, une `measure` et l'écart attendu (`finding`).
 - `versions` : une entrée par version du texte, sans chevauchement. `valid_from` est inclus,
   `valid_until` exclu (absent : toujours en vigueur). Chaque version a ses `parameters`
   (`{"value": 1800, "unit": "mm"}`), sa `source` (`text`, `article`, `version`, `url`) et son
@@ -29,7 +50,9 @@ passage, distance…) vient de ces fichiers, jamais du code (invariant INV-7).
 Une règle saisie est `unverified` : tout résultat qui l'utilise affiche « règle non vérifiée ».
 Elle devient `verified` quand une personne l'a relue sur le texte officiel (Légifrance pour la
 France) : renseigner `verified_on`, `verified_by` et le lien `url`. La CI refuse un fichier non
-conforme au schéma, sans source, ou non embarqué (`cargo test -p plancraft-rules`).
+conforme au schéma, sans source, sans cas de test ou avec un cas faux, non déclaré par son
+manifeste, ou non embarqué (`cargo test -p plancraft-rules`). Un pack refusé renvoie
+`invalid_pack` avec le fichier et le chemin JSON de l'erreur.
 
 ## Sources lues ailleurs que sur le texte officiel
 
