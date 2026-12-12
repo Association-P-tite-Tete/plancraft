@@ -64,6 +64,9 @@ pub trait CommandInfo {
     /// la reçoit en tâche suivie, et elle publie sa progression par
     /// [`Workspace::progress`](crate::Workspace::progress) (S02.6/REQ-02).
     const LONG_RUNNING: bool = false;
+    /// Points où la commande demande une validation par
+    /// [`Workspace::ask`](crate::Workspace::ask) (S02.7/REQ-08).
+    const CONFIRMS: &'static [crate::confirm::ConfirmPoint] = &[];
 }
 
 /// Exemple d'appel d'une commande : entrée et sortie attendue, en texte JSON.

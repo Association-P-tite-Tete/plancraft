@@ -365,6 +365,10 @@ pub struct Workspace {
     env: Arc<dyn Env>,
     /// Progression de la commande longue en cours, branchée par l'appelant (S02.6).
     progress: Option<Arc<dyn Progress>>,
+    /// Mode de validation et réponses de la commande en cours (S02.7).
+    confirmation: crate::confirm::Confirmation,
+    /// Rendu des aperçus de validation, branché par l'appelant qui sait rendre (S02.7/REQ-02).
+    previewer: Option<crate::confirm::Previewer>,
 }
 
 impl Workspace {
@@ -377,7 +381,29 @@ impl Workspace {
             next_doc: 1,
             env,
             progress: None,
+            confirmation: crate::confirm::Confirmation::default(),
+            previewer: None,
         }
+    }
+
+    /// Règle la validation des commandes suivantes (S02.7) : mode et réponses par point.
+    pub fn set_confirmation(&mut self, confirmation: crate::confirm::Confirmation) {
+        self.confirmation = confirmation;
+    }
+
+    /// Réglage de validation en cours.
+    pub fn confirmation(&self) -> &crate::confirm::Confirmation {
+        &self.confirmation
+    }
+
+    /// Branche le rendu des aperçus de validation (S02.7/REQ-02).
+    pub fn set_previewer(&mut self, previewer: Option<crate::confirm::Previewer>) {
+        self.previewer = previewer;
+    }
+
+    /// Rendu des aperçus branché, s'il y en a un.
+    pub fn previewer(&self) -> Option<&crate::confirm::Previewer> {
+        self.previewer.as_ref()
     }
 
     /// Branche (ou retire) le récepteur de progression des commandes longues (S02.6).

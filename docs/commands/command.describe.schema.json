@@ -24,6 +24,53 @@
   "kind": "read",
   "output": {
     "$defs": {
+      "DescribedChoice": {
+        "description": "Choix décrit par `command.describe`.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label_key"
+        ],
+        "type": "object"
+      },
+      "DescribedConfirm": {
+        "description": "Point de validation décrit par `command.describe`.",
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/$defs/DescribedChoice"
+            },
+            "type": "array"
+          },
+          "default": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "preview": {
+            "type": "boolean"
+          },
+          "question_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "question_key",
+          "choices",
+          "default",
+          "preview"
+        ],
+        "type": "object"
+      },
       "DescribedExample": {
         "description": "Exemple d'appel décrit par `command.describe`.",
         "properties": {
@@ -60,6 +107,14 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "description": "Sortie de `command.describe`.",
     "properties": {
+      "confirms": {
+        "default": [],
+        "description": "Points où la commande demande une validation (S02.7/REQ-08).",
+        "items": {
+          "$ref": "#/$defs/DescribedConfirm"
+        },
+        "type": "array"
+      },
       "errors": {
         "items": {
           "type": "string"

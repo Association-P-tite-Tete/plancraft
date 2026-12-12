@@ -49,6 +49,10 @@ enum Cmd {
         /// Affiche la progression des commandes longues sur la sortie d'erreur.
         #[arg(long)]
         progress: bool,
+        /// Validations demandées par les commandes : `ask` pose la question sur le terminal,
+        /// `auto` applique le choix par défaut sans demander.
+        #[arg(long, value_enum, default_value = "ask")]
+        confirm: ConfirmArg,
         /// Nom de la commande à exécuter ; l'argument est alors son entrée JSON (défaut `{}`).
         #[arg(long)]
         command: Option<String>,
@@ -73,6 +77,13 @@ enum Cmd {
         #[arg(long, value_name = "ADRESSE:PORT")]
         http: Option<String>,
     },
+}
+
+/// Mode de validation de `run` (S02.7).
+#[derive(Clone, Copy, Debug, clap::ValueEnum)]
+enum ConfirmArg {
+    Ask,
+    Auto,
 }
 
 #[derive(Subcommand)]
@@ -166,6 +177,7 @@ fn run(
     project: Option<String>,
     save: bool,
     progress: bool,
+    confirm: ConfirmArg,
     command: Option<String>,
     arg: Option<String>,
 ) -> Report {
@@ -199,7 +211,28 @@ fn run(
         },
         None => None,
     };
-    let mut report = run_steps(&reg, &mut ws, &steps, doc.as_deref(), lang);
+    // Validations (S02.7/REQ-10) : question sur le terminal, ou choix par défaut.
+    let mut report = match confirm {
+        ConfirmArg::Auto => run_steps(&reg, &mut ws, &steps, doc.as_deref(), lang),
+        ConfirmArg::Ask => {
+            ws.set_confirmation(plancraft_commands::confirm::Confirmation {
+                mode: plancraft_commands::confirm::ConfirmMode::Ask,
+                answers: Default::default(),
+            });
+            let stdin = std::io::stdin();
+            let mut ask = |r: &plancraft_commands::confirm::Request| {
+                plancraft_cli::ask_on(lang, r, &mut stdin.lock(), &mut std::io::stderr())
+            };
+            plancraft_cli::run_steps_with(
+                &reg,
+                &mut ws,
+                &steps,
+                doc.as_deref(),
+                lang,
+                Some(&mut ask),
+            )
+        }
+    };
     // REQ-03, REQ-06 : enregistrement seulement après un succès complet.
     if report.ok && save {
         if let Some(doc) = &doc {
@@ -230,10 +263,11 @@ fn main() -> ExitCode {
             project,
             save,
             progress,
+            confirm,
             command,
             arg,
         } => {
-            let report = run(lang, project, save, progress, command, arg);
+            let report = run(lang, project, save, progress, confirm, command, arg);
             let value = serde_json::to_value(&report).expect("rapport sérialisable");
             emit(cli.format, lang, &value, Some(&report));
             report.exit_code()

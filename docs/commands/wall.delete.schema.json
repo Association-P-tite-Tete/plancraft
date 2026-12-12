@@ -3,7 +3,9 @@
   "description": "Supprime un ou plusieurs murs ; les raccords des murs voisins sont recalculés.",
   "errors": [
     "command_not_found",
+    "confirmation_declined",
     "doc_not_found",
+    "input_required",
     "invalid_input",
     "wall_not_found"
   ],

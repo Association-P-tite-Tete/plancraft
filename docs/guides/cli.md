@@ -75,3 +75,9 @@ chemin descend dans les objets par nom et dans les listes par numéro (`$ref:m1.
 script s'arrête à la première erreur.
 
 La sauvegarde automatique est désactivée pendant une exécution en ligne de commande.
+
+Une commande qui demande une validation (suppression d'un mur porteur, par exemple) pose sa
+question sur la sortie d'erreur et lit la réponse sur l'entrée standard : numéro, identifiant ou
+libellé du choix, ligne vide pour le choix par défaut (marqué `*`). Sans réponse (fin de
+l'entrée), l'étape échoue avec `input_required`. Dans un script non interactif, passer
+`--confirm auto` pour appliquer les choix par défaut.

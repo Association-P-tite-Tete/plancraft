@@ -8,6 +8,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::confirm::{ConfirmChoice, ConfirmPoint, Preview};
 use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Registry, Workspace};
 
 /// Variable d'environnement qui ajoute les commandes de test au registre.
@@ -114,9 +115,96 @@ fn pause_ms(ms: u64) {
 #[cfg(target_arch = "wasm32")]
 fn pause_ms(_ms: u64) {}
 
+/// Entrée de `test.confirm`.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConfirmInput {
+    pub doc: String,
+    /// Nouveau nom du projet, posé seulement si la proposition est acceptée.
+    pub name: String,
+}
+
+/// Sortie de `test.confirm`.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct ConfirmOutput {
+    /// Choix retenu.
+    pub choice: String,
+}
+
+/// Point de validation de `test.confirm` : « appliquer ? », avec aperçu.
+pub const APPLY: ConfirmPoint = ConfirmPoint {
+    id: "apply",
+    question_key: "confirm-test-apply",
+    choices: &[
+        ConfirmChoice {
+            id: "yes",
+            label_key: "confirm-choice-yes",
+        },
+        ConfirmChoice {
+            id: "no",
+            label_key: "confirm-choice-no",
+        },
+    ],
+    default: "yes",
+    preview: true,
+};
+
+/// `test.confirm` (S02.7) : renomme le projet après validation.
+pub struct TestConfirm;
+impl CommandInfo for TestConfirm {
+    type Input = ConfirmInput;
+    type Output = ConfirmOutput;
+    const NAME: &'static str = "test.confirm";
+    const SUMMARY_KEY: &'static str = "test-confirm-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        crate::confirm::INPUT_REQUIRED,
+        crate::confirm::DECLINED,
+    ];
+    const CONFIRMS: &'static [ConfirmPoint] = &[APPLY];
+}
+
+impl Mutation<Workspace> for TestConfirm {
+    fn run(
+        &self,
+        input: ConfirmInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<ConfirmOutput>, CommandError> {
+        // La proposition est posée sur la copie de travail, montrée, puis validée.
+        let old = std::mem::replace(
+            &mut ws.doc_mut(&input.doc)?.project.name,
+            input.name.clone(),
+        );
+        let mut params = serde_json::Map::new();
+        params.insert("name".into(), input.name.clone().into());
+        let preview = Preview {
+            doc: input.doc.clone(),
+            level_id: None,
+        };
+        let choice = ws.ask(&APPLY, params, Some(preview))?;
+        if choice == "no" {
+            return Err(CommandError::new(crate::confirm::DECLINED).param("point", APPLY.id));
+        }
+        Ok(Done {
+            output: ConfirmOutput {
+                choice: choice.to_owned(),
+            },
+            // L'annulation repasse par la même commande, en mode automatique (historique).
+            inverse: Inverse::new(
+                Self::NAME,
+                ConfirmInput {
+                    doc: input.doc,
+                    name: old,
+                },
+            ),
+        })
+    }
+}
+
 /// Ajoute les commandes de test au registre.
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
-    reg.register_mutation(TestLongTask)
+    reg.register_mutation(TestLongTask)?;
+    reg.register_mutation(TestConfirm)
 }
 
 /// Vrai si la variable [`TEST_COMMANDS_ENV`] demande les commandes de test.

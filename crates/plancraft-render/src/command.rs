@@ -4,7 +4,7 @@
 //! le registre complet utilisé par la ligne de commande et le serveur MCP. Le rendu est créé au
 //! premier appel (GPU s'il y en a un, sinon adaptateur logiciel) et gardé pour les suivants.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use base64::Engine;
 use plancraft_commands::describe::short_id;
@@ -394,4 +394,27 @@ pub fn registry() -> Registry<Workspace> {
         plancraft_commands::testing::register(&mut reg).expect("commandes de test valides");
     }
     reg
+}
+
+/// Taille des aperçus de validation (S02.7/REQ-02), en pixels.
+pub const PREVIEW_SIZE: [u32; 2] = [640, 480];
+
+/// Rendu des aperçus de validation (S02.7/REQ-02) : vue plan du document telle que la commande
+/// la propose, au niveau donné. Le rendu est créé au premier aperçu ; sans carte graphique,
+/// l'aperçu manque et la demande part sans image.
+pub fn previewer() -> plancraft_commands::confirm::Previewer {
+    let render = Arc::new(ViewRender::new(Adapter::Auto));
+    Arc::new(move |ws: &Workspace, doc: &str, level_id| {
+        let input = RenderInput {
+            doc: doc.to_owned(),
+            view: plan(),
+            level_id,
+            bbox: None,
+            object_ids: None,
+            width: Some(PREVIEW_SIZE[0]),
+            height: Some(PREVIEW_SIZE[1]),
+            labels: false,
+        };
+        render.run(input, ws).ok().map(|o| o.png_base64)
+    })
 }

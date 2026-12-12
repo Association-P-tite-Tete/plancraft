@@ -91,10 +91,36 @@ imports : `long_running: true` dans `command.describe`) en tâche : `tools/call`
 En ligne de commande, `plancraft-cli run --progress` affiche la progression des commandes longues
 sur la sortie d'erreur.
 
+## Validation par l'utilisateur (MRTR)
+
+Certaines commandes demandent l'accord de l'utilisateur avant d'agir (`confirms` dans
+`command.describe` et `_meta["plancraft/confirms"]` de l'outil), par exemple la suppression d'un
+mur porteur. Un client qui déclare l'élicitation (`clientCapabilities.elicitation`) reçoit alors
+un résultat `resultType: "input_required"` :
+
+- `inputRequests` : une élicitation en formulaire par point, champ `choice` à choix fermé ;
+- `requestState` : état signé par le serveur (outil, arguments, point, empreinte du projet),
+  valable une heure, à renvoyer tel quel ;
+- `_meta["plancraft/confirm"]` : question, choix traduits, choix par défaut et `preview_png`
+  (vue plan avec la proposition, en base64).
+
+Le client relance le même `tools/call` avec `inputResponses` (`{"<point>": {"action": "accept",
+"content": {"choice": "…"}}}`) et le `requestState`. La commande est rejouée depuis le début avec
+la réponse ; un refus (`decline`, `cancel` ou le choix de refus) rend `confirmation_declined` sans
+rien modifier. Un état altéré ou réutilisé avec d'autres arguments rend `invalid_continuation`.
+Si le projet a changé entre-temps, la réponse est écartée : nouvelle demande, avec
+`_meta["plancraft/notice"].code = "project_changed"`. La clé de signature est gardée dans les
+données de l'application : une demande survit au redémarrage du serveur.
+
+L'argument `confirm: "auto"` applique le choix par défaut sans demander. Un client sans
+élicitation reçoit la demande en erreur d'outil `input_required` (question et choix dans
+`params`) : l'IA pose la question elle-même, puis relance avec `confirm: "auto"` si
+l'utilisateur accepte.
+
 ## Non pris en charge
 
-Roots, Sampling et Logging ne sont pas déclarés. MRTR, MCP Apps et l'autorisation distante
-arrivent avec leurs stories (S02.7 à S02.9).
+Roots, Sampling et Logging ne sont pas déclarés. MCP Apps et l'autorisation distante arrivent
+avec leurs stories (S02.8, S02.9).
 
 ## Conformité
 
