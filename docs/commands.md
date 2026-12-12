@@ -13,7 +13,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 
 ## Conventions
 
-- Nom : `domaine.verbe` en minuscules ASCII (`wall.create`, `room.label.update`).
+- Nom : `domaine.verbe` en minuscules ASCII (`wall.create`, `room.label.update`) ; les segments après le domaine peuvent commencer par un chiffre (`view.3d.set_camera`).
 - Nature : `read` (lecture seule), `write` (modifie un projet, rend son inverse pour l'annulation)
   ou `session` (agit sur l'espace de travail : créer, ouvrir, fermer, enregistrer ; hors historique).
   Une commande `write` ou `session` qui échoue laisse tout dans l'état d'avant l'appel.
@@ -22,6 +22,13 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 - Erreur : `{code, message_key, params, path}` ; `path` est un pointeur JSON (RFC 6901) vers le
   champ fautif, vide sinon ; `message_key` se traduit (français par défaut).
 - Erreurs possibles pour toute commande : `command_not_found`, `invalid_input`.
+- Validation par l'utilisateur (S02.7) : une commande peut déclarer des points de validation
+  (`confirms` dans `command.describe`). Sans réponse, elle s'arrête sur l'erreur `input_required`
+  (question, choix, choix par défaut, aperçu) sans rien modifier, puis elle est relancée depuis
+  le début avec la réponse ; un refus rend `confirmation_declined`. En MCP, la demande devient un
+  résultat `input_required` (élicitation et `requestState` signé) et l'argument `confirm: "auto"`
+  applique le choix par défaut ; en CLI, `run` pose la question sur le terminal (`--confirm auto`
+  pour les scripts). Annuler, rétablir et rejouer ne redemandent jamais.
 - Historique : chaque commande `write` réussie est enregistrée dans l'historique du document
   visé par son champ `doc`, avec son origine (`ui`, `cli`, `mcp`). Une commande qui génère des
   identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise.
@@ -41,8 +48,10 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
+| Exports (`export.*`) | [`export.ifc`](#exportifc) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
+| Échanges (`io.*`) | [`io.formats.list`](#ioformatslist) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
@@ -55,12 +64,13 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist), [`rules.packs.list`](#rulespackslist), [`rules.packs.load`](#rulespacksload) |
+| Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
 | Surfaces (`surface.*`) | [`surface.report`](#surfacereport) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
-| Vue (`view.*`) | [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
+| Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
 | Fenêtres (`window.*`) | [`window.place`](#windowplace) |
@@ -360,7 +370,7 @@ Schéma : [`commands/ceiling.set.schema.json`](commands/ceiling.set.schema.json)
 
 **read** : Décrit une commande : schémas d'entrée et de sortie, codes d'erreur.
 
-- En bref : entrée `{name}` ; sortie `{name, kind, summary_key, input_schema, output_schema, errors}`
+- En bref : entrée `{name}` ; sortie `{name, kind, summary_key, input_schema, output_schema, errors, long_running, examples, confirms}` ; `confirms` : points de validation `{id, question_key, choices: [{id, label_key}], default, preview}` (S02.7)
 - Story : S02.1
 
 Entrée :
@@ -373,6 +383,7 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `confirms` | tableau de DescribedConfirm | non | Points où la commande demande une validation (S02.7/REQ-08). |
 | `errors` | tableau de texte | oui |  |
 | `examples` | tableau de DescribedExample | non | Exemples d'appel (S02.5) : entrée et sortie attendue. |
 | `input_schema` | valeur JSON | oui |  |
@@ -900,6 +911,49 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found
 
 Schéma : [`commands/elevation.update.schema.json`](commands/elevation.update.schema.json)
 
+## Exports (`export.*`)
+
+Fichiers écrits pour d'autres logiciels à partir du projet ouvert. Un export ne modifie pas le
+projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (jamais à moitié).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `export.ifc` | read | Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces). |
+
+### `export.ifc`
+
+**read** : Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces).
+
+- En bref : entrée `{doc, path, schema?: "IFC4", phase?, include?: [wall|slab|door|window|space|stair|lining]}` ; sortie `{path, entities, proxies: [object_id], bytes}` ; lecture seule, tâche longue par MCP (progression par niveau, annulable)
+- Contenu : projet, site, bâtiment, un `IfcBuildingStorey` par niveau ; murs (`IfcWall`, extrusion du contour, jeu de couches du type de mur), planchers (`IfcSlab` sous le plancher fini, trémies en `IfcOpeningElement`), portes et fenêtres (`IfcDoor`, `IfcWindow` dans une ouverture du mur), pièces (`IfcSpace` avec nom, usage et `Qto_SpaceBaseQuantities` en m²), escaliers (`IfcStair` sans forme). Unité de longueur : millimètre. En-tête : vue de référence IFC4 ADD2 TC1
+- GlobalId : dérivé de l'identifiant PlanCraft de chaque objet (les relations, d'une empreinte de l'objet) : identique d'un export à l'autre
+- Doublages : pas d'équivalent pris en charge, exportés en `IfcBuildingElementProxy` et listés dans `proxies`
+- Validation : la CI valide l'export du projet de référence contre `data/ids/export-ifc.ids` (IDS 1.0) et calcule chaque forme avec un outil libre (`scripts/ci/check_ifc.py`)
+- Story : S12.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `include` | tableau de `wall`, `slab`, `door`, `window`, `space`, `stair`, `lining` ou `null` | non | Catégories exportées ; absent : toutes. |
+| `path` | texte | oui | Fichier `.ifc` écrit. |
+| `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non | Phase exportée (S16.2) ; absente : tout le projet. |
+| `schema` | texte ou `null` | non | Schéma IFC : seul `IFC4` est écrit. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bytes` | entier (min 0) | oui |  |
+| `entities` | entier (min 0) | oui | Nombre d'entités STEP écrites. |
+| `path` | texte | oui |  |
+| `proxies` | tableau de texte | oui | Objets sans équivalent IFC pris en charge, exportés en `IfcBuildingElementProxy`. |
+
+Erreurs : `command_not_found`, `document_not_found`, `invalid_input`, `io_error`, `unsupported_schema`.
+
+Schéma : [`commands/export.ifc.schema.json`](commands/export.ifc.schema.json)
+
 ## Types de planchers (`floortype.*`)
 
 Un type de plancher est une liste de couches du **dessus vers le dessous** (revêtement, chape,
@@ -1146,6 +1200,40 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `nothing_to_undo`.
 
 Schéma : [`commands/history.undo.schema.json`](commands/history.undo.schema.json)
+
+## Échanges (`io.*`)
+
+Formats lus et écrits par PlanCraft, déclarés dans le registre de `plancraft-io` : version, sens,
+niveau de prise en charge (complet, partiel avec ses manques, prévu avec sa story), extension,
+bibliothèque ou outil externe et sa licence. La même table est publiée dans `docs/formats.md`,
+générée par `plancraft-cli docs formats` et contrôlée en CI (`--check`).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `io.formats.list` | read | Donne les formats lus et écrits : version, sens, niveau de prise en charge, manques, extension, bibliothèque et licence. |
+
+### `io.formats.list`
+
+**read** : Donne les formats lus et écrits : version, sens, niveau de prise en charge, manques, extension, bibliothèque et licence.
+
+- En bref : entrée `{direction?}` (`read` : formats lus, `write` : formats écrits, `both` : formats lus et écrits) ; sortie `{formats: [{id, name, version, direction, level, missing, extension, library, license, story}]}` ; lecture seule
+- Story : S12.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `direction` | `read`, `write`, `both` ou `null` | non | `read`, `write` ou `both` (formats lus et écrits) ; absent : tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `formats` | tableau de Format | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/io.formats.list.schema.json`](commands/io.formats.list.schema.json)
 
 ## Calques (`layer.*`)
 
@@ -2626,6 +2714,187 @@ Erreurs : `command_not_found`, `file_not_found`, `invalid_input`, `invalid_pack`
 
 Schéma : [`commands/rules.packs.load.schema.json`](commands/rules.packs.load.schema.json)
 
+## Coupes (`section.*`)
+
+Coupes verticales (S06.4). Le projet garde la définition de chaque coupe (niveau de tracé, ligne,
+sens de vue, profondeur, échelle) ; le dessin est recalculé depuis le modèle à chaque lecture et
+suit donc toute modification. La ligne est intersectée avec chaque couche des murs (raccords
+compris, ouvertures percées à leur hauteur), des planchers (trémies retirées) et avec les marches
+des escaliers : une partie coupée par couche, avec son matériau, contour en trait fort ; au rendu,
+chaque partie reçoit la hachure de son matériau, et une couche plus mince que 0,5 mm sur le papier
+est remplie sans hachure. Au-delà du plan, murs, planchers et marches sont dessinés en trait fin
+jusqu'à la profondeur réglée, arêtes cachées retirées (méthode des élévations). Traits de niveau et
+altitudes de part et d'autre. Ligne brisée : les segments parallèles au premier sont des plans de
+coupe, les autres des décrochements qui ne coupent rien. Repère du dessin : `u` en mm depuis le
+point de la ligne le plus à gauche de l'observateur, `z` altitude absolue. L'identifiant d'une
+coupe sert de vue pour `view.render` ; en plan, chaque niveau montre la ligne de coupe en tirets,
+ses extrémités en trait fort, une flèche dans le sens de vue et le nom à chaque bout.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `section.create` | write | Crée une coupe le long d'une ligne tracée en plan (brisée si plus de deux points), regardée d'un côté. |
+| `section.delete` | write | Supprime une coupe. |
+| `section.drawing` | read | Renvoie le dessin vectoriel d'une coupe : parties coupées par matériau, objets vus au-delà, traits de niveau. |
+| `section.list` | read | Liste les coupes du projet. |
+| `section.restore` | write | Remet les coupes du projet (annulation des commandes de coupe). |
+| `section.update` | write | Modifie la ligne, le sens de vue, la profondeur, le nom ou l'échelle d'une coupe. |
+
+### `section.create`
+
+**write** : Crée une coupe le long d'une ligne tracée en plan (brisée si plus de deux points), regardée d'un côté.
+
+- En bref : entrée `{doc, level_id, line: [[x, y]…], look: "left"|"right", depth?, name?, scale?, view_id?}` ; sortie `{view_id}` ; inverse : `section.restore`
+- `look` : côté regardé dans le sens du premier segment ; nom automatique `A`, `B`, `C`… (puis `A2`…) ; points confondus à moins de 1 mm fusionnés, `invalid_section_line` s'il reste moins de deux points ; profondeur absente : sans limite ; échelle par défaut 1:50.
+- Story : S06.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `depth` | nombre ou `null` | non | Profondeur de vue en mm au-delà du plan de coupe ; absente : sans limite. |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui | Niveau sur lequel la ligne est tracée ; la coupe traverse tous les niveaux. |
+| `line` | tableau de tableau de nombre | oui | Ligne de coupe `[[x, y]…]` en mm, au moins deux points distincts ; plus de deux : coupe brisée, les segments parallèles au premier coupent, les autres sont des décrochements (REQ-02). |
+| `look` | `left`, `right` | oui | Sens de vue : côté de la ligne regardé (`left`, `right`, dans le sens du premier segment). |
+| `name` | texte ou `null` | non | Nom ; par défaut la première lettre libre (`A`, `B`, `C`…). |
+| `scale` | entier ou `null` (min 1, max 100000) | non | Dénominateur de l'échelle (50 par défaut). |
+| `view_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui | Vue de la coupe : identifiant de la coupe. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_section_line`, `level_not_found`.
+
+Schéma : [`commands/section.create.schema.json`](commands/section.create.schema.json)
+
+### `section.delete`
+
+**write** : Supprime une coupe.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `section.restore`
+- Story : S06.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Coupe visée. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/section.delete.schema.json`](commands/section.delete.schema.json)
+
+### `section.drawing`
+
+**read** : Renvoie le dessin vectoriel d'une coupe : parties coupées par matériau, objets vus au-delà, traits de niveau.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {cuts: [{polygon, material_id?, object_id, thickness}], lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
+- `thickness` : plus petite dimension de la partie coupée, en mm ; marches d'un escalier coupé : une seule partie au profil en marches.
+- Story : S06.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Coupe visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `drawing` | SectionDrawing | oui | Dessin vectoriel : parties coupées `[u, z]` avec leur matériau, traits (coupés, vus, niveaux), textes. |
+| `name` | texte | oui |  |
+| `paper_mm` | tableau de nombre | oui | Taille du dessin sur le papier `[largeur, hauteur]` en mm, à l'échelle. |
+| `scale` | texte | oui | Échelle `1:50`. |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/section.drawing.schema.json`](commands/section.drawing.schema.json)
+
+### `section.list`
+
+**read** : Liste les coupes du projet.
+
+- En bref : entrée `{doc}` ; sortie `{sections: [{id, name, level_id, line, look, depth?, scale}]}`
+- Story : S06.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `sections` | tableau de Section | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/section.list.schema.json`](commands/section.list.schema.json)
+
+### `section.restore`
+
+**write** : Remet les coupes du projet (annulation des commandes de coupe).
+
+- En bref : inverse commun des commandes `section.*` : remet la liste complète des coupes
+- Story : S06.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `sections` | tableau de Section | oui | Coupes du projet à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/section.restore.schema.json`](commands/section.restore.schema.json)
+
+### `section.update`
+
+**write** : Modifie la ligne, le sens de vue, la profondeur, le nom ou l'échelle d'une coupe.
+
+- En bref : entrée `{doc, view_id, line?, look?, depth?: mm|null, name?, scale?}` ; sortie `{view_id}` ; inverse : `section.restore`
+- Story : S06.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `depth` | nombre ou `null` | non | Profondeur de vue en mm ; `null` : sans limite. |
+| `doc` | texte | oui | Document visé. |
+| `line` | tableau de tableau de nombre ou `null` | non | Nouvelle ligne de coupe `[[x, y]…]` en mm. |
+| `look` | `left`, `right` ou `null` | non | Sens de vue. |
+| `name` | texte ou `null` | non |  |
+| `scale` | entier ou `null` (min 1, max 100000) | non | Dénominateur de l'échelle. |
+| `view_id` | texte | oui | Coupe visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui | Vue de la coupe : identifiant de la coupe. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_section_line`, `view_not_found`.
+
+Schéma : [`commands/section.update.schema.json`](commands/section.update.schema.json)
+
 ## Planchers (`slab.*`)
 
 Chaque niveau a un plancher **de niveau** (`basis: {kind: "level"}`), créé avec lui, qui couvre
@@ -3249,7 +3518,7 @@ Schéma : [`commands/template.save.schema.json`](commands/template.save.schema.j
 
 ## Vue (`view.*`)
 
-État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs
+État d'affichage d'un document : la vue plan `plan` et la vue 3D `3d` (S06.2), créées avec le projet. Longueurs
 en millimètres, repère du projet (y vers le haut). Le zoom 1 montre le plan à sa taille papier
 (échelle `1:50` par défaut, 96 pixels par pouce) ; les traits sont en millimètres papier. Seul
 `view.plan.set` entre dans l'historique : zoomer, déplacer et cadrer ne s'annulent pas. Styles
@@ -3264,6 +3533,12 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `view.3d.get` | read | Décrit la vue 3D : mode, caméra, angle de champ, hauteur d'œil, niveaux affichés. |
+| `view.3d.mode` | session | Règle la vue 3D : orbite ou visite, hauteur d'œil, niveaux affichés. |
+| `view.3d.orbit` | session | Tourne la caméra de la vue 3D autour du point visé et l'en rapproche ou l'en éloigne. |
+| `view.3d.pick` | read | Donne l'objet visible sous un pixel de la vue 3D, le même que la sélection en plan. |
+| `view.3d.set_camera` | session | Place la caméra de la vue 3D à une position, tournée vers un point visé. |
+| `view.3d.walk` | session | Fait avancer, reculer, pivoter ou glisser de côté la caméra de visite, à hauteur d'œil, sans traverser les murs. |
 | `view.apply` | session | Applique une vue enregistrée à une vue ouverte : niveau, calques visibles, phase, échelle, style et cadrage. |
 | `view.delete` | write | Supprime une vue enregistrée. |
 | `view.fit` | session | Cadre dans la vue tous les objets du niveau affiché. |
@@ -3277,6 +3552,195 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 | `view.set_ghost_level` | write | Affiche en grisé un niveau voisin (inférieur, supérieur ou choisi) sous le niveau actif de la vue plan, ou le retire. |
 | `view.update` | write | Modifie le nom ou les réglages d'une vue enregistrée. |
 | `view.zoom` | session | Zoome la vue plan autour d'un point qui reste fixe à l'écran. |
+
+### `view.3d.get`
+
+**read** : Décrit la vue 3D : mode, caméra, angle de champ, hauteur d'œil, niveaux affichés.
+
+- En bref : entrée `{doc, view_id?}` ; sortie `{view_id, mode, position, target, fov_deg, auto, eye_height, visible_levels?}` ; `auto` : caméra du cadrage automatique (aucune posée)
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | non | Vue 3D visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `auto` | booléen | oui | La caméra est le cadrage automatique (aucune caméra posée). |
+| `eye_height` | nombre | oui |  |
+| `fov_deg` | nombre | oui |  |
+| `mode` | `orbit`, `walk` | oui |  |
+| `position` | tableau de nombre | oui | Caméra effective (posée ou automatique). |
+| `target` | tableau de nombre | oui |  |
+| `view_id` | texte | oui |  |
+| `visible_levels` | tableau de texte ou `null` | non | Niveaux affichés ; absent : tous. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.3d.get.schema.json`](commands/view.3d.get.schema.json)
+
+### `view.3d.mode`
+
+**session** : Règle la vue 3D : orbite ou visite, hauteur d'œil, niveaux affichés.
+
+- En bref : entrée `{doc, view_id?, mode?: "orbit"|"walk", eye_height?: mm, visible_levels?: [id] | null}` ; sortie `{view_id}` ; passer en `walk` pose l'œil au point visé, à `eye_height` (1 600 par défaut) au-dessus du plancher du niveau affiché le plus proche de l'altitude 0, regard gardé ; en visite, changer `eye_height` garde le plancher ; `visible_levels: null` remontre tous les niveaux
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `eye_height` | nombre ou `null` (min 300.0, max 3000.0) | non | Hauteur d'œil de la visite, en mm au-dessus du plancher. |
+| `mode` | `orbit`, `walk` ou `null` | non | `orbit` (rotation autour du point visé) ou `walk` (visite à hauteur d'œil). |
+| `view_id` | texte | non | Vue 3D visée. |
+| `visible_levels` | tableau de texte ou `null` | non | Niveaux affichés ; `null` : tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `view_not_found`.
+
+Schéma : [`commands/view.3d.mode.schema.json`](commands/view.3d.mode.schema.json)
+
+### `view.3d.orbit`
+
+**session** : Tourne la caméra de la vue 3D autour du point visé et l'en rapproche ou l'en éloigne.
+
+- En bref : entrée `{doc, view_id?, yaw_deg?, pitch_deg?, zoom?}` ; tourne la caméra autour du point visé (`yaw_deg` positif : sens trigonométrique vu de dessus ; élévation bornée à ±85°), puis multiplie sa distance par `zoom` (100 mm au moins) ; sortie `{view_id, position, target}`. L'interface traduit le glisser de la souris en degrés (S14.1).
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `pitch_deg` | nombre | non | Rotation en élévation, en degrés (positif : la caméra monte), bornée à ±85°. |
+| `view_id` | texte | non | Vue 3D visée. |
+| `yaw_deg` | nombre | non | Rotation autour de la verticale du point visé, en degrés (positif : sens trigonométrique vu de dessus). |
+| `zoom` | nombre ou `null` (min 0.01, max 100.0) | non | Facteur de distance au point visé (0,5 : deux fois plus près). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `position` | tableau de nombre | oui |  |
+| `target` | tableau de nombre | oui |  |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.3d.orbit.schema.json`](commands/view.3d.orbit.schema.json)
+
+### `view.3d.pick`
+
+**read** : Donne l'objet visible sous un pixel de la vue 3D, le même que la sélection en plan.
+
+- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
+- Erreurs : `doc_not_found`, `view_not_found`
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `pixel` | tableau de nombre | oui | Pixel cliqué `[x, y]`, origine en haut à gauche. |
+| `view_id` | texte | non | Vue 3D visée (`3d` par défaut). |
+| `viewport` | tableau de entier (min 0) ou `null` | non | Taille de l'image en pixels `[largeur, hauteur]` (1024 × 768 par défaut, comme `view.render`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `object_id` | texte ou `null` | non | Objet touché, le même identifiant que dans la vue plan ; absent : rien (ciel, sol). |
+| `part` | texte ou `null` | non | Partie touchée : `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`. |
+| `point` | tableau de nombre ou `null` | non | Point touché `[x, y, z]` en mm. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.3d.pick.schema.json`](commands/view.3d.pick.schema.json)
+
+### `view.3d.set_camera`
+
+**session** : Place la caméra de la vue 3D à une position, tournée vers un point visé.
+
+- En bref : vue 3D (S06.2), état d'affichage hors historique ; entrée `{doc, view_id?: "3d", position: [x, y, z], target: [x, y, z], fov_deg?}` en mm, z altitude absolue, angle de champ vertical de 10 à 120° (50 par défaut) ; sortie `{view_id}`. Chaque document ouvert a une vue 3D `3d` ; sans caméra posée, elle cadre tout le projet visible depuis le sud-ouest, en surplomb.
+- Erreurs : `doc_not_found`, `view_not_found`, `invalid_input` (position et point visé confondus)
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `fov_deg` | nombre ou `null` (min 10.0, max 120.0) | non | Angle de champ vertical en degrés. |
+| `position` | tableau de nombre | oui | Position de la caméra `[x, y, z]` en mm (z : altitude absolue). |
+| `target` | tableau de nombre | oui | Point visé `[x, y, z]` en mm. |
+| `view_id` | texte | non | Vue 3D visée (`3d` : vue créée avec le document). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command view.3d.set_camera '{"position":[-6000,-8000,5000],"target":[4000,3000,1200],"view_id":"3d"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "view_id": "3d"
+}
+```
+
+Schéma : [`commands/view.3d.set_camera.schema.json`](commands/view.3d.set_camera.schema.json)
+
+### `view.3d.walk`
+
+**session** : Fait avancer, reculer, pivoter ou glisser de côté la caméra de visite, à hauteur d'œil, sans traverser les murs.
+
+- En bref : entrée `{doc, view_id?, forward?, right?, turn_deg?}` (mm, degrés ; `turn_deg` positif : vers la gauche, appliqué avant le pas) ; sortie `{view_id, position, target, blocked}`. En visite, la hauteur ne change pas et la marche s'arrête à 250 mm des murs du niveau sous l'œil ou glisse le long d'eux (`blocked: true`) ; une baie dont l'allège est à 200 mm au plus se franchit (portes, portes-fenêtres). En orbite, caméra et point visé glissent ensemble sans collision. L'interface traduit les touches (flèches, ZQSD/WASD) en pas (S14.1).
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `forward` | nombre | non | Pas en avant (négatif : en arrière), en mm, dans la direction du regard. |
+| `right` | nombre | non | Pas de côté vers la droite (négatif : vers la gauche), en mm. |
+| `turn_deg` | nombre | non | Rotation du regard en degrés (positif : vers la gauche), appliquée avant le pas. |
+| `view_id` | texte | non | Vue 3D visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `blocked` | booléen | oui | Un mur a arrêté ou dévié la marche (REQ-05). |
+| `position` | tableau de nombre | oui |  |
+| `target` | tableau de nombre | oui |  |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.3d.walk.schema.json`](commands/view.3d.walk.schema.json)
 
 ### `view.apply`
 
@@ -3473,9 +3937,9 @@ Schéma : [`commands/view.plan.set.schema.json`](commands/view.plan.set.schema.j
 
 **read** : Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs.
 
-- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; la vue `3d` arrive avec S06.2 ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
-- Story : S02.4
+- Story : S02.4, S06.2 (vue `3d`)
 
 Entrée :
 
@@ -3484,21 +3948,21 @@ Entrée :
 | `bbox` | tableau de nombre ou `null` | non | Zone à cadrer `[xmin, ymin, xmax, ymax]` en mm. |
 | `doc` | texte | oui | Document visé. |
 | `height` | entier ou `null` (min 1) | non | Hauteur en pixels (768 par défaut, 4096 au plus). |
-| `labels` | booléen | non | Superpose l'identifiant court de chaque objet visible. |
-| `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue (ou celui des objets cadrés). |
+| `labels` | booléen | non | Superpose l'identifiant court de chaque objet visible (vue plan). |
+| `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue (ou celui des objets cadrés). En 3D : seul ce niveau est montré. |
 | `object_ids` | tableau de texte ou `null` | non | Objets à cadrer. |
-| `view` | texte | non | Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3), d'une vue enregistrée (S06.6) ou d'une autre vue ouverte ; `3d` arrive avec la vue 3D (S06.2). |
+| `view` | texte | non | Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une élévation (S06.3), d'une vue enregistrée (S06.6) ou d'une autre vue ouverte. |
 | `width` | entier ou `null` (min 1) | non | Largeur en pixels (1024 par défaut, 4096 au plus). |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `bbox` | tableau de nombre | oui | Partie du projet montrée `[xmin, ymin, xmax, ymax]` en mm. |
+| `bbox` | tableau de nombre | oui | Partie du projet montrée `[xmin, ymin, xmax, ymax]` en mm (en 3D : emprise en plan des niveaux montrés). |
 | `height` | entier (min 0) | oui |  |
 | `level_id` | texte ou `null` | non |  |
 | `png_base64` | texte | oui | Image PNG encodée en base64 (contenu image en MCP). |
-| `scale` | texte | oui | Échelle de la vue `1:50`. |
+| `scale` | texte | oui | Échelle de la vue `1:50` ; `perspective` pour la vue 3D. |
 | `width` | entier (min 0) | oui |  |
 
 Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `object_not_found`, `render_unavailable`, `view_not_found`.
@@ -3732,6 +4196,7 @@ Schéma : [`commands/wall.create.schema.json`](commands/wall.create.schema.json)
 **write** : Supprime un ou plusieurs murs ; les raccords des murs voisins sont recalculés.
 
 - En bref : entrée `{doc, wall_id}` ou `{doc, wall_ids: [...]}` ; sortie `{}` ; inverse : `wall.restore`
+- Validation : un mur porteur (type à couche porteuse) demande `delete_load_bearing` (`delete` par défaut, ou `keep`) avec l'aperçu du niveau sans le mur ; `keep` rend `confirmation_declined` (S02.7)
 - Story : S03.1
 
 Entrée :
@@ -3746,7 +4211,7 @@ Sortie :
 
 Aucun champ.
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`.
+Erreurs : `command_not_found`, `confirmation_declined`, `doc_not_found`, `input_required`, `invalid_input`, `wall_not_found`.
 
 Schéma : [`commands/wall.delete.schema.json`](commands/wall.delete.schema.json)
 

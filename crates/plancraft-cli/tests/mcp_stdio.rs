@@ -136,7 +136,13 @@ fn req01_un_outil_par_commande_avec_ses_schemas() {
     for (tool, command) in tools.iter().zip(commands) {
         assert_eq!(tool["name"], command["name"]);
         let d = c.ok("command.describe", json!({ "name": command["name"] }));
-        assert_eq!(tool["inputSchema"], d["input_schema"], "{}", tool["name"]);
+        // Une commande à validation (S02.7) ajoute l'argument `confirm`, retiré avant le registre.
+        let mut input = tool["inputSchema"].clone();
+        if !d["confirms"].as_array().unwrap().is_empty() {
+            let props = input["properties"].as_object_mut().unwrap();
+            assert!(props.remove("confirm").is_some(), "{}", tool["name"]);
+        }
+        assert_eq!(input, d["input_schema"], "{}", tool["name"]);
         assert_eq!(tool["outputSchema"], d["output_schema"], "{}", tool["name"]);
         assert!(tool["description"].as_str().is_some_and(|s| !s.is_empty()));
         assert_eq!(
@@ -386,4 +392,31 @@ fn s02_4_req10_rendu_en_contenu_image() {
     let data = r["content"][0]["data"].as_str().unwrap();
     assert_eq!(data, r["structuredContent"]["png_base64"].as_str().unwrap());
     assert_eq!(r["structuredContent"]["width"], 320);
+}
+
+/// S12.8/REQ-06 : `io.formats.list` par MCP renvoie le registre, filtrable par sens.
+#[test]
+fn s12_8_req06_liste_des_formats() {
+    let mut c = Client::start("s12_8");
+    let all = c.ok("io.formats.list", json!({}))["formats"].clone();
+    let all = all.as_array().unwrap();
+    assert_eq!(all.len(), plancraft_io::formats().len());
+    let gltf = all.iter().find(|f| f["id"] == "gltf").unwrap();
+    assert_eq!(gltf["version"], "glTF 2.0");
+    assert_eq!(gltf["level"], "planned");
+    for key in [
+        "name",
+        "direction",
+        "missing",
+        "extension",
+        "library",
+        "license",
+    ] {
+        assert!(gltf.get(key).is_some(), "{key} absent");
+    }
+    let write = c.ok("io.formats.list", json!({ "direction": "write" }))["formats"].clone();
+    let write = write.as_array().unwrap();
+    assert!(write.iter().all(|f| f["direction"] != "read"));
+    assert!(write.iter().any(|f| f["id"] == "pdf"));
+    assert!(!write.iter().any(|f| f["id"] == "e57"));
 }

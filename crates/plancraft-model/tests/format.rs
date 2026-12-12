@@ -795,3 +795,28 @@ fn s16_1_styles_de_phase_et_migration() {
     assert!(v19.get("phase_styles").is_none());
     assert_eq!(plancraft_model::v19_to_v20(v19.clone()).unwrap(), v19);
 }
+
+/// S06.4 : coupes enregistrées (format v21), relues à l'identique ; un fichier v20 n'a rien à
+/// réécrire.
+#[test]
+fn s06_4_coupes_et_migration() {
+    let mut p = sample();
+    let level = p.levels[0].id;
+    p.sections.push(plancraft_model::Section {
+        id: plancraft_model::ProjectId::from_u128(78),
+        name: "A".into(),
+        level_id: level,
+        line: vec![[-1000.0, 3000.0], [9000.0, 3000.0]],
+        look: plancraft_model::WallSide::Left,
+        depth: Some(3000.0),
+        scale: 50,
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["sections"][0]["look"], "left");
+    assert_eq!(v["sections"][0]["line"][1], json!([9000.0, 3000.0]));
+    let v20: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v20.get("sections").is_none());
+    assert_eq!(plancraft_model::v20_to_v21(v20.clone()).unwrap(), v20);
+}

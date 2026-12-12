@@ -6,6 +6,7 @@
 
 pub mod catalogue;
 
+use plancraft_commands::confirm::Request;
 use plancraft_commands::{i18n, CommandError, Origin, Registry, Workspace};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -214,6 +215,23 @@ pub fn run_steps(
     doc: Option<&str>,
     lang: &str,
 ) -> Report {
+    run_steps_with(reg, ws, steps, doc, lang, None)
+}
+
+/// Pose une question de validation (S02.7) et rend le choix, `None` sans réponse.
+pub type Prompt<'a> = &'a mut dyn FnMut(&Request) -> Option<String>;
+
+/// Comme [`run_steps`] ; une commande qui demande une validation (erreur `input_required`) est
+/// relancée depuis le début avec la réponse de `prompt`, tant qu'elle en demande (S02.7/REQ-10).
+/// Sans `prompt` ou sans réponse, la demande reste l'erreur de l'étape.
+pub fn run_steps_with(
+    reg: &Registry<Workspace>,
+    ws: &mut Workspace,
+    steps: &[Step],
+    doc: Option<&str>,
+    lang: &str,
+    mut prompt: Option<Prompt<'_>>,
+) -> Report {
     let mut report = Report {
         ok: true,
         results: Vec::new(),
@@ -243,7 +261,22 @@ pub fn run_steps(
                 obj.insert("doc".into(), doc.into());
             }
         }
-        match reg.execute_from(&step.command, input, ws, Origin::Cli) {
+        let base = ws.confirmation().clone();
+        let mut result = reg.execute_from(&step.command, input.clone(), ws, Origin::Cli);
+        while let (Err(e), Some(ask)) = (&result, prompt.as_mut()) {
+            let Some(request) = Request::from_error(e) else {
+                break;
+            };
+            let Some(answer) = ask(&request) else {
+                break;
+            };
+            let mut c = ws.confirmation().clone();
+            c.answers.insert(request.point.clone(), answer);
+            ws.set_confirmation(c);
+            result = reg.execute_from(&step.command, input.clone(), ws, Origin::Cli);
+        }
+        ws.set_confirmation(base);
+        match result {
             Ok(outcome) => {
                 if let Some(id) = &step.id {
                     outputs.insert(id.clone(), outcome.output.clone());
@@ -262,4 +295,52 @@ pub fn run_steps(
     }
     report.ok = report.error.is_none();
     report
+}
+
+/// Question de validation posée sur le terminal (S02.7/REQ-10) : la question et les choix sur
+/// la sortie d'erreur, la réponse lue sur `input` (numéro, identifiant ou libellé ; ligne vide :
+/// choix par défaut). `None` en fin d'entrée ou après trois réponses invalides.
+pub fn ask_on(
+    lang: &str,
+    request: &Request,
+    input: &mut dyn std::io::BufRead,
+    out: &mut dyn std::io::Write,
+) -> Option<String> {
+    let question = i18n::translate(lang, &request.question_key, &request.question_params);
+    let labels: Vec<String> = request
+        .choices
+        .iter()
+        .map(|c| i18n::translate(lang, &c.label_key, &Map::new()))
+        .collect();
+    let _ = writeln!(out, "{question}");
+    for (i, (c, l)) in request.choices.iter().zip(&labels).enumerate() {
+        let mark = if c.id == request.default { " *" } else { "" };
+        let _ = writeln!(out, "  {}. {l} ({}){mark}", i + 1, c.id);
+    }
+    for _ in 0..3 {
+        let _ = write!(out, "> ");
+        let _ = out.flush();
+        let mut line = String::new();
+        if input.read_line(&mut line).ok()? == 0 {
+            return None;
+        }
+        let line = line.trim();
+        if line.is_empty() {
+            return Some(request.default.clone());
+        }
+        let found = request
+            .choices
+            .iter()
+            .zip(&labels)
+            .enumerate()
+            .find(|(i, (c, l))| {
+                line == (i + 1).to_string()
+                    || line.eq_ignore_ascii_case(&c.id)
+                    || line.to_lowercase() == l.to_lowercase()
+            });
+        if let Some((_, (c, _))) = found {
+            return Some(c.id.clone());
+        }
+    }
+    None
 }

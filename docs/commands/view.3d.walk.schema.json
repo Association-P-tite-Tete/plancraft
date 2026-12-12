@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Fait avancer, reculer, pivoter ou glisser de côté la caméra de visite, à hauteur d'œil, sans traverser les murs.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "forward": {
+        "default": 0.0,
+        "description": "Pas en avant (négatif : en arrière), en mm, dans la direction du regard.",
+        "format": "double",
+        "type": "number"
+      },
+      "right": {
+        "default": 0.0,
+        "description": "Pas de côté vers la droite (négatif : vers la gauche), en mm.",
+        "format": "double",
+        "type": "number"
+      },
+      "turn_deg": {
+        "default": 0.0,
+        "description": "Rotation du regard en degrés (positif : vers la gauche), appliquée avant le pas.",
+        "format": "double",
+        "type": "number"
+      },
+      "view_id": {
+        "default": "3d",
+        "description": "Vue 3D visée.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "WalkInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "blocked": {
+        "description": "Un mur a arrêté ou dévié la marche (REQ-05).",
+        "type": "boolean"
+      },
+      "position": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+      },
+      "target": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+      },
+      "view_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id",
+      "position",
+      "target",
+      "blocked"
+    ],
+    "title": "WalkOutput",
+    "type": "object"
+  },
+  "title": "view.3d.walk"
+}

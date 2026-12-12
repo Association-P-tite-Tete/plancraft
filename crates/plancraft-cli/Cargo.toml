@@ -8,6 +8,7 @@ repository.workspace = true
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
 plancraft-commands = { version = "0.0.1", path = "../plancraft-commands" }
+plancraft-io = { version = "0.0.1", path = "../plancraft-io" }
 plancraft-render = { version = "0.0.1", path = "../plancraft-render" }
 plancraft-mcp = { version = "0.0.1", path = "../plancraft-mcp" }
 schemars = "1.2.3"

@@ -11,7 +11,7 @@ conteneur.
 
 ## Règles du format
 
-- **Version** : `schema_version`, entier. La version courante est `20`. Tout champ ajouté
+- **Version** : `schema_version`, entier. La version courante est `21`. Tout champ ajouté
   l'incrémente, avec une migration `n → n+1` sur le JSON brut, testée (INV-9). Un fichier plus
   récent que le logiciel est refusé (`schema_too_new`) ; un fichier plus ancien est migré à la
   lecture.
@@ -122,12 +122,13 @@ plancher, sol fini des pièces qu'il porte, est à `elevation + offset`.
 | 18 | vues enregistrées (`views` : nom, vue fournie, niveau, calques visibles, phase, échelle, style, cadrage) (S06.6) | ajout des vues fournies (Plan général, Électricité, Plomberie, Démolition, Projet), d'identifiants dérivés du projet, nommées dans sa langue |
 | 19 | phases des objets (`phases` : création existant ou neuf, démoli, provisoire) et phase active du projet (`info.active_phase`) (S16.2) | aucune réécriture : champs facultatifs |
 | 20 | styles de phase du projet (`phase_styles` : couleur, trait et hachure des états conservé, démoli, neuf) (S16.1) | aucune réécriture : champ facultatif |
+| 21 | coupes (`sections` : nom, niveau de tracé, ligne de coupe éventuellement brisée, sens de vue, profondeur, échelle) (S06.4) | aucune réécriture : champ facultatif |
 
 ## Exemple minimal
 
 ```json
 {
-  "schema_version": 20,
+  "schema_version": 21,
   "id": "019b0a1e-9f40-7000-8000-000000000001",
   "name": "Essai",
   "country": "FR",

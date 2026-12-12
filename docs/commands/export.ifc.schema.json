@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces).",
+  "errors": [
+    "command_not_found",
+    "document_not_found",
+    "invalid_input",
+    "io_error",
+    "unsupported_schema"
+  ],
+  "input": {
+    "$defs": {
+      "Category": {
+        "description": "Catégories d'objets exportables (filtre `include`).",
+        "enum": [
+          "wall",
+          "slab",
+          "door",
+          "window",
+          "space",
+          "stair",
+          "lining"
+        ],
+        "type": "string"
+      },
+      "ViewPhase": {
+        "description": "Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.",
+        "enum": [
+          "existing",
+          "demolition",
+          "project",
+          "overlay"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string"
+      },
+      "include": {
+        "description": "Catégories exportées ; absent : toutes.",
+        "items": {
+          "$ref": "#/$defs/Category"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "path": {
+        "description": "Fichier `.ifc` écrit.",
+        "type": "string"
+      },
+      "phase": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ViewPhase"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Phase exportée (S16.2) ; absente : tout le projet."
+      },
+      "schema": {
+        "description": "Schéma IFC : seul `IFC4` est écrit.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "path"
+    ],
+    "title": "ExportIfcInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "bytes": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "entities": {
+        "description": "Nombre d'entités STEP écrites.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "path": {
+        "type": "string"
+      },
+      "proxies": {
+        "description": "Objets sans équivalent IFC pris en charge, exportés en `IfcBuildingElementProxy`.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "path",
+      "entities",
+      "proxies",
+      "bytes"
+    ],
+    "title": "ExportIfcOutput",
+    "type": "object"
+  },
+  "title": "export.ifc"
+}

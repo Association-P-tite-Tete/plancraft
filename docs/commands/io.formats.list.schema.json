@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne les formats lus et écrits : version, sens, niveau de prise en charge, manques, extension, bibliothèque et licence.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Direction": {
+        "description": "Sens d'échange.",
+        "oneOf": [
+          {
+            "const": "read",
+            "description": "Lecture (import).",
+            "type": "string"
+          },
+          {
+            "const": "write",
+            "description": "Écriture (export).",
+            "type": "string"
+          },
+          {
+            "const": "both",
+            "description": "Lecture et écriture.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "direction": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Direction"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "`read`, `write` ou `both` (formats lus et écrits) ; absent : tous."
+      }
+    },
+    "title": "FormatsInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Direction": {
+        "description": "Sens d'échange.",
+        "oneOf": [
+          {
+            "const": "read",
+            "description": "Lecture (import).",
+            "type": "string"
+          },
+          {
+            "const": "write",
+            "description": "Écriture (export).",
+            "type": "string"
+          },
+          {
+            "const": "both",
+            "description": "Lecture et écriture.",
+            "type": "string"
+          }
+        ]
+      },
+      "Format": {
+        "description": "Format déclaré (REQ-01, REQ-02, REQ-05).",
+        "properties": {
+          "direction": {
+            "$ref": "#/$defs/Direction"
+          },
+          "extension": {
+            "description": "Extensions de fichier, point compris.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Identifiant stable (`ifc4`, `gltf`…).",
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/$defs/Level"
+          },
+          "library": {
+            "description": "Bibliothèque ou outil externe utilisé.",
+            "type": "string"
+          },
+          "license": {
+            "description": "Licence de cette bibliothèque ou de cet outil.",
+            "type": "string"
+          },
+          "missing": {
+            "description": "Éléments non pris en charge (niveau partiel) ou ce qui reste à faire (niveau prévu).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "story": {
+            "description": "Story qui l'a livré ou le livrera.",
+            "type": "string"
+          },
+          "version": {
+            "description": "Version du format prise en charge.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "direction",
+          "level",
+          "missing",
+          "extension",
+          "library",
+          "license",
+          "story"
+        ],
+        "type": "object"
+      },
+      "Level": {
+        "description": "Niveau de prise en charge (REQ-02).",
+        "oneOf": [
+          {
+            "const": "complete",
+            "description": "Tout ce que le format sait porter et que le modèle connaît est échangé.",
+            "type": "string"
+          },
+          {
+            "const": "partial",
+            "description": "Une partie seulement : voir `missing`.",
+            "type": "string"
+          },
+          {
+            "const": "planned",
+            "description": "Pas encore livré : la story qui le fera est citée.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "formats": {
+        "items": {
+          "$ref": "#/$defs/Format"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "formats"
+    ],
+    "title": "FormatsOutput",
+    "type": "object"
+  },
+  "title": "io.formats.list"
+}

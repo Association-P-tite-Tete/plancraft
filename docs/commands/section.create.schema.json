@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée une coupe le long d'une ligne tracée en plan (brisée si plus de deux points), regardée d'un côté.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_section_line",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "depth": {
+        "description": "Profondeur de vue en mm au-delà du plan de coupe ; absente : sans limite.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "level_id": {
+        "description": "Niveau sur lequel la ligne est tracée ; la coupe traverse tous les niveaux.",
+        "format": "uuid",
+        "type": "string"
+      },
+      "line": {
+        "description": "Ligne de coupe `[[x, y]…]` en mm, au moins deux points distincts ; plus de deux :\ncoupe brisée, les segments parallèles au premier coupent, les autres sont des\ndécrochements (REQ-02).",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": "array"
+      },
+      "look": {
+        "$ref": "#/$defs/WallSide",
+        "description": "Sens de vue : côté de la ligne regardé (`left`, `right`, dans le sens du premier\nsegment)."
+      },
+      "name": {
+        "description": "Nom ; par défaut la première lettre libre (`A`, `B`, `C`…).",
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "scale": {
+        "description": "Dénominateur de l'échelle (50 par défaut).",
+        "format": "uint32",
+        "maximum": 100000,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "view_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "line",
+      "look"
+    ],
+    "title": "CreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "view_id": {
+        "description": "Vue de la coupe : identifiant de la coupe.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id"
+    ],
+    "title": "ViewOutput",
+    "type": "object"
+  },
+  "title": "section.create"
+}

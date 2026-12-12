@@ -21,9 +21,11 @@ pub mod ceiling;
 pub mod dimension;
 pub mod elevation;
 pub mod rooms;
+pub mod section;
 pub mod slabs;
 pub mod stairs;
 pub mod temporary;
+pub mod view3d;
 
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::core::overlay_rule::OverlayRule;

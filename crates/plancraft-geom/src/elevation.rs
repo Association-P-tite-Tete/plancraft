@@ -25,7 +25,7 @@ const EDGE_EPS: f64 = -0.01;
 /// Morceau d'arête visible le plus court gardé, en mm.
 const MIN_PIECE: f64 = 0.5;
 /// Débord des traits de niveau de part et d'autre du bâtiment, en mm.
-const LEVEL_OVERHANG: f64 = 1000.0;
+pub(crate) const LEVEL_OVERHANG: f64 = 1000.0;
 /// Hauteur des textes, en mm papier.
 pub const TEXT_MM: f64 = 2.5;
 /// Élévation intérieure sans pièce trouvée : distance du plan de vue au mur, en mm.
@@ -87,33 +87,33 @@ pub enum ElevationError {
 }
 
 /// Point dans le repère de l'élévation : `[u, z, profondeur]`.
-type P3 = [f64; 3];
+pub(crate) type P3 = [f64; 3];
 
 /// Face plane convexe tournée vers l'observateur.
-struct Face {
-    pts: Vec<P3>,
+pub(crate) struct Face {
+    pub(crate) pts: Vec<P3>,
 }
 
-struct Edge {
-    a: P3,
-    b: P3,
-    kind: LineKind,
-    object: Option<ProjectId>,
+pub(crate) struct Edge {
+    pub(crate) a: P3,
+    pub(crate) b: P3,
+    pub(crate) kind: LineKind,
+    pub(crate) object: Option<ProjectId>,
 }
 
 /// Repère de projection.
 #[derive(Debug, Clone, Copy)]
-struct Frame {
+pub(crate) struct Frame {
     /// Direction du regard (horizontale, unitaire).
-    d: Point,
+    pub(crate) d: Point,
     /// Droite de l'observateur.
-    r: Point,
+    pub(crate) r: Point,
     /// Profondeur du plan de vue (`d · p` du plan).
-    front: f64,
+    pub(crate) front: f64,
 }
 
 impl Frame {
-    fn of(look: Point) -> Self {
+    pub(crate) fn of(look: Point) -> Self {
         Self {
             d: look,
             r: [look[1], -look[0]],
@@ -121,12 +121,12 @@ impl Frame {
         }
     }
 
-    fn p3(&self, p: Point, z: f64) -> P3 {
+    pub(crate) fn p3(&self, p: Point, z: f64) -> P3 {
         [dot(p, self.r), z, dot(p, self.d) - self.front]
     }
 }
 
-fn dot(a: Point, b: Point) -> f64 {
+pub(crate) fn dot(a: Point, b: Point) -> f64 {
     a[0] * b[0] + a[1] * b[1]
 }
 
@@ -380,7 +380,13 @@ fn interior(
 }
 
 /// Faces et arêtes des murs d'un niveau, ouvertures comprises.
-fn walls(p: &Project, level: &Level, frame: &Frame, faces: &mut Vec<Face>, edges: &mut Vec<Edge>) {
+pub(crate) fn walls(
+    p: &Project,
+    level: &Level,
+    frame: &Frame,
+    faces: &mut Vec<Face>,
+    edges: &mut Vec<Edge>,
+) {
     // Contours raccordés sans les percements du plan : les ouvertures sont percées dans les
     // faces, à leur hauteur.
     let solid: Vec<Wall> = level
@@ -607,7 +613,7 @@ fn opening(
     }
 }
 
-fn edge(
+pub(crate) fn edge(
     frame: &Frame,
     a: Point,
     za: f64,
@@ -625,10 +631,10 @@ fn edge(
 }
 
 /// Limites du dessin : largeur, hauteur, profondeur.
-struct Clip {
-    u: Option<[f64; 2]>,
-    z: Option<[f64; 2]>,
-    depth: Option<f64>,
+pub(crate) struct Clip {
+    pub(crate) u: Option<[f64; 2]>,
+    pub(crate) z: Option<[f64; 2]>,
+    pub(crate) depth: Option<f64>,
 }
 
 impl Clip {
@@ -651,7 +657,7 @@ impl Clip {
 }
 
 /// Coupe, masquage et fusion : du modèle projeté au dessin.
-fn finish(clip: &Clip, faces: Vec<Face>, edges: Vec<Edge>) -> Drawing {
+pub(crate) fn finish(clip: &Clip, faces: Vec<Face>, edges: Vec<Edge>) -> Drawing {
     let planes = clip.planes();
     let faces: Vec<Face> = faces
         .into_iter()
@@ -696,7 +702,7 @@ fn finish(clip: &Clip, faces: Vec<Face>, edges: Vec<Edge>) -> Drawing {
     d
 }
 
-fn shift_u(d: &mut Drawing, du: f64) {
+pub(crate) fn shift_u(d: &mut Drawing, du: f64) {
     for l in &mut d.lines {
         l.a[0] += du;
         l.b[0] += du;
@@ -706,7 +712,7 @@ fn shift_u(d: &mut Drawing, du: f64) {
     }
 }
 
-fn bbox(lines: &[Line]) -> [f64; 4] {
+pub(crate) fn bbox(lines: &[Line]) -> [f64; 4] {
     let mut b = [
         f64::INFINITY,
         f64::INFINITY,
@@ -924,7 +930,7 @@ fn visible(a: P3, b: P3, occluders: &[Occluder]) -> Vec<(P3, P3)> {
 }
 
 /// Fusion des traits superposés (même droite, même nature) : un seul trait par portion.
-fn merge(lines: Vec<Line>) -> Vec<Line> {
+pub(crate) fn merge(lines: Vec<Line>) -> Vec<Line> {
     struct Group {
         dir: Point,
         off: f64,
@@ -1003,7 +1009,7 @@ fn merge(lines: Vec<Line>) -> Vec<Line> {
     out
 }
 
-fn signed_area(ring: &[Point]) -> f64 {
+pub(crate) fn signed_area(ring: &[Point]) -> f64 {
     let n = ring.len();
     (0..n)
         .map(|i| {
@@ -1018,7 +1024,7 @@ fn tri_area(a: P3, b: P3, c: P3) -> f64 {
     ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2.0
 }
 
-fn contains(polygon: &[Point], p: Point) -> bool {
+pub(crate) fn contains(polygon: &[Point], p: Point) -> bool {
     let mut inside = false;
     let n = polygon.len();
     for i in 0..n {

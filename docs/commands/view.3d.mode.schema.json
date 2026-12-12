@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Règle la vue 3D : orbite ou visite, hauteur d'œil, niveaux affichés.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Mode3d": {
+        "description": "Mode de navigation.",
+        "oneOf": [
+          {
+            "const": "orbit",
+            "description": "Rotation autour du point visé (REQ-03).",
+            "type": "string"
+          },
+          {
+            "const": "walk",
+            "description": "Visite à hauteur d'œil (REQ-04, REQ-05).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "eye_height": {
+        "default": null,
+        "description": "Hauteur d'œil de la visite, en mm au-dessus du plancher.",
+        "format": "double",
+        "maximum": 3000.0,
+        "minimum": 300.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "mode": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Mode3d"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "`orbit` (rotation autour du point visé) ou `walk` (visite à hauteur d'œil)."
+      },
+      "view_id": {
+        "default": "3d",
+        "description": "Vue 3D visée.",
+        "type": "string"
+      },
+      "visible_levels": {
+        "description": "Niveaux affichés ; `null` : tous.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ModeInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "view_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id"
+    ],
+    "title": "ViewOutput",
+    "type": "object"
+  },
+  "title": "view.3d.mode"
+}
