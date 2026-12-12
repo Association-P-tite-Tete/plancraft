@@ -35,6 +35,13 @@ jobs:
       # Linux, ils sont obligatoires ; Windows a WARP ; un runner macOS sans Metal les passe.
       - if: runner.os == 'Linux'
         run: |
+          # Images récentes sans dépôt Ubuntu pour apt (seulement packages.microsoft.com) :
+          # dépôt officiel ajouté s'il manque, avec la clé de l'archive Ubuntu de l'image.
+          if ! grep -rqsE "(archive|ports)\.ubuntu\.com" /etc/apt/sources.list /etc/apt/sources.list.d/; then
+            . /etc/os-release
+            printf 'Types: deb\nURIs: http://archive.ubuntu.com/ubuntu\nSuites: %s %s-updates\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
+              "$VERSION_CODENAME" "$VERSION_CODENAME" | sudo tee /etc/apt/sources.list.d/ubuntu-archive.sources
+          fi
           sudo apt-get update -q
           sudo apt-get install -y -q mesa-vulkan-drivers
           echo "PLANCRAFT_REQUIRE_GPU=1" >> "$GITHUB_ENV"
@@ -43,6 +50,8 @@ jobs:
       - run: cargo test --workspace
       # Catalogue des commandes à jour et exemples vérifiés (S02.5/REQ-05, REQ-08).
       - run: cargo run -q -p plancraft-cli -- docs commands --check
+      # Table des formats à jour (S12.8/REQ-04).
+      - run: cargo run -q -p plancraft-cli -- docs formats --check
 
   # Le cœur compile pour wasm32 (S00.1/REQ-07) et le workspace reste sous crates/ et apps/ (REQ-01).
   wasm32:

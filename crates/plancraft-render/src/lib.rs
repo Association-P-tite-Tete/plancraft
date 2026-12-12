@@ -21,6 +21,7 @@ pub mod model;
 pub mod model3d;
 pub mod phase;
 pub mod scene;
+pub mod section;
 pub mod text;
 pub mod tools;
 pub mod view3d;

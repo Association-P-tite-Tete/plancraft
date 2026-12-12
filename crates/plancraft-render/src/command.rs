@@ -108,9 +108,22 @@ impl ViewRender {
         viewport: [u32; 2],
     ) -> Result<RenderOutput, CommandError> {
         let (scene, bbox) = crate::elevation::elevation_scene(p, e)?;
+        self.render_drawing(scene, bbox, e.id, e.scale, viewport)
+    }
+
+    /// Image d'un dessin de vue (élévation, coupe) rangé au « niveau » `id`, cadrée sur tout le
+    /// dessin, sans grille.
+    fn render_drawing(
+        &self,
+        scene: Scene,
+        bbox: [f64; 4],
+        id: plancraft_model::ProjectId,
+        scale: u32,
+        viewport: [u32; 2],
+    ) -> Result<RenderOutput, CommandError> {
         let mut v = PlanView {
-            level_id: Some(e.id),
-            scale: e.scale,
+            level_id: Some(id),
+            scale,
             grid: false,
             viewport,
             ..PlanView::default()
@@ -123,11 +136,10 @@ impl ViewRender {
             bbox[3] + margin,
         ]);
         let mut guard = self.renderer()?;
-        let img =
-            guard
-                .as_mut()
-                .expect("rendu créé")
-                .render_with_ghost(&scene, &v, Some(e.id), None);
+        let img = guard
+            .as_mut()
+            .expect("rendu créé")
+            .render_with_ghost(&scene, &v, Some(id), None);
         Ok(RenderOutput {
             png_base64: base64::engine::general_purpose::STANDARD.encode(img.to_png()),
             width: img.width,
@@ -300,6 +312,11 @@ impl Query<Workspace> for ViewRender {
         // Élévation (S06.3) : son identifiant sert de vue.
         if let Some(e) = plancraft_commands::elevation::by_view(p, &input.view) {
             return self.render_elevation(p, e, [w.max(1), h.max(1)]);
+        }
+        // Coupe (S06.4) : son identifiant sert de vue.
+        if let Some(s) = plancraft_commands::section::by_view(p, &input.view) {
+            let (scene, bbox) = crate::section::section_scene(p, s)?;
+            return self.render_drawing(scene, bbox, s.id, s.scale, [w.max(1), h.max(1)]);
         }
         // Vue enregistrée (S06.6/REQ-06) : ses réglages appliqués à la vue plan du document.
         let saved = plancraft_commands::saved_view::by_view(p, &input.view);

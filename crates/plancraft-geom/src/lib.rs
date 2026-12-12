@@ -21,6 +21,7 @@ pub mod ceiling;
 pub mod dimension;
 pub mod elevation;
 pub mod rooms;
+pub mod section;
 pub mod slabs;
 pub mod stairs;
 pub mod temporary;

@@ -43,6 +43,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
+| Échanges (`io.*`) | [`io.formats.list`](#ioformatslist) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
@@ -55,6 +56,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
+| Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
@@ -1146,6 +1148,40 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `nothing_to_undo`.
 
 Schéma : [`commands/history.undo.schema.json`](commands/history.undo.schema.json)
+
+## Échanges (`io.*`)
+
+Formats lus et écrits par PlanCraft, déclarés dans le registre de `plancraft-io` : version, sens,
+niveau de prise en charge (complet, partiel avec ses manques, prévu avec sa story), extension,
+bibliothèque ou outil externe et sa licence. La même table est publiée dans `docs/formats.md`,
+générée par `plancraft-cli docs formats` et contrôlée en CI (`--check`).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `io.formats.list` | read | Donne les formats lus et écrits : version, sens, niveau de prise en charge, manques, extension, bibliothèque et licence. |
+
+### `io.formats.list`
+
+**read** : Donne les formats lus et écrits : version, sens, niveau de prise en charge, manques, extension, bibliothèque et licence.
+
+- En bref : entrée `{direction?}` (`read` : formats lus, `write` : formats écrits, `both` : formats lus et écrits) ; sortie `{formats: [{id, name, version, direction, level, missing, extension, library, license, story}]}` ; lecture seule
+- Story : S12.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `direction` | `read`, `write`, `both` ou `null` | non | `read`, `write` ou `both` (formats lus et écrits) ; absent : tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `formats` | tableau de Format | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/io.formats.list.schema.json`](commands/io.formats.list.schema.json)
 
 ## Calques (`layer.*`)
 
@@ -2568,6 +2604,187 @@ Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/rules.list.schema.json`](commands/rules.list.schema.json)
 
+## Coupes (`section.*`)
+
+Coupes verticales (S06.4). Le projet garde la définition de chaque coupe (niveau de tracé, ligne,
+sens de vue, profondeur, échelle) ; le dessin est recalculé depuis le modèle à chaque lecture et
+suit donc toute modification. La ligne est intersectée avec chaque couche des murs (raccords
+compris, ouvertures percées à leur hauteur), des planchers (trémies retirées) et avec les marches
+des escaliers : une partie coupée par couche, avec son matériau, contour en trait fort ; au rendu,
+chaque partie reçoit la hachure de son matériau, et une couche plus mince que 0,5 mm sur le papier
+est remplie sans hachure. Au-delà du plan, murs, planchers et marches sont dessinés en trait fin
+jusqu'à la profondeur réglée, arêtes cachées retirées (méthode des élévations). Traits de niveau et
+altitudes de part et d'autre. Ligne brisée : les segments parallèles au premier sont des plans de
+coupe, les autres des décrochements qui ne coupent rien. Repère du dessin : `u` en mm depuis le
+point de la ligne le plus à gauche de l'observateur, `z` altitude absolue. L'identifiant d'une
+coupe sert de vue pour `view.render` ; en plan, chaque niveau montre la ligne de coupe en tirets,
+ses extrémités en trait fort, une flèche dans le sens de vue et le nom à chaque bout.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `section.create` | write | Crée une coupe le long d'une ligne tracée en plan (brisée si plus de deux points), regardée d'un côté. |
+| `section.delete` | write | Supprime une coupe. |
+| `section.drawing` | read | Renvoie le dessin vectoriel d'une coupe : parties coupées par matériau, objets vus au-delà, traits de niveau. |
+| `section.list` | read | Liste les coupes du projet. |
+| `section.restore` | write | Remet les coupes du projet (annulation des commandes de coupe). |
+| `section.update` | write | Modifie la ligne, le sens de vue, la profondeur, le nom ou l'échelle d'une coupe. |
+
+### `section.create`
+
+**write** : Crée une coupe le long d'une ligne tracée en plan (brisée si plus de deux points), regardée d'un côté.
+
+- En bref : entrée `{doc, level_id, line: [[x, y]…], look: "left"|"right", depth?, name?, scale?, view_id?}` ; sortie `{view_id}` ; inverse : `section.restore`
+- `look` : côté regardé dans le sens du premier segment ; nom automatique `A`, `B`, `C`… (puis `A2`…) ; points confondus à moins de 1 mm fusionnés, `invalid_section_line` s'il reste moins de deux points ; profondeur absente : sans limite ; échelle par défaut 1:50.
+- Story : S06.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `depth` | nombre ou `null` | non | Profondeur de vue en mm au-delà du plan de coupe ; absente : sans limite. |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui | Niveau sur lequel la ligne est tracée ; la coupe traverse tous les niveaux. |
+| `line` | tableau de tableau de nombre | oui | Ligne de coupe `[[x, y]…]` en mm, au moins deux points distincts ; plus de deux : coupe brisée, les segments parallèles au premier coupent, les autres sont des décrochements (REQ-02). |
+| `look` | `left`, `right` | oui | Sens de vue : côté de la ligne regardé (`left`, `right`, dans le sens du premier segment). |
+| `name` | texte ou `null` | non | Nom ; par défaut la première lettre libre (`A`, `B`, `C`…). |
+| `scale` | entier ou `null` (min 1, max 100000) | non | Dénominateur de l'échelle (50 par défaut). |
+| `view_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui | Vue de la coupe : identifiant de la coupe. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_section_line`, `level_not_found`.
+
+Schéma : [`commands/section.create.schema.json`](commands/section.create.schema.json)
+
+### `section.delete`
+
+**write** : Supprime une coupe.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `section.restore`
+- Story : S06.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Coupe visée. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/section.delete.schema.json`](commands/section.delete.schema.json)
+
+### `section.drawing`
+
+**read** : Renvoie le dessin vectoriel d'une coupe : parties coupées par matériau, objets vus au-delà, traits de niveau.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {cuts: [{polygon, material_id?, object_id, thickness}], lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
+- `thickness` : plus petite dimension de la partie coupée, en mm ; marches d'un escalier coupé : une seule partie au profil en marches.
+- Story : S06.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Coupe visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `drawing` | SectionDrawing | oui | Dessin vectoriel : parties coupées `[u, z]` avec leur matériau, traits (coupés, vus, niveaux), textes. |
+| `name` | texte | oui |  |
+| `paper_mm` | tableau de nombre | oui | Taille du dessin sur le papier `[largeur, hauteur]` en mm, à l'échelle. |
+| `scale` | texte | oui | Échelle `1:50`. |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/section.drawing.schema.json`](commands/section.drawing.schema.json)
+
+### `section.list`
+
+**read** : Liste les coupes du projet.
+
+- En bref : entrée `{doc}` ; sortie `{sections: [{id, name, level_id, line, look, depth?, scale}]}`
+- Story : S06.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `sections` | tableau de Section | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/section.list.schema.json`](commands/section.list.schema.json)
+
+### `section.restore`
+
+**write** : Remet les coupes du projet (annulation des commandes de coupe).
+
+- En bref : inverse commun des commandes `section.*` : remet la liste complète des coupes
+- Story : S06.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `sections` | tableau de Section | oui | Coupes du projet à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/section.restore.schema.json`](commands/section.restore.schema.json)
+
+### `section.update`
+
+**write** : Modifie la ligne, le sens de vue, la profondeur, le nom ou l'échelle d'une coupe.
+
+- En bref : entrée `{doc, view_id, line?, look?, depth?: mm|null, name?, scale?}` ; sortie `{view_id}` ; inverse : `section.restore`
+- Story : S06.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `depth` | nombre ou `null` | non | Profondeur de vue en mm ; `null` : sans limite. |
+| `doc` | texte | oui | Document visé. |
+| `line` | tableau de tableau de nombre ou `null` | non | Nouvelle ligne de coupe `[[x, y]…]` en mm. |
+| `look` | `left`, `right` ou `null` | non | Sens de vue. |
+| `name` | texte ou `null` | non |  |
+| `scale` | entier ou `null` (min 1, max 100000) | non | Dénominateur de l'échelle. |
+| `view_id` | texte | oui | Coupe visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui | Vue de la coupe : identifiant de la coupe. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_section_line`, `view_not_found`.
+
+Schéma : [`commands/section.update.schema.json`](commands/section.update.schema.json)
+
 ## Planchers (`slab.*`)
 
 Chaque niveau a un plancher **de niveau** (`basis: {kind: "level"}`), créé avec lui, qui couvre
@@ -3610,7 +3827,7 @@ Schéma : [`commands/view.plan.set.schema.json`](commands/view.plan.set.schema.j
 
 **read** : Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs.
 
-- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
 - Story : S02.4, S06.2 (vue `3d`)
 
