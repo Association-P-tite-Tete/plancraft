@@ -1,0 +1,479 @@
+//! Tests de la story S08.1 : symboles électriques (tableau « Vérification »).
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use plancraft_commands::{registry, CommandError, Env, Registry, Workspace};
+use serde_json::{json, Value};
+
+struct TestEnv(AtomicU64);
+impl Env for TestEnv {
+    fn now_millis(&self) -> i64 {
+        1_796_651_100_000
+    }
+    fn random_bytes(&self) -> [u8; 10] {
+        let mut b = [0u8; 10];
+        b[2..].copy_from_slice(&self.0.fetch_add(1, Ordering::SeqCst).to_be_bytes());
+        b
+    }
+}
+
+struct T {
+    reg: Registry<Workspace>,
+    ws: Workspace,
+    doc: String,
+    l0: String,
+    /// Mur du bas (tracé de gauche à droite, face intérieure en y = 0).
+    bottom: String,
+    /// Cloison de 100 en x = 3000 (faces 2950 et 3050), tracée vers le haut.
+    partition: String,
+    kitchen: String,
+    living: String,
+}
+
+/// Les 18 types de la story (REQ-02, REQ-03).
+const KINDS: [&str; 18] = [
+    "socket",
+    "switched_socket",
+    "socket32a",
+    "switch",
+    "two_way_switch",
+    "push_button",
+    "ceiling_light",
+    "wall_light",
+    "cable_outlet",
+    "rj45",
+    "smoke_detector",
+    "hob",
+    "oven",
+    "washing_machine",
+    "dishwasher",
+    "dryer",
+    "water_heater",
+    "ev_charger",
+];
+
+impl T {
+    /// Rectangle intérieur 5000 × 4000 (murs de 200), coupé en x = 3000 par une cloison :
+    /// séjour à gauche, cuisine à droite.
+    fn new() -> Self {
+        Self::with_country("FR")
+    }
+    fn with_country(country: &str) -> Self {
+        let reg = registry();
+        let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+        let doc = reg
+            .execute(
+                "project.new",
+                json!({"name": "Maison", "country": country}),
+                &mut ws,
+            )
+            .unwrap()
+            .output["doc"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let l0 = ws.docs[&doc].project.levels[0].id.to_string();
+        let mut t = Self {
+            reg,
+            ws,
+            doc,
+            l0: l0.clone(),
+            bottom: String::new(),
+            partition: String::new(),
+            kitchen: String::new(),
+            living: String::new(),
+        };
+        let walls = t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[-100, -100], [5100, -100], [5100, 4100], [-100, 4100]], "closed": true, "thickness": 200}),
+        );
+        t.bottom = walls["wall_ids"][0].as_str().unwrap().to_owned();
+        let p = t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[3000, -100], [3000, 4100]], "thickness": 100}),
+        );
+        t.partition = p["wall_ids"][0].as_str().unwrap().to_owned();
+        let rooms = t.run("room.list", json!({}))["rooms"]
+            .as_array()
+            .unwrap()
+            .clone();
+        assert_eq!(rooms.len(), 2);
+        for r in rooms {
+            let x = r["polygon"][0][0][0].as_f64().unwrap();
+            let id = r["room_id"].as_str().unwrap().to_owned();
+            if x > 3000.0 {
+                t.kitchen = id;
+            } else {
+                t.living = id;
+            }
+        }
+        let k = t.kitchen.clone();
+        t.run("room.update", json!({"room_id": k, "usage": "kitchen"}));
+        t
+    }
+    fn exec(&mut self, name: &str, mut input: Value) -> Result<Value, CommandError> {
+        input["doc"] = self.doc.clone().into();
+        self.reg
+            .execute(name, input, &mut self.ws)
+            .map(|o| o.output)
+    }
+    fn run(&mut self, name: &str, input: Value) -> Value {
+        self.exec(name, input)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+    }
+    fn place(&mut self, kind: &str, point: [f64; 2]) -> Value {
+        let l0 = self.l0.clone();
+        self.run(
+            "elec.place",
+            json!({"level_id": l0, "kind": kind, "point": point}),
+        )
+    }
+    fn devices(&mut self, filter: Value) -> Vec<Value> {
+        self.run("elec.list", filter)["devices"]
+            .as_array()
+            .unwrap()
+            .clone()
+    }
+    fn device(&mut self, id: &Value) -> Value {
+        self.devices(json!({}))
+            .into_iter()
+            .find(|d| d["device_id"] == *id)
+            .unwrap()
+    }
+}
+
+fn close(v: &Value, x: f64, y: f64) -> bool {
+    (v[0].as_f64().unwrap() - x).abs() < 1e-6 && (v[1].as_f64().unwrap() - y).abs() < 1e-6
+}
+
+/// REQ-01 : prise 16 A en (1000, 50) → appareil créé.
+#[test]
+fn req01_pose() {
+    let mut t = T::new();
+    let out = t.place("socket", [1000.0, 50.0]);
+    assert!(out["device_id"].is_string());
+    assert_eq!(out["warnings"], json!([]));
+    let d = t.device(&out["device_id"]);
+    assert_eq!(d["kind"], "socket");
+    assert_eq!(d["level_id"], json!(t.l0));
+    assert_eq!(d["quantity"], 1);
+}
+
+/// REQ-02, REQ-03 : chaque type est accepté ; un type inconnu est refusé.
+#[test]
+fn req02_req03_types() {
+    let mut t = T::new();
+    for (i, k) in KINDS.iter().enumerate() {
+        let out = t.place(k, [500.0 + 100.0 * i as f64, 1500.0]);
+        assert!(out["device_id"].is_string(), "{k}");
+    }
+    assert_eq!(t.devices(json!({})).len(), KINDS.len());
+    let l0 = t.l0.clone();
+    let e = t
+        .exec(
+            "elec.place",
+            json!({"level_id": l0, "kind": "toaster", "point": [0, 0]}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+}
+
+/// REQ-04 : prise posée à 30 mm d'une face → accrochée à la face, orientée vers la pièce.
+#[test]
+fn req04_accroche_murale() {
+    let mut t = T::new();
+    let out = t.place("socket", [2000.0, 30.0]);
+    assert_eq!(out["wall_id"], json!(t.bottom));
+    assert!(close(&out["point"], 2000.0, 0.0), "{}", out["point"]);
+    let d = t.device(&out["device_id"]);
+    assert_eq!(d["wall_id"], json!(t.bottom));
+    // Mur tracé vers +x : la pièce est à gauche (+y), le symbole regarde vers +y.
+    assert!((d["facing_deg"].as_f64().unwrap() - 90.0).abs() < 1e-6);
+    // Côté extérieur : accrochée à la face extérieure (y = -200), regard vers -y.
+    let out = t.place("socket", [2000.0, -260.0]);
+    assert!(close(&out["point"], 2000.0, -200.0), "{}", out["point"]);
+    let d = t.device(&out["device_id"]);
+    assert!((d["facing_deg"].as_f64().unwrap() - 270.0).abs() < 1e-6);
+    // Contre la cloison, côté cuisine : face x = 3050, regard vers +x.
+    let out = t.place("switch", [3080.0, 2000.0]);
+    assert_eq!(out["wall_id"], json!(t.partition));
+    assert!(close(&out["point"], 3050.0, 2000.0), "{}", out["point"]);
+    let d = t.device(&out["device_id"]);
+    assert!(d["facing_deg"].as_f64().unwrap().abs() < 1e-6);
+    // Mur imposé : accrochée à ce mur même loin de lui.
+    let (l0, part) = (t.l0.clone(), t.partition.clone());
+    let out = t.run(
+        "elec.place",
+        json!({"level_id": l0, "kind": "socket", "point": [2000, 2000], "wall_id": part}),
+    );
+    assert!(close(&out["point"], 2950.0, 2000.0), "{}", out["point"]);
+    // Point lumineux au plafond : jamais accroché.
+    let out = t.place("ceiling_light", [2500.0, 20.0]);
+    assert!(out.get("wall_id").is_none());
+    assert!(close(&out["point"], 2500.0, 20.0));
+    // Loin de tout mur, un appareil mural reste libre, à sa rotation.
+    let out = t.run(
+        "elec.place",
+        json!({"level_id": l0, "kind": "socket", "point": [1500, 2000], "rotation_deg": 30}),
+    );
+    assert!(out.get("wall_id").is_none());
+    let d = t.device(&out["device_id"]);
+    assert!((d["facing_deg"].as_f64().unwrap() - 120.0).abs() < 1e-6);
+}
+
+/// REQ-05 : hauteur par défaut du type ; hauteur donnée enregistrée.
+#[test]
+fn req05_hauteur() {
+    let mut t = T::new();
+    let s = t.place("socket", [1000.0, 50.0]);
+    assert_eq!(s["height"], 300.0);
+    let i = t.place("switch", [50.0, 1000.0]);
+    assert_eq!(i["height"], 1100.0);
+    // Plafond : hauteur sous plafond du niveau (2700, aucun niveau au-dessus).
+    let c = t.place("ceiling_light", [1500.0, 2000.0]);
+    assert_eq!(c["height"], 2700.0);
+    let l0 = t.l0.clone();
+    let h = t.run(
+        "elec.place",
+        json!({"level_id": l0, "kind": "socket", "point": [1200, 50], "height": 1050}),
+    );
+    assert_eq!(h["height"], 1050.0);
+    let d = t.device(&h["device_id"]);
+    assert_eq!(d["height"], 1050.0);
+    let e = t
+        .exec(
+            "elec.place",
+            json!({"level_id": l0, "kind": "socket", "point": [0, 0], "height": -5}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+}
+
+/// REQ-06 : `quantity: 3` → un seul appareil, bloc de trois postes.
+#[test]
+fn req06_groupement() {
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    let out = t.run(
+        "elec.place",
+        json!({"level_id": l0, "kind": "socket", "point": [1000, 50], "quantity": 3}),
+    );
+    let all = t.devices(json!({}));
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0]["quantity"], 3);
+    assert_eq!(all[0]["device_id"], out["device_id"]);
+    let e = t
+        .exec(
+            "elec.place",
+            json!({"level_id": l0, "kind": "socket", "point": [0, 0], "quantity": 0}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+}
+
+/// REQ-08 : prise dans la cuisine → `room_id` = cuisine (aussi contre la cloison).
+#[test]
+fn req08_piece() {
+    let mut t = T::new();
+    let out = t.place("socket", [4000.0, 40.0]);
+    assert_eq!(out["room_id"], json!(t.kitchen));
+    let out = t.place("socket", [3060.0, 1000.0]);
+    assert_eq!(out["room_id"], json!(t.kitchen));
+    let out = t.place("socket", [2940.0, 1000.0]);
+    assert_eq!(out["room_id"], json!(t.living));
+    let out = t.place("ceiling_light", [1500.0, 2000.0]);
+    assert_eq!(out["room_id"], json!(t.living));
+}
+
+/// REQ-09 : la cloison se déplace → la prise accrochée suit ; l'annulation la remet.
+#[test]
+fn req09_suivi_du_mur() {
+    let mut t = T::new();
+    let out = t.place("socket", [3070.0, 2000.0]);
+    let id = out["device_id"].clone();
+    let free = t.place("socket", [1500.0, 2000.0])["device_id"].clone();
+    let part = t.partition.clone();
+    t.run(
+        "wall.update",
+        json!({"wall_id": part, "start": [3500, -100], "end": [3500, 4100]}),
+    );
+    let d = t.device(&id);
+    assert!(close(&d["point"], 3550.0, 2000.0), "{}", d["point"]);
+    assert_eq!(d["wall_id"], json!(part));
+    assert_eq!(d["room_id"], json!(t.kitchen));
+    // L'appareil libre ne bouge pas.
+    assert!(close(&t.device(&free)["point"], 1500.0, 2000.0));
+    t.run("history.undo", json!({}));
+    let d = t.device(&id);
+    assert!(close(&d["point"], 3050.0, 2000.0), "{}", d["point"]);
+    t.run("history.redo", json!({}));
+    let d = t.device(&id);
+    assert!(close(&d["point"], 3550.0, 2000.0), "{}", d["point"]);
+    // Mur supprimé : l'appareil reste à sa dernière position, sans accroche.
+    t.run("wall.delete", json!({"wall_ids": [part]}));
+    let d = t.device(&id);
+    assert!(d.get("wall_id").is_none());
+    assert!(close(&d["point"], 3550.0, 2000.0), "{}", d["point"]);
+    t.run("history.undo", json!({}));
+    assert_eq!(t.device(&id)["wall_id"], json!(part));
+}
+
+/// REQ-10 : `elec.list {room_id}` → appareils de la pièce, avec type et hauteur.
+#[test]
+fn req10_liste() {
+    let mut t = T::new();
+    t.place("socket", [4000.0, 40.0]);
+    t.place("switch", [4980.0, 2000.0]);
+    t.place("socket", [1000.0, 40.0]);
+    let k = t.kitchen.clone();
+    let list = t.devices(json!({"room_id": k}));
+    assert_eq!(list.len(), 2);
+    for d in &list {
+        assert_eq!(d["room_id"], json!(t.kitchen));
+        assert!(d["height"].is_number());
+        assert!(d.get("circuit_id").is_none());
+    }
+    assert_eq!(list[0]["kind"], "socket");
+    assert_eq!(list[1]["kind"], "switch");
+    let l0 = t.l0.clone();
+    assert_eq!(t.devices(json!({"level_id": l0})).len(), 3);
+    // Par pièce : toutes les prises d'une pièce se suivent.
+    let all = t.devices(json!({}));
+    let rooms: Vec<_> = all.iter().map(|d| d["room_id"].clone()).collect();
+    assert!(rooms[0] == rooms[1] || rooms[1] == rooms[2], "{rooms:?}");
+}
+
+/// REQ-11 : prise hors des murs → posée, `elec_outside_room`.
+#[test]
+fn req11_hors_piece() {
+    let mut t = T::new();
+    let out = t.place("socket", [8000.0, 8000.0]);
+    assert!(out["device_id"].is_string());
+    assert!(out.get("room_id").is_none());
+    assert_eq!(out["warnings"][0]["code"], "elec_outside_room");
+    assert_eq!(
+        out["warnings"][0]["message_key"],
+        "warning-elec-outside-room"
+    );
+    let d = t.device(&out["device_id"]);
+    assert!(d.get("room_id").is_none());
+}
+
+/// REQ-12 : projet d'un pays sans jeu de symboles → jeu français.
+#[test]
+fn req12_symboles_par_pays() {
+    let mut t = T::with_country("BE");
+    assert_eq!(t.run("elec.list", json!({}))["symbol_set"], "fr");
+    let mut t = T::new();
+    assert_eq!(t.run("elec.list", json!({}))["symbol_set"], "fr");
+    let set = plancraft_commands::elec::symbol_set("BE");
+    assert_eq!(set.set, "fr");
+    // Chaque type a son symbole, et deux types n'ont jamais le même dessin (REQ-07).
+    for k in plancraft_model::ElecKind::ALL {
+        assert!(set.symbols.contains_key(&k), "{k:?}");
+    }
+    let drawings: std::collections::BTreeSet<String> = set
+        .symbols
+        .values()
+        .map(|s| serde_json::to_string(s).unwrap())
+        .collect();
+    assert_eq!(drawings.len(), plancraft_model::ElecKind::ALL.len());
+    // Chaque type est au catalogue.
+    for k in plancraft_model::ElecKind::ALL {
+        plancraft_commands::elec::entry(k);
+    }
+}
+
+/// Modification, suppression et annulation (contrat des commandes).
+#[test]
+fn update_delete_et_annulation() {
+    let mut t = T::new();
+    let out = t.place("socket", [1000.0, 50.0]);
+    let id = out["device_id"].clone();
+    t.run("history.undo", json!({}));
+    assert!(t.devices(json!({})).is_empty());
+    t.run("history.redo", json!({}));
+    assert_eq!(t.device(&id)["kind"], "socket");
+    // Type changé sans hauteur : hauteur par défaut du nouveau type.
+    t.run(
+        "elec.update",
+        json!({"device_id": id, "kind": "switch", "quantity": 2}),
+    );
+    let d = t.device(&id);
+    assert_eq!(d["kind"], "switch");
+    assert_eq!(d["height"], 1100.0);
+    assert_eq!(d["quantity"], 2);
+    // Nouveau point : réaccroché à la face la plus proche.
+    let out = t.run(
+        "elec.update",
+        json!({"device_id": id, "point": [4000, 3980], "height": 1200}),
+    );
+    assert_eq!(out["room_id"], json!(t.kitchen));
+    let d = t.device(&id);
+    assert!(close(&d["point"], 4000.0, 4000.0), "{}", d["point"]);
+    assert_eq!(d["height"], 1200.0);
+    t.run("history.undo", json!({}));
+    let d = t.device(&id);
+    assert!(close(&d["point"], 1000.0, 0.0), "{}", d["point"]);
+    assert_eq!(d["height"], 1100.0);
+    t.run("elec.delete", json!({"device_id": id}));
+    assert!(t.devices(json!({})).is_empty());
+    t.run("history.undo", json!({}));
+    assert_eq!(t.device(&id)["kind"], "switch");
+    // Erreurs.
+    let ghost = "00000000-0000-7000-8000-000000000999";
+    for (name, input) in [
+        ("elec.update", json!({"device_id": ghost, "height": 10})),
+        ("elec.delete", json!({"device_id": ghost})),
+    ] {
+        assert_eq!(t.exec(name, input).unwrap_err().code, "device_not_found");
+    }
+    let e = t
+        .exec(
+            "elec.place",
+            json!({"level_id": ghost, "kind": "socket", "point": [0, 0]}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "level_not_found");
+    let l0 = t.l0.clone();
+    let e = t
+        .exec(
+            "elec.place",
+            json!({"level_id": l0, "kind": "socket", "point": [0, 0], "wall_id": ghost}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "wall_not_found");
+    let b = t.bottom.clone();
+    let e = t
+        .exec(
+            "elec.place",
+            json!({"level_id": l0, "kind": "ceiling_light", "point": [0, 0], "wall_id": b}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+}
+
+/// Niveau supprimé : les appareils comptent comme objets posés et reviennent à l'annulation ;
+/// la description du projet les montre (catégorie `electrical`).
+#[test]
+fn niveau_et_description() {
+    let mut t = T::new();
+    let id = t.place("socket", [1000.0, 50.0])["device_id"].clone();
+    let d = t.run("project.describe", json!({"categories": ["electrical"]}));
+    let objects = d["objects"].as_array().unwrap();
+    assert_eq!(objects.len(), 1);
+    assert_eq!(objects[0]["id"], id);
+    assert_eq!(objects[0]["layer_category"], "electrical");
+    let o = t.run("object.get", json!({"object_id": id}));
+    assert_eq!(o["object"]["category"], "electrical");
+    let l0 = t.l0.clone();
+    t.run(
+        "level.create",
+        json!({"name": "R+1", "kind": "storey", "storey_height": 2700, "floor_thickness": 200}),
+    );
+    t.run("level.delete", json!({"level_id": l0, "force": true}));
+    assert!(t.devices(json!({})).is_empty());
+    t.run("history.undo", json!({}));
+    assert_eq!(t.devices(json!({})).len(), 1);
+}

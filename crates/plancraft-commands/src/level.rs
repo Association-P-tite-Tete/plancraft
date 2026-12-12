@@ -107,6 +107,9 @@ pub struct CreateInput {
     /// Escaliers (S04.3), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stairs: Option<Vec<plancraft_model::Stair>>,
+    /// Appareils électriques (S08.1), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub electrical_devices: Option<Vec<plancraft_model::ElecDevice>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -167,6 +170,7 @@ impl Mutation<Workspace> for LevelCreate {
                 .unwrap_or_else(|| vec![plancraft_model::Slab::for_level(id)]),
             slab_openings: input.slab_openings.unwrap_or_default(),
             stairs: input.stairs.unwrap_or_default(),
+            electrical_devices: input.electrical_devices.unwrap_or_default(),
         };
         check_overlap(p, &level)?;
         p.levels.push(level);
@@ -351,7 +355,8 @@ impl Mutation<Workspace> for LevelDelete {
                 .filter(|s| s.basis != plancraft_model::SlabBasis::Level)
                 .count()
             + p.levels[i].slab_openings.len()
-            + p.levels[i].stairs.len();
+            + p.levels[i].stairs.len()
+            + p.levels[i].electrical_devices.len();
         if objects > 0 && !input.force.unwrap_or(false) {
             return Err(CommandError::new("level_not_empty")
                 .param("name", p.levels[i].name.clone())
@@ -377,6 +382,8 @@ impl Mutation<Workspace> for LevelDelete {
                     slabs: Some(level.slabs),
                     slab_openings: (!level.slab_openings.is_empty()).then_some(level.slab_openings),
                     stairs: (!level.stairs.is_empty()).then_some(level.stairs),
+                    electrical_devices: (!level.electrical_devices.is_empty())
+                        .then_some(level.electrical_devices),
                 },
             ),
         })

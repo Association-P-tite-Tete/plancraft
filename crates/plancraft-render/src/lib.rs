@@ -11,6 +11,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 pub mod command;
 pub mod dimension;
+pub mod elec;
 pub mod elevation;
 pub mod gpu;
 pub mod hatch;

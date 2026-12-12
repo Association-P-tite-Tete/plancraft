@@ -96,7 +96,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 ## project.describe
 
-- En bref : lecture pour une IA ; entrée `{doc, detail?: "summary"|"full", level_ids?, categories?, bbox?, limit?, cursor?}` ; sortie `{units: "mm", project, levels: [{id, name, kind, elevation, storey_height, floor_thickness, counts, room_area_mm2}], totals: {objects, room_area_mm2}, objects?: [{id, short_id, category, layer_category, layer_id, level_id, bbox, props}], next_cursor?}` ; catégories `wall`, `partition`, `lining`, `door`, `window`, `room`, `slab`, `slab_opening`, `stair`, ou catégories de calque (`opening` retient portes et fenêtres, S01.5) ; `bbox` retient les objets dont l'emprise touche la zone ; `summary` ne donne que les comptes et surfaces ; 500 objets par page par défaut, `next_cursor` à repasser dans `cursor` ; `short_id` = 6 derniers chiffres hexadécimaux de l'identifiant (repères de `view.render`) ; les contours détaillés sont dans `object.get`
+- En bref : lecture pour une IA ; entrée `{doc, detail?: "summary"|"full", level_ids?, categories?, bbox?, limit?, cursor?}` ; sortie `{units: "mm", project, levels: [{id, name, kind, elevation, storey_height, floor_thickness, counts, room_area_mm2}], totals: {objects, room_area_mm2}, objects?: [{id, short_id, category, layer_category, layer_id, level_id, bbox, props}], next_cursor?}` ; catégories `wall`, `partition`, `lining`, `door`, `window`, `room`, `slab`, `slab_opening`, `stair`, `electrical` (appareils électriques, S08.1), ou catégories de calque (`opening` retient portes et fenêtres, S01.5) ; `bbox` retient les objets dont l'emprise touche la zone ; `summary` ne donne que les comptes et surfaces ; 500 objets par page par défaut, `next_cursor` à repasser dans `cursor` ; `short_id` = 6 derniers chiffres hexadécimaux de l'identifiant (repères de `view.render`) ; les contours détaillés sont dans `object.get`
 - Erreurs : `doc_not_found`, `level_not_found`, `invalid_input` (catégorie inconnue, curseur invalide)
 - Story : S02.4
 
@@ -173,8 +173,8 @@ Voir aussi le domaine `autosave` : même stockage.
 # Domaine layer : Calques
 
 Chaque objet a une catégorie fixe, dérivée de son type (`wall` : murs, cloisons, doublages ;
-`opening` : portes, fenêtres ; `room` ; `slab` : planchers, trémies ; `stair` ; puis `electrical`,
-`plumbing`, `furniture`, `dimension`, `text` pour les objets à venir) et exactement un calque :
+`opening` : portes, fenêtres ; `room` ; `slab` : planchers, trémies ; `stair` ; `electrical` :
+appareils électriques (S08.1) ; puis `plumbing`, `furniture`, `dimension`, `text` pour les objets à venir) et exactement un calque :
 celui où il a été rangé, sinon le calque par défaut de sa catégorie, créé avec le projet et
 protégé. La visibilité d'un calque se règle par vue ; le verrou vaut pour tout le projet : toute
 commande qui modifierait, supprimerait ou créerait un objet d'un calque verrouillé est refusée
@@ -228,7 +228,7 @@ deux niveaux jointifs sont acceptés, deux niveaux qui se chevauchent non. Types
 ## level.delete
 
 - En bref : entrée `{doc, level_id, force?}` ; sortie `{}` ; inverse : `level.create` avec le même identifiant
-- Erreurs : `doc_not_found`, `level_not_found`, `level_not_empty` (murs ou planchers posés sur le niveau, sauf `force`)
+- Erreurs : `doc_not_found`, `level_not_found`, `level_not_empty` (murs, planchers, trémies, escaliers ou appareils électriques posés sur le niveau, sauf `force`)
 - Story : S01.4
 
 ## level.list
@@ -706,6 +706,56 @@ de l'art (`nature: "practice"`), non réglementaires pour une maison individuell
 - En bref : entrée `{doc, level_id?}` ; sortie `{stairs: [{stair_id, from_level_id, stair, computed?, error?}]}` ; `computed` comme la sortie de `stair.create`, absent avec `error` si l'escalier ne se calcule plus (niveau d'arrivée supprimé)
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S04.3
+
+# Domaine elec : Électricité
+
+Appareils électriques posés en plan (S08.1) : prises 16 A, commandées et 32 A, interrupteur simple,
+va-et-vient, bouton-poussoir, point lumineux au plafond, applique, sortie de câble, prise RJ45,
+détecteur de fumée, et points spécialisés plaque de cuisson, four, lave-linge, lave-vaisselle,
+sèche-linge, chauffe-eau, recharge de véhicule (`kind` : `socket`, `switched_socket`, `socket32a`,
+`switch`, `two_way_switch`, `push_button`, `ceiling_light`, `wall_light`, `cable_outlet`, `rj45`,
+`smoke_detector`, `hob`, `oven`, `washing_machine`, `dishwasher`, `dryer`, `water_heater`,
+`ev_charger` ; libellés `elec-kind-<type>`). Le catalogue `data/elec/devices.json` donne la pose
+(murale ou au plafond) et la hauteur de pose par défaut, valeur usuelle sans portée réglementaire
+(les contrôles de hauteur relèvent du référentiel de règles, S08.4) ; un appareil au plafond prend
+la hauteur sous plafond du niveau. Un appareil mural s'accroche à la face de mur la plus proche (à
+moins de 500 mm, ou sur le mur imposé par `wall_id`), au pied de la perpendiculaire, et regarde
+vers la pièce ; loin de tout mur il reste libre, orienté par `rotation_deg`. Accroché, il suit son
+mur quand le mur bouge (même distance depuis le départ du mur, même face) ; si le mur disparaît, il
+reste à sa dernière position, libre. Sa pièce se déduit de sa position à chaque lecture. Le plan le
+dessine avec le symbole de son type, pris dans le jeu du pays du projet
+(`data/symbols/<jeu>/elec.json`, le jeu français `fr` à défaut), dessiné par le projet ; un bloc de
+plusieurs postes (`quantity` > 1) est un seul symbole suivi de « ×N ».
+
+## elec.place
+
+- En bref : entrée `{doc, level_id, kind, point: [x, y], height?, quantity?, wall_id?, rotation_deg?, device_id?}` ; `height` en mm au-dessus du sol fini, par défaut celle du type ; sortie `{device_id, room_id?, wall_id?, point, height, warnings}` ; `point` = point posé (sur la face du mur si accroché) ; `warnings` porte `elec_outside_room` si l'appareil n'est dans aucune pièce (il est posé quand même) ; inverse : `elec.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found` (mur imposé absent du niveau), `invalid_input` (type inconnu, hauteur négative, quantité nulle, `wall_id` pour un appareil au plafond)
+- Story : S08.1
+
+## elec.update
+
+- En bref : entrée `{doc, device_id, kind?, point?, height?, quantity?, wall_id?, rotation_deg?}` ; un nouveau type sans `height` prend la hauteur par défaut de ce type ; un nouveau `point` ou `wall_id` (ou un changement de pose) réaccroche l'appareil ; sortie `{device_id, room_id?, warnings}` ; inverse : `elec.restore`
+- Erreurs : `doc_not_found`, `device_not_found`, `wall_not_found`, `invalid_input`
+- Story : S08.1
+
+## elec.delete
+
+- En bref : entrée `{doc, device_id}` ; sortie `{}` ; inverse : `elec.restore`
+- Erreurs : `doc_not_found`, `device_not_found`
+- Story : S08.1
+
+## elec.restore
+
+- En bref : entrée `{doc, level_id, devices}` ; remet les appareils d'un niveau tels quels ; annulation commune des commandes électriques et du suivi des murs
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S08.1
+
+## elec.list
+
+- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, quantity, wall_id?, circuit_id?}]}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` absent tant que les circuits (S08.3) n'existent pas ; `symbol_set` = jeu de symboles du pays du projet ; un filtre inconnu donne une liste vide
+- Erreurs : `doc_not_found`
+- Story : S08.1
 
 # Domaine object : Objets
 

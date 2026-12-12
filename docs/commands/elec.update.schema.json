@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie le type, la position, la hauteur ou la quantité d'un appareil électrique.",
+  "errors": [
+    "command_not_found",
+    "device_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "wall_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "ElecKind": {
+        "description": "Type d'appareil électrique (S08.1/REQ-02, REQ-03) ; libellés traduits par\n`elec-kind-<type>`, hauteur par défaut et pose (murale ou au plafond) dans le catalogue\n`data/elec/devices.json`.",
+        "oneOf": [
+          {
+            "const": "socket",
+            "description": "Prise de courant 16 A.",
+            "type": "string"
+          },
+          {
+            "const": "switched_socket",
+            "description": "Prise commandée (par un interrupteur).",
+            "type": "string"
+          },
+          {
+            "const": "socket32a",
+            "description": "Prise 32 A.",
+            "type": "string"
+          },
+          {
+            "const": "switch",
+            "description": "Interrupteur simple.",
+            "type": "string"
+          },
+          {
+            "const": "two_way_switch",
+            "description": "Va-et-vient.",
+            "type": "string"
+          },
+          {
+            "const": "push_button",
+            "description": "Bouton-poussoir.",
+            "type": "string"
+          },
+          {
+            "const": "ceiling_light",
+            "description": "Point lumineux au plafond.",
+            "type": "string"
+          },
+          {
+            "const": "wall_light",
+            "description": "Applique murale.",
+            "type": "string"
+          },
+          {
+            "const": "cable_outlet",
+            "description": "Sortie de câble.",
+            "type": "string"
+          },
+          {
+            "const": "rj45",
+            "description": "Prise de communication RJ45.",
+            "type": "string"
+          },
+          {
+            "const": "smoke_detector",
+            "description": "Détecteur de fumée.",
+            "type": "string"
+          },
+          {
+            "const": "hob",
+            "description": "Point spécialisé plaque de cuisson.",
+            "type": "string"
+          },
+          {
+            "const": "oven",
+            "description": "Point spécialisé four.",
+            "type": "string"
+          },
+          {
+            "const": "washing_machine",
+            "description": "Point spécialisé lave-linge.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Point spécialisé lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "dryer",
+            "description": "Point spécialisé sèche-linge.",
+            "type": "string"
+          },
+          {
+            "const": "water_heater",
+            "description": "Point spécialisé chauffe-eau.",
+            "type": "string"
+          },
+          {
+            "const": "ev_charger",
+            "description": "Borne ou prise de recharge de véhicule électrique.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "device_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "height": {
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "kind": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ElecKind"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Nouveau type ; sans `height`, la hauteur devient celle du nouveau type."
+      },
+      "point": {
+        "description": "Nouveau point visé ; l'appareil est réaccroché.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "quantity": {
+        "format": "uint32",
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "rotation_deg": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "wall_id": {
+        "description": "Mur imposé pour l'accroche.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "device_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "device_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "room_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "device_id",
+      "warnings"
+    ],
+    "title": "UpdateOutput",
+    "type": "object"
+  },
+  "title": "elec.update"
+}

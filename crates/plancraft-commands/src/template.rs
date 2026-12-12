@@ -57,6 +57,7 @@ fn house(base: Project) -> Project {
         slabs: vec![Slab::for_level(id)],
         slab_openings: Vec::new(),
         stairs: Vec::new(),
+        electrical_devices: Vec::new(),
     };
     p.levels.push(level);
     p

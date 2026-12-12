@@ -1,0 +1,23 @@
+{
+  "description": "Catalogue des appareils électriques (S08.1) : pose murale ou au plafond et hauteur de pose par défaut, en mm au-dessus du sol fini (axe de l'appareil). Valeurs usuelles de chantier, modifiables à la pose, sans valeur réglementaire : les hauteurs réglementaires éventuelles sont contrôlées par le référentiel de règles (S08.4). Un appareil au plafond prend la hauteur sous plafond de son niveau.",
+  "devices": [
+    { "kind": "socket", "mounting": "wall", "height": 300 },
+    { "kind": "switched_socket", "mounting": "wall", "height": 300 },
+    { "kind": "socket32a", "mounting": "wall", "height": 300 },
+    { "kind": "switch", "mounting": "wall", "height": 1100 },
+    { "kind": "two_way_switch", "mounting": "wall", "height": 1100 },
+    { "kind": "push_button", "mounting": "wall", "height": 1100 },
+    { "kind": "ceiling_light", "mounting": "ceiling" },
+    { "kind": "wall_light", "mounting": "wall", "height": 1800 },
+    { "kind": "cable_outlet", "mounting": "wall", "height": 300 },
+    { "kind": "rj45", "mounting": "wall", "height": 300 },
+    { "kind": "smoke_detector", "mounting": "ceiling" },
+    { "kind": "hob", "mounting": "wall", "height": 300 },
+    { "kind": "oven", "mounting": "wall", "height": 300 },
+    { "kind": "washing_machine", "mounting": "wall", "height": 1000 },
+    { "kind": "dishwasher", "mounting": "wall", "height": 300 },
+    { "kind": "dryer", "mounting": "wall", "height": 1000 },
+    { "kind": "water_heater", "mounting": "wall", "height": 1800 },
+    { "kind": "ev_charger", "mounting": "wall", "height": 1000 }
+  ]
+}

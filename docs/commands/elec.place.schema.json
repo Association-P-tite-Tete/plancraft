@@ -1,0 +1,264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose un appareil électrique (prise, commande, point lumineux, point spécialisé) ; un appareil mural s'accroche à la face de mur la plus proche.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "wall_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "ElecKind": {
+        "description": "Type d'appareil électrique (S08.1/REQ-02, REQ-03) ; libellés traduits par\n`elec-kind-<type>`, hauteur par défaut et pose (murale ou au plafond) dans le catalogue\n`data/elec/devices.json`.",
+        "oneOf": [
+          {
+            "const": "socket",
+            "description": "Prise de courant 16 A.",
+            "type": "string"
+          },
+          {
+            "const": "switched_socket",
+            "description": "Prise commandée (par un interrupteur).",
+            "type": "string"
+          },
+          {
+            "const": "socket32a",
+            "description": "Prise 32 A.",
+            "type": "string"
+          },
+          {
+            "const": "switch",
+            "description": "Interrupteur simple.",
+            "type": "string"
+          },
+          {
+            "const": "two_way_switch",
+            "description": "Va-et-vient.",
+            "type": "string"
+          },
+          {
+            "const": "push_button",
+            "description": "Bouton-poussoir.",
+            "type": "string"
+          },
+          {
+            "const": "ceiling_light",
+            "description": "Point lumineux au plafond.",
+            "type": "string"
+          },
+          {
+            "const": "wall_light",
+            "description": "Applique murale.",
+            "type": "string"
+          },
+          {
+            "const": "cable_outlet",
+            "description": "Sortie de câble.",
+            "type": "string"
+          },
+          {
+            "const": "rj45",
+            "description": "Prise de communication RJ45.",
+            "type": "string"
+          },
+          {
+            "const": "smoke_detector",
+            "description": "Détecteur de fumée.",
+            "type": "string"
+          },
+          {
+            "const": "hob",
+            "description": "Point spécialisé plaque de cuisson.",
+            "type": "string"
+          },
+          {
+            "const": "oven",
+            "description": "Point spécialisé four.",
+            "type": "string"
+          },
+          {
+            "const": "washing_machine",
+            "description": "Point spécialisé lave-linge.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Point spécialisé lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "dryer",
+            "description": "Point spécialisé sèche-linge.",
+            "type": "string"
+          },
+          {
+            "const": "water_heater",
+            "description": "Point spécialisé chauffe-eau.",
+            "type": "string"
+          },
+          {
+            "const": "ev_charger",
+            "description": "Borne ou prise de recharge de véhicule électrique.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "device_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "height": {
+        "description": "Hauteur de pose en mm ; par défaut celle du type.",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "kind": {
+        "$ref": "#/$defs/ElecKind"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "point": {
+        "description": "Point visé `[x, y]` en mm ; un appareil mural s'accroche à la face de mur la plus proche.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "quantity": {
+        "description": "Nombre de postes du bloc (prises multiples sous un seul symbole).",
+        "format": "uint32",
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "rotation_deg": {
+        "description": "Orientation d'un appareil libre, en degrés.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "wall_id": {
+        "description": "Mur imposé pour l'accroche (appareil mural seulement).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "kind",
+      "point"
+    ],
+    "title": "PlaceInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "device_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "height": {
+        "format": "double",
+        "type": "number"
+      },
+      "point": {
+        "description": "Point posé (sur la face du mur pour un appareil accroché).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "room_id": {
+        "description": "Pièce qui contient l'appareil.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "wall_id": {
+        "description": "Mur d'accroche.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "warnings": {
+        "description": "`elec_outside_room` si l'appareil n'est dans aucune pièce.",
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "device_id",
+      "point",
+      "height",
+      "warnings"
+    ],
+    "title": "PlaceOutput",
+    "type": "object"
+  },
+  "title": "elec.place"
+}

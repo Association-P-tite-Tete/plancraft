@@ -1,0 +1,101 @@
+{
+  "set": "fr",
+  "description": "Jeu de symboles électriques français de PlanCraft (S08.1), dessiné par le projet d'après des descriptions textuelles publiques des usages de plan (voir SOURCES.md) ; aucun dessin repris d'une bibliothèque tierce (INV-4). Repère local en mm : origine au point de pose (sur la face du mur pour un appareil mural), +y vers la pièce. Primitives : line (ligne brisée), circle, arc (degrés, sens trigonométrique), text (centré sur at, ligne de base à at, toujours lisible à l'endroit).",
+  "symbols": {
+    "socket": [
+      {"line": [[0, 0], [0, 100]]},
+      {"line": [[-150, 100], [150, 100]]},
+      {"arc": {"center": [0, 100], "r": 150, "from": 0, "to": 180}}
+    ],
+    "switched_socket": [
+      {"line": [[0, 0], [0, 100]]},
+      {"line": [[-150, 100], [150, 100]]},
+      {"arc": {"center": [0, 100], "r": 150, "from": 0, "to": 180}},
+      {"line": [[0, 250], [110, 360], [150, 320]]}
+    ],
+    "socket32a": [
+      {"line": [[0, 0], [0, 100]]},
+      {"line": [[-150, 100], [150, 100]]},
+      {"arc": {"center": [0, 100], "r": 150, "from": 0, "to": 180}},
+      {"text": {"at": [0, 130], "h": 70, "s": "32A"}}
+    ],
+    "switch": [
+      {"line": [[0, 0], [0, 120]]},
+      {"circle": {"center": [0, 200], "r": 80}},
+      {"line": [[57, 257], [160, 360], [200, 320]]}
+    ],
+    "two_way_switch": [
+      {"line": [[0, 0], [0, 120]]},
+      {"circle": {"center": [0, 200], "r": 80}},
+      {"line": [[57, 257], [160, 360], [200, 320]]},
+      {"line": [[-57, 143], [-160, 40], [-200, 80]]}
+    ],
+    "push_button": [
+      {"line": [[0, 0], [0, 120]]},
+      {"circle": {"center": [0, 200], "r": 80}},
+      {"circle": {"center": [0, 200], "r": 35}}
+    ],
+    "ceiling_light": [
+      {"circle": {"center": [0, 0], "r": 150}},
+      {"line": [[-106, -106], [106, 106]]},
+      {"line": [[-106, 106], [106, -106]]}
+    ],
+    "wall_light": [
+      {"line": [[0, 0], [0, 80]]},
+      {"line": [[-120, 80], [120, 80]]},
+      {"circle": {"center": [0, 200], "r": 120}},
+      {"line": [[-85, 115], [85, 285]]},
+      {"line": [[-85, 285], [85, 115]]}
+    ],
+    "cable_outlet": [
+      {"line": [[0, 0], [0, 150]]},
+      {"line": [[-110, 150], [110, 150], [0, 330], [-110, 150]]}
+    ],
+    "rj45": [
+      {"line": [[0, 0], [0, 100]]},
+      {"line": [[-150, 100], [150, 100]]},
+      {"arc": {"center": [0, 100], "r": 150, "from": 0, "to": 180}},
+      {"text": {"at": [0, 130], "h": 70, "s": "RJ"}}
+    ],
+    "smoke_detector": [
+      {"line": [[-150, -150], [150, -150], [150, 150], [-150, 150], [-150, -150]]},
+      {"circle": {"center": [0, 0], "r": 90}},
+      {"circle": {"center": [0, 0], "r": 30}}
+    ],
+    "hob": [
+      {"line": [[0, 0], [0, 80]]},
+      {"line": [[-170, 80], [170, 80], [170, 330], [-170, 330], [-170, 80]]},
+      {"text": {"at": [0, 160], "h": 90, "s": "PC"}}
+    ],
+    "oven": [
+      {"line": [[0, 0], [0, 80]]},
+      {"line": [[-170, 80], [170, 80], [170, 330], [-170, 330], [-170, 80]]},
+      {"text": {"at": [0, 160], "h": 90, "s": "F"}}
+    ],
+    "washing_machine": [
+      {"line": [[0, 0], [0, 80]]},
+      {"line": [[-170, 80], [170, 80], [170, 330], [-170, 330], [-170, 80]]},
+      {"text": {"at": [0, 160], "h": 90, "s": "LL"}}
+    ],
+    "dishwasher": [
+      {"line": [[0, 0], [0, 80]]},
+      {"line": [[-170, 80], [170, 80], [170, 330], [-170, 330], [-170, 80]]},
+      {"text": {"at": [0, 160], "h": 90, "s": "LV"}}
+    ],
+    "dryer": [
+      {"line": [[0, 0], [0, 80]]},
+      {"line": [[-170, 80], [170, 80], [170, 330], [-170, 330], [-170, 80]]},
+      {"text": {"at": [0, 160], "h": 90, "s": "SL"}}
+    ],
+    "water_heater": [
+      {"line": [[0, 0], [0, 80]]},
+      {"line": [[-170, 80], [170, 80], [170, 330], [-170, 330], [-170, 80]]},
+      {"text": {"at": [0, 160], "h": 90, "s": "CE"}}
+    ],
+    "ev_charger": [
+      {"line": [[0, 0], [0, 80]]},
+      {"line": [[-170, 80], [170, 80], [170, 330], [-170, 330], [-170, 80]]},
+      {"text": {"at": [0, 160], "h": 90, "s": "VE"}}
+    ]
+  }
+}
