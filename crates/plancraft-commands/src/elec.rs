@@ -264,13 +264,16 @@ pub fn snap_state(
 /// Hauteur du plafond au point `p` du niveau : plafond (rampant ou non) de la pièce qui contient
 /// le point, sinon `flat`, la hauteur sous plafond du niveau (S04.4).
 pub fn ceiling_at(level: &Level, flat: f64, p: [f64; 2]) -> f64 {
-    level
+    let h = level
         .rooms
         .iter()
         .find(|r| plancraft_geom::ceiling::contains(&r.polygon, p))
         .map_or(flat, |r| {
             plancraft_geom::ceiling::height_at(r.ceiling.as_ref(), flat, p)
-        })
+        });
+    // Au centième de millimètre : le dernier bit du calcul de pente varie d'une plateforme à
+    // l'autre (arm64), la hauteur publiée doit être la même partout.
+    (h * 100.0).round() / 100.0
 }
 
 /// Hauteur d'un appareil au plafond (décision du 2026-12-12) : plafond au point de l'appareil,
