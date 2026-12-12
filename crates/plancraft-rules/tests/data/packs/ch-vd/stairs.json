@@ -1,0 +1,40 @@
+{
+  "comment": "Règles de test (S23.1) : fictives.",
+  "rules": [
+    {
+      "id": "ch.stairs.min_width",
+      "country": "CH",
+      "domain": "stairs",
+      "summary": {
+        "fr": "Règle de test : largeur d'escalier minimale, valeur régionale."
+      },
+      "versions": [
+        {
+          "valid_from": "2020-01-01",
+          "parameters": {
+            "min_width": {
+              "value": 1000,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Texte de test",
+            "article": "1",
+            "version": "2020",
+            "url": "https://example.org/test"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "valeurs en vigueur",
+          "date": "2026-12-12",
+          "parameters": {
+            "min_width": 1000
+          }
+        }
+      ]
+    }
+  ]
+}

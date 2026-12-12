@@ -36,6 +36,9 @@
           },
           "status": "unverified"
         }
+      ],
+      "cases": [
+        {"name": "pièce principale en vigueur", "date": "2026-12-12", "parameters": {"min_area": 9, "min_ceiling_height": 2200, "min_volume": 20}}
       ]
     }
   ]

@@ -365,6 +365,9 @@ pub struct Workspace {
     env: Arc<dyn Env>,
     /// Progression de la commande longue en cours, branchée par l'appelant (S02.6).
     progress: Option<Arc<dyn Progress>>,
+    /// Packs de règles de la session : `None` tant qu'aucun pack n'est chargé à chaud (packs
+    /// embarqués seuls, S23.1).
+    rules: Option<Arc<plancraft_rules::Referential>>,
 }
 
 impl Workspace {
@@ -377,7 +380,28 @@ impl Workspace {
             next_doc: 1,
             env,
             progress: None,
+            rules: None,
         }
+    }
+
+    /// Packs de règles servis aux commandes `rules.*` : les packs embarqués et ceux chargés à
+    /// chaud par `rules.packs.load` (S23.1).
+    pub fn referential(&self) -> &plancraft_rules::Referential {
+        self.rules
+            .as_deref()
+            .unwrap_or_else(|| plancraft_rules::Referential::builtin())
+    }
+
+    /// Ajoute un pack de règles à la session (`pack_conflict` si sa juridiction est déjà
+    /// chargée).
+    pub fn add_rule_pack(
+        &mut self,
+        pack: plancraft_rules::Pack,
+    ) -> Result<(), plancraft_rules::RuleError> {
+        let rules = self
+            .rules
+            .get_or_insert_with(|| Arc::new(plancraft_rules::Referential::builtin().clone()));
+        Arc::make_mut(rules).add(pack)
     }
 
     /// Branche (ou retire) le récepteur de progression des commandes longues (S02.6).

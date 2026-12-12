@@ -14,6 +14,13 @@
       "id": {
         "type": "string"
       },
+      "jurisdiction": {
+        "description": "Juridiction ; par défaut le pays du préfixe de l'identifiant (S23.1).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
       "language": {
         "description": "Langue du résumé (BCP 47) ; par défaut celle du pays de la règle.",
         "type": [
@@ -133,6 +140,10 @@
       "id": {
         "type": "string"
       },
+      "jurisdiction": {
+        "description": "Juridiction du pack qui a servi la règle (S23.1).",
+        "type": "string"
+      },
       "language": {
         "description": "Langue du résumé rendu.",
         "type": "string"
@@ -169,6 +180,7 @@
     },
     "required": [
       "id",
+      "jurisdiction",
       "summary",
       "language",
       "parameters",

@@ -39,6 +39,13 @@
           "null"
         ]
       },
+      "jurisdiction": {
+        "description": "Seulement les règles du pack de cette juridiction (S23.1).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
       "status": {
         "anyOf": [
           {
@@ -68,6 +75,10 @@
           "id": {
             "type": "string"
           },
+          "jurisdiction": {
+            "description": "Juridiction du pack qui porte la règle (S23.1).",
+            "type": "string"
+          },
           "status": {
             "$ref": "#/$defs/Status",
             "description": "Statut de la version en vigueur aujourd'hui (sinon de la plus récente)."
@@ -82,6 +93,7 @@
         "required": [
           "id",
           "country",
+          "jurisdiction",
           "domain",
           "status"
         ],

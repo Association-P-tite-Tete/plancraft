@@ -1,0 +1,370 @@
+//! Tests de la story S23.1 : packs de règles par juridiction (tableau « Vérification »).
+
+use std::path::{Path, PathBuf};
+
+use plancraft_rules::{is_jurisdiction, Pack, Referential, RuleError, Status, PACK_SCHEMA};
+use serde_json::{json, Value};
+
+fn packs_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/packs")
+}
+
+/// Charge le pack du dossier `dir` depuis le disque.
+fn load_dir(dir: &Path) -> Result<Pack, RuleError> {
+    let base = dir.file_name().unwrap().to_string_lossy().into_owned();
+    let manifest = std::fs::read_to_string(dir.join("pack.json")).unwrap();
+    Pack::parse(&base, &manifest, &mut |name| {
+        std::fs::read_to_string(dir.join(name))
+            .map_err(|e| RuleError::invalid_pack(&format!("{base}/{name}"), "", e.to_string()))
+    })
+}
+
+fn test_pack(name: &str) -> Pack {
+    load_dir(&packs_dir().join(name)).unwrap_or_else(|e| panic!("{name} : {:?}", e.params))
+}
+
+fn referential(names: &[&str]) -> Referential {
+    let mut r = Referential::default();
+    for n in names {
+        r.add(test_pack(n)).unwrap();
+    }
+    r
+}
+
+/// Pack en mémoire : manifeste et fichiers de domaine.
+fn pack_from(manifest: &Value, files: &[(&str, Value)]) -> Result<Pack, RuleError> {
+    Pack::parse("t", &manifest.to_string(), &mut |name| {
+        files
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, v)| v.to_string())
+            .ok_or_else(|| RuleError::invalid_pack(name, "", "absent"))
+    })
+}
+
+fn manifest() -> Value {
+    json!({
+        "jurisdiction": "XX",
+        "version": "0.1.0",
+        "published_on": "2026-12-12",
+        "languages": ["en"],
+        "domains": ["surface"]
+    })
+}
+
+fn rule() -> Value {
+    json!({
+        "id": "xx.surface.test",
+        "country": "XX",
+        "domain": "surface",
+        "summary": {"en": "Test rule."},
+        "versions": [{
+            "valid_from": "2020-01-01",
+            "parameters": {"min_height": {"value": 1800, "unit": "mm"}},
+            "source": {"text": "Text", "article": "1", "version": "2020"},
+            "status": "unverified"
+        }],
+        "cases": [{"name": "value", "date": "2026-12-12", "parameters": {"min_height": 1800}}]
+    })
+}
+
+fn one_rule(rule: Value) -> Result<Pack, RuleError> {
+    pack_from(&manifest(), &[("surface.json", json!({ "rules": [rule] }))])
+}
+
+#[test]
+fn req01_req02_manifeste_france_valide_et_complet() {
+    let text = include_str!("../../../data/rules/fr/pack.json");
+    let schema: Value = serde_json::from_str(PACK_SCHEMA).unwrap();
+    let validator = jsonschema::draft202012::new(&schema).unwrap();
+    let value: Value = serde_json::from_str(text).unwrap();
+    assert!(validator.is_valid(&value));
+    let fr = Referential::builtin().pack("FR").expect("pack FR embarqué");
+    let m = &fr.manifest;
+    assert_eq!(m.jurisdiction, "FR");
+    assert_eq!(m.parent, None);
+    assert!(!m.version.is_empty());
+    assert_eq!(m.published_on.len(), 10);
+    assert!(m.languages.iter().any(|l| l == "fr"));
+    for d in ["decence", "safety", "stairs", "surface"] {
+        assert!(m.domains.iter().any(|x| x == d), "{d}");
+    }
+}
+
+#[test]
+fn req03_codes_de_juridiction() {
+    for ok in ["FR", "BE", "BE-BRU", "CH-VD", "CA-QC", "US-CA", "FR-75"] {
+        assert!(is_jurisdiction(ok), "{ok}");
+    }
+    for bad in ["fr", "FRA", "BE_BRU", "BE-BRUX", "CH-", "-VD", "be-bru", ""] {
+        assert!(!is_jurisdiction(bad), "{bad}");
+    }
+    // Le manifeste refuse un code hors ISO 3166.
+    let mut m = manifest();
+    m["jurisdiction"] = json!("xx");
+    let e = pack_from(&m, &[]).unwrap_err();
+    assert_eq!(e.code, "invalid_pack");
+    assert_eq!(e.params["pointer"], json!("/jurisdiction"));
+    // Un pays n'a pas de parent ; une région a un parent du même pays.
+    let mut m = manifest();
+    m["parent"] = json!("FR");
+    assert_eq!(
+        pack_from(&m, &[]).unwrap_err().params["pointer"],
+        json!("/parent")
+    );
+    let mut m = manifest();
+    m["jurisdiction"] = json!("XX-AB");
+    m["parent"] = json!("YY");
+    assert_eq!(
+        pack_from(&m, &[]).unwrap_err().params["pointer"],
+        json!("/parent")
+    );
+    // Les quatre packs de test régionaux et nationaux se chargent.
+    referential(&["be", "be-bru", "ch", "ch-vd"]);
+}
+
+#[test]
+fn req04_heritage_du_parent() {
+    let r = referential(&["ch", "ch-vd"]);
+    let got = r
+        .resolve("CH-VD", "ch.ventilation.window_area", "2026-12-12")
+        .unwrap();
+    assert_eq!(got.jurisdiction, "CH");
+    assert_eq!(got.number("min_ratio"), Some(0.1));
+    let found = r
+        .find("CH-VD", "ventilation", "window_area", "2026-12-12")
+        .unwrap();
+    assert_eq!(found.jurisdiction, "CH");
+    // Région sans pack chargé : les règles de son pays.
+    let got = r
+        .resolve("CH-GE", "ch.stairs.min_width", "2026-12-12")
+        .unwrap();
+    assert_eq!(got.jurisdiction, "CH");
+    // Règle absente partout : jamais de valeur par défaut.
+    assert_eq!(
+        r.find("CH-VD", "ventilation", "absent", "2026-12-12")
+            .unwrap_err()
+            .code,
+        "rule_missing_for_country"
+    );
+    let ids: Vec<_> = r
+        .in_force("CH-VD", None, "2026-12-12")
+        .map(|x| (x.rule.id.clone(), x.jurisdiction.to_owned()))
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            ("ch.stairs.min_width".to_owned(), "CH-VD".to_owned()),
+            ("ch.ventilation.window_area".to_owned(), "CH".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn req05_surcharge_regionale() {
+    let r = referential(&["be", "be-bru"]);
+    let id = "be.safety.sill_height";
+    let bru = r.resolve("BE-BRU", id, "2026-12-12").unwrap();
+    assert_eq!(bru.jurisdiction, "BE-BRU");
+    assert_eq!(bru.number("min_height"), Some(1100.0));
+    let be = r.resolve("BE", id, "2026-12-12").unwrap();
+    assert_eq!(be.number("min_height"), Some(1000.0));
+    // `get` sans juridiction : celle du préfixe de l'identifiant.
+    assert_eq!(r.get(id, "2026-12-12").unwrap().jurisdiction, "BE");
+    // La juridiction d'abord, la date ensuite : une règle régionale sans version à la date ne
+    // retombe pas sur le parent.
+    assert_eq!(
+        r.resolve("BE-BRU", id, "2019-01-01").unwrap_err().code,
+        "rule_missing_for_country"
+    );
+    assert_eq!(r.in_force("BE-BRU", None, "2026-12-12").count(), 1);
+}
+
+#[test]
+fn req05_conflit_de_packs() {
+    let mut r = referential(&["be"]);
+    let e = r.add(test_pack("be")).unwrap_err();
+    assert_eq!(e.code, "pack_conflict");
+    assert_eq!(e.params["jurisdiction"], json!("BE"));
+    let mut b = Referential::builtin().clone();
+    let fr = b.pack("FR").unwrap().clone();
+    assert_eq!(b.add(fr).unwrap_err().code, "pack_conflict");
+}
+
+#[test]
+fn req06_migration_france_identifiants_inchanges() {
+    let r = Referential::builtin();
+    let got = r.get("fr.surface.habitable", "2026-12-12").unwrap();
+    assert_eq!(got.jurisdiction, "FR");
+    assert_eq!(got.number("min_height"), Some(1800.0));
+    assert_eq!(got.version.source.article, "R156-1");
+    assert_eq!(got.version.status, Status::Verified);
+    let ids: Vec<&str> = r.rules().map(|r| r.id.as_str()).collect();
+    for id in [
+        "fr.decence.main_room",
+        "fr.safety.guardrail_height",
+        "fr.stairs.blondel",
+        "fr.stairs.headroom",
+        "fr.stairs.riser_height",
+        "fr.surface.carrez",
+        "fr.surface.carrez_tolerance",
+        "fr.surface.floor_area",
+        "fr.surface.footprint",
+        "fr.surface.habitable",
+        "fr.surface.habitable_minimum",
+    ] {
+        assert!(ids.contains(&id), "{id}");
+    }
+    assert_eq!(ids.len(), 11);
+}
+
+#[test]
+fn req07_pack_charge_a_chaud() {
+    let mut r = Referential::builtin().clone();
+    assert!(r.get("xx.surface.min_height", "2026-12-12").is_err());
+    r.add(test_pack("xx")).unwrap();
+    let got = r.get("xx.surface.min_height", "2026-12-12").unwrap();
+    assert_eq!(got.number("min_height"), Some(2000.0));
+    assert!(r.get("fr.surface.habitable", "2026-12-12").is_ok());
+}
+
+#[test]
+fn req08_pack_invalide_chemin_de_l_erreur() {
+    let mut no_source = rule();
+    no_source["versions"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("source");
+    let e = one_rule(no_source).unwrap_err();
+    assert_eq!(e.code, "invalid_pack");
+    assert_eq!(e.params["file"], json!("t/surface.json"));
+    assert_eq!(e.params["pointer"], json!("/rules/0/versions/0"));
+    // Règle d'un autre pays ou d'un domaine non déclaré.
+    let mut other = rule();
+    other["id"] = json!("yy.surface.test");
+    other["country"] = json!("YY");
+    assert_eq!(
+        one_rule(other).unwrap_err().params["pointer"],
+        json!("/rules/0")
+    );
+    let mut domain = rule();
+    domain["id"] = json!("xx.safety.test");
+    domain["domain"] = json!("safety");
+    assert_eq!(
+        one_rule(domain).unwrap_err().params["pointer"],
+        json!("/rules/0")
+    );
+    // Identifiant en double dans le pack.
+    let e = pack_from(
+        &manifest(),
+        &[("surface.json", json!({ "rules": [rule(), rule()] }))],
+    )
+    .unwrap_err();
+    assert_eq!(e.params["pointer"], json!("/rules/1"));
+    // Résumé dans une langue que le manifeste ne déclare pas.
+    let mut lang = rule();
+    lang["summary"]["de"] = json!("Testregel.");
+    assert_eq!(
+        one_rule(lang).unwrap_err().params["pointer"],
+        json!("/rules/0/summary")
+    );
+}
+
+#[test]
+fn req09_chaque_regle_a_un_cas_de_test() {
+    let mut no_case = rule();
+    no_case.as_object_mut().unwrap().remove("cases");
+    let e = one_rule(no_case).unwrap_err();
+    assert_eq!(e.code, "invalid_pack");
+    assert_eq!(e.params["pointer"], json!("/rules/0"));
+    let mut empty = rule();
+    empty["cases"] = json!([]);
+    assert!(one_rule(empty).is_err());
+    // Cas faux : le pack est refusé.
+    let mut wrong = rule();
+    wrong["cases"][0]["parameters"]["min_height"] = json!(1900);
+    let e = one_rule(wrong).unwrap_err();
+    assert_eq!(e.params["pointer"], json!("/rules/0/cases/0"));
+    // Cas à une date sans version.
+    let mut early = rule();
+    early["cases"][0]["date"] = json!("2019-01-01");
+    assert!(one_rule(early).is_err());
+    // Mesure sur une règle sans contrôle.
+    let mut measure = rule();
+    measure["cases"] = json!([{"name": "m", "date": "2026-12-12", "measure": 1, "finding": true}]);
+    assert_eq!(
+        one_rule(measure).unwrap_err().params["pointer"],
+        json!("/rules/0/cases/0")
+    );
+    // Cas de contrôle : écart attendu au lieu de conforme.
+    let mut checked = rule();
+    checked["check"] = json!({"evaluator": "min", "object": "window", "property": "sill",
+        "parameter": "min_height", "severity": "warning"});
+    checked["cases"] =
+        json!([{"name": "au seuil", "date": "2026-12-12", "measure": 1800, "finding": true}]);
+    assert!(one_rule(checked.clone()).is_err());
+    checked["cases"][0]["finding"] = json!(false);
+    assert!(one_rule(checked).is_ok());
+}
+
+fn json_files(dir: &Path) -> Vec<String> {
+    let mut out: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    out.sort();
+    out
+}
+
+/// REQ-01, REQ-09 : chaque dossier de `data/rules/` est un pack valide, dont toutes les règles
+/// ont des cas de test justes, et chacun de ses fichiers est embarqué (la CI échoue sinon).
+#[test]
+fn req09_packs_livres_valides_embarques_et_testes() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/rules");
+    let mut embedded = 0;
+    for name in json_files(&root) {
+        let dir = root.join(&name);
+        if !dir.is_dir() {
+            assert!(
+                ["README.md", "schema.json", "pack.schema.json"].contains(&name.as_str()),
+                "fichier inattendu : {name}"
+            );
+            continue;
+        }
+        let pack = load_dir(&dir).unwrap_or_else(|e| panic!("{name} : {:?}", e.params));
+        assert_eq!(name, pack.manifest.jurisdiction.to_lowercase());
+        let mut expected: Vec<String> = pack
+            .manifest
+            .domains
+            .iter()
+            .map(|d| format!("{d}.json"))
+            .collect();
+        expected.push("pack.json".to_owned());
+        expected.sort();
+        assert_eq!(json_files(&dir), expected, "{name} : fichiers non déclarés");
+        for file in &expected {
+            let rel = format!("{name}/{file}");
+            let text = std::fs::read_to_string(dir.join(file)).unwrap();
+            let found = plancraft_rules::BUILTIN_FILES
+                .iter()
+                .find(|(n, _)| *n == rel);
+            assert_eq!(
+                found.map(|f| f.1),
+                Some(text.as_str()),
+                "{rel} non embarqué"
+            );
+            embedded += 1;
+        }
+        assert!(pack.rules().iter().all(|r| !r.cases.is_empty()));
+    }
+    assert_eq!(plancraft_rules::BUILTIN_FILES.len(), embedded);
+}
+
+#[test]
+fn req10_nombre_de_regles_verifiees() {
+    let fr = Referential::builtin().pack("FR").unwrap();
+    assert_eq!(fr.rules().len(), 11);
+    let verified = fr.verified("2026-12-12");
+    assert!((1..11).contains(&verified), "{verified}");
+    assert_eq!(test_pack("xx").verified("2026-12-12"), 0);
+}

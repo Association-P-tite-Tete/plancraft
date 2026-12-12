@@ -22,6 +22,13 @@
       "id": {
         "description": "Identifiant `pays.domaine.nom`.",
         "type": "string"
+      },
+      "jurisdiction": {
+        "description": "Juridiction (ISO 3166-1 alpha-2 ou ISO 3166-2) ; par défaut le pays du préfixe de\nl'identifiant. Une région hérite des règles de son parent (S23.1).",
+        "type": [
+          "string",
+          "null"
+        ]
       }
     },
     "required": [
@@ -73,6 +80,10 @@
           "id": {
             "type": "string"
           },
+          "jurisdiction": {
+            "description": "Juridiction du pack qui a servi la règle (S23.1).",
+            "type": "string"
+          },
           "nature": {
             "$ref": "#/$defs/Nature",
             "description": "`regulation` ou `practice` (règle de l'art, non obligatoire)."
@@ -114,6 +125,7 @@
         "required": [
           "id",
           "country",
+          "jurisdiction",
           "domain",
           "nature",
           "valid_from",

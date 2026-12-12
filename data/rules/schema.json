@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Association-P-tite-Tete/plancraft/data/rules/schema.json",
-  "title": "Fichier de règles PlanCraft (S18.1)",
+  "title": "Fichier de règles PlanCraft (S18.1, S23.1)",
   "description": "Règles sourcées d'un pack de juridiction : chaque règle a des versions datées, une source et un statut de vérification. Aucune valeur réglementaire n'est écrite dans le code (INV-7).",
   "type": "object",
   "additionalProperties": false,
@@ -15,7 +15,7 @@
     "rule": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "country", "domain", "summary", "versions"],
+      "required": ["id", "country", "domain", "summary", "versions", "cases"],
       "properties": {
         "id": {
           "description": "pays.domaine.nom, en minuscules (ex. fr.surface.habitable).",
@@ -36,8 +36,27 @@
           "enum": ["regulation", "practice"]
         },
         "check": {"$ref": "#/$defs/check"},
-        "versions": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/version"}}
+        "versions": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/version"}},
+        "cases": {
+          "description": "Cas de test de la règle, exécutés au chargement du pack et par la CI (S23.1) : au moins un.",
+          "type": "array", "minItems": 1, "items": {"$ref": "#/$defs/case"}
+        }
       }
+    },
+    "case": {
+      "description": "Cas de test : à la date donnée, la version en vigueur a ces valeurs de paramètres ; pour une règle à contrôle, la mesure donne (ou non) un écart.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "date"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "date": {"$ref": "#/$defs/date"},
+        "parameters": {"description": "Valeurs attendues des paramètres.", "type": "object", "minProperties": 1},
+        "measure": {"description": "Valeur mesurée de la propriété contrôlée (règle à contrôle).", "type": "number"},
+        "finding": {"description": "Écart attendu pour cette mesure.", "type": "boolean"}
+      },
+      "anyOf": [{"required": ["parameters"]}, {"required": ["measure", "finding"]}],
+      "dependentRequired": {"measure": ["finding"], "finding": ["measure"]}
     },
     "check": {
       "description": "Contrôle évalué par rules.check : compare une propriété d'objet à un paramètre de la règle.",

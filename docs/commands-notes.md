@@ -517,30 +517,47 @@ paramètres, sa source (texte, article, version, lien) et son statut : `verified
 personne qui l'a vérifiée sur le texte officiel) ou `unverified`. Tout résultat calculé avec une
 règle non vérifiée porte l'avertissement `rule_unverified`. Une règle absente pour un pays ou une
 date n'a jamais de valeur par défaut (`rule_missing_for_country`). Les règles sont rangées en packs
-par juridiction : `data/rules/<pays>/<domaine>.json`, validés par `data/rules/schema.json` (voir
-`data/rules/README.md`). Une règle de l'art (usage de la profession, non obligatoire) porte
+par juridiction (S23.1) : un dossier `data/rules/<juridiction>/` avec un manifeste `pack.json`
+(validé par `data/rules/pack.schema.json` : juridiction ISO 3166-1 alpha-2 ou ISO 3166-2, parent
+éventuel, version, date de publication, langues, domaines) et un fichier `<domaine>.json` par
+domaine (validé par `data/rules/schema.json`, voir `data/rules/README.md`). Chaque règle porte au
+moins un cas de test, exécuté à chaque chargement. Une région hérite des règles de son parent (par
+défaut son pays) et les surcharge à identifiant égal ; la juridiction se résout d'abord, la date
+ensuite. Les sorties portent `jurisdiction`, le pack qui a servi la règle. Une règle de l'art (usage de la profession, non obligatoire) porte
 `nature: "practice"` ; par défaut `regulation`. Date de référence : le jour même.
 
 ## rules.list
 
-- En bref : entrée `{country?, domain?, status?}` ; sortie `{rules: [{id, country, domain, status, verified_on?}]}` ; statut de la version en vigueur aujourd'hui
-- Story : S18.1
+- En bref : entrée `{country?, jurisdiction?, domain?, status?}` ; sortie `{rules: [{id, country, jurisdiction, domain, status, verified_on?}]}` ; statut de la version en vigueur aujourd'hui ; une règle surchargée par une région est listée une fois par pack
+- Story : S18.1, S23.1
 
 ## rules.get
 
-- En bref : entrée `{id, date?: "AAAA-MM-JJ"}` ; sortie `{rule: {id, country, domain, valid_from, valid_until?, parameters, source, status, verified_on?, verified_by?}, warnings}`
-- Erreurs : `rule_not_found`, `rule_missing_for_country` (aucune version à cette date), `invalid_input`
-- Story : S18.1
+- En bref : entrée `{id, jurisdiction?, date?: "AAAA-MM-JJ"}` ; `jurisdiction` par défaut : le pays du préfixe de l'identifiant ; sortie `{rule: {id, country, jurisdiction, domain, valid_from, valid_until?, parameters, source, status, verified_on?, verified_by?}, warnings}`
+- Erreurs : `rule_not_found`, `rule_missing_for_country` (aucune version à cette date), `invalid_input` (date ou juridiction mal formée)
+- Story : S18.1, S23.1
 
 ## rules.check
 
-- En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
-- Story : S18.1
+- En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, jurisdiction, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
+- Story : S18.1, S23.1
 
 ## rules.explain
 
-- En bref : entrée `{id, language?}` ; sortie `{id, summary, language, parameters, source: {text, article, version, url?}, verified_on?, status, warnings}` ; sans traduction, résumé dans la langue du pays et avertissement `translation_missing`
-- Story : S18.1
+- En bref : entrée `{id, jurisdiction?, language?}` ; sortie `{id, jurisdiction, summary, language, parameters, source: {text, article, version, url?}, verified_on?, status, warnings}` ; sans traduction, résumé dans la langue du pays et avertissement `translation_missing`
+- Story : S18.1, S23.1
+
+## rules.packs.list
+
+- En bref : entrée `{}` ; sortie `{packs: [{jurisdiction, parent?, version, published_on, languages, domains, rules, verified}]}` ; packs embarqués et chargés à chaud, triés par juridiction ; `verified` : règles dont la version en vigueur aujourd'hui est vérifiée
+- Story : S23.1
+
+## rules.packs.load
+
+- En bref : entrée `{path}` (dossier du pack, nommé d'après sa juridiction en minuscules) ; lit `pack.json` puis un `<domaine>.json` par domaine déclaré, valide, exécute les cas de test et sert les règles sans redémarrer ; sortie `{jurisdiction, rules}`
+- Erreurs : `invalid_pack` (paramètres `file`, `pointer` : chemin JSON de l'erreur dans ce fichier, `detail`), `pack_conflict` (juridiction déjà chargée, jamais de choix implicite), `file_not_found`, `io_error`
+- Annulation : aucune ; le pack vit dans la session, hors historique du projet, et disparaît à sa fermeture
+- Story : S23.1
 
 # Domaine ceiling : Plafonds
 
