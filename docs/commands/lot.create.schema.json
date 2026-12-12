@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée un lot (numéro unique, nom, nature : logement, local professionnel, cave, garage, stationnement, annexe, partie commune).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "lot_number_taken"
+  ],
+  "input": {
+    "$defs": {
+      "LotKind": {
+        "description": "Nature d'un lot (S05.5/REQ-02) : logement, local professionnel, cave, garage, stationnement,\nannexe, partie commune ; libellés traduits par `lot-kind-<nature>` (tirets).",
+        "enum": [
+          "dwelling",
+          "professional",
+          "cellar",
+          "garage",
+          "parking",
+          "annex",
+          "common_part"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "color": {
+        "description": "Couleur de la vue Lots `#rrggbb` ; absente : couleur de la palette.",
+        "pattern": "^#[0-9a-fA-F]{6}$",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "kind": {
+        "$ref": "#/$defs/LotKind",
+        "description": "Nature : `dwelling` (logement), `professional` (local professionnel), `cellar`, `garage`,\n`parking` (stationnement), `annex`, `common_part` (partie commune)."
+      },
+      "lot_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "number": {
+        "description": "Numéro, unique dans le projet (« 3 », « A12 »).",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "number",
+      "kind"
+    ],
+    "title": "CreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "lot_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "lot_id"
+    ],
+    "title": "LotOutput",
+    "type": "object"
+  },
+  "title": "lot.create"
+}

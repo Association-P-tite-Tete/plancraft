@@ -94,6 +94,11 @@ pub struct Project {
     /// code graphique du pack pays (REQ-10), à défaut de l'usage français (REQ-06).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub phase_styles: BTreeMap<PhaseState, PhaseStyle>,
+    /// Lots du projet (S05.5) : appartements, caves, parkings, parties communes. Le rattachement
+    /// d'une pièce à un lot est porté par la pièce (`Room::lot_id`), une pièce n'est donc que
+    /// dans un seul lot.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lots: Vec<Lot>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -958,6 +963,67 @@ pub struct Room {
     /// plafond du niveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ceiling: Option<Ceiling>,
+    /// Lot auquel la pièce est rattachée (S05.5) ; absent : pièce sans lot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lot_id: Option<ProjectId>,
+}
+
+/// Nature d'un lot (S05.5/REQ-02) : logement, local professionnel, cave, garage, stationnement,
+/// annexe, partie commune ; libellés traduits par `lot-kind-<nature>` (tirets).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LotKind {
+    Dwelling,
+    Professional,
+    Cellar,
+    Garage,
+    Parking,
+    Annex,
+    CommonPart,
+}
+
+impl LotKind {
+    pub const ALL: [LotKind; 7] = [
+        Self::Dwelling,
+        Self::Professional,
+        Self::Cellar,
+        Self::Garage,
+        Self::Parking,
+        Self::Annex,
+        Self::CommonPart,
+    ];
+
+    /// Nom en `snake_case`, tel qu'écrit dans le fichier.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Dwelling => "dwelling",
+            Self::Professional => "professional",
+            Self::Cellar => "cellar",
+            Self::Garage => "garage",
+            Self::Parking => "parking",
+            Self::Annex => "annex",
+            Self::CommonPart => "common_part",
+        }
+    }
+}
+
+/// Lot (S05.5) : groupe de pièces d'un ou de plusieurs niveaux, vendu ou décrit ensemble.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Lot {
+    /// Identifiant stable.
+    pub id: ProjectId,
+    /// Numéro du lot, unique dans le projet (« 3 », « A12 »).
+    #[schemars(length(min = 1))]
+    pub number: String,
+    /// Nom affiché (« Appartement du 1er »).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub kind: LotKind,
+    /// Couleur de la vue Lots `#rrggbb` ; absente : couleur de la palette selon son rang.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(regex(pattern = r"^#[0-9a-fA-F]{6}$"))]
+    pub color: Option<String>,
 }
 
 /// Pan de plafond incliné (S04.4) : plan qui part d'une ligne basse et monte, avec sa pente, du
@@ -1086,6 +1152,7 @@ impl Project {
             views: Vec::new(),
             phases: BTreeMap::new(),
             phase_styles: BTreeMap::new(),
+            lots: Vec::new(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
@@ -1704,7 +1771,8 @@ pub enum ViewPhase {
     Overlay,
 }
 
-/// Vue fournie à la création d'un projet (S06.6/REQ-03).
+/// Vue fournie à la création d'un projet (S06.6/REQ-03) ; `lots` : pièces colorées selon leur
+/// lot (S05.5/REQ-10).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BuiltinView {
@@ -1713,15 +1781,17 @@ pub enum BuiltinView {
     Plumbing,
     Demolition,
     Project,
+    Lots,
 }
 
 impl BuiltinView {
-    pub const ALL: [BuiltinView; 5] = [
+    pub const ALL: [BuiltinView; 6] = [
         Self::General,
         Self::Electrical,
         Self::Plumbing,
         Self::Demolition,
         Self::Project,
+        Self::Lots,
     ];
 
     /// Nom de la vue dans la langue du projet (français, sinon anglais).
@@ -1738,6 +1808,7 @@ impl BuiltinView {
             (Self::Demolition, false) => "Demolition",
             (Self::Project, true) => "Projet",
             (Self::Project, false) => "Project",
+            (Self::Lots, _) => "Lots",
         }
     }
 
@@ -1746,6 +1817,7 @@ impl BuiltinView {
         match self {
             Self::Electrical => "electricite",
             Self::Plumbing => "plomberie",
+            Self::Lots => "lots",
             _ => "standard",
         }
     }
@@ -1810,7 +1882,7 @@ pub struct SavedView {
     /// Dénominateur de l'échelle (50 pour 1:50).
     #[schemars(range(min = 1, max = 100_000))]
     pub scale: u32,
-    /// Style d'affichage (`standard`, `electricite`, `plomberie`).
+    /// Style d'affichage (`standard`, `electricite`, `plomberie`, `lots`).
     #[schemars(length(min = 1))]
     pub style_id: String,
     /// Cadrage `[xmin, ymin, xmax, ymax]` en mm ; absent : celui de la vue où elle est

@@ -591,6 +591,56 @@ l'affichage, sur le total exact.
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S05.2
 
+# Domaine lot : Lots
+
+Un lot regroupe des pièces d'un ou de plusieurs niveaux (appartement en duplex, cave, parking,
+parties communes) pour obtenir ses surfaces. Le rattachement est porté par la pièce (`lot_id`) :
+une pièce n'est que dans un seul lot, et la rattacher à un autre lot la retire du premier. Quand
+deux pièces fusionnent, la pièce disparue emporte son rattachement, la pièce conservée garde le
+sien ; annuler la fusion rend à chacune son lot. Natures : `dwelling` (logement), `professional`
+(local professionnel), `cellar` (cave), `garage`, `parking` (stationnement), `annex` (annexe),
+`common_part` (partie commune), libellés `lot-kind-*`. Vue fournie « Lots » (style `lots`) : chaque
+pièce teintée de la couleur de son lot, la sienne ou celle de la palette selon son rang ; les
+pièces sans lot gardent le fond standard. Le numéro de lot est un vocabulaire de copropriété,
+aucun calcul réglementaire ici (surface Carrez : S05.6).
+
+## lot.create
+
+- En bref : entrée `{doc, number, name?, kind, color?: "#rrggbb", lot_id?}` ; sortie `{lot_id}` ; inverse : `lot.restore`
+- `number` est nettoyé des espaces et doit être unique dans le projet ; `lot_id` impose l'identifiant (rejeu).
+- Erreurs : `doc_not_found`, `lot_number_taken`, `invalid_input` (numéro vide, nature inconnue, couleur mal formée)
+- Story : S05.5
+
+## lot.update
+
+- En bref : entrée `{doc, lot_id, number?, name?, kind?, color?}` ; sortie `{lot_id}` ; inverse : `lot.restore`
+- `name: ""` retire le nom.
+- Erreurs : `doc_not_found`, `lot_not_found`, `lot_number_taken`, `invalid_input`
+- Story : S05.5
+
+## lot.delete
+
+- En bref : entrée `{doc, lot_id}` ; ses pièces restent, sans lot ; sortie `{}` ; inverse : `lot.restore` (le lot et ses rattachements reviennent)
+- Story : S05.5
+
+## lot.assign_rooms
+
+- En bref : entrée `{doc, lot_id, room_ids}` ; sortie `{assigned, moved_from}` : pièces rattachées et lots dont des pièces ont été retirées ; inverse : `lot.restore`
+- Les pièces peuvent être de niveaux différents ; une pièce inconnue refuse tout l'appel (`room_not_found`, chemin `/room_ids/<i>`).
+- Story : S05.5
+
+## lot.restore
+
+- En bref : entrée `{doc, lots, rooms: {room_id: lot_id|null}}` ; remet la liste des lots et le lot des pièces désignées ; sert d'annulation ; sortie `{}` ; inverse : `lot.restore`
+- Story : S05.5
+
+## lot.report
+
+- En bref : entrée `{doc, lot_ids?}` ; sortie `{lots: [{lot_id, number, name?, kind, color, levels: [{level_id, level_name, rooms: [{room_id, name, floor_mm2, habitable_mm2?, not_closed?}], floor_mm2, habitable_mm2?}], floor_mm2, habitable_mm2?}], unassigned_rooms: [{room_id, level_id, name}]}`
+- Surfaces de `surface.report` en état projeté, sans autre calcul : `habitable_mm2` absente sans règle de surface habitable pour le pays ; une pièce non fermée reste listée, hors des totaux.
+- Erreurs : `doc_not_found`, `lot_not_found` (identifiant de `lot_ids` inconnu)
+- Story : S05.5
+
 # Domaine planning_area : Surfaces d'urbanisme
 
 Surface de plancher et emprise au sol des formulaires de déclaration préalable et de permis,

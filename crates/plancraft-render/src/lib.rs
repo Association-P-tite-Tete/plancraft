@@ -15,6 +15,7 @@ pub mod elevation;
 pub mod gpu;
 pub mod hatch;
 pub mod index;
+pub mod lot;
 pub mod mesh;
 pub mod model;
 pub mod phase;

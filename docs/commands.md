@@ -48,6 +48,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
+| Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
 | Objets (`object.*`) | [`object.get`](#objectget), [`object.set_layer`](#objectset_layer) |
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
@@ -1630,6 +1631,187 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/lining.list.schema.json`](commands/lining.list.schema.json)
+
+## Lots (`lot.*`)
+
+Un lot regroupe des pièces d'un ou de plusieurs niveaux (appartement en duplex, cave, parking,
+parties communes) pour obtenir ses surfaces. Le rattachement est porté par la pièce (`lot_id`) :
+une pièce n'est que dans un seul lot, et la rattacher à un autre lot la retire du premier. Quand
+deux pièces fusionnent, la pièce disparue emporte son rattachement, la pièce conservée garde le
+sien ; annuler la fusion rend à chacune son lot. Natures : `dwelling` (logement), `professional`
+(local professionnel), `cellar` (cave), `garage`, `parking` (stationnement), `annex` (annexe),
+`common_part` (partie commune), libellés `lot-kind-*`. Vue fournie « Lots » (style `lots`) : chaque
+pièce teintée de la couleur de son lot, la sienne ou celle de la palette selon son rang ; les
+pièces sans lot gardent le fond standard. Le numéro de lot est un vocabulaire de copropriété,
+aucun calcul réglementaire ici (surface Carrez : S05.6).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `lot.assign_rooms` | write | Rattache des pièces, de n'importe quels niveaux, à un lot ; une pièce d'un autre lot en est retirée. |
+| `lot.create` | write | Crée un lot (numéro unique, nom, nature : logement, local professionnel, cave, garage, stationnement, annexe, partie commune). |
+| `lot.delete` | write | Supprime un lot ; ses pièces restent, sans lot. |
+| `lot.report` | read | Renvoie, par lot et par niveau, les pièces et leurs surfaces au sol et habitable, et les pièces sans lot. |
+| `lot.restore` | write | Remet les lots et le lot des pièces tels qu'ils étaient (annulation des commandes de lots). |
+| `lot.update` | write | Modifie le numéro, le nom, la nature ou la couleur d'un lot. |
+
+### `lot.assign_rooms`
+
+**write** : Rattache des pièces, de n'importe quels niveaux, à un lot ; une pièce d'un autre lot en est retirée.
+
+- En bref : entrée `{doc, lot_id, room_ids}` ; sortie `{assigned, moved_from}` : pièces rattachées et lots dont des pièces ont été retirées ; inverse : `lot.restore`
+- Les pièces peuvent être de niveaux différents ; une pièce inconnue refuse tout l'appel (`room_not_found`, chemin `/room_ids/<i>`).
+- Story : S05.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lot_id` | texte | oui |  |
+| `room_ids` | tableau de texte | oui | Pièces à rattacher, de n'importe quels niveaux ; une pièce d'un autre lot en est retirée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `assigned` | tableau de texte | oui | Pièces rattachées au lot. |
+| `moved_from` | tableau de texte | oui | Lots dont des pièces ont été retirées (REQ-04). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_not_found`, `room_not_found`.
+
+Schéma : [`commands/lot.assign_rooms.schema.json`](commands/lot.assign_rooms.schema.json)
+
+### `lot.create`
+
+**write** : Crée un lot (numéro unique, nom, nature : logement, local professionnel, cave, garage, stationnement, annexe, partie commune).
+
+- En bref : entrée `{doc, number, name?, kind, color?: "#rrggbb", lot_id?}` ; sortie `{lot_id}` ; inverse : `lot.restore`
+- `number` est nettoyé des espaces et doit être unique dans le projet ; `lot_id` impose l'identifiant (rejeu).
+- Erreurs : `doc_not_found`, `lot_number_taken`, `invalid_input` (numéro vide, nature inconnue, couleur mal formée)
+- Story : S05.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `color` | texte ou `null` | non | Couleur de la vue Lots `#rrggbb` ; absente : couleur de la palette. |
+| `doc` | texte | oui | Document visé. |
+| `kind` | `dwelling`, `professional`, `cellar`, `garage`, `parking`, `annex`, `common_part` | oui | Nature : `dwelling` (logement), `professional` (local professionnel), `cellar`, `garage`, `parking` (stationnement), `annex`, `common_part` (partie commune). |
+| `lot_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `name` | texte ou `null` | non |  |
+| `number` | texte | oui | Numéro, unique dans le projet (« 3 », « A12 »). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lot_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_number_taken`.
+
+Schéma : [`commands/lot.create.schema.json`](commands/lot.create.schema.json)
+
+### `lot.delete`
+
+**write** : Supprime un lot ; ses pièces restent, sans lot.
+
+- En bref : entrée `{doc, lot_id}` ; ses pièces restent, sans lot ; sortie `{}` ; inverse : `lot.restore` (le lot et ses rattachements reviennent)
+- Story : S05.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lot_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_not_found`.
+
+Schéma : [`commands/lot.delete.schema.json`](commands/lot.delete.schema.json)
+
+### `lot.report`
+
+**read** : Renvoie, par lot et par niveau, les pièces et leurs surfaces au sol et habitable, et les pièces sans lot.
+
+- En bref : entrée `{doc, lot_ids?}` ; sortie `{lots: [{lot_id, number, name?, kind, color, levels: [{level_id, level_name, rooms: [{room_id, name, floor_mm2, habitable_mm2?, not_closed?}], floor_mm2, habitable_mm2?}], floor_mm2, habitable_mm2?}], unassigned_rooms: [{room_id, level_id, name}]}`
+- Surfaces de `surface.report` en état projeté, sans autre calcul : `habitable_mm2` absente sans règle de surface habitable pour le pays ; une pièce non fermée reste listée, hors des totaux.
+- Erreurs : `doc_not_found`, `lot_not_found` (identifiant de `lot_ids` inconnu)
+- Story : S05.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lot_ids` | tableau de texte ou `null` | non | Seulement ces lots ; par défaut tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lots` | tableau de LotReport | oui |  |
+| `unassigned_rooms` | tableau de UnassignedRoom | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_not_found`.
+
+Schéma : [`commands/lot.report.schema.json`](commands/lot.report.schema.json)
+
+### `lot.restore`
+
+**write** : Remet les lots et le lot des pièces tels qu'ils étaient (annulation des commandes de lots).
+
+- En bref : entrée `{doc, lots, rooms: {room_id: lot_id|null}}` ; remet la liste des lots et le lot des pièces désignées ; sert d'annulation ; sortie `{}` ; inverse : `lot.restore`
+- Story : S05.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lots` | tableau de Lot | oui | Lots du projet, tels quels. |
+| `rooms` | objet | non | Lot à redonner à chaque pièce désignée ; les autres pièces ne changent pas. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/lot.restore.schema.json`](commands/lot.restore.schema.json)
+
+### `lot.update`
+
+**write** : Modifie le numéro, le nom, la nature ou la couleur d'un lot.
+
+- En bref : entrée `{doc, lot_id, number?, name?, kind?, color?}` ; sortie `{lot_id}` ; inverse : `lot.restore`
+- `name: ""` retire le nom.
+- Erreurs : `doc_not_found`, `lot_not_found`, `lot_number_taken`, `invalid_input`
+- Story : S05.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `color` | texte ou `null` | non | Couleur de la vue Lots `#rrggbb`. |
+| `doc` | texte | oui | Document visé. |
+| `kind` | `dwelling`, `professional`, `cellar`, `garage`, `parking`, `annex`, `common_part` ou `null` | non |  |
+| `lot_id` | texte | oui |  |
+| `name` | texte ou `null` | non | Nom ; chaîne vide : retire le nom. |
+| `number` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lot_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_not_found`, `lot_number_taken`.
+
+Schéma : [`commands/lot.update.schema.json`](commands/lot.update.schema.json)
 
 ## Objets (`object.*`)
 
