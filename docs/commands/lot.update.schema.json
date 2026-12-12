@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie le numéro, le nom, la nature ou la couleur d'un lot.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "lot_not_found",
+    "lot_number_taken"
+  ],
+  "input": {
+    "$defs": {
+      "LotKind": {
+        "description": "Nature d'un lot (S05.5/REQ-02) : logement, local professionnel, cave, garage, stationnement,\nannexe, partie commune ; libellés traduits par `lot-kind-<nature>` (tirets).",
+        "enum": [
+          "dwelling",
+          "professional",
+          "cellar",
+          "garage",
+          "parking",
+          "annex",
+          "common_part"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "color": {
+        "description": "Couleur de la vue Lots `#rrggbb`.",
+        "pattern": "^#[0-9a-fA-F]{6}$",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "kind": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/LotKind"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "lot_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "name": {
+        "description": "Nom ; chaîne vide : retire le nom.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "number": {
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "lot_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "lot_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "lot_id"
+    ],
+    "title": "LotOutput",
+    "type": "object"
+  },
+  "title": "lot.update"
+}

@@ -110,6 +110,9 @@ pub struct CreateInput {
     /// Appareils électriques (S08.1), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub electrical_devices: Option<Vec<plancraft_model::ElecDevice>>,
+    /// Calques de fond (S12.1), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub underlays: Option<Vec<plancraft_model::Underlay>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -171,6 +174,7 @@ impl Mutation<Workspace> for LevelCreate {
             slab_openings: input.slab_openings.unwrap_or_default(),
             stairs: input.stairs.unwrap_or_default(),
             electrical_devices: input.electrical_devices.unwrap_or_default(),
+            underlays: input.underlays.unwrap_or_default(),
         };
         check_overlap(p, &level)?;
         p.levels.push(level);
@@ -384,6 +388,7 @@ impl Mutation<Workspace> for LevelDelete {
                     stairs: (!level.stairs.is_empty()).then_some(level.stairs),
                     electrical_devices: (!level.electrical_devices.is_empty())
                         .then_some(level.electrical_devices),
+                    underlays: (!level.underlays.is_empty()).then_some(level.underlays),
                 },
             ),
         })

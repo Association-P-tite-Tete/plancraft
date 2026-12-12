@@ -1,0 +1,12 @@
+{
+  "comment": "Pack de test (S23.1) : fictif, pour les tests seulement.",
+  "jurisdiction": "BE",
+  "version": "0.1.0",
+  "published_on": "2026-12-12",
+  "languages": [
+    "fr"
+  ],
+  "domains": [
+    "safety"
+  ]
+}

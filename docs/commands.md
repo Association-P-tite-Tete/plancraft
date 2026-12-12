@@ -13,7 +13,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 
 ## Conventions
 
-- Nom : `domaine.verbe` en minuscules ASCII (`wall.create`, `room.label.update`).
+- Nom : `domaine.verbe` en minuscules ASCII (`wall.create`, `room.label.update`) ; les segments après le domaine peuvent commencer par un chiffre (`view.3d.set_camera`).
 - Nature : `read` (lecture seule), `write` (modifie un projet, rend son inverse pour l'annulation)
   ou `session` (agit sur l'espace de travail : créer, ouvrir, fermer, enregistrer ; hors historique).
   Une commande `write` ou `session` qui échoue laisse tout dans l'état d'avant l'appel.
@@ -57,21 +57,28 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
+| Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
 | Objets (`object.*`) | [`object.get`](#objectget), [`object.set_layer`](#objectset_layer) |
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
-| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
+| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
+| Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
-| Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
+| Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
+| Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist), [`rules.packs.list`](#rulespackslist), [`rules.packs.load`](#rulespacksload) |
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
+| Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.update`](#sheetupdate) |
+| Terrain (`site.*`) | [`site.get`](#siteget), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
 | Surfaces (`surface.*`) | [`surface.report`](#surfacereport) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
-| Vue (`view.*`) | [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
+| Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.import`](#underlayimport), [`underlay.update`](#underlayupdate) |
+| Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
+| Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
 | Fenêtres (`window.*`) | [`window.place`](#windowplace) |
@@ -1621,6 +1628,7 @@ Entrée :
 | `slabs` | tableau de Slab ou `null` | non | Planchers à remettre (annulation de `level.delete`) ; par défaut le plancher du niveau (S04.1/REQ-01). |
 | `stairs` | tableau de Stair ou `null` | non | Escaliers (S04.3), pour rétablir un niveau supprimé. |
 | `storey_height` | nombre (min 1.0) | oui | Hauteur d'étage en mm. |
+| `underlays` | tableau de Underlay ou `null` | non | Calques de fond (S12.1), pour rétablir un niveau supprimé. |
 | `walls` | tableau de Wall ou `null` | non | Murs à remettre sur le niveau (annulation de `level.delete`). |
 
 Sortie :
@@ -1885,6 +1893,187 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/lining.list.schema.json`](commands/lining.list.schema.json)
+
+## Lots (`lot.*`)
+
+Un lot regroupe des pièces d'un ou de plusieurs niveaux (appartement en duplex, cave, parking,
+parties communes) pour obtenir ses surfaces. Le rattachement est porté par la pièce (`lot_id`) :
+une pièce n'est que dans un seul lot, et la rattacher à un autre lot la retire du premier. Quand
+deux pièces fusionnent, la pièce disparue emporte son rattachement, la pièce conservée garde le
+sien ; annuler la fusion rend à chacune son lot. Natures : `dwelling` (logement), `professional`
+(local professionnel), `cellar` (cave), `garage`, `parking` (stationnement), `annex` (annexe),
+`common_part` (partie commune), libellés `lot-kind-*`. Vue fournie « Lots » (style `lots`) : chaque
+pièce teintée de la couleur de son lot, la sienne ou celle de la palette selon son rang ; les
+pièces sans lot gardent le fond standard. Le numéro de lot est un vocabulaire de copropriété,
+aucun calcul réglementaire ici (surface Carrez : S05.6).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `lot.assign_rooms` | write | Rattache des pièces, de n'importe quels niveaux, à un lot ; une pièce d'un autre lot en est retirée. |
+| `lot.create` | write | Crée un lot (numéro unique, nom, nature : logement, local professionnel, cave, garage, stationnement, annexe, partie commune). |
+| `lot.delete` | write | Supprime un lot ; ses pièces restent, sans lot. |
+| `lot.report` | read | Renvoie, par lot et par niveau, les pièces et leurs surfaces au sol et habitable, et les pièces sans lot. |
+| `lot.restore` | write | Remet les lots et le lot des pièces tels qu'ils étaient (annulation des commandes de lots). |
+| `lot.update` | write | Modifie le numéro, le nom, la nature ou la couleur d'un lot. |
+
+### `lot.assign_rooms`
+
+**write** : Rattache des pièces, de n'importe quels niveaux, à un lot ; une pièce d'un autre lot en est retirée.
+
+- En bref : entrée `{doc, lot_id, room_ids}` ; sortie `{assigned, moved_from}` : pièces rattachées et lots dont des pièces ont été retirées ; inverse : `lot.restore`
+- Les pièces peuvent être de niveaux différents ; une pièce inconnue refuse tout l'appel (`room_not_found`, chemin `/room_ids/<i>`).
+- Story : S05.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lot_id` | texte | oui |  |
+| `room_ids` | tableau de texte | oui | Pièces à rattacher, de n'importe quels niveaux ; une pièce d'un autre lot en est retirée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `assigned` | tableau de texte | oui | Pièces rattachées au lot. |
+| `moved_from` | tableau de texte | oui | Lots dont des pièces ont été retirées (REQ-04). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_not_found`, `room_not_found`.
+
+Schéma : [`commands/lot.assign_rooms.schema.json`](commands/lot.assign_rooms.schema.json)
+
+### `lot.create`
+
+**write** : Crée un lot (numéro unique, nom, nature : logement, local professionnel, cave, garage, stationnement, annexe, partie commune).
+
+- En bref : entrée `{doc, number, name?, kind, color?: "#rrggbb", lot_id?}` ; sortie `{lot_id}` ; inverse : `lot.restore`
+- `number` est nettoyé des espaces et doit être unique dans le projet ; `lot_id` impose l'identifiant (rejeu).
+- Erreurs : `doc_not_found`, `lot_number_taken`, `invalid_input` (numéro vide, nature inconnue, couleur mal formée)
+- Story : S05.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `color` | texte ou `null` | non | Couleur de la vue Lots `#rrggbb` ; absente : couleur de la palette. |
+| `doc` | texte | oui | Document visé. |
+| `kind` | `dwelling`, `professional`, `cellar`, `garage`, `parking`, `annex`, `common_part` | oui | Nature : `dwelling` (logement), `professional` (local professionnel), `cellar`, `garage`, `parking` (stationnement), `annex`, `common_part` (partie commune). |
+| `lot_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `name` | texte ou `null` | non |  |
+| `number` | texte | oui | Numéro, unique dans le projet (« 3 », « A12 »). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lot_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_number_taken`.
+
+Schéma : [`commands/lot.create.schema.json`](commands/lot.create.schema.json)
+
+### `lot.delete`
+
+**write** : Supprime un lot ; ses pièces restent, sans lot.
+
+- En bref : entrée `{doc, lot_id}` ; ses pièces restent, sans lot ; sortie `{}` ; inverse : `lot.restore` (le lot et ses rattachements reviennent)
+- Story : S05.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lot_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_not_found`.
+
+Schéma : [`commands/lot.delete.schema.json`](commands/lot.delete.schema.json)
+
+### `lot.report`
+
+**read** : Renvoie, par lot et par niveau, les pièces et leurs surfaces au sol et habitable, et les pièces sans lot.
+
+- En bref : entrée `{doc, lot_ids?}` ; sortie `{lots: [{lot_id, number, name?, kind, color, levels: [{level_id, level_name, rooms: [{room_id, name, floor_mm2, habitable_mm2?, not_closed?}], floor_mm2, habitable_mm2?}], floor_mm2, habitable_mm2?}], unassigned_rooms: [{room_id, level_id, name}]}`
+- Surfaces de `surface.report` en état projeté, sans autre calcul : `habitable_mm2` absente sans règle de surface habitable pour le pays ; une pièce non fermée reste listée, hors des totaux.
+- Erreurs : `doc_not_found`, `lot_not_found` (identifiant de `lot_ids` inconnu)
+- Story : S05.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lot_ids` | tableau de texte ou `null` | non | Seulement ces lots ; par défaut tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lots` | tableau de LotReport | oui |  |
+| `unassigned_rooms` | tableau de UnassignedRoom | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_not_found`.
+
+Schéma : [`commands/lot.report.schema.json`](commands/lot.report.schema.json)
+
+### `lot.restore`
+
+**write** : Remet les lots et le lot des pièces tels qu'ils étaient (annulation des commandes de lots).
+
+- En bref : entrée `{doc, lots, rooms: {room_id: lot_id|null}}` ; remet la liste des lots et le lot des pièces désignées ; sert d'annulation ; sortie `{}` ; inverse : `lot.restore`
+- Story : S05.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lots` | tableau de Lot | oui | Lots du projet, tels quels. |
+| `rooms` | objet | non | Lot à redonner à chaque pièce désignée ; les autres pièces ne changent pas. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/lot.restore.schema.json`](commands/lot.restore.schema.json)
+
+### `lot.update`
+
+**write** : Modifie le numéro, le nom, la nature ou la couleur d'un lot.
+
+- En bref : entrée `{doc, lot_id, number?, name?, kind?, color?}` ; sortie `{lot_id}` ; inverse : `lot.restore`
+- `name: ""` retire le nom.
+- Erreurs : `doc_not_found`, `lot_not_found`, `lot_number_taken`, `invalid_input`
+- Story : S05.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `color` | texte ou `null` | non | Couleur de la vue Lots `#rrggbb`. |
+| `doc` | texte | oui | Document visé. |
+| `kind` | `dwelling`, `professional`, `cellar`, `garage`, `parking`, `annex`, `common_part` ou `null` | non |  |
+| `lot_id` | texte | oui |  |
+| `name` | texte ou `null` | non | Nom ; chaîne vide : retire le nom. |
+| `number` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lot_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_not_found`, `lot_number_taken`.
+
+Schéma : [`commands/lot.update.schema.json`](commands/lot.update.schema.json)
 
 ## Objets (`object.*`)
 
@@ -2406,6 +2595,8 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 | `project.describe_schema` | read | Renvoie le schéma de project.json et sa version. |
 | `project.new` | session | Crée un projet d'un niveau « RDC » et l'ouvre dans l'espace de travail. |
 | `project.open` | session | Ouvre un fichier .plancraft et renvoie l'identifiant du document. |
+| `project.regulatory.get` | read | Renvoie le profil réglementaire du projet et sa date de référence. |
+| `project.regulatory.set` | write | Fixe le profil réglementaire du projet (neuf vendu, neuf pour soi, rénovation, location) et sa date de référence. |
 | `project.save` | session | Enregistre le document dans un fichier .plancraft (écriture sûre). |
 | `project.set_info` | write | Renseigne la fiche du projet : client, concepteur (avec logo) et adresse du chantier. |
 
@@ -2554,6 +2745,58 @@ Erreurs : `command_not_found`, `file_corrupted`, `file_not_found`, `invalid_inpu
 
 Schéma : [`commands/project.open.schema.json`](commands/project.open.schema.json)
 
+### `project.regulatory.get`
+
+**read** : Renvoie le profil réglementaire du projet et sa date de référence.
+
+- En bref : entrée `{doc}` ; sortie `{profile?, reference_date}` ; sans date fixée, `reference_date` est le jour de création du projet
+- Story : S18.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `profile` | `new_sale`, `new_own`, `renovation`, `rental` ou `null` | non | Profil réglementaire ; absent : aucun (toutes les règles, `profile_missing`). |
+| `reference_date` | texte | oui | Date de référence `AAAA-MM-JJ` : celle fixée, sinon le jour de création du projet. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/project.regulatory.get.schema.json`](commands/project.regulatory.get.schema.json)
+
+### `project.regulatory.set`
+
+**write** : Fixe le profil réglementaire du projet (neuf vendu, neuf pour soi, rénovation, location) et sa date de référence.
+
+- En bref : profil réglementaire et date de référence du projet ; entrée `{doc, profile?, reference_date?: "AAAA-MM-JJ"}`, `profile` parmi `new_sale` (neuf vendu), `new_own` (neuf pour soi), `renovation`, `rental` (location) ; `null` retire le profil ou ramène la date au jour de création du projet ; absent : inchangé ; sortie `{profile?, reference_date}` ; annulation : valeurs précédentes
+- La date de référence (date de dépôt du dossier) remplace la date du jour pour toute règle lue pour le projet : `rules.check`, seuil de hauteur des surfaces (`ceiling.*`, `surface.*`, `planning_area.*`), garde-corps des trémies, escaliers. Le profil limite `rules.check` aux règles dont le champ `profiles` le contient (règle sans `profiles` : tous les profils).
+- Erreurs : `doc_not_found`, `invalid_profile` (hors de la liste), `invalid_date` (pas une date `AAAA-MM-JJ` du calendrier)
+- Story : S18.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `profile` | texte ou `null` | non | Profil : `new_sale` (neuf vendu), `new_own` (neuf pour soi), `renovation`, `rental` (location) ; `null` : retire le profil ; absent : inchangé. |
+| `reference_date` | texte ou `null` | non | Date de référence `AAAA-MM-JJ` (ISO 8601), date de dépôt du dossier ; `null` : revient au jour de création du projet ; absente : inchangée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `profile` | `new_sale`, `new_own`, `renovation`, `rental` ou `null` | non | Profil réglementaire ; absent : aucun (toutes les règles, `profile_missing`). |
+| `reference_date` | texte | oui | Date de référence `AAAA-MM-JJ` : celle fixée, sinon le jour de création du projet. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_date`, `invalid_input`, `invalid_profile`.
+
+Schéma : [`commands/project.regulatory.set.schema.json`](commands/project.regulatory.set.schema.json)
+
 ### `project.save`
 
 **session** : Enregistre le document dans un fichier .plancraft (écriture sûre).
@@ -2606,6 +2849,137 @@ Aucun champ.
 Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/project.set_info.schema.json`](commands/project.set_info.schema.json)
+
+## Propositions (`proposal.*`)
+
+Boucle de dialogue avec l'assistant (S13.2) : il prépare une modification sous forme de
+proposition, la montre en image, et ne l'applique qu'après l'accord de l'utilisateur. Une
+proposition est un état de session du document : elle n'est jamais enregistrée dans le fichier
+et disparaît à sa fermeture. Ses étapes sont gardées telles que l'historique les enregistre
+(identifiants générés compris) : l'application recrée les mêmes objets, avec les mêmes
+identifiants que dans l'aperçu.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `proposal.apply` | session | Applique une proposition au projet après accord de l'utilisateur, en une seule opération d'historique ; la rejoue si le projet a changé. |
+| `proposal.create` | session | Prépare une proposition : exécute une suite de commandes sur une copie du projet, sans toucher l'original. |
+| `proposal.discard` | session | Supprime une proposition sans l'appliquer. |
+| `proposal.preview` | read | Montre une proposition : image de la copie (ou avant/après côte à côte) et objets ajoutés, supprimés ou modifiés. |
+
+### `proposal.apply`
+
+**session** : Applique une proposition au projet après accord de l'utilisateur, en une seule opération d'historique ; la rejoue si le projet a changé.
+
+- En bref : entrée `{doc, proposal_id}` (et `confirm?: "ask"|"auto"` en MCP) ; sortie `{applied, conflicts: [{id, category, level_id}]}` ; `applied` : nombre d'opérations d'historique, toutes dans un seul groupe au titre de la proposition (un seul Annuler la retire) ; la proposition appliquée est supprimée
+- Validation : point `apply` (choix `apply` par défaut, ou `decline`) avec l'aperçu de la vue plan du projet proposé ; en MCP, résultat `input_required` (MRTR) ; un refus rend `confirmation_declined` et laisse le projet et la proposition tels quels
+- Projet modifié depuis la création : les étapes sont rejouées sur l'état courant ; `conflicts` liste les objets modifiés à la fois par l'utilisateur et par la proposition ; une étape qui ne passe plus rend `proposal_conflict` (`step`, `command`, `cause`) sans rien modifier
+- Erreurs : `doc_not_found`, `proposal_not_found`, `proposal_conflict`, `input_required`, `confirmation_declined`
+- Story : S13.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `proposal_id` | texte | oui | Proposition à appliquer. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `applied` | entier (min 0) | oui | Nombre d'opérations d'historique appliquées (étapes de la proposition), toutes dans un même groupe. Un refus rend l'erreur `confirmation_declined` : le projet et la proposition restent tels quels. |
+| `conflicts` | tableau de Conflict | oui | Objets modifiés à la fois dans le projet depuis la création et par la proposition ; la proposition a été rejouée sur l'état courant. |
+
+Erreurs : `command_not_found`, `confirmation_declined`, `doc_not_found`, `input_required`, `invalid_input`, `proposal_conflict`, `proposal_not_found`.
+
+Schéma : [`commands/proposal.apply.schema.json`](commands/proposal.apply.schema.json)
+
+### `proposal.create`
+
+**session** : Prépare une proposition : exécute une suite de commandes sur une copie du projet, sans toucher l'original.
+
+- En bref : entrée `{doc, title, steps: [{command, input}]}` ; sortie `{proposal_id, results}` (sortie de chaque étape) ; exécute les étapes sur une copie du projet, l'original et son historique ne changent pas ; hors historique
+- Étapes : commandes de nature `write` seulement ; leur champ `doc` est remplacé par la copie (il peut être omis) ; les validations des étapes prennent leur choix par défaut (l'accord porte sur la proposition entière)
+- Erreurs : `doc_not_found`, `step_failed` (`step`, `command`, `cause`, `cause_params` ; `cause` vaut `step_not_allowed` pour une commande qui n'est pas `write`) ; rien n'est créé
+- Story : S13.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `steps` | tableau de ProposalStep | oui | Commandes modifiantes à exécuter dans l'ordre sur la copie. |
+| `title` | texte | oui | Titre montré à l'utilisateur (« Ouvrir la cuisine sur le séjour »). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `proposal_id` | texte | oui | Identifiant de la proposition, à redonner à `proposal.preview`, `apply` et `discard`. |
+| `results` | tableau de valeur JSON | oui | Sortie de chaque étape, dans l'ordre (identifiants créés dans la copie, gardés à l'application). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `step_failed`.
+
+Schéma : [`commands/proposal.create.schema.json`](commands/proposal.create.schema.json)
+
+### `proposal.discard`
+
+**session** : Supprime une proposition sans l'appliquer.
+
+- En bref : entrée `{doc, proposal_id}` ; sortie `{}` ; supprime la proposition sans l'appliquer ; hors historique
+- Erreurs : `doc_not_found`, `proposal_not_found`
+- Story : S13.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `proposal_id` | texte | oui | Proposition à supprimer. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `proposal_not_found`.
+
+Schéma : [`commands/proposal.discard.schema.json`](commands/proposal.discard.schema.json)
+
+### `proposal.preview`
+
+**read** : Montre une proposition : image de la copie (ou avant/après côte à côte) et objets ajoutés, supprimés ou modifiés.
+
+- En bref : entrée `{doc, proposal_id, view?, level_id?, compare?: bool, width?, height?}` ; sortie `{png_base64, width, height, compare, diff: {added, removed, modified}}` ; lecture seule ; en MCP l'image est aussi rendue en contenu image
+- Différences : objets (`{id, category, level_id}`) ajoutés, supprimés ou modifiés par rapport au projet courant
+- `compare: true` : état actuel à gauche, état proposé à droite, au même niveau et au même cadrage (emprise commune), séparés par un trait ; `width` est la largeur de chaque moitié (image de `2 × width + 4` pixels, 4096 au plus)
+- Erreurs : `doc_not_found`, `proposal_not_found`, `view_not_found`, `level_not_found`, `image_too_large`, `render_unavailable`
+- Story : S13.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `compare` | booléen | non | Avant/après : l'état actuel à gauche, l'état proposé à droite, au même cadrage. |
+| `doc` | texte | oui | Document visé. |
+| `height` | entier ou `null` (min 1) | non | Hauteur en pixels (768 par défaut). |
+| `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue. |
+| `proposal_id` | texte | oui | Proposition à montrer. |
+| `view` | texte | non | Vue, comme pour `view.render` (`plan` par défaut). |
+| `width` | entier ou `null` (min 1) | non | Largeur d'une image en pixels (1024 par défaut) ; avant/après : largeur de chaque moitié. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `compare` | booléen | oui | Image avant/après. |
+| `diff` | Diff | oui | Objets ajoutés, supprimés et modifiés par la proposition. |
+| `height` | entier (min 0) | oui |  |
+| `png_base64` | texte | oui | Image PNG encodée en base64 (contenu image en MCP). |
+| `width` | entier (min 0) | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `proposal_not_found`, `render_unavailable`, `view_not_found`.
+
+Schéma : [`commands/proposal.preview.schema.json`](commands/proposal.preview.schema.json)
 
 ## Pièces (`room.*`)
 
@@ -2732,6 +3106,128 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `room_not_found
 
 Schéma : [`commands/room.update.schema.json`](commands/room.update.schema.json)
 
+## Étiquettes de pièces (`room_label.*`)
+
+Chaque pièce porte en plan une étiquette dont le texte est recalculé à chaque lecture : il suit
+toujours le nom, le contour et le plafond de la pièce. Champs possibles, une ligne chacun dans
+l'ordre du style : `name`, `floor_area` (surface au sol), `habitable_area` (surface habitable selon
+la règle du pays, ligne omise sans règle), `height` (hauteur sous plafond ; minimale et maximale
+sous un plafond rampant, `h 1,00–2,60 m`). Surfaces en m² à deux décimales, séparateur décimal de
+la langue du projet (`20,00 m²` en français, `20.00 m²` en anglais). L'étiquette se place au point
+intérieur le plus éloigné des bords de la pièce, sauf si elle a été déplacée ; une étiquette
+déplacée qui se retrouve hors de sa pièce après un changement des murs redevient automatique, dans
+la même opération d'historique. Le style est rangé par niveau (vue plan) ; par défaut : nom et
+surface au sol, police normale, 2,5 mm, sans cadre. La taille est en mm papier : le texte imprimé
+garde la même hauteur à toutes les échelles. Libellés : clés `label-room-*`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `room_label.list` | read | Liste les étiquettes de pièces avec leur position et leurs lignes de texte. |
+| `room_label.move` | write | Place l'étiquette d'une pièce en un point de la pièce, ou la remet en position automatique. |
+| `room_label.restore` | write | Remet les styles d'étiquettes de pièces tels qu'ils étaient (annulation). |
+| `room_label.style` | write | Règle les étiquettes de pièces d'une vue : champs affichés, police, taille en mm papier et cadre. |
+
+### `room_label.list`
+
+**read** : Liste les étiquettes de pièces avec leur position et leurs lignes de texte.
+
+- En bref : lecture ; entrée `{doc, level_id?}` ; sortie `{levels: [{level_id, style, labels: [{room_id, level_id, point, moved, lines}]}]}` ; `lines` : textes affichés, dans l'ordre des champs du style
+- Story : S05.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement les étiquettes de ce niveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `levels` | tableau de LevelLabels | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/room_label.list.schema.json`](commands/room_label.list.schema.json)
+
+### `room_label.move`
+
+**write** : Place l'étiquette d'une pièce en un point de la pièce, ou la remet en position automatique.
+
+- En bref : entrée `{doc, room_id, point: [x, y] | null}` ; `null` remet la position automatique ; sortie `{room_id}` ; inverse : `room_label.move` avec la position précédente (`null` = automatique)
+- Erreurs : `doc_not_found`, `room_not_found`, `point_outside_room`
+- Story : S05.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `point` | tableau de nombre ou `null` | non | Nouveau centre de l'étiquette `[x, y]` en mm, dans la pièce ; `null` : position automatique. |
+| `room_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `room_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `point_outside_room`, `room_not_found`.
+
+Schéma : [`commands/room_label.move.schema.json`](commands/room_label.move.schema.json)
+
+### `room_label.restore`
+
+**write** : Remet les styles d'étiquettes de pièces tels qu'ils étaient (annulation).
+
+- En bref : entrée `{doc, room_labels}` ; remet les styles d'étiquettes par niveau ; sert d'annulation ; sortie `{}` ; inverse : `room_label.restore`
+- Story : S05.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `room_labels` | objet | oui | Styles d'étiquettes des vues plan, par niveau, à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/room_label.restore.schema.json`](commands/room_label.restore.schema.json)
+
+### `room_label.style`
+
+**write** : Règle les étiquettes de pièces d'une vue : champs affichés, police, taille en mm papier et cadre.
+
+- En bref : entrée `{doc, view_id?, fields: ["name"|"floor_area"|"habitable_area"|"height"], font?: "regular"|"bold", size_mm?, frame?: bool}` ; `view_id` : vue plan (`plan` par défaut) ou vue enregistrée, le style vaut pour son niveau ; `font`, `size_mm`, `frame` absents : inchangés ; sortie `{count}` (étiquettes du niveau) ; inverse : `room_label.restore`
+- Erreurs : `doc_not_found`, `view_not_found`, `invalid_input` (aucun champ, champ en double, taille nulle ou négative)
+- Story : S05.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `fields` | tableau de `name`, `floor_area`, `habitable_area`, `height` | oui | Champs affichés, une ligne chacun dans cet ordre : `name`, `floor_area`, `habitable_area`, `height`. |
+| `font` | `regular`, `bold` ou `null` | non | Police : `regular` ou `bold` ; absente : inchangée. |
+| `frame` | booléen ou `null` | non | Cadre autour des étiquettes ; absent : inchangé. |
+| `size_mm` | nombre ou `null` | non | Hauteur des textes en mm sur le papier ; absente : inchangée. |
+| `view_id` | texte | non | Vue plan (`plan` par défaut) ou vue enregistrée : le style vaut pour son niveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `count` | entier (min 0) | oui | Nombre d'étiquettes de la vue concernées. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/room_label.style.schema.json`](commands/room_label.style.schema.json)
+
 ## Règles (`rules.*`)
 
 Référentiel de règles sourcées : aucune valeur réglementaire n'est écrite dans le code (INV-7).
@@ -2741,8 +3237,13 @@ paramètres, sa source (texte, article, version, lien) et son statut : `verified
 personne qui l'a vérifiée sur le texte officiel) ou `unverified`. Tout résultat calculé avec une
 règle non vérifiée porte l'avertissement `rule_unverified`. Une règle absente pour un pays ou une
 date n'a jamais de valeur par défaut (`rule_missing_for_country`). Les règles sont rangées en packs
-par juridiction : `data/rules/<pays>/<domaine>.json`, validés par `data/rules/schema.json` (voir
-`data/rules/README.md`). Une règle de l'art (usage de la profession, non obligatoire) porte
+par juridiction (S23.1) : un dossier `data/rules/<juridiction>/` avec un manifeste `pack.json`
+(validé par `data/rules/pack.schema.json` : juridiction ISO 3166-1 alpha-2 ou ISO 3166-2, parent
+éventuel, version, date de publication, langues, domaines) et un fichier `<domaine>.json` par
+domaine (validé par `data/rules/schema.json`, voir `data/rules/README.md`). Chaque règle porte au
+moins un cas de test, exécuté à chaque chargement. Une région hérite des règles de son parent (par
+défaut son pays) et les surcharge à identifiant égal ; la juridiction se résout d'abord, la date
+ensuite. Les sorties portent `jurisdiction`, le pack qui a servi la règle. Une règle de l'art (usage de la profession, non obligatoire) porte
 `nature: "practice"` ; par défaut `regulation`. Date de référence : le jour même.
 
 | Commande | Nature | Résumé |
@@ -2751,13 +3252,16 @@ par juridiction : `data/rules/<pays>/<domaine>.json`, validés par `data/rules/s
 | `rules.explain` | read | Explique une règle : résumé reformulé, paramètres, source officielle et lien. |
 | `rules.get` | read | Renvoie une règle dans sa version en vigueur à une date : paramètres, source, statut. |
 | `rules.list` | read | Liste les règles du référentiel (pays, domaine, statut de vérification). |
+| `rules.packs.list` | read | Liste les packs de règles chargés : juridiction, parent, version, date de publication, nombre de règles et de règles vérifiées. |
+| `rules.packs.load` | session | Charge à chaud un pack de règles depuis son dossier (manifeste pack.json et un fichier par domaine), sans redémarrer. |
 
 ### `rules.check`
 
 **read** : Contrôle le projet avec les règles de son pays et renvoie les écarts et les objets concernés.
 
-- En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
-- Story : S18.1
+- En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, jurisdiction, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
+- Profil réglementaire (S18.9) : règles lues à la date de référence du projet (`project.regulatory.set`), seulement celles du profil du projet ; sans profil, toutes les règles et l'avertissement `{code: "profile_missing"}` (sans `rule_id`) en tête de `warnings`
+- Story : S18.1, S18.9, S23.1
 
 Entrée :
 
@@ -2781,14 +3285,15 @@ Schéma : [`commands/rules.check.schema.json`](commands/rules.check.schema.json)
 
 **read** : Explique une règle : résumé reformulé, paramètres, source officielle et lien.
 
-- En bref : entrée `{id, language?}` ; sortie `{id, summary, language, parameters, source: {text, article, version, url?}, verified_on?, status, warnings}` ; sans traduction, résumé dans la langue du pays et avertissement `translation_missing`
-- Story : S18.1
+- En bref : entrée `{id, jurisdiction?, language?}` ; sortie `{id, jurisdiction, summary, language, parameters, source: {text, article, version, url?}, verified_on?, status, warnings}` ; sans traduction, résumé dans la langue du pays et avertissement `translation_missing`
+- Story : S18.1, S23.1
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `id` | texte | oui |  |
+| `jurisdiction` | texte ou `null` | non | Juridiction ; par défaut le pays du préfixe de l'identifiant (S23.1). |
 | `language` | texte ou `null` | non | Langue du résumé (BCP 47) ; par défaut celle du pays de la règle. |
 
 Sortie :
@@ -2796,6 +3301,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `id` | texte | oui |  |
+| `jurisdiction` | texte | oui | Juridiction du pack qui a servi la règle (S23.1). |
 | `language` | texte | oui | Langue du résumé rendu. |
 | `parameters` | objet | oui |  |
 | `source` | Source | oui |  |
@@ -2812,9 +3318,9 @@ Schéma : [`commands/rules.explain.schema.json`](commands/rules.explain.schema.j
 
 **read** : Renvoie une règle dans sa version en vigueur à une date : paramètres, source, statut.
 
-- En bref : entrée `{id, date?: "AAAA-MM-JJ"}` ; sortie `{rule: {id, country, domain, valid_from, valid_until?, parameters, source, status, verified_on?, verified_by?}, warnings}`
-- Erreurs : `rule_not_found`, `rule_missing_for_country` (aucune version à cette date), `invalid_input`
-- Story : S18.1
+- En bref : entrée `{id, jurisdiction?, date?: "AAAA-MM-JJ"}` ; `jurisdiction` par défaut : le pays du préfixe de l'identifiant ; sortie `{rule: {id, country, jurisdiction, domain, valid_from, valid_until?, parameters, source, status, verified_on?, verified_by?}, warnings}`
+- Erreurs : `rule_not_found`, `rule_missing_for_country` (aucune version à cette date), `invalid_input` (date ou juridiction mal formée)
+- Story : S18.1, S23.1
 
 Entrée :
 
@@ -2822,6 +3328,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `date` | texte ou `null` | non | Date `AAAA-MM-JJ` ; par défaut aujourd'hui. |
 | `id` | texte | oui | Identifiant `pays.domaine.nom`. |
+| `jurisdiction` | texte ou `null` | non | Juridiction (ISO 3166-1 alpha-2 ou ISO 3166-2) ; par défaut le pays du préfixe de l'identifiant. Une région hérite des règles de son parent (S23.1). |
 
 Sortie :
 
@@ -2838,8 +3345,8 @@ Schéma : [`commands/rules.get.schema.json`](commands/rules.get.schema.json)
 
 **read** : Liste les règles du référentiel (pays, domaine, statut de vérification).
 
-- En bref : entrée `{country?, domain?, status?}` ; sortie `{rules: [{id, country, domain, status, verified_on?}]}` ; statut de la version en vigueur aujourd'hui
-- Story : S18.1
+- En bref : entrée `{country?, jurisdiction?, domain?, status?}` ; sortie `{rules: [{id, country, jurisdiction, domain, status, verified_on?}]}` ; statut de la version en vigueur aujourd'hui ; une règle surchargée par une région est listée une fois par pack
+- Story : S18.1, S23.1
 
 Entrée :
 
@@ -2847,6 +3354,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `country` | texte ou `null` | non | Pays (ISO 3166-1 alpha-2). |
 | `domain` | texte ou `null` | non |  |
+| `jurisdiction` | texte ou `null` | non | Seulement les règles du pack de cette juridiction (S23.1). |
 | `status` | `verified`, `unverified` ou `null` | non | Statut de la version en vigueur aujourd'hui. |
 
 Sortie :
@@ -2858,6 +3366,53 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/rules.list.schema.json`](commands/rules.list.schema.json)
+
+### `rules.packs.list`
+
+**read** : Liste les packs de règles chargés : juridiction, parent, version, date de publication, nombre de règles et de règles vérifiées.
+
+- En bref : entrée `{}` ; sortie `{packs: [{jurisdiction, parent?, version, published_on, languages, domains, rules, verified}]}` ; packs embarqués et chargés à chaud, triés par juridiction ; `verified` : règles dont la version en vigueur aujourd'hui est vérifiée
+- Story : S23.1
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `packs` | tableau de ListedPack | oui | Packs embarqués et chargés à chaud, triés par juridiction. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/rules.packs.list.schema.json`](commands/rules.packs.list.schema.json)
+
+### `rules.packs.load`
+
+**session** : Charge à chaud un pack de règles depuis son dossier (manifeste pack.json et un fichier par domaine), sans redémarrer.
+
+- En bref : entrée `{path}` (dossier du pack, nommé d'après sa juridiction en minuscules) ; lit `pack.json` puis un `<domaine>.json` par domaine déclaré, valide, exécute les cas de test et sert les règles sans redémarrer ; sortie `{jurisdiction, rules}`
+- Erreurs : `invalid_pack` (paramètres `file`, `pointer` : chemin JSON de l'erreur dans ce fichier, `detail`), `pack_conflict` (juridiction déjà chargée, jamais de choix implicite), `file_not_found`, `io_error`
+- Annulation : aucune ; le pack vit dans la session, hors historique du projet, et disparaît à sa fermeture
+- Story : S23.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `path` | texte | oui | Dossier du pack (`…/<juridiction>/`, avec `pack.json` et un `<domaine>.json` par domaine). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `jurisdiction` | texte | oui |  |
+| `rules` | entier (min 0) | oui | Nombre de règles chargées. |
+
+Erreurs : `command_not_found`, `file_not_found`, `invalid_input`, `invalid_pack`, `io_error`, `pack_conflict`.
+
+Schéma : [`commands/rules.packs.load.schema.json`](commands/rules.packs.load.schema.json)
 
 ## Coupes (`section.*`)
 
@@ -3039,6 +3594,397 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_section_line`, `view_not_found`.
 
 Schéma : [`commands/section.update.schema.json`](commands/section.update.schema.json)
+
+## Feuilles de mise en page (`sheet.*`)
+
+Feuilles de mise en page (S11.1) : formats ISO 216 A4 (210 × 297) à A0 (841 × 1189) ou format
+personnalisé en mm (5000 mm de côté au plus), portrait (grand côté vertical) ou paysage, marges
+réglables (10 mm par défaut) et cadre tracé à leur distance des bords. Repère d'une feuille : mm
+papier, origine au coin bas gauche, `y` vers le haut. Le numéro d'une feuille est sa place dans le
+projet, à partir de 1 : réordonner ou supprimer renumérote les autres. Le projet ne garde que les
+réglages ; le dessin de la feuille est recalculé depuis le modèle à chaque lecture, par une scène
+vectorielle unique (`plancraft_render::sheet::sheet_scene`) qui sert à l'écran (`view.render` de
+la feuille) et servira à l'export PDF (S11.3). Formats ANSI et échelles impériales : S22.5 ;
+cartouche : S11.2.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `sheet.create` | write | Crée une feuille de mise en page (A4 à A0 ou format personnalisé, portrait ou paysage) avec ses marges et son cadre. |
+| `sheet.delete` | write | Supprime une feuille et ses fenêtres de vue. |
+| `sheet.list` | read | Liste les feuilles dans l'ordre de leur numéro, avec format, cadre et fenêtres de vue (échelle, centre, partie visible, rognage). |
+| `sheet.restore` | write | Remet les feuilles du projet (annulation des commandes de feuilles et de fenêtres de vue). |
+| `sheet.update` | write | Modifie le nom, le format, l'orientation, les marges ou le numéro d'une feuille. |
+
+### `sheet.create`
+
+**write** : Crée une feuille de mise en page (A4 à A0 ou format personnalisé, portrait ou paysage) avec ses marges et son cadre.
+
+- En bref : entrée `{doc, name, format: "A4"|"A3"|"A2"|"A1"|"A0"|"custom", width_mm?, height_mm?, orientation: "portrait"|"landscape", margins_mm?: mm|[haut, droite, bas, gauche], sheet_id?}` ; sortie `{sheet_id, number}` ; inverse : `sheet.restore`
+- `width_mm` et `height_mm` seulement (et obligatoirement) pour `custom` ; ils sont rangés selon l'orientation. Marges qui ne laissent aucun cadre : `invalid_input`.
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `format` | `A4`, `A3`, `A2`, `A1`, `A0` ou `custom` | oui | Format : `A4` à `A0` (ISO 216) ou `custom` (avec `width_mm` et `height_mm`). |
+| `height_mm` | nombre ou `null` | non | Hauteur d'un format personnalisé, en mm. |
+| `margins_mm` | nombre ou tableau de nombre ou `null` | non | Marges en mm : une valeur ou `[haut, droite, bas, gauche]` ; 10 mm par défaut. |
+| `name` | texte | oui | Nom de la feuille. |
+| `orientation` | `portrait`, `landscape` | oui | Orientation : `portrait` (grand côté vertical) ou `landscape`. |
+| `sheet_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `width_mm` | nombre ou `null` | non | Largeur d'un format personnalisé, en mm. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `number` | entier (min 0) | oui | Numéro de la feuille (place dans le projet, à partir de 1). |
+| `sheet_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command sheet.create '{"format":"A3","name":"Plans","orientation":"landscape","sheet_id":"01900000-0000-7000-8000-000000000011"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "number": 1,
+  "sheet_id": "01900000-0000-7000-8000-000000000011"
+}
+```
+
+Schéma : [`commands/sheet.create.schema.json`](commands/sheet.create.schema.json)
+
+### `sheet.delete`
+
+**write** : Supprime une feuille et ses fenêtres de vue.
+
+- En bref : entrée `{doc, sheet_id}` ; sortie `{}` ; inverse : `sheet.restore` ; supprime aussi les fenêtres de vue de la feuille
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `sheet_id` | texte | oui | Feuille visée. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `sheet_not_found`.
+
+Schéma : [`commands/sheet.delete.schema.json`](commands/sheet.delete.schema.json)
+
+### `sheet.list`
+
+**read** : Liste les feuilles dans l'ordre de leur numéro, avec format, cadre et fenêtres de vue (échelle, centre, partie visible, rognage).
+
+- En bref : entrée `{doc}` ; sortie `{sheets: [{sheet_id, number, name, format, orientation, size_mm: [largeur, hauteur], margins_mm, frame_mm: [xmin, ymin, xmax, ymax], viewports: [{viewport_id, view_id, kind: "plan"|"elevation"|"section"|"missing", view_name?, rect_mm, scale?, scale_override?, center?, center_fixed, window?, clipped}]}]}`
+- `scale` : échelle effective ; `window` : partie du dessin visible dans le cadre ; `clipped` : le dessin déborde du cadre et y est rogné ; `missing` : l'élévation ou la coupe posée a été supprimée (cadre vide).
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `sheets` | tableau de ListedSheet | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/sheet.list.schema.json`](commands/sheet.list.schema.json)
+
+### `sheet.restore`
+
+**write** : Remet les feuilles du projet (annulation des commandes de feuilles et de fenêtres de vue).
+
+- En bref : inverse commun des commandes `sheet.*` et `viewport.*` : remet la liste complète des feuilles, fenêtres comprises
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `sheets` | tableau de Sheet | oui | Feuilles du projet à remettre, fenêtres comprises. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/sheet.restore.schema.json`](commands/sheet.restore.schema.json)
+
+### `sheet.update`
+
+**write** : Modifie le nom, le format, l'orientation, les marges ou le numéro d'une feuille.
+
+- En bref : entrée `{doc, sheet_id, name?, format?, width_mm?, height_mm?, orientation?, margins_mm?, order?}` ; sortie `{sheet_id}` ; inverse : `sheet.restore`
+- `order` : nouveau numéro (de 1 au nombre de feuilles) ; les autres feuilles suivent.
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `format` | `A4`, `A3`, `A2`, `A1`, `A0` ou `custom` ou `null` | non |  |
+| `height_mm` | nombre ou `null` | non | Hauteur d'un format personnalisé, en mm. |
+| `margins_mm` | nombre ou tableau de nombre ou `null` | non | Marges en mm : une valeur ou `[haut, droite, bas, gauche]`. |
+| `name` | texte ou `null` | non |  |
+| `order` | entier ou `null` (min 1) | non | Nouveau numéro (place dans le projet, à partir de 1) ; les autres feuilles suivent. |
+| `orientation` | `portrait`, `landscape` ou `null` | non |  |
+| `sheet_id` | texte | oui | Feuille visée. |
+| `width_mm` | nombre ou `null` | non | Largeur d'un format personnalisé, en mm. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `sheet_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `sheet_not_found`.
+
+Schéma : [`commands/sheet.update.schema.json`](commands/sheet.update.schema.json)
+
+## Terrain (`site.*`)
+
+Terrain du projet (S20.1) : une parcelle au plus, la direction du nord et les altitudes NGF du
+terrain naturel et du niveau 0 de la maison. La parcelle est un contour fermé et simple dans le
+repère du plan, dessiné (`points`) ou saisi par cotes (`legs`). Saisie par cotes : départ à
+`origin` (`[0, 0]` par défaut), cap initial selon l'axe +X du plan ; chaque côté tourne d'abord à
+gauche de `angle_deg` degrés (angle de déviation, négatif vers la droite), puis avance de
+`length_mm` ; tous les côtés sont donnés et le dernier doit revenir au départ à 10 mm près
+(sinon `parcel_not_closed`, avec l'écart `gap_mm`). Nord : degrés dans le sens horaire depuis le
+haut de la feuille (axe +Y du plan), ramenés dans `[0, 360)`. Altitudes saisies en mètres NGF,
+enregistrées en millimètres arrondis au millimètre. En plan, la parcelle est tracée au
+rez-de-chaussée et, quand le nord est réglé, chaque niveau montre une flèche nord avec la lettre
+N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.restore`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `site.get` | read | Renvoie le terrain du projet : parcelle avec surface et périmètre, nord, altitudes NGF. |
+| `site.parcel.set` | write | Crée ou remplace la parcelle du projet : contour dessiné ou saisi par cotes (longueurs et déviations à gauche). |
+| `site.parcel.update` | write | Déplace un sommet de la parcelle. |
+| `site.restore` | write | Remet le terrain du projet (annulation des commandes de terrain). |
+| `site.set_altitude` | write | Règle l'altitude NGF du terrain naturel et celle du niveau 0 de la maison (mètres). |
+| `site.set_north` | write | Règle la direction du nord en plan (degrés, sens horaire depuis le haut de la feuille). |
+
+### `site.get`
+
+**read** : Renvoie le terrain du projet : parcelle avec surface et périmètre, nord, altitudes NGF.
+
+- En bref : entrée `{doc}` ; sortie `{parcel: {id, polygon, area_mm2, perimeter_mm, area_m2, perimeter_m}|null, north_deg, ground_ngf_m, level0_ngf_m}` ; lecture seule
+- `area_m2` et `perimeter_m` arrondis à 0,01 (affichage, REQ-04).
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ground_ngf_m` | nombre ou `null` | non | Altitude du terrain naturel en mètres NGF, ou `null`. |
+| `level0_ngf_m` | nombre ou `null` | non | Altitude NGF du niveau 0, en mètres, ou `null`. |
+| `north_deg` | nombre ou `null` | non | Direction du nord en degrés (sens horaire depuis le haut de la feuille), ou `null`. |
+| `parcel` | ParcelOutput ou `null` | non | Parcelle, ou `null`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/site.get.schema.json`](commands/site.get.schema.json)
+
+### `site.parcel.set`
+
+**write** : Crée ou remplace la parcelle du projet : contour dessiné ou saisi par cotes (longueurs et déviations à gauche).
+
+- En bref : entrée `{doc, points?: [[x, y]…], legs?: [{length_mm, angle_deg}], origin?, parcel_id?}` ; sortie `{parcel_id, area_mm2, perimeter_mm}` ; inverse : `site.restore`
+- Exactement un de `points` ou `legs` (`invalid_input` sinon) ; `origin` seulement avec `legs`. Le premier point n'est pas à répéter (répété, il est retiré). Une parcelle existante est remplacée, avec un nouvel identifiant. Contour de moins de trois sommets, d'aire nulle ou qui se recoupe : `invalid_polygon`.
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `legs` | tableau de LegInput ou `null` | non | Saisie par cotes : longueurs et déviations successives, tous les côtés compris ; le contour doit se refermer à 10 mm près. Exclusif de `points`. |
+| `origin` | tableau de nombre ou `null` | non | Point de départ de la saisie par cotes, en mm (`[0, 0]` par défaut). |
+| `parcel_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `points` | tableau de tableau de nombre ou `null` | non | Contour dessiné `[[x, y]…]` en mm, fermé implicitement (le premier point n'est pas à répéter) ; exclusif de `legs`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Surface en mm². |
+| `parcel_id` | texte | oui |  |
+| `perimeter_mm` | nombre | oui | Périmètre en mm. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `parcel_not_closed`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command site.parcel.set '{"legs":[{"angle_deg":0,"length_mm":20000},{"angle_deg":90,"length_mm":30000},{"angle_deg":90,"length_mm":20000},{"angle_deg":90,"length_mm":30000}]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "area_mm2": 600000000.0,
+  "parcel_id": "01a24f84-4c00-7000-8000-000000000003",
+  "perimeter_mm": 100000.0
+}
+```
+
+Schéma : [`commands/site.parcel.set.schema.json`](commands/site.parcel.set.schema.json)
+
+### `site.parcel.update`
+
+**write** : Déplace un sommet de la parcelle.
+
+- En bref : entrée `{doc, vertex_index, point: [x, y]}` ; sortie `{area_mm2}` ; inverse : `site.restore`
+- Sommet posé sur un voisin ou contour qui se recoupe : `invalid_polygon` ; projet sans parcelle : `parcel_not_found`.
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `point` | tableau de nombre | oui | Nouvelle position du sommet, en mm. |
+| `vertex_index` | entier (min 0) | oui | Sommet déplacé, à partir de 0. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Nouvelle surface en mm². |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `parcel_not_found`.
+
+Schéma : [`commands/site.parcel.update.schema.json`](commands/site.parcel.update.schema.json)
+
+### `site.restore`
+
+**write** : Remet le terrain du projet (annulation des commandes de terrain).
+
+- En bref : inverse commun des commandes `site.*` : remet le terrain complet
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `site` | Site | oui | Terrain à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/site.restore.schema.json`](commands/site.restore.schema.json)
+
+### `site.set_altitude`
+
+**write** : Règle l'altitude NGF du terrain naturel et celle du niveau 0 de la maison (mètres).
+
+- En bref : entrée `{doc, ground_ngf_m?: m|null, level0_ngf_m?: m|null}` ; sortie `{ground_ngf_m, level0_ngf_m}` ; inverse : `site.restore`
+- Valeur absente : inchangée ; `null` : effacée ; au moins une des deux ; de -500 à 9000 m.
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `ground_ngf_m` | nombre ou `null` | non | Altitude du terrain naturel en mètres NGF ; `null` l'efface, absente : inchangée. |
+| `level0_ngf_m` | nombre ou `null` | non | Altitude NGF du niveau 0 de la maison, en mètres ; `null` l'efface, absente : inchangée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ground_ngf_m` | nombre ou `null` | non | Altitude du terrain naturel en mètres NGF, ou `null`. |
+| `level0_ngf_m` | nombre ou `null` | non | Altitude NGF du niveau 0, en mètres, ou `null`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command site.set_altitude '{"ground_ngf_m":245.3,"level0_ngf_m":245.5}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "ground_ngf_m": 245.3,
+  "level0_ngf_m": 245.5
+}
+```
+
+Schéma : [`commands/site.set_altitude.schema.json`](commands/site.set_altitude.schema.json)
+
+### `site.set_north`
+
+**write** : Règle la direction du nord en plan (degrés, sens horaire depuis le haut de la feuille).
+
+- En bref : entrée `{doc, angle_deg}` (-360 à 360) ; sortie `{angle_deg}` dans `[0, 360)` ; inverse : `site.restore`
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre | oui | Direction du nord en plan, en degrés dans le sens horaire depuis le haut de la feuille (axe +Y) : 0 = nord en haut, 90 = nord à droite ; de -360 à 360, ramené dans `[0, 360)`. |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre | oui | Angle enregistré, dans `[0, 360)`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command site.set_north '{"angle_deg":-15}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "angle_deg": 345.0
+}
+```
+
+Schéma : [`commands/site.set_north.schema.json`](commands/site.set_north.schema.json)
 
 ## Planchers (`slab.*`)
 
@@ -3661,9 +4607,156 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `te
 
 Schéma : [`commands/template.save.schema.json`](commands/template.save.schema.json)
 
+## Calques de fond (`underlay.*`)
+
+Un calque de fond (décalque) est une image (PNG, JPEG, TIFF, WebP) ou une page de PDF posée sous
+les objets d'un niveau pour redessiner l'existant. Son contenu est une ressource du projet
+(`assets/` de l'archive ; un TIFF est stocké converti en PNG, un PDF tel quel). Un point
+`[u, v]` de l'image, en pixels (u vers la droite, v vers le bas ; page de PDF mesurée à
+150 points par pouce), est au point du projet `offset + mm_per_px · R(rotation_deg) · (u, −v)`.
+`view.render` dessine les calques affichés du niveau sous ses objets, à leur opacité ; une page
+de PDF y est rasterisée à la finesse du zoom.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `underlay.calibrate` | write | Cale un calque de fond : deux points de l'image et leur distance réelle donnent l'échelle ; un angle et une ancre l'orientent et le placent. |
+| `underlay.delete` | write | Supprime un calque de fond. |
+| `underlay.import` | write | Pose une image (PNG, JPEG, TIFF, WebP) ou une page de PDF comme calque de fond d'un niveau, à décalquer. |
+| `underlay.update` | write | Règle l'opacité, le verrou, la visibilité ou la position d'un calque de fond. |
+
+### `underlay.calibrate`
+
+**write** : Cale un calque de fond : deux points de l'image et leur distance réelle donnent l'échelle ; un angle et une ancre l'orientent et le placent.
+
+- En bref : entrée `{doc, underlay_id, p1_px, p2_px, distance_mm, angle_deg?, anchor?: {px, at}}` ; sortie `{underlay_id, mm_per_px}` ; inverse : `underlay.update` avec le calage d'avant
+- Échelle : `distance_mm` divisée par la distance en pixels de p1 à p2 ; `angle_deg` : angle voulu du segment p1 → p2 dans le projet (0 : vers +x, sens trigonométrique) ; `anchor` : point de l'image posé à une position du projet, sinon p1 garde sa position
+- Erreurs : `calibration_points_identical`, `underlay_not_found`, `underlay_locked`
+- Story : S12.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `anchor` | UnderlayAnchor ou `null` | non | Point de l'image à poser à une position du projet ; absent : p1 reste où il était. |
+| `angle_deg` | nombre ou `null` | non | Angle voulu du segment p1 → p2 dans le projet, en degrés (sens trigonométrique, 0 : vers +x) ; absent : rotation inchangée. |
+| `distance_mm` | nombre | oui | Distance réelle entre les deux points, en mm. |
+| `doc` | texte | oui | Document visé. |
+| `p1_px` | tableau de nombre | oui | Premier point de l'image `[u, v]`, en pixels. |
+| `p2_px` | tableau de nombre | oui | Second point de l'image, en pixels. |
+| `underlay_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `mm_per_px` | nombre | oui | Échelle obtenue : mm du projet par pixel de l'image. |
+| `underlay_id` | texte | oui |  |
+
+Erreurs : `calibration_points_identical`, `command_not_found`, `doc_not_found`, `invalid_input`, `underlay_locked`, `underlay_not_found`.
+
+Schéma : [`commands/underlay.calibrate.schema.json`](commands/underlay.calibrate.schema.json)
+
+### `underlay.delete`
+
+**write** : Supprime un calque de fond.
+
+- En bref : entrée `{doc, underlay_id}` ; sortie `{}` ; inverse : `underlay.import` avec la ressource et le placement d'avant
+- La ressource sort du projet si plus aucun calque ne s'en sert
+- Story : S12.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `underlay_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `underlay_not_found`.
+
+Schéma : [`commands/underlay.delete.schema.json`](commands/underlay.delete.schema.json)
+
+### `underlay.import`
+
+**write** : Pose une image (PNG, JPEG, TIFF, WebP) ou une page de PDF comme calque de fond d'un niveau, à décalquer.
+
+- En bref : entrée `{doc, level_id, page?, opacity?, lines?, name?}` et une source : `path` ou `asset_id` ; sortie `{underlay_id, asset_id, width_px, height_px}` ; inverse : `underlay.delete`
+- Avant calage : 10 mm par pixel, coin haut gauche en `[0, hauteur]` (l'image occupe le quart `x ≥ 0, y ≥ 0`), opacité 0,5
+- `lines: true` (page de PDF seulement) : les tracés de la page deviennent des segments accrochables (`lines` du calque, en pixels)
+- `underlay_id`, `mm_per_px`, `rotation_deg`, `offset`, `locked`, `visible` : identifiant et placement imposés (annulation de `underlay.delete`, rejeu)
+- Commande longue : servie en tâche aux clients MCP qui le demandent
+- Erreurs : `unsupported_media_type` (GIF, BMP…), `page_not_found`, `invalid_underlay_file`, `level_not_found`, `asset_too_large`
+- Story : S12.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte ou `null` | non | Ressource déjà chargée dans le document (empreinte SHA-256, `asset.add`). |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui | Niveau sous lequel poser le calque. |
+| `lines` | booléen ou `null` | non | Page de PDF vectorielle : importer aussi ses traits comme segments accrochables (REQ-12). |
+| `locked` | booléen ou `null` | non | Verrouillé dès l'import. |
+| `mm_per_px` | nombre ou `null` | non | Échelle initiale, mm par pixel (10 par défaut). |
+| `name` | texte ou `null` | non | Nom affiché ; par défaut le nom du fichier. |
+| `offset` | tableau de nombre ou `null` | non | Position initiale du coin haut gauche, en mm ; par défaut l'image occupe le quart `x ≥ 0, y ≥ 0` à partir de l'origine. |
+| `opacity` | nombre ou `null` (min 0.0, max 1.0) | non | Opacité de 0 à 1 (0,5 par défaut). |
+| `page` | entier ou `null` (min 1) | non | Page du PDF, à partir de 1 (1 par défaut). |
+| `path` | texte ou `null` | non | Fichier de l'hôte : PNG, JPEG, TIFF, WebP ou PDF (exactement une source parmi `path` et `asset_id`). |
+| `rotation_deg` | nombre ou `null` | non | Rotation initiale en degrés (0 par défaut). |
+| `underlay_id` | texte ou `null` | non | Identifiant imposé (rejeu, annulation d'une suppression) ; par défaut un nouveau. |
+| `visible` | booléen ou `null` | non | Affiché (vrai par défaut). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte | oui | Ressource du projet qui porte l'image (empreinte SHA-256). |
+| `height_px` | entier (min 0) | oui | Hauteur de l'image en pixels. |
+| `underlay_id` | texte | oui |  |
+| `width_px` | entier (min 0) | oui | Largeur de l'image en pixels (page de PDF : à 150 points par pouce). |
+
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `invalid_underlay_file`, `io_error`, `level_not_found`, `page_not_found`, `unsupported_media_type`.
+
+Schéma : [`commands/underlay.import.schema.json`](commands/underlay.import.schema.json)
+
+### `underlay.update`
+
+**write** : Règle l'opacité, le verrou, la visibilité ou la position d'un calque de fond.
+
+- En bref : entrée `{doc, underlay_id, opacity?, locked?, visible?, offset?, mm_per_px?, rotation_deg?}` ; sortie `{underlay_id}` ; inverse : `underlay.update` avec les valeurs d'avant
+- Verrouillé, le calque refuse calage et déplacement (`underlay_locked`), sauf s'il est déverrouillé dans le même appel
+- Story : S12.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `locked` | booléen ou `null` | non | Verrou : un calque verrouillé ne se cale ni ne se déplace. |
+| `mm_per_px` | nombre ou `null` | non | Échelle, mm par pixel (rétablir un calage). |
+| `offset` | tableau de nombre ou `null` | non | Nouvelle position du coin haut gauche de l'image, en mm. |
+| `opacity` | nombre ou `null` (min 0.0, max 1.0) | non | Opacité de 0 à 1. |
+| `rotation_deg` | nombre ou `null` | non | Rotation en degrés (rétablir un calage). |
+| `underlay_id` | texte | oui |  |
+| `visible` | booléen ou `null` | non | Affiché dans les vues. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `underlay_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `underlay_locked`, `underlay_not_found`.
+
+Schéma : [`commands/underlay.update.schema.json`](commands/underlay.update.schema.json)
+
 ## Vue (`view.*`)
 
-État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs
+État d'affichage d'un document : la vue plan `plan` et la vue 3D `3d` (S06.2), créées avec le projet. Longueurs
 en millimètres, repère du projet (y vers le haut). Le zoom 1 montre le plan à sa taille papier
 (échelle `1:50` par défaut, 96 pixels par pouce) ; les traits sont en millimètres papier. Seul
 `view.plan.set` entre dans l'historique : zoomer, déplacer et cadrer ne s'annulent pas. Styles
@@ -3678,6 +4771,12 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `view.3d.get` | read | Décrit la vue 3D : mode, caméra, angle de champ, hauteur d'œil, niveaux affichés. |
+| `view.3d.mode` | session | Règle la vue 3D : orbite ou visite, hauteur d'œil, niveaux affichés. |
+| `view.3d.orbit` | session | Tourne la caméra de la vue 3D autour du point visé et l'en rapproche ou l'en éloigne. |
+| `view.3d.pick` | read | Donne l'objet visible sous un pixel de la vue 3D, le même que la sélection en plan. |
+| `view.3d.set_camera` | session | Place la caméra de la vue 3D à une position, tournée vers un point visé. |
+| `view.3d.walk` | session | Fait avancer, reculer, pivoter ou glisser de côté la caméra de visite, à hauteur d'œil, sans traverser les murs. |
 | `view.apply` | session | Applique une vue enregistrée à une vue ouverte : niveau, calques visibles, phase, échelle, style et cadrage. |
 | `view.delete` | write | Supprime une vue enregistrée. |
 | `view.fit` | session | Cadre dans la vue tous les objets du niveau affiché. |
@@ -3691,6 +4790,195 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 | `view.set_ghost_level` | write | Affiche en grisé un niveau voisin (inférieur, supérieur ou choisi) sous le niveau actif de la vue plan, ou le retire. |
 | `view.update` | write | Modifie le nom ou les réglages d'une vue enregistrée. |
 | `view.zoom` | session | Zoome la vue plan autour d'un point qui reste fixe à l'écran. |
+
+### `view.3d.get`
+
+**read** : Décrit la vue 3D : mode, caméra, angle de champ, hauteur d'œil, niveaux affichés.
+
+- En bref : entrée `{doc, view_id?}` ; sortie `{view_id, mode, position, target, fov_deg, auto, eye_height, visible_levels?}` ; `auto` : caméra du cadrage automatique (aucune posée)
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | non | Vue 3D visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `auto` | booléen | oui | La caméra est le cadrage automatique (aucune caméra posée). |
+| `eye_height` | nombre | oui |  |
+| `fov_deg` | nombre | oui |  |
+| `mode` | `orbit`, `walk` | oui |  |
+| `position` | tableau de nombre | oui | Caméra effective (posée ou automatique). |
+| `target` | tableau de nombre | oui |  |
+| `view_id` | texte | oui |  |
+| `visible_levels` | tableau de texte ou `null` | non | Niveaux affichés ; absent : tous. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.3d.get.schema.json`](commands/view.3d.get.schema.json)
+
+### `view.3d.mode`
+
+**session** : Règle la vue 3D : orbite ou visite, hauteur d'œil, niveaux affichés.
+
+- En bref : entrée `{doc, view_id?, mode?: "orbit"|"walk", eye_height?: mm, visible_levels?: [id] | null}` ; sortie `{view_id}` ; passer en `walk` pose l'œil au point visé, à `eye_height` (1 600 par défaut) au-dessus du plancher du niveau affiché le plus proche de l'altitude 0, regard gardé ; en visite, changer `eye_height` garde le plancher ; `visible_levels: null` remontre tous les niveaux
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `eye_height` | nombre ou `null` (min 300.0, max 3000.0) | non | Hauteur d'œil de la visite, en mm au-dessus du plancher. |
+| `mode` | `orbit`, `walk` ou `null` | non | `orbit` (rotation autour du point visé) ou `walk` (visite à hauteur d'œil). |
+| `view_id` | texte | non | Vue 3D visée. |
+| `visible_levels` | tableau de texte ou `null` | non | Niveaux affichés ; `null` : tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `view_not_found`.
+
+Schéma : [`commands/view.3d.mode.schema.json`](commands/view.3d.mode.schema.json)
+
+### `view.3d.orbit`
+
+**session** : Tourne la caméra de la vue 3D autour du point visé et l'en rapproche ou l'en éloigne.
+
+- En bref : entrée `{doc, view_id?, yaw_deg?, pitch_deg?, zoom?}` ; tourne la caméra autour du point visé (`yaw_deg` positif : sens trigonométrique vu de dessus ; élévation bornée à ±85°), puis multiplie sa distance par `zoom` (100 mm au moins) ; sortie `{view_id, position, target}`. L'interface traduit le glisser de la souris en degrés (S14.1).
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `pitch_deg` | nombre | non | Rotation en élévation, en degrés (positif : la caméra monte), bornée à ±85°. |
+| `view_id` | texte | non | Vue 3D visée. |
+| `yaw_deg` | nombre | non | Rotation autour de la verticale du point visé, en degrés (positif : sens trigonométrique vu de dessus). |
+| `zoom` | nombre ou `null` (min 0.01, max 100.0) | non | Facteur de distance au point visé (0,5 : deux fois plus près). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `position` | tableau de nombre | oui |  |
+| `target` | tableau de nombre | oui |  |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.3d.orbit.schema.json`](commands/view.3d.orbit.schema.json)
+
+### `view.3d.pick`
+
+**read** : Donne l'objet visible sous un pixel de la vue 3D, le même que la sélection en plan.
+
+- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
+- Erreurs : `doc_not_found`, `view_not_found`
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `pixel` | tableau de nombre | oui | Pixel cliqué `[x, y]`, origine en haut à gauche. |
+| `view_id` | texte | non | Vue 3D visée (`3d` par défaut). |
+| `viewport` | tableau de entier (min 0) ou `null` | non | Taille de l'image en pixels `[largeur, hauteur]` (1024 × 768 par défaut, comme `view.render`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `object_id` | texte ou `null` | non | Objet touché, le même identifiant que dans la vue plan ; absent : rien (ciel, sol). |
+| `part` | texte ou `null` | non | Partie touchée : `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`. |
+| `point` | tableau de nombre ou `null` | non | Point touché `[x, y, z]` en mm. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.3d.pick.schema.json`](commands/view.3d.pick.schema.json)
+
+### `view.3d.set_camera`
+
+**session** : Place la caméra de la vue 3D à une position, tournée vers un point visé.
+
+- En bref : vue 3D (S06.2), état d'affichage hors historique ; entrée `{doc, view_id?: "3d", position: [x, y, z], target: [x, y, z], fov_deg?}` en mm, z altitude absolue, angle de champ vertical de 10 à 120° (50 par défaut) ; sortie `{view_id}`. Chaque document ouvert a une vue 3D `3d` ; sans caméra posée, elle cadre tout le projet visible depuis le sud-ouest, en surplomb.
+- Erreurs : `doc_not_found`, `view_not_found`, `invalid_input` (position et point visé confondus)
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `fov_deg` | nombre ou `null` (min 10.0, max 120.0) | non | Angle de champ vertical en degrés. |
+| `position` | tableau de nombre | oui | Position de la caméra `[x, y, z]` en mm (z : altitude absolue). |
+| `target` | tableau de nombre | oui | Point visé `[x, y, z]` en mm. |
+| `view_id` | texte | non | Vue 3D visée (`3d` : vue créée avec le document). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command view.3d.set_camera '{"position":[-6000,-8000,5000],"target":[4000,3000,1200],"view_id":"3d"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "view_id": "3d"
+}
+```
+
+Schéma : [`commands/view.3d.set_camera.schema.json`](commands/view.3d.set_camera.schema.json)
+
+### `view.3d.walk`
+
+**session** : Fait avancer, reculer, pivoter ou glisser de côté la caméra de visite, à hauteur d'œil, sans traverser les murs.
+
+- En bref : entrée `{doc, view_id?, forward?, right?, turn_deg?}` (mm, degrés ; `turn_deg` positif : vers la gauche, appliqué avant le pas) ; sortie `{view_id, position, target, blocked}`. En visite, la hauteur ne change pas et la marche s'arrête à 250 mm des murs du niveau sous l'œil ou glisse le long d'eux (`blocked: true`) ; une baie dont l'allège est à 200 mm au plus se franchit (portes, portes-fenêtres). En orbite, caméra et point visé glissent ensemble sans collision. L'interface traduit les touches (flèches, ZQSD/WASD) en pas (S14.1).
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `forward` | nombre | non | Pas en avant (négatif : en arrière), en mm, dans la direction du regard. |
+| `right` | nombre | non | Pas de côté vers la droite (négatif : vers la gauche), en mm. |
+| `turn_deg` | nombre | non | Rotation du regard en degrés (positif : vers la gauche), appliquée avant le pas. |
+| `view_id` | texte | non | Vue 3D visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `blocked` | booléen | oui | Un mur a arrêté ou dévié la marche (REQ-05). |
+| `position` | tableau de nombre | oui |  |
+| `target` | tableau de nombre | oui |  |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.3d.walk.schema.json`](commands/view.3d.walk.schema.json)
 
 ### `view.apply`
 
@@ -3720,7 +5008,7 @@ Schéma : [`commands/view.apply.schema.json`](commands/view.apply.schema.json)
 
 **write** : Supprime une vue enregistrée.
 
-- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `view.restore`. Le refus `view_in_use` (vue posée sur une planche) viendra avec les planches (E11).
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `view.restore` ; refus `view_in_use` si la vue est posée sur une feuille (S11.1) : retirer d'abord la fenêtre de vue.
 - Story : S06.6
 
 Entrée :
@@ -3734,7 +5022,7 @@ Sortie :
 
 Aucun champ.
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_in_use`, `view_not_found`.
 
 Schéma : [`commands/view.delete.schema.json`](commands/view.delete.schema.json)
 
@@ -3887,9 +5175,9 @@ Schéma : [`commands/view.plan.set.schema.json`](commands/view.plan.set.schema.j
 
 **read** : Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs.
 
-- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; la vue `3d` arrive avec S06.2 ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `view` peut aussi être l'identifiant d'une feuille (S11.1) : toute la feuille au 1:1 en mm papier (`scale` `1:1`, `bbox` `[0, 0, largeur, hauteur]`), image aux proportions du papier, grand côté de 2048 pixels par défaut ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
-- Story : S02.4
+- Story : S02.4, S06.2 (vue `3d`)
 
 Entrée :
 
@@ -3898,21 +5186,21 @@ Entrée :
 | `bbox` | tableau de nombre ou `null` | non | Zone à cadrer `[xmin, ymin, xmax, ymax]` en mm. |
 | `doc` | texte | oui | Document visé. |
 | `height` | entier ou `null` (min 1) | non | Hauteur en pixels (768 par défaut, 4096 au plus). |
-| `labels` | booléen | non | Superpose l'identifiant court de chaque objet visible. |
-| `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue (ou celui des objets cadrés). |
+| `labels` | booléen | non | Superpose l'identifiant court de chaque objet visible (vue plan). |
+| `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue (ou celui des objets cadrés). En 3D : seul ce niveau est montré. |
 | `object_ids` | tableau de texte ou `null` | non | Objets à cadrer. |
-| `view` | texte | non | Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3), d'une vue enregistrée (S06.6) ou d'une autre vue ouverte ; `3d` arrive avec la vue 3D (S06.2). |
-| `width` | entier ou `null` (min 1) | non | Largeur en pixels (1024 par défaut, 4096 au plus). |
+| `view` | texte | non | Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une élévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1) ou d'une autre vue ouverte. |
+| `width` | entier ou `null` (min 1) | non | Largeur en pixels (1024 par défaut, 4096 au plus ; feuille : proportions du papier, grand côté de 2048 par défaut). |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `bbox` | tableau de nombre | oui | Partie du projet montrée `[xmin, ymin, xmax, ymax]` en mm. |
+| `bbox` | tableau de nombre | oui | Partie du projet montrée `[xmin, ymin, xmax, ymax]` en mm (en 3D : emprise en plan des niveaux montrés). |
 | `height` | entier (min 0) | oui |  |
 | `level_id` | texte ou `null` | non |  |
 | `png_base64` | texte | oui | Image PNG encodée en base64 (contenu image en MCP). |
-| `scale` | texte | oui | Échelle de la vue `1:50`. |
+| `scale` | texte | oui | Échelle de la vue `1:50` ; `perspective` pour la vue 3D. |
 | `width` | entier (min 0) | oui |  |
 
 Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `object_not_found`, `render_unavailable`, `view_not_found`.
@@ -4073,6 +5361,107 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/view.zoom.schema.json`](commands/view.zoom.schema.json)
+
+## Fenêtres de vue (`viewport.*`)
+
+Fenêtres de vue (S11.1) : une vue enregistrée (S06.6, dessinée en plan avec son niveau, ses
+calques, sa phase et sa légende de phase), une élévation (S06.3) ou une coupe (S06.4) posée dans un
+cadre `[x, y, largeur, hauteur]` de la feuille. Un point du dessin va au centre du cadre plus son
+écart au centre de la vue divisé par l'échelle : une longueur L du modèle mesure L / échelle sur la
+feuille. Échelles proposées 1:5, 1:10, 1:20, 1:50, 1:100, 1:200, 1:500, et toute échelle entière
+libre ; sans échelle, celle de la vue. Sans centre réglé, la fenêtre centre l'emprise des objets du
+niveau de la vue (limitée à son cadrage enregistré), ou le dessin entier d'une élévation ou d'une
+coupe, recalculé quand le modèle change. Le dessin est rogné au cadre ; s'il déborde, l'avertissement
+`viewport_clipped` le signale. Le dessin d'une feuille utilise le style standard ; la vue 3D
+arrivera avec S06.2.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `viewport.add` | write | Pose une vue enregistrée, une élévation ou une coupe dans un cadre de la feuille, à l'échelle choisie. |
+| `viewport.delete` | write | Retire une fenêtre de vue de sa feuille. |
+| `viewport.update` | write | Modifie le cadre, l'échelle ou le centrage d'une fenêtre de vue. |
+
+### `viewport.add`
+
+**write** : Pose une vue enregistrée, une élévation ou une coupe dans un cadre de la feuille, à l'échelle choisie.
+
+- En bref : entrée `{doc, sheet_id, view_id, rect_mm: [x, y, largeur, hauteur], scale?: "1:50"|50, center?: [x, y], viewport_id?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
+- Cadre vide ou hors de la feuille : `invalid_input`.
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `center` | tableau de nombre ou `null` | non | Point du dessin au centre du cadre, en mm ; par défaut le centre du dessin. |
+| `doc` | texte | oui | Document visé. |
+| `rect_mm` | tableau de nombre | oui | Cadre `[x, y, largeur, hauteur]` en mm sur la feuille, coin bas gauche en `x, y`. |
+| `scale` | texte ou entier (min 0) ou `null` | non | Échelle `"1:50"` ou dénominateur ; par défaut celle de la vue. Proposées : 1:5, 1:10, 1:20, 1:50, 1:100, 1:200, 1:500 ; toute autre échelle entière est acceptée. |
+| `sheet_id` | texte | oui | Feuille visée. |
+| `view_id` | texte | oui | Vue posée : vue enregistrée (S06.6), élévation (S06.3) ou coupe (S06.4). |
+| `viewport_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `viewport_id` | texte | oui |  |
+| `warnings` | tableau de Warning | oui | `viewport_clipped` si le dessin déborde du cadre (il y est rogné). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `sheet_not_found`, `view_not_found`.
+
+Schéma : [`commands/viewport.add.schema.json`](commands/viewport.add.schema.json)
+
+### `viewport.delete`
+
+**write** : Retire une fenêtre de vue de sa feuille.
+
+- En bref : entrée `{doc, viewport_id}` ; sortie `{}` ; inverse : `sheet.restore`
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `viewport_id` | texte | oui | Fenêtre visée. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `viewport_not_found`.
+
+Schéma : [`commands/viewport.delete.schema.json`](commands/viewport.delete.schema.json)
+
+### `viewport.update`
+
+**write** : Modifie le cadre, l'échelle ou le centrage d'une fenêtre de vue.
+
+- En bref : entrée `{doc, viewport_id, rect_mm?, scale?: "1:50"|50|null, center?: [x, y]|null}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
+- `null` rend l'échelle de la vue ou le centrage automatique.
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `center` | tableau de nombre ou `null` | non | Point du dessin au centre du cadre ; `null` : centre du dessin, recalculé. |
+| `doc` | texte | oui | Document visé. |
+| `rect_mm` | tableau de nombre ou `null` | non | Cadre `[x, y, largeur, hauteur]` en mm sur la feuille. |
+| `scale` | texte ou entier (min 0) ou `null` | non | Échelle `"1:50"` ou dénominateur ; `null` : celle de la vue. |
+| `viewport_id` | texte | oui | Fenêtre visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `viewport_id` | texte | oui |  |
+| `warnings` | tableau de Warning | oui | `viewport_clipped` si le dessin déborde du cadre (il y est rogné). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `viewport_not_found`.
+
+Schéma : [`commands/viewport.update.schema.json`](commands/viewport.update.schema.json)
 
 ## Murs (`wall.*`)
 

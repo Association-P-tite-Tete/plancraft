@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les feuilles du projet (annulation des commandes de feuilles et de fenêtres de vue).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Orientation": {
+        "description": "Orientation d'une feuille.",
+        "oneOf": [
+          {
+            "const": "portrait",
+            "description": "Grand côté vertical.",
+            "type": "string"
+          },
+          {
+            "const": "landscape",
+            "description": "Grand côté horizontal.",
+            "type": "string"
+          }
+        ]
+      },
+      "PaperFormat": {
+        "description": "Format de papier.",
+        "oneOf": [
+          {
+            "enum": [
+              "A4",
+              "A3",
+              "A2",
+              "A1",
+              "A0"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "custom",
+            "description": "Format personnalisé : dimensions dans `size_mm`.",
+            "type": "string"
+          }
+        ]
+      },
+      "Sheet": {
+        "additionalProperties": false,
+        "description": "Feuille de mise en page (S11.1). Son numéro est sa place dans `Project::sheets`, à partir\nde 1 (REQ-11).",
+        "properties": {
+          "format": {
+            "$ref": "#/$defs/PaperFormat",
+            "description": "Format de papier."
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7), qui sert aussi d'identifiant de vue (`view.render`).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "margins_mm": {
+            "description": "Marges `[haut, droite, bas, gauche]` en mm ; le cadre est tracé à cette distance des\nbords (REQ-03).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "name": {
+            "description": "Nom affiché.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "orientation": {
+            "$ref": "#/$defs/Orientation",
+            "description": "Orientation."
+          },
+          "size_mm": {
+            "description": "Dimensions d'un format personnalisé `[largeur, hauteur]` en mm, rangées ensuite selon\nl'orientation ; absentes pour un format ISO.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "viewports": {
+            "description": "Fenêtres de vue, dans l'ordre de dessin.",
+            "items": {
+              "$ref": "#/$defs/Viewport"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "format",
+          "orientation",
+          "margins_mm"
+        ],
+        "type": "object"
+      },
+      "Viewport": {
+        "additionalProperties": false,
+        "description": "Fenêtre de vue (S11.1) : une vue posée dans un cadre de la feuille.",
+        "properties": {
+          "center": {
+            "description": "Point du modèle au centre du cadre, en mm ; absent : centre du dessin de la vue, recalculé\nà chaque lecture.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "rect_mm": {
+            "description": "Cadre `[x, y, largeur, hauteur]` en mm sur la feuille, coin bas gauche en `x, y`.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "scale": {
+            "description": "Dénominateur de l'échelle (50 pour 1:50) ; absent : celle de la vue posée.",
+            "format": "uint32",
+            "maximum": 100000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "view_id": {
+            "description": "Vue posée : vue enregistrée (S06.6), élévation (S06.3) ou coupe (S06.4).",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "view_id",
+          "rect_mm"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "sheets": {
+        "description": "Feuilles du projet à remettre, fenêtres comprises.",
+        "items": {
+          "$ref": "#/$defs/Sheet"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "sheets"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "sheet.restore"
+}

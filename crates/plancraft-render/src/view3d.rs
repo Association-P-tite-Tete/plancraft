@@ -1,0 +1,172 @@
+//! Vue 3D (S06.2) : scène tirée du modèle, mise en cache, image et sélection par lancer de rayon.
+//!
+//! La scène est refaite quand le modèle ou les niveaux visibles changent (REQ-02) ; tourner ou
+//! déplacer la caméra ne refait que l'image. Lumière : ambiante, plus une lumière directionnelle
+//! venue du sud-sud-ouest à 45° qui porte des ombres (REQ-07).
+
+use std::hash::{Hash, Hasher};
+
+use plancraft_commands::view3d::View3d;
+use plancraft_geom::view3d::{self as v3, Camera3, P3};
+use plancraft_model::{Project, ProjectId};
+
+use crate::gpu3d::{Frame3d, GpuMesh3, Vertex3, SHADOW_SIZE};
+use crate::model3d::{color, scene_3d, Scene3d};
+use crate::PlanRenderer;
+
+/// Direction de la lumière directionnelle : azimut (degrés depuis l'est, sens trigonométrique)
+/// et hauteur.
+pub const SUN_AZIMUTH_DEG: f64 = 200.0;
+pub const SUN_ELEVATION_DEG: f64 = 45.0;
+/// Part de la lumière ambiante et de la lumière directionnelle.
+pub const AMBIENT: f32 = 0.45;
+pub const DIFFUSE: f32 = 0.6;
+
+/// Scène 3D en cache et son maillage GPU.
+pub(crate) struct Cached3d {
+    key: u64,
+    mesh: GpuMesh3,
+    pub(crate) scene: Scene3d,
+}
+
+/// Empreinte de ce qui change la scène : niveaux (objets), types de murs et de planchers, niveaux
+/// affichés.
+fn key(p: &Project, view: &View3d) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    serde_json::to_vec(&(&p.levels, &p.wall_types, &p.floor_types))
+        .unwrap_or_default()
+        .hash(&mut h);
+    view.visible_levels.hash(&mut h);
+    h.finish()
+}
+
+/// Direction vers la lumière (unitaire).
+pub fn sun() -> P3 {
+    let (az, el) = (SUN_AZIMUTH_DEG.to_radians(), SUN_ELEVATION_DEG.to_radians());
+    [el.cos() * az.cos(), el.cos() * az.sin(), el.sin()]
+}
+
+/// Sommets GPU de la scène, relatifs à son centre.
+fn vertices(scene: &Scene3d) -> Vec<Vertex3> {
+    let o = scene.center;
+    let mut out = Vec::new();
+    for part in &scene.parts {
+        let c = color(part);
+        let one = if part.one_sided { 1.0 } else { 0.0 };
+        for k in 0..part.triangles.len() {
+            let [a, b, cc] = part.triangle(k);
+            let n = v3::normalize(v3::cross(v3::sub(b, a), v3::sub(cc, a)));
+            let n = n.map(|x| x as f32);
+            for q in [a, b, cc] {
+                out.push(Vertex3 {
+                    p: [
+                        (q[0] - o[0]) as f32,
+                        (q[1] - o[1]) as f32,
+                        (q[2] - o[2]) as f32,
+                    ],
+                    n,
+                    color: c,
+                    one_sided: one,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// Uniformes d'une image : caméra, lumière et carte d'ombre cadrée sur le bâtiment.
+pub fn frame(scene: &Scene3d, cam: &Camera3, viewport: [u32; 2], shadows: bool) -> Frame3d {
+    let (c, r) = (scene.center, scene.radius);
+    let d = v3::length(v3::sub(cam.position, c));
+    let near = (0.1 * (d - 1.5 * r)).max(30.0);
+    let far = d + 2.0 * r + 4.0 * r.max(20_000.0);
+    let aspect = f64::from(viewport[0].max(1)) / f64::from(viewport[1].max(1));
+    let l = sun();
+    let eye = v3::add(c, v3::scale(l, 2.0 * r));
+    let box_r = 1.2 * r;
+    let light = v3::mul(
+        &v3::orthographic(-box_r, box_r, -box_r, box_r, 0.5 * r, 3.5 * r),
+        &v3::look_at(eye, c),
+    );
+    let rel = v3::sub(cam.position, c);
+    Frame3d {
+        view_proj: v3::to_gpu(&cam.view_proj(aspect, near, far), c),
+        light_view_proj: v3::to_gpu(&light, c),
+        camera_pos: [rel[0] as f32, rel[1] as f32, rel[2] as f32, 1.0],
+        light_dir: [l[0] as f32, l[1] as f32, l[2] as f32, AMBIENT],
+        params: [
+            if shadows { 1.0 } else { 0.0 },
+            1.0 / SHADOW_SIZE as f32,
+            DIFFUSE,
+            0.0005,
+        ],
+    }
+}
+
+impl PlanRenderer {
+    /// Scène 3D de la vue (refaite seulement si le modèle ou les niveaux affichés ont changé).
+    pub fn scene_3d(&mut self, p: &Project, view: &View3d) -> &Scene3d {
+        let k = key(p, view);
+        if self.cache3d.as_ref().is_none_or(|c| c.key != k) {
+            let scene = scene_3d(p, view);
+            let mesh = self.gpu().upload_3d(&vertices(&scene));
+            self.scenes_3d += 1;
+            self.cache3d = Some(Cached3d {
+                key: k,
+                mesh,
+                scene,
+            });
+        }
+        &self.cache3d.as_ref().expect("scène 3D").scene
+    }
+
+    /// Image de la vue 3D avec sa caméra (posée ou automatique), ombres comprises.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn render_3d(&mut self, p: &Project, view: &View3d, viewport: [u32; 2]) -> crate::Image {
+        let cam = view.camera(p);
+        self.render_3d_with(p, view, &cam, viewport, true)
+    }
+
+    /// Image de la vue 3D vue par `cam` ; `shadows` : ombres portées.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn render_3d_with(
+        &mut self,
+        p: &Project,
+        view: &View3d,
+        cam: &Camera3,
+        viewport: [u32; 2],
+        shadows: bool,
+    ) -> crate::Image {
+        let f = frame(self.scene_3d(p, view), cam, viewport, shadows);
+        let cached = self.cache3d.as_ref().expect("scène 3D");
+        self.drawn_indices = u64::from(cached.mesh.vertices());
+        self.gpu()
+            .render_3d(&[&cached.mesh], &f, viewport[0].max(1), viewport[1].max(1))
+    }
+
+    /// Objet sous le pixel `px` de la vue 3D (REQ-10) : identifiant, catégorie du morceau et
+    /// point touché.
+    pub fn pick_3d(
+        &mut self,
+        p: &Project,
+        view: &View3d,
+        cam: &Camera3,
+        viewport: [u32; 2],
+        px: [f64; 2],
+    ) -> Option<(ProjectId, &'static str, P3)> {
+        pick(self.scene_3d(p, view), cam, viewport, px)
+    }
+}
+
+/// Objet de `scene` sous le pixel `px` vu par `cam`.
+pub fn pick(
+    scene: &Scene3d,
+    cam: &Camera3,
+    viewport: [u32; 2],
+    px: [f64; 2],
+) -> Option<(ProjectId, &'static str, P3)> {
+    let (o, d) = cam.ray(viewport, px);
+    let (i, t) = scene.pick(o, d)?;
+    let part = &scene.parts[i];
+    Some((part.object_id, part.category, v3::add(o, v3::scale(d, t))))
+}

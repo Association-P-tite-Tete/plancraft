@@ -1,0 +1,46 @@
+{
+  "comment": "Règles de test (S23.1) : fictives.",
+  "rules": [
+    {
+      "id": "be.safety.sill_height",
+      "country": "BE",
+      "domain": "safety",
+      "summary": {
+        "fr": "Règle de test : allège de fenêtre, valeur régionale."
+      },
+      "check": {
+        "evaluator": "min",
+        "object": "window",
+        "property": "sill",
+        "parameter": "min_height",
+        "severity": "warning"
+      },
+      "versions": [
+        {
+          "valid_from": "2020-01-01",
+          "parameters": {
+            "min_height": {
+              "value": 1100,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Texte de test",
+            "article": "1",
+            "version": "2020",
+            "url": "https://example.org/test"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "allège régionale",
+          "date": "2026-12-12",
+          "measure": 1050,
+          "finding": true
+        }
+      ]
+    }
+  ]
+}

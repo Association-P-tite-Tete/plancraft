@@ -402,6 +402,8 @@ pub fn styles() -> Vec<Style> {
                 },
             ),
             ("section_marker", solid(0.6, BLACK, None)),
+            // Cadre des feuilles de mise en page (S11.1).
+            ("sheet_frame", solid(0.5, BLACK, None)),
             ("text", solid(0.18, BLACK, None)),
             // Cotes (S07.1) : lignes fines, extrémités plus marquées.
             ("dimension", solid(0.18, BLACK, None)),
@@ -503,7 +505,12 @@ pub fn styles() -> Vec<Style> {
     plomberie
         .categories
         .insert("electrical", solid(0.18, LIGHT_GREY, None));
-    vec![standard, electricite, plomberie]
+    // Lots (S05.5/REQ-10) : le style standard ; le rendu teinte chaque pièce de la couleur de son
+    // lot, les pièces sans lot gardent le fond standard.
+    let mut lots = standard.clone();
+    lots.id = "lots";
+    lots.name = "Lots";
+    vec![standard, electricite, plomberie, lots]
 }
 
 /// Style d'identifiant `id`.

@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie le cadre, l'échelle ou le centrage d'une fenêtre de vue.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_scale",
+    "viewport_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "ScaleInput": {
+        "anyOf": [
+          {
+            "description": "`\"1:50\"`.",
+            "type": "string"
+          },
+          {
+            "description": "Dénominateur.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        ],
+        "description": "Échelle : `\"1:50\"` ou dénominateur `50`."
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "center": {
+        "description": "Point du dessin au centre du cadre ; `null` : centre du dessin, recalculé.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "rect_mm": {
+        "description": "Cadre `[x, y, largeur, hauteur]` en mm sur la feuille.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 4,
+        "minItems": 4,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "scale": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ScaleInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Échelle `\"1:50\"` ou dénominateur ; `null` : celle de la vue."
+      },
+      "viewport_id": {
+        "description": "Fenêtre visée.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "viewport_id"
+    ],
+    "title": "ViewportUpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "viewport_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "`viewport_clipped` si le dessin déborde du cadre (il y est rogné).",
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "viewport_id",
+      "warnings"
+    ],
+    "title": "ViewportOutput",
+    "type": "object"
+  },
+  "title": "viewport.update"
+}
