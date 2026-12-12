@@ -86,6 +86,10 @@ pub struct Project {
     /// réappliqués à la demande ; elles dessinent toujours l'état courant du modèle (REQ-07).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub views: Vec<SavedView>,
+    /// Feuilles de mise en page (S11.1), dans l'ordre de leur numéro : format, marges et
+    /// fenêtres de vue à l'échelle, dessinées depuis l'état courant du modèle.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sheets: Vec<crate::Sheet>,
     /// Phases des objets (S16.2), par identifiant d'objet ; absent : objet neuf, ni démoli ni
     /// provisoire.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1084,6 +1088,7 @@ impl Project {
             sections: Vec::new(),
             dimensions: BTreeMap::new(),
             views: Vec::new(),
+            sheets: Vec::new(),
             phases: BTreeMap::new(),
             phase_styles: BTreeMap::new(),
             assets: BTreeMap::new(),

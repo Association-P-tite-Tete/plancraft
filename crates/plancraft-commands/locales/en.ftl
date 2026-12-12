@@ -241,3 +241,16 @@ legend-phase-kept = Existing to keep
 legend-phase-demolished = To demolish
 legend-phase-new = New
 error-phase-not-applicable = Object "{ $object_id }" has no phase here: a room follows its walls, and a floor tied to a level or a room cannot be deleted.
+
+sheet-create-summary = Creates a layout sheet (A4 to A0 or custom size, portrait or landscape) with its margins and border.
+sheet-update-summary = Changes the name, size, orientation, margins or number of a sheet.
+sheet-delete-summary = Deletes a sheet and its viewports.
+sheet-restore-summary = Restores the project's sheets (undo of sheet and viewport commands).
+sheet-list-summary = Lists sheets in number order, with size, border and viewports (scale, centre, visible part, clipping).
+viewport-add-summary = Places a saved view, an elevation or a section in a frame of the sheet, at the chosen scale.
+viewport-update-summary = Changes the frame, scale or centring of a viewport.
+viewport-delete-summary = Removes a viewport from its sheet.
+error-sheet-not-found = Sheet "{ $sheet_id }" does not exist.
+error-viewport-not-found = Viewport "{ $viewport_id }" does not exist.
+error-view-in-use = View "{ $view_id }" is placed on a sheet: remove its viewport first.
+warning-viewport-clipped = The view overflows the frame of viewport "{ $viewport_id }" at this scale: it is clipped to the frame.

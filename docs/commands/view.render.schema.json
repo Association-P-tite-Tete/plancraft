@@ -67,11 +67,11 @@
       },
       "view": {
         "default": "plan",
-        "description": "Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3), d'une vue\nenregistrée (S06.6) ou d'une autre vue ouverte ; `3d` arrive avec la vue 3D (S06.2).",
+        "description": "Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3), d'une vue\nenregistrée (S06.6), d'une feuille de mise en page (S11.1) ou d'une autre vue ouverte ;\n`3d` arrive avec la vue 3D (S06.2).",
         "type": "string"
       },
       "width": {
-        "description": "Largeur en pixels (1024 par défaut, 4096 au plus).",
+        "description": "Largeur en pixels (1024 par défaut, 4096 au plus ; feuille : proportions du papier,\ngrand côté de 2048 par défaut).",
         "format": "uint32",
         "minimum": 1,
         "type": [

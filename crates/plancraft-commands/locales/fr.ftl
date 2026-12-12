@@ -306,3 +306,16 @@ legend-phase-kept = Existant conservé
 legend-phase-demolished = À démolir
 legend-phase-new = Neuf
 error-phase-not-applicable = L'objet « { $object_id } » ne porte pas de phase ici : une pièce suit ses murs, un plancher lié au niveau ou à une pièce ne se supprime pas.
+
+sheet-create-summary = Crée une feuille de mise en page (A4 à A0 ou format personnalisé, portrait ou paysage) avec ses marges et son cadre.
+sheet-update-summary = Modifie le nom, le format, l'orientation, les marges ou le numéro d'une feuille.
+sheet-delete-summary = Supprime une feuille et ses fenêtres de vue.
+sheet-restore-summary = Remet les feuilles du projet (annulation des commandes de feuilles et de fenêtres de vue).
+sheet-list-summary = Liste les feuilles dans l'ordre de leur numéro, avec format, cadre et fenêtres de vue (échelle, centre, partie visible, rognage).
+viewport-add-summary = Pose une vue enregistrée, une élévation ou une coupe dans un cadre de la feuille, à l'échelle choisie.
+viewport-update-summary = Modifie le cadre, l'échelle ou le centrage d'une fenêtre de vue.
+viewport-delete-summary = Retire une fenêtre de vue de sa feuille.
+error-sheet-not-found = La feuille « { $sheet_id } » n'existe pas.
+error-viewport-not-found = La fenêtre de vue « { $viewport_id } » n'existe pas.
+error-view-in-use = La vue « { $view_id } » est posée sur une feuille : retirez d'abord sa fenêtre de vue.
+warning-viewport-clipped = La vue déborde du cadre de la fenêtre « { $viewport_id } » à cette échelle : elle est rognée au cadre.
