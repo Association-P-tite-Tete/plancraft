@@ -70,6 +70,7 @@ pub mod stair;
 pub mod surface;
 pub mod template;
 pub mod testing;
+pub mod underlay;
 pub mod view;
 pub mod wall;
 pub mod walltype;

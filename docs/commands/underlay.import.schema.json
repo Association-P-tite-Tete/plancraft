@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose une image (PNG, JPEG, TIFF, WebP) ou une page de PDF comme calque de fond d'un niveau, à décalquer.",
+  "errors": [
+    "asset_not_found",
+    "asset_too_large",
+    "command_not_found",
+    "doc_not_found",
+    "file_not_found",
+    "invalid_input",
+    "invalid_underlay_file",
+    "io_error",
+    "level_not_found",
+    "page_not_found",
+    "unsupported_media_type"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "asset_id": {
+        "description": "Ressource déjà chargée dans le document (empreinte SHA-256, `asset.add`).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "level_id": {
+        "description": "Niveau sous lequel poser le calque.",
+        "format": "uuid",
+        "type": "string"
+      },
+      "lines": {
+        "description": "Page de PDF vectorielle : importer aussi ses traits comme segments accrochables\n(REQ-12).",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "locked": {
+        "description": "Verrouillé dès l'import.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "mm_per_px": {
+        "description": "Échelle initiale, mm par pixel (10 par défaut).",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "name": {
+        "description": "Nom affiché ; par défaut le nom du fichier.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "offset": {
+        "description": "Position initiale du coin haut gauche, en mm ; par défaut l'image occupe le quart\n`x ≥ 0, y ≥ 0` à partir de l'origine.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "opacity": {
+        "description": "Opacité de 0 à 1 (0,5 par défaut).",
+        "format": "double",
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "page": {
+        "description": "Page du PDF, à partir de 1 (1 par défaut).",
+        "format": "uint32",
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "path": {
+        "description": "Fichier de l'hôte : PNG, JPEG, TIFF, WebP ou PDF (exactement une source parmi `path`\net `asset_id`).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "rotation_deg": {
+        "description": "Rotation initiale en degrés (0 par défaut).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "underlay_id": {
+        "description": "Identifiant imposé (rejeu, annulation d'une suppression) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "visible": {
+        "description": "Affiché (vrai par défaut).",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "level_id"
+    ],
+    "title": "ImportInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "asset_id": {
+        "description": "Ressource du projet qui porte l'image (empreinte SHA-256).",
+        "type": "string"
+      },
+      "height_px": {
+        "description": "Hauteur de l'image en pixels.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "underlay_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "width_px": {
+        "description": "Largeur de l'image en pixels (page de PDF : à 150 points par pouce).",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "underlay_id",
+      "asset_id",
+      "width_px",
+      "height_px"
+    ],
+    "title": "ImportOutput",
+    "type": "object"
+  },
+  "title": "underlay.import"
+}

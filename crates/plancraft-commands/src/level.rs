@@ -107,6 +107,9 @@ pub struct CreateInput {
     /// Escaliers (S04.3), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stairs: Option<Vec<plancraft_model::Stair>>,
+    /// Calques de fond (S12.1), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub underlays: Option<Vec<plancraft_model::Underlay>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -167,6 +170,7 @@ impl Mutation<Workspace> for LevelCreate {
                 .unwrap_or_else(|| vec![plancraft_model::Slab::for_level(id)]),
             slab_openings: input.slab_openings.unwrap_or_default(),
             stairs: input.stairs.unwrap_or_default(),
+            underlays: input.underlays.unwrap_or_default(),
         };
         check_overlap(p, &level)?;
         p.levels.push(level);
@@ -377,6 +381,7 @@ impl Mutation<Workspace> for LevelDelete {
                     slabs: Some(level.slabs),
                     slab_openings: (!level.slab_openings.is_empty()).then_some(level.slab_openings),
                     stairs: (!level.stairs.is_empty()).then_some(level.stairs),
+                    underlays: (!level.underlays.is_empty()).then_some(level.underlays),
                 },
             ),
         })
