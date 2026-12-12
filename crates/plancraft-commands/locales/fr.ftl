@@ -202,6 +202,7 @@ ceiling-set-summary = Définit le plafond d'une pièce : pans inclinés (ligne b
 ceiling-height-at-summary = Renvoie la hauteur sous plafond d'une pièce en un point.
 ceiling-below-summary = Renvoie la partie d'une pièce sous un seuil de hauteur (par défaut celui du référentiel) et sa surface.
 surface-report-summary = Donne, par niveau et pour le projet, la surface au sol et la surface habitable de chaque pièce, avec le motif de chaque exclusion.
+planning-area-report-summary = Donne la surface de plancher et l'emprise au sol existantes, créées, supprimées et totales, avec le motif de chaque déduction, pour les formulaires de déclaration préalable et de permis.
 error-point-outside-room = Le point est hors de la pièce « { $room_id } ».
 
 slab-opening-create-summary = Perce une trémie (escalier, gaine, conduit, vide) dans les planchers d'un niveau, avec un garde-corps facultatif.

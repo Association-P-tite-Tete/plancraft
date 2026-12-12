@@ -6,7 +6,7 @@
 //! trémies, gaines), parties sous le seuil de hauteur. Rien n'est arrondi ici : les surfaces sont
 //! en mm², l'arrondi au centième de m² se fait à l'affichage (REQ-08). Lecture seule.
 
-use plancraft_geom::rooms::{region_area, Region};
+use plancraft_geom::rooms::Region;
 use plancraft_geom::slabs::{difference, union};
 use plancraft_model::{
     clear_height, Level, LevelKind, Project, ProjectId, RoomState, RoomUsage, SlabOpeningUsage,
@@ -170,8 +170,9 @@ fn list(r: &Resolved<'_>, name: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Aire d'une région de plusieurs morceaux (une pièce coupée en deux par une trémie).
 fn area(r: &Region) -> f64 {
-    region_area(r)
+    plancraft_geom::slabs::area(r)
 }
 
 /// Région d'un seul polygone.
