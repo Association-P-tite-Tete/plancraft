@@ -19,6 +19,11 @@ passage, distance…) vient de ces fichiers, jamais du code (invariant INV-7).
   l'art, usage de la profession non obligatoire, par exemple la loi de Blondel).
 - `check` (facultatif) : contrôle évalué par `rules.check` (`min` ou `max` d'une propriété d'objet
   comparée à un paramètre).
+- `profiles` (facultatif) : profils réglementaires de projet auxquels la règle s'applique
+  (`new_sale` neuf vendu, `new_own` neuf pour soi, `renovation`, `rental` location ; S18.9).
+  Absent : la règle s'applique à tous les profils. `rules.check` n'applique à un projet que les
+  règles de son profil ; un projet sans profil reçoit toutes les règles et l'avertissement
+  `profile_missing`.
 - `versions` : une entrée par version du texte, sans chevauchement. `valid_from` est inclus,
   `valid_until` exclu (absent : toujours en vigueur). Chaque version a ses `parameters`
   (`{"value": 1800, "unit": "mm"}`), sa `source` (`text`, `article`, `version`, `url`) et son

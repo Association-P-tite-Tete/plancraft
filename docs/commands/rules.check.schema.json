@@ -71,16 +71,16 @@
         "description": "Avertissement attaché à un résultat calculé avec une règle.",
         "properties": {
           "code": {
-            "description": "`rule_unverified` ou `translation_missing`.",
+            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).",
             "type": "string"
           },
           "rule_id": {
+            "description": "Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).",
             "type": "string"
           }
         },
         "required": [
-          "code",
-          "rule_id"
+          "code"
         ],
         "type": "object"
       },

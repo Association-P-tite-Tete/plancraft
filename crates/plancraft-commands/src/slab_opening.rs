@@ -43,7 +43,7 @@ pub fn net_polygon(level: &Level, slab: &plancraft_model::Slab) -> Vec<Vec<[f64;
 /// Hauteur de garde-corps du pays du projet (REQ-07), avec l'avertissement d'une règle non
 /// vérifiée.
 fn guard_height(p: &Project) -> Result<(f64, Option<RuleWarning>), CommandError> {
-    let date = &p.modified_at.0[..10];
+    let date = p.reference_date();
     let to_err = |e: plancraft_rules::RuleError| {
         let mut c = CommandError::new(e.code);
         for (k, v) in e.params {

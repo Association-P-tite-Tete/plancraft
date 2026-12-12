@@ -251,6 +251,20 @@ error-layer-locked = Le calque « { $layer } » est verrouillé : ses objets ne 
 template-list-summary = Liste les gabarits de projet : fournis et enregistrés par l'utilisateur.
 template-save-summary = Enregistre le projet comme gabarit de l'utilisateur, sans fiche client et, par défaut, sans objets dessinés.
 project-set-info-summary = Renseigne la fiche du projet : client, concepteur (avec logo) et adresse du chantier.
+project-regulatory-set-summary = Fixe le profil réglementaire du projet (neuf vendu, neuf pour soi, rénovation, location) et sa date de référence.
+project-regulatory-get-summary = Renvoie le profil réglementaire du projet et sa date de référence.
+error-invalid-profile = Profil réglementaire inconnu : « { $profile } ». Profils possibles : { $allowed }.
+error-invalid-date = Date invalide : « { $date } ». Format attendu : AAAA-MM-JJ.
+warning-profile-missing = Le projet n'a pas de profil réglementaire : toutes les règles ont été appliquées.
+settings-regulatory-tab = Réglementation
+settings-regulatory-profile = Profil réglementaire
+settings-regulatory-reference-date = Date de référence
+settings-regulatory-reference-date-help = Date de dépôt du dossier : les règles sont appliquées dans leur version de cette date.
+profile-none = Aucun profil
+profile-new_sale = Neuf vendu
+profile-new_own = Neuf pour soi
+profile-renovation = Rénovation
+profile-rental = Location
 error-template-name-taken = Un gabarit nommé « { $name } » existe déjà.
 
 # Commandes de test (S02.6), absentes du registre publié

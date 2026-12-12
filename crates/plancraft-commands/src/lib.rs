@@ -60,6 +60,7 @@ pub mod planning_area;
 pub mod progress;
 pub mod project;
 mod registry;
+pub mod regulatory;
 pub mod room;
 pub mod rules;
 pub mod saved_view;

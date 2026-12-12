@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie le profil réglementaire du projet et sa date de référence.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "GetInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "RegulatoryProfile": {
+        "description": "Profil réglementaire d'un projet (S18.9/REQ-01) : choisit les règles qui s'appliquent.",
+        "oneOf": [
+          {
+            "const": "new_sale",
+            "description": "Neuf destiné à la vente.",
+            "type": "string"
+          },
+          {
+            "const": "new_own",
+            "description": "Neuf pour soi.",
+            "type": "string"
+          },
+          {
+            "const": "renovation",
+            "description": "Rénovation.",
+            "type": "string"
+          },
+          {
+            "const": "rental",
+            "description": "Location.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Profil et date de référence en vigueur pour le projet.",
+    "properties": {
+      "profile": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RegulatoryProfile"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Profil réglementaire ; absent : aucun (toutes les règles, `profile_missing`)."
+      },
+      "reference_date": {
+        "description": "Date de référence `AAAA-MM-JJ` : celle fixée, sinon le jour de création du projet.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "reference_date"
+    ],
+    "title": "RegulatoryOutput",
+    "type": "object"
+  },
+  "title": "project.regulatory.get"
+}

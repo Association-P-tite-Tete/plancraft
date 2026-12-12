@@ -126,7 +126,15 @@ pub(crate) fn instantiate(
         wall_types: t.wall_types,
         floor_types: t.floor_types,
         levels: t.levels,
-        info: t.info,
+        // Fiche du gabarit ; la date de référence réglementaire repart du jour de création
+        // (S18.9/REQ-02), le profil est gardé.
+        info: plancraft_model::ProjectInfo {
+            regulatory: plancraft_model::Regulatory {
+                reference_date: None,
+                ..t.info.regulatory.clone()
+            },
+            ..t.info
+        },
         layers: t.layers,
         object_layers: t.object_layers,
         // Élévations : définies par rapport aux murs du gabarit, elles suivent ses niveaux.

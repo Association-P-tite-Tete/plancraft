@@ -2,8 +2,9 @@
 //! `rules.explain`.
 //!
 //! Les règles viennent des packs embarqués de `plancraft-rules` (`data/rules/<pays>/`). La date
-//! de référence est celle du jour (horloge de l'hôte) ; le profil réglementaire du projet (S18.9)
-//! pourra la fixer. Tout résultat qui utilise une règle non vérifiée porte `rule_unverified`.
+//! de référence est celle du jour (horloge de l'hôte), sauf pour `rules.check` qui lit les règles
+//! à la date de référence du projet et selon son profil réglementaire (S18.9). Tout résultat qui
+//! utilise une règle non vérifiée porte `rule_unverified`.
 
 use std::collections::BTreeMap;
 
@@ -218,12 +219,17 @@ impl CommandInfo for RulesCheck {
 impl Query<Workspace> for RulesCheck {
     fn run(&self, input: CheckInput, ws: &Workspace) -> Result<CheckReport, CommandError> {
         let p = &ws.doc(&input.doc)?.project;
-        Ok(plancraft_rules::check(
+        // Date de référence et profil du projet (S18.9) ; sans profil, `profile_missing`.
+        let mut report = plancraft_rules::check(
             Referential::builtin(),
             p,
             input.domains.as_deref(),
-            &today(ws),
-        ))
+            p.reference_date(),
+        );
+        report
+            .warnings
+            .splice(0..0, plancraft_rules::profile_warning(p));
+        Ok(report)
     }
 }
 
