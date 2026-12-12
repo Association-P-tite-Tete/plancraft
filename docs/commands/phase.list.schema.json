@@ -72,6 +72,25 @@
         ],
         "type": "object"
       },
+      "PhaseHatch": {
+        "description": "Remplissage des parties coupées d'un état de phase : aucun (hachures des matériaux), aplat\nclair, hachures obliques ou croisées de la couleur de l'état.",
+        "enum": [
+          "none",
+          "solid",
+          "diagonal",
+          "cross"
+        ],
+        "type": "string"
+      },
+      "PhaseLine": {
+        "description": "Trait des contours d'un état de phase.",
+        "enum": [
+          "solid",
+          "dashed",
+          "dotted"
+        ],
+        "type": "string"
+      },
       "PhasedKind": {
         "description": "Sorte d'objet qui porte une phase.",
         "enum": [
@@ -85,6 +104,46 @@
           "stair"
         ],
         "type": "string"
+      },
+      "ResolvedStyle": {
+        "description": "Style complet d'un état de phase.",
+        "properties": {
+          "color": {
+            "description": "Couleur `#RRGGBB`.",
+            "type": "string"
+          },
+          "hatch": {
+            "$ref": "#/$defs/PhaseHatch"
+          },
+          "line": {
+            "$ref": "#/$defs/PhaseLine"
+          },
+          "source": {
+            "$ref": "#/$defs/StyleSource"
+          }
+        },
+        "required": [
+          "color",
+          "line",
+          "hatch",
+          "source"
+        ],
+        "type": "object"
+      },
+      "StyleSource": {
+        "description": "Origine d'un style de phase.",
+        "oneOf": [
+          {
+            "const": "pack",
+            "description": "Code graphique du pays (ou français à défaut).",
+            "type": "string"
+          },
+          {
+            "const": "project",
+            "description": "Réglé dans le projet par `phase.style`.",
+            "type": "string"
+          }
+        ]
       },
       "Work": {
         "properties": {
@@ -142,6 +201,22 @@
         },
         "type": "array"
       },
+      "styles": {
+        "additionalProperties": false,
+        "description": "Code graphique des vues de phase (S16.1/REQ-06, REQ-07, REQ-10), par état.",
+        "properties": {
+          "demolished": {
+            "$ref": "#/$defs/ResolvedStyle"
+          },
+          "kept": {
+            "$ref": "#/$defs/ResolvedStyle"
+          },
+          "new": {
+            "$ref": "#/$defs/ResolvedStyle"
+          }
+        },
+        "type": "object"
+      },
       "works": {
         "description": "Démolitions partielles et rebouchages.",
         "items": {
@@ -153,7 +228,8 @@
     "required": [
       "active_phase",
       "objects",
-      "works"
+      "works",
+      "styles"
     ],
     "title": "ListOutput",
     "type": "object"

@@ -50,7 +50,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Objets (`object.*`) | [`object.get`](#objectget), [`object.set_layer`](#objectset_layer) |
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
-| Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset) |
+| Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
@@ -1839,9 +1839,13 @@ escaliers), rangée à part dans le projet : création `existing` ou `new`, dém
 objet sans phase rangée est neuf. Un objet créé reçoit la phase active du projet
 (`project.set_info {active_phase}`) ; sa phase est gardée s'il est supprimé, pour qu'une annulation
 le remette tel quel. Les pièces suivent leurs murs et n'ont pas de phase (`phase_not_applicable`).
-Une vue enregistrée ou ouverte qui porte une phase ne dessine que ses objets : sans le neuf en état
-des lieux et en démolition, sans les démolis ni les provisoires en projet (les styles de phase
-viennent avec S16.1).
+Une vue enregistrée ou ouverte qui porte une phase (`phase.view`) ne dessine que ses objets : sans
+le neuf en état des lieux et en démolition, sans les démolis ni les provisoires en projet. Ses
+pièces sont recalculées selon les murs montrés (deux pièces séparées par un mur démoli n'en font
+qu'une en projet). Démolition, projet et superposé habillent chaque objet selon son état (conservé,
+démoli, neuf) avec le code graphique du projet : styles réglés par `phase.style`, sinon code du pack
+pays (`data/graphics/<pays>.json`), sinon usage français (démoli en jaune tireté hachuré, neuf en
+rouge sur aplat clair, conservé en noir). L'état des lieux se dessine sans code.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
@@ -1851,6 +1855,8 @@ viennent avec S16.1).
 | `phase.restore` | write | Retire la démolition des objets désignés. |
 | `phase.rollback` | write | Remet des niveaux et les phases des objets (annulation d'une démolition qui a supprimé des objets neufs). |
 | `phase.set` | write | Fixe la phase de création (existant ou neuf) des objets désignés, et leur caractère provisoire. |
+| `phase.style` | write | Règle la couleur, le trait et la hachure d'un état de phase (conservé, démoli, neuf). |
+| `phase.view` | write | Choisit la phase montrée par une vue : état des lieux, démolition, projet ou superposé. |
 
 ### `phase.demolish`
 
@@ -1881,7 +1887,8 @@ Schéma : [`commands/phase.demolish.schema.json`](commands/phase.demolish.schema
 
 **read** : Donne la phase de chaque objet, la phase active, les démolitions partielles et les rebouchages.
 
-- En bref : entrée `{doc}` ; sortie `{active_phase, objects: [{object_id, kind, level_id, created, demolished?, temporary?}], works: [{kind: "partial_demolition"|"infill", opening_id, wall_id, volume_mm3}]}`
+- En bref : entrée `{doc}` ; sortie `{active_phase, objects: [{object_id, kind, level_id, created, demolished?, temporary?}], works: [{kind: "partial_demolition"|"infill", opening_id, wall_id, volume_mm3}], styles: {kept, demolished, new: {color, line, hatch, source: "pack"|"project"}}}`
+- `styles` : code graphique des vues de phase, complet (S16.1).
 - `works` : ouverture neuve dans un mur existant conservé, volume de mur démoli (largeur × hauteur de tableau × épaisseur) ; ouverture existante démolie dans un mur conservé, rebouchage neuf du même volume. Données des métrés (S16.3).
 - Story : S16.2
 
@@ -1897,6 +1904,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `active_phase` | `existing`, `new` | oui | Phase donnée aux objets créés. |
 | `objects` | tableau de ListedPhase | oui | Phase de chaque objet. |
+| `styles` | objet | oui | Code graphique des vues de phase (S16.1/REQ-06, REQ-07, REQ-10), par état. |
 | `works` | tableau de Work | oui | Démolitions partielles et rebouchages. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
@@ -1998,6 +2006,58 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`, `phase_not_applicable`.
 
 Schéma : [`commands/phase.set.schema.json`](commands/phase.set.schema.json)
+
+### `phase.style`
+
+**write** : Règle la couleur, le trait et la hachure d'un état de phase (conservé, démoli, neuf).
+
+- En bref : entrée `{doc, state: "kept"|"demolished"|"new", color?, line?, hatch?}` ; `color` = `#RRGGBB`, `line` = `solid`, `dashed`, `dotted`, `hatch` = `none` (hachures des matériaux), `solid` (aplat clair), `diagonal`, `cross` ; un champ absent est inchangé, `null` rend la valeur du pays ; sortie `{}` ; inverse : `phase.style` avec les trois valeurs d'avant
+- Erreurs : `doc_not_found`, `invalid_input` (couleur hors format, `/color`)
+- Story : S16.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `color` | texte ou `null` | non | Couleur `#RRGGBB` ; `null` : celle du code graphique du pays ; absente : inchangée. |
+| `doc` | texte | oui | Document visé. |
+| `hatch` | `none`, `solid`, `diagonal`, `cross` ou `null` | non | Hachure : `none`, `solid`, `diagonal` ou `cross` ; `null` : celle du pays ; absente : inchangée. |
+| `line` | `solid`, `dashed`, `dotted` ou `null` | non | Trait : `solid`, `dashed` ou `dotted` ; `null` : celui du pays ; absent : inchangé. |
+| `state` | `kept`, `demolished`, `new` | oui | État : `kept` (existant conservé), `demolished` ou `new`. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/phase.style.schema.json`](commands/phase.style.schema.json)
+
+### `phase.view`
+
+**write** : Choisit la phase montrée par une vue : état des lieux, démolition, projet ou superposé.
+
+- En bref : entrée `{doc, view_id, phase: "existing"|"demolition"|"project"|"overlay"|null}` ; `view_id` = vue plan du document (`plan`) ou identifiant d'une vue enregistrée (phase rangée dans le projet) ; `null` : tous les objets, sans code ; sortie `{view_id}` ; inverse : `phase.view` avec la phase d'avant
+- Erreurs : `doc_not_found`, `view_not_found`
+- Story : S16.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non | `existing`, `demolition`, `project` ou `overlay` ; `null` : tous les objets, sans code de phase. |
+| `view_id` | texte | oui | Vue plan du document (`plan`) ou identifiant d'une vue enregistrée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/phase.view.schema.json`](commands/phase.view.schema.json)
 
 ## Projet (`project.*`)
 
@@ -2263,8 +2323,9 @@ Schéma : [`commands/room.detect.schema.json`](commands/room.detect.schema.json)
 
 **read** : Liste les pièces avec leur nom, leur usage, leur contour et leur état.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{rooms: [{room_id, level_id, name, usage?, color?, polygon, state}]}` ; `polygon` = anneau extérieur puis trous, `state` = `closed` ou `not_closed`
-- Story : S05.1
+- En bref : entrée `{doc, level_id?, phase?}` ; sortie `{rooms: [{room_id, level_id, name, usage?, color?, polygon, state}]}` ; `polygon` = anneau extérieur puis trous, `state` = `closed` ou `not_closed`
+- `phase` (S16.1) : pièces selon l'état de cette phase, recalculées avec les seuls murs qu'elle montre ; le modèle n'est pas changé.
+- Story : S05.1, S16.1
 
 Entrée :
 
@@ -2272,6 +2333,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `level_id` | texte ou `null` | non | Seulement les pièces de ce niveau. |
+| `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non | Pièces selon l'état d'une phase (S16.1/REQ-09) : `existing`, `demolition`, `project` ou `overlay` ; absente : pièces du modèle. |
 
 Sortie :
 

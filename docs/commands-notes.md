@@ -440,8 +440,9 @@ projet. Usages : `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`,
 
 ## room.list
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{rooms: [{room_id, level_id, name, usage?, color?, polygon, state}]}` ; `polygon` = anneau extérieur puis trous, `state` = `closed` ou `not_closed`
-- Story : S05.1
+- En bref : entrée `{doc, level_id?, phase?}` ; sortie `{rooms: [{room_id, level_id, name, usage?, color?, polygon, state}]}` ; `polygon` = anneau extérieur puis trous, `state` = `closed` ou `not_closed`
+- `phase` (S16.1) : pièces selon l'état de cette phase, recalculées avec les seuls murs qu'elle montre ; le modèle n'est pas changé.
+- Story : S05.1, S16.1
 
 # Domaine slab : Planchers
 
@@ -901,9 +902,25 @@ escaliers), rangée à part dans le projet : création `existing` ou `new`, dém
 objet sans phase rangée est neuf. Un objet créé reçoit la phase active du projet
 (`project.set_info {active_phase}`) ; sa phase est gardée s'il est supprimé, pour qu'une annulation
 le remette tel quel. Les pièces suivent leurs murs et n'ont pas de phase (`phase_not_applicable`).
-Une vue enregistrée ou ouverte qui porte une phase ne dessine que ses objets : sans le neuf en état
-des lieux et en démolition, sans les démolis ni les provisoires en projet (les styles de phase
-viennent avec S16.1).
+Une vue enregistrée ou ouverte qui porte une phase (`phase.view`) ne dessine que ses objets : sans
+le neuf en état des lieux et en démolition, sans les démolis ni les provisoires en projet. Ses
+pièces sont recalculées selon les murs montrés (deux pièces séparées par un mur démoli n'en font
+qu'une en projet). Démolition, projet et superposé habillent chaque objet selon son état (conservé,
+démoli, neuf) avec le code graphique du projet : styles réglés par `phase.style`, sinon code du pack
+pays (`data/graphics/<pays>.json`), sinon usage français (démoli en jaune tireté hachuré, neuf en
+rouge sur aplat clair, conservé en noir). L'état des lieux se dessine sans code.
+
+## phase.view
+
+- En bref : entrée `{doc, view_id, phase: "existing"|"demolition"|"project"|"overlay"|null}` ; `view_id` = vue plan du document (`plan`) ou identifiant d'une vue enregistrée (phase rangée dans le projet) ; `null` : tous les objets, sans code ; sortie `{view_id}` ; inverse : `phase.view` avec la phase d'avant
+- Erreurs : `doc_not_found`, `view_not_found`
+- Story : S16.1
+
+## phase.style
+
+- En bref : entrée `{doc, state: "kept"|"demolished"|"new", color?, line?, hatch?}` ; `color` = `#RRGGBB`, `line` = `solid`, `dashed`, `dotted`, `hatch` = `none` (hachures des matériaux), `solid` (aplat clair), `diagonal`, `cross` ; un champ absent est inchangé, `null` rend la valeur du pays ; sortie `{}` ; inverse : `phase.style` avec les trois valeurs d'avant
+- Erreurs : `doc_not_found`, `invalid_input` (couleur hors format, `/color`)
+- Story : S16.1
 
 ## phase.set
 
@@ -933,7 +950,8 @@ viennent avec S16.1).
 
 ## phase.list
 
-- En bref : entrée `{doc}` ; sortie `{active_phase, objects: [{object_id, kind, level_id, created, demolished?, temporary?}], works: [{kind: "partial_demolition"|"infill", opening_id, wall_id, volume_mm3}]}`
+- En bref : entrée `{doc}` ; sortie `{active_phase, objects: [{object_id, kind, level_id, created, demolished?, temporary?}], works: [{kind: "partial_demolition"|"infill", opening_id, wall_id, volume_mm3}], styles: {kept, demolished, new: {color, line, hatch, source: "pack"|"project"}}}`
+- `styles` : code graphique des vues de phase, complet (S16.1).
 - `works` : ouverture neuve dans un mur existant conservé, volume de mur démoli (largeur × hauteur de tableau × épaisseur) ; ouverture existante démolie dans un mur conservé, rebouchage neuf du même volume. Données des métrés (S16.3).
 - Story : S16.2
 

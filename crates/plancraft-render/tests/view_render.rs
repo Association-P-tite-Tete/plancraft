@@ -617,6 +617,8 @@ fn s16_2_provisoire_absent_de_la_vue_projet() {
     let Some((_, with)) = t.render(input.clone()).unwrap() else {
         return;
     };
+    let plain = json!({"width": 400, "height": 300, "bbox": [-500, -500, 8500, 6500]});
+    let (_, plan_before) = t.render(plain.clone()).unwrap().unwrap();
     t.reg
         .execute(
             "phase.set",
@@ -626,11 +628,7 @@ fn s16_2_provisoire_absent_de_la_vue_projet() {
         .unwrap();
     let (_, without) = t.render(input.clone()).unwrap().unwrap();
     assert!(without.difference(&with, 16) > 0.001);
-    // Les pièces suivront la phase avec les vues de phase (S16.1/REQ-09) ; seul le mur est
-    // retiré ici. Hors de la vue projet, il reste dessiné.
-    let (_, plan) = t
-        .render(json!({"width": 400, "height": 300, "bbox": [-500, -500, 8500, 6500]}))
-        .unwrap()
-        .unwrap();
-    assert!(plan.difference(&with, 0) == 0.0);
+    // Hors des vues de phase, il reste dessiné, sans code de phase (S16.1).
+    let (_, plan) = t.render(plain).unwrap().unwrap();
+    assert!(plan.difference(&plan_before, 0) == 0.0);
 }

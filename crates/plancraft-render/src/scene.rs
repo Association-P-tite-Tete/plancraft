@@ -87,10 +87,26 @@ pub fn bbox<'a>(points: impl Iterator<Item = &'a Point>) -> [f64; 4] {
     }
 }
 
+/// Apparence d'un état de phase (S16.1) : elle remplace couleur, trait et remplissage de la
+/// catégorie des éléments dont la catégorie porte le suffixe `@<état>` (`wall@demolished`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PhaseLook {
+    pub color: [u8; 4],
+    pub dash: plancraft_commands::view::Dash,
+    pub hatch: plancraft_model::PhaseHatch,
+}
+
+/// Catégorie sans le suffixe d'état de phase.
+pub fn base_category(category: &str) -> &str {
+    category.split_once('@').map_or(category, |(c, _)| c)
+}
+
 /// Scène d'un projet : tous ses éléments, tous niveaux confondus.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Scene {
     pub items: Vec<Item>,
+    /// Apparence de chaque état de phase (`kept`, `demolished`, `new`) d'une vue de phase.
+    pub phase_looks: std::collections::BTreeMap<String, PhaseLook>,
 }
 
 impl Scene {

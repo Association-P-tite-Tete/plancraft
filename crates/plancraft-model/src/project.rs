@@ -86,6 +86,10 @@ pub struct Project {
     /// provisoire.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub phases: BTreeMap<ProjectId, ObjectPhase>,
+    /// Styles de phase propres au projet (S16.1/REQ-07), par état ; ce qui n'y est pas vient du
+    /// code graphique du pack pays (REQ-10), à défaut de l'usage français (REQ-06).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub phase_styles: BTreeMap<PhaseState, PhaseStyle>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1076,6 +1080,7 @@ impl Project {
             dimensions: BTreeMap::new(),
             views: Vec::new(),
             phases: BTreeMap::new(),
+            phase_styles: BTreeMap::new(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
@@ -1575,6 +1580,82 @@ impl Project {
     /// Phase de l'objet `id` (par défaut : neuf).
     pub fn phase_of(&self, id: ProjectId) -> ObjectPhase {
         self.phases.get(&id).copied().unwrap_or_default()
+    }
+}
+
+/// État d'un objet dans une vue de phase (S16.1) : existant conservé, démoli, neuf.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum PhaseState {
+    Kept,
+    Demolished,
+    New,
+}
+
+impl PhaseState {
+    pub const ALL: [PhaseState; 3] = [Self::Kept, Self::Demolished, Self::New];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Kept => "kept",
+            Self::Demolished => "demolished",
+            Self::New => "new",
+        }
+    }
+}
+
+impl ObjectPhase {
+    /// État dans une vue de phase : démoli d'abord, puis neuf, sinon existant conservé.
+    pub fn state(&self) -> PhaseState {
+        if self.demolished {
+            PhaseState::Demolished
+        } else if self.created == CreatedPhase::New {
+            PhaseState::New
+        } else {
+            PhaseState::Kept
+        }
+    }
+}
+
+/// Trait des contours d'un état de phase.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PhaseLine {
+    Solid,
+    Dashed,
+    Dotted,
+}
+
+/// Remplissage des parties coupées d'un état de phase : aucun (hachures des matériaux), aplat
+/// clair, hachures obliques ou croisées de la couleur de l'état.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PhaseHatch {
+    None,
+    Solid,
+    Diagonal,
+    Cross,
+}
+
+/// Style d'un état de phase (S16.1/REQ-07) ; un champ absent vient du code graphique du pays.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PhaseStyle {
+    /// Couleur `#RRGGBB`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(regex(pattern = r"^#[0-9a-fA-F]{6}$"))]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<PhaseLine>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hatch: Option<PhaseHatch>,
+}
+
+impl PhaseStyle {
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
     }
 }
 

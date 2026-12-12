@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Choisit la phase montrée par une vue : état des lieux, démolition, projet ou superposé.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "ViewPhase": {
+        "description": "Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.",
+        "enum": [
+          "existing",
+          "demolition",
+          "project",
+          "overlay"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "phase": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ViewPhase"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "`existing`, `demolition`, `project` ou `overlay` ; `null` : tous les objets, sans code\nde phase."
+      },
+      "view_id": {
+        "description": "Vue plan du document (`plan`) ou identifiant d'une vue enregistrée.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "ViewInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "view_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id"
+    ],
+    "title": "ViewOutput",
+    "type": "object"
+  },
+  "title": "phase.view"
+}

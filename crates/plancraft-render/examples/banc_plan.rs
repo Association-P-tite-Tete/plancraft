@@ -124,7 +124,13 @@ fn building(extra: u32) -> (Scene, ProjectId) {
             &[("masonry", 200.0)],
         ));
     }
-    (Scene { items }, rdc)
+    (
+        Scene {
+            items,
+            ..Default::default()
+        },
+        rdc,
+    )
 }
 
 fn main() {

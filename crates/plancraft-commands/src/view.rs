@@ -502,7 +502,7 @@ pub fn view_not_found(view: &str) -> CommandError {
         .at("/view_id")
 }
 
-fn view_mut<'a>(
+pub(crate) fn view_mut<'a>(
     ws: &'a mut Workspace,
     doc: &str,
     view: &str,

@@ -137,6 +137,8 @@ pub(crate) fn instantiate(
         views: t.views,
         // Phases des objets du gabarit.
         phases: t.phases,
+        // Styles de phase du gabarit (S16.1) : réglage graphique du bureau.
+        phase_styles: t.phase_styles,
         assets: t.assets,
         extensions: t.extensions,
     };

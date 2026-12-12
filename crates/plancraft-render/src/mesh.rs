@@ -13,7 +13,9 @@ use lyon::tessellation::{
 use plancraft_commands::view::{CategoryStyle, Dash, Style};
 
 use crate::hatch;
-use crate::scene::{Item, Point, Shape};
+use plancraft_model::PhaseHatch;
+
+use crate::scene::{Item, PhaseLook, Point, Shape};
 
 /// Sommet envoyé au GPU.
 #[repr(C)]
@@ -188,20 +190,61 @@ pub fn dashes(points: &[Point], on: f64, off: f64) -> Vec<Vec<Point>> {
 /// Pavage d'un élément dans un style, à l'échelle `1:scale` : remplissage des couches, hachures
 /// (si le style les active), contour.
 pub fn item_mesh(item: &Item, style: &Style, scale: f64, origin: Point) -> Mesh {
-    let cat = style.category(&item.category);
+    item_mesh_phased(item, style, None, scale, origin)
+}
+
+/// Remplissage clair d'un état de phase : sa couleur éclaircie (aplat lisible sous les traits).
+pub fn tint(c: [u8; 4]) -> [u8; 4] {
+    let l = |v: u8| (255.0 - (255.0 - f64::from(v)) * 0.3).round() as u8;
+    [l(c[0]), l(c[1]), l(c[2]), 255]
+}
+
+/// Pavage d'un élément, habillé de l'apparence de son état de phase s'il en a une (S16.1) :
+/// couleur et trait de l'état ; aplat clair ou hachures de la couleur de l'état à la place des
+/// hachures des matériaux.
+pub fn item_mesh_phased(
+    item: &Item,
+    style: &Style,
+    look: Option<&PhaseLook>,
+    scale: f64,
+    origin: Point,
+) -> Mesh {
+    let mut cat = style.category(crate::scene::base_category(&item.category));
+    let hatch = look.map_or(PhaseHatch::None, |l| l.hatch);
+    if let Some(l) = look {
+        cat.color = l.color;
+        cat.dash = l.dash;
+        if l.hatch == PhaseHatch::Solid {
+            cat.fill = cat.fill.map(|_| tint(l.color));
+        }
+    }
     let mut m = Mesh::default();
     if let Shape::Polygon(poly) = &item.shape {
         if let Some(fill) = cat.fill {
             m.fill(poly, origin, fill);
+        }
+        // Hachures de l'état sur les parties coupées (S16.1/REQ-06, REQ-07).
+        if cat.fill.is_some() && matches!(hatch, PhaseHatch::Diagonal | PhaseHatch::Cross) {
+            let h = crate::hatch::Hatch {
+                angle_deg: 45.0,
+                spacing_mm: 1.2,
+                cross: hatch == PhaseHatch::Cross,
+                color: cat.color,
+            };
+            for s in hatch::segments(poly, &h, scale) {
+                m.stroke(&s, false, origin, HATCH_STROKE_MM * scale, h.color);
+            }
         }
     }
     for layer in &item.layers {
         if !style.hatching {
             continue;
         }
-        if let Some(h) = hatch::pattern(&layer.material) {
-            for s in hatch::segments(&layer.polygon, &h, scale) {
-                m.stroke(&s, false, origin, HATCH_STROKE_MM * scale, h.color);
+        if hatch == PhaseHatch::None {
+            if let Some(h) = hatch::pattern(&layer.material) {
+                for s in hatch::segments(&layer.polygon, &h, scale) {
+                    m.stroke(&s, false, origin, HATCH_STROKE_MM * scale, h.color);
+                }
             }
         }
         // Limite entre couches : trait fin de la couleur du contour.

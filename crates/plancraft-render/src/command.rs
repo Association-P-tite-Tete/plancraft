@@ -243,10 +243,12 @@ impl Query<Workspace> for ViewRender {
         // Objets hors de la phase de la vue retirés (S16.2/REQ-07 : provisoires absents de la
         // vue projet).
         let phased = plancraft_commands::phase::visible_project(p, v.phase);
-        let mut scene: Scene = plan_scene(&plancraft_commands::layer::visible_project(
-            &phased,
-            &v.hidden_layers,
-        ));
+        let shown = plancraft_commands::layer::visible_project(&phased, &v.hidden_layers);
+        let mut scene: Scene = plan_scene(&shown);
+        // Code graphique des phases (S16.1/REQ-03 à REQ-06).
+        if let Some(phase) = v.phase {
+            crate::phase::apply(&mut scene, &shown, phase);
+        }
         // Cotes automatiques (S07.1), à l'échelle de la vue.
         scene
             .items

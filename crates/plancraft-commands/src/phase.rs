@@ -9,7 +9,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use plancraft_model::{
-    CreatedPhase, Level, ObjectPhase, Project, ProjectId, SlabBasis, ViewPhase, WallCategory,
+    CreatedPhase, Level, ObjectPhase, PhaseHatch, PhaseLine, PhaseState, PhaseStyle, Project,
+    ProjectId, SlabBasis, ViewPhase, WallCategory,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -492,6 +493,8 @@ pub struct ListOutput {
     pub objects: Vec<ListedPhase>,
     /// Démolitions partielles et rebouchages.
     pub works: Vec<Work>,
+    /// Code graphique des vues de phase (S16.1/REQ-06, REQ-07, REQ-10), par état.
+    pub styles: BTreeMap<PhaseState, ResolvedStyle>,
 }
 
 /// Démolitions partielles et rebouchages du projet (REQ-05, REQ-06), dans un mur conservé.
@@ -550,6 +553,7 @@ impl Query<Workspace> for PhaseList {
                 })
                 .collect(),
             works: works(p),
+            styles: code(p),
         })
     }
 }
@@ -572,10 +576,307 @@ pub fn visible_project(p: &Project, phase: Option<ViewPhase>) -> std::borrow::Co
         level.slab_openings.retain(|o| shown(o.id));
         level.stairs.retain(|s| shown(s.id));
     }
+    // Pièces selon l'état de la phase (S16.1/REQ-09) : recalculées là où des murs manquent
+    // (deux pièces séparées par un mur démoli n'en font qu'une dans la vue projet).
+    let types = v.wall_types.clone();
+    let language = v.language.clone();
+    for (level, orig) in v.levels.iter_mut().zip(&p.levels) {
+        if level.walls.len() != orig.walls.len() {
+            crate::room::detect_level(level, &types, &language);
+        }
+    }
     std::borrow::Cow::Owned(v)
 }
 
+/// État d'un objet dans une vue de phase ; `None` : objet sans phase (pièce, cote…).
+pub fn state_of(p: &Project, id: ProjectId) -> Option<PhaseState> {
+    phased(p)
+        .iter()
+        .any(|o| o.id == id)
+        .then(|| p.phase_of(id).state())
+}
+
+/// États des objets à phase du projet.
+pub fn states(p: &Project) -> BTreeMap<ProjectId, PhaseState> {
+    phased(p)
+        .into_iter()
+        .map(|o| (o.id, p.phase_of(o.id).state()))
+        .collect()
+}
+
+// --- Code graphique (S16.1) ------------------------------------------------------------------
+
+/// Code graphique d'un pays (`data/graphics/<pays>.json`).
+#[derive(Debug, Clone, Deserialize)]
+pub struct GraphicsPack {
+    /// Pays, code ISO 3166-1 alpha-2.
+    pub country: String,
+    /// Style de chaque état d'une vue de phase ; un état absent vient du code français.
+    #[serde(default)]
+    pub phases: BTreeMap<PhaseState, PhaseStyle>,
+}
+
+impl GraphicsPack {
+    pub fn from_json(s: &str) -> Result<Self, serde_json::Error> {
+        serde_json::from_str(s)
+    }
+}
+
+/// Codes graphiques fournis, le français en premier (repli de tous les pays).
+pub fn packs() -> &'static [GraphicsPack] {
+    static PACKS: std::sync::OnceLock<Vec<GraphicsPack>> = std::sync::OnceLock::new();
+    PACKS.get_or_init(|| {
+        [include_str!("../../../data/graphics/fr.json")]
+            .iter()
+            .map(|s| GraphicsPack::from_json(s).expect("code graphique fourni valide"))
+            .collect()
+    })
+}
+
+/// Origine d'un style de phase.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StyleSource {
+    /// Code graphique du pays (ou français à défaut).
+    Pack,
+    /// Réglé dans le projet par `phase.style`.
+    Project,
+}
+
+/// Style complet d'un état de phase.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ResolvedStyle {
+    /// Couleur `#RRGGBB`.
+    pub color: String,
+    pub line: PhaseLine,
+    pub hatch: PhaseHatch,
+    pub source: StyleSource,
+}
+
+impl ResolvedStyle {
+    /// Couleur RGBA.
+    pub fn rgba(&self) -> [u8; 4] {
+        parse_color(&self.color).unwrap_or([0, 0, 0, 255])
+    }
+}
+
+/// `#RRGGBB` → RGBA opaque.
+pub fn parse_color(s: &str) -> Option<[u8; 4]> {
+    let h = s.strip_prefix('#')?;
+    if h.len() != 6 || !h.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let c = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok();
+    Some([c(0)?, c(2)?, c(4)?, 255])
+}
+
+/// Code graphique d'un pays complété par les styles du projet : projet, puis pack du pays, puis
+/// pack français (REQ-06, REQ-07, REQ-10).
+pub fn resolve(
+    packs: &[GraphicsPack],
+    country: &str,
+    project: &BTreeMap<PhaseState, PhaseStyle>,
+) -> BTreeMap<PhaseState, ResolvedStyle> {
+    let french = packs.iter().find(|p| p.country == "FR");
+    let own = packs.iter().find(|p| p.country == country);
+    PhaseState::ALL
+        .iter()
+        .map(|&state| {
+            let layers = [own, french].map(|pack| pack.and_then(|p| p.phases.get(&state)));
+            let pick = |f: &dyn Fn(&PhaseStyle) -> bool| layers.iter().flatten().find(|s| f(s));
+            let mine = project.get(&state).filter(|s| !s.is_empty());
+            let color = mine
+                .and_then(|s| s.color.clone())
+                .or_else(|| pick(&|s| s.color.is_some()).and_then(|s| s.color.clone()))
+                .unwrap_or_else(|| "#000000".into());
+            let line = mine
+                .and_then(|s| s.line)
+                .or_else(|| pick(&|s| s.line.is_some()).and_then(|s| s.line))
+                .unwrap_or(PhaseLine::Solid);
+            let hatch = mine
+                .and_then(|s| s.hatch)
+                .or_else(|| pick(&|s| s.hatch.is_some()).and_then(|s| s.hatch))
+                .unwrap_or(PhaseHatch::None);
+            let source = if mine.is_some() {
+                StyleSource::Project
+            } else {
+                StyleSource::Pack
+            };
+            (
+                state,
+                ResolvedStyle {
+                    color,
+                    line,
+                    hatch,
+                    source,
+                },
+            )
+        })
+        .collect()
+}
+
+/// Code graphique des vues de phase du projet.
+pub fn code(p: &Project) -> BTreeMap<PhaseState, ResolvedStyle> {
+    resolve(packs(), &p.country, &p.phase_styles)
+}
+
+// --- phase.view ------------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ViewInput {
+    /// Document visé.
+    pub doc: String,
+    /// Vue plan du document (`plan`) ou identifiant d'une vue enregistrée.
+    pub view_id: String,
+    /// `existing`, `demolition`, `project` ou `overlay` ; `null` : tous les objets, sans code
+    /// de phase.
+    pub phase: Option<ViewPhase>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ViewOutput {
+    pub view_id: String,
+}
+
+/// `phase.view` : phase montrée par une vue (REQ-02 à REQ-05).
+pub struct PhaseView;
+impl CommandInfo for PhaseView {
+    type Input = ViewInput;
+    type Output = ViewOutput;
+    const NAME: &'static str = "phase.view";
+    const SUMMARY_KEY: &'static str = "phase-view-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found"];
+}
+impl Mutation<Workspace> for PhaseView {
+    fn run(&self, input: ViewInput, ws: &mut Workspace) -> Result<Done<ViewOutput>, CommandError> {
+        let saved = ProjectId::parse_str(&input.view_id).ok().and_then(|id| {
+            ws.doc(&input.doc)
+                .ok()?
+                .project
+                .views
+                .iter()
+                .position(|v| v.id == id)
+        });
+        let slot = match saved {
+            Some(i) => &mut ws.doc_mut(&input.doc)?.project.views[i].phase,
+            None => &mut crate::view::view_mut(ws, &input.doc, &input.view_id)?.phase,
+        };
+        let before = std::mem::replace(slot, input.phase);
+        Ok(Done {
+            output: ViewOutput {
+                view_id: input.view_id.clone(),
+            },
+            inverse: Inverse::new(
+                Self::NAME,
+                ViewInput {
+                    doc: input.doc,
+                    view_id: input.view_id,
+                    phase: before,
+                },
+            ),
+        })
+    }
+}
+
+// --- phase.style -----------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StyleInput {
+    /// Document visé.
+    pub doc: String,
+    /// État : `kept` (existant conservé), `demolished` ou `new`.
+    pub state: PhaseState,
+    /// Couleur `#RRGGBB` ; `null` : celle du code graphique du pays ; absente : inchangée.
+    #[serde(
+        default,
+        deserialize_with = "crate::template::present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Option<String>")]
+    pub color: Option<Option<String>>,
+    /// Trait : `solid`, `dashed` ou `dotted` ; `null` : celui du pays ; absent : inchangé.
+    #[serde(
+        default,
+        deserialize_with = "crate::template::present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Option<PhaseLine>")]
+    pub line: Option<Option<PhaseLine>>,
+    /// Hachure : `none`, `solid`, `diagonal` ou `cross` ; `null` : celle du pays ; absente :
+    /// inchangée.
+    #[serde(
+        default,
+        deserialize_with = "crate::template::present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Option<PhaseHatch>")]
+    pub hatch: Option<Option<PhaseHatch>>,
+}
+
+/// `phase.style` : couleur, trait et hachure d'un état de phase (REQ-07).
+pub struct PhaseStyleSet;
+impl CommandInfo for PhaseStyleSet {
+    type Input = StyleInput;
+    type Output = crate::file::Nothing;
+    const NAME: &'static str = "phase.style";
+    const SUMMARY_KEY: &'static str = "phase-style-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "invalid_input"];
+}
+impl Mutation<Workspace> for PhaseStyleSet {
+    fn run(
+        &self,
+        input: StyleInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<crate::file::Nothing>, CommandError> {
+        if let Some(Some(c)) = &input.color {
+            if parse_color(c).is_none() {
+                return Err(CommandError::new("invalid_input")
+                    .param("detail", "couleur attendue au format #RRGGBB")
+                    .at("/color"));
+            }
+        }
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let before = p
+            .phase_styles
+            .get(&input.state)
+            .cloned()
+            .unwrap_or_default();
+        let mut s = before.clone();
+        if let Some(c) = input.color {
+            s.color = c.map(|c| c.to_ascii_uppercase());
+        }
+        if let Some(l) = input.line {
+            s.line = l;
+        }
+        if let Some(h) = input.hatch {
+            s.hatch = h;
+        }
+        if s.is_empty() {
+            p.phase_styles.remove(&input.state);
+        } else {
+            p.phase_styles.insert(input.state, s);
+        }
+        Ok(Done {
+            output: crate::file::Nothing {},
+            inverse: Inverse::new(
+                Self::NAME,
+                StyleInput {
+                    doc: input.doc,
+                    state: input.state,
+                    color: Some(before.color),
+                    line: Some(before.line),
+                    hatch: Some(before.hatch),
+                },
+            ),
+        })
+    }
+}
+
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_mutation(PhaseView)?;
+    reg.register_mutation(PhaseStyleSet)?;
     reg.register_mutation(PhaseSet)?;
     reg.register_mutation(PhaseDemolish)?;
     reg.register_mutation(PhaseRestore)?;
