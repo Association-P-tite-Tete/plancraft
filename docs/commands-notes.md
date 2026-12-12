@@ -991,3 +991,15 @@ l'archive tant que le projet la référence.
 
 - En bref : entrée `{doc, asset_id}` ; sortie `{}` ; inverse : `asset.add` avec `blob`
 - Story : S01.2
+
+# Domaine io : Échanges
+
+Formats lus et écrits par PlanCraft, déclarés dans le registre de `plancraft-io` : version, sens,
+niveau de prise en charge (complet, partiel avec ses manques, prévu avec sa story), extension,
+bibliothèque ou outil externe et sa licence. La même table est publiée dans `docs/formats.md`,
+générée par `plancraft-cli docs formats` et contrôlée en CI (`--check`).
+
+## io.formats.list
+
+- En bref : entrée `{direction?}` (`read` : formats lus, `write` : formats écrits, `both` : formats lus et écrits) ; sortie `{formats: [{id, name, version, direction, level, missing, extension, library, license, story}]}` ; lecture seule
+- Story : S12.8

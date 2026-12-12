@@ -43,6 +43,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
+| Échanges (`io.*`) | [`io.formats.list`](#ioformatslist) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
@@ -1145,6 +1146,40 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `nothing_to_undo`.
 
 Schéma : [`commands/history.undo.schema.json`](commands/history.undo.schema.json)
+
+## Échanges (`io.*`)
+
+Formats lus et écrits par PlanCraft, déclarés dans le registre de `plancraft-io` : version, sens,
+niveau de prise en charge (complet, partiel avec ses manques, prévu avec sa story), extension,
+bibliothèque ou outil externe et sa licence. La même table est publiée dans `docs/formats.md`,
+générée par `plancraft-cli docs formats` et contrôlée en CI (`--check`).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `io.formats.list` | read | Donne les formats lus et écrits : version, sens, niveau de prise en charge, manques, extension, bibliothèque et licence. |
+
+### `io.formats.list`
+
+**read** : Donne les formats lus et écrits : version, sens, niveau de prise en charge, manques, extension, bibliothèque et licence.
+
+- En bref : entrée `{direction?}` (`read` : formats lus, `write` : formats écrits, `both` : formats lus et écrits) ; sortie `{formats: [{id, name, version, direction, level, missing, extension, library, license, story}]}` ; lecture seule
+- Story : S12.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `direction` | `read`, `write`, `both` ou `null` | non | `read`, `write` ou `both` (formats lus et écrits) ; absent : tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `formats` | tableau de Format | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/io.formats.list.schema.json`](commands/io.formats.list.schema.json)
 
 ## Calques (`layer.*`)
 

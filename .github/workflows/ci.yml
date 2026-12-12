@@ -43,6 +43,8 @@ jobs:
       - run: cargo test --workspace
       # Catalogue des commandes à jour et exemples vérifiés (S02.5/REQ-05, REQ-08).
       - run: cargo run -q -p plancraft-cli -- docs commands --check
+      # Table des formats à jour (S12.8/REQ-04).
+      - run: cargo run -q -p plancraft-cli -- docs formats --check
 
   # Le cœur compile pour wasm32 (S00.1/REQ-07) et le workspace reste sous crates/ et apps/ (REQ-01).
   wasm32:
