@@ -20,6 +20,7 @@ pub mod model;
 pub mod phase;
 pub mod scene;
 pub mod section;
+pub mod site;
 pub mod text;
 pub mod tools;
 

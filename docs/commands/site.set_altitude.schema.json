@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Règle l'altitude NGF du terrain naturel et celle du niveau 0 de la maison (mètres).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "ground_ngf_m": {
+        "description": "Altitude du terrain naturel en mètres NGF ; `null` l'efface, absente : inchangée.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "level0_ngf_m": {
+        "description": "Altitude NGF du niveau 0 de la maison, en mètres ; `null` l'efface, absente : inchangée.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "AltitudeInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "ground_ngf_m": {
+        "description": "Altitude du terrain naturel en mètres NGF, ou `null`.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "level0_ngf_m": {
+        "description": "Altitude NGF du niveau 0, en mètres, ou `null`.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "title": "AltitudeOutput",
+    "type": "object"
+  },
+  "title": "site.set_altitude"
+}
