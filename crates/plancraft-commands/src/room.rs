@@ -193,6 +193,11 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
             }
         }
     }
+    // Appareils électriques accrochés aux murs qui ont bougé (S08.1/REQ-09).
+    for (doc, step) in crate::elec::follow_walls(before, after) {
+        steps.push(step);
+        target_doc = Some(doc);
+    }
     // Phase active donnée aux objets créés (S16.2/REQ-02).
     for (doc, step) in crate::phase::assign(before, after) {
         steps.push(step);

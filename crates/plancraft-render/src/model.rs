@@ -1,6 +1,6 @@
 //! Traduction du modèle en scène de vue plan : pièces (S05.1), murs (S03.1), doublages (S03.3),
 //! portes et fenêtres (S03.4, S03.5), trémies (S04.2), escaliers (S04.3), repères d'élévations
-//! (S06.3) et de coupes (S06.4).
+//! (S06.3) et de coupes (S06.4), appareils électriques (S08.1).
 
 use plancraft_geom::WallFrame;
 use plancraft_model::{
@@ -164,6 +164,8 @@ pub fn plan_scene(p: &Project) -> Scene {
                 });
             }
         }
+        // Appareils électriques (S08.1/REQ-07).
+        items.extend(crate::elec::items(p, level));
         for upper in p
             .levels
             .iter()

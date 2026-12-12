@@ -42,6 +42,7 @@ mod command;
 pub mod confirm;
 pub mod describe;
 pub mod dimension;
+pub mod elec;
 pub mod elevation;
 mod error;
 pub mod file;

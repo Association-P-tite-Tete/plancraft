@@ -96,6 +96,185 @@
           }
         ]
       },
+      "ElecAnchor": {
+        "additionalProperties": false,
+        "description": "Accroche d'un appareil mural à une face de mur (S08.1/REQ-04) : l'appareil suit le mur\nquand il bouge (REQ-09).",
+        "properties": {
+          "offset": {
+            "description": "Distance le long du tracé du mur depuis son extrémité de départ, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "side": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face du mur portant l'appareil (gauche ou droite du tracé) ; l'appareil regarde du côté\nde cette face."
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall_id",
+          "offset",
+          "side"
+        ],
+        "type": "object"
+      },
+      "ElecDevice": {
+        "additionalProperties": false,
+        "description": "Appareil électrique posé en plan (S08.1).",
+        "properties": {
+          "height": {
+            "description": "Hauteur de pose en mm au-dessus du sol fini (axe de l'appareil).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/ElecKind"
+          },
+          "point": {
+            "description": "Position en plan, en mm dans le repère du niveau : sur la face du mur pour un appareil\naccroché, recalculée quand le mur bouge.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "quantity": {
+            "description": "Nombre de postes d'un bloc (prises multiples sous un seul symbole, REQ-06).",
+            "format": "uint32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "rotation_deg": {
+            "description": "Orientation du symbole d'un appareil libre, en degrés (sens trigonométrique) ; un\nappareil accroché suit la face de son mur.",
+            "format": "double",
+            "type": "number"
+          },
+          "wall": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ElecAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accroche au mur ; absente : appareil libre (plafond, ou mural loin de tout mur)."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "point",
+          "height"
+        ],
+        "type": "object"
+      },
+      "ElecKind": {
+        "description": "Type d'appareil électrique (S08.1/REQ-02, REQ-03) ; libellés traduits par\n`elec-kind-<type>`, hauteur par défaut et pose (murale ou au plafond) dans le catalogue\n`data/elec/devices.json`.",
+        "oneOf": [
+          {
+            "const": "socket",
+            "description": "Prise de courant 16 A.",
+            "type": "string"
+          },
+          {
+            "const": "switched_socket",
+            "description": "Prise commandée (par un interrupteur).",
+            "type": "string"
+          },
+          {
+            "const": "socket32a",
+            "description": "Prise 32 A.",
+            "type": "string"
+          },
+          {
+            "const": "switch",
+            "description": "Interrupteur simple.",
+            "type": "string"
+          },
+          {
+            "const": "two_way_switch",
+            "description": "Va-et-vient.",
+            "type": "string"
+          },
+          {
+            "const": "push_button",
+            "description": "Bouton-poussoir.",
+            "type": "string"
+          },
+          {
+            "const": "ceiling_light",
+            "description": "Point lumineux au plafond.",
+            "type": "string"
+          },
+          {
+            "const": "wall_light",
+            "description": "Applique murale.",
+            "type": "string"
+          },
+          {
+            "const": "cable_outlet",
+            "description": "Sortie de câble.",
+            "type": "string"
+          },
+          {
+            "const": "rj45",
+            "description": "Prise de communication RJ45.",
+            "type": "string"
+          },
+          {
+            "const": "smoke_detector",
+            "description": "Détecteur de fumée.",
+            "type": "string"
+          },
+          {
+            "const": "hob",
+            "description": "Point spécialisé plaque de cuisson.",
+            "type": "string"
+          },
+          {
+            "const": "oven",
+            "description": "Point spécialisé four.",
+            "type": "string"
+          },
+          {
+            "const": "washing_machine",
+            "description": "Point spécialisé lave-linge.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Point spécialisé lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "dryer",
+            "description": "Point spécialisé sèche-linge.",
+            "type": "string"
+          },
+          {
+            "const": "water_heater",
+            "description": "Point spécialisé chauffe-eau.",
+            "type": "string"
+          },
+          {
+            "const": "ev_charger",
+            "description": "Borne ou prise de recharge de véhicule électrique.",
+            "type": "string"
+          }
+        ]
+      },
       "Guard": {
         "additionalProperties": false,
         "description": "Garde-corps simple le long de côtés d'une trémie (S04.2/REQ-06), en attendant S03.8.",
@@ -982,6 +1161,16 @@
       "doc": {
         "description": "Document visé.",
         "type": "string"
+      },
+      "electrical_devices": {
+        "description": "Appareils électriques (S08.1), pour rétablir un niveau supprimé.",
+        "items": {
+          "$ref": "#/$defs/ElecDevice"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
       },
       "elevation": {
         "description": "Altitude du dessus du plancher en mm ; par défaut, au-dessus du plus haut niveau.",
