@@ -133,6 +133,8 @@ pub(crate) fn instantiate(
         elevations: t.elevations,
         // Cotation : options et styles par niveau ou élévation du gabarit.
         dimensions: t.dimensions,
+        // Styles d'étiquettes de pièces par niveau du gabarit (S05.3).
+        room_labels: t.room_labels,
         // Vues enregistrées du gabarit (S06.6) : elles visent ses niveaux et ses calques.
         views: t.views,
         // Phases des objets du gabarit.

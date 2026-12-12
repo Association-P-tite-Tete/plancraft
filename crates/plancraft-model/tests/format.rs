@@ -444,6 +444,7 @@ fn s04_4_plafond_de_piece() {
             }],
             max_height: Some(2300.0),
         }),
+        label_point: None,
     });
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -794,4 +795,53 @@ fn s16_1_styles_de_phase_et_migration() {
     let v19: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
     assert!(v19.get("phase_styles").is_none());
     assert_eq!(plancraft_model::v19_to_v20(v19.clone()).unwrap(), v19);
+}
+
+#[test]
+fn s05_3_etiquettes_de_pieces_et_migration() {
+    use plancraft_model::{RoomLabelField, RoomLabelFont, RoomLabelStyle};
+    let mut p = sample();
+    let level = p.levels[0].id;
+    p.levels[0].rooms.push(plancraft_model::Room {
+        id: id(31),
+        name: "Séjour".into(),
+        usage: None,
+        color: None,
+        polygon: vec![vec![
+            [0.0, 0.0],
+            [5000.0, 0.0],
+            [5000.0, 4000.0],
+            [0.0, 4000.0],
+        ]],
+        state: Default::default(),
+        ceiling: None,
+        label_point: Some([1000.0, 1500.0]),
+    });
+    p.room_labels.insert(
+        level,
+        RoomLabelStyle {
+            fields: vec![RoomLabelField::Name, RoomLabelField::Height],
+            font: RoomLabelFont::Bold,
+            size_mm: 3.0,
+            frame: true,
+        },
+    );
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        v["levels"][0]["rooms"][0]["label_point"],
+        json!([1000.0, 1500.0])
+    );
+    assert_eq!(
+        v["room_labels"][level.to_string()],
+        json!({"fields": ["name", "height"], "font": "bold", "size_mm": 3.0, "frame": true})
+    );
+    // Champs vides refusés par le schéma.
+    let mut bad = v.clone();
+    bad["room_labels"][level.to_string()]["fields"] = json!([]);
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    let v20: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v20.get("room_labels").is_none());
+    assert_eq!(plancraft_model::v20_to_v21(v20.clone()).unwrap(), v20);
 }

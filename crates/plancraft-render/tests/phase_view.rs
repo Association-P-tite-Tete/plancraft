@@ -185,9 +185,10 @@ impl T {
     }
 }
 
-/// Milieu du refend démoli et milieu de la cloison neuve.
+/// Milieu du refend démoli et point de la cloison neuve, à l'écart de l'étiquette de la pièce de
+/// droite (S05.3), posée au centre de la pièce en (6 000, 3 000).
 const REFEND: [f64; 2] = [4000.0, 1500.0];
-const CLOISON: [f64; 2] = [6000.0, 3000.0];
+const CLOISON: [f64; 2] = [7200.0, 3000.0];
 
 #[test]
 fn req02_etat_des_lieux() {

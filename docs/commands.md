@@ -55,6 +55,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
+| Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
@@ -2475,6 +2476,128 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `room_not_found`.
 
 Schéma : [`commands/room.update.schema.json`](commands/room.update.schema.json)
+
+## Étiquettes de pièces (`room_label.*`)
+
+Chaque pièce porte en plan une étiquette dont le texte est recalculé à chaque lecture : il suit
+toujours le nom, le contour et le plafond de la pièce. Champs possibles, une ligne chacun dans
+l'ordre du style : `name`, `floor_area` (surface au sol), `habitable_area` (surface habitable selon
+la règle du pays, ligne omise sans règle), `height` (hauteur sous plafond ; minimale et maximale
+sous un plafond rampant, `h 1,00–2,60 m`). Surfaces en m² à deux décimales, séparateur décimal de
+la langue du projet (`20,00 m²` en français, `20.00 m²` en anglais). L'étiquette se place au point
+intérieur le plus éloigné des bords de la pièce, sauf si elle a été déplacée ; une étiquette
+déplacée qui se retrouve hors de sa pièce après un changement des murs redevient automatique, dans
+la même opération d'historique. Le style est rangé par niveau (vue plan) ; par défaut : nom et
+surface au sol, police normale, 2,5 mm, sans cadre. La taille est en mm papier : le texte imprimé
+garde la même hauteur à toutes les échelles. Libellés : clés `label-room-*`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `room_label.list` | read | Liste les étiquettes de pièces avec leur position et leurs lignes de texte. |
+| `room_label.move` | write | Place l'étiquette d'une pièce en un point de la pièce, ou la remet en position automatique. |
+| `room_label.restore` | write | Remet les styles d'étiquettes de pièces tels qu'ils étaient (annulation). |
+| `room_label.style` | write | Règle les étiquettes de pièces d'une vue : champs affichés, police, taille en mm papier et cadre. |
+
+### `room_label.list`
+
+**read** : Liste les étiquettes de pièces avec leur position et leurs lignes de texte.
+
+- En bref : lecture ; entrée `{doc, level_id?}` ; sortie `{levels: [{level_id, style, labels: [{room_id, level_id, point, moved, lines}]}]}` ; `lines` : textes affichés, dans l'ordre des champs du style
+- Story : S05.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement les étiquettes de ce niveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `levels` | tableau de LevelLabels | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/room_label.list.schema.json`](commands/room_label.list.schema.json)
+
+### `room_label.move`
+
+**write** : Place l'étiquette d'une pièce en un point de la pièce, ou la remet en position automatique.
+
+- En bref : entrée `{doc, room_id, point: [x, y] | null}` ; `null` remet la position automatique ; sortie `{room_id}` ; inverse : `room_label.move` avec la position précédente (`null` = automatique)
+- Erreurs : `doc_not_found`, `room_not_found`, `point_outside_room`
+- Story : S05.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `point` | tableau de nombre ou `null` | non | Nouveau centre de l'étiquette `[x, y]` en mm, dans la pièce ; `null` : position automatique. |
+| `room_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `room_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `point_outside_room`, `room_not_found`.
+
+Schéma : [`commands/room_label.move.schema.json`](commands/room_label.move.schema.json)
+
+### `room_label.restore`
+
+**write** : Remet les styles d'étiquettes de pièces tels qu'ils étaient (annulation).
+
+- En bref : entrée `{doc, room_labels}` ; remet les styles d'étiquettes par niveau ; sert d'annulation ; sortie `{}` ; inverse : `room_label.restore`
+- Story : S05.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `room_labels` | objet | oui | Styles d'étiquettes des vues plan, par niveau, à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/room_label.restore.schema.json`](commands/room_label.restore.schema.json)
+
+### `room_label.style`
+
+**write** : Règle les étiquettes de pièces d'une vue : champs affichés, police, taille en mm papier et cadre.
+
+- En bref : entrée `{doc, view_id?, fields: ["name"|"floor_area"|"habitable_area"|"height"], font?: "regular"|"bold", size_mm?, frame?: bool}` ; `view_id` : vue plan (`plan` par défaut) ou vue enregistrée, le style vaut pour son niveau ; `font`, `size_mm`, `frame` absents : inchangés ; sortie `{count}` (étiquettes du niveau) ; inverse : `room_label.restore`
+- Erreurs : `doc_not_found`, `view_not_found`, `invalid_input` (aucun champ, champ en double, taille nulle ou négative)
+- Story : S05.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `fields` | tableau de `name`, `floor_area`, `habitable_area`, `height` | oui | Champs affichés, une ligne chacun dans cet ordre : `name`, `floor_area`, `habitable_area`, `height`. |
+| `font` | `regular`, `bold` ou `null` | non | Police : `regular` ou `bold` ; absente : inchangée. |
+| `frame` | booléen ou `null` | non | Cadre autour des étiquettes ; absent : inchangé. |
+| `size_mm` | nombre ou `null` | non | Hauteur des textes en mm sur le papier ; absente : inchangée. |
+| `view_id` | texte | non | Vue plan (`plan` par défaut) ou vue enregistrée : le style vaut pour son niveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `count` | entier (min 0) | oui | Nombre d'étiquettes de la vue concernées. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/room_label.style.schema.json`](commands/room_label.style.schema.json)
 
 ## Règles (`rules.*`)
 

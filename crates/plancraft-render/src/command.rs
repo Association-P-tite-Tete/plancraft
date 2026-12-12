@@ -253,6 +253,10 @@ impl Query<Workspace> for ViewRender {
         scene
             .items
             .extend(crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?);
+        // Étiquettes des pièces visibles (S05.3), taille en mm papier à l'échelle de la vue.
+        scene
+            .items
+            .extend(crate::room_label::plan_items(&shown, v.scale));
         // Objets à cadrer : ils doivent exister ; leur niveau sert de niveau par défaut.
         let mut target: Option<[f64; 4]> = input.bbox.or(saved.and_then(|s| s.bbox));
         let mut level = input.level_id;

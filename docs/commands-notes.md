@@ -444,6 +444,42 @@ projet. Usages : `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`,
 - `phase` (S16.1) : pièces selon l'état de cette phase, recalculées avec les seuls murs qu'elle montre ; le modèle n'est pas changé.
 - Story : S05.1, S16.1
 
+# Domaine room_label : Étiquettes de pièces
+
+Chaque pièce porte en plan une étiquette dont le texte est recalculé à chaque lecture : il suit
+toujours le nom, le contour et le plafond de la pièce. Champs possibles, une ligne chacun dans
+l'ordre du style : `name`, `floor_area` (surface au sol), `habitable_area` (surface habitable selon
+la règle du pays, ligne omise sans règle), `height` (hauteur sous plafond ; minimale et maximale
+sous un plafond rampant, `h 1,00–2,60 m`). Surfaces en m² à deux décimales, séparateur décimal de
+la langue du projet (`20,00 m²` en français, `20.00 m²` en anglais). L'étiquette se place au point
+intérieur le plus éloigné des bords de la pièce, sauf si elle a été déplacée ; une étiquette
+déplacée qui se retrouve hors de sa pièce après un changement des murs redevient automatique, dans
+la même opération d'historique. Le style est rangé par niveau (vue plan) ; par défaut : nom et
+surface au sol, police normale, 2,5 mm, sans cadre. La taille est en mm papier : le texte imprimé
+garde la même hauteur à toutes les échelles. Libellés : clés `label-room-*`.
+
+## room_label.style
+
+- En bref : entrée `{doc, view_id?, fields: ["name"|"floor_area"|"habitable_area"|"height"], font?: "regular"|"bold", size_mm?, frame?: bool}` ; `view_id` : vue plan (`plan` par défaut) ou vue enregistrée, le style vaut pour son niveau ; `font`, `size_mm`, `frame` absents : inchangés ; sortie `{count}` (étiquettes du niveau) ; inverse : `room_label.restore`
+- Erreurs : `doc_not_found`, `view_not_found`, `invalid_input` (aucun champ, champ en double, taille nulle ou négative)
+- Story : S05.3
+
+## room_label.move
+
+- En bref : entrée `{doc, room_id, point: [x, y] | null}` ; `null` remet la position automatique ; sortie `{room_id}` ; inverse : `room_label.move` avec la position précédente (`null` = automatique)
+- Erreurs : `doc_not_found`, `room_not_found`, `point_outside_room`
+- Story : S05.3
+
+## room_label.list
+
+- En bref : lecture ; entrée `{doc, level_id?}` ; sortie `{levels: [{level_id, style, labels: [{room_id, level_id, point, moved, lines}]}]}` ; `lines` : textes affichés, dans l'ordre des champs du style
+- Story : S05.3
+
+## room_label.restore
+
+- En bref : entrée `{doc, room_labels}` ; remet les styles d'étiquettes par niveau ; sert d'annulation ; sortie `{}` ; inverse : `room_label.restore`
+- Story : S05.3
+
 # Domaine slab : Planchers
 
 Chaque niveau a un plancher **de niveau** (`basis: {kind: "level"}`), créé avec lui, qui couvre

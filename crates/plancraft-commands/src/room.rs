@@ -82,6 +82,8 @@ pub fn detect_level(level: &mut Level, types: &[WallType], language: &str) -> De
             Some(ri) => {
                 room.polygon = regions[ri].clone();
                 room.state = RoomState::Closed;
+                // Étiquette déplacée restée hors de la pièce : de nouveau automatique (S05.3/REQ-07).
+                crate::room_label::keep_inside(&mut room);
                 out.updated.push(room.id);
                 level.rooms.push(room);
             }
@@ -118,6 +120,7 @@ pub fn detect_level(level: &mut Level, types: &[WallType], language: &str) -> De
             polygon: region,
             state: RoomState::Closed,
             ceiling: None,
+            label_point: None,
         });
         out.created.push(id);
     }
@@ -514,6 +517,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(RoomUpdate)?;
     reg.register_mutation(RoomRestore)?;
     reg.register_query(RoomList)?;
+    crate::room_label::register(reg)?;
     reg.set_after_mutation(after_mutation);
     Ok(())
 }

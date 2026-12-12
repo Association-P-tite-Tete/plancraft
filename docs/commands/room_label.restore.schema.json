@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les styles d'étiquettes de pièces tels qu'ils étaient (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "RoomLabelField": {
+        "description": "Champ affiché dans une étiquette de pièce, une ligne par champ, dans l'ordre du style.",
+        "oneOf": [
+          {
+            "const": "name",
+            "description": "Nom de la pièce.",
+            "type": "string"
+          },
+          {
+            "const": "floor_area",
+            "description": "Surface au sol (S05.2).",
+            "type": "string"
+          },
+          {
+            "const": "habitable_area",
+            "description": "Surface habitable selon la règle du pays (S05.2) ; ligne omise sans règle.",
+            "type": "string"
+          },
+          {
+            "const": "height",
+            "description": "Hauteur sous plafond ; minimale et maximale sous un plafond rampant.",
+            "type": "string"
+          }
+        ]
+      },
+      "RoomLabelFont": {
+        "description": "Police des étiquettes : police à traits du projet, normale ou grasse.",
+        "enum": [
+          "regular",
+          "bold"
+        ],
+        "type": "string"
+      },
+      "RoomLabelStyle": {
+        "additionalProperties": false,
+        "description": "Style des étiquettes de pièces d'une vue plan.",
+        "properties": {
+          "fields": {
+            "description": "Champs affichés, une ligne chacun, sans doublon.",
+            "items": {
+              "$ref": "#/$defs/RoomLabelField"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "font": {
+            "$ref": "#/$defs/RoomLabelFont"
+          },
+          "frame": {
+            "description": "Cadre autour de l'étiquette.",
+            "type": "boolean"
+          },
+          "size_mm": {
+            "description": "Hauteur des capitales en mm sur le papier, quelle que soit l'échelle.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "fields",
+          "size_mm"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "room_labels": {
+        "additionalProperties": {
+          "$ref": "#/$defs/RoomLabelStyle"
+        },
+        "description": "Styles d'étiquettes des vues plan, par niveau, à remettre.",
+        "type": "object"
+      }
+    },
+    "required": [
+      "doc",
+      "room_labels"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "room_label.restore"
+}

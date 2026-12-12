@@ -18,6 +18,7 @@ pub mod index;
 pub mod mesh;
 pub mod model;
 pub mod phase;
+pub mod room_label;
 pub mod scene;
 pub mod text;
 pub mod tools;

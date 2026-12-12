@@ -268,6 +268,21 @@ fn s01_5_req05_calque_masque() {
             &mut t.ws,
         )
         .unwrap();
+    // Calque des pièces masqué aussi : leurs étiquettes (S05.3) sont dessinées en noir.
+    let pieces = layers
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["default_for"] == "room")
+        .unwrap()["layer_id"]
+        .clone();
+    t.reg
+        .execute(
+            "layer.update",
+            json!({"doc": doc, "layer_id": pieces, "visibility": {"plan": false}}),
+            &mut t.ws,
+        )
+        .unwrap();
     let (_, img) = t.render(input).unwrap().unwrap();
     assert_eq!(dark_px(&img), 0);
 }

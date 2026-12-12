@@ -78,6 +78,10 @@ pub struct Project {
     /// à chaque lecture : elles suivent toujours les murs et les ouvertures (REQ-06).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub dimensions: BTreeMap<ProjectId, ViewDimensions>,
+    /// Style des étiquettes de pièces des vues plan (S05.3), par niveau ; absent : nom et
+    /// surface au sol en 2,5 mm. Le texte des étiquettes est recalculé à chaque lecture.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub room_labels: BTreeMap<ProjectId, crate::RoomLabelStyle>,
     /// Vues enregistrées (S06.6) : niveau, calques visibles, phase, échelle, style et cadrage,
     /// réappliqués à la demande ; elles dessinent toujours l'état courant du modèle (REQ-07).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -954,6 +958,10 @@ pub struct Room {
     /// plafond du niveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ceiling: Option<Ceiling>,
+    /// Position de l'étiquette déplacée à la main (S05.3), en mm dans le repère du niveau ;
+    /// absente : point intérieur le plus éloigné des bords, recalculé avec la pièce.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label_point: Option<[f64; 2]>,
 }
 
 /// Pan de plafond incliné (S04.4) : plan qui part d'une ligne basse et monte, avec sa pente, du
@@ -1078,6 +1086,7 @@ impl Project {
             object_layers: BTreeMap::new(),
             elevations: Vec::new(),
             dimensions: BTreeMap::new(),
+            room_labels: BTreeMap::new(),
             views: Vec::new(),
             phases: BTreeMap::new(),
             phase_styles: BTreeMap::new(),

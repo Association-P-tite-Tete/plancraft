@@ -20,6 +20,7 @@ pub mod annotation;
 pub mod ceiling;
 pub mod dimension;
 pub mod elevation;
+pub mod label;
 pub mod rooms;
 pub mod slabs;
 pub mod stairs;

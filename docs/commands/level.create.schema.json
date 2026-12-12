@@ -411,6 +411,19 @@
             "format": "uuid",
             "type": "string"
           },
+          "label_point": {
+            "description": "Position de l'étiquette déplacée à la main (S05.3), en mm dans le repère du niveau ;\nabsente : point intérieur le plus éloigné des bords, recalculé avec la pièce.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "name": {
             "minLength": 1,
             "type": "string"
