@@ -75,12 +75,14 @@ fn s02_6_req02_marquage_long_running() {
         .unwrap()
         .output;
     assert_eq!(d["long_running"], true);
-    // Aucune commande publiée n'est encore longue (rendu HD, exports, import : stories à venir).
+    // Commandes publiées longues : les exports (S12.2) ; rendu HD et imports viendront ensuite.
     let published = registry();
-    assert!(published
+    let long: Vec<&str> = published
         .names()
-        .iter()
-        .all(|n| !published.is_long_running(n)));
+        .into_iter()
+        .filter(|n| published.is_long_running(n))
+        .collect();
+    assert_eq!(long, ["export.ifc"]);
 }
 
 #[test]

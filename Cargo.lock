@@ -1592,10 +1592,12 @@ dependencies = [
 name = "plancraft-io"
 version = "0.0.1"
 dependencies = [
+ "plancraft-geom",
  "plancraft-model",
  "schemars",
  "serde",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]
