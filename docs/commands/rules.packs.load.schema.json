@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Charge à chaud un pack de règles depuis son dossier (manifeste pack.json et un fichier par domaine), sans redémarrer.",
+  "errors": [
+    "command_not_found",
+    "file_not_found",
+    "invalid_input",
+    "invalid_pack",
+    "io_error",
+    "pack_conflict"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "path": {
+        "description": "Dossier du pack (`…/<juridiction>/`, avec `pack.json` et un `<domaine>.json` par domaine).",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "path"
+    ],
+    "title": "PacksLoadInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "jurisdiction": {
+        "type": "string"
+      },
+      "rules": {
+        "description": "Nombre de règles chargées.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "jurisdiction",
+      "rules"
+    ],
+    "title": "PacksLoadOutput",
+    "type": "object"
+  },
+  "title": "rules.packs.load"
+}

@@ -24,6 +24,9 @@
           },
           "status": "unverified"
         }
+      ],
+      "cases": [
+        {"name": "pas de Blondel", "date": "2026-12-12", "parameters": {"min_pace": 600, "max_pace": 640}}
       ]
     },
     {
@@ -49,6 +52,9 @@
           },
           "status": "unverified"
         }
+      ],
+      "cases": [
+        {"name": "hauteur de marche", "date": "2026-12-12", "parameters": {"target_height": 175, "max_height": 200}}
       ]
     },
     {
@@ -73,6 +79,9 @@
           },
           "status": "unverified"
         }
+      ],
+      "cases": [
+        {"name": "échappée", "date": "2026-12-12", "parameters": {"min_headroom": 1900}}
       ]
     }
   ]

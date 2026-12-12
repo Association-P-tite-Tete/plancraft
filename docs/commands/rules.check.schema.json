@@ -37,6 +37,10 @@
       "Finding": {
         "description": "Écart relevé par un contrôle (REQ-07).",
         "properties": {
+          "jurisdiction": {
+            "description": "Juridiction du pack qui a servi la règle (S23.1).",
+            "type": "string"
+          },
           "message_key": {
             "description": "`finding-below-min` ou `finding-above-max`.",
             "type": "string"
@@ -60,6 +64,7 @@
         },
         "required": [
           "rule_id",
+          "jurisdiction",
           "severity",
           "message_key",
           "object_ids",
