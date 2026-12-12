@@ -330,3 +330,16 @@ legend-phase-kept = Existant conservé
 legend-phase-demolished = À démolir
 legend-phase-new = Neuf
 error-phase-not-applicable = L'objet « { $object_id } » ne porte pas de phase ici : une pièce suit ses murs, un plancher lié au niveau ou à une pièce ne se supprime pas.
+
+# Propositions (S13.2)
+proposal-create-summary = Prépare une proposition : exécute une suite de commandes sur une copie du projet, sans toucher l'original.
+proposal-preview-summary = Montre une proposition : image de la copie (ou avant/après côte à côte) et objets ajoutés, supprimés ou modifiés.
+proposal-apply-summary = Applique une proposition au projet après accord de l'utilisateur, en une seule opération d'historique ; la rejoue si le projet a changé.
+proposal-discard-summary = Supprime une proposition sans l'appliquer.
+confirm-proposal-apply = Appliquer la proposition « { $title } » ({ $steps } étape(s)) au projet ?
+confirm-choice-apply = Appliquer
+confirm-choice-decline = Refuser
+error-proposal-not-found = Proposition « { $proposal_id } » introuvable.
+error-proposal-conflict = La proposition ne s'applique plus au projet modifié : l'étape { $step } ({ $command }) échoue ({ $cause }). Rien n'a été changé.
+error-step-failed = L'étape { $step } ({ $command }) de la proposition échoue ({ $cause }).
+error-step-not-allowed = « { $command } » ne modifie pas le projet : une proposition ne contient que des commandes de modification.

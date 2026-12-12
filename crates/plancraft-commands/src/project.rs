@@ -315,6 +315,9 @@ pub struct Document {
     pub views: BTreeMap<String, crate::view::PlanView>,
     /// Vues 3D ouvertes (S06.2), par identifiant ; non enregistrées dans le fichier.
     pub views_3d: BTreeMap<String, crate::view3d::View3d>,
+    /// Propositions en attente de validation (S13.2), par identifiant ; état de session, non
+    /// enregistré dans le fichier. Partagées pour que la copie du document reste légère.
+    pub proposals: BTreeMap<String, Arc<crate::proposal::Proposal>>,
 }
 
 /// État de sauvegarde d'un document : révision courante (chaque modification ou annulation
@@ -347,6 +350,7 @@ impl Document {
             save_state: SaveState::default(),
             views: crate::view::default_views(),
             views_3d: crate::view3d::default_views(),
+            proposals: BTreeMap::new(),
         }
     }
 }
@@ -633,6 +637,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::site::register(reg)?;
     crate::dimension::register(reg)?;
     crate::annotation::register(reg)?;
+    crate::proposal::register(reg)?;
     crate::history::register(reg)
 }
 

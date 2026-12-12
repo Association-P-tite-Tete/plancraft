@@ -265,3 +265,16 @@ legend-phase-kept = Existing to keep
 legend-phase-demolished = To demolish
 legend-phase-new = New
 error-phase-not-applicable = Object "{ $object_id }" has no phase here: a room follows its walls, and a floor tied to a level or a room cannot be deleted.
+
+# Proposals (S13.2)
+proposal-create-summary = Prepares a proposal: runs a list of commands on a copy of the project, leaving the original untouched.
+proposal-preview-summary = Shows a proposal: image of the copy (or before/after side by side) and the objects added, removed or modified.
+proposal-apply-summary = Applies a proposal to the project once the user agrees, as a single history operation; replays it if the project has changed.
+proposal-discard-summary = Deletes a proposal without applying it.
+confirm-proposal-apply = Apply the proposal "{ $title }" ({ $steps } step(s)) to the project?
+confirm-choice-apply = Apply
+confirm-choice-decline = Decline
+error-proposal-not-found = Proposal "{ $proposal_id }" not found.
+error-proposal-conflict = The proposal no longer applies to the changed project: step { $step } ({ $command }) fails ({ $cause }). Nothing was changed.
+error-step-failed = Step { $step } ({ $command }) of the proposal fails ({ $cause }).
+error-step-not-allowed = "{ $command }" does not modify the project: a proposal only holds modifying commands.

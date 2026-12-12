@@ -20,6 +20,8 @@ pub mod mesh;
 pub mod model;
 pub mod model3d;
 pub mod phase;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod proposal;
 pub mod scene;
 pub mod section;
 pub mod site;

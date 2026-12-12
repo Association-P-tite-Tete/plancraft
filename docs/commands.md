@@ -62,6 +62,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
+| Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
@@ -2404,6 +2405,137 @@ Aucun champ.
 Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/project.set_info.schema.json`](commands/project.set_info.schema.json)
+
+## Propositions (`proposal.*`)
+
+Boucle de dialogue avec l'assistant (S13.2) : il prépare une modification sous forme de
+proposition, la montre en image, et ne l'applique qu'après l'accord de l'utilisateur. Une
+proposition est un état de session du document : elle n'est jamais enregistrée dans le fichier
+et disparaît à sa fermeture. Ses étapes sont gardées telles que l'historique les enregistre
+(identifiants générés compris) : l'application recrée les mêmes objets, avec les mêmes
+identifiants que dans l'aperçu.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `proposal.apply` | session | Applique une proposition au projet après accord de l'utilisateur, en une seule opération d'historique ; la rejoue si le projet a changé. |
+| `proposal.create` | session | Prépare une proposition : exécute une suite de commandes sur une copie du projet, sans toucher l'original. |
+| `proposal.discard` | session | Supprime une proposition sans l'appliquer. |
+| `proposal.preview` | read | Montre une proposition : image de la copie (ou avant/après côte à côte) et objets ajoutés, supprimés ou modifiés. |
+
+### `proposal.apply`
+
+**session** : Applique une proposition au projet après accord de l'utilisateur, en une seule opération d'historique ; la rejoue si le projet a changé.
+
+- En bref : entrée `{doc, proposal_id}` (et `confirm?: "ask"|"auto"` en MCP) ; sortie `{applied, conflicts: [{id, category, level_id}]}` ; `applied` : nombre d'opérations d'historique, toutes dans un seul groupe au titre de la proposition (un seul Annuler la retire) ; la proposition appliquée est supprimée
+- Validation : point `apply` (choix `apply` par défaut, ou `decline`) avec l'aperçu de la vue plan du projet proposé ; en MCP, résultat `input_required` (MRTR) ; un refus rend `confirmation_declined` et laisse le projet et la proposition tels quels
+- Projet modifié depuis la création : les étapes sont rejouées sur l'état courant ; `conflicts` liste les objets modifiés à la fois par l'utilisateur et par la proposition ; une étape qui ne passe plus rend `proposal_conflict` (`step`, `command`, `cause`) sans rien modifier
+- Erreurs : `doc_not_found`, `proposal_not_found`, `proposal_conflict`, `input_required`, `confirmation_declined`
+- Story : S13.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `proposal_id` | texte | oui | Proposition à appliquer. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `applied` | entier (min 0) | oui | Nombre d'opérations d'historique appliquées (étapes de la proposition), toutes dans un même groupe. Un refus rend l'erreur `confirmation_declined` : le projet et la proposition restent tels quels. |
+| `conflicts` | tableau de Conflict | oui | Objets modifiés à la fois dans le projet depuis la création et par la proposition ; la proposition a été rejouée sur l'état courant. |
+
+Erreurs : `command_not_found`, `confirmation_declined`, `doc_not_found`, `input_required`, `invalid_input`, `proposal_conflict`, `proposal_not_found`.
+
+Schéma : [`commands/proposal.apply.schema.json`](commands/proposal.apply.schema.json)
+
+### `proposal.create`
+
+**session** : Prépare une proposition : exécute une suite de commandes sur une copie du projet, sans toucher l'original.
+
+- En bref : entrée `{doc, title, steps: [{command, input}]}` ; sortie `{proposal_id, results}` (sortie de chaque étape) ; exécute les étapes sur une copie du projet, l'original et son historique ne changent pas ; hors historique
+- Étapes : commandes de nature `write` seulement ; leur champ `doc` est remplacé par la copie (il peut être omis) ; les validations des étapes prennent leur choix par défaut (l'accord porte sur la proposition entière)
+- Erreurs : `doc_not_found`, `step_failed` (`step`, `command`, `cause`, `cause_params` ; `cause` vaut `step_not_allowed` pour une commande qui n'est pas `write`) ; rien n'est créé
+- Story : S13.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `steps` | tableau de ProposalStep | oui | Commandes modifiantes à exécuter dans l'ordre sur la copie. |
+| `title` | texte | oui | Titre montré à l'utilisateur (« Ouvrir la cuisine sur le séjour »). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `proposal_id` | texte | oui | Identifiant de la proposition, à redonner à `proposal.preview`, `apply` et `discard`. |
+| `results` | tableau de valeur JSON | oui | Sortie de chaque étape, dans l'ordre (identifiants créés dans la copie, gardés à l'application). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `step_failed`.
+
+Schéma : [`commands/proposal.create.schema.json`](commands/proposal.create.schema.json)
+
+### `proposal.discard`
+
+**session** : Supprime une proposition sans l'appliquer.
+
+- En bref : entrée `{doc, proposal_id}` ; sortie `{}` ; supprime la proposition sans l'appliquer ; hors historique
+- Erreurs : `doc_not_found`, `proposal_not_found`
+- Story : S13.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `proposal_id` | texte | oui | Proposition à supprimer. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `proposal_not_found`.
+
+Schéma : [`commands/proposal.discard.schema.json`](commands/proposal.discard.schema.json)
+
+### `proposal.preview`
+
+**read** : Montre une proposition : image de la copie (ou avant/après côte à côte) et objets ajoutés, supprimés ou modifiés.
+
+- En bref : entrée `{doc, proposal_id, view?, level_id?, compare?: bool, width?, height?}` ; sortie `{png_base64, width, height, compare, diff: {added, removed, modified}}` ; lecture seule ; en MCP l'image est aussi rendue en contenu image
+- Différences : objets (`{id, category, level_id}`) ajoutés, supprimés ou modifiés par rapport au projet courant
+- `compare: true` : état actuel à gauche, état proposé à droite, au même niveau et au même cadrage (emprise commune), séparés par un trait ; `width` est la largeur de chaque moitié (image de `2 × width + 4` pixels, 4096 au plus)
+- Erreurs : `doc_not_found`, `proposal_not_found`, `view_not_found`, `level_not_found`, `image_too_large`, `render_unavailable`
+- Story : S13.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `compare` | booléen | non | Avant/après : l'état actuel à gauche, l'état proposé à droite, au même cadrage. |
+| `doc` | texte | oui | Document visé. |
+| `height` | entier ou `null` (min 1) | non | Hauteur en pixels (768 par défaut). |
+| `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue. |
+| `proposal_id` | texte | oui | Proposition à montrer. |
+| `view` | texte | non | Vue, comme pour `view.render` (`plan` par défaut). |
+| `width` | entier ou `null` (min 1) | non | Largeur d'une image en pixels (1024 par défaut) ; avant/après : largeur de chaque moitié. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `compare` | booléen | oui | Image avant/après. |
+| `diff` | Diff | oui | Objets ajoutés, supprimés et modifiés par la proposition. |
+| `height` | entier (min 0) | oui |  |
+| `png_base64` | texte | oui | Image PNG encodée en base64 (contenu image en MCP). |
+| `width` | entier (min 0) | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `proposal_not_found`, `render_unavailable`, `view_not_found`.
+
+Schéma : [`commands/proposal.preview.schema.json`](commands/proposal.preview.schema.json)
 
 ## Pièces (`room.*`)
 

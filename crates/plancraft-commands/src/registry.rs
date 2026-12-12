@@ -27,6 +27,11 @@ type SessionFn<C> = Box<dyn Fn(Value, &mut C) -> Result<Value, CommandError> + S
 type BuiltinFn<C> = fn(&Registry<C>, Value) -> Result<Value, CommandError>;
 /// Commande qui a besoin du registre et du contexte (historique : annuler, rétablir, rejouer).
 pub type MetaFn<C> = fn(&Registry<C>, Value, &mut C) -> Result<Value, CommandError>;
+/// Comme [`MetaFn`], avec l'origine de l'appel : `Some` quand l'appel est enregistré dans
+/// l'historique, `None` sinon. Une commande qui exécute d'autres commandes en les enregistrant
+/// (application d'une proposition, S13.2) leur transmet ainsi son origine.
+pub type MetaFromFn<C> =
+    fn(&Registry<C>, Value, &mut C, Option<Origin>) -> Result<Value, CommandError>;
 /// Enregistreur appelé sur le contexte après chaque commande modifiante réussie.
 pub type Recorder<C> = fn(&mut C, Record);
 
@@ -36,6 +41,7 @@ enum Run<C> {
     Session(SessionFn<C>),
     Builtin(BuiltinFn<C>),
     Meta(Kind, MetaFn<C>),
+    MetaFrom(Kind, MetaFromFn<C>),
 }
 
 pub(crate) struct Entry<C> {
@@ -57,7 +63,7 @@ impl<C> Entry<C> {
             Run::Mutation(_) => Kind::Write,
             Run::Session(_) => Kind::Session,
             Run::Query(_) | Run::Builtin(_) => Kind::Read,
-            Run::Meta(kind, _) => kind,
+            Run::Meta(kind, _) | Run::MetaFrom(kind, _) => kind,
         }
     }
 }
@@ -142,6 +148,16 @@ impl<C: Clone + 'static> Registry<C> {
         run: MetaFn<C>,
     ) -> Result<(), CommandError> {
         self.insert::<I>(Run::Meta(kind, run))
+    }
+
+    /// Comme [`Registry::register_meta`], pour une commande qui reçoit l'origine de l'appel
+    /// (S13.2).
+    pub fn register_meta_from<I: CommandInfo>(
+        &mut self,
+        kind: Kind,
+        run: MetaFromFn<C>,
+    ) -> Result<(), CommandError> {
+        self.insert::<I>(Run::MetaFrom(kind, run))
     }
 
     /// Branche le contrôle commun appelé après chaque commande modifiante, avant sa suite.
@@ -287,21 +303,9 @@ impl<C: Clone + 'static> Registry<C> {
                     inverse: Some(inverse),
                 })
             }
-            Run::Meta(kind, run) => {
-                if *kind == Kind::Read {
-                    let mut scratch = ctx.clone();
-                    return Ok(Outcome {
-                        output: run(self, input, &mut scratch)?,
-                        inverse: None,
-                    });
-                }
-                let mut work = ctx.clone();
-                let output = run(self, input, &mut work)?;
-                *ctx = work;
-                Ok(Outcome {
-                    output,
-                    inverse: None,
-                })
+            Run::Meta(kind, run) => self.run_meta(*kind, ctx, |work| run(self, input, work)),
+            Run::MetaFrom(kind, run) => {
+                self.run_meta(*kind, ctx, |work| run(self, input, work, record))
             }
             Run::Session(run) => {
                 let mut work = ctx.clone();
@@ -313,6 +317,29 @@ impl<C: Clone + 'static> Registry<C> {
                 })
             }
         }
+    }
+
+    /// Commande méta : sur une copie jetée (lecture) ou remise en place si elle réussit.
+    fn run_meta(
+        &self,
+        kind: Kind,
+        ctx: &mut C,
+        run: impl FnOnce(&mut C) -> Result<Value, CommandError>,
+    ) -> Result<Outcome, CommandError> {
+        if kind == Kind::Read {
+            let mut scratch = ctx.clone();
+            return Ok(Outcome {
+                output: run(&mut scratch)?,
+                inverse: None,
+            });
+        }
+        let mut work = ctx.clone();
+        let output = run(&mut work)?;
+        *ctx = work;
+        Ok(Outcome {
+            output,
+            inverse: None,
+        })
     }
 
     /// Exécute l'inverse rendu par une commande modifiante (utilisé par l'historique, S01.3).

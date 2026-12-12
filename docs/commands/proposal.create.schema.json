@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Prépare une proposition : exécute une suite de commandes sur une copie du projet, sans toucher l'original.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "step_failed"
+  ],
+  "input": {
+    "$defs": {
+      "ProposalStep": {
+        "additionalProperties": false,
+        "description": "Étape d'une proposition : une commande modifiante du registre et son entrée.",
+        "properties": {
+          "command": {
+            "description": "Nom de la commande (nature `write`).",
+            "type": "string"
+          },
+          "input": {
+            "default": {},
+            "description": "Entrée de la commande ; son champ `doc` est remplacé par le document de la proposition."
+          }
+        },
+        "required": [
+          "command"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "steps": {
+        "description": "Commandes modifiantes à exécuter dans l'ordre sur la copie.",
+        "items": {
+          "$ref": "#/$defs/ProposalStep"
+        },
+        "minItems": 1,
+        "type": "array"
+      },
+      "title": {
+        "description": "Titre montré à l'utilisateur (« Ouvrir la cuisine sur le séjour »).",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "title",
+      "steps"
+    ],
+    "title": "CreateInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "proposal_id": {
+        "description": "Identifiant de la proposition, à redonner à `proposal.preview`, `apply` et `discard`.",
+        "type": "string"
+      },
+      "results": {
+        "description": "Sortie de chaque étape, dans l'ordre (identifiants créés dans la copie, gardés à\nl'application).",
+        "items": true,
+        "type": "array"
+      }
+    },
+    "required": [
+      "proposal_id",
+      "results"
+    ],
+    "title": "CreateOutput",
+    "type": "object"
+  },
+  "title": "proposal.create"
+}
