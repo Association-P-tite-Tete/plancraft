@@ -372,6 +372,9 @@ pub struct Workspace {
     env: Arc<dyn Env>,
     /// Progression de la commande longue en cours, branchée par l'appelant (S02.6).
     progress: Option<Arc<dyn Progress>>,
+    /// Packs de règles de la session : `None` tant qu'aucun pack n'est chargé à chaud (packs
+    /// embarqués seuls, S23.1).
+    rules: Option<Arc<plancraft_rules::Referential>>,
     /// Mode de validation et réponses de la commande en cours (S02.7).
     confirmation: crate::confirm::Confirmation,
     /// Rendu des aperçus de validation, branché par l'appelant qui sait rendre (S02.7/REQ-02).
@@ -388,9 +391,30 @@ impl Workspace {
             next_doc: 1,
             env,
             progress: None,
+            rules: None,
             confirmation: crate::confirm::Confirmation::default(),
             previewer: None,
         }
+    }
+
+    /// Packs de règles servis aux commandes `rules.*` : les packs embarqués et ceux chargés à
+    /// chaud par `rules.packs.load` (S23.1).
+    pub fn referential(&self) -> &plancraft_rules::Referential {
+        self.rules
+            .as_deref()
+            .unwrap_or_else(|| plancraft_rules::Referential::builtin())
+    }
+
+    /// Ajoute un pack de règles à la session (`pack_conflict` si sa juridiction est déjà
+    /// chargée).
+    pub fn add_rule_pack(
+        &mut self,
+        pack: plancraft_rules::Pack,
+    ) -> Result<(), plancraft_rules::RuleError> {
+        let rules = self
+            .rules
+            .get_or_insert_with(|| Arc::new(plancraft_rules::Referential::builtin().clone()));
+        Arc::make_mut(rules).add(pack)
     }
 
     /// Règle la validation des commandes suivantes (S02.7) : mode et réponses par point.
@@ -626,6 +650,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::ceiling::register(reg)?;
     crate::io::register(reg)?;
     crate::surface::register(reg)?;
+    crate::lot::register(reg)?;
     crate::planning_area::register(reg)?;
     crate::slab_opening::register(reg)?;
     crate::stair::register(reg)?;
@@ -638,6 +663,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::dimension::register(reg)?;
     crate::annotation::register(reg)?;
     crate::proposal::register(reg)?;
+    crate::underlay::register(reg)?;
     crate::history::register(reg)
 }
 

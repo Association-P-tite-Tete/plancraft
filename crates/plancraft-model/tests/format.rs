@@ -35,6 +35,7 @@ fn sample() -> Project {
         slabs: Vec::new(),
         slab_openings: Vec::new(),
         stairs: Vec::new(),
+        underlays: Vec::new(),
     });
     p.levels.push(Level {
         id: id(4),
@@ -49,6 +50,7 @@ fn sample() -> Project {
         slabs: Vec::new(),
         slab_openings: Vec::new(),
         stairs: Vec::new(),
+        underlays: Vec::new(),
     });
     p
 }
@@ -161,6 +163,7 @@ fn req05_aller_retour_par_proprietes() {
                 slabs: Vec::new(),
                 slab_openings: Vec::new(),
                 stairs: Vec::new(),
+                underlays: Vec::new(),
             });
         }
         if next() % 2 == 0 {
@@ -436,6 +439,8 @@ fn s04_4_plafond_de_piece() {
             [0.0, 4000.0],
         ]],
         state: Default::default(),
+        lot_id: None,
+        label_point: None,
         ceiling: Some(plancraft_model::Ceiling {
             planes: vec![plancraft_model::CeilingPlane {
                 low_line: [[0.0, 0.0], [5000.0, 0.0]],
@@ -695,7 +700,8 @@ fn s06_6_vues_enregistrees_et_migration() {
             "Électricité",
             "Plomberie",
             "Démolition",
-            "Projet"
+            "Projet",
+            "Lots"
         ]
     );
     let elec = &p.views[1];
@@ -847,5 +853,160 @@ fn s20_1_terrain_et_migration() {
     assert_eq!(v["site"]["level0_ngf"], json!(245500.0));
     let v21: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
     assert!(v21.get("site").is_none());
-    assert_eq!(plancraft_model::v21_to_v22(v21.clone()).unwrap(), v21);
+}
+
+/// S12.1 : calques de fond des niveaux (format v23), relus à l'identique ; un fichier v22 n'a
+/// rien à réécrire.
+#[test]
+fn s12_1_calques_de_fond_et_migration() {
+    let mut p = sample();
+    p.levels[0].underlays.push(plancraft_model::Underlay {
+        id: plancraft_model::ProjectId::from_u128(91),
+        name: Some("releve.pdf".into()),
+        asset_id: "ab".repeat(32),
+        page: Some(2),
+        width_px: 1754,
+        height_px: 1240,
+        mm_per_px: 16.93,
+        rotation_deg: -3.0,
+        offset: [-250.0, 9000.0],
+        opacity: 0.5,
+        locked: true,
+        visible: false,
+        lines: vec![[[0.0, 10.0], [100.0, 10.0]]],
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let u = &v["levels"][0]["underlays"][0];
+    assert_eq!(u["page"], 2);
+    assert_eq!(u["visible"], false);
+    assert_eq!(u["offset"], json!([-250.0, 9000.0]));
+    // Image du calque : le point (u, v) est à offset + s·R·(u, −v).
+    let q = p.levels[0].underlays[0].to_project([0.0, 0.0]);
+    assert_eq!(q, [-250.0, 9000.0]);
+    let v21: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v21["levels"][0].get("underlays").is_none());
+    assert_eq!(plancraft_model::v22_to_v23(v21.clone()).unwrap(), v21);
+}
+
+/// S05.5 : lots et rattachement des pièces relus à l'identique ; migration v23 → v24 qui ajoute
+/// la vue fournie « Lots » aux projets qui ont les vues fournies.
+#[test]
+fn s05_5_lots_et_migration() {
+    use plancraft_model::{BuiltinView, Lot, LotKind};
+    let mut p = sample();
+    let lot = Lot {
+        id: id(40),
+        number: "3".into(),
+        name: Some("Appartement".into()),
+        kind: LotKind::CommonPart,
+        color: Some("#2A9D8F".into()),
+    };
+    p.lots.push(lot);
+    p.levels[0].rooms.push(plancraft_model::Room {
+        id: id(41),
+        name: "Séjour".into(),
+        usage: None,
+        color: None,
+        polygon: vec![vec![
+            [0.0, 0.0],
+            [4000.0, 0.0],
+            [4000.0, 3000.0],
+            [0.0, 3000.0],
+        ]],
+        state: Default::default(),
+        ceiling: None,
+        lot_id: Some(id(40)),
+        label_point: None,
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["lots"][0]["kind"], "common_part");
+    assert_eq!(v["levels"][0]["rooms"][0]["lot_id"], id(40).to_string());
+    // Vue fournie « Lots » à la création, style lots.
+    let lots_view = p
+        .views
+        .iter()
+        .find(|v| v.builtin == Some(BuiltinView::Lots))
+        .unwrap();
+    assert_eq!(lots_view.style_id, "lots");
+    // Migration : un projet v23 sans la vue la reçoit, avec l'identifiant des vues fournies.
+    let mut v23: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    v23["schema_version"] = json!(23);
+    let views = v23["views"].as_array_mut().unwrap();
+    views.retain(|v| v["builtin"] != "lots");
+    assert_eq!(views.len(), 5);
+    let migrated = plancraft_model::v23_to_v24(v23.clone()).unwrap();
+    let after = migrated["views"].as_array().unwrap();
+    assert_eq!(after.len(), 6);
+    assert_eq!(after[5]["builtin"], "lots");
+    assert_eq!(after[5]["id"], lots_view.id.to_string());
+    let read = read_project(&serde_json::to_vec(&v23).unwrap()).unwrap();
+    assert_eq!(read.views, sample().views);
+    // Déjà là, ou nom pris par une vue de l'utilisateur : rien n'est ajouté.
+    assert_eq!(
+        plancraft_model::v23_to_v24(migrated.clone()).unwrap(),
+        migrated
+    );
+    let mut named = v23.clone();
+    named["views"][0]["name"] = json!("Lots");
+    assert_eq!(plancraft_model::v23_to_v24(named.clone()).unwrap(), named);
+    // Sans vues fournies (vues retirées par l'utilisateur) : rien n'est ajouté.
+    let mut bare = v23.clone();
+    bare["views"] = json!([]);
+    assert_eq!(plancraft_model::v23_to_v24(bare.clone()).unwrap(), bare);
+}
+
+/// S05.3 : étiquettes de pièces (format v25), relues à l'identique ; un fichier v24 n'a rien à
+/// réécrire.
+#[test]
+fn s05_3_etiquettes_de_pieces_et_migration() {
+    use plancraft_model::{RoomLabelField, RoomLabelFont, RoomLabelStyle};
+    let mut p = sample();
+    let level = p.levels[0].id;
+    p.levels[0].rooms.push(plancraft_model::Room {
+        id: id(31),
+        name: "Séjour".into(),
+        usage: None,
+        color: None,
+        polygon: vec![vec![
+            [0.0, 0.0],
+            [5000.0, 0.0],
+            [5000.0, 4000.0],
+            [0.0, 4000.0],
+        ]],
+        state: Default::default(),
+        ceiling: None,
+        label_point: Some([1000.0, 1500.0]),
+        lot_id: None,
+    });
+    p.room_labels.insert(
+        level,
+        RoomLabelStyle {
+            fields: vec![RoomLabelField::Name, RoomLabelField::Height],
+            font: RoomLabelFont::Bold,
+            size_mm: 3.0,
+            frame: true,
+        },
+    );
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        v["levels"][0]["rooms"][0]["label_point"],
+        json!([1000.0, 1500.0])
+    );
+    assert_eq!(
+        v["room_labels"][level.to_string()],
+        json!({"fields": ["name", "height"], "font": "bold", "size_mm": 3.0, "frame": true})
+    );
+    // Champs vides refusés par le schéma.
+    let mut bad = v.clone();
+    bad["room_labels"][level.to_string()]["fields"] = json!([]);
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    let v24: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v24.get("room_labels").is_none());
+    assert_eq!(plancraft_model::v24_to_v25(v24.clone()).unwrap(), v24);
 }

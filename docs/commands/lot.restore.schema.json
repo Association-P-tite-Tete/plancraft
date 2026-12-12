@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les lots et le lot des pièces tels qu'ils étaient (annulation des commandes de lots).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Lot": {
+        "additionalProperties": false,
+        "description": "Lot (S05.5) : groupe de pièces d'un ou de plusieurs niveaux, vendu ou décrit ensemble.",
+        "properties": {
+          "color": {
+            "description": "Couleur de la vue Lots `#rrggbb` ; absente : couleur de la palette selon son rang.",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/LotKind"
+          },
+          "name": {
+            "description": "Nom affiché (« Appartement du 1er »).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "description": "Numéro du lot, unique dans le projet (« 3 », « A12 »).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "LotKind": {
+        "description": "Nature d'un lot (S05.5/REQ-02) : logement, local professionnel, cave, garage, stationnement,\nannexe, partie commune ; libellés traduits par `lot-kind-<nature>` (tirets).",
+        "enum": [
+          "dwelling",
+          "professional",
+          "cellar",
+          "garage",
+          "parking",
+          "annex",
+          "common_part"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "lots": {
+        "description": "Lots du projet, tels quels.",
+        "items": {
+          "$ref": "#/$defs/Lot"
+        },
+        "type": "array"
+      },
+      "rooms": {
+        "additionalProperties": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "default": {},
+        "description": "Lot à redonner à chaque pièce désignée ; les autres pièces ne changent pas.",
+        "type": "object"
+      }
+    },
+    "required": [
+      "doc",
+      "lots"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "lot.restore"
+}

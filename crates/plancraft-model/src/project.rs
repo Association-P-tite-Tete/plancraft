@@ -86,6 +86,10 @@ pub struct Project {
     /// à chaque lecture : elles suivent toujours les murs et les ouvertures (REQ-06).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub dimensions: BTreeMap<ProjectId, ViewDimensions>,
+    /// Style des étiquettes de pièces des vues plan (S05.3), par niveau ; absent : nom et
+    /// surface au sol en 2,5 mm. Le texte des étiquettes est recalculé à chaque lecture.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub room_labels: BTreeMap<ProjectId, crate::RoomLabelStyle>,
     /// Vues enregistrées (S06.6) : niveau, calques visibles, phase, échelle, style et cadrage,
     /// réappliqués à la demande ; elles dessinent toujours l'état courant du modèle (REQ-07).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -98,6 +102,11 @@ pub struct Project {
     /// code graphique du pack pays (REQ-10), à défaut de l'usage français (REQ-06).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub phase_styles: BTreeMap<PhaseState, PhaseStyle>,
+    /// Lots du projet (S05.5) : appartements, caves, parkings, parties communes. Le rattachement
+    /// d'une pièce à un lot est porté par la pièce (`Room::lot_id`), une pièce n'est donc que
+    /// dans un seul lot.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lots: Vec<Lot>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -712,6 +721,104 @@ pub struct Level {
     /// Escaliers qui partent de ce niveau (S04.3).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stairs: Vec<Stair>,
+    /// Calques de fond (décalque, S12.1) : images ou pages de PDF calées à l'échelle, dessinées
+    /// sous les objets du niveau, dans l'ordre (le premier tout en dessous).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub underlays: Vec<Underlay>,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn is_true(v: &bool) -> bool {
+    *v
+}
+
+/// Calque de fond d'un niveau (S12.1) : image ou page de PDF stockée dans les ressources du
+/// projet, posée dans le plan par une similitude (échelle, rotation, translation).
+///
+/// Un point `(u, v)` de l'image, en pixels (u vers la droite, v vers le bas, origine au coin
+/// haut gauche), est au point du projet `offset + mm_per_px · R(rotation_deg) · (u, −v)`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Underlay {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Nom affiché (nom du fichier d'origine).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Ressource du projet (empreinte SHA-256) : image PNG, JPEG, WebP ou document PDF.
+    pub asset_id: String,
+    /// Page du PDF, à partir de 1 ; absent pour une image.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1))]
+    pub page: Option<u32>,
+    /// Largeur de l'image en pixels (page de PDF : à 150 points par pouce).
+    #[schemars(range(min = 1))]
+    pub width_px: u32,
+    /// Hauteur de l'image en pixels.
+    #[schemars(range(min = 1))]
+    pub height_px: u32,
+    /// Échelle : millimètres du projet par pixel de l'image.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub mm_per_px: f64,
+    /// Rotation en degrés, sens trigonométrique.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub rotation_deg: f64,
+    /// Position du coin haut gauche de l'image dans le projet, en mm.
+    pub offset: [f64; 2],
+    /// Opacité d'affichage, de 0 (invisible) à 1 (opaque).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub opacity: f64,
+    /// Verrouillé : ni calage ni déplacement.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub locked: bool,
+    /// Affiché dans les vues.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub visible: bool,
+    /// Traits de la page de PDF vectorielle (option d'import), en pixels de l'image : segments
+    /// `[[u1, v1], [u2, v2]]` accrochables (S12.1/REQ-12).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<[[f64; 2]; 2]>,
+}
+
+impl Underlay {
+    /// Point du projet (mm) du pixel `px = [u, v]` de l'image.
+    pub fn to_project(&self, px: [f64; 2]) -> [f64; 2] {
+        let (s, c) = self.rotation_deg.to_radians().sin_cos();
+        let (x, y) = (px[0] * self.mm_per_px, -px[1] * self.mm_per_px);
+        [
+            self.offset[0] + c * x - s * y,
+            self.offset[1] + s * x + c * y,
+        ]
+    }
+
+    /// Coins de l'image dans le projet : haut gauche, haut droit, bas droit, bas gauche.
+    pub fn corners(&self) -> [[f64; 2]; 4] {
+        let (w, h) = (f64::from(self.width_px), f64::from(self.height_px));
+        [
+            self.to_project([0.0, 0.0]),
+            self.to_project([w, 0.0]),
+            self.to_project([w, h]),
+            self.to_project([0.0, h]),
+        ]
+    }
+
+    /// Emprise dans le projet `[xmin, ymin, xmax, ymax]`, en mm.
+    pub fn bbox(&self) -> [f64; 4] {
+        let c = self.corners();
+        let mut b = [c[0][0], c[0][1], c[0][0], c[0][1]];
+        for p in &c[1..] {
+            b = [
+                b[0].min(p[0]),
+                b[1].min(p[1]),
+                b[2].max(p[0]),
+                b[3].max(p[1]),
+            ];
+        }
+        b
+    }
 }
 
 /// Forme d'escalier (S04.3/REQ-02). Gauche ou droite : sens du virage en montant.
@@ -962,6 +1069,71 @@ pub struct Room {
     /// plafond du niveau.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ceiling: Option<Ceiling>,
+    /// Position de l'étiquette déplacée à la main (S05.3), en mm dans le repère du niveau ;
+    /// absente : point intérieur le plus éloigné des bords, recalculé avec la pièce.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label_point: Option<[f64; 2]>,
+    /// Lot auquel la pièce est rattachée (S05.5) ; absent : pièce sans lot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lot_id: Option<ProjectId>,
+}
+
+/// Nature d'un lot (S05.5/REQ-02) : logement, local professionnel, cave, garage, stationnement,
+/// annexe, partie commune ; libellés traduits par `lot-kind-<nature>` (tirets).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LotKind {
+    Dwelling,
+    Professional,
+    Cellar,
+    Garage,
+    Parking,
+    Annex,
+    CommonPart,
+}
+
+impl LotKind {
+    pub const ALL: [LotKind; 7] = [
+        Self::Dwelling,
+        Self::Professional,
+        Self::Cellar,
+        Self::Garage,
+        Self::Parking,
+        Self::Annex,
+        Self::CommonPart,
+    ];
+
+    /// Nom en `snake_case`, tel qu'écrit dans le fichier.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Dwelling => "dwelling",
+            Self::Professional => "professional",
+            Self::Cellar => "cellar",
+            Self::Garage => "garage",
+            Self::Parking => "parking",
+            Self::Annex => "annex",
+            Self::CommonPart => "common_part",
+        }
+    }
+}
+
+/// Lot (S05.5) : groupe de pièces d'un ou de plusieurs niveaux, vendu ou décrit ensemble.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Lot {
+    /// Identifiant stable.
+    pub id: ProjectId,
+    /// Numéro du lot, unique dans le projet (« 3 », « A12 »).
+    #[schemars(length(min = 1))]
+    pub number: String,
+    /// Nom affiché (« Appartement du 1er »).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub kind: LotKind,
+    /// Couleur de la vue Lots `#rrggbb` ; absente : couleur de la palette selon son rang.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(regex(pattern = r"^#[0-9a-fA-F]{6}$"))]
+    pub color: Option<String>,
 }
 
 /// Pan de plafond incliné (S04.4) : plan qui part d'une ligne basse et monte, avec sa pente, du
@@ -1080,6 +1252,7 @@ impl Project {
                 slabs: vec![Slab::for_level(rdc_id)],
                 slab_openings: Vec::new(),
                 stairs: Vec::new(),
+                underlays: Vec::new(),
             }],
             info: ProjectInfo::default(),
             site: Site::default(),
@@ -1088,9 +1261,11 @@ impl Project {
             elevations: Vec::new(),
             sections: Vec::new(),
             dimensions: BTreeMap::new(),
+            room_labels: BTreeMap::new(),
             views: Vec::new(),
             phases: BTreeMap::new(),
             phase_styles: BTreeMap::new(),
+            lots: Vec::new(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
@@ -1748,7 +1923,8 @@ pub enum ViewPhase {
     Overlay,
 }
 
-/// Vue fournie à la création d'un projet (S06.6/REQ-03).
+/// Vue fournie à la création d'un projet (S06.6/REQ-03) ; `lots` : pièces colorées selon leur
+/// lot (S05.5/REQ-10).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BuiltinView {
@@ -1757,15 +1933,17 @@ pub enum BuiltinView {
     Plumbing,
     Demolition,
     Project,
+    Lots,
 }
 
 impl BuiltinView {
-    pub const ALL: [BuiltinView; 5] = [
+    pub const ALL: [BuiltinView; 6] = [
         Self::General,
         Self::Electrical,
         Self::Plumbing,
         Self::Demolition,
         Self::Project,
+        Self::Lots,
     ];
 
     /// Nom de la vue dans la langue du projet (français, sinon anglais).
@@ -1782,6 +1960,7 @@ impl BuiltinView {
             (Self::Demolition, false) => "Demolition",
             (Self::Project, true) => "Projet",
             (Self::Project, false) => "Project",
+            (Self::Lots, _) => "Lots",
         }
     }
 
@@ -1790,6 +1969,7 @@ impl BuiltinView {
         match self {
             Self::Electrical => "electricite",
             Self::Plumbing => "plomberie",
+            Self::Lots => "lots",
             _ => "standard",
         }
     }
@@ -1854,7 +2034,7 @@ pub struct SavedView {
     /// Dénominateur de l'échelle (50 pour 1:50).
     #[schemars(range(min = 1, max = 100_000))]
     pub scale: u32,
-    /// Style d'affichage (`standard`, `electricite`, `plomberie`).
+    /// Style d'affichage (`standard`, `electricite`, `plomberie`, `lots`).
     #[schemars(length(min = 1))]
     pub style_id: String,
     /// Cadrage `[xmin, ymin, xmax, ymax]` en mm ; absent : celui de la vue où elle est

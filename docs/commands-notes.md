@@ -490,6 +490,42 @@ projet. Usages : `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`,
 - `phase` (S16.1) : pièces selon l'état de cette phase, recalculées avec les seuls murs qu'elle montre ; le modèle n'est pas changé.
 - Story : S05.1, S16.1
 
+# Domaine room_label : Étiquettes de pièces
+
+Chaque pièce porte en plan une étiquette dont le texte est recalculé à chaque lecture : il suit
+toujours le nom, le contour et le plafond de la pièce. Champs possibles, une ligne chacun dans
+l'ordre du style : `name`, `floor_area` (surface au sol), `habitable_area` (surface habitable selon
+la règle du pays, ligne omise sans règle), `height` (hauteur sous plafond ; minimale et maximale
+sous un plafond rampant, `h 1,00–2,60 m`). Surfaces en m² à deux décimales, séparateur décimal de
+la langue du projet (`20,00 m²` en français, `20.00 m²` en anglais). L'étiquette se place au point
+intérieur le plus éloigné des bords de la pièce, sauf si elle a été déplacée ; une étiquette
+déplacée qui se retrouve hors de sa pièce après un changement des murs redevient automatique, dans
+la même opération d'historique. Le style est rangé par niveau (vue plan) ; par défaut : nom et
+surface au sol, police normale, 2,5 mm, sans cadre. La taille est en mm papier : le texte imprimé
+garde la même hauteur à toutes les échelles. Libellés : clés `label-room-*`.
+
+## room_label.style
+
+- En bref : entrée `{doc, view_id?, fields: ["name"|"floor_area"|"habitable_area"|"height"], font?: "regular"|"bold", size_mm?, frame?: bool}` ; `view_id` : vue plan (`plan` par défaut) ou vue enregistrée, le style vaut pour son niveau ; `font`, `size_mm`, `frame` absents : inchangés ; sortie `{count}` (étiquettes du niveau) ; inverse : `room_label.restore`
+- Erreurs : `doc_not_found`, `view_not_found`, `invalid_input` (aucun champ, champ en double, taille nulle ou négative)
+- Story : S05.3
+
+## room_label.move
+
+- En bref : entrée `{doc, room_id, point: [x, y] | null}` ; `null` remet la position automatique ; sortie `{room_id}` ; inverse : `room_label.move` avec la position précédente (`null` = automatique)
+- Erreurs : `doc_not_found`, `room_not_found`, `point_outside_room`
+- Story : S05.3
+
+## room_label.list
+
+- En bref : lecture ; entrée `{doc, level_id?}` ; sortie `{levels: [{level_id, style, labels: [{room_id, level_id, point, moved, lines}]}]}` ; `lines` : textes affichés, dans l'ordre des champs du style
+- Story : S05.3
+
+## room_label.restore
+
+- En bref : entrée `{doc, room_labels}` ; remet les styles d'étiquettes par niveau ; sert d'annulation ; sortie `{}` ; inverse : `room_label.restore`
+- Story : S05.3
+
 # Domaine slab : Planchers
 
 Chaque niveau a un plancher **de niveau** (`basis: {kind: "level"}`), créé avec lui, qui couvre
@@ -563,30 +599,47 @@ paramètres, sa source (texte, article, version, lien) et son statut : `verified
 personne qui l'a vérifiée sur le texte officiel) ou `unverified`. Tout résultat calculé avec une
 règle non vérifiée porte l'avertissement `rule_unverified`. Une règle absente pour un pays ou une
 date n'a jamais de valeur par défaut (`rule_missing_for_country`). Les règles sont rangées en packs
-par juridiction : `data/rules/<pays>/<domaine>.json`, validés par `data/rules/schema.json` (voir
-`data/rules/README.md`). Une règle de l'art (usage de la profession, non obligatoire) porte
+par juridiction (S23.1) : un dossier `data/rules/<juridiction>/` avec un manifeste `pack.json`
+(validé par `data/rules/pack.schema.json` : juridiction ISO 3166-1 alpha-2 ou ISO 3166-2, parent
+éventuel, version, date de publication, langues, domaines) et un fichier `<domaine>.json` par
+domaine (validé par `data/rules/schema.json`, voir `data/rules/README.md`). Chaque règle porte au
+moins un cas de test, exécuté à chaque chargement. Une région hérite des règles de son parent (par
+défaut son pays) et les surcharge à identifiant égal ; la juridiction se résout d'abord, la date
+ensuite. Les sorties portent `jurisdiction`, le pack qui a servi la règle. Une règle de l'art (usage de la profession, non obligatoire) porte
 `nature: "practice"` ; par défaut `regulation`. Date de référence : le jour même.
 
 ## rules.list
 
-- En bref : entrée `{country?, domain?, status?}` ; sortie `{rules: [{id, country, domain, status, verified_on?}]}` ; statut de la version en vigueur aujourd'hui
-- Story : S18.1
+- En bref : entrée `{country?, jurisdiction?, domain?, status?}` ; sortie `{rules: [{id, country, jurisdiction, domain, status, verified_on?}]}` ; statut de la version en vigueur aujourd'hui ; une règle surchargée par une région est listée une fois par pack
+- Story : S18.1, S23.1
 
 ## rules.get
 
-- En bref : entrée `{id, date?: "AAAA-MM-JJ"}` ; sortie `{rule: {id, country, domain, valid_from, valid_until?, parameters, source, status, verified_on?, verified_by?}, warnings}`
-- Erreurs : `rule_not_found`, `rule_missing_for_country` (aucune version à cette date), `invalid_input`
-- Story : S18.1
+- En bref : entrée `{id, jurisdiction?, date?: "AAAA-MM-JJ"}` ; `jurisdiction` par défaut : le pays du préfixe de l'identifiant ; sortie `{rule: {id, country, jurisdiction, domain, valid_from, valid_until?, parameters, source, status, verified_on?, verified_by?}, warnings}`
+- Erreurs : `rule_not_found`, `rule_missing_for_country` (aucune version à cette date), `invalid_input` (date ou juridiction mal formée)
+- Story : S18.1, S23.1
 
 ## rules.check
 
-- En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
-- Story : S18.1
+- En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, jurisdiction, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
+- Story : S18.1, S23.1
 
 ## rules.explain
 
-- En bref : entrée `{id, language?}` ; sortie `{id, summary, language, parameters, source: {text, article, version, url?}, verified_on?, status, warnings}` ; sans traduction, résumé dans la langue du pays et avertissement `translation_missing`
-- Story : S18.1
+- En bref : entrée `{id, jurisdiction?, language?}` ; sortie `{id, jurisdiction, summary, language, parameters, source: {text, article, version, url?}, verified_on?, status, warnings}` ; sans traduction, résumé dans la langue du pays et avertissement `translation_missing`
+- Story : S18.1, S23.1
+
+## rules.packs.list
+
+- En bref : entrée `{}` ; sortie `{packs: [{jurisdiction, parent?, version, published_on, languages, domains, rules, verified}]}` ; packs embarqués et chargés à chaud, triés par juridiction ; `verified` : règles dont la version en vigueur aujourd'hui est vérifiée
+- Story : S23.1
+
+## rules.packs.load
+
+- En bref : entrée `{path}` (dossier du pack, nommé d'après sa juridiction en minuscules) ; lit `pack.json` puis un `<domaine>.json` par domaine déclaré, valide, exécute les cas de test et sert les règles sans redémarrer ; sortie `{jurisdiction, rules}`
+- Erreurs : `invalid_pack` (paramètres `file`, `pointer` : chemin JSON de l'erreur dans ce fichier, `detail`), `pack_conflict` (juridiction déjà chargée, jamais de choix implicite), `file_not_found`, `io_error`
+- Annulation : aucune ; le pack vit dans la session, hors historique du projet, et disparaît à sa fermeture
+- Story : S23.1
 
 # Domaine ceiling : Plafonds
 
@@ -636,6 +689,56 @@ l'affichage, sur le total exact.
 - `phase` : pièces recalculées avec les murs de la phase (S16.1) ; un mur démoli disparaît en `projected`.
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S05.2
+
+# Domaine lot : Lots
+
+Un lot regroupe des pièces d'un ou de plusieurs niveaux (appartement en duplex, cave, parking,
+parties communes) pour obtenir ses surfaces. Le rattachement est porté par la pièce (`lot_id`) :
+une pièce n'est que dans un seul lot, et la rattacher à un autre lot la retire du premier. Quand
+deux pièces fusionnent, la pièce disparue emporte son rattachement, la pièce conservée garde le
+sien ; annuler la fusion rend à chacune son lot. Natures : `dwelling` (logement), `professional`
+(local professionnel), `cellar` (cave), `garage`, `parking` (stationnement), `annex` (annexe),
+`common_part` (partie commune), libellés `lot-kind-*`. Vue fournie « Lots » (style `lots`) : chaque
+pièce teintée de la couleur de son lot, la sienne ou celle de la palette selon son rang ; les
+pièces sans lot gardent le fond standard. Le numéro de lot est un vocabulaire de copropriété,
+aucun calcul réglementaire ici (surface Carrez : S05.6).
+
+## lot.create
+
+- En bref : entrée `{doc, number, name?, kind, color?: "#rrggbb", lot_id?}` ; sortie `{lot_id}` ; inverse : `lot.restore`
+- `number` est nettoyé des espaces et doit être unique dans le projet ; `lot_id` impose l'identifiant (rejeu).
+- Erreurs : `doc_not_found`, `lot_number_taken`, `invalid_input` (numéro vide, nature inconnue, couleur mal formée)
+- Story : S05.5
+
+## lot.update
+
+- En bref : entrée `{doc, lot_id, number?, name?, kind?, color?}` ; sortie `{lot_id}` ; inverse : `lot.restore`
+- `name: ""` retire le nom.
+- Erreurs : `doc_not_found`, `lot_not_found`, `lot_number_taken`, `invalid_input`
+- Story : S05.5
+
+## lot.delete
+
+- En bref : entrée `{doc, lot_id}` ; ses pièces restent, sans lot ; sortie `{}` ; inverse : `lot.restore` (le lot et ses rattachements reviennent)
+- Story : S05.5
+
+## lot.assign_rooms
+
+- En bref : entrée `{doc, lot_id, room_ids}` ; sortie `{assigned, moved_from}` : pièces rattachées et lots dont des pièces ont été retirées ; inverse : `lot.restore`
+- Les pièces peuvent être de niveaux différents ; une pièce inconnue refuse tout l'appel (`room_not_found`, chemin `/room_ids/<i>`).
+- Story : S05.5
+
+## lot.restore
+
+- En bref : entrée `{doc, lots, rooms: {room_id: lot_id|null}}` ; remet la liste des lots et le lot des pièces désignées ; sert d'annulation ; sortie `{}` ; inverse : `lot.restore`
+- Story : S05.5
+
+## lot.report
+
+- En bref : entrée `{doc, lot_ids?}` ; sortie `{lots: [{lot_id, number, name?, kind, color, levels: [{level_id, level_name, rooms: [{room_id, name, floor_mm2, habitable_mm2?, not_closed?}], floor_mm2, habitable_mm2?}], floor_mm2, habitable_mm2?}], unassigned_rooms: [{room_id, level_id, name}]}`
+- Surfaces de `surface.report` en état projeté, sans autre calcul : `habitable_mm2` absente sans règle de surface habitable pour le pays ; une pièce non fermée reste listée, hors des totaux.
+- Erreurs : `doc_not_found`, `lot_not_found` (identifiant de `lot_ids` inconnu)
+- Story : S05.5
 
 # Domaine planning_area : Surfaces d'urbanisme
 
@@ -1207,3 +1310,42 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 - Doublages : pas d'équivalent pris en charge, exportés en `IfcBuildingElementProxy` et listés dans `proxies`
 - Validation : la CI valide l'export du projet de référence contre `data/ids/export-ifc.ids` (IDS 1.0) et calcule chaque forme avec un outil libre (`scripts/ci/check_ifc.py`)
 - Story : S12.2
+
+# Domaine underlay : Calques de fond
+
+Un calque de fond (décalque) est une image (PNG, JPEG, TIFF, WebP) ou une page de PDF posée sous
+les objets d'un niveau pour redessiner l'existant. Son contenu est une ressource du projet
+(`assets/` de l'archive ; un TIFF est stocké converti en PNG, un PDF tel quel). Un point
+`[u, v]` de l'image, en pixels (u vers la droite, v vers le bas ; page de PDF mesurée à
+150 points par pouce), est au point du projet `offset + mm_per_px · R(rotation_deg) · (u, −v)`.
+`view.render` dessine les calques affichés du niveau sous ses objets, à leur opacité ; une page
+de PDF y est rasterisée à la finesse du zoom.
+
+## underlay.import
+
+- En bref : entrée `{doc, level_id, page?, opacity?, lines?, name?}` et une source : `path` ou `asset_id` ; sortie `{underlay_id, asset_id, width_px, height_px}` ; inverse : `underlay.delete`
+- Avant calage : 10 mm par pixel, coin haut gauche en `[0, hauteur]` (l'image occupe le quart `x ≥ 0, y ≥ 0`), opacité 0,5
+- `lines: true` (page de PDF seulement) : les tracés de la page deviennent des segments accrochables (`lines` du calque, en pixels)
+- `underlay_id`, `mm_per_px`, `rotation_deg`, `offset`, `locked`, `visible` : identifiant et placement imposés (annulation de `underlay.delete`, rejeu)
+- Commande longue : servie en tâche aux clients MCP qui le demandent
+- Erreurs : `unsupported_media_type` (GIF, BMP…), `page_not_found`, `invalid_underlay_file`, `level_not_found`, `asset_too_large`
+- Story : S12.1
+
+## underlay.calibrate
+
+- En bref : entrée `{doc, underlay_id, p1_px, p2_px, distance_mm, angle_deg?, anchor?: {px, at}}` ; sortie `{underlay_id, mm_per_px}` ; inverse : `underlay.update` avec le calage d'avant
+- Échelle : `distance_mm` divisée par la distance en pixels de p1 à p2 ; `angle_deg` : angle voulu du segment p1 → p2 dans le projet (0 : vers +x, sens trigonométrique) ; `anchor` : point de l'image posé à une position du projet, sinon p1 garde sa position
+- Erreurs : `calibration_points_identical`, `underlay_not_found`, `underlay_locked`
+- Story : S12.1
+
+## underlay.update
+
+- En bref : entrée `{doc, underlay_id, opacity?, locked?, visible?, offset?, mm_per_px?, rotation_deg?}` ; sortie `{underlay_id}` ; inverse : `underlay.update` avec les valeurs d'avant
+- Verrouillé, le calque refuse calage et déplacement (`underlay_locked`), sauf s'il est déverrouillé dans le même appel
+- Story : S12.1
+
+## underlay.delete
+
+- En bref : entrée `{doc, underlay_id}` ; sortie `{}` ; inverse : `underlay.import` avec la ressource et le placement d'avant
+- La ressource sort du projet si plus aucun calque ne s'en sert
+- Story : S12.1

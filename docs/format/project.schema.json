@@ -193,13 +193,14 @@
       "type": "object"
     },
     "BuiltinView": {
-      "description": "Vue fournie à la création d'un projet (S06.6/REQ-03).",
+      "description": "Vue fournie à la création d'un projet (S06.6/REQ-03) ; `lots` : pièces colorées selon leur\nlot (S05.5/REQ-10).",
       "enum": [
         "general",
         "electrical",
         "plumbing",
         "demolition",
-        "project"
+        "project",
+        "lots"
       ],
       "type": "string"
     },
@@ -890,6 +891,13 @@
           "minimum": 1.0,
           "type": "number"
         },
+        "underlays": {
+          "description": "Calques de fond (décalque, S12.1) : images ou pages de PDF calées à l'échelle, dessinées\nsous les objets du niveau, dans l'ordre (le premier tout en dessous).",
+          "items": {
+            "$ref": "#/$defs/Underlay"
+          },
+          "type": "array"
+        },
         "walls": {
           "description": "Murs du niveau, dans l'ordre de création (S03.1). À un croisement, le mur le plus\nancien reste entier.",
           "items": {
@@ -1032,6 +1040,59 @@
           "type": "string"
         }
       ]
+    },
+    "Lot": {
+      "additionalProperties": false,
+      "description": "Lot (S05.5) : groupe de pièces d'un ou de plusieurs niveaux, vendu ou décrit ensemble.",
+      "properties": {
+        "color": {
+          "description": "Couleur de la vue Lots `#rrggbb` ; absente : couleur de la palette selon son rang.",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Identifiant stable.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/LotKind"
+        },
+        "name": {
+          "description": "Nom affiché (« Appartement du 1er »).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "number": {
+          "description": "Numéro du lot, unique dans le projet (« 3 », « A12 »).",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "LotKind": {
+      "description": "Nature d'un lot (S05.5/REQ-02) : logement, local professionnel, cave, garage, stationnement,\nannexe, partie commune ; libellés traduits par `lot-kind-<nature>` (tirets).",
+      "enum": [
+        "dwelling",
+        "professional",
+        "cellar",
+        "garage",
+        "parking",
+        "annex",
+        "common_part"
+      ],
+      "type": "string"
     },
     "ManualDimension": {
       "additionalProperties": false,
@@ -1433,6 +1494,27 @@
           "format": "uuid",
           "type": "string"
         },
+        "label_point": {
+          "description": "Position de l'étiquette déplacée à la main (S05.3), en mm dans le repère du niveau ;\nabsente : point intérieur le plus éloigné des bords, recalculé avec la pièce.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "lot_id": {
+          "description": "Lot auquel la pièce est rattachée (S05.5) ; absent : pièce sans lot.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "name": {
           "minLength": 1,
           "type": "string"
@@ -1471,6 +1553,71 @@
         "id",
         "name",
         "polygon"
+      ],
+      "type": "object"
+    },
+    "RoomLabelField": {
+      "description": "Champ affiché dans une étiquette de pièce, une ligne par champ, dans l'ordre du style.",
+      "oneOf": [
+        {
+          "const": "name",
+          "description": "Nom de la pièce.",
+          "type": "string"
+        },
+        {
+          "const": "floor_area",
+          "description": "Surface au sol (S05.2).",
+          "type": "string"
+        },
+        {
+          "const": "habitable_area",
+          "description": "Surface habitable selon la règle du pays (S05.2) ; ligne omise sans règle.",
+          "type": "string"
+        },
+        {
+          "const": "height",
+          "description": "Hauteur sous plafond ; minimale et maximale sous un plafond rampant.",
+          "type": "string"
+        }
+      ]
+    },
+    "RoomLabelFont": {
+      "description": "Police des étiquettes : police à traits du projet, normale ou grasse.",
+      "enum": [
+        "regular",
+        "bold"
+      ],
+      "type": "string"
+    },
+    "RoomLabelStyle": {
+      "additionalProperties": false,
+      "description": "Style des étiquettes de pièces d'une vue plan.",
+      "properties": {
+        "fields": {
+          "description": "Champs affichés, une ligne chacun, sans doublon.",
+          "items": {
+            "$ref": "#/$defs/RoomLabelField"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "font": {
+          "$ref": "#/$defs/RoomLabelFont"
+        },
+        "frame": {
+          "description": "Cadre autour de l'étiquette.",
+          "type": "boolean"
+        },
+        "size_mm": {
+          "description": "Hauteur des capitales en mm sur le papier, quelle que soit l'échelle.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "fields",
+        "size_mm"
       ],
       "type": "object"
     },
@@ -1590,7 +1737,7 @@
           "type": "integer"
         },
         "style_id": {
-          "description": "Style d'affichage (`standard`, `electricite`, `plomberie`).",
+          "description": "Style d'affichage (`standard`, `electricite`, `plomberie`, `lots`).",
           "minLength": 1,
           "type": "string"
         }
@@ -2042,6 +2189,113 @@
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
       "type": "string"
     },
+    "Underlay": {
+      "additionalProperties": false,
+      "description": "Calque de fond d'un niveau (S12.1) : image ou page de PDF stockée dans les ressources du\nprojet, posée dans le plan par une similitude (échelle, rotation, translation).\n\nUn point `(u, v)` de l'image, en pixels (u vers la droite, v vers le bas, origine au coin\nhaut gauche), est au point du projet `offset + mm_per_px · R(rotation_deg) · (u, −v)`.",
+      "properties": {
+        "asset_id": {
+          "description": "Ressource du projet (empreinte SHA-256) : image PNG, JPEG, WebP ou document PDF.",
+          "type": "string"
+        },
+        "height_px": {
+          "description": "Hauteur de l'image en pixels.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "lines": {
+          "description": "Traits de la page de PDF vectorielle (option d'import), en pixels de l'image : segments\n`[[u1, v1], [u2, v2]]` accrochables (S12.1/REQ-12).",
+          "items": {
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "locked": {
+          "description": "Verrouillé : ni calage ni déplacement.",
+          "type": "boolean"
+        },
+        "mm_per_px": {
+          "description": "Échelle : millimètres du projet par pixel de l'image.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "name": {
+          "description": "Nom affiché (nom du fichier d'origine).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "offset": {
+          "description": "Position du coin haut gauche de l'image dans le projet, en mm.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "opacity": {
+          "description": "Opacité d'affichage, de 0 (invisible) à 1 (opaque).",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "page": {
+          "description": "Page du PDF, à partir de 1 ; absent pour une image.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rotation_deg": {
+          "description": "Rotation en degrés, sens trigonométrique.",
+          "format": "double",
+          "type": "number"
+        },
+        "visible": {
+          "description": "Affiché dans les vues.",
+          "type": "boolean"
+        },
+        "width_px": {
+          "description": "Largeur de l'image en pixels (page de PDF : à 150 points par pouce).",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "asset_id",
+        "width_px",
+        "height_px",
+        "mm_per_px",
+        "offset",
+        "opacity"
+      ],
+      "type": "object"
+    },
     "ViewDimensions": {
       "additionalProperties": false,
       "description": "Cotation d'une vue (S07.1) : niveau en plan ou élévation.",
@@ -2368,6 +2622,13 @@
       },
       "type": "array"
     },
+    "lots": {
+      "description": "Lots du projet (S05.5) : appartements, caves, parkings, parties communes. Le rattachement\nd'une pièce à un lot est porté par la pièce (`Room::lot_id`), une pièce n'est donc que\ndans un seul lot.",
+      "items": {
+        "$ref": "#/$defs/Lot"
+      },
+      "type": "array"
+    },
     "modified_at": {
       "$ref": "#/$defs/Timestamp",
       "description": "Date de dernière modification (UTC)."
@@ -2411,6 +2672,13 @@
     "preferences": {
       "$ref": "#/$defs/Preferences",
       "description": "Valeurs par défaut des outils de dessin (préférences, pas des règles)."
+    },
+    "room_labels": {
+      "additionalProperties": {
+        "$ref": "#/$defs/RoomLabelStyle"
+      },
+      "description": "Style des étiquettes de pièces des vues plan (S05.3), par niveau ; absent : nom et\nsurface au sol en 2,5 mm. Le texte des étiquettes est recalculé à chaque lecture.",
+      "type": "object"
     },
     "schema_version": {
       "description": "Version du schéma de ce fichier, entier croissant (voir docs/format/README.md).",
