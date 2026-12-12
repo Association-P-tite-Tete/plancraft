@@ -61,6 +61,10 @@ pub struct Project {
     /// Fiche du projet (S01.6) : client, concepteur, adresse du chantier.
     #[serde(default, skip_serializing_if = "ProjectInfo::is_empty")]
     pub info: ProjectInfo,
+    /// Terrain du projet (S20.1) : contour de la parcelle, nord, altitudes NGF ; absent : aucun
+    /// terrain saisi.
+    #[serde(default, skip_serializing_if = "Site::is_empty")]
+    pub site: Site,
     /// Calques du projet (S01.5) : un calque par défaut par catégorie d'objets, puis ceux créés
     /// par l'utilisateur.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1078,6 +1082,7 @@ impl Project {
                 stairs: Vec::new(),
             }],
             info: ProjectInfo::default(),
+            site: Site::default(),
             layers: default_layers(id, language.unwrap_or(default_language)),
             object_layers: BTreeMap::new(),
             elevations: Vec::new(),
@@ -1182,6 +1187,45 @@ pub struct ProjectInfo {
 }
 
 impl ProjectInfo {
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
+    }
+}
+
+/// Parcelle du projet (S20.1) : contour fermé, simple, dans le repère du plan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Parcel {
+    /// Identifiant stable (UUID v7), nouveau à chaque remplacement de la parcelle.
+    pub id: ProjectId,
+    /// Contour `[[x, y]…]` en mm, sans répéter le premier point ; au moins trois sommets, sans
+    /// côté qui en recoupe un autre.
+    #[schemars(length(min = 3))]
+    pub polygon: Vec<[f64; 2]>,
+}
+
+/// Terrain du projet (S20.1). Altitudes en mm dans le système de nivellement NGF (INV-8),
+/// arrondies au millimètre.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Site {
+    /// Parcelle ; une seule par projet (REQ-07).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parcel: Option<Parcel>,
+    /// Direction du nord en plan, en degrés dans `[0, 360)`, comptés dans le sens horaire depuis
+    /// l'axe +Y du plan (haut de la feuille) : 0 = nord en haut, 90 = nord à droite.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 360.0))]
+    pub north_deg: Option<f64>,
+    /// Altitude du terrain naturel, en mm NGF.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground_ngf: Option<f64>,
+    /// Altitude NGF du niveau 0 de la maison (altitude 0 du modèle), en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level0_ngf: Option<f64>,
+}
+
+impl Site {
     pub fn is_empty(&self) -> bool {
         self == &Self::default()
     }

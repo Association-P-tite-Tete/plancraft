@@ -57,6 +57,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
+| Terrain (`site.*`) | [`site.get`](#siteget), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
@@ -2784,6 +2785,230 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_section_line`, `view_not_found`.
 
 Schéma : [`commands/section.update.schema.json`](commands/section.update.schema.json)
+
+## Terrain (`site.*`)
+
+Terrain du projet (S20.1) : une parcelle au plus, la direction du nord et les altitudes NGF du
+terrain naturel et du niveau 0 de la maison. La parcelle est un contour fermé et simple dans le
+repère du plan, dessiné (`points`) ou saisi par cotes (`legs`). Saisie par cotes : départ à
+`origin` (`[0, 0]` par défaut), cap initial selon l'axe +X du plan ; chaque côté tourne d'abord à
+gauche de `angle_deg` degrés (angle de déviation, négatif vers la droite), puis avance de
+`length_mm` ; tous les côtés sont donnés et le dernier doit revenir au départ à 10 mm près
+(sinon `parcel_not_closed`, avec l'écart `gap_mm`). Nord : degrés dans le sens horaire depuis le
+haut de la feuille (axe +Y du plan), ramenés dans `[0, 360)`. Altitudes saisies en mètres NGF,
+enregistrées en millimètres arrondis au millimètre. En plan, la parcelle est tracée au
+rez-de-chaussée et, quand le nord est réglé, chaque niveau montre une flèche nord avec la lettre
+N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.restore`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `site.get` | read | Renvoie le terrain du projet : parcelle avec surface et périmètre, nord, altitudes NGF. |
+| `site.parcel.set` | write | Crée ou remplace la parcelle du projet : contour dessiné ou saisi par cotes (longueurs et déviations à gauche). |
+| `site.parcel.update` | write | Déplace un sommet de la parcelle. |
+| `site.restore` | write | Remet le terrain du projet (annulation des commandes de terrain). |
+| `site.set_altitude` | write | Règle l'altitude NGF du terrain naturel et celle du niveau 0 de la maison (mètres). |
+| `site.set_north` | write | Règle la direction du nord en plan (degrés, sens horaire depuis le haut de la feuille). |
+
+### `site.get`
+
+**read** : Renvoie le terrain du projet : parcelle avec surface et périmètre, nord, altitudes NGF.
+
+- En bref : entrée `{doc}` ; sortie `{parcel: {id, polygon, area_mm2, perimeter_mm, area_m2, perimeter_m}|null, north_deg, ground_ngf_m, level0_ngf_m}` ; lecture seule
+- `area_m2` et `perimeter_m` arrondis à 0,01 (affichage, REQ-04).
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ground_ngf_m` | nombre ou `null` | non | Altitude du terrain naturel en mètres NGF, ou `null`. |
+| `level0_ngf_m` | nombre ou `null` | non | Altitude NGF du niveau 0, en mètres, ou `null`. |
+| `north_deg` | nombre ou `null` | non | Direction du nord en degrés (sens horaire depuis le haut de la feuille), ou `null`. |
+| `parcel` | ParcelOutput ou `null` | non | Parcelle, ou `null`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/site.get.schema.json`](commands/site.get.schema.json)
+
+### `site.parcel.set`
+
+**write** : Crée ou remplace la parcelle du projet : contour dessiné ou saisi par cotes (longueurs et déviations à gauche).
+
+- En bref : entrée `{doc, points?: [[x, y]…], legs?: [{length_mm, angle_deg}], origin?, parcel_id?}` ; sortie `{parcel_id, area_mm2, perimeter_mm}` ; inverse : `site.restore`
+- Exactement un de `points` ou `legs` (`invalid_input` sinon) ; `origin` seulement avec `legs`. Le premier point n'est pas à répéter (répété, il est retiré). Une parcelle existante est remplacée, avec un nouvel identifiant. Contour de moins de trois sommets, d'aire nulle ou qui se recoupe : `invalid_polygon`.
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `legs` | tableau de LegInput ou `null` | non | Saisie par cotes : longueurs et déviations successives, tous les côtés compris ; le contour doit se refermer à 10 mm près. Exclusif de `points`. |
+| `origin` | tableau de nombre ou `null` | non | Point de départ de la saisie par cotes, en mm (`[0, 0]` par défaut). |
+| `parcel_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `points` | tableau de tableau de nombre ou `null` | non | Contour dessiné `[[x, y]…]` en mm, fermé implicitement (le premier point n'est pas à répéter) ; exclusif de `legs`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Surface en mm². |
+| `parcel_id` | texte | oui |  |
+| `perimeter_mm` | nombre | oui | Périmètre en mm. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `parcel_not_closed`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command site.parcel.set '{"legs":[{"angle_deg":0,"length_mm":20000},{"angle_deg":90,"length_mm":30000},{"angle_deg":90,"length_mm":20000},{"angle_deg":90,"length_mm":30000}]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "area_mm2": 600000000.0,
+  "parcel_id": "01a24f84-4c00-7000-8000-000000000003",
+  "perimeter_mm": 100000.0
+}
+```
+
+Schéma : [`commands/site.parcel.set.schema.json`](commands/site.parcel.set.schema.json)
+
+### `site.parcel.update`
+
+**write** : Déplace un sommet de la parcelle.
+
+- En bref : entrée `{doc, vertex_index, point: [x, y]}` ; sortie `{area_mm2}` ; inverse : `site.restore`
+- Sommet posé sur un voisin ou contour qui se recoupe : `invalid_polygon` ; projet sans parcelle : `parcel_not_found`.
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `point` | tableau de nombre | oui | Nouvelle position du sommet, en mm. |
+| `vertex_index` | entier (min 0) | oui | Sommet déplacé, à partir de 0. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Nouvelle surface en mm². |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `parcel_not_found`.
+
+Schéma : [`commands/site.parcel.update.schema.json`](commands/site.parcel.update.schema.json)
+
+### `site.restore`
+
+**write** : Remet le terrain du projet (annulation des commandes de terrain).
+
+- En bref : inverse commun des commandes `site.*` : remet le terrain complet
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `site` | Site | oui | Terrain à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/site.restore.schema.json`](commands/site.restore.schema.json)
+
+### `site.set_altitude`
+
+**write** : Règle l'altitude NGF du terrain naturel et celle du niveau 0 de la maison (mètres).
+
+- En bref : entrée `{doc, ground_ngf_m?: m|null, level0_ngf_m?: m|null}` ; sortie `{ground_ngf_m, level0_ngf_m}` ; inverse : `site.restore`
+- Valeur absente : inchangée ; `null` : effacée ; au moins une des deux ; de -500 à 9000 m.
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `ground_ngf_m` | nombre ou `null` | non | Altitude du terrain naturel en mètres NGF ; `null` l'efface, absente : inchangée. |
+| `level0_ngf_m` | nombre ou `null` | non | Altitude NGF du niveau 0 de la maison, en mètres ; `null` l'efface, absente : inchangée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ground_ngf_m` | nombre ou `null` | non | Altitude du terrain naturel en mètres NGF, ou `null`. |
+| `level0_ngf_m` | nombre ou `null` | non | Altitude NGF du niveau 0, en mètres, ou `null`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command site.set_altitude '{"ground_ngf_m":245.3,"level0_ngf_m":245.5}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "ground_ngf_m": 245.3,
+  "level0_ngf_m": 245.5
+}
+```
+
+Schéma : [`commands/site.set_altitude.schema.json`](commands/site.set_altitude.schema.json)
+
+### `site.set_north`
+
+**write** : Règle la direction du nord en plan (degrés, sens horaire depuis le haut de la feuille).
+
+- En bref : entrée `{doc, angle_deg}` (-360 à 360) ; sortie `{angle_deg}` dans `[0, 360)` ; inverse : `site.restore`
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre | oui | Direction du nord en plan, en degrés dans le sens horaire depuis le haut de la feuille (axe +Y) : 0 = nord en haut, 90 = nord à droite ; de -360 à 360, ramené dans `[0, 360)`. |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre | oui | Angle enregistré, dans `[0, 360)`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command site.set_north '{"angle_deg":-15}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "angle_deg": 345.0
+}
+```
+
+Schéma : [`commands/site.set_north.schema.json`](commands/site.set_north.schema.json)
 
 ## Planchers (`slab.*`)
 

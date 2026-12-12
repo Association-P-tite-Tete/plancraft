@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet le terrain du projet (annulation des commandes de terrain).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Parcel": {
+        "additionalProperties": false,
+        "description": "Parcelle du projet (S20.1) : contour fermé, simple, dans le repère du plan.",
+        "properties": {
+          "id": {
+            "description": "Identifiant stable (UUID v7), nouveau à chaque remplacement de la parcelle.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "polygon": {
+            "description": "Contour `[[x, y]…]` en mm, sans répéter le premier point ; au moins trois sommets, sans\ncôté qui en recoupe un autre.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 3,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "polygon"
+        ],
+        "type": "object"
+      },
+      "Site": {
+        "additionalProperties": false,
+        "description": "Terrain du projet (S20.1). Altitudes en mm dans le système de nivellement NGF (INV-8),\narrondies au millimètre.",
+        "properties": {
+          "ground_ngf": {
+            "description": "Altitude du terrain naturel, en mm NGF.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "level0_ngf": {
+            "description": "Altitude NGF du niveau 0 de la maison (altitude 0 du modèle), en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "north_deg": {
+            "description": "Direction du nord en plan, en degrés dans `[0, 360)`, comptés dans le sens horaire depuis\nl'axe +Y du plan (haut de la feuille) : 0 = nord en haut, 90 = nord à droite.",
+            "format": "double",
+            "maximum": 360.0,
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "parcel": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Parcel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Parcelle ; une seule par projet (REQ-07)."
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "site": {
+        "$ref": "#/$defs/Site",
+        "description": "Terrain à remettre."
+      }
+    },
+    "required": [
+      "doc",
+      "site"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "site.restore"
+}

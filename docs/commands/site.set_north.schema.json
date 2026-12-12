@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Règle la direction du nord en plan (degrés, sens horaire depuis le haut de la feuille).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "angle_deg": {
+        "description": "Direction du nord en plan, en degrés dans le sens horaire depuis le haut de la feuille\n(axe +Y) : 0 = nord en haut, 90 = nord à droite ; de -360 à 360, ramené dans `[0, 360)`.",
+        "format": "double",
+        "type": "number"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "angle_deg"
+    ],
+    "title": "NorthInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "angle_deg": {
+        "description": "Angle enregistré, dans `[0, 360)`.",
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "angle_deg"
+    ],
+    "title": "NorthOutput",
+    "type": "object"
+  },
+  "title": "site.set_north"
+}

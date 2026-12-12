@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Déplace un sommet de la parcelle.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_polygon",
+    "parcel_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "point": {
+        "description": "Nouvelle position du sommet, en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "vertex_index": {
+        "description": "Sommet déplacé, à partir de 0.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "doc",
+      "vertex_index",
+      "point"
+    ],
+    "title": "ParcelUpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "area_mm2": {
+        "description": "Nouvelle surface en mm².",
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "area_mm2"
+    ],
+    "title": "ParcelUpdateOutput",
+    "type": "object"
+  },
+  "title": "site.parcel.update"
+}
