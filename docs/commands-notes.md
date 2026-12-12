@@ -591,6 +591,21 @@ l'affichage, sur le total exact.
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S05.2
 
+# Domaine planning_area : Surfaces d'urbanisme
+
+Surface de plancher et emprise au sol des formulaires de déclaration préalable et de permis,
+calculées à la lecture. Existant = état des lieux (démolis compris, sans le neuf) ; total = état
+projeté ; créé et supprimé = parties gagnées et perdues entre les deux, niveau par niveau.
+
+## planning_area.report
+
+- En bref : entrée `{doc}` ; sortie `{rule_ids, floor_area?: {existing, created, removed, total}, footprint?: {existing, created, removed, total}, deductions: [{reason_key, category?, area_mm2, level_id, state: "existing"|"projected"}], by_use?: [{usage?, floor_area_mm2}], warnings: [{code, rule_id?}]}` (mm²)
+- Surface de plancher (règle `<pays>.surface.floor_area`) : au nu intérieur des façades, cloisons et murs intérieurs compris ; une façade est un mur qui touche le bord de l'emprise du niveau, baies bouchées. Déductions si la règle les liste : trémies d'escalier (`stair_and_lift_voids`, `reason.stair_voids`), hauteur sous le seuil, seuil compris selon `threshold_inclusive` (`low_height`, `reason.height_below_min`), garages (`parking`, `reason.parking`) ; une trémie de vide n'a pas de plancher (`reason.slab_opening`).
+- Emprise au sol (règle `<pays>.surface.footprint`) : union, sur les niveaux, des murs et des pièces fermées (projection verticale) ; débords et saillies pas encore modélisés.
+- `by_use` : surface de plancher après travaux par usage des pièces, quand au moins un usage est renseigné ; murs intérieurs et pièces sans usage : sans `usage`.
+- `warnings` : `rule_unverified` et `rule_missing_for_country` (avec l'identifiant de la règle) ; sans règle, la surface correspondante est absente.
+- Story : S05.7
+
 # Domaine slab_opening : Trémies
 
 Trémie : vide percé dans les planchers d'un niveau (escalier, gaine, conduit, vide sur séjour).
@@ -1039,3 +1054,15 @@ l'archive tant que le projet la référence.
 
 - En bref : entrée `{doc, asset_id}` ; sortie `{}` ; inverse : `asset.add` avec `blob`
 - Story : S01.2
+
+# Domaine io : Échanges
+
+Formats lus et écrits par PlanCraft, déclarés dans le registre de `plancraft-io` : version, sens,
+niveau de prise en charge (complet, partiel avec ses manques, prévu avec sa story), extension,
+bibliothèque ou outil externe et sa licence. La même table est publiée dans `docs/formats.md`,
+générée par `plancraft-cli docs formats` et contrôlée en CI (`--check`).
+
+## io.formats.list
+
+- En bref : entrée `{direction?}` (`read` : formats lus, `write` : formats écrits, `both` : formats lus et écrits) ; sortie `{formats: [{id, name, version, direction, level, missing, extension, library, license, story}]}` ; lecture seule
+- Story : S12.8

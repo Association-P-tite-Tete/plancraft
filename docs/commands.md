@@ -43,6 +43,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
+| Échanges (`io.*`) | [`io.formats.list`](#ioformatslist) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
@@ -51,6 +52,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
+| Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
@@ -1147,6 +1149,40 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `no
 
 Schéma : [`commands/history.undo.schema.json`](commands/history.undo.schema.json)
 
+## Échanges (`io.*`)
+
+Formats lus et écrits par PlanCraft, déclarés dans le registre de `plancraft-io` : version, sens,
+niveau de prise en charge (complet, partiel avec ses manques, prévu avec sa story), extension,
+bibliothèque ou outil externe et sa licence. La même table est publiée dans `docs/formats.md`,
+générée par `plancraft-cli docs formats` et contrôlée en CI (`--check`).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `io.formats.list` | read | Donne les formats lus et écrits : version, sens, niveau de prise en charge, manques, extension, bibliothèque et licence. |
+
+### `io.formats.list`
+
+**read** : Donne les formats lus et écrits : version, sens, niveau de prise en charge, manques, extension, bibliothèque et licence.
+
+- En bref : entrée `{direction?}` (`read` : formats lus, `write` : formats écrits, `both` : formats lus et écrits) ; sortie `{formats: [{id, name, version, direction, level, missing, extension, library, license, story}]}` ; lecture seule
+- Story : S12.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `direction` | `read`, `write`, `both` ou `null` | non | `read`, `write` ou `both` (formats lus et écrits) ; absent : tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `formats` | tableau de Format | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/io.formats.list.schema.json`](commands/io.formats.list.schema.json)
+
 ## Calques (`layer.*`)
 
 Chaque objet a une catégorie fixe, dérivée de son type (`wall` : murs, cloisons, doublages ;
@@ -2060,6 +2096,48 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
 
 Schéma : [`commands/phase.view.schema.json`](commands/phase.view.schema.json)
+
+## Surfaces d'urbanisme (`planning_area.*`)
+
+Surface de plancher et emprise au sol des formulaires de déclaration préalable et de permis,
+calculées à la lecture. Existant = état des lieux (démolis compris, sans le neuf) ; total = état
+projeté ; créé et supprimé = parties gagnées et perdues entre les deux, niveau par niveau.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `planning_area.report` | read | Donne la surface de plancher et l'emprise au sol existantes, créées, supprimées et totales, avec le motif de chaque déduction, pour les formulaires de déclaration préalable et de permis. |
+
+### `planning_area.report`
+
+**read** : Donne la surface de plancher et l'emprise au sol existantes, créées, supprimées et totales, avec le motif de chaque déduction, pour les formulaires de déclaration préalable et de permis.
+
+- En bref : entrée `{doc}` ; sortie `{rule_ids, floor_area?: {existing, created, removed, total}, footprint?: {existing, created, removed, total}, deductions: [{reason_key, category?, area_mm2, level_id, state: "existing"|"projected"}], by_use?: [{usage?, floor_area_mm2}], warnings: [{code, rule_id?}]}` (mm²)
+- Surface de plancher (règle `<pays>.surface.floor_area`) : au nu intérieur des façades, cloisons et murs intérieurs compris ; une façade est un mur qui touche le bord de l'emprise du niveau, baies bouchées. Déductions si la règle les liste : trémies d'escalier (`stair_and_lift_voids`, `reason.stair_voids`), hauteur sous le seuil, seuil compris selon `threshold_inclusive` (`low_height`, `reason.height_below_min`), garages (`parking`, `reason.parking`) ; une trémie de vide n'a pas de plancher (`reason.slab_opening`).
+- Emprise au sol (règle `<pays>.surface.footprint`) : union, sur les niveaux, des murs et des pièces fermées (projection verticale) ; débords et saillies pas encore modélisés.
+- `by_use` : surface de plancher après travaux par usage des pièces, quand au moins un usage est renseigné ; murs intérieurs et pièces sans usage : sans `usage`.
+- `warnings` : `rule_unverified` et `rule_missing_for_country` (avec l'identifiant de la règle) ; sans règle, la surface correspondante est absente.
+- Story : S05.7
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `by_use` | tableau de ByUse | oui | Ventilation de la surface de plancher après travaux, quand des usages sont renseignés. |
+| `deductions` | tableau de Deduction | oui |  |
+| `floor_area` | Breakdown ou `null` | non | Absente sans règle de surface de plancher pour le pays. |
+| `footprint` | Breakdown ou `null` | non | Absente sans règle d'emprise au sol pour le pays. |
+| `rule_ids` | tableau de texte | oui | Règles appliquées (surface de plancher, emprise au sol). |
+| `warnings` | tableau de ReportWarning | oui | `rule_unverified` (avec `rule_id`), `rule_missing_for_country`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/planning_area.report.schema.json`](commands/planning_area.report.schema.json)
 
 ## Projet (`project.*`)
 
