@@ -18,6 +18,8 @@ use std::time::Duration;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+pub mod confirm;
+
 use plancraft_commands::{codes, i18n, CommandError, Env, Origin, Progress, Registry, Workspace};
 use plancraft_render::command::registry;
 use rmcp::model::{
@@ -67,6 +69,8 @@ pub struct PlanCraftServer {
     lang: String,
     tasks: TaskManager,
     task_ttl_ms: u64,
+    /// Signature des `requestState` des demandes de validation (S02.7/REQ-05).
+    codec: Arc<rmcp::model::RequestStateCodec>,
 }
 
 impl PlanCraftServer {
@@ -76,17 +80,21 @@ impl PlanCraftServer {
     }
 
     /// Serveur sur un espace de travail préparé (réglages de sauvegarde, documents ouverts).
-    pub fn with_workspace(workspace: Workspace, lang: &str) -> Self {
+    pub fn with_workspace(mut workspace: Workspace, lang: &str) -> Self {
         let task_ttl_ms = std::env::var(TASK_TTL_ENV)
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(TASK_TTL_MS);
+        // Aperçus des demandes de validation rendus par la vue plan (S02.7/REQ-02).
+        workspace.set_previewer(Some(plancraft_render::command::previewer()));
+        let codec = Arc::new(confirm::codec(workspace.env()));
         Self {
             registry: Arc::new(registry()),
             workspace: Arc::new(Mutex::new(workspace)),
             lang: lang.to_owned(),
             tasks: TaskManager::new(),
             task_ttl_ms,
+            codec,
         }
     }
 
@@ -155,7 +163,23 @@ impl PlanCraftServer {
             d["summary_key"].as_str().unwrap_or_default(),
             &Map::new(),
         );
-        let input = object(&d["input_schema"]);
+        let mut input = object(&d["input_schema"]);
+        let confirms = d["confirms"].as_array().is_some_and(|c| !c.is_empty());
+        if confirms {
+            // Mode de validation (S02.7/REQ-09), retiré des arguments avant le registre.
+            if let Some(Value::Object(props)) = input.get_mut("properties") {
+                props.insert(
+                    confirm::CONFIRM_ARG.into(),
+                    json!({
+                        "type": "string",
+                        "enum": ["ask", "auto"],
+                        "default": "ask",
+                        "description": "ask : demander la validation de l'utilisateur ; \
+                                        auto : appliquer le choix par défaut sans demander",
+                    }),
+                );
+            }
+        }
         let output = object(&d["output_schema"]);
         let read_only = d["kind"] == "read";
         let mut annotations = ToolAnnotations::new().read_only(read_only);
@@ -166,6 +190,9 @@ impl PlanCraftServer {
         meta.insert("plancraft/kind".into(), d["kind"].clone());
         meta.insert("plancraft/errors".into(), d["errors"].clone());
         meta.insert("plancraft/long_running".into(), d["long_running"].clone());
+        if confirms {
+            meta.insert("plancraft/confirms".into(), d["confirms"].clone());
+        }
         Some(
             Tool::new(name.to_owned(), summary, input)
                 .with_raw_output_schema(Arc::new(output))
@@ -181,25 +208,159 @@ impl PlanCraftServer {
         arguments: Option<JsonObject>,
     ) -> Result<CallToolResult, McpError> {
         let input = Value::Object(arguments.unwrap_or_default());
-        match self.execute(name, input) {
+        let result = self.execute(name, input);
+        self.result(name, result)
+    }
+
+    /// Résultat d'outil d'une exécution du registre.
+    fn result(
+        &self,
+        name: &str,
+        result: Result<Value, CommandError>,
+    ) -> Result<CallToolResult, McpError> {
+        match result {
             Ok(output) => Ok(success(output)),
-            // Outil inconnu : erreur de protocole (paramètres invalides), pas résultat d'outil.
-            Err(e) if e.code == "command_not_found" => Err(McpError::invalid_params(
+            Err(e) => self.error_result(name, &e),
+        }
+    }
+
+    /// Échec en résultat d'erreur, ou erreur de protocole pour un outil inconnu (REQ-11).
+    fn error_result(&self, name: &str, e: &CommandError) -> Result<CallToolResult, McpError> {
+        // Outil inconnu : erreur de protocole (paramètres invalides), pas résultat d'outil.
+        if e.code == "command_not_found" {
+            return Err(McpError::invalid_params(
                 format!("outil inconnu : {name}"),
-                Some(self.error_value(&e)),
-            )),
-            Err(e) => {
-                let error = self.error_value(&e);
-                let mut result = CallToolResult::structured_error(json!({ "error": error }));
-                // Le texte lisible en tête, pour les clients qui n'affichent que le contenu.
-                result.content = vec![ContentBlock::text(format!(
-                    "{} ({})",
-                    error["message"].as_str().unwrap_or_default(),
-                    e.code
-                ))];
-                Ok(result)
+                Some(self.error_value(e)),
+            ));
+        }
+        let error = self.error_value(e);
+        let mut result = CallToolResult::structured_error(json!({ "error": error }));
+        // Le texte lisible en tête, pour les clients qui n'affichent que le contenu.
+        result.content = vec![ContentBlock::text(format!(
+            "{} ({})",
+            error["message"].as_str().unwrap_or_default(),
+            e.code
+        ))];
+        Ok(result)
+    }
+
+    /// Appel d'une commande qui déclare des points de validation (S02.7) : demande MRTR,
+    /// reprise signée, refus et projet changé.
+    pub fn call_confirmed(
+        &self,
+        name: &str,
+        arguments: Option<JsonObject>,
+        request_state: Option<&str>,
+        responses: Option<&rmcp::model::InputResponses>,
+        elicitation: bool,
+    ) -> Result<CallToolResponse, McpError> {
+        use plancraft_commands::confirm::{Confirmation, Request};
+        let mut arguments = arguments.unwrap_or_default();
+        let mode = match confirm::mode(&mut arguments) {
+            Ok(m) => m,
+            Err(v) => {
+                let e = CommandError::new(codes::INVALID_INPUT)
+                    .param("command", name)
+                    .param("field", "/confirm")
+                    .param("detail", format!("valeur inconnue : {v} (auto ou ask)"))
+                    .at("/confirm");
+                return self.error_result(name, &e).map(Into::into);
+            }
+        };
+        let mut ws = self.ws();
+        let mut answers = Default::default();
+        let mut notice = None;
+        if let Some(sealed) = request_state {
+            let state = confirm::open(&self.codec, name, sealed)
+                .filter(|s| s.arguments == arguments)
+                .ok_or_else(|| CommandError::new(confirm::INVALID_CONTINUATION));
+            let state = match state {
+                Ok(s) => s,
+                Err(e) => return self.error_result(name, &e).map(Into::into),
+            };
+            if state.fingerprint != confirm::fingerprint(&ws, &arguments) {
+                // Projet changé : la réponse ne vaut plus ; la commande est essayée à blanc
+                // pour poser une nouvelle demande (REQ-07).
+                let e = CommandError::new(confirm::PROJECT_CHANGED);
+                notice = Some(self.error_value(&e));
+                let mut probe = ws.clone();
+                probe.set_confirmation(Confirmation {
+                    mode: plancraft_commands::confirm::ConfirmMode::Ask,
+                    answers: Default::default(),
+                });
+                let r = self.registry.execute_from(
+                    name,
+                    Value::Object(arguments.clone()),
+                    &mut probe,
+                    Origin::Mcp,
+                );
+                return match r.err().as_ref().and_then(Request::from_error) {
+                    Some(request) => self.ask(&ws, name, &arguments, &request, notice, elicitation),
+                    None => self.error_result(name, &e).map(Into::into),
+                };
+            }
+            match confirm::answer(responses, &state.point) {
+                confirm::Answer::Choice(c) => answers = confirm::answers(&state.point, c),
+                confirm::Answer::Declined => {
+                    let e = CommandError::new(plancraft_commands::confirm::DECLINED)
+                        .param("point", state.point);
+                    return self.error_result(name, &e).map(Into::into);
+                }
+                confirm::Answer::Missing => {}
             }
         }
+        ws.set_confirmation(Confirmation { mode, answers });
+        let result = self
+            .registry
+            .execute_from(name, Value::Object(arguments.clone()), &mut ws, Origin::Mcp)
+            .map(|o| o.output);
+        ws.set_confirmation(Confirmation::default());
+        match result {
+            Err(e) => match Request::from_error(&e) {
+                Some(request) => self.ask(&ws, name, &arguments, &request, notice, elicitation),
+                None => self.error_result(name, &e).map(Into::into),
+            },
+            ok => self.result(name, ok).map(Into::into),
+        }
+    }
+
+    /// Résultat `input_required` signé pour `request` (REQ-01, REQ-04).
+    fn ask(
+        &self,
+        ws: &Workspace,
+        name: &str,
+        arguments: &JsonObject,
+        request: &plancraft_commands::confirm::Request,
+        notice: Option<Value>,
+        elicitation: bool,
+    ) -> Result<CallToolResponse, McpError> {
+        // Client sans élicitation : la demande revient en erreur d'outil lisible ; l'IA pose la
+        // question à l'utilisateur puis relance avec `confirm: "auto"` s'il accepte.
+        if !elicitation {
+            let mut e = CommandError::new(plancraft_commands::confirm::INPUT_REQUIRED);
+            if let Value::Object(params) = serde_json::to_value(request).expect("demande") {
+                e.params = params;
+            }
+            e.params.insert(
+                "question".into(),
+                i18n::translate(&self.lang, &request.question_key, &request.question_params).into(),
+            );
+            e.params.remove("preview_png");
+            return self.error_result(name, &e).map(Into::into);
+        }
+        let state = confirm::State {
+            tool: name.to_owned(),
+            arguments: arguments.clone(),
+            point: request.point.clone(),
+            fingerprint: confirm::fingerprint(ws, arguments),
+        };
+        Ok(confirm::input_required(
+            &self.lang,
+            request,
+            confirm::seal(&self.codec, &state),
+            notice,
+        )
+        .into())
     }
 
     /// Ressources publiées : catalogue des commandes et schéma du projet.
@@ -446,6 +607,17 @@ impl ServerHandler for PlanCraftServer {
         if tasks && self.registry.is_long_running(&request.name) {
             let task = self.spawn_task(&request.name, request.arguments);
             return Ok(CallToolResponse::Task(CreateTaskResult::new(task)));
+        }
+        if !self.registry.confirms(&request.name).is_empty() {
+            return self.call_confirmed(
+                &request.name,
+                request.arguments,
+                request.request_state.as_deref(),
+                request.input_responses.as_ref(),
+                context
+                    .client_capabilities()
+                    .is_some_and(|c| c.elicitation.is_some()),
+            );
         }
         self.call(&request.name, request.arguments).map(Into::into)
     }

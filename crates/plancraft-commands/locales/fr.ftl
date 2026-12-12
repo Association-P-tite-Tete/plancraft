@@ -257,6 +257,17 @@ error-template-name-taken = Un gabarit nommé « { $name } » existe déjà.
 test-long-task-summary = Commande longue de test : avance par étapes et publie sa progression.
 test-long-task-progress = Étape de test en cours
 error-cancelled = La commande a été arrêtée à la demande.
+test-confirm-summary = Commande de test : renomme le projet après validation par l'utilisateur.
+confirm-test-apply = Renommer le projet en « { $name } » ?
+confirm-wall-delete-load-bearing = Supprimer quand même { $count } mur(s) porteur(s) ? La structure du bâtiment est en jeu.
+confirm-choice-yes = Oui
+confirm-choice-no = Non
+confirm-choice-delete = Supprimer
+confirm-choice-keep = Garder
+error-input-required = Une validation de l'utilisateur est nécessaire avant d'appliquer la commande.
+error-confirmation-declined = La proposition a été refusée : le projet n'a pas changé.
+error-invalid-continuation = La reprise de la demande de validation est invalide ou a été modifiée.
+error-project-changed = Le projet a changé depuis la demande de validation : une nouvelle demande est posée.
 error-test-failure = Échec simulé à l'étape { $step }.
 
 # Élévations (S06.3)

@@ -39,6 +39,7 @@ pub mod autosave;
 mod builtin;
 pub mod ceiling;
 mod command;
+pub mod confirm;
 pub mod describe;
 pub mod dimension;
 pub mod elevation;

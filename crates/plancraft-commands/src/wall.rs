@@ -6,6 +6,8 @@
 
 use plancraft_geom::TOLERANCE;
 use plancraft_model::{Project, ProjectId, Wall, WallAlignment, WallCategory};
+
+use crate::confirm::{ConfirmChoice, ConfirmPoint, Preview};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -338,7 +340,43 @@ impl CommandInfo for WallDelete {
     type Output = Nothing;
     const NAME: &'static str = "wall.delete";
     const SUMMARY_KEY: &'static str = "wall-delete-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "wall_not_found", "invalid_input"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "wall_not_found",
+        "invalid_input",
+        crate::confirm::INPUT_REQUIRED,
+        crate::confirm::DECLINED,
+    ];
+    const CONFIRMS: &'static [ConfirmPoint] = &[DELETE_LOAD_BEARING];
+}
+
+/// Validation avant de supprimer un mur porteur (S02.7) : un mur dont le type a une couche
+/// porteuse.
+pub const DELETE_LOAD_BEARING: ConfirmPoint = ConfirmPoint {
+    id: "delete_load_bearing",
+    question_key: "confirm-wall-delete-load-bearing",
+    choices: &[
+        ConfirmChoice {
+            id: "delete",
+            label_key: "confirm-choice-delete",
+        },
+        ConfirmChoice {
+            id: "keep",
+            label_key: "confirm-choice-keep",
+        },
+    ],
+    default: "delete",
+    preview: true,
+};
+
+/// Vrai si le mur porte la structure : catégorie mur et type à couche porteuse.
+pub fn is_load_bearing(p: &Project, w: &Wall) -> bool {
+    w.category == WallCategory::Wall
+        && w.walltype_id.is_some_and(|t| {
+            p.wall_types
+                .iter()
+                .any(|wt| wt.id == t && wt.layers.iter().any(|l| l.load_bearing))
+        })
 }
 
 impl Mutation<Workspace> for WallDelete {
@@ -371,6 +409,24 @@ impl Mutation<Workspace> for WallDelete {
             });
         }
         removed.reverse();
+        // Mur porteur : la suppression est montrée puis validée (S02.7). Le refus arrête la
+        // commande ; le registre remet le projet tel qu'avant.
+        let bearing: Vec<&RestoredWall> = removed
+            .iter()
+            .filter(|r| is_load_bearing(p, &r.wall))
+            .collect();
+        if let Some(first) = bearing.first() {
+            let mut params = serde_json::Map::new();
+            params.insert("count".into(), bearing.len().into());
+            let preview = Preview {
+                doc: input.doc.clone(),
+                level_id: Some(first.level_id),
+            };
+            if ws.ask(&DELETE_LOAD_BEARING, params, Some(preview))? == "keep" {
+                return Err(CommandError::new(crate::confirm::DECLINED)
+                    .param("point", DELETE_LOAD_BEARING.id));
+            }
+        }
         Ok(Done {
             output: Nothing {},
             inverse: Inverse::new(

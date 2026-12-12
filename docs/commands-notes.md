@@ -25,6 +25,13 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 - Erreur : `{code, message_key, params, path}` ; `path` est un pointeur JSON (RFC 6901) vers le
   champ fautif, vide sinon ; `message_key` se traduit (français par défaut).
 - Erreurs possibles pour toute commande : `command_not_found`, `invalid_input`.
+- Validation par l'utilisateur (S02.7) : une commande peut déclarer des points de validation
+  (`confirms` dans `command.describe`). Sans réponse, elle s'arrête sur l'erreur `input_required`
+  (question, choix, choix par défaut, aperçu) sans rien modifier, puis elle est relancée depuis
+  le début avec la réponse ; un refus rend `confirmation_declined`. En MCP, la demande devient un
+  résultat `input_required` (élicitation et `requestState` signé) et l'argument `confirm: "auto"`
+  applique le choix par défaut ; en CLI, `run` pose la question sur le terminal (`--confirm auto`
+  pour les scripts). Annuler, rétablir et rejouer ne redemandent jamais.
 - Historique : chaque commande `write` réussie est enregistrée dans l'historique du document
   visé par son champ `doc`, avec son origine (`ui`, `cli`, `mcp`). Une commande qui génère des
   identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise.
@@ -41,7 +48,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 
 ## command.describe
 
-- En bref : entrée `{name}` ; sortie `{name, kind, summary_key, input_schema, output_schema, errors}`
+- En bref : entrée `{name}` ; sortie `{name, kind, summary_key, input_schema, output_schema, errors, long_running, examples, confirms}` ; `confirms` : points de validation `{id, question_key, choices: [{id, label_key}], default, preview}` (S02.7)
 - Story : S02.1
 
 ## command.sequence
@@ -253,6 +260,7 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 ## wall.delete
 
 - En bref : entrée `{doc, wall_id}` ou `{doc, wall_ids: [...]}` ; sortie `{}` ; inverse : `wall.restore`
+- Validation : un mur porteur (type à couche porteuse) demande `delete_load_bearing` (`delete` par défaut, ou `keep`) avec l'aperçu du niveau sans le mur ; `keep` rend `confirmation_declined` (S02.7)
 - Story : S03.1
 
 ## wall.restore

@@ -136,7 +136,13 @@ fn req01_un_outil_par_commande_avec_ses_schemas() {
     for (tool, command) in tools.iter().zip(commands) {
         assert_eq!(tool["name"], command["name"]);
         let d = c.ok("command.describe", json!({ "name": command["name"] }));
-        assert_eq!(tool["inputSchema"], d["input_schema"], "{}", tool["name"]);
+        // Une commande à validation (S02.7) ajoute l'argument `confirm`, retiré avant le registre.
+        let mut input = tool["inputSchema"].clone();
+        if !d["confirms"].as_array().unwrap().is_empty() {
+            let props = input["properties"].as_object_mut().unwrap();
+            assert!(props.remove("confirm").is_some(), "{}", tool["name"]);
+        }
+        assert_eq!(input, d["input_schema"], "{}", tool["name"]);
         assert_eq!(tool["outputSchema"], d["output_schema"], "{}", tool["name"]);
         assert!(tool["description"].as_str().is_some_and(|s| !s.is_empty()));
         assert_eq!(

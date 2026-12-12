@@ -192,6 +192,17 @@ error-template-not-found = Template "{ $template_id }" does not exist.
 test-long-task-summary = Long-running test command: advances step by step and reports its progress.
 test-long-task-progress = Test step in progress
 error-cancelled = The command was stopped on request.
+test-confirm-summary = Test command: renames the project after the user confirms.
+confirm-test-apply = Rename the project to “{ $name }”?
+confirm-wall-delete-load-bearing = Delete { $count } load-bearing wall(s) anyway? The building structure is at stake.
+confirm-choice-yes = Yes
+confirm-choice-no = No
+confirm-choice-delete = Delete
+confirm-choice-keep = Keep
+error-input-required = The user must confirm before the command is applied.
+error-confirmation-declined = The proposal was declined: the project is unchanged.
+error-invalid-continuation = The confirmation continuation is invalid or was altered.
+error-project-changed = The project changed since the confirmation request: a new request is issued.
 error-test-failure = Simulated failure at step { $step }.
 
 # Elevations (S06.3)
