@@ -129,6 +129,7 @@ ceiling-set-summary = Sets the ceiling of a room: sloping planes (low line, low 
 ceiling-height-at-summary = Returns the ceiling height of a room at a point.
 ceiling-below-summary = Returns the part of a room below a height threshold (by default the referential's) and its area.
 surface-report-summary = Returns, per level and for the project, the floor area and habitable area of each room, with the reason for each exclusion.
+planning-area-report-summary = Returns the existing, created, removed and total gross floor area and building footprint, with the reason for each deduction, for planning application forms.
 error-point-outside-room = The point is outside room "{ $room_id }".
 
 slab-opening-create-summary = Cuts a floor opening (stairs, shaft, flue, void) in the floors of a level, with an optional guardrail.

@@ -1,0 +1,242 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne la surface de plancher et l'emprise au sol existantes, créées, supprimées et totales, avec le motif de chaque déduction, pour les formulaires de déclaration préalable et de permis.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ReportInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Breakdown": {
+        "description": "Surfaces du tableau du formulaire, en mm² : existant avant travaux, créé, supprimé, total\naprès travaux (existant + créé − supprimé).",
+        "properties": {
+          "created": {
+            "format": "double",
+            "type": "number"
+          },
+          "existing": {
+            "format": "double",
+            "type": "number"
+          },
+          "removed": {
+            "format": "double",
+            "type": "number"
+          },
+          "total": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "existing",
+          "created",
+          "removed",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ByUse": {
+        "description": "Surface de plancher après travaux par usage des pièces (REQ-05).",
+        "properties": {
+          "floor_area_mm2": {
+            "format": "double",
+            "type": "number"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RoomUsage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Usage de la pièce ; absent : pièces sans usage et murs intérieurs."
+          }
+        },
+        "required": [
+          "floor_area_mm2"
+        ],
+        "type": "object"
+      },
+      "Deduction": {
+        "description": "Partie retirée de la surface de plancher, avec son motif (REQ-02, REQ-06).",
+        "properties": {
+          "area_mm2": {
+            "format": "double",
+            "type": "number"
+          },
+          "category": {
+            "description": "Catégorie de la règle qui la motive (`stair_and_lift_voids`, `low_height`, `parking`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason_key": {
+            "description": "`reason.stair_voids`, `reason.slab_opening`, `reason.height_below_min`, `reason.parking`.",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/$defs/State"
+          }
+        },
+        "required": [
+          "reason_key",
+          "area_mm2",
+          "level_id",
+          "state"
+        ],
+        "type": "object"
+      },
+      "ReportWarning": {
+        "description": "Avertissement du rapport.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified`, `rule_missing_for_country`, `height_assumed`, `room_not_closed`.",
+            "type": "string"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "RoomUsage": {
+        "description": "Usage d'une pièce (S05.1/REQ-07) ; libellés traduits par `room-usage-<usage>`.",
+        "enum": [
+          "living",
+          "dining",
+          "kitchen",
+          "bedroom",
+          "office",
+          "bathroom",
+          "shower_room",
+          "wc",
+          "hallway",
+          "entrance",
+          "laundry",
+          "storage",
+          "dressing",
+          "garage",
+          "cellar",
+          "attic",
+          "technical_room",
+          "veranda",
+          "other"
+        ],
+        "type": "string"
+      },
+      "State": {
+        "description": "Phase d'une déduction.",
+        "oneOf": [
+          {
+            "const": "existing",
+            "description": "Avant travaux.",
+            "type": "string"
+          },
+          {
+            "const": "projected",
+            "description": "Après travaux.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "by_use": {
+        "description": "Ventilation de la surface de plancher après travaux, quand des usages sont renseignés.",
+        "items": {
+          "$ref": "#/$defs/ByUse"
+        },
+        "type": "array"
+      },
+      "deductions": {
+        "items": {
+          "$ref": "#/$defs/Deduction"
+        },
+        "type": "array"
+      },
+      "floor_area": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Breakdown"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Absente sans règle de surface de plancher pour le pays."
+      },
+      "footprint": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Breakdown"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Absente sans règle d'emprise au sol pour le pays."
+      },
+      "rule_ids": {
+        "description": "Règles appliquées (surface de plancher, emprise au sol).",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "description": "`rule_unverified` (avec `rule_id`), `rule_missing_for_country`.",
+        "items": {
+          "$ref": "#/$defs/ReportWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "rule_ids",
+      "deductions",
+      "by_use",
+      "warnings"
+    ],
+    "title": "ReportOutput",
+    "type": "object"
+  },
+  "title": "planning_area.report"
+}
