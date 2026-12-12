@@ -52,6 +52,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
+| Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
@@ -2094,6 +2095,48 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
 
 Schéma : [`commands/phase.view.schema.json`](commands/phase.view.schema.json)
+
+## Surfaces d'urbanisme (`planning_area.*`)
+
+Surface de plancher et emprise au sol des formulaires de déclaration préalable et de permis,
+calculées à la lecture. Existant = état des lieux (démolis compris, sans le neuf) ; total = état
+projeté ; créé et supprimé = parties gagnées et perdues entre les deux, niveau par niveau.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `planning_area.report` | read | Donne la surface de plancher et l'emprise au sol existantes, créées, supprimées et totales, avec le motif de chaque déduction, pour les formulaires de déclaration préalable et de permis. |
+
+### `planning_area.report`
+
+**read** : Donne la surface de plancher et l'emprise au sol existantes, créées, supprimées et totales, avec le motif de chaque déduction, pour les formulaires de déclaration préalable et de permis.
+
+- En bref : entrée `{doc}` ; sortie `{rule_ids, floor_area?: {existing, created, removed, total}, footprint?: {existing, created, removed, total}, deductions: [{reason_key, category?, area_mm2, level_id, state: "existing"|"projected"}], by_use?: [{usage?, floor_area_mm2}], warnings: [{code, rule_id?}]}` (mm²)
+- Surface de plancher (règle `<pays>.surface.floor_area`) : au nu intérieur des façades, cloisons et murs intérieurs compris ; une façade est un mur qui touche le bord de l'emprise du niveau, baies bouchées. Déductions si la règle les liste : trémies d'escalier (`stair_and_lift_voids`, `reason.stair_voids`), hauteur sous le seuil, seuil compris selon `threshold_inclusive` (`low_height`, `reason.height_below_min`), garages (`parking`, `reason.parking`) ; une trémie de vide n'a pas de plancher (`reason.slab_opening`).
+- Emprise au sol (règle `<pays>.surface.footprint`) : union, sur les niveaux, des murs et des pièces fermées (projection verticale) ; débords et saillies pas encore modélisés.
+- `by_use` : surface de plancher après travaux par usage des pièces, quand au moins un usage est renseigné ; murs intérieurs et pièces sans usage : sans `usage`.
+- `warnings` : `rule_unverified` et `rule_missing_for_country` (avec l'identifiant de la règle) ; sans règle, la surface correspondante est absente.
+- Story : S05.7
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `by_use` | tableau de ByUse | oui | Ventilation de la surface de plancher après travaux, quand des usages sont renseignés. |
+| `deductions` | tableau de Deduction | oui |  |
+| `floor_area` | Breakdown ou `null` | non | Absente sans règle de surface de plancher pour le pays. |
+| `footprint` | Breakdown ou `null` | non | Absente sans règle d'emprise au sol pour le pays. |
+| `rule_ids` | tableau de texte | oui | Règles appliquées (surface de plancher, emprise au sol). |
+| `warnings` | tableau de ReportWarning | oui | `rule_unverified` (avec `rule_id`), `rule_missing_for_country`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/planning_area.report.schema.json`](commands/planning_area.report.schema.json)
 
 ## Projet (`project.*`)
 
