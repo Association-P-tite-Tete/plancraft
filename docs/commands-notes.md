@@ -571,6 +571,26 @@ seuil (pointillés) dans les pièces à plafond incliné.
 - Erreurs : `doc_not_found`, `room_not_found`, `rule_missing_for_country`, `invalid_input`
 - Story : S04.4
 
+# Domaine surface : Surfaces
+
+Surfaces au sol et habitable des pièces, calculées à la lecture (rien n'est rangé). La surface au
+sol est l'aire du contour de la pièce, mesuré au nu intérieur des murs et cloisons. La surface
+habitable suit la règle `<pays>.surface.habitable` du référentiel, à la date de dernière
+modification du projet : usages et niveaux exclus en entier, puis ouvrages déduits, puis parties
+de hauteur sous le seuil. Les surfaces sont en mm² ; l'arrondi au centième de m² se fait à
+l'affichage, sur le total exact.
+
+## surface.report
+
+- En bref : entrée `{doc, level_id?, phase?: "existing"|"projected"}` (défaut `projected`) ; sortie `{rule?: {id, country, verified}, phase, levels: [{level_id, name, rooms: [{room_id, name, floor_mm2, habitable_mm2?, exclusions: [{reason_key, category?, area_mm2}], height_assumed?, not_closed?}], totals: {floor_mm2, habitable_mm2?}}], totals, warnings: [{code, rule_id?, room_id?}]}`
+- Usages exclus (catégories de la règle) : `garage` (`garages`), `cellar` (`cellars`), `attic` (`unfinished_attics`, combles non aménagés), `veranda` (`verandas`) ; niveaux de type cave (`cellars`) et sous-sol (`basements`) : `reason.excluded_use`, `reason.excluded_level`.
+- Ouvrages déduits si la règle les liste : trémies d'escalier et emprises des escaliers (`steps_and_stairwells`, `reason.stairs`), gaines et conduits (`ducts`, `reason.ducts`) ; une trémie de vide n'a pas de plancher et se déduit toujours (`reason.slab_opening`).
+- Hauteur : sans plafond défini, hauteur sous plafond du niveau, avec `height_assumed` ; partie sous le seuil `min_height` : `reason.height_below_min`.
+- `warnings` : `rule_unverified` (avec `rule_id`), `rule_missing_for_country` (surfaces au sol seules, sans `habitable_mm2`), `height_assumed` et `room_not_closed` (avec `room_id`) ; une pièce non fermée reste listée, hors des totaux.
+- `phase` : pièces recalculées avec les murs de la phase (S16.1) ; un mur démoli disparaît en `projected`.
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S05.2
+
 # Domaine slab_opening : Trémies
 
 Trémie : vide percé dans les planchers d'un niveau (escalier, gaine, conduit, vide sur séjour).
