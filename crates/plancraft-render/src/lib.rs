@@ -1,4 +1,4 @@
-//! Rendu de PlanCraft : vue plan 2D (S06.1).
+//! Rendu de PlanCraft : vue plan 2D (S06.1) et vue 3D (S06.2, modules [`model3d`], [`view3d`]).
 //!
 //! La vue ne fait que lire (INV-2) : une [`Scene`] tirée du modèle et l'état de la vue
 //! ([`PlanView`], commandes `view.*`). Le pavage d'un niveau est mis en cache par échelle, style
@@ -13,16 +13,20 @@ pub mod command;
 pub mod dimension;
 pub mod elevation;
 pub mod gpu;
+pub mod gpu3d;
 pub mod hatch;
 pub mod index;
 pub mod mesh;
 pub mod model;
+pub mod model3d;
 pub mod phase;
 pub mod scene;
 pub mod section;
+pub mod site;
 pub mod text;
 pub mod tools;
 pub mod underlay;
+pub mod view3d;
 
 use plancraft_commands::view::{ghost_style, grid_step, style, PlanView, Style, GRID_MIN_PX};
 use plancraft_model::ProjectId;
@@ -163,6 +167,10 @@ pub struct PlanRenderer {
     textures: std::collections::HashMap<(String, u32, i32), GpuTexture>,
     /// Tailles des textures de calque de fond dessinées à la dernière image (tests REQ-09).
     pub underlay_textures: Vec<[u32; 2]>,
+    /// Scène 3D en cache (S06.2).
+    cache3d: Option<view3d::Cached3d>,
+    /// Nombre de scènes 3D construites (tests du cache, S06.2/REQ-02).
+    pub scenes_3d: usize,
 }
 
 impl PlanRenderer {
@@ -176,6 +184,8 @@ impl PlanRenderer {
             drawn_indices: 0,
             textures: std::collections::HashMap::new(),
             underlay_textures: Vec::new(),
+            cache3d: None,
+            scenes_3d: 0,
         })
     }
 

@@ -64,6 +64,7 @@ pub mod room;
 pub mod rules;
 pub mod saved_view;
 pub mod section;
+pub mod site;
 pub mod slab;
 pub mod slab_opening;
 pub mod stair;
@@ -72,6 +73,7 @@ pub mod template;
 pub mod testing;
 pub mod underlay;
 pub mod view;
+pub mod view3d;
 pub mod wall;
 pub mod walltype;
 

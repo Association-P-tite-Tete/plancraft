@@ -137,6 +137,7 @@ macro_rules! named {
 }
 named!(BadCase, "Wall.Create");
 named!(OneSegment, "wall");
+named!(DigitDomain, "3d.view");
 named!(Zeta, "zeta.read");
 named!(Alpha, "alpha.read");
 
@@ -165,6 +166,13 @@ fn req01_nom_domaine_verbe() {
         codes::INVALID_COMMAND_NAME
     );
     assert!(!reg.names().contains(&"Wall.Create"));
+    // Un segment après le domaine peut commencer par un chiffre (`view.3d.set_camera`, S06.2),
+    // pas le domaine.
+    assert_eq!(
+        reg.register_query(DigitDomain).unwrap_err().code,
+        codes::INVALID_COMMAND_NAME
+    );
+    assert!(plancraft_commands::is_valid_name("view.3d.set_camera"));
 }
 
 #[test]

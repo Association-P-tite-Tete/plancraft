@@ -13,7 +13,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 
 ## Conventions
 
-- Nom : `domaine.verbe` en minuscules ASCII (`wall.create`, `room.label.update`).
+- Nom : `domaine.verbe` en minuscules ASCII (`wall.create`, `room.label.update`) ; les segments après le domaine peuvent commencer par un chiffre (`view.3d.set_camera`).
 - Nature : `read` (lecture seule), `write` (modifie un projet, rend son inverse pour l'annulation)
   ou `session` (agit sur l'espace de travail : créer, ouvrir, fermer, enregistrer ; hors historique).
   Une commande `write` ou `session` qui échoue laisse tout dans l'état d'avant l'appel.
@@ -65,13 +65,14 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
+| Terrain (`site.*`) | [`site.get`](#siteget), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
 | Surfaces (`surface.*`) | [`surface.report`](#surfacereport) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.import`](#underlayimport), [`underlay.update`](#underlayupdate) |
-| Vue (`view.*`) | [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
+| Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
 | Fenêtres (`window.*`) | [`window.place`](#windowplace) |
@@ -2839,6 +2840,230 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_sectio
 
 Schéma : [`commands/section.update.schema.json`](commands/section.update.schema.json)
 
+## Terrain (`site.*`)
+
+Terrain du projet (S20.1) : une parcelle au plus, la direction du nord et les altitudes NGF du
+terrain naturel et du niveau 0 de la maison. La parcelle est un contour fermé et simple dans le
+repère du plan, dessiné (`points`) ou saisi par cotes (`legs`). Saisie par cotes : départ à
+`origin` (`[0, 0]` par défaut), cap initial selon l'axe +X du plan ; chaque côté tourne d'abord à
+gauche de `angle_deg` degrés (angle de déviation, négatif vers la droite), puis avance de
+`length_mm` ; tous les côtés sont donnés et le dernier doit revenir au départ à 10 mm près
+(sinon `parcel_not_closed`, avec l'écart `gap_mm`). Nord : degrés dans le sens horaire depuis le
+haut de la feuille (axe +Y du plan), ramenés dans `[0, 360)`. Altitudes saisies en mètres NGF,
+enregistrées en millimètres arrondis au millimètre. En plan, la parcelle est tracée au
+rez-de-chaussée et, quand le nord est réglé, chaque niveau montre une flèche nord avec la lettre
+N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.restore`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `site.get` | read | Renvoie le terrain du projet : parcelle avec surface et périmètre, nord, altitudes NGF. |
+| `site.parcel.set` | write | Crée ou remplace la parcelle du projet : contour dessiné ou saisi par cotes (longueurs et déviations à gauche). |
+| `site.parcel.update` | write | Déplace un sommet de la parcelle. |
+| `site.restore` | write | Remet le terrain du projet (annulation des commandes de terrain). |
+| `site.set_altitude` | write | Règle l'altitude NGF du terrain naturel et celle du niveau 0 de la maison (mètres). |
+| `site.set_north` | write | Règle la direction du nord en plan (degrés, sens horaire depuis le haut de la feuille). |
+
+### `site.get`
+
+**read** : Renvoie le terrain du projet : parcelle avec surface et périmètre, nord, altitudes NGF.
+
+- En bref : entrée `{doc}` ; sortie `{parcel: {id, polygon, area_mm2, perimeter_mm, area_m2, perimeter_m}|null, north_deg, ground_ngf_m, level0_ngf_m}` ; lecture seule
+- `area_m2` et `perimeter_m` arrondis à 0,01 (affichage, REQ-04).
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ground_ngf_m` | nombre ou `null` | non | Altitude du terrain naturel en mètres NGF, ou `null`. |
+| `level0_ngf_m` | nombre ou `null` | non | Altitude NGF du niveau 0, en mètres, ou `null`. |
+| `north_deg` | nombre ou `null` | non | Direction du nord en degrés (sens horaire depuis le haut de la feuille), ou `null`. |
+| `parcel` | ParcelOutput ou `null` | non | Parcelle, ou `null`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/site.get.schema.json`](commands/site.get.schema.json)
+
+### `site.parcel.set`
+
+**write** : Crée ou remplace la parcelle du projet : contour dessiné ou saisi par cotes (longueurs et déviations à gauche).
+
+- En bref : entrée `{doc, points?: [[x, y]…], legs?: [{length_mm, angle_deg}], origin?, parcel_id?}` ; sortie `{parcel_id, area_mm2, perimeter_mm}` ; inverse : `site.restore`
+- Exactement un de `points` ou `legs` (`invalid_input` sinon) ; `origin` seulement avec `legs`. Le premier point n'est pas à répéter (répété, il est retiré). Une parcelle existante est remplacée, avec un nouvel identifiant. Contour de moins de trois sommets, d'aire nulle ou qui se recoupe : `invalid_polygon`.
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `legs` | tableau de LegInput ou `null` | non | Saisie par cotes : longueurs et déviations successives, tous les côtés compris ; le contour doit se refermer à 10 mm près. Exclusif de `points`. |
+| `origin` | tableau de nombre ou `null` | non | Point de départ de la saisie par cotes, en mm (`[0, 0]` par défaut). |
+| `parcel_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `points` | tableau de tableau de nombre ou `null` | non | Contour dessiné `[[x, y]…]` en mm, fermé implicitement (le premier point n'est pas à répéter) ; exclusif de `legs`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Surface en mm². |
+| `parcel_id` | texte | oui |  |
+| `perimeter_mm` | nombre | oui | Périmètre en mm. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `parcel_not_closed`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command site.parcel.set '{"legs":[{"angle_deg":0,"length_mm":20000},{"angle_deg":90,"length_mm":30000},{"angle_deg":90,"length_mm":20000},{"angle_deg":90,"length_mm":30000}]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "area_mm2": 600000000.0,
+  "parcel_id": "01a24f84-4c00-7000-8000-000000000003",
+  "perimeter_mm": 100000.0
+}
+```
+
+Schéma : [`commands/site.parcel.set.schema.json`](commands/site.parcel.set.schema.json)
+
+### `site.parcel.update`
+
+**write** : Déplace un sommet de la parcelle.
+
+- En bref : entrée `{doc, vertex_index, point: [x, y]}` ; sortie `{area_mm2}` ; inverse : `site.restore`
+- Sommet posé sur un voisin ou contour qui se recoupe : `invalid_polygon` ; projet sans parcelle : `parcel_not_found`.
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `point` | tableau de nombre | oui | Nouvelle position du sommet, en mm. |
+| `vertex_index` | entier (min 0) | oui | Sommet déplacé, à partir de 0. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Nouvelle surface en mm². |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `parcel_not_found`.
+
+Schéma : [`commands/site.parcel.update.schema.json`](commands/site.parcel.update.schema.json)
+
+### `site.restore`
+
+**write** : Remet le terrain du projet (annulation des commandes de terrain).
+
+- En bref : inverse commun des commandes `site.*` : remet le terrain complet
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `site` | Site | oui | Terrain à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/site.restore.schema.json`](commands/site.restore.schema.json)
+
+### `site.set_altitude`
+
+**write** : Règle l'altitude NGF du terrain naturel et celle du niveau 0 de la maison (mètres).
+
+- En bref : entrée `{doc, ground_ngf_m?: m|null, level0_ngf_m?: m|null}` ; sortie `{ground_ngf_m, level0_ngf_m}` ; inverse : `site.restore`
+- Valeur absente : inchangée ; `null` : effacée ; au moins une des deux ; de -500 à 9000 m.
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `ground_ngf_m` | nombre ou `null` | non | Altitude du terrain naturel en mètres NGF ; `null` l'efface, absente : inchangée. |
+| `level0_ngf_m` | nombre ou `null` | non | Altitude NGF du niveau 0 de la maison, en mètres ; `null` l'efface, absente : inchangée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ground_ngf_m` | nombre ou `null` | non | Altitude du terrain naturel en mètres NGF, ou `null`. |
+| `level0_ngf_m` | nombre ou `null` | non | Altitude NGF du niveau 0, en mètres, ou `null`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command site.set_altitude '{"ground_ngf_m":245.3,"level0_ngf_m":245.5}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "ground_ngf_m": 245.3,
+  "level0_ngf_m": 245.5
+}
+```
+
+Schéma : [`commands/site.set_altitude.schema.json`](commands/site.set_altitude.schema.json)
+
+### `site.set_north`
+
+**write** : Règle la direction du nord en plan (degrés, sens horaire depuis le haut de la feuille).
+
+- En bref : entrée `{doc, angle_deg}` (-360 à 360) ; sortie `{angle_deg}` dans `[0, 360)` ; inverse : `site.restore`
+- Story : S20.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre | oui | Direction du nord en plan, en degrés dans le sens horaire depuis le haut de la feuille (axe +Y) : 0 = nord en haut, 90 = nord à droite ; de -360 à 360, ramené dans `[0, 360)`. |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre | oui | Angle enregistré, dans `[0, 360)`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command site.set_north '{"angle_deg":-15}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "angle_deg": 345.0
+}
+```
+
+Schéma : [`commands/site.set_north.schema.json`](commands/site.set_north.schema.json)
+
 ## Planchers (`slab.*`)
 
 Chaque niveau a un plancher **de niveau** (`basis: {kind: "level"}`), créé avec lui, qui couvre
@@ -3609,7 +3834,7 @@ Schéma : [`commands/underlay.update.schema.json`](commands/underlay.update.sche
 
 ## Vue (`view.*`)
 
-État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs
+État d'affichage d'un document : la vue plan `plan` et la vue 3D `3d` (S06.2), créées avec le projet. Longueurs
 en millimètres, repère du projet (y vers le haut). Le zoom 1 montre le plan à sa taille papier
 (échelle `1:50` par défaut, 96 pixels par pouce) ; les traits sont en millimètres papier. Seul
 `view.plan.set` entre dans l'historique : zoomer, déplacer et cadrer ne s'annulent pas. Styles
@@ -3624,6 +3849,12 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `view.3d.get` | read | Décrit la vue 3D : mode, caméra, angle de champ, hauteur d'œil, niveaux affichés. |
+| `view.3d.mode` | session | Règle la vue 3D : orbite ou visite, hauteur d'œil, niveaux affichés. |
+| `view.3d.orbit` | session | Tourne la caméra de la vue 3D autour du point visé et l'en rapproche ou l'en éloigne. |
+| `view.3d.pick` | read | Donne l'objet visible sous un pixel de la vue 3D, le même que la sélection en plan. |
+| `view.3d.set_camera` | session | Place la caméra de la vue 3D à une position, tournée vers un point visé. |
+| `view.3d.walk` | session | Fait avancer, reculer, pivoter ou glisser de côté la caméra de visite, à hauteur d'œil, sans traverser les murs. |
 | `view.apply` | session | Applique une vue enregistrée à une vue ouverte : niveau, calques visibles, phase, échelle, style et cadrage. |
 | `view.delete` | write | Supprime une vue enregistrée. |
 | `view.fit` | session | Cadre dans la vue tous les objets du niveau affiché. |
@@ -3637,6 +3868,195 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 | `view.set_ghost_level` | write | Affiche en grisé un niveau voisin (inférieur, supérieur ou choisi) sous le niveau actif de la vue plan, ou le retire. |
 | `view.update` | write | Modifie le nom ou les réglages d'une vue enregistrée. |
 | `view.zoom` | session | Zoome la vue plan autour d'un point qui reste fixe à l'écran. |
+
+### `view.3d.get`
+
+**read** : Décrit la vue 3D : mode, caméra, angle de champ, hauteur d'œil, niveaux affichés.
+
+- En bref : entrée `{doc, view_id?}` ; sortie `{view_id, mode, position, target, fov_deg, auto, eye_height, visible_levels?}` ; `auto` : caméra du cadrage automatique (aucune posée)
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | non | Vue 3D visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `auto` | booléen | oui | La caméra est le cadrage automatique (aucune caméra posée). |
+| `eye_height` | nombre | oui |  |
+| `fov_deg` | nombre | oui |  |
+| `mode` | `orbit`, `walk` | oui |  |
+| `position` | tableau de nombre | oui | Caméra effective (posée ou automatique). |
+| `target` | tableau de nombre | oui |  |
+| `view_id` | texte | oui |  |
+| `visible_levels` | tableau de texte ou `null` | non | Niveaux affichés ; absent : tous. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.3d.get.schema.json`](commands/view.3d.get.schema.json)
+
+### `view.3d.mode`
+
+**session** : Règle la vue 3D : orbite ou visite, hauteur d'œil, niveaux affichés.
+
+- En bref : entrée `{doc, view_id?, mode?: "orbit"|"walk", eye_height?: mm, visible_levels?: [id] | null}` ; sortie `{view_id}` ; passer en `walk` pose l'œil au point visé, à `eye_height` (1 600 par défaut) au-dessus du plancher du niveau affiché le plus proche de l'altitude 0, regard gardé ; en visite, changer `eye_height` garde le plancher ; `visible_levels: null` remontre tous les niveaux
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `eye_height` | nombre ou `null` (min 300.0, max 3000.0) | non | Hauteur d'œil de la visite, en mm au-dessus du plancher. |
+| `mode` | `orbit`, `walk` ou `null` | non | `orbit` (rotation autour du point visé) ou `walk` (visite à hauteur d'œil). |
+| `view_id` | texte | non | Vue 3D visée. |
+| `visible_levels` | tableau de texte ou `null` | non | Niveaux affichés ; `null` : tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `view_not_found`.
+
+Schéma : [`commands/view.3d.mode.schema.json`](commands/view.3d.mode.schema.json)
+
+### `view.3d.orbit`
+
+**session** : Tourne la caméra de la vue 3D autour du point visé et l'en rapproche ou l'en éloigne.
+
+- En bref : entrée `{doc, view_id?, yaw_deg?, pitch_deg?, zoom?}` ; tourne la caméra autour du point visé (`yaw_deg` positif : sens trigonométrique vu de dessus ; élévation bornée à ±85°), puis multiplie sa distance par `zoom` (100 mm au moins) ; sortie `{view_id, position, target}`. L'interface traduit le glisser de la souris en degrés (S14.1).
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `pitch_deg` | nombre | non | Rotation en élévation, en degrés (positif : la caméra monte), bornée à ±85°. |
+| `view_id` | texte | non | Vue 3D visée. |
+| `yaw_deg` | nombre | non | Rotation autour de la verticale du point visé, en degrés (positif : sens trigonométrique vu de dessus). |
+| `zoom` | nombre ou `null` (min 0.01, max 100.0) | non | Facteur de distance au point visé (0,5 : deux fois plus près). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `position` | tableau de nombre | oui |  |
+| `target` | tableau de nombre | oui |  |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.3d.orbit.schema.json`](commands/view.3d.orbit.schema.json)
+
+### `view.3d.pick`
+
+**read** : Donne l'objet visible sous un pixel de la vue 3D, le même que la sélection en plan.
+
+- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
+- Erreurs : `doc_not_found`, `view_not_found`
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `pixel` | tableau de nombre | oui | Pixel cliqué `[x, y]`, origine en haut à gauche. |
+| `view_id` | texte | non | Vue 3D visée (`3d` par défaut). |
+| `viewport` | tableau de entier (min 0) ou `null` | non | Taille de l'image en pixels `[largeur, hauteur]` (1024 × 768 par défaut, comme `view.render`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `object_id` | texte ou `null` | non | Objet touché, le même identifiant que dans la vue plan ; absent : rien (ciel, sol). |
+| `part` | texte ou `null` | non | Partie touchée : `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`. |
+| `point` | tableau de nombre ou `null` | non | Point touché `[x, y, z]` en mm. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.3d.pick.schema.json`](commands/view.3d.pick.schema.json)
+
+### `view.3d.set_camera`
+
+**session** : Place la caméra de la vue 3D à une position, tournée vers un point visé.
+
+- En bref : vue 3D (S06.2), état d'affichage hors historique ; entrée `{doc, view_id?: "3d", position: [x, y, z], target: [x, y, z], fov_deg?}` en mm, z altitude absolue, angle de champ vertical de 10 à 120° (50 par défaut) ; sortie `{view_id}`. Chaque document ouvert a une vue 3D `3d` ; sans caméra posée, elle cadre tout le projet visible depuis le sud-ouest, en surplomb.
+- Erreurs : `doc_not_found`, `view_not_found`, `invalid_input` (position et point visé confondus)
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `fov_deg` | nombre ou `null` (min 10.0, max 120.0) | non | Angle de champ vertical en degrés. |
+| `position` | tableau de nombre | oui | Position de la caméra `[x, y, z]` en mm (z : altitude absolue). |
+| `target` | tableau de nombre | oui | Point visé `[x, y, z]` en mm. |
+| `view_id` | texte | non | Vue 3D visée (`3d` : vue créée avec le document). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command view.3d.set_camera '{"position":[-6000,-8000,5000],"target":[4000,3000,1200],"view_id":"3d"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "view_id": "3d"
+}
+```
+
+Schéma : [`commands/view.3d.set_camera.schema.json`](commands/view.3d.set_camera.schema.json)
+
+### `view.3d.walk`
+
+**session** : Fait avancer, reculer, pivoter ou glisser de côté la caméra de visite, à hauteur d'œil, sans traverser les murs.
+
+- En bref : entrée `{doc, view_id?, forward?, right?, turn_deg?}` (mm, degrés ; `turn_deg` positif : vers la gauche, appliqué avant le pas) ; sortie `{view_id, position, target, blocked}`. En visite, la hauteur ne change pas et la marche s'arrête à 250 mm des murs du niveau sous l'œil ou glisse le long d'eux (`blocked: true`) ; une baie dont l'allège est à 200 mm au plus se franchit (portes, portes-fenêtres). En orbite, caméra et point visé glissent ensemble sans collision. L'interface traduit les touches (flèches, ZQSD/WASD) en pas (S14.1).
+- Story : S06.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `forward` | nombre | non | Pas en avant (négatif : en arrière), en mm, dans la direction du regard. |
+| `right` | nombre | non | Pas de côté vers la droite (négatif : vers la gauche), en mm. |
+| `turn_deg` | nombre | non | Rotation du regard en degrés (positif : vers la gauche), appliquée avant le pas. |
+| `view_id` | texte | non | Vue 3D visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `blocked` | booléen | oui | Un mur a arrêté ou dévié la marche (REQ-05). |
+| `position` | tableau de nombre | oui |  |
+| `target` | tableau de nombre | oui |  |
+| `view_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/view.3d.walk.schema.json`](commands/view.3d.walk.schema.json)
 
 ### `view.apply`
 
@@ -3833,9 +4253,9 @@ Schéma : [`commands/view.plan.set.schema.json`](commands/view.plan.set.schema.j
 
 **read** : Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs.
 
-- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; la vue `3d` arrive avec S06.2 ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
-- Story : S02.4
+- Story : S02.4, S06.2 (vue `3d`)
 
 Entrée :
 
@@ -3844,21 +4264,21 @@ Entrée :
 | `bbox` | tableau de nombre ou `null` | non | Zone à cadrer `[xmin, ymin, xmax, ymax]` en mm. |
 | `doc` | texte | oui | Document visé. |
 | `height` | entier ou `null` (min 1) | non | Hauteur en pixels (768 par défaut, 4096 au plus). |
-| `labels` | booléen | non | Superpose l'identifiant court de chaque objet visible. |
-| `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue (ou celui des objets cadrés). |
+| `labels` | booléen | non | Superpose l'identifiant court de chaque objet visible (vue plan). |
+| `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue (ou celui des objets cadrés). En 3D : seul ce niveau est montré. |
 | `object_ids` | tableau de texte ou `null` | non | Objets à cadrer. |
-| `view` | texte | non | Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3), d'une vue enregistrée (S06.6) ou d'une autre vue ouverte ; `3d` arrive avec la vue 3D (S06.2). |
+| `view` | texte | non | Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une élévation (S06.3), d'une vue enregistrée (S06.6) ou d'une autre vue ouverte. |
 | `width` | entier ou `null` (min 1) | non | Largeur en pixels (1024 par défaut, 4096 au plus). |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `bbox` | tableau de nombre | oui | Partie du projet montrée `[xmin, ymin, xmax, ymax]` en mm. |
+| `bbox` | tableau de nombre | oui | Partie du projet montrée `[xmin, ymin, xmax, ymax]` en mm (en 3D : emprise en plan des niveaux montrés). |
 | `height` | entier (min 0) | oui |  |
 | `level_id` | texte ou `null` | non |  |
 | `png_base64` | texte | oui | Image PNG encodée en base64 (contenu image en MCP). |
-| `scale` | texte | oui | Échelle de la vue `1:50`. |
+| `scale` | texte | oui | Échelle de la vue `1:50` ; `perspective` pour la vue 3D. |
 | `width` | entier (min 0) | oui |  |
 
 Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `object_not_found`, `render_unavailable`, `view_not_found`.
