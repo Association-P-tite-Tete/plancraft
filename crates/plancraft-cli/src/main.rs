@@ -87,6 +87,16 @@ enum DocsCmd {
         #[arg(long, default_value = "docs")]
         dir: String,
     },
+    /// Écrit la table des formats `formats.md` depuis le registre de plancraft-io (S12.8) ; avec
+    /// --check, vérifie seulement qu'elle est à jour (code 1 sinon, différence affichée).
+    Formats {
+        /// Vérifie sans rien écrire ; affiche la différence.
+        #[arg(long)]
+        check: bool,
+        /// Dossier de la documentation.
+        #[arg(long, default_value = "docs")]
+        dir: String,
+    },
 }
 
 fn read_source(arg: &str) -> Result<String, CommandError> {
@@ -301,6 +311,9 @@ fn main() -> ExitCode {
         Cmd::Docs {
             what: DocsCmd::Commands { check, dir },
         } => docs_commands(&dir, check),
+        Cmd::Docs {
+            what: DocsCmd::Formats { check, dir },
+        } => docs_formats(&dir, check),
     };
     ExitCode::from(code as u8)
 }
@@ -326,6 +339,35 @@ fn mcp(lang: &str, http: Option<String>) -> i32 {
         Ok(()) => exit::OK,
         Err(e) => {
             eprintln!("serveur MCP : {e}");
+            exit::FILE
+        }
+    }
+}
+
+/// `plancraft-cli docs formats [--check]` (S12.8). Codes : 0 à jour ou écrit, 1 différence, 5
+/// erreur de fichier.
+fn docs_formats(dir: &str, check: bool) -> i32 {
+    use plancraft_cli::catalogue;
+    let path = std::path::Path::new(dir).join("formats.md");
+    let text = plancraft_io::markdown();
+    if check {
+        let current = std::fs::read_to_string(&path)
+            .map(|t| catalogue::normalize(&t))
+            .unwrap_or_default();
+        if current != text {
+            eprintln!(
+                "{} n'est pas à jour (lancer `plancraft-cli docs formats`) :",
+                path.display()
+            );
+            eprint!("{}", catalogue::diff(&text, &current));
+            return 1;
+        }
+        return exit::OK;
+    }
+    match std::fs::write(&path, text) {
+        Ok(()) => exit::OK,
+        Err(e) => {
+            eprintln!("{} : {e}", path.display());
             exit::FILE
         }
     }

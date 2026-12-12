@@ -48,6 +48,7 @@ pub mod file;
 pub mod fs;
 pub mod history;
 pub mod i18n;
+pub mod io;
 pub mod layer;
 pub mod level;
 pub mod lining;
