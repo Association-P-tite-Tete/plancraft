@@ -6,7 +6,13 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 20;
+pub const SCHEMA_VERSION: u32 = 21;
+
+/// Version 20 → 21 (S06.4) : coupes du projet (`sections`) ; champ facultatif, rien à
+/// réécrire.
+pub fn v20_to_v21(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
 
 /// Version 19 → 20 (S16.1) : styles de phase du projet (`phase_styles`) ; champ facultatif,
 /// rien à réécrire.
@@ -75,7 +81,7 @@ pub type Migration = fn(Value) -> Result<Value, FormatError>;
 pub const MIGRATIONS: &[Migration] = &[
     v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
     v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16, v16_to_v17, v17_to_v18,
-    v18_to_v19, v19_to_v20,
+    v18_to_v19, v19_to_v20, v20_to_v21,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et

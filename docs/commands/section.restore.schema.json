@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les coupes du projet (annulation des commandes de coupe).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Section": {
+        "additionalProperties": false,
+        "description": "Coupe verticale du projet (S06.4) : seulement sa définition ; le dessin (parties coupées\nhachurées, objets vus au-delà, traits de niveau) est calculé depuis le modèle à chaque\nlecture, il suit donc toutes les modifications (REQ-08).",
+        "properties": {
+          "depth": {
+            "description": "Profondeur de vue en mm au-delà du plan de coupe ; absente : sans limite (REQ-05).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7), qui sert aussi d'identifiant de vue.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "level_id": {
+            "description": "Niveau sur lequel la ligne a été tracée ; la coupe traverse tous les niveaux.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "line": {
+            "description": "Ligne de coupe `[[x, y]…]` en mm, au moins deux points distincts. Plus de deux points :\ncoupe brisée ; les segments parallèles au premier sont des plans de coupe, les autres\ndes décrochements (REQ-02).",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "look": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Sens de vue : côté de la ligne regardé (`left`, `right`, dans le sens du premier\nsegment)."
+          },
+          "name": {
+            "description": "Nom affiché, unique parmi les coupes du projet (ex. `A`).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "scale": {
+            "description": "Dénominateur de l'échelle (50 pour 1:50).",
+            "format": "uint32",
+            "maximum": 100000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "level_id",
+          "line",
+          "look",
+          "scale"
+        ],
+        "type": "object"
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "sections": {
+        "description": "Coupes du projet à remettre.",
+        "items": {
+          "$ref": "#/$defs/Section"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "sections"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "section.restore"
+}

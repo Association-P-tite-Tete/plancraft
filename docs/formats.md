@@ -6,8 +6,8 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 
 | Format | Version | Sens | Niveau | Extension | Bibliothèque ou outil | Licence | Story |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Projet PlanCraft (`plancraft`) | conteneur 1, project.json 20 | lecture et écriture | complet | .plancraft | zip (archive ZIP) | MIT | S01.2 |
-| Modèle du projet (JSON) (`project_json`) | 20 | lecture et écriture | complet | .json | serde_json | MIT OR Apache-2.0 | S01.1 |
+| Projet PlanCraft (`plancraft`) | conteneur 1, project.json 21 | lecture et écriture | complet | .plancraft | zip (archive ZIP) | MIT | S01.2 |
+| Modèle du projet (JSON) (`project_json`) | 21 | lecture et écriture | complet | .json | serde_json | MIT OR Apache-2.0 | S01.1 |
 | Image PNG d'une vue (`png_view`) | PNG 1.2 | écriture | partiel | .png | png | MIT OR Apache-2.0 | S02.4 |
 | SVG des vues (`svg`) | SVG 1.1 | écriture | prévu | .svg | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.10 |
 | PDF vectoriel des planches (`pdf`) | PDF 1.7, PDF/A-2b | écriture | prévu | .pdf | krilla | MIT OR Apache-2.0 | S11.3 |

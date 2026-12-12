@@ -131,6 +131,8 @@ pub(crate) fn instantiate(
         object_layers: t.object_layers,
         // Élévations : définies par rapport aux murs du gabarit, elles suivent ses niveaux.
         elevations: t.elevations,
+        // Coupes : lignes tracées sur les niveaux du gabarit, à travers ses objets.
+        sections: t.sections,
         // Cotation : options et styles par niveau ou élévation du gabarit.
         dimensions: t.dimensions,
         // Vues enregistrées du gabarit (S06.6) : elles visent ses niveaux et ses calques.
@@ -248,6 +250,8 @@ pub fn as_template(p: &Project, include_objects: bool) -> Project {
         // Élévations intérieures : leur mur n'est plus là ; les façades restent.
         t.elevations
             .retain(|e| e.kind == plancraft_model::ElevationKind::Facade);
+        // Coupes : leur ligne traverse les objets retirés, elles n'ont plus rien à couper.
+        t.sections.clear();
         let views: Vec<ProjectId> = t
             .levels
             .iter()
