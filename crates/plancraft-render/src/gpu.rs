@@ -64,7 +64,34 @@ pub struct Gpu {
     queue: wgpu::Queue,
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
+    /// Calques de fond (S12.1) : quadrilatères texturés, sous les maillages.
+    underlay_pipeline: wgpu::RenderPipeline,
+    texture_layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
     info: wgpu::AdapterInfo,
+}
+
+/// Sommet d'un quadrilatère texturé : position (mm relatifs à l'origine), coordonnées de
+/// texture et opacité.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+struct TexVertex {
+    p: [f32; 2],
+    /// `[u, v, opacité, inutilisé]`.
+    uva: [f32; 4],
+}
+
+/// Image envoyée au GPU (texture d'un calque de fond).
+pub struct GpuTexture {
+    bind: wgpu::BindGroup,
+    /// Largeur et hauteur en pixels.
+    pub size: [u32; 2],
+}
+
+/// Quadrilatère texturé prêt à dessiner (calque de fond posé dans le plan).
+pub struct GpuQuad<'a> {
+    texture: &'a GpuTexture,
+    vertices: wgpu::Buffer,
 }
 
 /// Maillage envoyé au GPU.
@@ -170,11 +197,79 @@ impl Gpu {
             multiview_mask: None,
             cache: None,
         });
+        let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("calque de fond"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+        let underlay_shader = device.create_shader_module(wgpu::include_wgsl!("underlay.wgsl"));
+        let underlay_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[Some(&layout), Some(&texture_layout)],
+            immediate_size: 0,
+        });
+        let underlay_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("calques de fond"),
+            layout: Some(&underlay_layout),
+            vertex: wgpu::VertexState {
+                module: &underlay_shader,
+                entry_point: Some("vs"),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<TexVertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x4],
+                })],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &underlay_shader,
+                entry_point: Some("fs"),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: FORMAT,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+                compilation_options: Default::default(),
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState {
+                count: SAMPLES,
+                ..Default::default()
+            },
+            multiview_mask: None,
+            cache: None,
+        });
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("calque de fond"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
         Ok(Self {
             device,
             queue,
             pipeline,
             layout,
+            underlay_pipeline,
+            texture_layout,
+            sampler,
             info,
         })
     }
@@ -227,10 +322,114 @@ impl Gpu {
         }
     }
 
+    /// Côté maximal d'une texture sur ce périphérique.
+    pub fn max_texture_side(&self) -> u32 {
+        self.device.limits().max_texture_dimension_2d
+    }
+
+    /// Envoie une image RGBA 8 bits (non prémultipliée) au GPU.
+    pub fn upload_texture(&self, width: u32, height: u32, rgba: &[u8]) -> GpuTexture {
+        let size = wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        };
+        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("calque de fond"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        self.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            rgba,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4 * width),
+                rows_per_image: Some(height),
+            },
+            size,
+        );
+        let view = texture.create_view(&Default::default());
+        let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.texture_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+            ],
+        });
+        GpuTexture {
+            bind,
+            size: [width, height],
+        }
+    }
+
+    /// Quadrilatère texturé : coins haut gauche, haut droit, bas droit, bas gauche de l'image,
+    /// en mm relatifs à l'origine des sommets, et opacité de 0 à 1.
+    pub fn quad<'a>(
+        &self,
+        texture: &'a GpuTexture,
+        corners: [[f64; 2]; 4],
+        opacity: f64,
+    ) -> GpuQuad<'a> {
+        let a = opacity.clamp(0.0, 1.0) as f32;
+        let v = |i: usize, uv: [f32; 2]| TexVertex {
+            p: [corners[i][0] as f32, corners[i][1] as f32],
+            uva: [uv[0], uv[1], a, 0.0],
+        };
+        let (tl, tr, br, bl) = (
+            v(0, [0.0, 0.0]),
+            v(1, [1.0, 0.0]),
+            v(2, [1.0, 1.0]),
+            v(3, [0.0, 1.0]),
+        );
+        let vertices = [tl, tr, br, tl, br, bl];
+        GpuQuad {
+            texture,
+            vertices: self
+                .device
+                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("calque de fond"),
+                    contents: bytemuck::cast_slice(&vertices),
+                    usage: wgpu::BufferUsages::VERTEX,
+                }),
+        }
+    }
+
     /// Dessine les maillages dans l'ordre sur fond blanc et relit l'image (hors navigateur : la
     /// relecture attend le GPU).
     #[cfg(not(target_arch = "wasm32"))]
     pub fn render(&self, meshes: &[&GpuMesh], camera: Camera, width: u32, height: u32) -> Image {
+        self.render_layers(&[], meshes, camera, width, height)
+    }
+
+    /// Comme [`Gpu::render`], avec d'abord les calques de fond `quads` (S12.1/REQ-06), dans
+    /// l'ordre, sous les maillages.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn render_layers(
+        &self,
+        quads: &[GpuQuad<'_>],
+        meshes: &[&GpuMesh],
+        camera: Camera,
+        width: u32,
+        height: u32,
+    ) -> Image {
         let size = wgpu::Extent3d {
             width,
             height,
@@ -307,6 +506,15 @@ impl Gpu {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
+            if !quads.is_empty() {
+                pass.set_pipeline(&self.underlay_pipeline);
+                pass.set_bind_group(0, &bind, &[]);
+                for q in quads {
+                    pass.set_bind_group(1, &q.texture.bind, &[]);
+                    pass.set_vertex_buffer(0, q.vertices.slice(..));
+                    pass.draw(0..6, 0..1);
+                }
+            }
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &bind, &[]);
             for m in meshes.iter().filter(|m| m.count > 0) {

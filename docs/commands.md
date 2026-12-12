@@ -70,6 +70,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
 | Surfaces (`surface.*`) | [`surface.report`](#surfacereport) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
+| Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.import`](#underlayimport), [`underlay.update`](#underlayupdate) |
 | Vue (`view.*`) | [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
@@ -1418,6 +1419,7 @@ Entrée :
 | `slabs` | tableau de Slab ou `null` | non | Planchers à remettre (annulation de `level.delete`) ; par défaut le plancher du niveau (S04.1/REQ-01). |
 | `stairs` | tableau de Stair ou `null` | non | Escaliers (S04.3), pour rétablir un niveau supprimé. |
 | `storey_height` | nombre (min 1.0) | oui | Hauteur d'étage en mm. |
+| `underlays` | tableau de Underlay ou `null` | non | Calques de fond (S12.1), pour rétablir un niveau supprimé. |
 | `walls` | tableau de Wall ou `null` | non | Murs à remettre sur le niveau (annulation de `level.delete`). |
 
 Sortie :
@@ -3457,6 +3459,153 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `template_name_taken`.
 
 Schéma : [`commands/template.save.schema.json`](commands/template.save.schema.json)
+
+## Calques de fond (`underlay.*`)
+
+Un calque de fond (décalque) est une image (PNG, JPEG, TIFF, WebP) ou une page de PDF posée sous
+les objets d'un niveau pour redessiner l'existant. Son contenu est une ressource du projet
+(`assets/` de l'archive ; un TIFF est stocké converti en PNG, un PDF tel quel). Un point
+`[u, v]` de l'image, en pixels (u vers la droite, v vers le bas ; page de PDF mesurée à
+150 points par pouce), est au point du projet `offset + mm_per_px · R(rotation_deg) · (u, −v)`.
+`view.render` dessine les calques affichés du niveau sous ses objets, à leur opacité ; une page
+de PDF y est rasterisée à la finesse du zoom.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `underlay.calibrate` | write | Cale un calque de fond : deux points de l'image et leur distance réelle donnent l'échelle ; un angle et une ancre l'orientent et le placent. |
+| `underlay.delete` | write | Supprime un calque de fond. |
+| `underlay.import` | write | Pose une image (PNG, JPEG, TIFF, WebP) ou une page de PDF comme calque de fond d'un niveau, à décalquer. |
+| `underlay.update` | write | Règle l'opacité, le verrou, la visibilité ou la position d'un calque de fond. |
+
+### `underlay.calibrate`
+
+**write** : Cale un calque de fond : deux points de l'image et leur distance réelle donnent l'échelle ; un angle et une ancre l'orientent et le placent.
+
+- En bref : entrée `{doc, underlay_id, p1_px, p2_px, distance_mm, angle_deg?, anchor?: {px, at}}` ; sortie `{underlay_id, mm_per_px}` ; inverse : `underlay.update` avec le calage d'avant
+- Échelle : `distance_mm` divisée par la distance en pixels de p1 à p2 ; `angle_deg` : angle voulu du segment p1 → p2 dans le projet (0 : vers +x, sens trigonométrique) ; `anchor` : point de l'image posé à une position du projet, sinon p1 garde sa position
+- Erreurs : `calibration_points_identical`, `underlay_not_found`, `underlay_locked`
+- Story : S12.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `anchor` | UnderlayAnchor ou `null` | non | Point de l'image à poser à une position du projet ; absent : p1 reste où il était. |
+| `angle_deg` | nombre ou `null` | non | Angle voulu du segment p1 → p2 dans le projet, en degrés (sens trigonométrique, 0 : vers +x) ; absent : rotation inchangée. |
+| `distance_mm` | nombre | oui | Distance réelle entre les deux points, en mm. |
+| `doc` | texte | oui | Document visé. |
+| `p1_px` | tableau de nombre | oui | Premier point de l'image `[u, v]`, en pixels. |
+| `p2_px` | tableau de nombre | oui | Second point de l'image, en pixels. |
+| `underlay_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `mm_per_px` | nombre | oui | Échelle obtenue : mm du projet par pixel de l'image. |
+| `underlay_id` | texte | oui |  |
+
+Erreurs : `calibration_points_identical`, `command_not_found`, `doc_not_found`, `invalid_input`, `underlay_locked`, `underlay_not_found`.
+
+Schéma : [`commands/underlay.calibrate.schema.json`](commands/underlay.calibrate.schema.json)
+
+### `underlay.delete`
+
+**write** : Supprime un calque de fond.
+
+- En bref : entrée `{doc, underlay_id}` ; sortie `{}` ; inverse : `underlay.import` avec la ressource et le placement d'avant
+- La ressource sort du projet si plus aucun calque ne s'en sert
+- Story : S12.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `underlay_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `underlay_not_found`.
+
+Schéma : [`commands/underlay.delete.schema.json`](commands/underlay.delete.schema.json)
+
+### `underlay.import`
+
+**write** : Pose une image (PNG, JPEG, TIFF, WebP) ou une page de PDF comme calque de fond d'un niveau, à décalquer.
+
+- En bref : entrée `{doc, level_id, page?, opacity?, lines?, name?}` et une source : `path` ou `asset_id` ; sortie `{underlay_id, asset_id, width_px, height_px}` ; inverse : `underlay.delete`
+- Avant calage : 10 mm par pixel, coin haut gauche en `[0, hauteur]` (l'image occupe le quart `x ≥ 0, y ≥ 0`), opacité 0,5
+- `lines: true` (page de PDF seulement) : les tracés de la page deviennent des segments accrochables (`lines` du calque, en pixels)
+- `underlay_id`, `mm_per_px`, `rotation_deg`, `offset`, `locked`, `visible` : identifiant et placement imposés (annulation de `underlay.delete`, rejeu)
+- Commande longue : servie en tâche aux clients MCP qui le demandent
+- Erreurs : `unsupported_media_type` (GIF, BMP…), `page_not_found`, `invalid_underlay_file`, `level_not_found`, `asset_too_large`
+- Story : S12.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte ou `null` | non | Ressource déjà chargée dans le document (empreinte SHA-256, `asset.add`). |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui | Niveau sous lequel poser le calque. |
+| `lines` | booléen ou `null` | non | Page de PDF vectorielle : importer aussi ses traits comme segments accrochables (REQ-12). |
+| `locked` | booléen ou `null` | non | Verrouillé dès l'import. |
+| `mm_per_px` | nombre ou `null` | non | Échelle initiale, mm par pixel (10 par défaut). |
+| `name` | texte ou `null` | non | Nom affiché ; par défaut le nom du fichier. |
+| `offset` | tableau de nombre ou `null` | non | Position initiale du coin haut gauche, en mm ; par défaut l'image occupe le quart `x ≥ 0, y ≥ 0` à partir de l'origine. |
+| `opacity` | nombre ou `null` (min 0.0, max 1.0) | non | Opacité de 0 à 1 (0,5 par défaut). |
+| `page` | entier ou `null` (min 1) | non | Page du PDF, à partir de 1 (1 par défaut). |
+| `path` | texte ou `null` | non | Fichier de l'hôte : PNG, JPEG, TIFF, WebP ou PDF (exactement une source parmi `path` et `asset_id`). |
+| `rotation_deg` | nombre ou `null` | non | Rotation initiale en degrés (0 par défaut). |
+| `underlay_id` | texte ou `null` | non | Identifiant imposé (rejeu, annulation d'une suppression) ; par défaut un nouveau. |
+| `visible` | booléen ou `null` | non | Affiché (vrai par défaut). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte | oui | Ressource du projet qui porte l'image (empreinte SHA-256). |
+| `height_px` | entier (min 0) | oui | Hauteur de l'image en pixels. |
+| `underlay_id` | texte | oui |  |
+| `width_px` | entier (min 0) | oui | Largeur de l'image en pixels (page de PDF : à 150 points par pouce). |
+
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `invalid_underlay_file`, `io_error`, `level_not_found`, `page_not_found`, `unsupported_media_type`.
+
+Schéma : [`commands/underlay.import.schema.json`](commands/underlay.import.schema.json)
+
+### `underlay.update`
+
+**write** : Règle l'opacité, le verrou, la visibilité ou la position d'un calque de fond.
+
+- En bref : entrée `{doc, underlay_id, opacity?, locked?, visible?, offset?, mm_per_px?, rotation_deg?}` ; sortie `{underlay_id}` ; inverse : `underlay.update` avec les valeurs d'avant
+- Verrouillé, le calque refuse calage et déplacement (`underlay_locked`), sauf s'il est déverrouillé dans le même appel
+- Story : S12.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `locked` | booléen ou `null` | non | Verrou : un calque verrouillé ne se cale ni ne se déplace. |
+| `mm_per_px` | nombre ou `null` | non | Échelle, mm par pixel (rétablir un calage). |
+| `offset` | tableau de nombre ou `null` | non | Nouvelle position du coin haut gauche de l'image, en mm. |
+| `opacity` | nombre ou `null` (min 0.0, max 1.0) | non | Opacité de 0 à 1. |
+| `rotation_deg` | nombre ou `null` | non | Rotation en degrés (rétablir un calage). |
+| `underlay_id` | texte | oui |  |
+| `visible` | booléen ou `null` | non | Affiché dans les vues. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `underlay_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `underlay_locked`, `underlay_not_found`.
+
+Schéma : [`commands/underlay.update.schema.json`](commands/underlay.update.schema.json)
 
 ## Vue (`view.*`)
 

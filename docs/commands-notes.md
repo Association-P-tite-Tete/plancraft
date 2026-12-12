@@ -1088,3 +1088,42 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 - Doublages : pas d'équivalent pris en charge, exportés en `IfcBuildingElementProxy` et listés dans `proxies`
 - Validation : la CI valide l'export du projet de référence contre `data/ids/export-ifc.ids` (IDS 1.0) et calcule chaque forme avec un outil libre (`scripts/ci/check_ifc.py`)
 - Story : S12.2
+
+# Domaine underlay : Calques de fond
+
+Un calque de fond (décalque) est une image (PNG, JPEG, TIFF, WebP) ou une page de PDF posée sous
+les objets d'un niveau pour redessiner l'existant. Son contenu est une ressource du projet
+(`assets/` de l'archive ; un TIFF est stocké converti en PNG, un PDF tel quel). Un point
+`[u, v]` de l'image, en pixels (u vers la droite, v vers le bas ; page de PDF mesurée à
+150 points par pouce), est au point du projet `offset + mm_per_px · R(rotation_deg) · (u, −v)`.
+`view.render` dessine les calques affichés du niveau sous ses objets, à leur opacité ; une page
+de PDF y est rasterisée à la finesse du zoom.
+
+## underlay.import
+
+- En bref : entrée `{doc, level_id, page?, opacity?, lines?, name?}` et une source : `path` ou `asset_id` ; sortie `{underlay_id, asset_id, width_px, height_px}` ; inverse : `underlay.delete`
+- Avant calage : 10 mm par pixel, coin haut gauche en `[0, hauteur]` (l'image occupe le quart `x ≥ 0, y ≥ 0`), opacité 0,5
+- `lines: true` (page de PDF seulement) : les tracés de la page deviennent des segments accrochables (`lines` du calque, en pixels)
+- `underlay_id`, `mm_per_px`, `rotation_deg`, `offset`, `locked`, `visible` : identifiant et placement imposés (annulation de `underlay.delete`, rejeu)
+- Commande longue : servie en tâche aux clients MCP qui le demandent
+- Erreurs : `unsupported_media_type` (GIF, BMP…), `page_not_found`, `invalid_underlay_file`, `level_not_found`, `asset_too_large`
+- Story : S12.1
+
+## underlay.calibrate
+
+- En bref : entrée `{doc, underlay_id, p1_px, p2_px, distance_mm, angle_deg?, anchor?: {px, at}}` ; sortie `{underlay_id, mm_per_px}` ; inverse : `underlay.update` avec le calage d'avant
+- Échelle : `distance_mm` divisée par la distance en pixels de p1 à p2 ; `angle_deg` : angle voulu du segment p1 → p2 dans le projet (0 : vers +x, sens trigonométrique) ; `anchor` : point de l'image posé à une position du projet, sinon p1 garde sa position
+- Erreurs : `calibration_points_identical`, `underlay_not_found`, `underlay_locked`
+- Story : S12.1
+
+## underlay.update
+
+- En bref : entrée `{doc, underlay_id, opacity?, locked?, visible?, offset?, mm_per_px?, rotation_deg?}` ; sortie `{underlay_id}` ; inverse : `underlay.update` avec les valeurs d'avant
+- Verrouillé, le calque refuse calage et déplacement (`underlay_locked`), sauf s'il est déverrouillé dans le même appel
+- Story : S12.1
+
+## underlay.delete
+
+- En bref : entrée `{doc, underlay_id}` ; sortie `{}` ; inverse : `underlay.import` avec la ressource et le placement d'avant
+- La ressource sort du projet si plus aucun calque ne s'en sert
+- Story : S12.1

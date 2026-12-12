@@ -22,15 +22,17 @@ pub mod scene;
 pub mod section;
 pub mod text;
 pub mod tools;
+pub mod underlay;
 
 use plancraft_commands::view::{ghost_style, grid_step, style, PlanView, Style, GRID_MIN_PX};
 use plancraft_model::ProjectId;
 
-pub use gpu::{Adapter, Camera, Gpu, GpuMesh, RenderError};
+pub use gpu::{Adapter, Camera, Gpu, GpuMesh, GpuQuad, GpuTexture, RenderError};
 pub use index::SpatialIndex;
 pub use mesh::Mesh;
 pub use model::plan_scene;
 pub use scene::{Item, Layer, Point, Scene, Shape};
+pub use underlay::UnderlayLayer;
 
 /// Image RGBA 8 bits, lignes de haut en bas.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -143,6 +145,9 @@ fn fingerprint(scene: &Scene, level: Option<ProjectId>) -> (usize, u64, u64) {
     (n, sum, mix)
 }
 
+/// Côté maximal d'une texture de calque de fond, en pixels (mémoire bornée).
+pub const MAX_UNDERLAY_TEXTURE: u32 = 8192;
+
 /// Rendu de la vue plan d'un projet.
 pub struct PlanRenderer {
     gpu: Gpu,
@@ -153,6 +158,11 @@ pub struct PlanRenderer {
     pub tessellations: usize,
     /// Indices dessinés à la dernière image (tuiles visibles et grille ; mesures REQ-14).
     pub drawn_indices: u64,
+    /// Textures des calques de fond (S12.1), par ressource, page et finesse : seules celles de
+    /// la dernière image sont gardées.
+    textures: std::collections::HashMap<(String, u32, i32), GpuTexture>,
+    /// Tailles des textures de calque de fond dessinées à la dernière image (tests REQ-09).
+    pub underlay_textures: Vec<[u32; 2]>,
 }
 
 impl PlanRenderer {
@@ -164,6 +174,8 @@ impl PlanRenderer {
             ghost_cache: None,
             tessellations: 0,
             drawn_indices: 0,
+            textures: std::collections::HashMap::new(),
+            underlay_textures: Vec::new(),
         })
     }
 
@@ -356,6 +368,21 @@ impl PlanRenderer {
         level: Option<ProjectId>,
         ghost: Option<ProjectId>,
     ) -> Image {
+        self.render_full(scene, view, level, ghost, &[])
+    }
+
+    /// Image de la vue avec, sous les objets du niveau, les calques de fond `underlays` dans
+    /// l'ordre, chacun à son opacité (S12.1/REQ-06, REQ-09, REQ-11). Un calque dont l'image ne
+    /// se lit pas est laissé de côté.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn render_full(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        ghost: Option<ProjectId>,
+        underlays: &[UnderlayLayer<'_>],
+    ) -> Image {
         let k = view.px_per_mm();
         let origin = self.prepare(scene, view, level).origin;
         let ghost = ghost.filter(|g| Some(*g) != level);
@@ -403,7 +430,45 @@ impl PlanRenderer {
             );
         }
         self.drawn_indices = meshes.iter().map(|m| u64::from(m.indices())).sum();
-        self.gpu
-            .render(&meshes, camera, view.viewport[0], view.viewport[1])
+        // Calques de fond : textures à la finesse du zoom, reprises du cache si possible.
+        let max_side = self.gpu.max_texture_side().min(MAX_UNDERLAY_TEXTURE);
+        let mut keys = Vec::new();
+        for layer in underlays {
+            let u = layer.underlay;
+            let e = underlay::raster_exponent(u, k);
+            let key = (u.asset_id.clone(), u.page.unwrap_or(0), e);
+            if !self.textures.contains_key(&key) {
+                match underlay::raster(layer, e, max_side) {
+                    Ok(r) => {
+                        let t = self.gpu.upload_texture(r.width, r.height, &r.rgba);
+                        self.textures.insert(key.clone(), t);
+                    }
+                    Err(_) => continue,
+                }
+            }
+            keys.push((key, *layer));
+        }
+        let quads: Vec<GpuQuad<'_>> = keys
+            .iter()
+            .map(|(key, layer)| {
+                let corners = layer
+                    .underlay
+                    .corners()
+                    .map(|c| [c[0] - origin[0], c[1] - origin[1]]);
+                self.gpu
+                    .quad(&self.textures[key], corners, layer.underlay.opacity)
+            })
+            .collect();
+        let img =
+            self.gpu
+                .render_layers(&quads, &meshes, camera, view.viewport[0], view.viewport[1]);
+        self.underlay_textures = keys
+            .iter()
+            .map(|(key, _)| self.textures[key].size)
+            .collect();
+        drop(quads);
+        let used: std::collections::HashSet<_> = keys.into_iter().map(|(key, _)| key).collect();
+        self.textures.retain(|key, _| used.contains(key));
+        img
     }
 }

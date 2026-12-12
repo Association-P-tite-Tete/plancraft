@@ -14,6 +14,7 @@ pub use archive::{
     asset_extension, read_archive, sha256_hex, write_archive, ArchiveError, Manifest, ManifestFile,
     OpenedArchive, FORMAT_VERSION,
 };
+pub use format::v21_to_v22;
 pub use format::{
     migrate, project_schema, read_project, write_project, FormatError, Migration, MIGRATIONS,
     SCHEMA_VERSION,
@@ -32,8 +33,9 @@ pub use project::{
     Lining, LiningMode, ManualDimension, ManualDimensionKind, ObjectPhase, Opening, OpeningKind,
     PhaseHatch, PhaseLine, PhaseState, PhaseStyle, Preferences, Project, ProjectId, ProjectInfo,
     Room, RoomState, RoomUsage, SavedView, Section, Shutter, ShutterBox, ShutterKind, Slab,
-    SlabBasis, SlabOpening, SlabOpeningUsage, Stair, StairShape, Timestamp, ViewDimensions,
-    ViewPhase, Wall, WallAlignment, WallCategory, WallLayer, WallSide, WallType, WindowSetting,
-    DEFAULT_FLOOR_THICKNESS, DEFAULT_VIEW_SCALE, DEFAULT_WALL_THICKNESS, MIN_POCKET_WALL,
+    SlabBasis, SlabOpening, SlabOpeningUsage, Stair, StairShape, Timestamp, Underlay,
+    ViewDimensions, ViewPhase, Wall, WallAlignment, WallCategory, WallLayer, WallSide, WallType,
+    WindowSetting, DEFAULT_FLOOR_THICKNESS, DEFAULT_VIEW_SCALE, DEFAULT_WALL_THICKNESS,
+    MIN_POCKET_WALL,
 };
 pub use time::format_utc_millis;

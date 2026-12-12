@@ -15,7 +15,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::scene::{bbox, Item, Scene, Shape};
-use crate::{plan_scene, Adapter, PlanRenderer};
+use crate::{plan_scene, Adapter, PlanRenderer, UnderlayLayer};
 
 /// Côté maximal d'une image, en pixels (REQ-09).
 pub const MAX_SIDE: u32 = 4096;
@@ -302,15 +302,31 @@ impl Query<Workspace> for ViewRender {
             }
         }
         let level = level.or_else(|| v.active_level(p));
-        // Sans zone ni objets : tout le niveau.
+        // Calques de fond affichés du niveau (S12.1/REQ-11), sous ses objets.
+        let doc = ws.doc(&input.doc)?;
+        let underlays: Vec<UnderlayLayer<'_>> = p
+            .levels
+            .iter()
+            .filter(|l| Some(l.id) == level)
+            .flat_map(|l| &l.underlays)
+            .filter(|u| u.visible && u.opacity > 0.0)
+            .filter_map(|u| {
+                doc.assets.get(&u.asset_id).map(|b| UnderlayLayer {
+                    underlay: u,
+                    bytes: b.as_slice(),
+                })
+            })
+            .collect();
+        // Sans zone ni objets : tout le niveau, calques de fond compris.
         let target = target.or_else(|| {
-            let pts: Vec<&[f64; 2]> = scene
+            let pts: Vec<[f64; 2]> = scene
                 .items
                 .iter()
                 .filter(|it| Some(it.level_id) == level)
-                .flat_map(|it| it.shape.points().iter())
+                .flat_map(|it| it.shape.points().iter().copied())
+                .chain(underlays.iter().flat_map(|l| l.underlay.corners()))
                 .collect();
-            (!pts.is_empty()).then(|| bbox(pts.into_iter()))
+            (!pts.is_empty()).then(|| bbox(pts.iter()))
         });
         if let Some(t) = target {
             v.fit(t);
@@ -389,7 +405,7 @@ impl Query<Workspace> for ViewRender {
         let img = guard
             .as_mut()
             .expect("rendu créé")
-            .render_with_ghost(&scene, &v, level, ghost);
+            .render_full(&scene, &v, level, ghost, &underlays);
         Ok(RenderOutput {
             png_base64: base64::engine::general_purpose::STANDARD.encode(img.to_png()),
             width: img.width,

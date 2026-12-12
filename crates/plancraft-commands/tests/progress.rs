@@ -75,14 +75,15 @@ fn s02_6_req02_marquage_long_running() {
         .unwrap()
         .output;
     assert_eq!(d["long_running"], true);
-    // Commandes publiées longues : les exports (S12.2) ; rendu HD et imports viendront ensuite.
+    // Commandes publiées longues : les exports (S12.2) et l'import de fond de plan (S12.1) ;
+    // rendu HD et autres imports viendront ensuite.
     let published = registry();
     let long: Vec<&str> = published
         .names()
         .into_iter()
         .filter(|n| published.is_long_running(n))
         .collect();
-    assert_eq!(long, ["export.ifc"]);
+    assert_eq!(long, ["export.ifc", "underlay.import"]);
 }
 
 #[test]

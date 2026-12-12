@@ -92,6 +92,24 @@ pub fn wall_snap_targets(p: &Project, level_id: ProjectId) -> Vec<SnapTarget> {
     out
 }
 
+/// Cibles d'accrochage des traits importés des calques de fond affichés d'un niveau
+/// (S12.1/REQ-12) : extrémités et segments, dans le repère du projet.
+pub fn underlay_snap_targets(p: &Project, level_id: ProjectId) -> Vec<SnapTarget> {
+    let Some(level) = p.levels.iter().find(|l| l.id == level_id) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for u in level.underlays.iter().filter(|u| u.visible) {
+        for [a, b] in &u.lines {
+            let (a, b) = (u.to_project(*a), u.to_project(*b));
+            out.push(SnapTarget::Point(a));
+            out.push(SnapTarget::Point(b));
+            out.push(SnapTarget::Segment(a, b));
+        }
+    }
+    out
+}
+
 /// Outil « Mur » (S03.1, REQ-19 à REQ-22) : une chaîne de points, un seul `wall.create` à la fin.
 #[derive(Debug, Clone)]
 pub struct WallTool {

@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Cale un calque de fond : deux points de l'image et leur distance réelle donnent l'échelle ; un angle et une ancre l'orientent et le placent.",
+  "errors": [
+    "calibration_points_identical",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "underlay_locked",
+    "underlay_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "UnderlayAnchor": {
+        "additionalProperties": false,
+        "description": "Point de l'image et sa position voulue dans le projet.",
+        "properties": {
+          "at": {
+            "description": "Position voulue `[x, y]` dans le projet, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "px": {
+            "description": "Point de l'image `[u, v]` en pixels (u vers la droite, v vers le bas).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "px",
+          "at"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "anchor": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/UnderlayAnchor"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Point de l'image à poser à une position du projet ; absent : p1 reste où il était."
+      },
+      "angle_deg": {
+        "description": "Angle voulu du segment p1 → p2 dans le projet, en degrés (sens trigonométrique, 0 :\nvers +x) ; absent : rotation inchangée.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "distance_mm": {
+        "description": "Distance réelle entre les deux points, en mm.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": "number"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "p1_px": {
+        "description": "Premier point de l'image `[u, v]`, en pixels.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "p2_px": {
+        "description": "Second point de l'image, en pixels.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "underlay_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "underlay_id",
+      "p1_px",
+      "p2_px",
+      "distance_mm"
+    ],
+    "title": "CalibrateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "mm_per_px": {
+        "description": "Échelle obtenue : mm du projet par pixel de l'image.",
+        "format": "double",
+        "type": "number"
+      },
+      "underlay_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "underlay_id",
+      "mm_per_px"
+    ],
+    "title": "CalibrateOutput",
+    "type": "object"
+  },
+  "title": "underlay.calibrate"
+}

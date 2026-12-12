@@ -35,6 +35,7 @@ fn sample() -> Project {
         slabs: Vec::new(),
         slab_openings: Vec::new(),
         stairs: Vec::new(),
+        underlays: Vec::new(),
     });
     p.levels.push(Level {
         id: id(4),
@@ -49,6 +50,7 @@ fn sample() -> Project {
         slabs: Vec::new(),
         slab_openings: Vec::new(),
         stairs: Vec::new(),
+        underlays: Vec::new(),
     });
     p
 }
@@ -161,6 +163,7 @@ fn req05_aller_retour_par_proprietes() {
                 slabs: Vec::new(),
                 slab_openings: Vec::new(),
                 stairs: Vec::new(),
+                underlays: Vec::new(),
             });
         }
         if next() % 2 == 0 {
@@ -819,4 +822,39 @@ fn s06_4_coupes_et_migration() {
     let v20: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
     assert!(v20.get("sections").is_none());
     assert_eq!(plancraft_model::v20_to_v21(v20.clone()).unwrap(), v20);
+}
+
+/// S12.1 : calques de fond des niveaux (format v22), relus à l'identique ; un fichier v21 n'a
+/// rien à réécrire.
+#[test]
+fn s12_1_calques_de_fond_et_migration() {
+    let mut p = sample();
+    p.levels[0].underlays.push(plancraft_model::Underlay {
+        id: plancraft_model::ProjectId::from_u128(91),
+        name: Some("releve.pdf".into()),
+        asset_id: "ab".repeat(32),
+        page: Some(2),
+        width_px: 1754,
+        height_px: 1240,
+        mm_per_px: 16.93,
+        rotation_deg: -3.0,
+        offset: [-250.0, 9000.0],
+        opacity: 0.5,
+        locked: true,
+        visible: false,
+        lines: vec![[[0.0, 10.0], [100.0, 10.0]]],
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let u = &v["levels"][0]["underlays"][0];
+    assert_eq!(u["page"], 2);
+    assert_eq!(u["visible"], false);
+    assert_eq!(u["offset"], json!([-250.0, 9000.0]));
+    // Image du calque : le point (u, v) est à offset + s·R·(u, −v).
+    let q = p.levels[0].underlays[0].to_project([0.0, 0.0]);
+    assert_eq!(q, [-250.0, 9000.0]);
+    let v21: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v21["levels"][0].get("underlays").is_none());
+    assert_eq!(plancraft_model::v21_to_v22(v21.clone()).unwrap(), v21);
 }

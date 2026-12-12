@@ -6,12 +6,12 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 
 | Format | Version | Sens | Niveau | Extension | Bibliothèque ou outil | Licence | Story |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Projet PlanCraft (`plancraft`) | conteneur 1, project.json 21 | lecture et écriture | complet | .plancraft | zip (archive ZIP) | MIT | S01.2 |
-| Modèle du projet (JSON) (`project_json`) | 21 | lecture et écriture | complet | .json | serde_json | MIT OR Apache-2.0 | S01.1 |
+| Projet PlanCraft (`plancraft`) | conteneur 1, project.json 22 | lecture et écriture | complet | .plancraft | zip (archive ZIP) | MIT | S01.2 |
+| Modèle du projet (JSON) (`project_json`) | 22 | lecture et écriture | complet | .json | serde_json | MIT OR Apache-2.0 | S01.1 |
 | Image PNG d'une vue (`png_view`) | PNG 1.2 | écriture | partiel | .png | png | MIT OR Apache-2.0 | S02.4 |
 | SVG des vues (`svg`) | SVG 1.1 | écriture | prévu | .svg | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.10 |
 | PDF vectoriel des planches (`pdf`) | PDF 1.7, PDF/A-2b | écriture | prévu | .pdf | krilla | MIT OR Apache-2.0 | S11.3 |
-| PDF ou image en calque de décalque (`pdf_underlay`) | PDF 1.7 ; PNG, JPEG | lecture | prévu | .pdf .png .jpg | hayro | MIT OR Apache-2.0 | S12.1 |
+| PDF ou image en calque de décalque (`pdf_underlay`) | PDF 1.7 (une page) ; PNG, JPEG, TIFF, WebP | lecture | partiel | .pdf .png .jpg .jpeg .tif .tiff .webp | hayro (PDF) ; image (images) | MIT OR Apache-2.0 | S12.1 |
 | IFC (export) (`ifc4`) | IFC 4 ADD2 TC1, vue de référence | écriture | partiel | .ifc | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.2 |
 | IFC (import) (`ifc4_import`) | IFC 4, IFC 4.3 | lecture | prévu | .ifc | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.3 |
 | DXF (`dxf`) | ASCII, version à fixer par S12.4 | lecture et écriture | prévu | .dxf | dxf | MIT | S12.4 |
@@ -27,4 +27,5 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 ## Manques des formats partiels
 
 - **Image PNG d'une vue** : vue 3D (S06.2) ; export dans un fichier et résolution d'impression (S12.10)
+- **PDF ou image en calque de décalque** : PDF protégé par mot de passe ; calques facultatifs du PDF : affichés tels que le document les règle ; traits vectoriels : tracés seulement, sans le texte ni les images ; TIFF : stocké converti en PNG ; GIF et BMP refusés
 - **IFC (export)** : classification par pays : aucun pack n'en fournit encore ; doublages exportés en objets génériques ; escaliers sans forme
