@@ -41,6 +41,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
+| Exports (`export.*`) | [`export.ifc`](#exportifc) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Échanges (`io.*`) | [`io.formats.list`](#ioformatslist) |
@@ -901,6 +902,49 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
 
 Schéma : [`commands/elevation.update.schema.json`](commands/elevation.update.schema.json)
+
+## Exports (`export.*`)
+
+Fichiers écrits pour d'autres logiciels à partir du projet ouvert. Un export ne modifie pas le
+projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (jamais à moitié).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `export.ifc` | read | Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces). |
+
+### `export.ifc`
+
+**read** : Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces).
+
+- En bref : entrée `{doc, path, schema?: "IFC4", phase?, include?: [wall|slab|door|window|space|stair|lining]}` ; sortie `{path, entities, proxies: [object_id], bytes}` ; lecture seule, tâche longue par MCP (progression par niveau, annulable)
+- Contenu : projet, site, bâtiment, un `IfcBuildingStorey` par niveau ; murs (`IfcWall`, extrusion du contour, jeu de couches du type de mur), planchers (`IfcSlab` sous le plancher fini, trémies en `IfcOpeningElement`), portes et fenêtres (`IfcDoor`, `IfcWindow` dans une ouverture du mur), pièces (`IfcSpace` avec nom, usage et `Qto_SpaceBaseQuantities` en m²), escaliers (`IfcStair` sans forme). Unité de longueur : millimètre. En-tête : vue de référence IFC4 ADD2 TC1
+- GlobalId : dérivé de l'identifiant PlanCraft de chaque objet (les relations, d'une empreinte de l'objet) : identique d'un export à l'autre
+- Doublages : pas d'équivalent pris en charge, exportés en `IfcBuildingElementProxy` et listés dans `proxies`
+- Validation : la CI valide l'export du projet de référence contre `data/ids/export-ifc.ids` (IDS 1.0) et calcule chaque forme avec un outil libre (`scripts/ci/check_ifc.py`)
+- Story : S12.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `include` | tableau de `wall`, `slab`, `door`, `window`, `space`, `stair`, `lining` ou `null` | non | Catégories exportées ; absent : toutes. |
+| `path` | texte | oui | Fichier `.ifc` écrit. |
+| `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non | Phase exportée (S16.2) ; absente : tout le projet. |
+| `schema` | texte ou `null` | non | Schéma IFC : seul `IFC4` est écrit. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bytes` | entier (min 0) | oui |  |
+| `entities` | entier (min 0) | oui | Nombre d'entités STEP écrites. |
+| `path` | texte | oui |  |
+| `proxies` | tableau de texte | oui | Objets sans équivalent IFC pris en charge, exportés en `IfcBuildingElementProxy`. |
+
+Erreurs : `command_not_found`, `document_not_found`, `invalid_input`, `io_error`, `unsupported_schema`.
+
+Schéma : [`commands/export.ifc.schema.json`](commands/export.ifc.schema.json)
 
 ## Types de planchers (`floortype.*`)
 
