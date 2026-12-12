@@ -37,6 +37,10 @@
       "Finding": {
         "description": "Écart relevé par un contrôle (REQ-07).",
         "properties": {
+          "jurisdiction": {
+            "description": "Juridiction du pack qui a servi la règle (S23.1).",
+            "type": "string"
+          },
           "message_key": {
             "description": "`finding-below-min` ou `finding-above-max`.",
             "type": "string"
@@ -60,6 +64,7 @@
         },
         "required": [
           "rule_id",
+          "jurisdiction",
           "severity",
           "message_key",
           "object_ids",
@@ -71,16 +76,16 @@
         "description": "Avertissement attaché à un résultat calculé avec une règle.",
         "properties": {
           "code": {
-            "description": "`rule_unverified` ou `translation_missing`.",
+            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).",
             "type": "string"
           },
           "rule_id": {
+            "description": "Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).",
             "type": "string"
           }
         },
         "required": [
-          "code",
-          "rule_id"
+          "code"
         ],
         "type": "object"
       },

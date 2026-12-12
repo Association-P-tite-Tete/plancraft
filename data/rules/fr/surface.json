@@ -59,6 +59,9 @@
           "verified_on": "2026-12-11",
           "verified_by": "Cédric Petitcuenot"
         }
+      ],
+      "cases": [
+        {"name": "seuil de 1,80 m, hauteur égale comptée", "date": "2026-12-12", "parameters": {"min_height": 1800, "threshold_inclusive": false}}
       ]
     },
     {
@@ -105,6 +108,9 @@
           "verified_on": "2026-12-11",
           "verified_by": "Cédric Petitcuenot"
         }
+      ],
+      "cases": [
+        {"name": "quatre premiers habitants", "date": "2026-12-12", "parameters": {"first_occupants": 4, "area_per_first_occupant": 14, "volume_per_first_occupant": 33}}
       ]
     },
     {
@@ -157,6 +163,9 @@
           },
           "status": "unverified"
         }
+      ],
+      "cases": [
+        {"name": "seuil de 1,80 m et lot de 8 m²", "date": "2026-12-12", "parameters": {"min_height": 1800, "min_lot_area": 8}}
       ]
     },
     {
@@ -211,6 +220,10 @@
           "verified_on": "2026-12-11",
           "verified_by": "Cédric Petitcuenot"
         }
+      ],
+      "cases": [
+        {"name": "version de 1997", "date": "2010-01-01", "parameters": {"max_shortfall_ratio": 0.05}},
+        {"name": "version de 2014", "date": "2026-12-12", "parameters": {"max_shortfall_ratio": 0.05, "claim_delay_months": 12}}
       ]
     },
     {
@@ -260,6 +273,9 @@
           "verified_on": "2026-12-11",
           "verified_by": "Cédric Petitcuenot"
         }
+      ],
+      "cases": [
+        {"name": "seuil de 1,80 m, hauteur égale exclue", "date": "2026-12-12", "parameters": {"min_height": 1800, "threshold_inclusive": true}}
       ]
     },
     {
@@ -298,6 +314,9 @@
           },
           "status": "unverified"
         }
+      ],
+      "cases": [
+        {"name": "débords et surplombs compris", "date": "2026-12-12", "parameters": {"included": ["overhangs", "projections"]}}
       ]
     }
   ]

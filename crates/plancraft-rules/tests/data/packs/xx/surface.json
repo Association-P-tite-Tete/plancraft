@@ -1,0 +1,40 @@
+{
+  "comment": "Règles de test (S23.1) : fictives.",
+  "rules": [
+    {
+      "id": "xx.surface.min_height",
+      "country": "XX",
+      "domain": "surface",
+      "summary": {
+        "en": "Test rule: minimum ceiling height."
+      },
+      "versions": [
+        {
+          "valid_from": "2020-01-01",
+          "parameters": {
+            "min_height": {
+              "value": 2000,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Texte de test",
+            "article": "1",
+            "version": "2020",
+            "url": "https://example.org/test"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "valeurs en vigueur",
+          "date": "2026-12-12",
+          "parameters": {
+            "min_height": 2000
+          }
+        }
+      ]
+    }
+  ]
+}

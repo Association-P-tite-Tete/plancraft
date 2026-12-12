@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les étiquettes de pièces avec leur position et leurs lignes de texte.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "level_id": {
+        "description": "Seulement les étiquettes de ce niveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "LevelLabels": {
+        "properties": {
+          "labels": {
+            "items": {
+              "$ref": "#/$defs/RoomLabel"
+            },
+            "type": "array"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "style": {
+            "$ref": "#/$defs/RoomLabelStyle",
+            "description": "Style des étiquettes du niveau."
+          }
+        },
+        "required": [
+          "level_id",
+          "style",
+          "labels"
+        ],
+        "type": "object"
+      },
+      "RoomLabel": {
+        "description": "Étiquette d'une pièce, prête à dessiner.",
+        "properties": {
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lines": {
+            "description": "Lignes de texte, dans l'ordre des champs du style.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "moved": {
+            "description": "Position déplacée à la main (sinon automatique).",
+            "type": "boolean"
+          },
+          "point": {
+            "description": "Centre de l'étiquette en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id",
+          "level_id",
+          "point",
+          "moved",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "RoomLabelField": {
+        "description": "Champ affiché dans une étiquette de pièce, une ligne par champ, dans l'ordre du style.",
+        "oneOf": [
+          {
+            "const": "name",
+            "description": "Nom de la pièce.",
+            "type": "string"
+          },
+          {
+            "const": "floor_area",
+            "description": "Surface au sol (S05.2).",
+            "type": "string"
+          },
+          {
+            "const": "habitable_area",
+            "description": "Surface habitable selon la règle du pays (S05.2) ; ligne omise sans règle.",
+            "type": "string"
+          },
+          {
+            "const": "height",
+            "description": "Hauteur sous plafond ; minimale et maximale sous un plafond rampant.",
+            "type": "string"
+          }
+        ]
+      },
+      "RoomLabelFont": {
+        "description": "Police des étiquettes : police à traits du projet, normale ou grasse.",
+        "enum": [
+          "regular",
+          "bold"
+        ],
+        "type": "string"
+      },
+      "RoomLabelStyle": {
+        "additionalProperties": false,
+        "description": "Style des étiquettes de pièces d'une vue plan.",
+        "properties": {
+          "fields": {
+            "description": "Champs affichés, une ligne chacun, sans doublon.",
+            "items": {
+              "$ref": "#/$defs/RoomLabelField"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "font": {
+            "$ref": "#/$defs/RoomLabelFont"
+          },
+          "frame": {
+            "description": "Cadre autour de l'étiquette.",
+            "type": "boolean"
+          },
+          "size_mm": {
+            "description": "Hauteur des capitales en mm sur le papier, quelle que soit l'échelle.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "fields",
+          "size_mm"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "levels": {
+        "items": {
+          "$ref": "#/$defs/LevelLabels"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "levels"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "room_label.list"
+}

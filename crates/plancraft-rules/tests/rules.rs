@@ -30,14 +30,15 @@ fn rule() -> Value {
             "parameters": {"min_height": {"value": 1800, "unit": "mm"}},
             "source": {"text": "Texte", "article": "1", "version": "2020"},
             "status": "unverified"
-        }]
+        }],
+        "cases": [{"name": "valeur", "date": "2026-12-12", "parameters": {"min_height": 1800}}]
     })
 }
 
 #[test]
 fn req01_req02_fichier_valide_et_source_obligatoire() {
     let r = one_rule(rule()).unwrap();
-    assert_eq!(r.rules().len(), 1);
+    assert_eq!(r.rules().count(), 1);
     let mut no_source = rule();
     no_source["versions"][0]
         .as_object_mut()
@@ -66,7 +67,10 @@ fn req03_regle_verifiee_sans_verificateur() {
     assert_eq!(one_rule(r.clone()).unwrap_err().code, "invalid_rule_file");
     r["versions"][0]["verified_by"] = json!("Cédric");
     let ok = one_rule(r.clone()).unwrap();
-    assert_eq!(ok.rules()[0].versions[0].status, Status::Verified);
+    assert_eq!(
+        ok.rules().next().unwrap().versions[0].status,
+        Status::Verified
+    );
     // Vérifiée sans lien vers le texte : refusée.
     r["versions"][0]["source"]
         .as_object_mut()
@@ -221,6 +225,7 @@ fn files(dir: &Path, out: &mut Vec<PathBuf>) {
             files(&p, out);
         } else if p.extension().is_some_and(|x| x == "json")
             && p.file_name().unwrap() != "schema.json"
+            && p.file_name().unwrap() != "pack.schema.json"
         {
             out.push(p);
         }
@@ -241,6 +246,12 @@ fn req10_tous_les_fichiers_de_regles_sont_valides_et_embarques() {
             .to_string_lossy()
             .replace('\\', "/");
         let text = std::fs::read_to_string(path).unwrap();
+        let embedded = BUILTIN_FILES.iter().find(|(n, _)| *n == rel);
+        // Manifeste de pack (S23.1) : contrôlé par tests/packs.rs.
+        if rel.ends_with("/pack.json") {
+            assert_eq!(embedded.map(|e| e.1), Some(text.as_str()), "{rel}");
+            continue;
+        }
         Referential::load(&[(rel.as_str(), text.as_str())])
             .unwrap_or_else(|e| panic!("{rel} : {:?}", e.params));
         let embedded = BUILTIN_FILES.iter().find(|(n, _)| *n == rel);

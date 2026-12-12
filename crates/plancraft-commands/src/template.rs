@@ -57,6 +57,7 @@ fn house(base: Project) -> Project {
         slabs: vec![Slab::for_level(id)],
         slab_openings: Vec::new(),
         stairs: Vec::new(),
+        underlays: Vec::new(),
     };
     p.levels.push(level);
     p
@@ -126,7 +127,17 @@ pub(crate) fn instantiate(
         wall_types: t.wall_types,
         floor_types: t.floor_types,
         levels: t.levels,
-        info: t.info,
+        // Fiche du gabarit ; la date de référence réglementaire repart du jour de création
+        // (S18.9/REQ-02), le profil est gardé.
+        info: plancraft_model::ProjectInfo {
+            regulatory: plancraft_model::Regulatory {
+                reference_date: None,
+                ..t.info.regulatory.clone()
+            },
+            ..t.info
+        },
+        // Terrain : propre au chantier, jamais repris d'un gabarit.
+        site: Default::default(),
         layers: t.layers,
         object_layers: t.object_layers,
         // Élévations : définies par rapport aux murs du gabarit, elles suivent ses niveaux.
@@ -135,6 +146,8 @@ pub(crate) fn instantiate(
         sections: t.sections,
         // Cotation : options et styles par niveau ou élévation du gabarit.
         dimensions: t.dimensions,
+        // Styles d'étiquettes de pièces par niveau du gabarit (S05.3).
+        room_labels: t.room_labels,
         // Vues enregistrées du gabarit (S06.6) : elles visent ses niveaux et ses calques.
         views: t.views,
         // Feuilles du gabarit (S11.1) : elles posent ses vues.
@@ -143,6 +156,8 @@ pub(crate) fn instantiate(
         phases: t.phases,
         // Styles de phase du gabarit (S16.1) : réglage graphique du bureau.
         phase_styles: t.phase_styles,
+        // Lots du gabarit (S05.5) : ses pièces y restent rattachées.
+        lots: t.lots,
         assets: t.assets,
         extensions: t.extensions,
     };
@@ -238,6 +253,7 @@ pub fn as_template(p: &Project, include_objects: bool) -> Project {
     let mut t = p.clone();
     t.info.client = None;
     t.info.site_address = None;
+    t.site = Default::default();
     if !include_objects {
         for level in &mut t.levels {
             level.walls.clear();

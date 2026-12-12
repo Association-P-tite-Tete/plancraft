@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Association-P-tite-Tete/plancraft/data/rules/pack.schema.json",
+  "title": "Manifeste d'un pack de règles PlanCraft (S23.1)",
+  "description": "Fichier pack.json d'un dossier data/rules/<juridiction>/ : juridiction, parent éventuel, version, date de publication, langues et domaines. Chaque domaine est un fichier <domaine>.json du même dossier, validé par schema.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["jurisdiction", "version", "published_on", "languages", "domains"],
+  "properties": {
+    "comment": {"type": "string"},
+    "jurisdiction": {
+      "description": "Code ISO 3166-1 alpha-2 pour un pays (FR, BE), ISO 3166-2 pour une région (BE-BRU, CH-VD, CA-QC).",
+      "$ref": "#/$defs/jurisdiction"
+    },
+    "parent": {
+      "description": "Pack dont les règles s'appliquent quand une règle manque dans ce pack (région : par défaut son pays). Un pack de pays n'a pas de parent.",
+      "$ref": "#/$defs/jurisdiction"
+    },
+    "version": {
+      "description": "Version du pack (MAJEUR.MINEUR.CORRECTIF).",
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "published_on": {
+      "description": "Date de publication du pack (AAAA-MM-JJ).",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "languages": {
+      "description": "Langues des résumés (fr, en…) ; la langue du pays est obligatoire.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z]{2,3}$"}
+    },
+    "domains": {
+      "description": "Domaines du pack : un fichier <domaine>.json par domaine.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z_]+$"}
+    }
+  },
+  "$defs": {
+    "jurisdiction": {"type": "string", "pattern": "^[A-Z]{2}(-[A-Z0-9]{1,3})?$"}
+  }
+}
