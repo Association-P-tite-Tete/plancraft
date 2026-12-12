@@ -266,6 +266,10 @@ impl Query<Workspace> for ViewRender {
         if let Some(phase) = v.phase {
             crate::phase::apply(&mut scene, &shown, phase);
         }
+        // Vue Lots (S05.5/REQ-10) : pièces teintées selon leur lot.
+        if v.style_id == crate::lot::STYLE {
+            crate::lot::apply(&mut scene, &shown);
+        }
         // Cotes automatiques (S07.1), à l'échelle de la vue.
         scene
             .items

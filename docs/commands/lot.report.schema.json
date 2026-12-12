@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie, par lot et par niveau, les pièces et leurs surfaces au sol et habitable, et les pièces sans lot.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "lot_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "lot_ids": {
+        "description": "Seulement ces lots ; par défaut tous.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ReportInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "LotKind": {
+        "description": "Nature d'un lot (S05.5/REQ-02) : logement, local professionnel, cave, garage, stationnement,\nannexe, partie commune ; libellés traduits par `lot-kind-<nature>` (tirets).",
+        "enum": [
+          "dwelling",
+          "professional",
+          "cellar",
+          "garage",
+          "parking",
+          "annex",
+          "common_part"
+        ],
+        "type": "string"
+      },
+      "LotLevel": {
+        "description": "Pièces d'un lot sur un niveau et leurs totaux (pièces fermées).",
+        "properties": {
+          "floor_mm2": {
+            "format": "double",
+            "type": "number"
+          },
+          "habitable_mm2": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "level_name": {
+            "type": "string"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/$defs/LotRoom"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "level_id",
+          "level_name",
+          "rooms",
+          "floor_mm2"
+        ],
+        "type": "object"
+      },
+      "LotReport": {
+        "properties": {
+          "color": {
+            "description": "Couleur de la vue Lots `#rrggbb`.",
+            "type": "string"
+          },
+          "floor_mm2": {
+            "description": "Totaux du lot, tous niveaux.",
+            "format": "double",
+            "type": "number"
+          },
+          "habitable_mm2": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/LotKind"
+          },
+          "levels": {
+            "description": "Niveaux où le lot a des pièces, dans l'ordre des niveaux du projet.",
+            "items": {
+              "$ref": "#/$defs/LotLevel"
+            },
+            "type": "array"
+          },
+          "lot_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lot_id",
+          "number",
+          "kind",
+          "color",
+          "levels",
+          "floor_mm2"
+        ],
+        "type": "object"
+      },
+      "LotRoom": {
+        "description": "Pièce d'un lot et ses surfaces (S05.2), en mm².",
+        "properties": {
+          "floor_mm2": {
+            "format": "double",
+            "type": "number"
+          },
+          "habitable_mm2": {
+            "description": "Absente sans règle de surface habitable pour le pays.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "not_closed": {
+            "description": "Pièce non fermée : hors des totaux.",
+            "type": "boolean"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id",
+          "name",
+          "floor_mm2",
+          "not_closed"
+        ],
+        "type": "object"
+      },
+      "UnassignedRoom": {
+        "description": "Pièce rattachée à aucun lot (REQ-08).",
+        "properties": {
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id",
+          "level_id",
+          "name"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "lots": {
+        "items": {
+          "$ref": "#/$defs/LotReport"
+        },
+        "type": "array"
+      },
+      "unassigned_rooms": {
+        "items": {
+          "$ref": "#/$defs/UnassignedRoom"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "lots",
+      "unassigned_rooms"
+    ],
+    "title": "ReportOutput",
+    "type": "object"
+  },
+  "title": "lot.report"
+}

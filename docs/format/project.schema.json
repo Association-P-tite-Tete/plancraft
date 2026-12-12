@@ -193,13 +193,14 @@
       "type": "object"
     },
     "BuiltinView": {
-      "description": "Vue fournie à la création d'un projet (S06.6/REQ-03).",
+      "description": "Vue fournie à la création d'un projet (S06.6/REQ-03) ; `lots` : pièces colorées selon leur\nlot (S05.5/REQ-10).",
       "enum": [
         "general",
         "electrical",
         "plumbing",
         "demolition",
-        "project"
+        "project",
+        "lots"
       ],
       "type": "string"
     },
@@ -1033,6 +1034,59 @@
         }
       ]
     },
+    "Lot": {
+      "additionalProperties": false,
+      "description": "Lot (S05.5) : groupe de pièces d'un ou de plusieurs niveaux, vendu ou décrit ensemble.",
+      "properties": {
+        "color": {
+          "description": "Couleur de la vue Lots `#rrggbb` ; absente : couleur de la palette selon son rang.",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Identifiant stable.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/LotKind"
+        },
+        "name": {
+          "description": "Nom affiché (« Appartement du 1er »).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "number": {
+          "description": "Numéro du lot, unique dans le projet (« 3 », « A12 »).",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "LotKind": {
+      "description": "Nature d'un lot (S05.5/REQ-02) : logement, local professionnel, cave, garage, stationnement,\nannexe, partie commune ; libellés traduits par `lot-kind-<nature>` (tirets).",
+      "enum": [
+        "dwelling",
+        "professional",
+        "cellar",
+        "garage",
+        "parking",
+        "annex",
+        "common_part"
+      ],
+      "type": "string"
+    },
     "ManualDimension": {
       "additionalProperties": false,
       "description": "Cote manuelle (S07.2).",
@@ -1403,6 +1457,14 @@
           "format": "uuid",
           "type": "string"
         },
+        "lot_id": {
+          "description": "Lot auquel la pièce est rattachée (S05.5) ; absent : pièce sans lot.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "name": {
           "minLength": 1,
           "type": "string"
@@ -1560,7 +1622,7 @@
           "type": "integer"
         },
         "style_id": {
-          "description": "Style d'affichage (`standard`, `electricite`, `plomberie`).",
+          "description": "Style d'affichage (`standard`, `electricite`, `plomberie`, `lots`).",
           "minLength": 1,
           "type": "string"
         }
@@ -2291,6 +2353,13 @@
       "description": "Niveaux du projet.",
       "items": {
         "$ref": "#/$defs/Level"
+      },
+      "type": "array"
+    },
+    "lots": {
+      "description": "Lots du projet (S05.5) : appartements, caves, parkings, parties communes. Le rattachement\nd'une pièce à un lot est porté par la pièce (`Room::lot_id`), une pièce n'est donc que\ndans un seul lot.",
+      "items": {
+        "$ref": "#/$defs/Lot"
       },
       "type": "array"
     },

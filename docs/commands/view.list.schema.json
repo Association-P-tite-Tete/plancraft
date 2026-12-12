@@ -25,13 +25,14 @@
   "output": {
     "$defs": {
       "BuiltinView": {
-        "description": "Vue fournie à la création d'un projet (S06.6/REQ-03).",
+        "description": "Vue fournie à la création d'un projet (S06.6/REQ-03) ; `lots` : pièces colorées selon leur\nlot (S05.5/REQ-10).",
         "enum": [
           "general",
           "electrical",
           "plumbing",
           "demolition",
-          "project"
+          "project",
+          "lots"
         ],
         "type": "string"
       },

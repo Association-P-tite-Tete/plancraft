@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Rattache des pièces, de n'importe quels niveaux, à un lot ; une pièce d'un autre lot en est retirée.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "lot_not_found",
+    "room_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "lot_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "room_ids": {
+        "description": "Pièces à rattacher, de n'importe quels niveaux ; une pièce d'un autre lot en est retirée.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "minItems": 1,
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "lot_id",
+      "room_ids"
+    ],
+    "title": "AssignInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "assigned": {
+        "description": "Pièces rattachées au lot.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "moved_from": {
+        "description": "Lots dont des pièces ont été retirées (REQ-04).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "assigned",
+      "moved_from"
+    ],
+    "title": "AssignOutput",
+    "type": "object"
+  },
+  "title": "lot.assign_rooms"
+}
