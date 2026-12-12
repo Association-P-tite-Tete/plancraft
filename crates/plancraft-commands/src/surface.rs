@@ -228,7 +228,7 @@ pub fn report_with(
     level_id: Option<ProjectId>,
     phase: ReportPhase,
 ) -> ReportOutput {
-    let date = &p.modified_at.0[..10.min(p.modified_at.0.len())];
+    let date = p.reference_date();
     let mut warnings = Vec::new();
     let rule = match refs.find(&p.country, "surface", "habitable", date) {
         Ok(r) => Some(r),

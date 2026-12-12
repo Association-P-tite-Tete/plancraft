@@ -74,6 +74,18 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 - Erreurs : `doc_not_found`, `invalid_input` (courriel, SIRET), `asset_not_found`
 - Story : S01.6
 
+## project.regulatory.set
+
+- En bref : profil réglementaire et date de référence du projet ; entrée `{doc, profile?, reference_date?: "AAAA-MM-JJ"}`, `profile` parmi `new_sale` (neuf vendu), `new_own` (neuf pour soi), `renovation`, `rental` (location) ; `null` retire le profil ou ramène la date au jour de création du projet ; absent : inchangé ; sortie `{profile?, reference_date}` ; annulation : valeurs précédentes
+- La date de référence (date de dépôt du dossier) remplace la date du jour pour toute règle lue pour le projet : `rules.check`, seuil de hauteur des surfaces (`ceiling.*`, `surface.*`, `planning_area.*`), garde-corps des trémies, escaliers. Le profil limite `rules.check` aux règles dont le champ `profiles` le contient (règle sans `profiles` : tous les profils).
+- Erreurs : `doc_not_found`, `invalid_profile` (hors de la liste), `invalid_date` (pas une date `AAAA-MM-JJ` du calendrier)
+- Story : S18.9
+
+## project.regulatory.get
+
+- En bref : entrée `{doc}` ; sortie `{profile?, reference_date}` ; sans date fixée, `reference_date` est le jour de création du projet
+- Story : S18.9
+
 ## project.describe_schema
 
 - En bref : entrée `{}` ; sortie `{schema_version, schema}` (schéma de `project.json`, voir `docs/format/`)
@@ -622,7 +634,8 @@ ensuite. Les sorties portent `jurisdiction`, le pack qui a servi la règle. Une 
 ## rules.check
 
 - En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, jurisdiction, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
-- Story : S18.1, S23.1
+- Profil réglementaire (S18.9) : règles lues à la date de référence du projet (`project.regulatory.set`), seulement celles du profil du projet ; sans profil, toutes les règles et l'avertissement `{code: "profile_missing"}` (sans `rule_id`) en tête de `warnings`
+- Story : S18.1, S18.9, S23.1
 
 ## rules.explain
 

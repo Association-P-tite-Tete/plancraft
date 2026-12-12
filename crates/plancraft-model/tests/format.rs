@@ -1010,3 +1010,31 @@ fn s05_3_etiquettes_de_pieces_et_migration() {
     assert!(v24.get("room_labels").is_none());
     assert_eq!(plancraft_model::v24_to_v25(v24.clone()).unwrap(), v24);
 }
+
+/// S18.9 : profil réglementaire et date de référence (format v26), relus à l'identique ; un
+/// fichier v25 n'a rien à réécrire et prend le jour de création comme date de référence.
+#[test]
+fn s18_9_profil_reglementaire_et_migration() {
+    use plancraft_model::RegulatoryProfile;
+    let mut p = sample();
+    assert_eq!(p.reference_date(), &p.created_at.0[..10]);
+    p.info.regulatory.profile = Some(RegulatoryProfile::Renovation);
+    p.info.regulatory.reference_date = Some("2022-06-01".into());
+    assert_eq!(p.reference_date(), "2022-06-01");
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        v["info"]["regulatory"],
+        json!({"profile": "renovation", "reference_date": "2022-06-01"})
+    );
+    for code in ["new_sale", "new_own", "renovation", "rental"] {
+        assert_eq!(RegulatoryProfile::parse(code).unwrap().as_str(), code);
+    }
+    assert_eq!(RegulatoryProfile::parse("office"), None);
+    let v25: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v25
+        .get("info")
+        .is_none_or(|i| i.get("regulatory").is_none()));
+    assert_eq!(plancraft_model::v25_to_v26(v25.clone()).unwrap(), v25);
+}

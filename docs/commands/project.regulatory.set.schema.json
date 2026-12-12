@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Fixe le profil réglementaire du projet (neuf vendu, neuf pour soi, rénovation, location) et sa date de référence.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_date",
+    "invalid_input",
+    "invalid_profile"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "profile": {
+        "description": "Profil : `new_sale` (neuf vendu), `new_own` (neuf pour soi), `renovation`, `rental`\n(location) ; `null` : retire le profil ; absent : inchangé.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "reference_date": {
+        "description": "Date de référence `AAAA-MM-JJ` (ISO 8601), date de dépôt du dossier ; `null` : revient au\njour de création du projet ; absente : inchangée.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "SetInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "RegulatoryProfile": {
+        "description": "Profil réglementaire d'un projet (S18.9/REQ-01) : choisit les règles qui s'appliquent.",
+        "oneOf": [
+          {
+            "const": "new_sale",
+            "description": "Neuf destiné à la vente.",
+            "type": "string"
+          },
+          {
+            "const": "new_own",
+            "description": "Neuf pour soi.",
+            "type": "string"
+          },
+          {
+            "const": "renovation",
+            "description": "Rénovation.",
+            "type": "string"
+          },
+          {
+            "const": "rental",
+            "description": "Location.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Profil et date de référence en vigueur pour le projet.",
+    "properties": {
+      "profile": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RegulatoryProfile"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Profil réglementaire ; absent : aucun (toutes les règles, `profile_missing`)."
+      },
+      "reference_date": {
+        "description": "Date de référence `AAAA-MM-JJ` : celle fixée, sinon le jour de création du projet.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "reference_date"
+    ],
+    "title": "RegulatoryOutput",
+    "type": "object"
+  },
+  "title": "project.regulatory.set"
+}

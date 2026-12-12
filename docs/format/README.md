@@ -11,7 +11,7 @@ conteneur.
 
 ## Règles du format
 
-- **Version** : `schema_version`, entier. La version courante est `21`. Tout champ ajouté
+- **Version** : `schema_version`, entier. La version courante est `22`. Tout champ ajouté
   l'incrémente, avec une migration `n → n+1` sur le JSON brut, testée (INV-9). Un fichier plus
   récent que le logiciel est refusé (`schema_too_new`) ; un fichier plus ancien est migré à la
   lecture.
@@ -127,12 +127,13 @@ plancher, sol fini des pièces qu'il porte, est à `elevation + offset`.
 | 23 | calques de fond (`underlays` : image ou page PDF importée, niveau, mise à l'échelle par deux points, rotation, opacité, verrou) (S12.1) | aucune réécriture : champ facultatif |
 | 24 | lots du projet (`lots` : numéro, nom, type, couleur) et rattachement des pièces (`rooms[].lot_id`) (S05.5) | ajout de la vue fournie « Lots » aux projets qui ont les vues fournies |
 | 25 | étiquettes de pièces (`room_labels` : champs affichés, police, taille, cadre, par vue plan) et position déplacée des étiquettes (`rooms[].label_point`) (S05.3) | aucune réécriture : champs facultatifs |
+| 26 | profil réglementaire et date de référence du projet (`info.regulatory` : `profile` parmi `new_sale`, `new_own`, `renovation`, `rental` ; `reference_date` `AAAA-MM-JJ`, absente : jour de création) (S18.9) | aucune réécriture : champs facultatifs |
 
 ## Exemple minimal
 
 ```json
 {
-  "schema_version": 25,
+  "schema_version": 26,
   "id": "019b0a1e-9f40-7000-8000-000000000001",
   "name": "Essai",
   "country": "FR",

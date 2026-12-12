@@ -1272,6 +1272,15 @@ impl Project {
         .with_builtin_views()
     }
 
+    /// Date de référence réglementaire `AAAA-MM-JJ` (S18.9/REQ-02, REQ-03) : celle du projet,
+    /// sinon le jour de sa création. Toute règle lue pour le projet l'est à cette date.
+    pub fn reference_date(&self) -> &str {
+        match &self.info.regulatory.reference_date {
+            Some(d) => d,
+            None => &self.created_at.0[..10.min(self.created_at.0.len())],
+        }
+    }
+
     /// Le projet avec les vues fournies (S06.6/REQ-03) à la place de ses vues enregistrées.
     fn with_builtin_views(mut self) -> Self {
         self.views = builtin_views(self.id, &self.layers, &self.language);
@@ -1359,6 +1368,71 @@ pub struct ProjectInfo {
     /// Phase de création donnée aux objets créés (S16.2/REQ-02) ; absente : neuf.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_phase: Option<CreatedPhase>,
+    /// Profil réglementaire et date de référence (S18.9) ; absent : sans profil, date de
+    /// référence égale au jour de création.
+    #[serde(default, skip_serializing_if = "Regulatory::is_empty")]
+    pub regulatory: Regulatory,
+}
+
+/// Profil réglementaire d'un projet (S18.9/REQ-01) : choisit les règles qui s'appliquent.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum RegulatoryProfile {
+    /// Neuf destiné à la vente.
+    NewSale,
+    /// Neuf pour soi.
+    NewOwn,
+    /// Rénovation.
+    Renovation,
+    /// Location.
+    Rental,
+}
+
+impl RegulatoryProfile {
+    /// Tous les profils, dans l'ordre de la liste affichée.
+    pub const ALL: [RegulatoryProfile; 4] = [
+        RegulatoryProfile::NewSale,
+        RegulatoryProfile::NewOwn,
+        RegulatoryProfile::Renovation,
+        RegulatoryProfile::Rental,
+    ];
+
+    /// Code stable (`new_sale`…).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            RegulatoryProfile::NewSale => "new_sale",
+            RegulatoryProfile::NewOwn => "new_own",
+            RegulatoryProfile::Renovation => "renovation",
+            RegulatoryProfile::Rental => "rental",
+        }
+    }
+
+    /// Profil d'un code ; `None` s'il n'est pas dans la liste.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|p| p.as_str() == code)
+    }
+}
+
+/// Réglages réglementaires du projet (S18.9).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Regulatory {
+    /// Profil réglementaire ; absent : toutes les règles s'appliquent (`profile_missing`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<RegulatoryProfile>,
+    /// Date de référence `AAAA-MM-JJ` (date de dépôt du dossier) : les règles sont lues dans leur
+    /// version valide ce jour-là. Absente : jour de création du projet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(regex(pattern = r"^\d{4}-\d{2}-\d{2}$"))]
+    pub reference_date: Option<String>,
+}
+
+impl Regulatory {
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
+    }
 }
 
 impl ProjectInfo {

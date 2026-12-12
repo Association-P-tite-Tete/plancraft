@@ -40,6 +40,11 @@ parent. Deux packs pour la même juridiction sont refusés (`pack_conflict`).
 - `cases` : au moins un **cas de test**, exécuté à chaque chargement du pack et par la CI. Un cas
   a un `name`, une `date` et les valeurs attendues des `parameters` de la version en vigueur à
   cette date ; pour une règle à contrôle, une `measure` et l'écart attendu (`finding`).
+- `profiles` (facultatif) : profils réglementaires de projet auxquels la règle s'applique
+  (`new_sale` neuf vendu, `new_own` neuf pour soi, `renovation`, `rental` location ; S18.9).
+  Absent : la règle s'applique à tous les profils. `rules.check` n'applique à un projet que les
+  règles de son profil ; un projet sans profil reçoit toutes les règles et l'avertissement
+  `profile_missing`.
 - `versions` : une entrée par version du texte, sans chevauchement. `valid_from` est inclus,
   `valid_until` exclu (absent : toujours en vigueur). Chaque version a ses `parameters`
   (`{"value": 1800, "unit": "mm"}`), sa `source` (`text`, `article`, `version`, `url`) et son

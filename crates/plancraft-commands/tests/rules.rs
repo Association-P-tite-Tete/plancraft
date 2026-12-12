@@ -168,9 +168,13 @@ fn req07_check_sur_un_projet() {
         json!({"name": "Maison", "country": "FR"}),
     )["doc"]
         .clone();
-    // Le pack France n'a pas encore de contrôle : aucun écart, aucun avertissement.
+    // Le pack France n'a pas encore de contrôle : aucun écart ; projet sans profil
+    // réglementaire : toutes les règles, avec `profile_missing` (S18.9/REQ-05).
     let out = run(&reg, &mut ws, "rules.check", json!({"doc": doc}));
-    assert_eq!(out, json!({"findings": [], "warnings": []}));
+    assert_eq!(
+        out,
+        json!({"findings": [], "warnings": [{"code": "profile_missing"}]})
+    );
 }
 
 // --- S23.1 : packs de règles par juridiction ---------------------------------------------------

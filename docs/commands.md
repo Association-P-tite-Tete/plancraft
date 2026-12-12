@@ -62,7 +62,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
-| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
+| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
@@ -2390,6 +2390,8 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 | `project.describe_schema` | read | Renvoie le schéma de project.json et sa version. |
 | `project.new` | session | Crée un projet d'un niveau « RDC » et l'ouvre dans l'espace de travail. |
 | `project.open` | session | Ouvre un fichier .plancraft et renvoie l'identifiant du document. |
+| `project.regulatory.get` | read | Renvoie le profil réglementaire du projet et sa date de référence. |
+| `project.regulatory.set` | write | Fixe le profil réglementaire du projet (neuf vendu, neuf pour soi, rénovation, location) et sa date de référence. |
 | `project.save` | session | Enregistre le document dans un fichier .plancraft (écriture sûre). |
 | `project.set_info` | write | Renseigne la fiche du projet : client, concepteur (avec logo) et adresse du chantier. |
 
@@ -2537,6 +2539,58 @@ Sortie :
 Erreurs : `command_not_found`, `file_corrupted`, `file_not_found`, `invalid_input`, `invalid_project`, `io_error`, `schema_too_new`.
 
 Schéma : [`commands/project.open.schema.json`](commands/project.open.schema.json)
+
+### `project.regulatory.get`
+
+**read** : Renvoie le profil réglementaire du projet et sa date de référence.
+
+- En bref : entrée `{doc}` ; sortie `{profile?, reference_date}` ; sans date fixée, `reference_date` est le jour de création du projet
+- Story : S18.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `profile` | `new_sale`, `new_own`, `renovation`, `rental` ou `null` | non | Profil réglementaire ; absent : aucun (toutes les règles, `profile_missing`). |
+| `reference_date` | texte | oui | Date de référence `AAAA-MM-JJ` : celle fixée, sinon le jour de création du projet. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/project.regulatory.get.schema.json`](commands/project.regulatory.get.schema.json)
+
+### `project.regulatory.set`
+
+**write** : Fixe le profil réglementaire du projet (neuf vendu, neuf pour soi, rénovation, location) et sa date de référence.
+
+- En bref : profil réglementaire et date de référence du projet ; entrée `{doc, profile?, reference_date?: "AAAA-MM-JJ"}`, `profile` parmi `new_sale` (neuf vendu), `new_own` (neuf pour soi), `renovation`, `rental` (location) ; `null` retire le profil ou ramène la date au jour de création du projet ; absent : inchangé ; sortie `{profile?, reference_date}` ; annulation : valeurs précédentes
+- La date de référence (date de dépôt du dossier) remplace la date du jour pour toute règle lue pour le projet : `rules.check`, seuil de hauteur des surfaces (`ceiling.*`, `surface.*`, `planning_area.*`), garde-corps des trémies, escaliers. Le profil limite `rules.check` aux règles dont le champ `profiles` le contient (règle sans `profiles` : tous les profils).
+- Erreurs : `doc_not_found`, `invalid_profile` (hors de la liste), `invalid_date` (pas une date `AAAA-MM-JJ` du calendrier)
+- Story : S18.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `profile` | texte ou `null` | non | Profil : `new_sale` (neuf vendu), `new_own` (neuf pour soi), `renovation`, `rental` (location) ; `null` : retire le profil ; absent : inchangé. |
+| `reference_date` | texte ou `null` | non | Date de référence `AAAA-MM-JJ` (ISO 8601), date de dépôt du dossier ; `null` : revient au jour de création du projet ; absente : inchangée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `profile` | `new_sale`, `new_own`, `renovation`, `rental` ou `null` | non | Profil réglementaire ; absent : aucun (toutes les règles, `profile_missing`). |
+| `reference_date` | texte | oui | Date de référence `AAAA-MM-JJ` : celle fixée, sinon le jour de création du projet. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_date`, `invalid_input`, `invalid_profile`.
+
+Schéma : [`commands/project.regulatory.set.schema.json`](commands/project.regulatory.set.schema.json)
 
 ### `project.save`
 
@@ -3001,7 +3055,8 @@ ensuite. Les sorties portent `jurisdiction`, le pack qui a servi la règle. Une 
 **read** : Contrôle le projet avec les règles de son pays et renvoie les écarts et les objets concernés.
 
 - En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, jurisdiction, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
-- Story : S18.1, S23.1
+- Profil réglementaire (S18.9) : règles lues à la date de référence du projet (`project.regulatory.set`), seulement celles du profil du projet ; sans profil, toutes les règles et l'avertissement `{code: "profile_missing"}` (sans `rule_id`) en tête de `warnings`
+- Story : S18.1, S18.9, S23.1
 
 Entrée :
 

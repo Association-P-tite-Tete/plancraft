@@ -1452,6 +1452,10 @@
             }
           ]
         },
+        "regulatory": {
+          "$ref": "#/$defs/Regulatory",
+          "description": "Profil réglementaire et date de référence (S18.9) ; absent : sans profil, date de\nréférence égale au jour de création."
+        },
         "site_address": {
           "anyOf": [
             {
@@ -1465,6 +1469,57 @@
         }
       },
       "type": "object"
+    },
+    "Regulatory": {
+      "additionalProperties": false,
+      "description": "Réglages réglementaires du projet (S18.9).",
+      "properties": {
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RegulatoryProfile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Profil réglementaire ; absent : toutes les règles s'appliquent (`profile_missing`)."
+        },
+        "reference_date": {
+          "description": "Date de référence `AAAA-MM-JJ` (date de dépôt du dossier) : les règles sont lues dans leur\nversion valide ce jour-là. Absente : jour de création du projet.",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "RegulatoryProfile": {
+      "description": "Profil réglementaire d'un projet (S18.9/REQ-01) : choisit les règles qui s'appliquent.",
+      "oneOf": [
+        {
+          "const": "new_sale",
+          "description": "Neuf destiné à la vente.",
+          "type": "string"
+        },
+        {
+          "const": "new_own",
+          "description": "Neuf pour soi.",
+          "type": "string"
+        },
+        {
+          "const": "renovation",
+          "description": "Rénovation.",
+          "type": "string"
+        },
+        {
+          "const": "rental",
+          "description": "Location.",
+          "type": "string"
+        }
+      ]
     },
     "Room": {
       "additionalProperties": false,

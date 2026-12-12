@@ -288,7 +288,7 @@ fn breakdown(before: &[(ProjectId, Region)], after: &[(ProjectId, Region)]) -> B
 
 /// Rapport du projet `p` avec le référentiel `refs`.
 pub fn report_with(p: &Project, refs: &Referential) -> ReportOutput {
-    let date = &p.modified_at.0[..10.min(p.modified_at.0.len())];
+    let date = p.reference_date();
     let mut warnings = Vec::new();
     let mut rule_ids = Vec::new();
     let mut find = |name: &str| match refs.find(&p.country, "surface", name, date) {

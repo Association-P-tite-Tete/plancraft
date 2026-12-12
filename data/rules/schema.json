@@ -36,6 +36,11 @@
           "enum": ["regulation", "practice"]
         },
         "check": {"$ref": "#/$defs/check"},
+        "profiles": {
+          "description": "Profils réglementaires de projet auxquels la règle s'applique (S18.9) ; absent : tous.",
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"enum": ["new_sale", "new_own", "renovation", "rental"]}
+        },
         "versions": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/version"}},
         "cases": {
           "description": "Cas de test de la règle, exécutés au chargement du pack et par la CI (S23.1) : au moins un.",

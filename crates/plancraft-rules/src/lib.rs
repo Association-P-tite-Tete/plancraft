@@ -20,7 +20,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
-use plancraft_model::{Project, ProjectId};
+use plancraft_model::{Project, ProjectId, RegulatoryProfile};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -239,6 +239,9 @@ pub struct Rule {
     pub nature: Nature,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub check: Option<Check>,
+    /// Profils réglementaires auxquels la règle s'applique (S18.9) ; vide : tous.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub profiles: Vec<RegulatoryProfile>,
     pub versions: Vec<Version>,
     /// Cas de test (au moins un).
     #[serde(default)]
@@ -299,6 +302,17 @@ fn run_case(r: &Rule, c: &Case) -> Result<(), String> {
     Ok(())
 }
 
+impl Rule {
+    /// S'applique à un projet de ce profil (S18.9/REQ-04) : toujours si la règle ne limite pas
+    /// ses profils ou si le projet n'a pas de profil (REQ-05).
+    pub fn applies_to(&self, profile: Option<RegulatoryProfile>) -> bool {
+        match profile {
+            Some(p) => self.profiles.is_empty() || self.profiles.contains(&p),
+            None => true,
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RuleFile {
@@ -357,8 +371,10 @@ impl RuleError {
 /// Avertissement attaché à un résultat calculé avec une règle.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RuleWarning {
-    /// `rule_unverified` ou `translation_missing`.
+    /// `rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).
     pub code: String,
+    /// Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub rule_id: String,
 }
 
@@ -923,8 +939,26 @@ fn objects(p: &Project, kind: ObjectKind, property: &str) -> Vec<(ProjectId, f64
     out
 }
 
+/// Avertissement d'un contrôle fait sans profil réglementaire (S18.9/REQ-05) : toutes les règles
+/// ont été appliquées. Ne vise aucune règle (`rule_id` vide).
+pub const PROFILE_MISSING: &str = "profile_missing";
+
+/// `profile_missing` si le projet n'a pas de profil réglementaire (S18.9/REQ-05).
+pub fn profile_warning(project: &Project) -> Option<RuleWarning> {
+    project
+        .info
+        .regulatory
+        .profile
+        .is_none()
+        .then(|| RuleWarning {
+            code: PROFILE_MISSING.to_owned(),
+            rule_id: String::new(),
+        })
+}
+
 /// Évalue les contrôles des règles du pays du projet (sa juridiction, héritage compris) en
-/// vigueur à `date` (S18.1/REQ-07).
+/// vigueur à `date` (S18.1/REQ-07), limitées à celles du profil réglementaire du projet
+/// (S18.9/REQ-04) ; sans profil, toutes.
 pub fn check(
     referential: &Referential,
     project: &Project,
@@ -932,7 +966,11 @@ pub fn check(
     date: &str,
 ) -> CheckReport {
     let mut report = CheckReport::default();
-    for r in referential.in_force(&project.country, domains, date) {
+    let profile = project.info.regulatory.profile;
+    for r in referential
+        .in_force(&project.country, domains, date)
+        .filter(|r| r.rule.applies_to(profile))
+    {
         let Some(c) = &r.rule.check else {
             continue;
         };
