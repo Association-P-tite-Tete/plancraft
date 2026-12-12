@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Place l'étiquette d'une pièce en un point de la pièce, ou la remet en position automatique.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "point_outside_room",
+    "room_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "point": {
+        "description": "Nouveau centre de l'étiquette `[x, y]` en mm, dans la pièce ; `null` : position\nautomatique.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "room_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "room_id"
+    ],
+    "title": "MoveInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "room_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "room_id"
+    ],
+    "title": "MoveOutput",
+    "type": "object"
+  },
+  "title": "room_label.move"
+}
