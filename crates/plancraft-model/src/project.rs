@@ -73,6 +73,10 @@ pub struct Project {
     /// modèle à chaque lecture.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub elevations: Vec<Elevation>,
+    /// Coupes du projet (S06.4) : ligne de coupe tracée en plan et sens de vue ; le dessin est
+    /// recalculé depuis le modèle à chaque lecture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sections: Vec<Section>,
     /// Cotation des vues (S07.1), par niveau (vue plan) ou élévation : options de la cotation
     /// automatique et style des cotes. Les cotes automatiques sont recalculées depuis le modèle
     /// à chaque lecture : elles suivent toujours les murs et les ouvertures (REQ-06).
@@ -1077,6 +1081,7 @@ impl Project {
             layers: default_layers(id, language.unwrap_or(default_language)),
             object_layers: BTreeMap::new(),
             elevations: Vec::new(),
+            sections: Vec::new(),
             dimensions: BTreeMap::new(),
             views: Vec::new(),
             phases: BTreeMap::new(),
@@ -1283,6 +1288,36 @@ pub struct Elevation {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<WallSide>,
     /// Profondeur de vue en mm depuis le plan de vue ; absente : sans limite (REQ-09).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub depth: Option<f64>,
+    /// Dénominateur de l'échelle (50 pour 1:50).
+    #[schemars(range(min = 1, max = 100000))]
+    pub scale: u32,
+}
+
+/// Coupe verticale du projet (S06.4) : seulement sa définition ; le dessin (parties coupées
+/// hachurées, objets vus au-delà, traits de niveau) est calculé depuis le modèle à chaque
+/// lecture, il suit donc toutes les modifications (REQ-08).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Section {
+    /// Identifiant stable (UUID v7), qui sert aussi d'identifiant de vue.
+    pub id: ProjectId,
+    /// Nom affiché, unique parmi les coupes du projet (ex. `A`).
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Niveau sur lequel la ligne a été tracée ; la coupe traverse tous les niveaux.
+    pub level_id: ProjectId,
+    /// Ligne de coupe `[[x, y]…]` en mm, au moins deux points distincts. Plus de deux points :
+    /// coupe brisée ; les segments parallèles au premier sont des plans de coupe, les autres
+    /// des décrochements (REQ-02).
+    #[schemars(length(min = 2))]
+    pub line: Vec<[f64; 2]>,
+    /// Sens de vue : côté de la ligne regardé (`left`, `right`, dans le sens du premier
+    /// segment).
+    pub look: WallSide,
+    /// Profondeur de vue en mm au-delà du plan de coupe ; absente : sans limite (REQ-05).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(extend("exclusiveMinimum" = 0))]
     pub depth: Option<f64>,

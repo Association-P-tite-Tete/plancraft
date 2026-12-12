@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie le dessin vectoriel d'une coupe : parties coupées par matériau, objets vus au-delà, traits de niveau.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "view_id": {
+        "description": "Coupe visée.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "DrawingInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "CutPart": {
+        "description": "Partie coupée d'un objet : une couche traversée par le plan de coupe (REQ-03, REQ-04).",
+        "properties": {
+          "material_id": {
+            "description": "Matériau de la couche (liste des matériaux) ; absent : objet sans composition (mur\nsimple, plancher sans type, escalier).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "object_id": {
+            "description": "Objet coupé (mur, plancher, escalier).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "polygon": {
+            "description": "Contour `[u, z]` en mm.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "thickness": {
+            "description": "Épaisseur coupée : plus petite dimension de la partie, en mm. Sous une épaisseur papier\nminimale, la partie se remplit sans hachure.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "polygon",
+          "object_id",
+          "thickness"
+        ],
+        "type": "object"
+      },
+      "Line": {
+        "description": "Trait du dessin.",
+        "properties": {
+          "a": {
+            "description": "Extrémités `[u, z]` en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "b": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/$defs/LineKind"
+          },
+          "object_id": {
+            "description": "Objet dessiné (mur, ouverture) ; absent pour un trait d'ensemble.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "LineKind": {
+        "description": "Nature d'un trait d'élévation.",
+        "oneOf": [
+          {
+            "const": "visible",
+            "description": "Arête vue.",
+            "type": "string"
+          },
+          {
+            "const": "cut",
+            "description": "Partie coupée par le plan de vue (sol, plafond et murs latéraux d'une élévation\nintérieure, ligne de sol d'une façade), trait fort.",
+            "type": "string"
+          },
+          {
+            "const": "level",
+            "description": "Trait de niveau (REQ-10), en tirets.",
+            "type": "string"
+          }
+        ]
+      },
+      "SectionDrawing": {
+        "description": "Dessin d'une coupe.",
+        "properties": {
+          "bbox": {
+            "description": "Emprise des traits et des parties `[umin, zmin, umax, zmax]` en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "cuts": {
+            "description": "Parties coupées, à remplir de la hachure de leur matériau.",
+            "items": {
+              "$ref": "#/$defs/CutPart"
+            },
+            "type": "array"
+          },
+          "lines": {
+            "description": "Traits : contours coupés (`cut`, trait fort), arêtes vues au-delà (`visible`, trait\nfin), traits de niveau (`level`).",
+            "items": {
+              "$ref": "#/$defs/Line"
+            },
+            "type": "array"
+          },
+          "texts": {
+            "description": "Altitudes des niveaux.",
+            "items": {
+              "$ref": "#/$defs/Text"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "cuts",
+          "lines",
+          "texts",
+          "bbox"
+        ],
+        "type": "object"
+      },
+      "Text": {
+        "description": "Texte du dessin (altitudes des niveaux).",
+        "properties": {
+          "at": {
+            "description": "Point d'ancrage `[u, z]` en mm : coin bas droit du texte.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "height_mm": {
+            "description": "Hauteur en mm papier.",
+            "format": "double",
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "text",
+          "height_mm"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "drawing": {
+        "$ref": "#/$defs/SectionDrawing",
+        "description": "Dessin vectoriel : parties coupées `[u, z]` avec leur matériau, traits (coupés, vus,\nniveaux), textes."
+      },
+      "name": {
+        "type": "string"
+      },
+      "paper_mm": {
+        "description": "Taille du dessin sur le papier `[largeur, hauteur]` en mm, à l'échelle.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "scale": {
+        "description": "Échelle `1:50`.",
+        "type": "string"
+      },
+      "view_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id",
+      "name",
+      "scale",
+      "paper_mm",
+      "drawing"
+    ],
+    "title": "DrawingOutput",
+    "type": "object"
+  },
+  "title": "section.drawing"
+}
