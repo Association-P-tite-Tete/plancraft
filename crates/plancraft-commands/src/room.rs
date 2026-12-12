@@ -118,6 +118,7 @@ pub fn detect_level(level: &mut Level, types: &[WallType], language: &str) -> De
             polygon: region,
             state: RoomState::Closed,
             ceiling: None,
+            lot_id: None,
         });
         out.created.push(id);
     }

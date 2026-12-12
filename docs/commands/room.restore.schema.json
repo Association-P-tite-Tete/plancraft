@@ -103,6 +103,14 @@
             "format": "uuid",
             "type": "string"
           },
+          "lot_id": {
+            "description": "Lot auquel la pièce est rattachée (S05.5) ; absent : pièce sans lot.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "minLength": 1,
             "type": "string"

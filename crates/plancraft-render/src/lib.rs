@@ -16,6 +16,7 @@ pub mod gpu;
 pub mod gpu3d;
 pub mod hatch;
 pub mod index;
+pub mod lot;
 pub mod mesh;
 pub mod model;
 pub mod model3d;

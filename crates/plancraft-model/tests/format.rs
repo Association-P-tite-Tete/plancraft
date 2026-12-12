@@ -439,6 +439,7 @@ fn s04_4_plafond_de_piece() {
             [0.0, 4000.0],
         ]],
         state: Default::default(),
+        lot_id: None,
         ceiling: Some(plancraft_model::Ceiling {
             planes: vec![plancraft_model::CeilingPlane {
                 low_line: [[0.0, 0.0], [5000.0, 0.0]],
@@ -698,7 +699,8 @@ fn s06_6_vues_enregistrees_et_migration() {
             "Électricité",
             "Plomberie",
             "Démolition",
-            "Projet"
+            "Projet",
+            "Lots"
         ]
     );
     let elec = &p.views[1];
@@ -885,4 +887,72 @@ fn s12_1_calques_de_fond_et_migration() {
     let v21: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
     assert!(v21["levels"][0].get("underlays").is_none());
     assert_eq!(plancraft_model::v22_to_v23(v21.clone()).unwrap(), v21);
+}
+
+/// S05.5 : lots et rattachement des pièces relus à l'identique ; migration v23 → v24 qui ajoute
+/// la vue fournie « Lots » aux projets qui ont les vues fournies.
+#[test]
+fn s05_5_lots_et_migration() {
+    use plancraft_model::{BuiltinView, Lot, LotKind};
+    let mut p = sample();
+    let lot = Lot {
+        id: id(40),
+        number: "3".into(),
+        name: Some("Appartement".into()),
+        kind: LotKind::CommonPart,
+        color: Some("#2A9D8F".into()),
+    };
+    p.lots.push(lot);
+    p.levels[0].rooms.push(plancraft_model::Room {
+        id: id(41),
+        name: "Séjour".into(),
+        usage: None,
+        color: None,
+        polygon: vec![vec![
+            [0.0, 0.0],
+            [4000.0, 0.0],
+            [4000.0, 3000.0],
+            [0.0, 3000.0],
+        ]],
+        state: Default::default(),
+        ceiling: None,
+        lot_id: Some(id(40)),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["lots"][0]["kind"], "common_part");
+    assert_eq!(v["levels"][0]["rooms"][0]["lot_id"], id(40).to_string());
+    // Vue fournie « Lots » à la création, style lots.
+    let lots_view = p
+        .views
+        .iter()
+        .find(|v| v.builtin == Some(BuiltinView::Lots))
+        .unwrap();
+    assert_eq!(lots_view.style_id, "lots");
+    // Migration : un projet v23 sans la vue la reçoit, avec l'identifiant des vues fournies.
+    let mut v23: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    v23["schema_version"] = json!(23);
+    let views = v23["views"].as_array_mut().unwrap();
+    views.retain(|v| v["builtin"] != "lots");
+    assert_eq!(views.len(), 5);
+    let migrated = plancraft_model::v23_to_v24(v23.clone()).unwrap();
+    let after = migrated["views"].as_array().unwrap();
+    assert_eq!(after.len(), 6);
+    assert_eq!(after[5]["builtin"], "lots");
+    assert_eq!(after[5]["id"], lots_view.id.to_string());
+    let read = read_project(&serde_json::to_vec(&v23).unwrap()).unwrap();
+    assert_eq!(read.views, sample().views);
+    // Déjà là, ou nom pris par une vue de l'utilisateur : rien n'est ajouté.
+    assert_eq!(
+        plancraft_model::v23_to_v24(migrated.clone()).unwrap(),
+        migrated
+    );
+    let mut named = v23.clone();
+    named["views"][0]["name"] = json!("Lots");
+    assert_eq!(plancraft_model::v23_to_v24(named.clone()).unwrap(), named);
+    // Sans vues fournies (vues retirées par l'utilisateur) : rien n'est ajouté.
+    let mut bare = v23.clone();
+    bare["views"] = json!([]);
+    assert_eq!(plancraft_model::v23_to_v24(bare.clone()).unwrap(), bare);
 }
