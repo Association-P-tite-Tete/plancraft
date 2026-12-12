@@ -63,17 +63,32 @@ jobs:
       - run: cargo metadata --no-deps --format-version 1 | python3 scripts/ci/check_workspace.py
       - run: cargo build $WASM_CRATES --target wasm32-unknown-unknown
 
+  # Export IFC du projet de référence validé contre la spécification IDS du dépôt (S12.2/REQ-09)
+  # et ouvert dans un moteur de géométrie libre (REQ-10). IfcOpenShell et ifctester (LGPL) sont
+  # des outils de CI installés par pip, jamais liés au produit.
+  ifc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p plancraft-commands --test export_ifc
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest
+      - run: python3 scripts/ci/check_ifc.py target/tmp/plancraft-reference.ifc data/ids/export-ifc.ids
+
   # Contrôle obligatoire de la branche protégée (REQ-09) : le ruleset exige un contrôle nommé « rust ».
   # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.
   rust:
     if: always()
-    needs: [build, wasm32]
+    needs: [build, wasm32, ifc]
     runs-on: ubuntu-latest
     steps:
       - name: Résultat des jobs Rust
         run: |
-          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}"
-          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success"
+          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}"
+          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success"
 
   stories:
     runs-on: ubuntu-latest

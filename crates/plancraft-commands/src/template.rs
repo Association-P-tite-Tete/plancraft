@@ -57,6 +57,7 @@ fn house(base: Project) -> Project {
         slabs: vec![Slab::for_level(id)],
         slab_openings: Vec::new(),
         stairs: Vec::new(),
+        underlays: Vec::new(),
     };
     p.levels.push(level);
     p
@@ -127,6 +128,8 @@ pub(crate) fn instantiate(
         floor_types: t.floor_types,
         levels: t.levels,
         info: t.info,
+        // Terrain : propre au chantier, jamais repris d'un gabarit.
+        site: Default::default(),
         layers: t.layers,
         object_layers: t.object_layers,
         // Élévations : définies par rapport aux murs du gabarit, elles suivent ses niveaux.
@@ -238,6 +241,7 @@ pub fn as_template(p: &Project, include_objects: bool) -> Project {
     let mut t = p.clone();
     t.info.client = None;
     t.info.site_address = None;
+    t.site = Default::default();
     if !include_objects {
         for level in &mut t.levels {
             level.walls.clear();

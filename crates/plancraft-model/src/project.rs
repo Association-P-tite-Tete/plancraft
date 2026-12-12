@@ -61,6 +61,10 @@ pub struct Project {
     /// Fiche du projet (S01.6) : client, concepteur, adresse du chantier.
     #[serde(default, skip_serializing_if = "ProjectInfo::is_empty")]
     pub info: ProjectInfo,
+    /// Terrain du projet (S20.1) : contour de la parcelle, nord, altitudes NGF ; absent : aucun
+    /// terrain saisi.
+    #[serde(default, skip_serializing_if = "Site::is_empty")]
+    pub site: Site,
     /// Calques du projet (S01.5) : un calque par défaut par catégorie d'objets, puis ceux créés
     /// par l'utilisateur.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -713,6 +717,104 @@ pub struct Level {
     /// Escaliers qui partent de ce niveau (S04.3).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stairs: Vec<Stair>,
+    /// Calques de fond (décalque, S12.1) : images ou pages de PDF calées à l'échelle, dessinées
+    /// sous les objets du niveau, dans l'ordre (le premier tout en dessous).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub underlays: Vec<Underlay>,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn is_true(v: &bool) -> bool {
+    *v
+}
+
+/// Calque de fond d'un niveau (S12.1) : image ou page de PDF stockée dans les ressources du
+/// projet, posée dans le plan par une similitude (échelle, rotation, translation).
+///
+/// Un point `(u, v)` de l'image, en pixels (u vers la droite, v vers le bas, origine au coin
+/// haut gauche), est au point du projet `offset + mm_per_px · R(rotation_deg) · (u, −v)`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Underlay {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Nom affiché (nom du fichier d'origine).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Ressource du projet (empreinte SHA-256) : image PNG, JPEG, WebP ou document PDF.
+    pub asset_id: String,
+    /// Page du PDF, à partir de 1 ; absent pour une image.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1))]
+    pub page: Option<u32>,
+    /// Largeur de l'image en pixels (page de PDF : à 150 points par pouce).
+    #[schemars(range(min = 1))]
+    pub width_px: u32,
+    /// Hauteur de l'image en pixels.
+    #[schemars(range(min = 1))]
+    pub height_px: u32,
+    /// Échelle : millimètres du projet par pixel de l'image.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub mm_per_px: f64,
+    /// Rotation en degrés, sens trigonométrique.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub rotation_deg: f64,
+    /// Position du coin haut gauche de l'image dans le projet, en mm.
+    pub offset: [f64; 2],
+    /// Opacité d'affichage, de 0 (invisible) à 1 (opaque).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub opacity: f64,
+    /// Verrouillé : ni calage ni déplacement.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub locked: bool,
+    /// Affiché dans les vues.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub visible: bool,
+    /// Traits de la page de PDF vectorielle (option d'import), en pixels de l'image : segments
+    /// `[[u1, v1], [u2, v2]]` accrochables (S12.1/REQ-12).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<[[f64; 2]; 2]>,
+}
+
+impl Underlay {
+    /// Point du projet (mm) du pixel `px = [u, v]` de l'image.
+    pub fn to_project(&self, px: [f64; 2]) -> [f64; 2] {
+        let (s, c) = self.rotation_deg.to_radians().sin_cos();
+        let (x, y) = (px[0] * self.mm_per_px, -px[1] * self.mm_per_px);
+        [
+            self.offset[0] + c * x - s * y,
+            self.offset[1] + s * x + c * y,
+        ]
+    }
+
+    /// Coins de l'image dans le projet : haut gauche, haut droit, bas droit, bas gauche.
+    pub fn corners(&self) -> [[f64; 2]; 4] {
+        let (w, h) = (f64::from(self.width_px), f64::from(self.height_px));
+        [
+            self.to_project([0.0, 0.0]),
+            self.to_project([w, 0.0]),
+            self.to_project([w, h]),
+            self.to_project([0.0, h]),
+        ]
+    }
+
+    /// Emprise dans le projet `[xmin, ymin, xmax, ymax]`, en mm.
+    pub fn bbox(&self) -> [f64; 4] {
+        let c = self.corners();
+        let mut b = [c[0][0], c[0][1], c[0][0], c[0][1]];
+        for p in &c[1..] {
+            b = [
+                b[0].min(p[0]),
+                b[1].min(p[1]),
+                b[2].max(p[0]),
+                b[3].max(p[1]),
+            ];
+        }
+        b
+    }
 }
 
 /// Forme d'escalier (S04.3/REQ-02). Gauche ou droite : sens du virage en montant.
@@ -1142,8 +1244,10 @@ impl Project {
                 slabs: vec![Slab::for_level(rdc_id)],
                 slab_openings: Vec::new(),
                 stairs: Vec::new(),
+                underlays: Vec::new(),
             }],
             info: ProjectInfo::default(),
+            site: Site::default(),
             layers: default_layers(id, language.unwrap_or(default_language)),
             object_layers: BTreeMap::new(),
             elevations: Vec::new(),
@@ -1249,6 +1353,45 @@ pub struct ProjectInfo {
 }
 
 impl ProjectInfo {
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
+    }
+}
+
+/// Parcelle du projet (S20.1) : contour fermé, simple, dans le repère du plan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Parcel {
+    /// Identifiant stable (UUID v7), nouveau à chaque remplacement de la parcelle.
+    pub id: ProjectId,
+    /// Contour `[[x, y]…]` en mm, sans répéter le premier point ; au moins trois sommets, sans
+    /// côté qui en recoupe un autre.
+    #[schemars(length(min = 3))]
+    pub polygon: Vec<[f64; 2]>,
+}
+
+/// Terrain du projet (S20.1). Altitudes en mm dans le système de nivellement NGF (INV-8),
+/// arrondies au millimètre.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Site {
+    /// Parcelle ; une seule par projet (REQ-07).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parcel: Option<Parcel>,
+    /// Direction du nord en plan, en degrés dans `[0, 360)`, comptés dans le sens horaire depuis
+    /// l'axe +Y du plan (haut de la feuille) : 0 = nord en haut, 90 = nord à droite.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 360.0))]
+    pub north_deg: Option<f64>,
+    /// Altitude du terrain naturel, en mm NGF.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground_ngf: Option<f64>,
+    /// Altitude NGF du niveau 0 de la maison (altitude 0 du modèle), en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level0_ngf: Option<f64>,
+}
+
+impl Site {
     pub fn is_empty(&self) -> bool {
         self == &Self::default()
     }

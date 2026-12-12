@@ -1,6 +1,11 @@
-//! Formats d'échange (E12) : `io.formats.list` (S12.8), registre des formats de `plancraft-io`.
+//! Formats d'échange (E12) : `io.formats.list` (S12.8), registre des formats de `plancraft-io` ;
+//! `export.ifc` (S12.2).
 
+use std::collections::BTreeSet;
+
+use plancraft_io::ifc::Category;
 use plancraft_io::{Direction, Format};
+use plancraft_model::{ProjectId, ViewPhase};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +44,89 @@ impl Query<Workspace> for IoFormatsList {
     }
 }
 
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExportIfcInput {
+    pub doc: String,
+    /// Fichier `.ifc` écrit.
+    pub path: String,
+    /// Schéma IFC : seul `IFC4` est écrit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema: Option<String>,
+    /// Phase exportée (S16.2) ; absente : tout le projet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<ViewPhase>,
+    /// Catégories exportées ; absent : toutes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub include: Option<Vec<Category>>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ExportIfcOutput {
+    pub path: String,
+    /// Nombre d'entités STEP écrites.
+    pub entities: usize,
+    /// Objets sans équivalent IFC pris en charge, exportés en `IfcBuildingElementProxy`.
+    pub proxies: Vec<ProjectId>,
+    pub bytes: u64,
+}
+
+/// `export.ifc` : écrit le projet en IFC4 (S12.2), tâche longue par MCP (REQ-12).
+pub struct ExportIfc;
+impl CommandInfo for ExportIfc {
+    type Input = ExportIfcInput;
+    type Output = ExportIfcOutput;
+    const NAME: &'static str = "export.ifc";
+    const SUMMARY_KEY: &'static str = "export-ifc-summary";
+    const ERRORS: &'static [&'static str] =
+        &["document_not_found", "unsupported_schema", "io_error"];
+    const LONG_RUNNING: bool = true;
+}
+
+impl Query<Workspace> for ExportIfc {
+    fn run(&self, input: ExportIfcInput, ws: &Workspace) -> Result<ExportIfcOutput, CommandError> {
+        if let Some(s) = &input.schema {
+            if !s.eq_ignore_ascii_case(plancraft_io::ifc::SCHEMA) {
+                return Err(CommandError::new("unsupported_schema").at("/schema"));
+            }
+        }
+        let d = ws.doc(&input.doc)?;
+        let project = crate::phase::visible_project(&d.project, input.phase);
+        let include: BTreeSet<Category> = match input.include {
+            Some(list) => list.into_iter().collect(),
+            None => Category::ALL.into_iter().collect(),
+        };
+        let options = plancraft_io::ifc::Options {
+            include,
+            timestamp: ws.now().0.trim_end_matches('Z').to_owned(),
+        };
+        ws.progress(0, "export-ifc-summary")?;
+        let mut cancelled = None;
+        let written = plancraft_io::ifc::write(&project, &options, &mut |done, total| {
+            if cancelled.is_none() {
+                let pct = (done * 90 / total.max(1)) as u8;
+                if let Err(e) = ws.progress(pct, "export-ifc-summary") {
+                    cancelled = Some(e);
+                }
+            }
+        });
+        if let Some(e) = cancelled {
+            return Err(e);
+        }
+        ws.env()
+            .write_file_atomic(&input.path, written.text.as_bytes())
+            .map_err(|e| e.into_command_error())?;
+        ws.progress(100, "export-ifc-summary")?;
+        Ok(ExportIfcOutput {
+            path: input.path,
+            entities: written.entities,
+            proxies: written.proxies,
+            bytes: written.text.len() as u64,
+        })
+    }
+}
+
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
-    reg.register_query(IoFormatsList)
+    reg.register_query(IoFormatsList)?;
+    reg.register_query(ExportIfc)
 }

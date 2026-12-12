@@ -313,6 +313,8 @@ pub struct Document {
     pub save_state: SaveState,
     /// Vues ouvertes sur le document (S06.1), par identifiant ; non enregistrées dans le fichier.
     pub views: BTreeMap<String, crate::view::PlanView>,
+    /// Vues 3D ouvertes (S06.2), par identifiant ; non enregistrées dans le fichier.
+    pub views_3d: BTreeMap<String, crate::view3d::View3d>,
 }
 
 /// État de sauvegarde d'un document : révision courante (chaque modification ou annulation
@@ -344,6 +346,7 @@ impl Document {
             path: None,
             save_state: SaveState::default(),
             views: crate::view::default_views(),
+            views_3d: crate::view3d::default_views(),
         }
     }
 }
@@ -365,6 +368,10 @@ pub struct Workspace {
     env: Arc<dyn Env>,
     /// Progression de la commande longue en cours, branchée par l'appelant (S02.6).
     progress: Option<Arc<dyn Progress>>,
+    /// Mode de validation et réponses de la commande en cours (S02.7).
+    confirmation: crate::confirm::Confirmation,
+    /// Rendu des aperçus de validation, branché par l'appelant qui sait rendre (S02.7/REQ-02).
+    previewer: Option<crate::confirm::Previewer>,
 }
 
 impl Workspace {
@@ -377,7 +384,29 @@ impl Workspace {
             next_doc: 1,
             env,
             progress: None,
+            confirmation: crate::confirm::Confirmation::default(),
+            previewer: None,
         }
+    }
+
+    /// Règle la validation des commandes suivantes (S02.7) : mode et réponses par point.
+    pub fn set_confirmation(&mut self, confirmation: crate::confirm::Confirmation) {
+        self.confirmation = confirmation;
+    }
+
+    /// Réglage de validation en cours.
+    pub fn confirmation(&self) -> &crate::confirm::Confirmation {
+        &self.confirmation
+    }
+
+    /// Branche le rendu des aperçus de validation (S02.7/REQ-02).
+    pub fn set_previewer(&mut self, previewer: Option<crate::confirm::Previewer>) {
+        self.previewer = previewer;
+    }
+
+    /// Rendu des aperçus branché, s'il y en a un.
+    pub fn previewer(&self) -> Option<&crate::confirm::Previewer> {
+        self.previewer.as_ref()
     }
 
     /// Branche (ou retire) le récepteur de progression des commandes longues (S02.6).
@@ -579,6 +608,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
 
     crate::level::register(reg)?;
     crate::view::register(reg)?;
+    crate::view3d::register(reg)?;
     crate::saved_view::register(reg)?;
     crate::phase::register(reg)?;
     crate::wall::register(reg)?;
@@ -601,8 +631,10 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::template::register(reg)?;
     crate::elevation::register(reg)?;
     crate::section::register(reg)?;
+    crate::site::register(reg)?;
     crate::dimension::register(reg)?;
     crate::annotation::register(reg)?;
+    crate::underlay::register(reg)?;
     crate::history::register(reg)
 }
 

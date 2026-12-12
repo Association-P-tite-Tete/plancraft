@@ -123,12 +123,15 @@ plancher, sol fini des pièces qu'il porte, est à `elevation + offset`.
 | 19 | phases des objets (`phases` : création existant ou neuf, démoli, provisoire) et phase active du projet (`info.active_phase`) (S16.2) | aucune réécriture : champs facultatifs |
 | 20 | styles de phase du projet (`phase_styles` : couleur, trait et hachure des états conservé, démoli, neuf) (S16.1) | aucune réécriture : champ facultatif |
 | 21 | coupes (`sections` : nom, niveau de tracé, ligne de coupe éventuellement brisée, sens de vue, profondeur, échelle) (S06.4) | aucune réécriture : champ facultatif |
+| 22 | terrain du projet (`site` : parcelle, direction du nord, altitudes NGF du terrain naturel et du niveau 0, en mm) (S20.1) | aucune réécriture : champ facultatif |
+| 23 | calques de fond (`underlays` : image ou page PDF importée, niveau, mise à l'échelle par deux points, rotation, opacité, verrou) (S12.1) | aucune réécriture : champ facultatif |
+| 24 | lots du projet (`lots` : numéro, nom, type, couleur) et rattachement des pièces (`rooms[].lot_id`) (S05.5) | ajout de la vue fournie « Lots » aux projets qui ont les vues fournies |
 
 ## Exemple minimal
 
 ```json
 {
-  "schema_version": 21,
+  "schema_version": 24,
   "id": "019b0a1e-9f40-7000-8000-000000000001",
   "name": "Essai",
   "country": "FR",

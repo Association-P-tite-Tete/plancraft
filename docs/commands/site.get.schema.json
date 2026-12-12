@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie le terrain du projet : parcelle avec surface et périmètre, nord, altitudes NGF.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "GetInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ParcelOutput": {
+        "properties": {
+          "area_m2": {
+            "description": "Surface en m², à 0,01 près (affichage).",
+            "format": "double",
+            "type": "number"
+          },
+          "area_mm2": {
+            "description": "Surface en mm².",
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "perimeter_m": {
+            "description": "Périmètre en m, à 0,01 près (affichage).",
+            "format": "double",
+            "type": "number"
+          },
+          "perimeter_mm": {
+            "description": "Périmètre en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "polygon": {
+            "description": "Contour `[[x, y]…]` en mm.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "polygon",
+          "area_mm2",
+          "perimeter_mm",
+          "area_m2",
+          "perimeter_m"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "ground_ngf_m": {
+        "description": "Altitude du terrain naturel en mètres NGF, ou `null`.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "level0_ngf_m": {
+        "description": "Altitude NGF du niveau 0, en mètres, ou `null`.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "north_deg": {
+        "description": "Direction du nord en degrés (sens horaire depuis le haut de la feuille), ou `null`.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "parcel": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ParcelOutput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Parcelle, ou `null`."
+      }
+    },
+    "title": "GetOutput",
+    "type": "object"
+  },
+  "title": "site.get"
+}
