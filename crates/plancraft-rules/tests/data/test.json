@@ -23,6 +23,11 @@
           "source": {"text": "Texte de test", "article": "1", "version": "2023", "url": "https://example.org/test-2023"},
           "status": "unverified"
         }
+      ],
+      "cases": [
+        {"name": "version de 2015", "date": "2020-01-01", "parameters": {"min_width": 770}},
+        {"name": "passage trop étroit", "date": "2024-06-01", "measure": 790, "finding": true},
+        {"name": "au minimum", "date": "2024-06-01", "measure": 800, "finding": false}
       ]
     }
   ]

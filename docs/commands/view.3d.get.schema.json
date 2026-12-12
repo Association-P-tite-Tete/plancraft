@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Décrit la vue 3D : mode, caméra, angle de champ, hauteur d'œil, niveaux affichés.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "view_id": {
+        "default": "3d",
+        "description": "Vue 3D visée.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "GetInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Mode3d": {
+        "description": "Mode de navigation.",
+        "oneOf": [
+          {
+            "const": "orbit",
+            "description": "Rotation autour du point visé (REQ-03).",
+            "type": "string"
+          },
+          {
+            "const": "walk",
+            "description": "Visite à hauteur d'œil (REQ-04, REQ-05).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "auto": {
+        "description": "La caméra est le cadrage automatique (aucune caméra posée).",
+        "type": "boolean"
+      },
+      "eye_height": {
+        "format": "double",
+        "type": "number"
+      },
+      "fov_deg": {
+        "format": "double",
+        "type": "number"
+      },
+      "mode": {
+        "$ref": "#/$defs/Mode3d"
+      },
+      "position": {
+        "description": "Caméra effective (posée ou automatique).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+      },
+      "target": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+      },
+      "view_id": {
+        "type": "string"
+      },
+      "visible_levels": {
+        "description": "Niveaux affichés ; absent : tous.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "view_id",
+      "mode",
+      "position",
+      "target",
+      "fov_deg",
+      "auto",
+      "eye_height"
+    ],
+    "title": "GetOutput",
+    "type": "object"
+  },
+  "title": "view.3d.get"
+}

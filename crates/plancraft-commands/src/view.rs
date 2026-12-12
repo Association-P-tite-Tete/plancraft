@@ -503,7 +503,12 @@ pub fn styles() -> Vec<Style> {
     plomberie
         .categories
         .insert("electrical", solid(0.18, LIGHT_GREY, None));
-    vec![standard, electricite, plomberie]
+    // Lots (S05.5/REQ-10) : le style standard ; le rendu teinte chaque pièce de la couleur de son
+    // lot, les pièces sans lot gardent le fond standard.
+    let mut lots = standard.clone();
+    lots.id = "lots";
+    lots.name = "Lots";
+    vec![standard, electricite, plomberie, lots]
 }
 
 /// Style d'identifiant `id`.

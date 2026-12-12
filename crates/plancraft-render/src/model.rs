@@ -1,6 +1,6 @@
 //! Traduction du modèle en scène de vue plan : pièces (S05.1), murs (S03.1), doublages (S03.3),
 //! portes et fenêtres (S03.4, S03.5), trémies (S04.2), escaliers (S04.3), repères d'élévations
-//! (S06.3) et de coupes (S06.4).
+//! (S06.3) et de coupes (S06.4), terrain (S20.1).
 
 use plancraft_geom::WallFrame;
 use plancraft_model::{
@@ -204,6 +204,9 @@ pub fn plan_scene(p: &Project) -> Scene {
                 stroke: true,
             });
         }
+        // Terrain (S20.1) : parcelle au rez-de-chaussée, flèche nord.
+        let site = crate::site::items(p, level, &items);
+        items.extend(site);
     }
     Scene {
         items,

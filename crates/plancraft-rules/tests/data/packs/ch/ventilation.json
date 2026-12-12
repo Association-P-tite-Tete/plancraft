@@ -1,0 +1,39 @@
+{
+  "comment": "Règles de test (S23.1) : fictives.",
+  "rules": [
+    {
+      "id": "ch.ventilation.window_area",
+      "country": "CH",
+      "domain": "ventilation",
+      "summary": {
+        "fr": "Règle de test : surface vitrée d'aération au moins égale à une part de la surface de la pièce."
+      },
+      "versions": [
+        {
+          "valid_from": "2020-01-01",
+          "parameters": {
+            "min_ratio": {
+              "value": 0.1
+            }
+          },
+          "source": {
+            "text": "Texte de test",
+            "article": "1",
+            "version": "2020",
+            "url": "https://example.org/test"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "valeurs en vigueur",
+          "date": "2026-12-12",
+          "parameters": {
+            "min_ratio": 0.1
+          }
+        }
+      ]
+    }
+  ]
+}

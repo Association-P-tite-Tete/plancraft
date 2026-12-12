@@ -1,0 +1,59 @@
+{
+  "comment": "Règles de test (S23.1) : fictives.",
+  "rules": [
+    {
+      "id": "be.safety.sill_height",
+      "country": "BE",
+      "domain": "safety",
+      "summary": {
+        "fr": "Règle de test : allège de fenêtre au moins égale au minimum."
+      },
+      "check": {
+        "evaluator": "min",
+        "object": "window",
+        "property": "sill",
+        "parameter": "min_height",
+        "severity": "warning"
+      },
+      "versions": [
+        {
+          "valid_from": "2020-01-01",
+          "parameters": {
+            "min_height": {
+              "value": 1000,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Texte de test",
+            "article": "1",
+            "version": "2020",
+            "url": "https://example.org/test"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "valeur en vigueur",
+          "date": "2026-12-12",
+          "parameters": {
+            "min_height": 1000
+          }
+        },
+        {
+          "name": "allège trop basse",
+          "date": "2026-12-12",
+          "measure": 900,
+          "finding": true
+        },
+        {
+          "name": "au seuil",
+          "date": "2026-12-12",
+          "measure": 1000,
+          "finding": false
+        }
+      ]
+    }
+  ]
+}

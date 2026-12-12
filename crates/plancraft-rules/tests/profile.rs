@@ -36,6 +36,12 @@ fn door_rule(id: &str, profiles: &[&str]) -> Value {
                 "verified_on": "2026-12-09",
                 "verified_by": "Test"
             }
+        ],
+        "cases": [
+            {"name": "avant 2023", "date": "2022-06-01", "parameters": {"min_width": 770},
+             "measure": 760, "finding": true},
+            {"name": "depuis 2023", "date": "2024-06-01", "parameters": {"min_width": 800},
+             "measure": 800, "finding": false}
         ]
     });
     if !profiles.is_empty() {

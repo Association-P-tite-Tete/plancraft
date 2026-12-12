@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Applique une proposition au projet après accord de l'utilisateur, en une seule opération d'historique ; la rejoue si le projet a changé.",
+  "errors": [
+    "command_not_found",
+    "confirmation_declined",
+    "doc_not_found",
+    "input_required",
+    "invalid_input",
+    "proposal_conflict",
+    "proposal_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "proposal_id": {
+        "description": "Proposition à appliquer.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "proposal_id"
+    ],
+    "title": "ApplyInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$defs": {
+      "Conflict": {
+        "description": "Objet modifié à la fois dans le projet (depuis la création de la proposition) et par la\nproposition (REQ-08).",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "level_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "applied": {
+        "description": "Nombre d'opérations d'historique appliquées (étapes de la proposition), toutes dans un\nmême groupe. Un refus rend l'erreur `confirmation_declined` : le projet et la\nproposition restent tels quels.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "conflicts": {
+        "description": "Objets modifiés à la fois dans le projet depuis la création et par la proposition ;\nla proposition a été rejouée sur l'état courant.",
+        "items": {
+          "$ref": "#/$defs/Conflict"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "applied",
+      "conflicts"
+    ],
+    "title": "ApplyOutput",
+    "type": "object"
+  },
+  "title": "proposal.apply"
+}
