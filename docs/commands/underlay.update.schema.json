@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Règle l'opacité, le verrou, la visibilité ou la position d'un calque de fond.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "underlay_locked",
+    "underlay_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "locked": {
+        "description": "Verrou : un calque verrouillé ne se cale ni ne se déplace.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "mm_per_px": {
+        "description": "Échelle, mm par pixel (rétablir un calage).",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "offset": {
+        "description": "Nouvelle position du coin haut gauche de l'image, en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "opacity": {
+        "description": "Opacité de 0 à 1.",
+        "format": "double",
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "rotation_deg": {
+        "description": "Rotation en degrés (rétablir un calage).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "underlay_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "visible": {
+        "description": "Affiché dans les vues.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "underlay_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "underlay_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "underlay_id"
+    ],
+    "title": "UpdateOutput",
+    "type": "object"
+  },
+  "title": "underlay.update"
+}

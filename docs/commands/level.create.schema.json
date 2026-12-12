@@ -818,6 +818,113 @@
           }
         ]
       },
+      "Underlay": {
+        "additionalProperties": false,
+        "description": "Calque de fond d'un niveau (S12.1) : image ou page de PDF stockée dans les ressources du\nprojet, posée dans le plan par une similitude (échelle, rotation, translation).\n\nUn point `(u, v)` de l'image, en pixels (u vers la droite, v vers le bas, origine au coin\nhaut gauche), est au point du projet `offset + mm_per_px · R(rotation_deg) · (u, −v)`.",
+        "properties": {
+          "asset_id": {
+            "description": "Ressource du projet (empreinte SHA-256) : image PNG, JPEG, WebP ou document PDF.",
+            "type": "string"
+          },
+          "height_px": {
+            "description": "Hauteur de l'image en pixels.",
+            "format": "uint32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "lines": {
+            "description": "Traits de la page de PDF vectorielle (option d'import), en pixels de l'image : segments\n`[[u1, v1], [u2, v2]]` accrochables (S12.1/REQ-12).",
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "locked": {
+            "description": "Verrouillé : ni calage ni déplacement.",
+            "type": "boolean"
+          },
+          "mm_per_px": {
+            "description": "Échelle : millimètres du projet par pixel de l'image.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "description": "Nom affiché (nom du fichier d'origine).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "offset": {
+            "description": "Position du coin haut gauche de l'image dans le projet, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "opacity": {
+            "description": "Opacité d'affichage, de 0 (invisible) à 1 (opaque).",
+            "format": "double",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "page": {
+            "description": "Page du PDF, à partir de 1 ; absent pour une image.",
+            "format": "uint32",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rotation_deg": {
+            "description": "Rotation en degrés, sens trigonométrique.",
+            "format": "double",
+            "type": "number"
+          },
+          "visible": {
+            "description": "Affiché dans les vues.",
+            "type": "boolean"
+          },
+          "width_px": {
+            "description": "Largeur de l'image en pixels (page de PDF : à 150 points par pouce).",
+            "format": "uint32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "asset_id",
+          "width_px",
+          "height_px",
+          "mm_per_px",
+          "offset",
+          "opacity"
+        ],
+        "type": "object"
+      },
       "Wall": {
         "additionalProperties": false,
         "description": "Mur droit (S03.1). Seuls ses paramètres sont enregistrés : contour et raccords avec les murs\nvoisins sont calculés (`plancraft-geom`).",
@@ -1068,6 +1175,16 @@
         "format": "double",
         "minimum": 1.0,
         "type": "number"
+      },
+      "underlays": {
+        "description": "Calques de fond (S12.1), pour rétablir un niveau supprimé.",
+        "items": {
+          "$ref": "#/$defs/Underlay"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
       },
       "walls": {
         "description": "Murs à remettre sur le niveau (annulation de `level.delete`).",
