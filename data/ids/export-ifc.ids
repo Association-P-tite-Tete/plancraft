@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Exigences de l'export IFC4 de PlanCraft (S12.2/REQ-09), vérifiées en CI sur le projet de
+     référence par scripts/ci/check_ifc.py. Format IDS 1.0 de buildingSMART. -->
+<ids xmlns="http://standards.buildingsmart.org/IDS" xmlns:xs="http://www.w3.org/2001/XMLSchema"
+     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+     xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd">
+  <info>
+    <title>PlanCraft : export IFC4</title>
+    <version>1.0</version>
+    <purpose>Contrôle de l'export IFC4 du projet de référence</purpose>
+  </info>
+  <specifications>
+    <specification name="Un projet nommé" ifcVersion="IFC4">
+      <applicability minOccurs="1" maxOccurs="1">
+        <entity><name><simpleValue>IFCPROJECT</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Name</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Des étages nommés, dans le bâtiment" ifcVersion="IFC4">
+      <applicability minOccurs="1" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCBUILDINGSTOREY</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Name</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>Elevation</simpleValue></name></attribute>
+        <partOf relation="IFCRELAGGREGATES" cardinality="required">
+          <entity><name><simpleValue>IFCBUILDING</simpleValue></name></entity>
+        </partOf>
+      </requirements>
+    </specification>
+    <specification name="Murs contenus dans un étage, avec forme" ifcVersion="IFC4">
+      <applicability minOccurs="1" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCWALL</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>PredefinedType</simpleValue></name></attribute>
+        <partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE" cardinality="required">
+          <entity><name><simpleValue>IFCBUILDINGSTOREY</simpleValue></name></entity>
+        </partOf>
+      </requirements>
+    </specification>
+    <specification name="Planchers" ifcVersion="IFC4">
+      <applicability minOccurs="1" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCSLAB</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Representation</simpleValue></name></attribute>
+        <partOf relation="IFCRELCONTAINEDINSPATIALSTRUCTURE" cardinality="required">
+          <entity><name><simpleValue>IFCBUILDINGSTOREY</simpleValue></name></entity>
+        </partOf>
+      </requirements>
+    </specification>
+    <specification name="Portes dimensionnées dans une ouverture" ifcVersion="IFC4">
+      <applicability minOccurs="1" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCDOOR</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>OverallHeight</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>OverallWidth</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Fenêtres dimensionnées" ifcVersion="IFC4">
+      <applicability minOccurs="1" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCWINDOW</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>OverallHeight</simpleValue></name></attribute>
+        <attribute cardinality="required"><name><simpleValue>OverallWidth</simpleValue></name></attribute>
+      </requirements>
+    </specification>
+    <specification name="Espaces nommés, rattachés à un étage" ifcVersion="IFC4">
+      <applicability minOccurs="1" maxOccurs="unbounded">
+        <entity><name><simpleValue>IFCSPACE</simpleValue></name></entity>
+      </applicability>
+      <requirements>
+        <attribute cardinality="required"><name><simpleValue>Name</simpleValue></name></attribute>
+        <partOf relation="IFCRELAGGREGATES" cardinality="required">
+          <entity><name><simpleValue>IFCBUILDINGSTOREY</simpleValue></name></entity>
+        </partOf>
+      </requirements>
+    </specification>
+  </specifications>
+</ids>

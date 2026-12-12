@@ -12,7 +12,7 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 | SVG des vues (`svg`) | SVG 1.1 | écriture | prévu | .svg | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.10 |
 | PDF vectoriel des planches (`pdf`) | PDF 1.7, PDF/A-2b | écriture | prévu | .pdf | krilla | MIT OR Apache-2.0 | S11.3 |
 | PDF ou image en calque de décalque (`pdf_underlay`) | PDF 1.7 ; PNG, JPEG | lecture | prévu | .pdf .png .jpg | hayro | MIT OR Apache-2.0 | S12.1 |
-| IFC (export) (`ifc4`) | IFC 4 ADD2 TC1 | écriture | prévu | .ifc | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.2 |
+| IFC (export) (`ifc4`) | IFC 4 ADD2 TC1, vue de référence | écriture | partiel | .ifc | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.2 |
 | IFC (import) (`ifc4_import`) | IFC 4, IFC 4.3 | lecture | prévu | .ifc | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.3 |
 | DXF (`dxf`) | ASCII, version à fixer par S12.4 | lecture et écriture | prévu | .dxf | dxf | MIT | S12.4 |
 | DWG (par conversion DXF) (`dwg`) | selon l'outil de conversion | lecture et écriture | prévu | .dwg | outil externe appelé en processus séparé, jamais lié : dwg2dxf et dxf2dwg de LibreDWG ou convertisseur déjà installé | GPL-3.0 (outil externe, hors produit) | S12.4 |
@@ -27,3 +27,4 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 ## Manques des formats partiels
 
 - **Image PNG d'une vue** : vue 3D (S06.2) ; export dans un fichier et résolution d'impression (S12.10)
+- **IFC (export)** : classification par pays : aucun pack n'en fournit encore ; doublages exportés en objets génériques ; escaliers sans forme

@@ -1018,3 +1018,17 @@ générée par `plancraft-cli docs formats` et contrôlée en CI (`--check`).
 
 - En bref : entrée `{direction?}` (`read` : formats lus, `write` : formats écrits, `both` : formats lus et écrits) ; sortie `{formats: [{id, name, version, direction, level, missing, extension, library, license, story}]}` ; lecture seule
 - Story : S12.8
+
+# Domaine export : Exports
+
+Fichiers écrits pour d'autres logiciels à partir du projet ouvert. Un export ne modifie pas le
+projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (jamais à moitié).
+
+## export.ifc
+
+- En bref : entrée `{doc, path, schema?: "IFC4", phase?, include?: [wall|slab|door|window|space|stair|lining]}` ; sortie `{path, entities, proxies: [object_id], bytes}` ; lecture seule, tâche longue par MCP (progression par niveau, annulable)
+- Contenu : projet, site, bâtiment, un `IfcBuildingStorey` par niveau ; murs (`IfcWall`, extrusion du contour, jeu de couches du type de mur), planchers (`IfcSlab` sous le plancher fini, trémies en `IfcOpeningElement`), portes et fenêtres (`IfcDoor`, `IfcWindow` dans une ouverture du mur), pièces (`IfcSpace` avec nom, usage et `Qto_SpaceBaseQuantities` en m²), escaliers (`IfcStair` sans forme). Unité de longueur : millimètre. En-tête : vue de référence IFC4 ADD2 TC1
+- GlobalId : dérivé de l'identifiant PlanCraft de chaque objet (les relations, d'une empreinte de l'objet) : identique d'un export à l'autre
+- Doublages : pas d'équivalent pris en charge, exportés en `IfcBuildingElementProxy` et listés dans `proxies`
+- Validation : la CI valide l'export du projet de référence contre `data/ids/export-ifc.ids` (IDS 1.0) et calcule chaque forme avec un outil libre (`scripts/ci/check_ifc.py`)
+- Story : S12.2
