@@ -36,6 +36,7 @@ fn project() -> (Project, ProjectId) {
         state: Default::default(),
         ceiling: None,
         label_point: None,
+        lot_id: None,
     });
     p.room_labels.insert(
         level,

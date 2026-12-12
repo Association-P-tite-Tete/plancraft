@@ -385,6 +385,23 @@ pub fn styles() -> Vec<Style> {
             ("elevation_cut", solid(0.7, BLACK, None)),
             ("level_mark", LEVEL_MARK),
             ("elevation_marker", solid(0.35, BLACK, None)),
+            // Coupes (S06.4) : parties coupées (fond blanc sous les hachures, aplat sombre pour
+            // les couches minces), ligne de coupe en plan en tirets, extrémités et flèches.
+            ("section_cut", solid(0.0, BLACK, Some(WHITE))),
+            ("section_thin", solid(0.0, BLACK, Some([60, 60, 60, 255]))),
+            (
+                "section_line",
+                CategoryStyle {
+                    stroke_mm: 0.25,
+                    color: BLACK,
+                    dash: Dash::Dashed {
+                        on_mm: 8.0,
+                        off_mm: 1.5,
+                    },
+                    fill: None,
+                },
+            ),
+            ("section_marker", solid(0.6, BLACK, None)),
             ("text", solid(0.18, BLACK, None)),
             // Cotes (S07.1) : lignes fines, extrémités plus marquées.
             ("dimension", solid(0.18, BLACK, None)),
@@ -486,7 +503,12 @@ pub fn styles() -> Vec<Style> {
     plomberie
         .categories
         .insert("electrical", solid(0.18, LIGHT_GREY, None));
-    vec![standard, electricite, plomberie]
+    // Lots (S05.5/REQ-10) : le style standard ; le rendu teinte chaque pièce de la couleur de son
+    // lot, les pièces sans lot gardent le fond standard.
+    let mut lots = standard.clone();
+    lots.id = "lots";
+    lots.name = "Lots";
+    vec![standard, electricite, plomberie, lots]
 }
 
 /// Style d'identifiant `id`.

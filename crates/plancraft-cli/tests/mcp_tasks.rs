@@ -161,6 +161,9 @@ fn s02_6_req02_commande_longue_marquee() {
 #[test]
 fn s02_6_req03_req04_req05_tache_suivie_jusqu_au_resultat() {
     let mut c = Client::start("taches-req03", None);
+    // Serveur prêt (démarrage, clé de continuation) avant de mesurer : REQ-03 porte sur la
+    // réponse à l'appel de la tâche, pas sur le lancement du processus.
+    c.call("server/discover", json!({}));
     let start = Instant::now();
     let task = c.spawn(json!({ "duration_ms": 3000, "steps": 10 }));
     // REQ-03 : identifiant renvoyé tout de suite.

@@ -11,7 +11,7 @@ conteneur.
 
 ## Règles du format
 
-- **Version** : `schema_version`, entier. La version courante est `20`. Tout champ ajouté
+- **Version** : `schema_version`, entier. La version courante est `21`. Tout champ ajouté
   l'incrémente, avec une migration `n → n+1` sur le JSON brut, testée (INV-9). Un fichier plus
   récent que le logiciel est refusé (`schema_too_new`) ; un fichier plus ancien est migré à la
   lecture.
@@ -122,12 +122,17 @@ plancher, sol fini des pièces qu'il porte, est à `elevation + offset`.
 | 18 | vues enregistrées (`views` : nom, vue fournie, niveau, calques visibles, phase, échelle, style, cadrage) (S06.6) | ajout des vues fournies (Plan général, Électricité, Plomberie, Démolition, Projet), d'identifiants dérivés du projet, nommées dans sa langue |
 | 19 | phases des objets (`phases` : création existant ou neuf, démoli, provisoire) et phase active du projet (`info.active_phase`) (S16.2) | aucune réécriture : champs facultatifs |
 | 20 | styles de phase du projet (`phase_styles` : couleur, trait et hachure des états conservé, démoli, neuf) (S16.1) | aucune réécriture : champ facultatif |
+| 21 | coupes (`sections` : nom, niveau de tracé, ligne de coupe éventuellement brisée, sens de vue, profondeur, échelle) (S06.4) | aucune réécriture : champ facultatif |
+| 22 | terrain du projet (`site` : parcelle, direction du nord, altitudes NGF du terrain naturel et du niveau 0, en mm) (S20.1) | aucune réécriture : champ facultatif |
+| 23 | calques de fond (`underlays` : image ou page PDF importée, niveau, mise à l'échelle par deux points, rotation, opacité, verrou) (S12.1) | aucune réécriture : champ facultatif |
+| 24 | lots du projet (`lots` : numéro, nom, type, couleur) et rattachement des pièces (`rooms[].lot_id`) (S05.5) | ajout de la vue fournie « Lots » aux projets qui ont les vues fournies |
+| 25 | étiquettes de pièces (`room_labels` : champs affichés, police, taille, cadre, par vue plan) et position déplacée des étiquettes (`rooms[].label_point`) (S05.3) | aucune réécriture : champs facultatifs |
 
 ## Exemple minimal
 
 ```json
 {
-  "schema_version": 20,
+  "schema_version": 25,
   "id": "019b0a1e-9f40-7000-8000-000000000001",
   "name": "Essai",
   "country": "FR",

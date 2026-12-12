@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie la ligne, le sens de vue, la profondeur, le nom ou l'échelle d'une coupe.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_section_line",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "depth": {
+        "description": "Profondeur de vue en mm ; `null` : sans limite.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "line": {
+        "description": "Nouvelle ligne de coupe `[[x, y]…]` en mm.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "look": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/WallSide"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Sens de vue."
+      },
+      "name": {
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "scale": {
+        "description": "Dénominateur de l'échelle.",
+        "format": "uint32",
+        "maximum": 100000,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "view_id": {
+        "description": "Coupe visée.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "view_id": {
+        "description": "Vue de la coupe : identifiant de la coupe.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id"
+    ],
+    "title": "ViewOutput",
+    "type": "object"
+  },
+  "title": "section.update"
+}

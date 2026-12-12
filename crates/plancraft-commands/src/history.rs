@@ -394,6 +394,8 @@ fn undo(
     input: Value,
     ws: &mut Workspace,
 ) -> Result<Value, CommandError> {
+    // Annuler, rétablir et rejouer ne redemandent rien (S02.7) : choix déjà faits.
+    ws.set_confirmation(crate::confirm::Confirmation::default());
     let DocInput { doc } = parse(input)?;
     let undo_one = |ws: &mut Workspace| -> Result<Option<Op>, CommandError> {
         let (h, env) = ws.history_mut(&doc)?;
@@ -437,6 +439,8 @@ fn redo(
     input: Value,
     ws: &mut Workspace,
 ) -> Result<Value, CommandError> {
+    // Annuler, rétablir et rejouer ne redemandent rien (S02.7) : choix déjà faits.
+    ws.set_confirmation(crate::confirm::Confirmation::default());
     let DocInput { doc } = parse(input)?;
     let redo_one = |ws: &mut Workspace| -> Result<Option<Op>, CommandError> {
         let Some(op) = ws.history_mut(&doc)?.0.redo_step() else {
@@ -550,6 +554,8 @@ fn replay(
     input: Value,
     ws: &mut Workspace,
 ) -> Result<Value, CommandError> {
+    // Annuler, rétablir et rejouer ne redemandent rien (S02.7) : choix déjà faits.
+    ws.set_confirmation(crate::confirm::Confirmation::default());
     let ReplayInput { doc, until } = parse(input)?;
     let src = ws.doc(&doc)?;
     let mut ops: Vec<Op> = src

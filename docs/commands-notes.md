@@ -16,7 +16,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 
 ## Conventions
 
-- Nom : `domaine.verbe` en minuscules ASCII (`wall.create`, `room.label.update`).
+- Nom : `domaine.verbe` en minuscules ASCII (`wall.create`, `room.label.update`) ; les segments après le domaine peuvent commencer par un chiffre (`view.3d.set_camera`).
 - Nature : `read` (lecture seule), `write` (modifie un projet, rend son inverse pour l'annulation)
   ou `session` (agit sur l'espace de travail : créer, ouvrir, fermer, enregistrer ; hors historique).
   Une commande `write` ou `session` qui échoue laisse tout dans l'état d'avant l'appel.
@@ -25,6 +25,13 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 - Erreur : `{code, message_key, params, path}` ; `path` est un pointeur JSON (RFC 6901) vers le
   champ fautif, vide sinon ; `message_key` se traduit (français par défaut).
 - Erreurs possibles pour toute commande : `command_not_found`, `invalid_input`.
+- Validation par l'utilisateur (S02.7) : une commande peut déclarer des points de validation
+  (`confirms` dans `command.describe`). Sans réponse, elle s'arrête sur l'erreur `input_required`
+  (question, choix, choix par défaut, aperçu) sans rien modifier, puis elle est relancée depuis
+  le début avec la réponse ; un refus rend `confirmation_declined`. En MCP, la demande devient un
+  résultat `input_required` (élicitation et `requestState` signé) et l'argument `confirm: "auto"`
+  applique le choix par défaut ; en CLI, `run` pose la question sur le terminal (`--confirm auto`
+  pour les scripts). Annuler, rétablir et rejouer ne redemandent jamais.
 - Historique : chaque commande `write` réussie est enregistrée dans l'historique du document
   visé par son champ `doc`, avec son origine (`ui`, `cli`, `mcp`). Une commande qui génère des
   identifiants les ajoute à l'entrée enregistrée pour que le rejeu les réutilise.
@@ -41,7 +48,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 
 ## command.describe
 
-- En bref : entrée `{name}` ; sortie `{name, kind, summary_key, input_schema, output_schema, errors}`
+- En bref : entrée `{name}` ; sortie `{name, kind, summary_key, input_schema, output_schema, errors, long_running, examples, confirms}` ; `confirms` : points de validation `{id, question_key, choices: [{id, label_key}], default, preview}` (S02.7)
 - Story : S02.1
 
 ## command.sequence
@@ -253,6 +260,7 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 ## wall.delete
 
 - En bref : entrée `{doc, wall_id}` ou `{doc, wall_ids: [...]}` ; sortie `{}` ; inverse : `wall.restore`
+- Validation : un mur porteur (type à couche porteuse) demande `delete_load_bearing` (`delete` par défaut, ou `keep`) avec l'aperçu du niveau sans le mur ; `keep` rend `confirmation_declined` (S02.7)
 - Story : S03.1
 
 ## wall.restore
@@ -627,6 +635,56 @@ l'affichage, sur le total exact.
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S05.2
 
+# Domaine lot : Lots
+
+Un lot regroupe des pièces d'un ou de plusieurs niveaux (appartement en duplex, cave, parking,
+parties communes) pour obtenir ses surfaces. Le rattachement est porté par la pièce (`lot_id`) :
+une pièce n'est que dans un seul lot, et la rattacher à un autre lot la retire du premier. Quand
+deux pièces fusionnent, la pièce disparue emporte son rattachement, la pièce conservée garde le
+sien ; annuler la fusion rend à chacune son lot. Natures : `dwelling` (logement), `professional`
+(local professionnel), `cellar` (cave), `garage`, `parking` (stationnement), `annex` (annexe),
+`common_part` (partie commune), libellés `lot-kind-*`. Vue fournie « Lots » (style `lots`) : chaque
+pièce teintée de la couleur de son lot, la sienne ou celle de la palette selon son rang ; les
+pièces sans lot gardent le fond standard. Le numéro de lot est un vocabulaire de copropriété,
+aucun calcul réglementaire ici (surface Carrez : S05.6).
+
+## lot.create
+
+- En bref : entrée `{doc, number, name?, kind, color?: "#rrggbb", lot_id?}` ; sortie `{lot_id}` ; inverse : `lot.restore`
+- `number` est nettoyé des espaces et doit être unique dans le projet ; `lot_id` impose l'identifiant (rejeu).
+- Erreurs : `doc_not_found`, `lot_number_taken`, `invalid_input` (numéro vide, nature inconnue, couleur mal formée)
+- Story : S05.5
+
+## lot.update
+
+- En bref : entrée `{doc, lot_id, number?, name?, kind?, color?}` ; sortie `{lot_id}` ; inverse : `lot.restore`
+- `name: ""` retire le nom.
+- Erreurs : `doc_not_found`, `lot_not_found`, `lot_number_taken`, `invalid_input`
+- Story : S05.5
+
+## lot.delete
+
+- En bref : entrée `{doc, lot_id}` ; ses pièces restent, sans lot ; sortie `{}` ; inverse : `lot.restore` (le lot et ses rattachements reviennent)
+- Story : S05.5
+
+## lot.assign_rooms
+
+- En bref : entrée `{doc, lot_id, room_ids}` ; sortie `{assigned, moved_from}` : pièces rattachées et lots dont des pièces ont été retirées ; inverse : `lot.restore`
+- Les pièces peuvent être de niveaux différents ; une pièce inconnue refuse tout l'appel (`room_not_found`, chemin `/room_ids/<i>`).
+- Story : S05.5
+
+## lot.restore
+
+- En bref : entrée `{doc, lots, rooms: {room_id: lot_id|null}}` ; remet la liste des lots et le lot des pièces désignées ; sert d'annulation ; sortie `{}` ; inverse : `lot.restore`
+- Story : S05.5
+
+## lot.report
+
+- En bref : entrée `{doc, lot_ids?}` ; sortie `{lots: [{lot_id, number, name?, kind, color, levels: [{level_id, level_name, rooms: [{room_id, name, floor_mm2, habitable_mm2?, not_closed?}], floor_mm2, habitable_mm2?}], floor_mm2, habitable_mm2?}], unassigned_rooms: [{room_id, level_id, name}]}`
+- Surfaces de `surface.report` en état projeté, sans autre calcul : `habitable_mm2` absente sans règle de surface habitable pour le pays ; une pièce non fermée reste listée, hors des totaux.
+- Erreurs : `doc_not_found`, `lot_not_found` (identifiant de `lot_ids` inconnu)
+- Story : S05.5
+
 # Domaine planning_area : Surfaces d'urbanisme
 
 Surface de plancher et emprise au sol des formulaires de déclaration préalable et de permis,
@@ -641,6 +699,54 @@ projeté ; créé et supprimé = parties gagnées et perdues entre les deux, niv
 - `by_use` : surface de plancher après travaux par usage des pièces, quand au moins un usage est renseigné ; murs intérieurs et pièces sans usage : sans `usage`.
 - `warnings` : `rule_unverified` et `rule_missing_for_country` (avec l'identifiant de la règle) ; sans règle, la surface correspondante est absente.
 - Story : S05.7
+
+# Domaine site : Terrain
+
+Terrain du projet (S20.1) : une parcelle au plus, la direction du nord et les altitudes NGF du
+terrain naturel et du niveau 0 de la maison. La parcelle est un contour fermé et simple dans le
+repère du plan, dessiné (`points`) ou saisi par cotes (`legs`). Saisie par cotes : départ à
+`origin` (`[0, 0]` par défaut), cap initial selon l'axe +X du plan ; chaque côté tourne d'abord à
+gauche de `angle_deg` degrés (angle de déviation, négatif vers la droite), puis avance de
+`length_mm` ; tous les côtés sont donnés et le dernier doit revenir au départ à 10 mm près
+(sinon `parcel_not_closed`, avec l'écart `gap_mm`). Nord : degrés dans le sens horaire depuis le
+haut de la feuille (axe +Y du plan), ramenés dans `[0, 360)`. Altitudes saisies en mètres NGF,
+enregistrées en millimètres arrondis au millimètre. En plan, la parcelle est tracée au
+rez-de-chaussée et, quand le nord est réglé, chaque niveau montre une flèche nord avec la lettre
+N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.restore`.
+
+## site.parcel.set
+
+- En bref : entrée `{doc, points?: [[x, y]…], legs?: [{length_mm, angle_deg}], origin?, parcel_id?}` ; sortie `{parcel_id, area_mm2, perimeter_mm}` ; inverse : `site.restore`
+- Exactement un de `points` ou `legs` (`invalid_input` sinon) ; `origin` seulement avec `legs`. Le premier point n'est pas à répéter (répété, il est retiré). Une parcelle existante est remplacée, avec un nouvel identifiant. Contour de moins de trois sommets, d'aire nulle ou qui se recoupe : `invalid_polygon`.
+- Story : S20.1
+
+## site.parcel.update
+
+- En bref : entrée `{doc, vertex_index, point: [x, y]}` ; sortie `{area_mm2}` ; inverse : `site.restore`
+- Sommet posé sur un voisin ou contour qui se recoupe : `invalid_polygon` ; projet sans parcelle : `parcel_not_found`.
+- Story : S20.1
+
+## site.set_north
+
+- En bref : entrée `{doc, angle_deg}` (-360 à 360) ; sortie `{angle_deg}` dans `[0, 360)` ; inverse : `site.restore`
+- Story : S20.1
+
+## site.set_altitude
+
+- En bref : entrée `{doc, ground_ngf_m?: m|null, level0_ngf_m?: m|null}` ; sortie `{ground_ngf_m, level0_ngf_m}` ; inverse : `site.restore`
+- Valeur absente : inchangée ; `null` : effacée ; au moins une des deux ; de -500 à 9000 m.
+- Story : S20.1
+
+## site.restore
+
+- En bref : inverse commun des commandes `site.*` : remet le terrain complet
+- Story : S20.1
+
+## site.get
+
+- En bref : entrée `{doc}` ; sortie `{parcel: {id, polygon, area_mm2, perimeter_mm, area_m2, perimeter_m}|null, north_deg, ground_ngf_m, level0_ngf_m}` ; lecture seule
+- `area_m2` et `perimeter_m` arrondis à 0,01 (affichage, REQ-04).
+- Story : S20.1
 
 # Domaine slab_opening : Trémies
 
@@ -809,6 +915,54 @@ sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert 
 - En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
 - Story : S06.3
 
+# Domaine section : Coupes
+
+Coupes verticales (S06.4). Le projet garde la définition de chaque coupe (niveau de tracé, ligne,
+sens de vue, profondeur, échelle) ; le dessin est recalculé depuis le modèle à chaque lecture et
+suit donc toute modification. La ligne est intersectée avec chaque couche des murs (raccords
+compris, ouvertures percées à leur hauteur), des planchers (trémies retirées) et avec les marches
+des escaliers : une partie coupée par couche, avec son matériau, contour en trait fort ; au rendu,
+chaque partie reçoit la hachure de son matériau, et une couche plus mince que 0,5 mm sur le papier
+est remplie sans hachure. Au-delà du plan, murs, planchers et marches sont dessinés en trait fin
+jusqu'à la profondeur réglée, arêtes cachées retirées (méthode des élévations). Traits de niveau et
+altitudes de part et d'autre. Ligne brisée : les segments parallèles au premier sont des plans de
+coupe, les autres des décrochements qui ne coupent rien. Repère du dessin : `u` en mm depuis le
+point de la ligne le plus à gauche de l'observateur, `z` altitude absolue. L'identifiant d'une
+coupe sert de vue pour `view.render` ; en plan, chaque niveau montre la ligne de coupe en tirets,
+ses extrémités en trait fort, une flèche dans le sens de vue et le nom à chaque bout.
+
+## section.create
+
+- En bref : entrée `{doc, level_id, line: [[x, y]…], look: "left"|"right", depth?, name?, scale?, view_id?}` ; sortie `{view_id}` ; inverse : `section.restore`
+- `look` : côté regardé dans le sens du premier segment ; nom automatique `A`, `B`, `C`… (puis `A2`…) ; points confondus à moins de 1 mm fusionnés, `invalid_section_line` s'il reste moins de deux points ; profondeur absente : sans limite ; échelle par défaut 1:50.
+- Story : S06.4
+
+## section.update
+
+- En bref : entrée `{doc, view_id, line?, look?, depth?: mm|null, name?, scale?}` ; sortie `{view_id}` ; inverse : `section.restore`
+- Story : S06.4
+
+## section.delete
+
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `section.restore`
+- Story : S06.4
+
+## section.restore
+
+- En bref : inverse commun des commandes `section.*` : remet la liste complète des coupes
+- Story : S06.4
+
+## section.list
+
+- En bref : entrée `{doc}` ; sortie `{sections: [{id, name, level_id, line, look, depth?, scale}]}`
+- Story : S06.4
+
+## section.drawing
+
+- En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {cuts: [{polygon, material_id?, object_id, thickness}], lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
+- `thickness` : plus petite dimension de la partie coupée, en mm ; marches d'un escalier coupé : une seule partie au profil en marches.
+- Story : S06.4
+
 # Domaine dimension : Cotes
 
 Cotation automatique (S07.1). Le projet garde, par niveau (vue plan) ou par élévation, les options
@@ -881,7 +1035,7 @@ Repères d'altitude (S07.2), rangés avec la cotation de leur vue ; supprimés p
 
 # Domaine view : Vue
 
-État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs
+État d'affichage d'un document : la vue plan `plan` et la vue 3D `3d` (S06.2), créées avec le projet. Longueurs
 en millimètres, repère du projet (y vers le haut). Le zoom 1 montre le plan à sa taille papier
 (échelle `1:50` par défaut, 96 pixels par pouce) ; les traits sont en millimètres papier. Seul
 `view.plan.set` entre dans l'historique : zoomer, déplacer et cadrer ne s'annulent pas. Styles
@@ -923,9 +1077,9 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.render
 
-- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; la vue `3d` arrive avec S06.2 ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
-- Story : S02.4
+- Story : S02.4, S06.2 (vue `3d`)
 
 ## view.save
 
@@ -965,6 +1119,39 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 - En bref : entrée `{doc, view_id, ghost_level_id}` ; `ghost_level_id` vaut l'identifiant d'un niveau, `"below"` (niveau immédiatement inférieur au niveau affiché), `"above"` (immédiatement supérieur) ou `null` (plus de fantôme) ; le fantôme suit le niveau affiché, il disparaît s'il n'y a pas de niveau voisin ou si le niveau choisi est le niveau affiché ; dessiné en contours bleu-gris (style `ghost`), sans fonds ni repères, jamais sélectionnable ; l'outil mur s'accroche à ses extrémités et à ses faces (`wall_snap_targets`) ; `view.get` rend `ghost` et `ghost_level_id` ; `view.render` le dessine ; sortie `{view_id}` ; annulation : valeur précédente
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
 - Story : S01.8
+
+## view.3d.set_camera
+
+- En bref : vue 3D (S06.2), état d'affichage hors historique ; entrée `{doc, view_id?: "3d", position: [x, y, z], target: [x, y, z], fov_deg?}` en mm, z altitude absolue, angle de champ vertical de 10 à 120° (50 par défaut) ; sortie `{view_id}`. Chaque document ouvert a une vue 3D `3d` ; sans caméra posée, elle cadre tout le projet visible depuis le sud-ouest, en surplomb.
+- Erreurs : `doc_not_found`, `view_not_found`, `invalid_input` (position et point visé confondus)
+- Story : S06.2
+
+## view.3d.mode
+
+- En bref : entrée `{doc, view_id?, mode?: "orbit"|"walk", eye_height?: mm, visible_levels?: [id] | null}` ; sortie `{view_id}` ; passer en `walk` pose l'œil au point visé, à `eye_height` (1 600 par défaut) au-dessus du plancher du niveau affiché le plus proche de l'altitude 0, regard gardé ; en visite, changer `eye_height` garde le plancher ; `visible_levels: null` remontre tous les niveaux
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
+- Story : S06.2
+
+## view.3d.orbit
+
+- En bref : entrée `{doc, view_id?, yaw_deg?, pitch_deg?, zoom?}` ; tourne la caméra autour du point visé (`yaw_deg` positif : sens trigonométrique vu de dessus ; élévation bornée à ±85°), puis multiplie sa distance par `zoom` (100 mm au moins) ; sortie `{view_id, position, target}`. L'interface traduit le glisser de la souris en degrés (S14.1).
+- Story : S06.2
+
+## view.3d.walk
+
+- En bref : entrée `{doc, view_id?, forward?, right?, turn_deg?}` (mm, degrés ; `turn_deg` positif : vers la gauche, appliqué avant le pas) ; sortie `{view_id, position, target, blocked}`. En visite, la hauteur ne change pas et la marche s'arrête à 250 mm des murs du niveau sous l'œil ou glisse le long d'eux (`blocked: true`) ; une baie dont l'allège est à 200 mm au plus se franchit (portes, portes-fenêtres). En orbite, caméra et point visé glissent ensemble sans collision. L'interface traduit les touches (flèches, ZQSD/WASD) en pas (S14.1).
+- Story : S06.2
+
+## view.3d.get
+
+- En bref : entrée `{doc, view_id?}` ; sortie `{view_id, mode, position, target, fov_deg, auto, eye_height, visible_levels?}` ; `auto` : caméra du cadrage automatique (aucune posée)
+- Story : S06.2
+
+## view.3d.pick
+
+- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
+- Erreurs : `doc_not_found`, `view_not_found`
+- Story : S06.2
 
 # Domaine phase : Phases des objets
 
@@ -1054,3 +1241,56 @@ générée par `plancraft-cli docs formats` et contrôlée en CI (`--check`).
 
 - En bref : entrée `{direction?}` (`read` : formats lus, `write` : formats écrits, `both` : formats lus et écrits) ; sortie `{formats: [{id, name, version, direction, level, missing, extension, library, license, story}]}` ; lecture seule
 - Story : S12.8
+
+# Domaine export : Exports
+
+Fichiers écrits pour d'autres logiciels à partir du projet ouvert. Un export ne modifie pas le
+projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (jamais à moitié).
+
+## export.ifc
+
+- En bref : entrée `{doc, path, schema?: "IFC4", phase?, include?: [wall|slab|door|window|space|stair|lining]}` ; sortie `{path, entities, proxies: [object_id], bytes}` ; lecture seule, tâche longue par MCP (progression par niveau, annulable)
+- Contenu : projet, site, bâtiment, un `IfcBuildingStorey` par niveau ; murs (`IfcWall`, extrusion du contour, jeu de couches du type de mur), planchers (`IfcSlab` sous le plancher fini, trémies en `IfcOpeningElement`), portes et fenêtres (`IfcDoor`, `IfcWindow` dans une ouverture du mur), pièces (`IfcSpace` avec nom, usage et `Qto_SpaceBaseQuantities` en m²), escaliers (`IfcStair` sans forme). Unité de longueur : millimètre. En-tête : vue de référence IFC4 ADD2 TC1
+- GlobalId : dérivé de l'identifiant PlanCraft de chaque objet (les relations, d'une empreinte de l'objet) : identique d'un export à l'autre
+- Doublages : pas d'équivalent pris en charge, exportés en `IfcBuildingElementProxy` et listés dans `proxies`
+- Validation : la CI valide l'export du projet de référence contre `data/ids/export-ifc.ids` (IDS 1.0) et calcule chaque forme avec un outil libre (`scripts/ci/check_ifc.py`)
+- Story : S12.2
+
+# Domaine underlay : Calques de fond
+
+Un calque de fond (décalque) est une image (PNG, JPEG, TIFF, WebP) ou une page de PDF posée sous
+les objets d'un niveau pour redessiner l'existant. Son contenu est une ressource du projet
+(`assets/` de l'archive ; un TIFF est stocké converti en PNG, un PDF tel quel). Un point
+`[u, v]` de l'image, en pixels (u vers la droite, v vers le bas ; page de PDF mesurée à
+150 points par pouce), est au point du projet `offset + mm_per_px · R(rotation_deg) · (u, −v)`.
+`view.render` dessine les calques affichés du niveau sous ses objets, à leur opacité ; une page
+de PDF y est rasterisée à la finesse du zoom.
+
+## underlay.import
+
+- En bref : entrée `{doc, level_id, page?, opacity?, lines?, name?}` et une source : `path` ou `asset_id` ; sortie `{underlay_id, asset_id, width_px, height_px}` ; inverse : `underlay.delete`
+- Avant calage : 10 mm par pixel, coin haut gauche en `[0, hauteur]` (l'image occupe le quart `x ≥ 0, y ≥ 0`), opacité 0,5
+- `lines: true` (page de PDF seulement) : les tracés de la page deviennent des segments accrochables (`lines` du calque, en pixels)
+- `underlay_id`, `mm_per_px`, `rotation_deg`, `offset`, `locked`, `visible` : identifiant et placement imposés (annulation de `underlay.delete`, rejeu)
+- Commande longue : servie en tâche aux clients MCP qui le demandent
+- Erreurs : `unsupported_media_type` (GIF, BMP…), `page_not_found`, `invalid_underlay_file`, `level_not_found`, `asset_too_large`
+- Story : S12.1
+
+## underlay.calibrate
+
+- En bref : entrée `{doc, underlay_id, p1_px, p2_px, distance_mm, angle_deg?, anchor?: {px, at}}` ; sortie `{underlay_id, mm_per_px}` ; inverse : `underlay.update` avec le calage d'avant
+- Échelle : `distance_mm` divisée par la distance en pixels de p1 à p2 ; `angle_deg` : angle voulu du segment p1 → p2 dans le projet (0 : vers +x, sens trigonométrique) ; `anchor` : point de l'image posé à une position du projet, sinon p1 garde sa position
+- Erreurs : `calibration_points_identical`, `underlay_not_found`, `underlay_locked`
+- Story : S12.1
+
+## underlay.update
+
+- En bref : entrée `{doc, underlay_id, opacity?, locked?, visible?, offset?, mm_per_px?, rotation_deg?}` ; sortie `{underlay_id}` ; inverse : `underlay.update` avec les valeurs d'avant
+- Verrouillé, le calque refuse calage et déplacement (`underlay_locked`), sauf s'il est déverrouillé dans le même appel
+- Story : S12.1
+
+## underlay.delete
+
+- En bref : entrée `{doc, underlay_id}` ; sortie `{}` ; inverse : `underlay.import` avec la ressource et le placement d'avant
+- La ressource sort du projet si plus aucun calque ne s'en sert
+- Story : S12.1
