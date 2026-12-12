@@ -5,6 +5,7 @@
 //! externe utilisé et sa licence. La table `docs/formats.md` en est générée
 //! (`plancraft-cli docs formats`). Les lecteurs et écrivains arrivent avec leurs stories.
 
+pub mod ifc;
 pub mod registry;
 
 pub use registry::{filtered, formats, markdown, Direction, Format, Level};

@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne l'objet visible sous un pixel de la vue 3D, le même que la sélection en plan.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "pixel": {
+        "description": "Pixel cliqué `[x, y]`, origine en haut à gauche.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "view_id": {
+        "default": "3d",
+        "description": "Vue 3D visée (`3d` par défaut).",
+        "type": "string"
+      },
+      "viewport": {
+        "default": null,
+        "description": "Taille de l'image en pixels `[largeur, hauteur]` (1024 × 768 par défaut, comme\n`view.render`).",
+        "items": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "pixel"
+    ],
+    "title": "PickInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "object_id": {
+        "description": "Objet touché, le même identifiant que dans la vue plan ; absent : rien (ciel, sol).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "part": {
+        "description": "Partie touchée : `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`,\n`stair`, `ceiling`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "point": {
+        "description": "Point touché `[x, y, z]` en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": [
+          "array",
+          "null"
+        ]
+      }
+    },
+    "title": "PickOutput",
+    "type": "object"
+  },
+  "title": "view.3d.pick"
+}

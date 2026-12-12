@@ -50,6 +50,9 @@ pub struct DescribeOutput {
     /// Exemples d'appel (S02.5) : entrée et sortie attendue.
     #[serde(default)]
     pub examples: Vec<DescribedExample>,
+    /// Points où la commande demande une validation (S02.7/REQ-08).
+    #[serde(default)]
+    pub confirms: Vec<crate::confirm::DescribedConfirm>,
 }
 
 /// Exemple d'appel décrit par `command.describe`.
@@ -105,6 +108,7 @@ fn describe<C: Clone + 'static>(reg: &Registry<C>, input: Value) -> Result<Value
         output_schema: e.output_schema.clone(),
         errors: e.errors.iter().map(|c| (*c).to_owned()).collect(),
         long_running: e.long_running,
+        confirms: e.confirms.iter().map(Into::into).collect(),
         examples: e
             .examples
             .iter()

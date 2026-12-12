@@ -39,6 +39,7 @@ pub mod autosave;
 mod builtin;
 pub mod ceiling;
 mod command;
+pub mod confirm;
 pub mod describe;
 pub mod dimension;
 pub mod elevation;
@@ -71,6 +72,7 @@ pub mod surface;
 pub mod template;
 pub mod testing;
 pub mod view;
+pub mod view3d;
 pub mod wall;
 pub mod walltype;
 
