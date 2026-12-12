@@ -57,6 +57,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
+| Surfaces (`surface.*`) | [`surface.report`](#surfacereport) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Vue (`view.*`) | [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
@@ -3035,6 +3036,54 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `rule_missing_for_country`, `stair_not_found`.
 
 Schéma : [`commands/stair.update.schema.json`](commands/stair.update.schema.json)
+
+## Surfaces (`surface.*`)
+
+Surfaces au sol et habitable des pièces, calculées à la lecture (rien n'est rangé). La surface au
+sol est l'aire du contour de la pièce, mesuré au nu intérieur des murs et cloisons. La surface
+habitable suit la règle `<pays>.surface.habitable` du référentiel, à la date de dernière
+modification du projet : usages et niveaux exclus en entier, puis ouvrages déduits, puis parties
+de hauteur sous le seuil. Les surfaces sont en mm² ; l'arrondi au centième de m² se fait à
+l'affichage, sur le total exact.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `surface.report` | read | Donne, par niveau et pour le projet, la surface au sol et la surface habitable de chaque pièce, avec le motif de chaque exclusion. |
+
+### `surface.report`
+
+**read** : Donne, par niveau et pour le projet, la surface au sol et la surface habitable de chaque pièce, avec le motif de chaque exclusion.
+
+- En bref : entrée `{doc, level_id?, phase?: "existing"|"projected"}` (défaut `projected`) ; sortie `{rule?: {id, country, verified}, phase, levels: [{level_id, name, rooms: [{room_id, name, floor_mm2, habitable_mm2?, exclusions: [{reason_key, category?, area_mm2}], height_assumed?, not_closed?}], totals: {floor_mm2, habitable_mm2?}}], totals, warnings: [{code, rule_id?, room_id?}]}`
+- Usages exclus (catégories de la règle) : `garage` (`garages`), `cellar` (`cellars`), `attic` (`unfinished_attics`, combles non aménagés), `veranda` (`verandas`) ; niveaux de type cave (`cellars`) et sous-sol (`basements`) : `reason.excluded_use`, `reason.excluded_level`.
+- Ouvrages déduits si la règle les liste : trémies d'escalier et emprises des escaliers (`steps_and_stairwells`, `reason.stairs`), gaines et conduits (`ducts`, `reason.ducts`) ; une trémie de vide n'a pas de plancher et se déduit toujours (`reason.slab_opening`).
+- Hauteur : sans plafond défini, hauteur sous plafond du niveau, avec `height_assumed` ; partie sous le seuil `min_height` : `reason.height_below_min`.
+- `warnings` : `rule_unverified` (avec `rule_id`), `rule_missing_for_country` (surfaces au sol seules, sans `habitable_mm2`), `height_assumed` et `room_not_closed` (avec `room_id`) ; une pièce non fermée reste listée, hors des totaux.
+- `phase` : pièces recalculées avec les murs de la phase (S16.1) ; un mur démoli disparaît en `projected`.
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S05.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement ce niveau. |
+| `phase` | `existing`, `projected` | non | `existing` ou `projected` (par défaut). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `levels` | tableau de LevelSurface | oui |  |
+| `phase` | `existing`, `projected` | oui |  |
+| `rule` | ReportRule ou `null` | non | Règle appliquée ; absente sans règle pour le pays. |
+| `totals` | Totals | oui |  |
+| `warnings` | tableau de ReportWarning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema.json)
 
 ## Gabarits (`template.*`)
 

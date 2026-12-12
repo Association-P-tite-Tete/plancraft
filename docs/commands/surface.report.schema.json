@@ -1,0 +1,280 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne, par niveau et pour le projet, la surface au sol et la surface habitable de chaque pièce, avec le motif de chaque exclusion.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "ReportPhase": {
+        "description": "Phase du rapport (REQ-13).",
+        "oneOf": [
+          {
+            "const": "existing",
+            "description": "État des lieux : existant, démolis compris, sans le neuf.",
+            "type": "string"
+          },
+          {
+            "const": "projected",
+            "description": "État projeté : existant conservé et neuf, sans les démolis ni les provisoires.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "level_id": {
+        "description": "Seulement ce niveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "phase": {
+        "$ref": "#/$defs/ReportPhase",
+        "default": "projected",
+        "description": "`existing` ou `projected` (par défaut)."
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ReportInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Exclusion": {
+        "description": "Partie retirée de la surface habitable, avec son motif.",
+        "properties": {
+          "area_mm2": {
+            "format": "double",
+            "type": "number"
+          },
+          "category": {
+            "description": "Catégorie de la règle qui la motive (`garages`, `steps_and_stairwells`…), si elle en a une.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason_key": {
+            "description": "`reason.excluded_use`, `reason.excluded_level`, `reason.stairs`, `reason.ducts`,\n`reason.slab_opening`, `reason.height_below_min`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason_key",
+          "area_mm2"
+        ],
+        "type": "object"
+      },
+      "LevelSurface": {
+        "properties": {
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/$defs/RoomSurface"
+            },
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/$defs/Totals"
+          }
+        },
+        "required": [
+          "level_id",
+          "name",
+          "rooms",
+          "totals"
+        ],
+        "type": "object"
+      },
+      "ReportPhase": {
+        "description": "Phase du rapport (REQ-13).",
+        "oneOf": [
+          {
+            "const": "existing",
+            "description": "État des lieux : existant, démolis compris, sans le neuf.",
+            "type": "string"
+          },
+          {
+            "const": "projected",
+            "description": "État projeté : existant conservé et neuf, sans les démolis ni les provisoires.",
+            "type": "string"
+          }
+        ]
+      },
+      "ReportRule": {
+        "description": "Règle de surface habitable retenue.",
+        "properties": {
+          "country": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "country",
+          "verified"
+        ],
+        "type": "object"
+      },
+      "ReportWarning": {
+        "description": "Avertissement du rapport.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified`, `rule_missing_for_country`, `height_assumed`, `room_not_closed`.",
+            "type": "string"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "RoomSurface": {
+        "properties": {
+          "exclusions": {
+            "items": {
+              "$ref": "#/$defs/Exclusion"
+            },
+            "type": "array"
+          },
+          "floor_mm2": {
+            "format": "double",
+            "type": "number"
+          },
+          "habitable_mm2": {
+            "description": "Absente sans règle pour le pays (REQ-10).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "height_assumed": {
+            "description": "Hauteur sous plafond supposée : celle du niveau, la pièce n'a pas de plafond (REQ-11).",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "not_closed": {
+            "description": "Pièce non fermée : hors des totaux (REQ-12).",
+            "type": "boolean"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id",
+          "name",
+          "floor_mm2",
+          "exclusions",
+          "height_assumed",
+          "not_closed"
+        ],
+        "type": "object"
+      },
+      "Totals": {
+        "description": "Totaux des pièces fermées.",
+        "properties": {
+          "floor_mm2": {
+            "format": "double",
+            "type": "number"
+          },
+          "habitable_mm2": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "floor_mm2"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "levels": {
+        "items": {
+          "$ref": "#/$defs/LevelSurface"
+        },
+        "type": "array"
+      },
+      "phase": {
+        "$ref": "#/$defs/ReportPhase"
+      },
+      "rule": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ReportRule"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Règle appliquée ; absente sans règle pour le pays."
+      },
+      "totals": {
+        "$ref": "#/$defs/Totals"
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/ReportWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "phase",
+      "levels",
+      "totals",
+      "warnings"
+    ],
+    "title": "ReportOutput",
+    "type": "object"
+  },
+  "title": "surface.report"
+}
