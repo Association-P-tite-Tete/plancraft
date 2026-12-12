@@ -1550,6 +1550,7 @@ dependencies = [
  "assert_cmd",
  "clap",
  "plancraft-commands",
+ "plancraft-io",
  "plancraft-mcp",
  "plancraft-render",
  "predicates",
@@ -1566,6 +1567,7 @@ dependencies = [
  "base64",
  "jsonschema",
  "plancraft-geom",
+ "plancraft-io",
  "plancraft-model",
  "plancraft-rules",
  "schemars",
@@ -1584,6 +1586,16 @@ dependencies = [
  "plancraft-model",
  "schemars",
  "serde",
+]
+
+[[package]]
+name = "plancraft-io"
+version = "0.0.1"
+dependencies = [
+ "plancraft-model",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

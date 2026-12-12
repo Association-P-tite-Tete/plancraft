@@ -397,3 +397,17 @@ fn req13_rapport_selon_la_phase() {
     assert!(close(&existing["totals"]["floor_mm2"], 5900.0 * 4000.0));
     assert!(close(&projected["totals"]["floor_mm2"], 6000.0 * 4000.0));
 }
+
+#[test]
+fn req04_piece_coupee_en_deux_par_une_tremie() {
+    let mut t = T::new("FR");
+    let id = t.room(0.0, 0.0, 5000.0, 4000.0);
+    let l = t.level.clone();
+    t.ok(
+        "slab_opening.create",
+        json!({"level_id": l, "polygon": [[-200, 1500], [5200, 1500], [5200, 2500], [-200, 2500]], "usage": "stairs"}),
+    );
+    let r = t.room_report(&id);
+    assert!(close(&r["habitable_mm2"], 15.0 * M2), "{r}");
+    assert!(close(&r["exclusions"][0]["area_mm2"], 5.0 * M2));
+}

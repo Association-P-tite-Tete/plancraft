@@ -1,0 +1,344 @@
+//! Registre des formats (S12.8) : une entrée par format et par sens, tenue à jour par chaque
+//! story qui ajoute ou complète un format.
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// Sens d'échange.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Direction {
+    /// Lecture (import).
+    Read,
+    /// Écriture (export).
+    Write,
+    /// Lecture et écriture.
+    Both,
+}
+
+impl Direction {
+    /// Vrai si un format de ce sens se prête à `wanted` (`both` : seulement les formats lus et
+    /// écrits).
+    pub fn covers(self, wanted: Direction) -> bool {
+        self == Direction::Both || self == wanted
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Read => "lecture",
+            Self::Write => "écriture",
+            Self::Both => "lecture et écriture",
+        }
+    }
+}
+
+/// Niveau de prise en charge (REQ-02).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Level {
+    /// Tout ce que le format sait porter et que le modèle connaît est échangé.
+    Complete,
+    /// Une partie seulement : voir `missing`.
+    Partial,
+    /// Pas encore livré : la story qui le fera est citée.
+    Planned,
+}
+
+impl Level {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Complete => "complet",
+            Self::Partial => "partiel",
+            Self::Planned => "prévu",
+        }
+    }
+}
+
+/// Format déclaré (REQ-01, REQ-02, REQ-05).
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct Format {
+    /// Identifiant stable (`ifc4`, `gltf`…).
+    pub id: &'static str,
+    pub name: &'static str,
+    /// Version du format prise en charge.
+    pub version: String,
+    pub direction: Direction,
+    pub level: Level,
+    /// Éléments non pris en charge (niveau partiel) ou ce qui reste à faire (niveau prévu).
+    pub missing: Vec<&'static str>,
+    /// Extensions de fichier, point compris.
+    pub extension: &'static str,
+    /// Bibliothèque ou outil externe utilisé.
+    pub library: &'static str,
+    /// Licence de cette bibliothèque ou de cet outil.
+    pub license: &'static str,
+    /// Story qui l'a livré ou le livrera.
+    pub story: &'static str,
+}
+
+const OWN: &str = "PlanCraft (code du projet)";
+const OWN_LICENSE: &str = "MIT OR Apache-2.0";
+
+#[allow(clippy::too_many_arguments)]
+fn planned(
+    id: &'static str,
+    name: &'static str,
+    version: &str,
+    direction: Direction,
+    extension: &'static str,
+    library: &'static str,
+    license: &'static str,
+    story: &'static str,
+) -> Format {
+    Format {
+        id,
+        name,
+        version: version.to_owned(),
+        direction,
+        level: Level::Planned,
+        missing: vec!["tout : pas encore livré"],
+        extension,
+        library,
+        license,
+        story,
+    }
+}
+
+/// Tous les formats déclarés, dans l'ordre de la table.
+pub fn formats() -> Vec<Format> {
+    use Direction::{Both, Read, Write};
+    vec![
+        Format {
+            id: "plancraft",
+            name: "Projet PlanCraft",
+            version: format!(
+                "conteneur {}, project.json {}",
+                plancraft_model::FORMAT_VERSION,
+                plancraft_model::SCHEMA_VERSION
+            ),
+            direction: Both,
+            level: Level::Complete,
+            missing: Vec::new(),
+            extension: ".plancraft",
+            library: "zip (archive ZIP)",
+            license: "MIT",
+            story: "S01.2",
+        },
+        Format {
+            id: "project_json",
+            name: "Modèle du projet (JSON)",
+            version: plancraft_model::SCHEMA_VERSION.to_string(),
+            direction: Both,
+            level: Level::Complete,
+            missing: Vec::new(),
+            extension: ".json",
+            library: "serde_json",
+            license: "MIT OR Apache-2.0",
+            story: "S01.1",
+        },
+        Format {
+            id: "png_view",
+            name: "Image PNG d'une vue",
+            version: "PNG 1.2".into(),
+            direction: Write,
+            level: Level::Partial,
+            missing: vec![
+                "vue 3D (S06.2)",
+                "export dans un fichier et résolution d'impression (S12.10)",
+            ],
+            extension: ".png",
+            library: "png",
+            license: "MIT OR Apache-2.0",
+            story: "S02.4",
+        },
+        planned(
+            "svg", "SVG des vues", "SVG 1.1", Write, ".svg", OWN, OWN_LICENSE, "S12.10",
+        ),
+        planned(
+            "pdf",
+            "PDF vectoriel des planches",
+            "PDF 1.7, PDF/A-2b",
+            Write,
+            ".pdf",
+            "krilla",
+            "MIT OR Apache-2.0",
+            "S11.3",
+        ),
+        planned(
+            "pdf_underlay",
+            "PDF ou image en calque de décalque",
+            "PDF 1.7 ; PNG, JPEG",
+            Read,
+            ".pdf .png .jpg",
+            "hayro",
+            "MIT OR Apache-2.0",
+            "S12.1",
+        ),
+        planned(
+            "ifc4",
+            "IFC (export)",
+            "IFC 4 ADD2 TC1",
+            Write,
+            ".ifc",
+            OWN,
+            OWN_LICENSE,
+            "S12.2",
+        ),
+        planned(
+            "ifc4_import",
+            "IFC (import)",
+            "IFC 4, IFC 4.3",
+            Read,
+            ".ifc",
+            OWN,
+            OWN_LICENSE,
+            "S12.3",
+        ),
+        planned(
+            "dxf",
+            "DXF",
+            "ASCII, version à fixer par S12.4",
+            Both,
+            ".dxf",
+            "dxf",
+            "MIT",
+            "S12.4",
+        ),
+        planned(
+            "dwg",
+            "DWG (par conversion DXF)",
+            "selon l'outil de conversion",
+            Both,
+            ".dwg",
+            "outil externe appelé en processus séparé, jamais lié : dwg2dxf et dxf2dwg de LibreDWG ou convertisseur déjà installé",
+            "GPL-3.0 (outil externe, hors produit)",
+            "S12.4",
+        ),
+        planned(
+            "gltf",
+            "glTF",
+            "glTF 2.0",
+            Both,
+            ".gltf .glb",
+            "gltf (lecture) ; écrivain du projet",
+            "MIT OR Apache-2.0",
+            "S12.5",
+        ),
+        planned(
+            "obj",
+            "OBJ",
+            "Wavefront OBJ",
+            Both,
+            ".obj",
+            "tobj",
+            "MIT",
+            "S12.5",
+        ),
+        planned(
+            "sh3d",
+            "Projet au format ouvert SH3D",
+            "format ouvert (archive ZIP et Home.xml)",
+            Read,
+            ".sh3d",
+            OWN,
+            OWN_LICENSE,
+            "S12.6",
+        ),
+        planned(
+            "e57",
+            "Nuage de points E57",
+            "ASTM E2807",
+            Read,
+            ".e57",
+            "e57",
+            "MIT",
+            "S12.7",
+        ),
+        planned(
+            "bcf",
+            "Annotations BCF",
+            "BCF 3.0",
+            Both,
+            ".bcf",
+            OWN,
+            OWN_LICENSE,
+            "S12.11",
+        ),
+        planned(
+            "ids",
+            "Exigences d'information IDS",
+            "IDS 1.0",
+            Read,
+            ".ids",
+            OWN,
+            OWN_LICENSE,
+            "S12.12",
+        ),
+        planned(
+            "usdz",
+            "USDZ (réalité augmentée)",
+            "USDZ",
+            Write,
+            ".usdz",
+            OWN,
+            OWN_LICENSE,
+            "S12.14",
+        ),
+    ]
+}
+
+/// Formats d'un sens (`None` : tous).
+pub fn filtered(direction: Option<Direction>) -> Vec<Format> {
+    formats()
+        .into_iter()
+        .filter(|f| direction.is_none_or(|d| f.direction.covers(d)))
+        .collect()
+}
+
+fn cell(s: &str) -> String {
+    s.replace('|', "\\|")
+}
+
+/// Table `docs/formats.md` (REQ-03), générée : ne pas l'éditer à la main.
+pub fn markdown() -> String {
+    let mut md = String::new();
+    md.push_str(
+        "<!-- Fichier généré par `plancraft-cli docs formats` depuis le registre de \
+         plancraft-io (crates/plancraft-io/src/registry.rs). Ne pas l'éditer à la main. -->\n\n",
+    );
+    md.push_str("# Formats lus et écrits\n\n");
+    md.push_str(
+        "Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), \
+         **partiel** (voir les manques), **prévu** (pas encore livré, story citée).\n\n",
+    );
+    md.push_str(
+        "| Format | Version | Sens | Niveau | Extension | Bibliothèque ou outil | Licence | \
+         Story |\n",
+    );
+    md.push_str("| --- | --- | --- | --- | --- | --- | --- | --- |\n");
+    for f in formats() {
+        md.push_str(&format!(
+            "| {} (`{}`) | {} | {} | {} | {} | {} | {} | {} |\n",
+            cell(f.name),
+            f.id,
+            cell(&f.version),
+            f.direction.label(),
+            f.level.label(),
+            cell(f.extension),
+            cell(f.library),
+            cell(f.license),
+            f.story
+        ));
+    }
+    let partial: Vec<Format> = formats()
+        .into_iter()
+        .filter(|f| f.level == Level::Partial)
+        .collect();
+    if !partial.is_empty() {
+        md.push_str("\n## Manques des formats partiels\n\n");
+        for f in partial {
+            md.push_str(&format!("- **{}** : {}\n", f.name, f.missing.join(" ; ")));
+        }
+    }
+    md
+}

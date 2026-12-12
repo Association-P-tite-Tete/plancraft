@@ -1,0 +1,15 @@
+[package]
+name = "plancraft-io"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Échanges de PlanCraft : registre des formats lus et écrits, puis lecteurs et écrivains"
+
+[dependencies]
+plancraft-model = { version = "0.0.1", path = "../plancraft-model" }
+schemars = "1.2.3"
+serde = { version = "1.0.229", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1.0.157"

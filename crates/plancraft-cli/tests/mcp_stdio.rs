@@ -363,3 +363,30 @@ fn s02_4_req10_rendu_en_contenu_image() {
     assert_eq!(data, r["structuredContent"]["png_base64"].as_str().unwrap());
     assert_eq!(r["structuredContent"]["width"], 320);
 }
+
+/// S12.8/REQ-06 : `io.formats.list` par MCP renvoie le registre, filtrable par sens.
+#[test]
+fn s12_8_req06_liste_des_formats() {
+    let mut c = Client::start("s12_8");
+    let all = c.ok("io.formats.list", json!({}))["formats"].clone();
+    let all = all.as_array().unwrap();
+    assert_eq!(all.len(), plancraft_io::formats().len());
+    let gltf = all.iter().find(|f| f["id"] == "gltf").unwrap();
+    assert_eq!(gltf["version"], "glTF 2.0");
+    assert_eq!(gltf["level"], "planned");
+    for key in [
+        "name",
+        "direction",
+        "missing",
+        "extension",
+        "library",
+        "license",
+    ] {
+        assert!(gltf.get(key).is_some(), "{key} absent");
+    }
+    let write = c.ok("io.formats.list", json!({ "direction": "write" }))["formats"].clone();
+    let write = write.as_array().unwrap();
+    assert!(write.iter().all(|f| f["direction"] != "read"));
+    assert!(write.iter().any(|f| f["id"] == "pdf"));
+    assert!(!write.iter().any(|f| f["id"] == "e57"));
+}
