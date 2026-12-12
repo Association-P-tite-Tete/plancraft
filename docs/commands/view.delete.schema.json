@@ -5,6 +5,7 @@
     "command_not_found",
     "doc_not_found",
     "invalid_input",
+    "view_in_use",
     "view_not_found"
   ],
   "input": {

@@ -1,0 +1,258 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les feuilles dans l'ordre de leur numéro, avec format, cadre et fenêtres de vue (échelle, centre, partie visible, rognage).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ListedSheet": {
+        "properties": {
+          "format": {
+            "$ref": "#/$defs/PaperFormat"
+          },
+          "frame_mm": {
+            "description": "Cadre `[xmin, ymin, xmax, ymax]` en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "margins_mm": {
+            "description": "Marges `[haut, droite, bas, gauche]` en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "description": "Numéro (REQ-11).",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "orientation": {
+            "$ref": "#/$defs/Orientation"
+          },
+          "sheet_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "size_mm": {
+            "description": "Dimensions `[largeur, hauteur]` en mm, orientation appliquée.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "viewports": {
+            "items": {
+              "$ref": "#/$defs/ListedViewport"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sheet_id",
+          "number",
+          "name",
+          "format",
+          "orientation",
+          "size_mm",
+          "margins_mm",
+          "frame_mm",
+          "viewports"
+        ],
+        "type": "object"
+      },
+      "ListedViewport": {
+        "properties": {
+          "center": {
+            "description": "Point du dessin au centre du cadre (réglé ou calculé).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "center_fixed": {
+            "description": "Centre réglé à la main ; faux : centre du dessin, recalculé.",
+            "type": "boolean"
+          },
+          "clipped": {
+            "description": "Le dessin déborde du cadre et y est rogné (REQ-09).",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/$defs/PlacedKind",
+            "description": "Sorte de vue posée."
+          },
+          "rect_mm": {
+            "description": "Cadre `[x, y, largeur, hauteur]` en mm sur la feuille.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "scale": {
+            "description": "Échelle effective `1:50` (celle de la fenêtre ou de la vue).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scale_override": {
+            "description": "Échelle propre à la fenêtre ; absente : celle de la vue.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "view_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "view_name": {
+            "description": "Nom de la vue posée.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "viewport_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "window": {
+            "description": "Partie du dessin visible dans le cadre `[xmin, ymin, xmax, ymax]`.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "viewport_id",
+          "view_id",
+          "kind",
+          "rect_mm",
+          "center_fixed",
+          "clipped"
+        ],
+        "type": "object"
+      },
+      "Orientation": {
+        "description": "Orientation d'une feuille.",
+        "oneOf": [
+          {
+            "const": "portrait",
+            "description": "Grand côté vertical.",
+            "type": "string"
+          },
+          {
+            "const": "landscape",
+            "description": "Grand côté horizontal.",
+            "type": "string"
+          }
+        ]
+      },
+      "PaperFormat": {
+        "description": "Format de papier.",
+        "oneOf": [
+          {
+            "enum": [
+              "A4",
+              "A3",
+              "A2",
+              "A1",
+              "A0"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "custom",
+            "description": "Format personnalisé : dimensions dans `size_mm`.",
+            "type": "string"
+          }
+        ]
+      },
+      "PlacedKind": {
+        "description": "Sorte de vue posée.",
+        "oneOf": [
+          {
+            "enum": [
+              "plan",
+              "elevation",
+              "section"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "missing",
+            "description": "La vue posée n'existe plus (élévation ou coupe supprimée) : cadre vide.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "sheets": {
+        "items": {
+          "$ref": "#/$defs/ListedSheet"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "sheets"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "sheet.list"
+}

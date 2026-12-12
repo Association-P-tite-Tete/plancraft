@@ -21,6 +21,8 @@ use crate::{plan_scene, Adapter, PlanRenderer, UnderlayLayer};
 pub const MAX_SIDE: u32 = 4096;
 /// Taille par défaut d'une image.
 pub const DEFAULT_SIZE: [u32; 2] = [1024, 768];
+/// Grand côté par défaut de l'image d'une feuille (S11.1), en pixels.
+pub const SHEET_LONG_SIDE: u32 = 2048;
 /// Hauteur des repères, en pixels.
 const LABEL_PX: f64 = 12.0;
 
@@ -30,7 +32,8 @@ pub struct RenderInput {
     /// Document visé.
     pub doc: String,
     /// Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une
-    /// élévation (S06.3), d'une vue enregistrée (S06.6) ou d'une autre vue ouverte.
+    /// élévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1) ou
+    /// d'une autre vue ouverte.
     #[serde(default = "plan")]
     pub view: String,
     /// Niveau ; par défaut celui de la vue (ou celui des objets cadrés). En 3D : seul ce niveau
@@ -43,7 +46,8 @@ pub struct RenderInput {
     /// Objets à cadrer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub object_ids: Option<Vec<ProjectId>>,
-    /// Largeur en pixels (1024 par défaut, 4096 au plus).
+    /// Largeur en pixels (1024 par défaut, 4096 au plus ; feuille : proportions du papier,
+    /// grand côté de 2048 par défaut).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 1))]
     pub width: Option<u32>,
@@ -293,16 +297,35 @@ fn union(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
 impl Query<Workspace> for ViewRender {
     fn run(&self, input: RenderInput, ws: &Workspace) -> Result<RenderOutput, CommandError> {
         let p = &ws.doc(&input.doc)?.project;
-        let (w, h) = (
-            input.width.unwrap_or(DEFAULT_SIZE[0]),
-            input.height.unwrap_or(DEFAULT_SIZE[1]),
-        );
+        // Feuille (S11.1) : toute la feuille, en mm papier, aux proportions du papier.
+        let sheet = plancraft_commands::sheet::by_view(p, &input.view);
+        let [w, h] = match sheet {
+            Some(s) => crate::sheet::image_size(s, input.width, input.height, SHEET_LONG_SIDE),
+            None => [
+                input.width.unwrap_or(DEFAULT_SIZE[0]),
+                input.height.unwrap_or(DEFAULT_SIZE[1]),
+            ],
+        };
         for (side, path) in [(w, "/width"), (h, "/height")] {
             if side > MAX_SIDE {
                 return Err(CommandError::new("image_too_large")
                     .param("max", MAX_SIDE)
                     .at(path));
             }
+        }
+        if let Some(s) = sheet {
+            let size = [w.max(1), h.max(1)];
+            let mut guard = self.renderer()?;
+            let img = crate::sheet::render_sheet(guard.as_mut().expect("rendu créé"), p, s, size)?;
+            let [sw, sh] = s.size();
+            return Ok(RenderOutput {
+                png_base64: base64::engine::general_purpose::STANDARD.encode(img.to_png()),
+                width: img.width,
+                height: img.height,
+                scale: "1:1".into(),
+                level_id: None,
+                bbox: [0.0, 0.0, sw, sh],
+            });
         }
         // Vue 3D (S06.2).
         if ws.doc(&input.doc)?.views_3d.contains_key(&input.view) {

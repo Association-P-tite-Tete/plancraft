@@ -26,6 +26,7 @@ pub mod proposal;
 pub mod room_label;
 pub mod scene;
 pub mod section;
+pub mod sheet;
 pub mod site;
 pub mod text;
 pub mod tools;

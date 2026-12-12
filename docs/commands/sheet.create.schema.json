@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée une feuille de mise en page (A4 à A0 ou format personnalisé, portrait ou paysage) avec ses marges et son cadre.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "MarginsInput": {
+        "anyOf": [
+          {
+            "format": "double",
+            "type": "number"
+          },
+          {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          }
+        ],
+        "description": "Marges : une valeur pour les quatre côtés, ou `[haut, droite, bas, gauche]`, en mm."
+      },
+      "Orientation": {
+        "description": "Orientation d'une feuille.",
+        "oneOf": [
+          {
+            "const": "portrait",
+            "description": "Grand côté vertical.",
+            "type": "string"
+          },
+          {
+            "const": "landscape",
+            "description": "Grand côté horizontal.",
+            "type": "string"
+          }
+        ]
+      },
+      "PaperFormat": {
+        "description": "Format de papier.",
+        "oneOf": [
+          {
+            "enum": [
+              "A4",
+              "A3",
+              "A2",
+              "A1",
+              "A0"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "custom",
+            "description": "Format personnalisé : dimensions dans `size_mm`.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "format": {
+        "$ref": "#/$defs/PaperFormat",
+        "description": "Format : `A4` à `A0` (ISO 216) ou `custom` (avec `width_mm` et `height_mm`)."
+      },
+      "height_mm": {
+        "description": "Hauteur d'un format personnalisé, en mm.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "margins_mm": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/MarginsInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Marges en mm : une valeur ou `[haut, droite, bas, gauche]` ; 10 mm par défaut."
+      },
+      "name": {
+        "description": "Nom de la feuille.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "orientation": {
+        "$ref": "#/$defs/Orientation",
+        "description": "Orientation : `portrait` (grand côté vertical) ou `landscape`."
+      },
+      "sheet_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "width_mm": {
+        "description": "Largeur d'un format personnalisé, en mm.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "name",
+      "format",
+      "orientation"
+    ],
+    "title": "CreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "number": {
+        "description": "Numéro de la feuille (place dans le projet, à partir de 1).",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "sheet_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "sheet_id",
+      "number"
+    ],
+    "title": "CreateOutput",
+    "type": "object"
+  },
+  "title": "sheet.create"
+}

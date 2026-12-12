@@ -68,6 +68,7 @@ pub mod room_label;
 pub mod rules;
 pub mod saved_view;
 pub mod section;
+pub mod sheet;
 pub mod site;
 pub mod slab;
 pub mod slab_opening;

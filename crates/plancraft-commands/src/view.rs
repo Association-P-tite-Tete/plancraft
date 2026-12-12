@@ -402,6 +402,8 @@ pub fn styles() -> Vec<Style> {
                 },
             ),
             ("section_marker", solid(0.6, BLACK, None)),
+            // Cadre des feuilles de mise en page (S11.1).
+            ("sheet_frame", solid(0.5, BLACK, None)),
             ("text", solid(0.18, BLACK, None)),
             // Cotes (S07.1) : lignes fines, extrémités plus marquées.
             ("dimension", solid(0.18, BLACK, None)),

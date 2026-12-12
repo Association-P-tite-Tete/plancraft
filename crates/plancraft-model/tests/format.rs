@@ -1038,3 +1038,51 @@ fn s18_9_profil_reglementaire_et_migration() {
         .is_none_or(|i| i.get("regulatory").is_none()));
     assert_eq!(plancraft_model::v25_to_v26(v25.clone()).unwrap(), v25);
 }
+
+/// S11.1 : feuilles de mise en page (format v27), relues à l'identique ; un fichier v26 n'a rien
+/// à réécrire.
+#[test]
+fn s11_1_feuilles_et_migration() {
+    use plancraft_model::{Orientation, PaperFormat, Sheet, Viewport};
+    let mut p = sample();
+    let view = p.views[0].id;
+    p.sheets.push(Sheet {
+        id: id(90),
+        name: "Plans".into(),
+        format: PaperFormat::A3,
+        size_mm: None,
+        orientation: Orientation::Landscape,
+        margins_mm: [10.0, 10.0, 10.0, 20.0],
+        viewports: vec![Viewport {
+            id: id(91),
+            view_id: view,
+            rect_mm: [20.0, 20.0, 200.0, 150.0],
+            scale: Some(50),
+            center: None,
+        }],
+    });
+    p.sheets.push(Sheet {
+        id: id(92),
+        name: "Bandeau".into(),
+        format: PaperFormat::Custom,
+        size_mm: Some([1000.0, 300.0]),
+        orientation: Orientation::Portrait,
+        margins_mm: [5.0; 4],
+        viewports: Vec::new(),
+    });
+    assert_eq!(p.sheets[0].size(), [420.0, 297.0]);
+    assert_eq!(p.sheets[0].frame(), [20.0, 10.0, 410.0, 287.0]);
+    assert_eq!(p.sheets[1].size(), [300.0, 1000.0]);
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["sheets"][0]["format"], "A3");
+    assert_eq!(v["sheets"][1]["format"], "custom");
+    assert_eq!(v["sheets"][0]["orientation"], "landscape");
+    let mut bad = v.clone();
+    bad["sheets"][0]["format"] = json!("B5");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    let v26: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v26.get("sheets").is_none());
+    assert_eq!(plancraft_model::v26_to_v27(v26.clone()).unwrap(), v26);
+}

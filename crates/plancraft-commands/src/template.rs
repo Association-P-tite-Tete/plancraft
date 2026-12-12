@@ -150,6 +150,8 @@ pub(crate) fn instantiate(
         room_labels: t.room_labels,
         // Vues enregistrées du gabarit (S06.6) : elles visent ses niveaux et ses calques.
         views: t.views,
+        // Feuilles du gabarit (S11.1) : elles posent ses vues.
+        sheets: t.sheets,
         // Phases des objets du gabarit.
         phases: t.phases,
         // Styles de phase du gabarit (S16.1) : réglage graphique du bureau.
@@ -275,6 +277,15 @@ pub fn as_template(p: &Project, include_objects: bool) -> Project {
             .chain(t.elevations.iter().map(|e| e.id))
             .collect();
         t.dimensions.retain(|id, _| views.contains(id));
+        // Fenêtres de vue dont la vue (coupe, élévation intérieure) n'est plus là.
+        let placed: Vec<ProjectId> = views
+            .iter()
+            .copied()
+            .chain(t.views.iter().map(|v| v.id))
+            .collect();
+        for sheet in &mut t.sheets {
+            sheet.viewports.retain(|vp| placed.contains(&vp.view_id));
+        }
         let logo = t
             .info
             .designer

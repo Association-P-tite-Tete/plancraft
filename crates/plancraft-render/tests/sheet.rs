@@ -1,0 +1,359 @@
+//! Tests de rendu de la story S11.1 : scène vectorielle d'une feuille (même code pour l'écran et
+//! l'export) et image d'une feuille.
+//!
+//! Les rendus passent par `gpu::open` (un seul rendu à la fois par binaire, voir
+//! tests/gpu/mod.rs) ; les contrôles de la scène vectorielle ne demandent pas de GPU.
+
+mod gpu;
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use plancraft_commands::{Env, Registry, Workspace};
+use plancraft_model::{ProjectId, Sheet};
+use plancraft_render::command::registry;
+use plancraft_render::sheet::{clip_polygon, clip_polyline, render_sheet, sheet_scene};
+use plancraft_render::{Adapter, Image, Scene};
+use serde_json::{json, Value};
+
+struct TestEnv(AtomicU64);
+impl Env for TestEnv {
+    fn now_millis(&self) -> i64 {
+        1_796_651_100_000
+    }
+    fn random_bytes(&self) -> [u8; 10] {
+        let mut b = [0u8; 10];
+        b[2..].copy_from_slice(&self.0.fetch_add(1, Ordering::SeqCst).to_be_bytes());
+        b
+    }
+}
+
+struct T {
+    reg: Registry<Workspace>,
+    ws: Workspace,
+    doc: String,
+    level: String,
+}
+
+impl T {
+    fn new() -> Self {
+        let reg = registry();
+        let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+        let doc = reg
+            .execute("project.new", json!({"name": "Maison"}), &mut ws)
+            .unwrap()
+            .output["doc"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let level = ws.docs[&doc].project.levels[0].id.to_string();
+        Self {
+            reg,
+            ws,
+            doc,
+            level,
+        }
+    }
+
+    fn ok(&mut self, name: &str, mut input: Value) -> Value {
+        input["doc"] = self.doc.clone().into();
+        self.reg
+            .execute(name, input, &mut self.ws)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+            .output
+    }
+
+    fn id(v: &Value) -> String {
+        v.as_str().unwrap().to_owned()
+    }
+
+    fn wall(&mut self, points: Value) -> Vec<ProjectId> {
+        let l = self.level.clone();
+        self.ok(
+            "wall.create",
+            json!({"level_id": l, "points": points, "thickness": 200}),
+        )["wall_ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().parse().unwrap())
+            .collect()
+    }
+
+    /// Vue enregistrée du rez-de-chaussée, à l'échelle donnée, cadrage large.
+    fn plan_view(&mut self, scale: &str) -> String {
+        let l = self.level.clone();
+        Self::id(
+            &self.ok(
+                "view.save",
+                json!({"name": format!("Plan {scale}"), "level_id": l, "scale": scale, "bbox": [-20000, -20000, 40000, 40000]}),
+            )["view_id"],
+        )
+    }
+
+    fn sheet(&mut self, format: &str, orientation: &str) -> String {
+        Self::id(
+            &self.ok(
+                "sheet.create",
+                json!({"name": "Planche", "format": format, "orientation": orientation}),
+            )["sheet_id"],
+        )
+    }
+
+    fn get_sheet(&self, id: &str) -> Sheet {
+        let id: ProjectId = id.parse().unwrap();
+        self.ws.docs[&self.doc]
+            .project
+            .sheets
+            .iter()
+            .find(|s| s.id == id)
+            .unwrap()
+            .clone()
+    }
+
+    fn scene(&self, id: &str) -> Scene {
+        let p = &self.ws.docs[&self.doc].project;
+        sheet_scene(p, &self.get_sheet(id)).unwrap()
+    }
+}
+
+/// Étendue `[xmin, ymin, xmax, ymax]` des éléments d'un objet sur la feuille.
+fn extent(scene: &Scene, object: ProjectId) -> [f64; 4] {
+    plancraft_render::scene::bbox(
+        scene
+            .items
+            .iter()
+            .filter(|it| it.object_id == object)
+            .flat_map(|it| it.shape.points().iter()),
+    )
+}
+
+fn inside(scene: &Scene, r: [f64; 4]) -> bool {
+    scene
+        .items
+        .iter()
+        .filter(|it| it.category != plancraft_render::sheet::FRAME_CATEGORY)
+        .flat_map(|it| {
+            it.shape
+                .points()
+                .iter()
+                .chain(it.layers.iter().flat_map(|l| l.polygon.iter()))
+        })
+        .all(|p| {
+            p[0] >= r[0] - 1e-6 && p[0] <= r[2] + 1e-6 && p[1] >= r[1] - 1e-6 && p[1] <= r[3] + 1e-6
+        })
+}
+
+#[test]
+fn rognage_polygone_et_ligne() {
+    let r = [0.0, 0.0, 10.0, 10.0];
+    let sq = [[-5.0, -5.0], [5.0, -5.0], [5.0, 5.0], [-5.0, 5.0]];
+    let c = clip_polygon(&sq, r);
+    let b = plancraft_render::scene::bbox(c.iter());
+    assert_eq!(b, [0.0, 0.0, 5.0, 5.0]);
+    assert!(clip_polygon(&[[20.0, 20.0], [30.0, 20.0], [30.0, 30.0]], r).is_empty());
+    // Ligne qui entre, sort et revient : deux morceaux.
+    let runs = clip_polyline(&[[-5.0, 5.0], [15.0, 5.0], [15.0, 8.0], [5.0, 8.0]], r);
+    assert_eq!(
+        runs,
+        vec![vec![[0.0, 5.0], [10.0, 5.0]], vec![[10.0, 8.0], [5.0, 8.0]]]
+    );
+    assert!(clip_polyline(&[[20.0, 0.0], [20.0, 10.0]], r).is_empty());
+}
+
+/// REQ-03 : cadre à 10 mm du bord ; REQ-06 : un mur de 5000 mm fait 100 mm au 1:50.
+#[test]
+fn req03_req06_cadre_et_exactitude() {
+    let mut t = T::new();
+    let wall = t.wall(json!([[0, 0], [5000, 0]]))[0];
+    let view = t.plan_view("1:50");
+    let a3 = t.sheet("A3", "landscape");
+    t.ok(
+        "viewport.add",
+        json!({"sheet_id": a3, "view_id": view, "rect_mm": [20, 20, 200, 150]}),
+    );
+    let scene = t.scene(&a3);
+    let frame = scene
+        .items
+        .iter()
+        .find(|it| it.category == plancraft_render::sheet::FRAME_CATEGORY)
+        .unwrap();
+    assert_eq!(
+        plancraft_render::scene::bbox(frame.shape.points().iter()),
+        [10.0, 10.0, 410.0, 287.0]
+    );
+    let e = extent(&scene, wall);
+    assert!((e[2] - e[0] - 100.0).abs() < 1e-6, "{e:?}");
+    // Épaisseur 200 mm : 4 mm sur la feuille ; mur centré dans le cadre.
+    assert!((e[3] - e[1] - 4.0).abs() < 1e-6, "{e:?}");
+    assert!(((e[0] + e[2]) / 2.0 - 120.0).abs() < 1e-6);
+    assert!(((e[1] + e[3]) / 2.0 - 95.0).abs() < 1e-6);
+    // Au 1:100 : 50 mm.
+    let vp = t.get_sheet(&a3).viewports[0].id;
+    t.ok(
+        "viewport.update",
+        json!({"viewport_id": vp, "scale": "1:100"}),
+    );
+    let e = extent(&t.scene(&a3), wall);
+    assert!((e[2] - e[0] - 50.0).abs() < 1e-6, "{e:?}");
+}
+
+/// REQ-07 : plan et deux façades sur une même feuille, chacune dans son cadre.
+#[test]
+fn req07_plusieurs_vues_dans_leurs_cadres() {
+    let mut t = T::new();
+    let l = t.level.clone();
+    t.ok(
+        "wall.create",
+        json!({"level_id": l, "points": [[0, 0], [8000, 0], [8000, 6000], [0, 6000]], "closed": true, "thickness": 200}),
+    );
+    let plan = t.plan_view("1:50");
+    let south = T::id(
+        &t.ok(
+            "elevation.create",
+            json!({"kind": "facade", "direction": "south", "scale": 100}),
+        )["view_ids"][0],
+    );
+    let north = T::id(
+        &t.ok(
+            "elevation.create",
+            json!({"kind": "facade", "direction": "north", "scale": 100}),
+        )["view_ids"][0],
+    );
+    let a1 = t.sheet("A1", "landscape");
+    let rects = [
+        [20.0, 200.0, 400.0, 300.0],
+        [440.0, 300.0, 200.0, 100.0],
+        [440.0, 150.0, 200.0, 100.0],
+    ];
+    for (view, r) in [&plan, &south, &north].into_iter().zip(rects) {
+        t.ok(
+            "viewport.add",
+            json!({"sheet_id": a1, "view_id": view, "rect_mm": r}),
+        );
+    }
+    let scene = t.scene(&a1);
+    for r in rects {
+        let b = [r[0], r[1], r[0] + r[2], r[1] + r[3]];
+        let n = scene
+            .items
+            .iter()
+            .filter(|it| {
+                let c = it.bbox();
+                c[0] >= b[0] - 1e-6
+                    && c[2] <= b[2] + 1e-6
+                    && c[1] >= b[1] - 1e-6
+                    && c[3] <= b[3] + 1e-6
+            })
+            .count();
+        assert!(n > 0, "cadre {r:?} vide");
+    }
+}
+
+/// REQ-09 : plan de 15 m au 1:50 sur A4 : rien ne sort du cadre de la fenêtre.
+#[test]
+fn req09_dessin_rogne_au_cadre() {
+    let mut t = T::new();
+    let l = t.level.clone();
+    t.ok(
+        "wall.create",
+        json!({"level_id": l, "points": [[0, 0], [15000, 0], [15000, 8000], [0, 8000]], "closed": true, "thickness": 200}),
+    );
+    let view = t.plan_view("1:50");
+    let a4 = t.sheet("A4", "portrait");
+    let out = t.ok(
+        "viewport.add",
+        json!({"sheet_id": a4, "view_id": view, "rect_mm": [10, 10, 190, 150]}),
+    );
+    assert_eq!(out["warnings"][0]["code"], "viewport_clipped");
+    let scene = t.scene(&a4);
+    assert!(scene.items.len() > 1);
+    assert!(inside(&scene, [10.0, 10.0, 200.0, 160.0]));
+}
+
+/// REQ-10 : un mur ajouté après la mise en page apparaît sur la feuille.
+#[test]
+fn req10_mur_ajoute_visible_sur_la_feuille() {
+    let mut t = T::new();
+    t.wall(json!([[0, 0], [5000, 0]]));
+    let view = t.plan_view("1:50");
+    let a3 = t.sheet("A3", "landscape");
+    t.ok(
+        "viewport.add",
+        json!({"sheet_id": a3, "view_id": view, "rect_mm": [20, 20, 380, 250]}),
+    );
+    let before = t.scene(&a3);
+    let added = t.wall(json!([[0, 3000], [5000, 3000]]))[0];
+    let after = t.scene(&a3);
+    assert!(before.items.iter().all(|it| it.object_id != added));
+    assert!(after.items.iter().any(|it| it.object_id == added));
+}
+
+/// S16.1/REQ-08 : la légende des phases est posée avec une vue de phase.
+#[test]
+fn legende_des_phases_posee_avec_la_vue() {
+    let mut t = T::new();
+    t.wall(json!([[0, 0], [5000, 0]]));
+    let demolition = t.ws.docs[&t.doc]
+        .project
+        .views
+        .iter()
+        .find(|v| v.builtin == Some(plancraft_model::BuiltinView::Demolition))
+        .unwrap()
+        .id
+        .to_string();
+    let a3 = t.sheet("A3", "landscape");
+    t.ok(
+        "viewport.add",
+        json!({"sheet_id": a3, "view_id": demolition, "rect_mm": [20, 20, 380, 250]}),
+    );
+    let scene = t.scene(&a3);
+    assert!(scene
+        .items
+        .iter()
+        .any(|it| it.category == "wall@demolished"));
+}
+
+/// Pixel encré : un trait de 1 px à cheval sur deux pixels les gris à moitié.
+fn dark(px: [u8; 4]) -> bool {
+    px[0] < 200 && px[1] < 200 && px[2] < 200
+}
+
+fn dark_in(img: &Image, x: std::ops::Range<u32>, y: std::ops::Range<u32>) -> usize {
+    y.flat_map(|y| x.clone().map(move |x| (x, y)))
+        .filter(|&(x, y)| dark(img.pixel(x, y)))
+        .count()
+}
+
+/// Image d'une feuille : cadre et murs dessinés aux bons endroits ; le mur ajouté apparaît.
+#[test]
+fn image_de_la_feuille() {
+    let mut t = T::new();
+    t.wall(json!([[0, 0], [5000, 0]]));
+    let view = t.plan_view("1:50");
+    let a4 = t.sheet("A4", "landscape");
+    // Fenêtre dans la moitié gauche de la feuille (297 × 210).
+    t.ok(
+        "viewport.add",
+        json!({"sheet_id": a4, "view_id": view, "rect_mm": [20, 20, 120, 170]}),
+    );
+    let Some(mut g) = gpu::open(Adapter::Auto) else {
+        return;
+    };
+    let size = [594, 420];
+    let p = t.ws.docs[&t.doc].project.clone();
+    let img = render_sheet(&mut g, &p, &t.get_sheet(&a4), size).unwrap();
+    assert_eq!([img.width, img.height], size);
+    // 2 px par mm : cadre à 20 px du bord gauche ; mur de 100 mm au centre de la fenêtre.
+    assert!(dark_in(&img, 18..23, 100..300) > 50, "cadre gauche");
+    assert!(dark_in(&img, 30..270, 200..220) > 100, "mur");
+    assert_eq!(dark_in(&img, 30..270, 120..180), 0);
+    // Moitié droite vide (hors cadre).
+    assert_eq!(dark_in(&img, 300..570, 40..380), 0);
+    // Mur ajouté : visible sur la feuille (REQ-10).
+    t.wall(json!([[0, 2000], [5000, 2000]]));
+    let p = t.ws.docs[&t.doc].project.clone();
+    let after = render_sheet(&mut g, &p, &t.get_sheet(&a4), size).unwrap();
+    assert!(after.difference(&img, 16) > 0.001);
+    assert!(dark_in(&after, 30..270, 120..180) > 100, "mur ajouté");
+}
