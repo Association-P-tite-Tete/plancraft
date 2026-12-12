@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Tourne la caméra de la vue 3D autour du point visé et l'en rapproche ou l'en éloigne.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "pitch_deg": {
+        "default": 0.0,
+        "description": "Rotation en élévation, en degrés (positif : la caméra monte), bornée à ±85°.",
+        "format": "double",
+        "type": "number"
+      },
+      "view_id": {
+        "default": "3d",
+        "description": "Vue 3D visée.",
+        "type": "string"
+      },
+      "yaw_deg": {
+        "default": 0.0,
+        "description": "Rotation autour de la verticale du point visé, en degrés (positif : sens trigonométrique\nvu de dessus).",
+        "format": "double",
+        "type": "number"
+      },
+      "zoom": {
+        "default": null,
+        "description": "Facteur de distance au point visé (0,5 : deux fois plus près).",
+        "format": "double",
+        "maximum": 100.0,
+        "minimum": 0.01,
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "OrbitInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "position": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+      },
+      "target": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+      },
+      "view_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id",
+      "position",
+      "target"
+    ],
+    "title": "CameraOutput",
+    "type": "object"
+  },
+  "title": "view.3d.orbit"
+}

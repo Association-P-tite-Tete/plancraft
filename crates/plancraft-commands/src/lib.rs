@@ -68,6 +68,7 @@ pub mod surface;
 pub mod template;
 pub mod testing;
 pub mod view;
+pub mod view3d;
 pub mod wall;
 pub mod walltype;
 

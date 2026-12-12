@@ -1,0 +1,600 @@
+//! Maillage 3D du projet (S06.2) : murs percés de leurs baies, doublages, menuiseries (cadre,
+//! vitrage, vantail ouvert), planchers percés de leurs trémies, garde-corps, escaliers, plafonds
+//! (plats ou rampants) et sol autour du bâtiment.
+//!
+//! Tout est calculé depuis le modèle à chaque appel (INV-2 : la vue ne fait que lire) ; le rendu
+//! garde le résultat tant que le modèle et les niveaux visibles ne changent pas. Chaque morceau
+//! ([`Part`]) garde l'identifiant de son objet : la sélection 3D rend le même objet que la vue plan
+//! (REQ-10). Mobilier : pas encore dans le modèle (E09), il viendra comme morceaux de plus.
+
+use lyon::math::point;
+use lyon::path::Path;
+use lyon::tessellation::{
+    BuffersBuilder, FillOptions, FillRule, FillTessellator, FillVertex, VertexBuffers,
+};
+use plancraft_commands::view3d::View3d;
+use plancraft_geom::rooms::Region;
+use plancraft_geom::slabs::{difference, ring_region, union};
+use plancraft_geom::view3d::{self as v3, P3};
+use plancraft_geom::{Point, WallFrame};
+use plancraft_model::{HingeSide, Level, Opening, OpeningKind, Project, ProjectId, WallSide};
+
+/// Épaisseur d'un vantail de porte, en mm.
+const LEAF: f64 = 40.0;
+/// Largeur minimale dessinée d'un cadre de menuiserie, en mm.
+const MIN_FRAME: f64 = 50.0;
+/// Épaisseur d'un vitrage, en mm.
+const GLASS: f64 = 12.0;
+/// Épaisseur d'une lisse de garde-corps, en mm.
+const GUARD: f64 = 40.0;
+/// Étendue minimale du sol autour du bâtiment, en mm.
+const GROUND_MARGIN: f64 = 20_000.0;
+
+/// Morceau de la scène 3D : triangles d'un objet, d'une catégorie et d'un matériau.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Part {
+    /// Objet du modèle ; nul pour le sol (non sélectionnable).
+    pub object_id: ProjectId,
+    pub level_id: ProjectId,
+    /// `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`,
+    /// `ground`.
+    pub category: &'static str,
+    /// Matériau de `data/materials.json` (couleur, REQ-06) ; absent : couleur de la catégorie.
+    pub material: Option<String>,
+    /// Face visible d'un seul côté, celui de sa normale (plafonds : vus d'en dessous seulement).
+    pub one_sided: bool,
+    pub positions: Vec<P3>,
+    pub triangles: Vec<[u32; 3]>,
+}
+
+impl Part {
+    fn new(
+        object_id: ProjectId,
+        level_id: ProjectId,
+        category: &'static str,
+        material: Option<String>,
+    ) -> Self {
+        Self {
+            object_id,
+            level_id,
+            category,
+            material,
+            one_sided: false,
+            positions: Vec::new(),
+            triangles: Vec::new(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.triangles.is_empty()
+    }
+
+    /// Triangle `k` : ses trois sommets.
+    pub fn triangle(&self, k: usize) -> [P3; 3] {
+        let [a, b, c] = self.triangles[k];
+        [
+            self.positions[a as usize],
+            self.positions[b as usize],
+            self.positions[c as usize],
+        ]
+    }
+
+    /// Emprise `[min, max]`.
+    pub fn bbox(&self) -> [P3; 2] {
+        let mut lo = [f64::INFINITY; 3];
+        let mut hi = [f64::NEG_INFINITY; 3];
+        for p in &self.positions {
+            for k in 0..3 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+        }
+        [lo, hi]
+    }
+
+    fn push(&mut self, a: P3, b: P3, c: P3) {
+        let n = self.positions.len() as u32;
+        self.positions.extend([a, b, c]);
+        self.triangles.push([n, n + 1, n + 2]);
+    }
+
+    fn quad(&mut self, a: P3, b: P3, c: P3, d: P3) {
+        self.push(a, b, c);
+        self.push(a, c, d);
+    }
+
+    /// Surface d'une région (anneaux remplis pair-impair) à l'altitude `z(p)` ; `down` : normales
+    /// tournées vers le bas.
+    fn surface(&mut self, region: &Region, z: impl Fn(Point) -> f64, down: bool) {
+        let (pts, tris) = tessellate(region);
+        for t in tris {
+            let [a, b, c] = t.map(|i| {
+                let p = pts[i as usize];
+                [p[0], p[1], z(p)]
+            });
+            let n = v3::cross(v3::sub(b, a), v3::sub(c, a));
+            if (n[2] < 0.0) != down {
+                self.push(a, c, b);
+            } else {
+                self.push(a, b, c);
+            }
+        }
+    }
+
+    /// Prisme droit d'une région entre les altitudes `z0` et `z1` : dessous, dessus, côtés.
+    fn prism(&mut self, region: &Region, z0: f64, z1: f64) {
+        if z1 - z0 < 1e-6 || region.is_empty() {
+            return;
+        }
+        self.surface(region, |_| z0, true);
+        self.surface(region, |_| z1, false);
+        for ring in region {
+            let n = ring.len();
+            for i in 0..n {
+                let (a, b) = (ring[i], ring[(i + 1) % n]);
+                if (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-9 {
+                    continue;
+                }
+                self.quad(
+                    [a[0], a[1], z0],
+                    [b[0], b[1], z0],
+                    [b[0], b[1], z1],
+                    [a[0], a[1], z1],
+                );
+            }
+        }
+    }
+}
+
+/// Triangles d'une région remplie pair-impair (lyon) : sommets et indices.
+pub fn tessellate(region: &Region) -> (Vec<Point>, Vec<[u32; 3]>) {
+    let Some(o) = region.iter().flatten().next().copied() else {
+        return (Vec::new(), Vec::new());
+    };
+    let mut b = Path::builder();
+    for ring in region.iter().filter(|r| r.len() >= 3) {
+        let rel = |p: &Point| point((p[0] - o[0]) as f32, (p[1] - o[1]) as f32);
+        b.begin(rel(&ring[0]));
+        for p in &ring[1..] {
+            b.line_to(rel(p));
+        }
+        b.end(true);
+    }
+    let path = b.build();
+    let mut buf: VertexBuffers<Point, u32> = VertexBuffers::new();
+    let ok = FillTessellator::new().tessellate_path(
+        &path,
+        &FillOptions::tolerance(0.5).with_fill_rule(FillRule::EvenOdd),
+        &mut BuffersBuilder::new(&mut buf, |v: FillVertex| {
+            let p = v.position();
+            [f64::from(p.x) + o[0], f64::from(p.y) + o[1]]
+        }),
+    );
+    if ok.is_err() {
+        return (Vec::new(), Vec::new());
+    }
+    let tris = buf
+        .indices
+        .chunks_exact(3)
+        .map(|c| [c[0], c[1], c[2]])
+        .collect();
+    (buf.vertices, tris)
+}
+
+/// Scène 3D : morceaux, centre et rayon de l'emprise du bâtiment (sans le sol).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Scene3d {
+    pub parts: Vec<Part>,
+    pub center: P3,
+    pub radius: f64,
+}
+
+impl Scene3d {
+    /// Emprise des morceaux de l'objet `id`.
+    pub fn object_bbox(&self, id: ProjectId) -> Option<[P3; 2]> {
+        let boxes: Vec<[P3; 2]> = self
+            .parts
+            .iter()
+            .filter(|p| p.object_id == id && !p.is_empty())
+            .map(Part::bbox)
+            .collect();
+        merge(&boxes)
+    }
+
+    /// Objet touché le premier par le rayon `o + t·d` (REQ-10) : rang du morceau et distance. Le
+    /// sol et la face cachée d'un plafond ne se sélectionnent pas.
+    pub fn pick(&self, o: P3, d: P3) -> Option<(usize, f64)> {
+        let mut best: Option<(usize, f64)> = None;
+        for (i, part) in self.parts.iter().enumerate() {
+            if part.object_id.is_nil() || part.is_empty() {
+                continue;
+            }
+            let [lo, hi] = part.bbox();
+            if !v3::ray_box(o, d, lo, hi) {
+                continue;
+            }
+            for k in 0..part.triangles.len() {
+                let [a, b, c] = part.triangle(k);
+                if part.one_sided && v3::dot(v3::cross(v3::sub(b, a), v3::sub(c, a)), d) > 0.0 {
+                    continue;
+                }
+                if let Some(t) = v3::ray_triangle(o, d, a, b, c) {
+                    if best.is_none_or(|(_, bt)| t < bt) {
+                        best = Some((i, t));
+                    }
+                }
+            }
+        }
+        best
+    }
+}
+
+fn merge(boxes: &[[P3; 2]]) -> Option<[P3; 2]> {
+    let first = *boxes.first()?;
+    Some(boxes.iter().fold(first, |[lo, hi], [a, b]| {
+        [
+            [lo[0].min(a[0]), lo[1].min(a[1]), lo[2].min(a[2])],
+            [hi[0].max(b[0]), hi[1].max(b[1]), hi[2].max(b[2])],
+        ]
+    }))
+}
+
+/// Scène 3D des niveaux affichés par la vue (REQ-01, REQ-08).
+pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
+    let mut parts = Vec::new();
+    for level in p.levels.iter().filter(|l| view.shows(l.id)) {
+        walls(p, level, &mut parts);
+        slabs(p, level, &mut parts);
+        stairs(p, level, &mut parts);
+        ceilings(p, level, &mut parts);
+    }
+    parts.retain(|part| !part.is_empty());
+    let boxes: Vec<[P3; 2]> = parts.iter().map(Part::bbox).collect();
+    let [lo, hi] = merge(&boxes).unwrap_or([[0.0, 0.0, 0.0], [10_000.0, 10_000.0, 2700.0]]);
+    let center = [
+        (lo[0] + hi[0]) / 2.0,
+        (lo[1] + hi[1]) / 2.0,
+        (lo[2] + hi[2]) / 2.0,
+    ];
+    let radius = (v3::length(v3::sub(hi, lo)) / 2.0).max(1000.0);
+    // Sol : au plancher du niveau le plus proche de l'altitude 0, juste sous le dessus du
+    // plancher (pas de scintillement entre les deux).
+    let ground_z = p
+        .levels
+        .iter()
+        .min_by(|a, b| a.elevation.abs().total_cmp(&b.elevation.abs()))
+        .map_or(0.0, |l| l.elevation)
+        - 2.0;
+    let m = GROUND_MARGIN.max(2.0 * radius);
+    let mut ground = Part::new(ProjectId::nil(), ProjectId::nil(), "ground", None);
+    ground.surface(
+        &ring_region(&[
+            [lo[0] - m, lo[1] - m],
+            [hi[0] + m, lo[1] - m],
+            [hi[0] + m, hi[1] + m],
+            [lo[0] - m, hi[1] + m],
+        ]),
+        |_| ground_z,
+        false,
+    );
+    parts.push(ground);
+    Scene3d {
+        parts,
+        center,
+        radius,
+    }
+}
+
+/// Murs (couches à leur matériau), percés de leurs baies à leur hauteur ; doublages ;
+/// menuiseries.
+fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    let types = &p.wall_types;
+    let solid = v3::solid_walls(&level.walls);
+    let geom = plancraft_geom::level_walls_typed(&solid, types);
+    let base = level.elevation;
+    for (i, w) in level.walls.iter().enumerate() {
+        let f = WallFrame::of(w, types);
+        // Baies : bande traversant le mur, de l'allège au linteau.
+        let cuts: Vec<(Region, f64, f64)> = w
+            .openings
+            .iter()
+            .map(|o| {
+                let [s, e] = o.span();
+                (
+                    ring_region(&f.rect(s, e, f.lo - 10.0, f.hi + 10.0)),
+                    o.sill,
+                    o.head_height(),
+                )
+            })
+            .collect();
+        for layer in &geom.layers[i] {
+            let region: Region = layer.polygons.iter().flat_map(|q| ring_region(q)).collect();
+            let mut part = Part::new(w.id, level.id, "wall", layer.material_id.clone());
+            pierced(&mut part, &region, &cuts, base, w.height);
+            parts.push(part);
+        }
+        for o in &w.openings {
+            joinery(&f, o, level, base, parts);
+        }
+    }
+    // Doublages (S03.3) : interrompus au droit des baies, sur la hauteur du mur.
+    if level.walls.iter().any(|w| !w.linings.is_empty()) {
+        let spans: Vec<Vec<[f64; 2]>> = level
+            .walls
+            .iter()
+            .map(|w| w.openings.iter().map(Opening::span).collect())
+            .collect();
+        for s in plancraft_geom::level_linings(&solid, types, &geom, &spans) {
+            let w = &level.walls[s.wall];
+            let lining = &w.linings[s.lining];
+            for layer in &s.layers {
+                let region: Region = layer.polygons.iter().flat_map(|q| ring_region(q)).collect();
+                let mut part = Part::new(lining.id, level.id, "lining", layer.material_id.clone());
+                part.prism(&region, base, base + w.height);
+                parts.push(part);
+            }
+        }
+    }
+}
+
+/// Prisme d'une région de `base` à `base + height`, privé des baies `(bande, allège, linteau)` :
+/// tranches horizontales entre les hauteurs remarquables.
+fn pierced(part: &mut Part, region: &Region, cuts: &[(Region, f64, f64)], base: f64, height: f64) {
+    let mut zs = vec![0.0, height];
+    for (_, a, b) in cuts {
+        zs.extend([a.clamp(0.0, height), b.clamp(0.0, height)]);
+    }
+    zs.sort_by(f64::total_cmp);
+    zs.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+    for pair in zs.windows(2) {
+        let mid = (pair[0] + pair[1]) / 2.0;
+        let active: Vec<Region> = cuts
+            .iter()
+            .filter(|(_, a, b)| *a < mid && mid < *b)
+            .map(|(r, _, _)| r.clone())
+            .collect();
+        let band = if active.is_empty() {
+            region.clone()
+        } else {
+            difference(region, &union(&active))
+        };
+        part.prism(&band, base + pair[0], base + pair[1]);
+    }
+}
+
+/// Menuiserie d'une baie : cadre et vitrage d'une fenêtre ; huisserie et vantail ouvert à 90°
+/// d'une porte battante.
+fn joinery(f: &WallFrame, o: &Opening, level: &Level, base: f64, parts: &mut Vec<Part>) {
+    let [s, e] = o.span();
+    let (z0, z1) = (base + o.sill, base + o.head_height());
+    let fr = o.frame.max(MIN_FRAME).min((e - s) / 4.0);
+    let mut frame = Part::new(o.id, level.id, "frame", None);
+    if let Some([o1, o2]) = plancraft_geom::window_band(f, o) {
+        // Montants, traverse basse et traverse haute.
+        frame.prism(&ring_region(&f.rect(s, s + fr, o1, o2)), z0, z1);
+        frame.prism(&ring_region(&f.rect(e - fr, e, o1, o2)), z0, z1);
+        frame.prism(&ring_region(&f.rect(s + fr, e - fr, o1, o2)), z0, z0 + fr);
+        frame.prism(&ring_region(&f.rect(s + fr, e - fr, o1, o2)), z1 - fr, z1);
+        let mid = (o1 + o2) / 2.0;
+        let mut glass = Part::new(o.id, level.id, "glass", None);
+        glass.prism(
+            &ring_region(&f.rect(s + fr, e - fr, mid - GLASS / 2.0, mid + GLASS / 2.0)),
+            z0 + fr,
+            z1 - fr,
+        );
+        parts.push(frame);
+        parts.push(glass);
+        return;
+    }
+    // Porte : huisserie sur l'épaisseur du mur.
+    frame.prism(&ring_region(&f.rect(s, s + fr, f.lo, f.hi)), z0, z1);
+    frame.prism(&ring_region(&f.rect(e - fr, e, f.lo, f.hi)), z0, z1);
+    frame.prism(&ring_region(&f.rect(s, e, f.lo, f.hi)), z1 - fr, z1);
+    parts.push(frame);
+    let sgn = match o.opens_to {
+        WallSide::Left => 1.0,
+        WallSide::Right => -1.0,
+    };
+    let face = f.face(o.opens_to);
+    let leaf = o.leaf_width();
+    let (a, b) = (s + fr, e - fr);
+    let mut door = Part::new(o.id, level.id, "door", None);
+    let mut swing = |hinge: f64, towards: f64| {
+        door.prism(
+            &ring_region(&f.rect(hinge, hinge + towards * LEAF, face, face + sgn * leaf)),
+            z0,
+            z1 - fr,
+        );
+    };
+    match o.kind {
+        OpeningKind::Swing => match o.hinge_side {
+            HingeSide::Start => swing(a, 1.0),
+            HingeSide::End => swing(b, -1.0),
+        },
+        OpeningKind::DoubleSwing => {
+            swing(a, 1.0);
+            swing(b, -1.0);
+        }
+        // Coulissantes : vantail ouvert, rangé contre le mur ou dans son logement.
+        _ => {}
+    }
+    parts.push(door);
+}
+
+/// Planchers percés de leurs trémies, garde-corps des trémies (S04.1, S04.2).
+fn slabs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    for s in &level.slabs {
+        let region = plancraft_commands::slab_opening::net_polygon(level, s);
+        let material = s
+            .floortype_id
+            .and_then(|id| p.floor_types.iter().find(|t| t.id == id))
+            .and_then(|t| t.layers.first())
+            .map(|l| l.material_id.clone());
+        let mut part = Part::new(s.id, level.id, "slab", material);
+        let top = s.top(level);
+        part.prism(&region, top - s.thickness(level, &p.floor_types), top);
+        parts.push(part);
+    }
+    for o in &level.slab_openings {
+        let Some(g) = &o.guard else { continue };
+        let n = o.polygon.len();
+        let mut part = Part::new(o.id, level.id, "guardrail", None);
+        for &k in g.sides.iter().filter(|k| **k < n) {
+            let (a, b) = (o.polygon[k], o.polygon[(k + 1) % n]);
+            let l = (b[0] - a[0]).hypot(b[1] - a[1]);
+            if l < 1e-9 {
+                continue;
+            }
+            let nrm = [
+                -(b[1] - a[1]) / l * GUARD / 2.0,
+                (b[0] - a[0]) / l * GUARD / 2.0,
+            ];
+            let ring = vec![
+                [a[0] - nrm[0], a[1] - nrm[1]],
+                [b[0] - nrm[0], b[1] - nrm[1]],
+                [b[0] + nrm[0], b[1] + nrm[1]],
+                [a[0] + nrm[0], a[1] + nrm[1]],
+            ];
+            part.prism(
+                &ring_region(&ring),
+                level.elevation,
+                level.elevation + g.height,
+            );
+        }
+        parts.push(part);
+    }
+}
+
+/// Escaliers (S04.3) : une marche pleine par giron, du plancher de départ à sa hauteur.
+fn stairs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    for st in &level.stairs {
+        let Ok(c) = plancraft_commands::stair::compute(p, level, st) else {
+            continue;
+        };
+        let mut part = Part::new(st.id, level.id, "stair", None);
+        let n = &c.layout.nosings;
+        for k in 0..n.len().saturating_sub(1) {
+            let ring = vec![n[k][0], n[k][1], n[k + 1][1], n[k + 1][0]];
+            part.prism(
+                &ring_region(&ring),
+                level.elevation,
+                level.elevation + (k as f64 + 1.0) * c.riser_height,
+            );
+        }
+        parts.push(part);
+    }
+}
+
+/// Demi-plan `a + bx·x + by·y ≤ 0` appliqué à un polygone convexe (Sutherland-Hodgman).
+fn clip(poly: &[Point], [a, bx, by]: [f64; 3]) -> Vec<Point> {
+    let g = |p: Point| a + bx * p[0] + by * p[1];
+    let mut out = Vec::new();
+    for i in 0..poly.len() {
+        let (p, q) = (poly[i], poly[(i + 1) % poly.len()]);
+        let (gp, gq) = (g(p), g(q));
+        if gp <= 0.0 {
+            out.push(p);
+        }
+        if (gp < 0.0) != (gq < 0.0) && (gp - gq).abs() > 1e-12 {
+            let t = gp / (gp - gq);
+            out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
+        }
+    }
+    out
+}
+
+/// Coefficients `[c, cx, cy]` d'une hauteur affine `h(p) = c + cx·x + cy·y`.
+fn affine(h: impl Fn(Point) -> f64) -> [f64; 3] {
+    let c = h([0.0, 0.0]);
+    [c, h([1.0, 0.0]) - c, h([0.0, 1.0]) - c]
+}
+
+/// Plafonds des pièces (S04.4), vus d'en dessous : plats à la hauteur sous plafond du niveau, ou
+/// découpés en pans, chacun là où il est le plus bas (et la partie plate là où elle plafonne).
+fn ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    let flat = plancraft_model::clear_height(level, &p.levels);
+    for room in &level.rooms {
+        if room.polygon.is_empty() {
+            continue;
+        }
+        let mut part = Part::new(room.id, level.id, "ceiling", None);
+        part.one_sided = true;
+        let z = |q: Point| {
+            level.elevation + plancraft_geom::ceiling::height_at(room.ceiling.as_ref(), flat, q)
+        };
+        match &room.ceiling {
+            None => part.surface(&room.polygon, z, true),
+            Some(c) => {
+                let Some(b) = plancraft_geom::bbox(room.polygon.iter().flatten()) else {
+                    continue;
+                };
+                let big = vec![
+                    [b[0] - 1000.0, b[1] - 1000.0],
+                    [b[2] + 1000.0, b[1] - 1000.0],
+                    [b[2] + 1000.0, b[3] + 1000.0],
+                    [b[0] - 1000.0, b[3] + 1000.0],
+                ];
+                let planes: Vec<[f64; 3]> = c
+                    .planes
+                    .iter()
+                    .map(|pl| affine(|q| pl.height_at(q)))
+                    .collect();
+                let max = c.max_height.map(|m| [m, 0.0, 0.0]);
+                let sub = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+                let mut pieces: Vec<Vec<Point>> = Vec::new();
+                for (i, hi) in planes.iter().enumerate() {
+                    let mut k = big.clone();
+                    for (j, hj) in planes.iter().enumerate() {
+                        if i != j {
+                            k = clip(&k, sub(*hi, *hj));
+                        }
+                    }
+                    if let Some(m) = max {
+                        k = clip(&k, sub(*hi, m));
+                    }
+                    pieces.push(k);
+                }
+                if let Some(m) = max {
+                    let mut k = big.clone();
+                    for hi in &planes {
+                        k = clip(&k, sub(m, *hi));
+                    }
+                    pieces.push(k);
+                }
+                for k in pieces.into_iter().filter(|k| k.len() >= 3) {
+                    // Pièce ∩ zone du pan = pièce − (pièce − zone).
+                    let zone = ring_region(&k);
+                    let piece = difference(&room.polygon, &difference(&room.polygon, &zone));
+                    part.surface(&piece, z, true);
+                }
+            }
+        }
+        parts.push(part);
+    }
+}
+
+/// Couleur de base d'un morceau (REQ-06) : celle de son matériau, sinon celle de sa catégorie.
+pub fn color(part: &Part) -> [f32; 4] {
+    if let Some(c) = part
+        .material
+        .as_deref()
+        .and_then(plancraft_commands::walltype::material)
+        .and_then(|m| m.color.as_deref())
+        .and_then(plancraft_commands::phase::parse_color)
+    {
+        return c.map(|v| f32::from(v) / 255.0);
+    }
+    let rgb: [f32; 3] = match part.category {
+        "wall" | "lining" => [0.93, 0.92, 0.89],
+        "slab" => [0.80, 0.79, 0.76],
+        "stair" => [0.72, 0.56, 0.38],
+        "ceiling" => [0.97, 0.97, 0.96],
+        "frame" => [0.36, 0.36, 0.38],
+        "glass" => [0.60, 0.76, 0.88],
+        "door" => [0.78, 0.66, 0.50],
+        "guardrail" => [0.40, 0.40, 0.42],
+        "ground" => [0.69, 0.76, 0.60],
+        _ => [0.8, 0.8, 0.8],
+    };
+    [rgb[0], rgb[1], rgb[2], 1.0]
+}

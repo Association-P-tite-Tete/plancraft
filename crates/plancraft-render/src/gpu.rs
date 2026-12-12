@@ -65,6 +65,8 @@ pub struct Gpu {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     info: wgpu::AdapterInfo,
+    /// Pipelines de la vue 3D (S06.2).
+    p3d: crate::gpu3d::Pipelines3d,
 }
 
 /// Maillage envoyé au GPU.
@@ -170,13 +172,56 @@ impl Gpu {
             multiview_mask: None,
             cache: None,
         });
+        let p3d = crate::gpu3d::Pipelines3d::new(&device);
         Ok(Self {
             device,
             queue,
             pipeline,
             layout,
             info,
+            p3d,
         })
+    }
+
+    pub(crate) fn device(&self) -> &wgpu::Device {
+        &self.device
+    }
+
+    pub(crate) fn queue(&self) -> &wgpu::Queue {
+        &self.queue
+    }
+
+    pub(crate) fn pipelines_3d(&self) -> &crate::gpu3d::Pipelines3d {
+        &self.p3d
+    }
+
+    /// Attend le GPU et relit l'image copiée dans `readback` (lignes de `row` octets).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn read_back(
+        &self,
+        readback: &wgpu::Buffer,
+        row: u32,
+        width: u32,
+        height: u32,
+    ) -> Image {
+        let slice = readback.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |r| r.expect("relecture de l'image"));
+        self.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("attente du GPU");
+        let data = slice.get_mapped_range().expect("image relue");
+        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height as usize {
+            let start = y * row as usize;
+            rgba.extend_from_slice(&data[start..start + width as usize * 4]);
+        }
+        drop(data);
+        readback.unmap();
+        Image {
+            width,
+            height,
+            rgba,
+        }
     }
 
     /// Nom et type de l'adaptateur (`llvmpipe (Vulkan, Cpu)`).
@@ -333,24 +378,6 @@ impl Gpu {
             size,
         );
         self.queue.submit([encoder.finish()]);
-
-        let slice = readback.slice(..);
-        slice.map_async(wgpu::MapMode::Read, |r| r.expect("relecture de l'image"));
-        self.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("attente du GPU");
-        let data = slice.get_mapped_range().expect("image relue");
-        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
-        for y in 0..height as usize {
-            let start = y * row as usize;
-            rgba.extend_from_slice(&data[start..start + width as usize * 4]);
-        }
-        drop(data);
-        readback.unmap();
-        Image {
-            width,
-            height,
-            rgba,
-        }
+        self.read_back(&readback, row, width, height)
     }
 }

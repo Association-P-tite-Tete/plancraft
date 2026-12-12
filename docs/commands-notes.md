@@ -16,7 +16,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 
 ## Conventions
 
-- Nom : `domaine.verbe` en minuscules ASCII (`wall.create`, `room.label.update`).
+- Nom : `domaine.verbe` en minuscules ASCII (`wall.create`, `room.label.update`) ; les segments après le domaine peuvent commencer par un chiffre (`view.3d.set_camera`).
 - Nature : `read` (lecture seule), `write` (modifie un projet, rend son inverse pour l'annulation)
   ou `session` (agit sur l'espace de travail : créer, ouvrir, fermer, enregistrer ; hors historique).
   Une commande `write` ou `session` qui échoue laisse tout dans l'état d'avant l'appel.
@@ -845,7 +845,7 @@ Repères d'altitude (S07.2), rangés avec la cotation de leur vue ; supprimés p
 
 # Domaine view : Vue
 
-État d'affichage d'un document : pour l'instant la vue plan `plan`, créée avec le projet. Longueurs
+État d'affichage d'un document : la vue plan `plan` et la vue 3D `3d` (S06.2), créées avec le projet. Longueurs
 en millimètres, repère du projet (y vers le haut). Le zoom 1 montre le plan à sa taille papier
 (échelle `1:50` par défaut, 96 pixels par pouce) ; les traits sont en millimètres papier. Seul
 `view.plan.set` entre dans l'historique : zoomer, déplacer et cadrer ne s'annulent pas. Styles
@@ -887,9 +887,9 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.render
 
-- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; la vue `3d` arrive avec S06.2 ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
-- Story : S02.4
+- Story : S02.4, S06.2 (vue `3d`)
 
 ## view.save
 
@@ -929,6 +929,39 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 - En bref : entrée `{doc, view_id, ghost_level_id}` ; `ghost_level_id` vaut l'identifiant d'un niveau, `"below"` (niveau immédiatement inférieur au niveau affiché), `"above"` (immédiatement supérieur) ou `null` (plus de fantôme) ; le fantôme suit le niveau affiché, il disparaît s'il n'y a pas de niveau voisin ou si le niveau choisi est le niveau affiché ; dessiné en contours bleu-gris (style `ghost`), sans fonds ni repères, jamais sélectionnable ; l'outil mur s'accroche à ses extrémités et à ses faces (`wall_snap_targets`) ; `view.get` rend `ghost` et `ghost_level_id` ; `view.render` le dessine ; sortie `{view_id}` ; annulation : valeur précédente
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
 - Story : S01.8
+
+## view.3d.set_camera
+
+- En bref : vue 3D (S06.2), état d'affichage hors historique ; entrée `{doc, view_id?: "3d", position: [x, y, z], target: [x, y, z], fov_deg?}` en mm, z altitude absolue, angle de champ vertical de 10 à 120° (50 par défaut) ; sortie `{view_id}`. Chaque document ouvert a une vue 3D `3d` ; sans caméra posée, elle cadre tout le projet visible depuis le sud-ouest, en surplomb.
+- Erreurs : `doc_not_found`, `view_not_found`, `invalid_input` (position et point visé confondus)
+- Story : S06.2
+
+## view.3d.mode
+
+- En bref : entrée `{doc, view_id?, mode?: "orbit"|"walk", eye_height?: mm, visible_levels?: [id] | null}` ; sortie `{view_id}` ; passer en `walk` pose l'œil au point visé, à `eye_height` (1 600 par défaut) au-dessus du plancher du niveau affiché le plus proche de l'altitude 0, regard gardé ; en visite, changer `eye_height` garde le plancher ; `visible_levels: null` remontre tous les niveaux
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`
+- Story : S06.2
+
+## view.3d.orbit
+
+- En bref : entrée `{doc, view_id?, yaw_deg?, pitch_deg?, zoom?}` ; tourne la caméra autour du point visé (`yaw_deg` positif : sens trigonométrique vu de dessus ; élévation bornée à ±85°), puis multiplie sa distance par `zoom` (100 mm au moins) ; sortie `{view_id, position, target}`. L'interface traduit le glisser de la souris en degrés (S14.1).
+- Story : S06.2
+
+## view.3d.walk
+
+- En bref : entrée `{doc, view_id?, forward?, right?, turn_deg?}` (mm, degrés ; `turn_deg` positif : vers la gauche, appliqué avant le pas) ; sortie `{view_id, position, target, blocked}`. En visite, la hauteur ne change pas et la marche s'arrête à 250 mm des murs du niveau sous l'œil ou glisse le long d'eux (`blocked: true`) ; une baie dont l'allège est à 200 mm au plus se franchit (portes, portes-fenêtres). En orbite, caméra et point visé glissent ensemble sans collision. L'interface traduit les touches (flèches, ZQSD/WASD) en pas (S14.1).
+- Story : S06.2
+
+## view.3d.get
+
+- En bref : entrée `{doc, view_id?}` ; sortie `{view_id, mode, position, target, fov_deg, auto, eye_height, visible_levels?}` ; `auto` : caméra du cadrage automatique (aucune posée)
+- Story : S06.2
+
+## view.3d.pick
+
+- En bref : entrée `{doc, view_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; lance un rayon depuis la caméra de la vue ; sortie `{object_id?, part?, point?}` : l'objet visible le plus proche (le même identifiant que dans la vue plan), la partie touchée (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`) et le point en mm ; rien sur le ciel ou le sol ; un plafond ne se touche que par en dessous. Sans GPU ; enregistrée avec le rendu (`plancraft_render::command::registry`).
+- Erreurs : `doc_not_found`, `view_not_found`
+- Story : S06.2
 
 # Domaine phase : Phases des objets
 

@@ -23,6 +23,9 @@ pub struct Material {
     pub name: String,
     /// Famille de hachure en plan (`masonry`, `concrete`, `insulation`, `wood`) ou aucune.
     pub hatch: Option<String>,
+    /// Couleur de base dans la vue 3D (S06.2), `#rrggbb`.
+    #[serde(default)]
+    pub color: Option<String>,
 }
 
 #[derive(Deserialize)]

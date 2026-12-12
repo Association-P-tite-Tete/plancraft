@@ -43,11 +43,11 @@
       },
       "labels": {
         "default": false,
-        "description": "Superpose l'identifiant court de chaque objet visible.",
+        "description": "Superpose l'identifiant court de chaque objet visible (vue plan).",
         "type": "boolean"
       },
       "level_id": {
-        "description": "Niveau ; par défaut celui de la vue (ou celui des objets cadrés).",
+        "description": "Niveau ; par défaut celui de la vue (ou celui des objets cadrés). En 3D : seul ce niveau\nest montré.",
         "format": "uuid",
         "type": [
           "string",
@@ -67,7 +67,7 @@
       },
       "view": {
         "default": "plan",
-        "description": "Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3), d'une vue\nenregistrée (S06.6) ou d'une autre vue ouverte ; `3d` arrive avec la vue 3D (S06.2).",
+        "description": "Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une\nélévation (S06.3), d'une vue enregistrée (S06.6) ou d'une autre vue ouverte.",
         "type": "string"
       },
       "width": {
@@ -91,7 +91,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
       "bbox": {
-        "description": "Partie du projet montrée `[xmin, ymin, xmax, ymax]` en mm.",
+        "description": "Partie du projet montrée `[xmin, ymin, xmax, ymax]` en mm (en 3D : emprise en plan des\nniveaux montrés).",
         "items": {
           "format": "double",
           "type": "number"
@@ -117,7 +117,7 @@
         "type": "string"
       },
       "scale": {
-        "description": "Échelle de la vue `1:50`.",
+        "description": "Échelle de la vue `1:50` ; `perspective` pour la vue 3D.",
         "type": "string"
       },
       "width": {

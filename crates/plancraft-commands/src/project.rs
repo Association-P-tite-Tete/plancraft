@@ -313,6 +313,8 @@ pub struct Document {
     pub save_state: SaveState,
     /// Vues ouvertes sur le document (S06.1), par identifiant ; non enregistrées dans le fichier.
     pub views: BTreeMap<String, crate::view::PlanView>,
+    /// Vues 3D ouvertes (S06.2), par identifiant ; non enregistrées dans le fichier.
+    pub views_3d: BTreeMap<String, crate::view3d::View3d>,
 }
 
 /// État de sauvegarde d'un document : révision courante (chaque modification ou annulation
@@ -344,6 +346,7 @@ impl Document {
             path: None,
             save_state: SaveState::default(),
             views: crate::view::default_views(),
+            views_3d: crate::view3d::default_views(),
         }
     }
 }
@@ -579,6 +582,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
 
     crate::level::register(reg)?;
     crate::view::register(reg)?;
+    crate::view3d::register(reg)?;
     crate::saved_view::register(reg)?;
     crate::phase::register(reg)?;
     crate::wall::register(reg)?;
