@@ -64,6 +64,7 @@ pub mod room;
 pub mod rules;
 pub mod saved_view;
 pub mod section;
+pub mod site;
 pub mod slab;
 pub mod slab_opening;
 pub mod stair;

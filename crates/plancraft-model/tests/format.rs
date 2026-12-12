@@ -820,3 +820,32 @@ fn s06_4_coupes_et_migration() {
     assert!(v20.get("sections").is_none());
     assert_eq!(plancraft_model::v20_to_v21(v20.clone()).unwrap(), v20);
 }
+
+/// S20.1 : terrain enregistré (format v22), relu à l'identique ; un fichier v21 n'a rien à
+/// réécrire.
+#[test]
+fn s20_1_terrain_et_migration() {
+    let mut p = sample();
+    p.site = plancraft_model::Site {
+        parcel: Some(plancraft_model::Parcel {
+            id: plancraft_model::ProjectId::from_u128(91),
+            polygon: vec![
+                [0.0, 0.0],
+                [20000.0, 0.0],
+                [20000.0, 30000.0],
+                [0.0, 30000.0],
+            ],
+        }),
+        north_deg: Some(15.0),
+        ground_ngf: Some(245_300.0),
+        level0_ngf: Some(245_500.0),
+    };
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["site"]["parcel"]["polygon"][2], json!([20000.0, 30000.0]));
+    assert_eq!(v["site"]["level0_ngf"], json!(245500.0));
+    let v21: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v21.get("site").is_none());
+    assert_eq!(plancraft_model::v21_to_v22(v21.clone()).unwrap(), v21);
+}

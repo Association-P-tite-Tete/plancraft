@@ -1256,6 +1256,36 @@
         }
       ]
     },
+    "Parcel": {
+      "additionalProperties": false,
+      "description": "Parcelle du projet (S20.1) : contour fermé, simple, dans le repère du plan.",
+      "properties": {
+        "id": {
+          "description": "Identifiant stable (UUID v7), nouveau à chaque remplacement de la parcelle.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "polygon": {
+          "description": "Contour `[[x, y]…]` en mm, sans répéter le premier point ; au moins trois sommets, sans\ncôté qui en recoupe un autre.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "polygon"
+      ],
+      "type": "object"
+    },
     "PhaseHatch": {
       "description": "Remplissage des parties coupées d'un état de phase : aucun (hachures des matériaux), aplat\nclair, hachures obliques ou croisées de la couleur de l'état.",
       "enum": [
@@ -1685,6 +1715,50 @@
           "type": "string"
         }
       ]
+    },
+    "Site": {
+      "additionalProperties": false,
+      "description": "Terrain du projet (S20.1). Altitudes en mm dans le système de nivellement NGF (INV-8),\narrondies au millimètre.",
+      "properties": {
+        "ground_ngf": {
+          "description": "Altitude du terrain naturel, en mm NGF.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "level0_ngf": {
+          "description": "Altitude NGF du niveau 0 de la maison (altitude 0 du modèle), en mm.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "north_deg": {
+          "description": "Direction du nord en plan, en degrés dans `[0, 360)`, comptés dans le sens horaire depuis\nl'axe +Y du plan (haut de la feuille) : 0 = nord en haut, 90 = nord à droite.",
+          "format": "double",
+          "maximum": 360.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "parcel": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Parcel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Parcelle ; une seule par projet (REQ-07)."
+        }
+      },
+      "type": "object"
     },
     "Slab": {
       "additionalProperties": false,
@@ -2350,6 +2424,10 @@
         "$ref": "#/$defs/Section"
       },
       "type": "array"
+    },
+    "site": {
+      "$ref": "#/$defs/Site",
+      "description": "Terrain du projet (S20.1) : contour de la parcelle, nord, altitudes NGF ; absent : aucun\nterrain saisi."
     },
     "views": {
       "description": "Vues enregistrées (S06.6) : niveau, calques visibles, phase, échelle, style et cadrage,\nréappliqués à la demande ; elles dessinent toujours l'état courant du modèle (REQ-07).",
