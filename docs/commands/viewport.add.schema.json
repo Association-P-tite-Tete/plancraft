@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose une vue enregistrée, une élévation ou une coupe dans un cadre de la feuille, à l'échelle choisie.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_scale",
+    "sheet_not_found",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "ScaleInput": {
+        "anyOf": [
+          {
+            "description": "`\"1:50\"`.",
+            "type": "string"
+          },
+          {
+            "description": "Dénominateur.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        ],
+        "description": "Échelle : `\"1:50\"` ou dénominateur `50`."
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "center": {
+        "description": "Point du dessin au centre du cadre, en mm ; par défaut le centre du dessin.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "rect_mm": {
+        "description": "Cadre `[x, y, largeur, hauteur]` en mm sur la feuille, coin bas gauche en `x, y`.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 4,
+        "minItems": 4,
+        "type": "array"
+      },
+      "scale": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ScaleInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Échelle `\"1:50\"` ou dénominateur ; par défaut celle de la vue. Proposées : 1:5, 1:10,\n1:20, 1:50, 1:100, 1:200, 1:500 ; toute autre échelle entière est acceptée."
+      },
+      "sheet_id": {
+        "description": "Feuille visée.",
+        "format": "uuid",
+        "type": "string"
+      },
+      "view_id": {
+        "description": "Vue posée : vue enregistrée (S06.6), élévation (S06.3) ou coupe (S06.4).",
+        "format": "uuid",
+        "type": "string"
+      },
+      "viewport_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "sheet_id",
+      "view_id",
+      "rect_mm"
+    ],
+    "title": "AddInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "viewport_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "`viewport_clipped` si le dessin déborde du cadre (il y est rogné).",
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "viewport_id",
+      "warnings"
+    ],
+    "title": "ViewportOutput",
+    "type": "object"
+  },
+  "title": "viewport.add"
+}

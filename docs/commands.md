@@ -65,12 +65,14 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist) |
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
+| Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.update`](#sheetupdate) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
 | Surfaces (`surface.*`) | [`surface.report`](#surfacereport) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Vue (`view.*`) | [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
+| Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
 | Fenêtres (`window.*`) | [`window.place`](#windowplace) |
@@ -2837,6 +2839,173 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_sectio
 
 Schéma : [`commands/section.update.schema.json`](commands/section.update.schema.json)
 
+## Feuilles de mise en page (`sheet.*`)
+
+Feuilles de mise en page (S11.1) : formats ISO 216 A4 (210 × 297) à A0 (841 × 1189) ou format
+personnalisé en mm (5000 mm de côté au plus), portrait (grand côté vertical) ou paysage, marges
+réglables (10 mm par défaut) et cadre tracé à leur distance des bords. Repère d'une feuille : mm
+papier, origine au coin bas gauche, `y` vers le haut. Le numéro d'une feuille est sa place dans le
+projet, à partir de 1 : réordonner ou supprimer renumérote les autres. Le projet ne garde que les
+réglages ; le dessin de la feuille est recalculé depuis le modèle à chaque lecture, par une scène
+vectorielle unique (`plancraft_render::sheet::sheet_scene`) qui sert à l'écran (`view.render` de
+la feuille) et servira à l'export PDF (S11.3). Formats ANSI et échelles impériales : S22.5 ;
+cartouche : S11.2.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `sheet.create` | write | Crée une feuille de mise en page (A4 à A0 ou format personnalisé, portrait ou paysage) avec ses marges et son cadre. |
+| `sheet.delete` | write | Supprime une feuille et ses fenêtres de vue. |
+| `sheet.list` | read | Liste les feuilles dans l'ordre de leur numéro, avec format, cadre et fenêtres de vue (échelle, centre, partie visible, rognage). |
+| `sheet.restore` | write | Remet les feuilles du projet (annulation des commandes de feuilles et de fenêtres de vue). |
+| `sheet.update` | write | Modifie le nom, le format, l'orientation, les marges ou le numéro d'une feuille. |
+
+### `sheet.create`
+
+**write** : Crée une feuille de mise en page (A4 à A0 ou format personnalisé, portrait ou paysage) avec ses marges et son cadre.
+
+- En bref : entrée `{doc, name, format: "A4"|"A3"|"A2"|"A1"|"A0"|"custom", width_mm?, height_mm?, orientation: "portrait"|"landscape", margins_mm?: mm|[haut, droite, bas, gauche], sheet_id?}` ; sortie `{sheet_id, number}` ; inverse : `sheet.restore`
+- `width_mm` et `height_mm` seulement (et obligatoirement) pour `custom` ; ils sont rangés selon l'orientation. Marges qui ne laissent aucun cadre : `invalid_input`.
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `format` | `A4`, `A3`, `A2`, `A1`, `A0` ou `custom` | oui | Format : `A4` à `A0` (ISO 216) ou `custom` (avec `width_mm` et `height_mm`). |
+| `height_mm` | nombre ou `null` | non | Hauteur d'un format personnalisé, en mm. |
+| `margins_mm` | nombre ou tableau de nombre ou `null` | non | Marges en mm : une valeur ou `[haut, droite, bas, gauche]` ; 10 mm par défaut. |
+| `name` | texte | oui | Nom de la feuille. |
+| `orientation` | `portrait`, `landscape` | oui | Orientation : `portrait` (grand côté vertical) ou `landscape`. |
+| `sheet_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `width_mm` | nombre ou `null` | non | Largeur d'un format personnalisé, en mm. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `number` | entier (min 0) | oui | Numéro de la feuille (place dans le projet, à partir de 1). |
+| `sheet_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command sheet.create '{"format":"A3","name":"Plans","orientation":"landscape","sheet_id":"01900000-0000-7000-8000-000000000011"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "number": 1,
+  "sheet_id": "01900000-0000-7000-8000-000000000011"
+}
+```
+
+Schéma : [`commands/sheet.create.schema.json`](commands/sheet.create.schema.json)
+
+### `sheet.delete`
+
+**write** : Supprime une feuille et ses fenêtres de vue.
+
+- En bref : entrée `{doc, sheet_id}` ; sortie `{}` ; inverse : `sheet.restore` ; supprime aussi les fenêtres de vue de la feuille
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `sheet_id` | texte | oui | Feuille visée. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `sheet_not_found`.
+
+Schéma : [`commands/sheet.delete.schema.json`](commands/sheet.delete.schema.json)
+
+### `sheet.list`
+
+**read** : Liste les feuilles dans l'ordre de leur numéro, avec format, cadre et fenêtres de vue (échelle, centre, partie visible, rognage).
+
+- En bref : entrée `{doc}` ; sortie `{sheets: [{sheet_id, number, name, format, orientation, size_mm: [largeur, hauteur], margins_mm, frame_mm: [xmin, ymin, xmax, ymax], viewports: [{viewport_id, view_id, kind: "plan"|"elevation"|"section"|"missing", view_name?, rect_mm, scale?, scale_override?, center?, center_fixed, window?, clipped}]}]}`
+- `scale` : échelle effective ; `window` : partie du dessin visible dans le cadre ; `clipped` : le dessin déborde du cadre et y est rogné ; `missing` : l'élévation ou la coupe posée a été supprimée (cadre vide).
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `sheets` | tableau de ListedSheet | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/sheet.list.schema.json`](commands/sheet.list.schema.json)
+
+### `sheet.restore`
+
+**write** : Remet les feuilles du projet (annulation des commandes de feuilles et de fenêtres de vue).
+
+- En bref : inverse commun des commandes `sheet.*` et `viewport.*` : remet la liste complète des feuilles, fenêtres comprises
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `sheets` | tableau de Sheet | oui | Feuilles du projet à remettre, fenêtres comprises. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/sheet.restore.schema.json`](commands/sheet.restore.schema.json)
+
+### `sheet.update`
+
+**write** : Modifie le nom, le format, l'orientation, les marges ou le numéro d'une feuille.
+
+- En bref : entrée `{doc, sheet_id, name?, format?, width_mm?, height_mm?, orientation?, margins_mm?, order?}` ; sortie `{sheet_id}` ; inverse : `sheet.restore`
+- `order` : nouveau numéro (de 1 au nombre de feuilles) ; les autres feuilles suivent.
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `format` | `A4`, `A3`, `A2`, `A1`, `A0` ou `custom` ou `null` | non |  |
+| `height_mm` | nombre ou `null` | non | Hauteur d'un format personnalisé, en mm. |
+| `margins_mm` | nombre ou tableau de nombre ou `null` | non | Marges en mm : une valeur ou `[haut, droite, bas, gauche]`. |
+| `name` | texte ou `null` | non |  |
+| `order` | entier ou `null` (min 1) | non | Nouveau numéro (place dans le projet, à partir de 1) ; les autres feuilles suivent. |
+| `orientation` | `portrait`, `landscape` ou `null` | non |  |
+| `sheet_id` | texte | oui | Feuille visée. |
+| `width_mm` | nombre ou `null` | non | Largeur d'un format personnalisé, en mm. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `sheet_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `sheet_not_found`.
+
+Schéma : [`commands/sheet.update.schema.json`](commands/sheet.update.schema.json)
+
 ## Planchers (`slab.*`)
 
 Chaque niveau a un plancher **de niveau** (`basis: {kind: "level"}`), créé avec lui, qui couvre
@@ -3517,7 +3686,7 @@ Schéma : [`commands/view.apply.schema.json`](commands/view.apply.schema.json)
 
 **write** : Supprime une vue enregistrée.
 
-- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `view.restore`. Le refus `view_in_use` (vue posée sur une planche) viendra avec les planches (E11).
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `view.restore` ; refus `view_in_use` si la vue est posée sur une feuille (S11.1) : retirer d'abord la fenêtre de vue.
 - Story : S06.6
 
 Entrée :
@@ -3531,7 +3700,7 @@ Sortie :
 
 Aucun champ.
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_in_use`, `view_not_found`.
 
 Schéma : [`commands/view.delete.schema.json`](commands/view.delete.schema.json)
 
@@ -3684,7 +3853,7 @@ Schéma : [`commands/view.plan.set.schema.json`](commands/view.plan.set.schema.j
 
 **read** : Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs.
 
-- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; la vue `3d` arrive avec S06.2 ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `view` peut aussi être l'identifiant d'une feuille (S11.1) : toute la feuille au 1:1 en mm papier (`scale` `1:1`, `bbox` `[0, 0, largeur, hauteur]`), image aux proportions du papier, grand côté de 2048 pixels par défaut ; la vue `3d` arrive avec S06.2 ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
 - Story : S02.4
 
@@ -3698,8 +3867,8 @@ Entrée :
 | `labels` | booléen | non | Superpose l'identifiant court de chaque objet visible. |
 | `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue (ou celui des objets cadrés). |
 | `object_ids` | tableau de texte ou `null` | non | Objets à cadrer. |
-| `view` | texte | non | Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3), d'une vue enregistrée (S06.6) ou d'une autre vue ouverte ; `3d` arrive avec la vue 3D (S06.2). |
-| `width` | entier ou `null` (min 1) | non | Largeur en pixels (1024 par défaut, 4096 au plus). |
+| `view` | texte | non | Vue : `plan` (vue plan du document), identifiant d'une élévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1) ou d'une autre vue ouverte ; `3d` arrive avec la vue 3D (S06.2). |
+| `width` | entier ou `null` (min 1) | non | Largeur en pixels (1024 par défaut, 4096 au plus ; feuille : proportions du papier, grand côté de 2048 par défaut). |
 
 Sortie :
 
@@ -3870,6 +4039,107 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/view.zoom.schema.json`](commands/view.zoom.schema.json)
+
+## Fenêtres de vue (`viewport.*`)
+
+Fenêtres de vue (S11.1) : une vue enregistrée (S06.6, dessinée en plan avec son niveau, ses
+calques, sa phase et sa légende de phase), une élévation (S06.3) ou une coupe (S06.4) posée dans un
+cadre `[x, y, largeur, hauteur]` de la feuille. Un point du dessin va au centre du cadre plus son
+écart au centre de la vue divisé par l'échelle : une longueur L du modèle mesure L / échelle sur la
+feuille. Échelles proposées 1:5, 1:10, 1:20, 1:50, 1:100, 1:200, 1:500, et toute échelle entière
+libre ; sans échelle, celle de la vue. Sans centre réglé, la fenêtre centre l'emprise des objets du
+niveau de la vue (limitée à son cadrage enregistré), ou le dessin entier d'une élévation ou d'une
+coupe, recalculé quand le modèle change. Le dessin est rogné au cadre ; s'il déborde, l'avertissement
+`viewport_clipped` le signale. Le dessin d'une feuille utilise le style standard ; la vue 3D
+arrivera avec S06.2.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `viewport.add` | write | Pose une vue enregistrée, une élévation ou une coupe dans un cadre de la feuille, à l'échelle choisie. |
+| `viewport.delete` | write | Retire une fenêtre de vue de sa feuille. |
+| `viewport.update` | write | Modifie le cadre, l'échelle ou le centrage d'une fenêtre de vue. |
+
+### `viewport.add`
+
+**write** : Pose une vue enregistrée, une élévation ou une coupe dans un cadre de la feuille, à l'échelle choisie.
+
+- En bref : entrée `{doc, sheet_id, view_id, rect_mm: [x, y, largeur, hauteur], scale?: "1:50"|50, center?: [x, y], viewport_id?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
+- Cadre vide ou hors de la feuille : `invalid_input`.
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `center` | tableau de nombre ou `null` | non | Point du dessin au centre du cadre, en mm ; par défaut le centre du dessin. |
+| `doc` | texte | oui | Document visé. |
+| `rect_mm` | tableau de nombre | oui | Cadre `[x, y, largeur, hauteur]` en mm sur la feuille, coin bas gauche en `x, y`. |
+| `scale` | texte ou entier (min 0) ou `null` | non | Échelle `"1:50"` ou dénominateur ; par défaut celle de la vue. Proposées : 1:5, 1:10, 1:20, 1:50, 1:100, 1:200, 1:500 ; toute autre échelle entière est acceptée. |
+| `sheet_id` | texte | oui | Feuille visée. |
+| `view_id` | texte | oui | Vue posée : vue enregistrée (S06.6), élévation (S06.3) ou coupe (S06.4). |
+| `viewport_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `viewport_id` | texte | oui |  |
+| `warnings` | tableau de Warning | oui | `viewport_clipped` si le dessin déborde du cadre (il y est rogné). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `sheet_not_found`, `view_not_found`.
+
+Schéma : [`commands/viewport.add.schema.json`](commands/viewport.add.schema.json)
+
+### `viewport.delete`
+
+**write** : Retire une fenêtre de vue de sa feuille.
+
+- En bref : entrée `{doc, viewport_id}` ; sortie `{}` ; inverse : `sheet.restore`
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `viewport_id` | texte | oui | Fenêtre visée. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `viewport_not_found`.
+
+Schéma : [`commands/viewport.delete.schema.json`](commands/viewport.delete.schema.json)
+
+### `viewport.update`
+
+**write** : Modifie le cadre, l'échelle ou le centrage d'une fenêtre de vue.
+
+- En bref : entrée `{doc, viewport_id, rect_mm?, scale?: "1:50"|50|null, center?: [x, y]|null}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
+- `null` rend l'échelle de la vue ou le centrage automatique.
+- Story : S11.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `center` | tableau de nombre ou `null` | non | Point du dessin au centre du cadre ; `null` : centre du dessin, recalculé. |
+| `doc` | texte | oui | Document visé. |
+| `rect_mm` | tableau de nombre ou `null` | non | Cadre `[x, y, largeur, hauteur]` en mm sur la feuille. |
+| `scale` | texte ou entier (min 0) ou `null` | non | Échelle `"1:50"` ou dénominateur ; `null` : celle de la vue. |
+| `viewport_id` | texte | oui | Fenêtre visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `viewport_id` | texte | oui |  |
+| `warnings` | tableau de Warning | oui | `viewport_clipped` si le dessin déborde du cadre (il y est rogné). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `viewport_not_found`.
+
+Schéma : [`commands/viewport.update.schema.json`](commands/viewport.update.schema.json)
 
 ## Murs (`wall.*`)
 

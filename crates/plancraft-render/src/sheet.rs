@@ -1,0 +1,332 @@
+//! Dessin vectoriel d'une feuille de mise en page (S11.1).
+//!
+//! [`sheet_scene`] traduit une feuille en une [`Scene`] en millimètres papier : cadre, puis
+//! chaque fenêtre de vue, dont le dessin (plan d'une vue enregistrée, élévation, coupe) est
+//! recalculé depuis le modèle, ramené à l'échelle de la fenêtre et rogné à son cadre. C'est la
+//! même scène pour l'écran ([`render_sheet`], `view.render`) et pour l'export PDF (S11.3) : le
+//! papier et l'écran ne peuvent pas diverger.
+//!
+//! La scène se dessine à l'échelle 1:1 : traits, hachures et textes, définis en mm papier dans
+//! les styles, gardent l'épaisseur qu'ils ont sur le papier.
+
+use plancraft_commands::sheet::{placement, plan_level, PlacedView, Placement};
+use plancraft_commands::CommandError;
+use plancraft_model::{Project, ProjectId, Sheet, Viewport};
+
+use crate::scene::{Item, Layer, Point, Scene, Shape};
+
+/// Catégorie du cadre de la feuille (style : trait par défaut).
+pub const FRAME_CATEGORY: &str = "sheet_frame";
+/// Retrait de la légende des phases dans le coin haut gauche de sa fenêtre, en mm papier.
+const LEGEND_INSET: f64 = 3.0;
+
+/// Dessin d'une vue posée, dans le repère de la vue, et niveau de scène à retenir.
+fn view_scene(
+    p: &Project,
+    v: PlacedView<'_>,
+    scale: u32,
+) -> Result<(Scene, Option<ProjectId>), CommandError> {
+    match v {
+        PlacedView::Plan(saved) => {
+            // Mêmes étapes que `view.render` d'une vue enregistrée (S06.6/REQ-06).
+            let hidden: Vec<ProjectId> = match &saved.layers {
+                None => Vec::new(),
+                Some(visible) => p
+                    .layers
+                    .iter()
+                    .map(|l| l.id)
+                    .filter(|id| !visible.contains(id))
+                    .collect(),
+            };
+            let phased = plancraft_commands::phase::visible_project(p, saved.phase);
+            let shown = plancraft_commands::layer::visible_project(&phased, &hidden);
+            let mut scene = crate::plan_scene(&shown);
+            if let Some(phase) = saved.phase {
+                crate::phase::apply(&mut scene, &shown, phase);
+            }
+            scene
+                .items
+                .extend(crate::dimension::plan_items(p, scale, &hidden)?);
+            Ok((scene, plan_level(p, saved)))
+        }
+        PlacedView::Elevation(e) => {
+            let e = plancraft_model::Elevation { scale, ..e.clone() };
+            let (scene, _) = crate::elevation::elevation_scene(p, &e)?;
+            Ok((scene, Some(e.id)))
+        }
+        PlacedView::Section(s) => {
+            let s = plancraft_model::Section { scale, ..s.clone() };
+            let (scene, _) = crate::section::section_scene(p, &s)?;
+            Ok((scene, Some(s.id)))
+        }
+    }
+}
+
+/// Polygone rogné à un rectangle `[xmin, ymin, xmax, ymax]` (Sutherland-Hodgman).
+pub fn clip_polygon(poly: &[Point], r: [f64; 4]) -> Vec<Point> {
+    let mut out: Vec<Point> = poly.to_vec();
+    // Chaque bord : (axe, limite, garder au-dessus).
+    for (axis, limit, above) in [
+        (0, r[0], true),
+        (0, r[2], false),
+        (1, r[1], true),
+        (1, r[3], false),
+    ] {
+        if out.is_empty() {
+            break;
+        }
+        let inside = |p: &Point| {
+            if above {
+                p[axis] >= limit
+            } else {
+                p[axis] <= limit
+            }
+        };
+        let input = std::mem::take(&mut out);
+        for i in 0..input.len() {
+            let cur = input[i];
+            let prev = input[(i + input.len() - 1) % input.len()];
+            let cross = |a: Point, b: Point| {
+                let t = (limit - a[axis]) / (b[axis] - a[axis]);
+                [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
+            };
+            match (inside(&prev), inside(&cur)) {
+                (true, true) => out.push(cur),
+                (true, false) => out.push(cross(prev, cur)),
+                (false, true) => {
+                    out.push(cross(prev, cur));
+                    out.push(cur);
+                }
+                (false, false) => {}
+            }
+        }
+    }
+    out
+}
+
+/// Ligne brisée rognée à un rectangle : morceaux restés dedans (Liang-Barsky par segment).
+pub fn clip_polyline(line: &[Point], r: [f64; 4]) -> Vec<Vec<Point>> {
+    let mut runs: Vec<Vec<Point>> = Vec::new();
+    let mut cur: Vec<Point> = Vec::new();
+    for w in line.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let (mut t0, mut t1) = (0.0f64, 1.0f64);
+        let mut visible = true;
+        for (p, q) in [
+            (-d[0], a[0] - r[0]),
+            (d[0], r[2] - a[0]),
+            (-d[1], a[1] - r[1]),
+            (d[1], r[3] - a[1]),
+        ] {
+            if p == 0.0 {
+                if q < 0.0 {
+                    visible = false;
+                    break;
+                }
+            } else {
+                let t = q / p;
+                if p < 0.0 {
+                    t0 = t0.max(t);
+                } else {
+                    t1 = t1.min(t);
+                }
+            }
+        }
+        if !visible || t0 > t1 {
+            if cur.len() >= 2 {
+                runs.push(std::mem::take(&mut cur));
+            }
+            cur.clear();
+            continue;
+        }
+        let pa = [a[0] + t0 * d[0], a[1] + t0 * d[1]];
+        let pb = [a[0] + t1 * d[0], a[1] + t1 * d[1]];
+        if cur.last() != Some(&pa) {
+            if cur.len() >= 2 {
+                runs.push(std::mem::take(&mut cur));
+            }
+            cur = vec![pa];
+        }
+        cur.push(pb);
+        if t1 < 1.0 {
+            runs.push(std::mem::take(&mut cur));
+        }
+    }
+    if cur.len() >= 2 {
+        runs.push(cur);
+    }
+    runs
+}
+
+/// Éléments d'une vue ramenés sur la feuille : points passés au repère papier, formes rognées
+/// au cadre de la fenêtre.
+fn place_items(items: &[&Item], pl: &Placement, sheet: ProjectId, out: &mut Vec<Item>) {
+    let clip = pl.clip();
+    let map = |pts: &[Point]| -> Vec<Point> { pts.iter().map(|p| pl.to_paper(*p)).collect() };
+    for it in items {
+        let layers: Vec<Layer> = it
+            .layers
+            .iter()
+            .filter_map(|l| {
+                let polygon = clip_polygon(&map(&l.polygon), clip);
+                (polygon.len() >= 3).then(|| Layer {
+                    polygon,
+                    material: l.material.clone(),
+                })
+            })
+            .collect();
+        let shapes: Vec<Shape> = match &it.shape {
+            Shape::Polygon(poly) => {
+                let c = clip_polygon(&map(poly), clip);
+                if c.len() >= 3 {
+                    vec![Shape::Polygon(c)]
+                } else {
+                    Vec::new()
+                }
+            }
+            Shape::Polyline(line) => clip_polyline(&map(line), clip)
+                .into_iter()
+                .map(Shape::Polyline)
+                .collect(),
+        };
+        for (k, shape) in shapes.into_iter().enumerate() {
+            out.push(Item {
+                object_id: it.object_id,
+                level_id: sheet,
+                category: it.category.clone(),
+                version: it.version
+                    ^ crate::model::fingerprint(shape.points()).rotate_left(k as u32 + 1),
+                shape,
+                // Les couches suivent le premier morceau de leur forme.
+                layers: if k == 0 { layers.clone() } else { Vec::new() },
+                stroke: it.stroke,
+            });
+        }
+    }
+}
+
+/// Cadre de la feuille (REQ-03).
+fn frame_item(sheet: &Sheet) -> Item {
+    let f = sheet.frame();
+    let ring = vec![
+        [f[0], f[1]],
+        [f[2], f[1]],
+        [f[2], f[3]],
+        [f[0], f[3]],
+        [f[0], f[1]],
+    ];
+    Item {
+        object_id: ProjectId::nil(),
+        level_id: sheet.id,
+        category: FRAME_CATEGORY.into(),
+        version: crate::model::fingerprint(&ring),
+        shape: Shape::Polyline(ring),
+        layers: Vec::new(),
+        stroke: true,
+    }
+}
+
+/// Dessin d'une fenêtre de vue sur la feuille ; rien si la vue posée n'existe plus.
+fn viewport_items(
+    p: &Project,
+    sheet: &Sheet,
+    vp: &Viewport,
+    scene: &mut Scene,
+) -> Result<(), CommandError> {
+    let Some((pl, v, _)) = placement(p, vp) else {
+        return Ok(());
+    };
+    let (view, level) = view_scene(p, v, pl.scale)?;
+    let items: Vec<&Item> = view
+        .items
+        .iter()
+        .filter(|it| Some(it.level_id) == level)
+        .collect();
+    place_items(&items, &pl, sheet.id, &mut scene.items);
+    for (k, look) in view.phase_looks {
+        scene.phase_looks.entry(k).or_insert(look);
+    }
+    // Légende des phases d'une vue de phase (S16.1/REQ-08), dans le coin haut gauche du cadre.
+    if let PlacedView::Plan(saved) = v {
+        if let Some(phase) = saved
+            .phase
+            .filter(|ph| !crate::phase::legend_states(*ph).is_empty())
+        {
+            let r = vp.rect_mm;
+            let at = [r[0] + LEGEND_INSET, r[1] + r[3] - LEGEND_INSET];
+            let legend = crate::phase::legend(p, phase, at, 1.0, sheet.id);
+            scene.items.extend(legend.items);
+            for (k, look) in legend.phase_looks {
+                scene.phase_looks.entry(k).or_insert(look);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Scène vectorielle d'une feuille, en mm papier, tous ses éléments au « niveau » de la feuille
+/// (`sheet.id`) : cadre, puis fenêtres de vue dans leur ordre.
+pub fn sheet_scene(p: &Project, sheet: &Sheet) -> Result<Scene, CommandError> {
+    let mut scene = Scene {
+        items: vec![frame_item(sheet)],
+        ..Scene::default()
+    };
+    for vp in &sheet.viewports {
+        viewport_items(p, sheet, vp, &mut scene)?;
+    }
+    Ok(scene)
+}
+
+/// Taille d'image d'une feuille : celle demandée, l'autre côté (ou les deux, grand côté
+/// `long_side`) dans les proportions du papier.
+pub fn image_size(
+    sheet: &Sheet,
+    width: Option<u32>,
+    height: Option<u32>,
+    long_side: u32,
+) -> [u32; 2] {
+    let [w, h] = sheet.size();
+    let ratio = h / w;
+    match (width, height) {
+        (Some(a), Some(b)) => [a, b],
+        (Some(a), None) => [a, (f64::from(a) * ratio).round().max(1.0) as u32],
+        (None, Some(b)) => [(f64::from(b) / ratio).round().max(1.0) as u32, b],
+        (None, None) if w >= h => [
+            long_side,
+            (f64::from(long_side) * ratio).round().max(1.0) as u32,
+        ],
+        (None, None) => [
+            (f64::from(long_side) / ratio).round().max(1.0) as u32,
+            long_side,
+        ],
+    }
+}
+
+/// Vue 1:1 qui montre toute la feuille dans une image de `size` pixels.
+pub fn sheet_view(sheet: &Sheet, size: [u32; 2]) -> plancraft_commands::view::PlanView {
+    let [w, h] = sheet.size();
+    let k = (f64::from(size[0]) / w).min(f64::from(size[1]) / h);
+    plancraft_commands::view::PlanView {
+        level_id: Some(sheet.id),
+        scale: 1,
+        grid: false,
+        center: [w / 2.0, h / 2.0],
+        zoom: k / plancraft_commands::view::PX_PER_MM,
+        viewport: [size[0].max(1), size[1].max(1)],
+        ..Default::default()
+    }
+}
+
+/// Image d'une feuille entière, de `size` pixels.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn render_sheet(
+    renderer: &mut crate::PlanRenderer,
+    p: &Project,
+    sheet: &Sheet,
+    size: [u32; 2],
+) -> Result<crate::Image, CommandError> {
+    let scene = sheet_scene(p, sheet)?;
+    let view = sheet_view(sheet, size);
+    Ok(renderer.render(&scene, &view, Some(sheet.id)))
+}

@@ -1,0 +1,135 @@
+//! Feuilles de mise en page (S11.1) : planches de format ISO 216 (A4 à A0) ou personnalisé, avec
+//! marges, cadre et fenêtres de vue à l'échelle.
+//!
+//! Les coordonnées d'une feuille sont des millimètres papier, origine au coin bas gauche, `y`
+//! vers le haut (comme le modèle et le PDF). Une fenêtre de vue ne garde que la vue posée, son
+//! cadre, son échelle et son centrage : le dessin est recalculé depuis le modèle à chaque
+//! lecture (REQ-10).
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::ProjectId;
+
+/// Marges par défaut d'une feuille, en mm.
+pub const DEFAULT_SHEET_MARGIN: f64 = 10.0;
+
+/// Format de papier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum PaperFormat {
+    A4,
+    A3,
+    A2,
+    A1,
+    A0,
+    /// Format personnalisé : dimensions dans `size_mm`.
+    #[serde(rename = "custom")]
+    Custom,
+}
+
+impl PaperFormat {
+    /// Formats de la série A (ISO 216), du plus petit au plus grand.
+    pub const ISO: [PaperFormat; 5] = [Self::A4, Self::A3, Self::A2, Self::A1, Self::A0];
+
+    /// Dimensions ISO 216 en portrait `[largeur, hauteur]` en mm ; aucune pour `custom`.
+    pub fn iso_size(self) -> Option<[f64; 2]> {
+        match self {
+            Self::A4 => Some([210.0, 297.0]),
+            Self::A3 => Some([297.0, 420.0]),
+            Self::A2 => Some([420.0, 594.0]),
+            Self::A1 => Some([594.0, 841.0]),
+            Self::A0 => Some([841.0, 1189.0]),
+            Self::Custom => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::A4 => "A4",
+            Self::A3 => "A3",
+            Self::A2 => "A2",
+            Self::A1 => "A1",
+            Self::A0 => "A0",
+            Self::Custom => "custom",
+        }
+    }
+}
+
+/// Orientation d'une feuille.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Orientation {
+    /// Grand côté vertical.
+    Portrait,
+    /// Grand côté horizontal.
+    Landscape,
+}
+
+/// Feuille de mise en page (S11.1). Son numéro est sa place dans `Project::sheets`, à partir
+/// de 1 (REQ-11).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Sheet {
+    /// Identifiant stable (UUID v7), qui sert aussi d'identifiant de vue (`view.render`).
+    pub id: ProjectId,
+    /// Nom affiché.
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Format de papier.
+    pub format: PaperFormat,
+    /// Dimensions d'un format personnalisé `[largeur, hauteur]` en mm, rangées ensuite selon
+    /// l'orientation ; absentes pour un format ISO.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_mm: Option<[f64; 2]>,
+    /// Orientation.
+    pub orientation: Orientation,
+    /// Marges `[haut, droite, bas, gauche]` en mm ; le cadre est tracé à cette distance des
+    /// bords (REQ-03).
+    pub margins_mm: [f64; 4],
+    /// Fenêtres de vue, dans l'ordre de dessin.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub viewports: Vec<Viewport>,
+}
+
+impl Sheet {
+    /// Dimensions de la feuille `[largeur, hauteur]` en mm, orientation appliquée.
+    pub fn size(&self) -> [f64; 2] {
+        let [a, b] = self
+            .format
+            .iso_size()
+            .or(self.size_mm)
+            .unwrap_or([210.0, 297.0]);
+        let (short, long) = (a.min(b), a.max(b));
+        match self.orientation {
+            Orientation::Portrait => [short, long],
+            Orientation::Landscape => [long, short],
+        }
+    }
+
+    /// Cadre de la feuille `[xmin, ymin, xmax, ymax]` en mm : bords moins les marges.
+    pub fn frame(&self) -> [f64; 4] {
+        let [w, h] = self.size();
+        let [top, right, bottom, left] = self.margins_mm;
+        [left, bottom, w - right, h - top]
+    }
+}
+
+/// Fenêtre de vue (S11.1) : une vue posée dans un cadre de la feuille.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Viewport {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Vue posée : vue enregistrée (S06.6), élévation (S06.3) ou coupe (S06.4).
+    pub view_id: ProjectId,
+    /// Cadre `[x, y, largeur, hauteur]` en mm sur la feuille, coin bas gauche en `x, y`.
+    pub rect_mm: [f64; 4],
+    /// Dénominateur de l'échelle (50 pour 1:50) ; absent : celle de la vue posée.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1, max = 100_000))]
+    pub scale: Option<u32>,
+    /// Point du modèle au centre du cadre, en mm ; absent : centre du dessin de la vue, recalculé
+    /// à chaque lecture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub center: Option<[f64; 2]>,
+}

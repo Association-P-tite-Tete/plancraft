@@ -820,3 +820,51 @@ fn s06_4_coupes_et_migration() {
     assert!(v20.get("sections").is_none());
     assert_eq!(plancraft_model::v20_to_v21(v20.clone()).unwrap(), v20);
 }
+
+/// S11.1 : feuilles de mise en page (format v22), relues à l'identique ; un fichier v21 n'a rien
+/// à réécrire.
+#[test]
+fn s11_1_feuilles_et_migration() {
+    use plancraft_model::{Orientation, PaperFormat, Sheet, Viewport};
+    let mut p = sample();
+    let view = p.views[0].id;
+    p.sheets.push(Sheet {
+        id: id(90),
+        name: "Plans".into(),
+        format: PaperFormat::A3,
+        size_mm: None,
+        orientation: Orientation::Landscape,
+        margins_mm: [10.0, 10.0, 10.0, 20.0],
+        viewports: vec![Viewport {
+            id: id(91),
+            view_id: view,
+            rect_mm: [20.0, 20.0, 200.0, 150.0],
+            scale: Some(50),
+            center: None,
+        }],
+    });
+    p.sheets.push(Sheet {
+        id: id(92),
+        name: "Bandeau".into(),
+        format: PaperFormat::Custom,
+        size_mm: Some([1000.0, 300.0]),
+        orientation: Orientation::Portrait,
+        margins_mm: [5.0; 4],
+        viewports: Vec::new(),
+    });
+    assert_eq!(p.sheets[0].size(), [420.0, 297.0]);
+    assert_eq!(p.sheets[0].frame(), [20.0, 10.0, 410.0, 287.0]);
+    assert_eq!(p.sheets[1].size(), [300.0, 1000.0]);
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["sheets"][0]["format"], "A3");
+    assert_eq!(v["sheets"][1]["format"], "custom");
+    assert_eq!(v["sheets"][0]["orientation"], "landscape");
+    let mut bad = v.clone();
+    bad["sheets"][0]["format"] = json!("B5");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    let v21: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v21.get("sheets").is_none());
+    assert_eq!(plancraft_model::v21_to_v22(v21.clone()).unwrap(), v21);
+}

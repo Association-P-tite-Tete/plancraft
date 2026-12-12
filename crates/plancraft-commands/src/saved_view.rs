@@ -381,12 +381,18 @@ impl CommandInfo for ViewDelete {
     type Output = Nothing;
     const NAME: &'static str = "view.delete";
     const SUMMARY_KEY: &'static str = "view-delete-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found"];
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "view_in_use"];
 }
 impl Mutation<Workspace> for ViewDelete {
     fn run(&self, input: DeleteInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
         let p = &mut ws.doc_mut(&input.doc)?.project;
         find(p, input.view_id)?;
+        // Vue posée sur une feuille (REQ-09, S11.1).
+        if crate::sheet::uses_view(p, input.view_id) {
+            return Err(CommandError::new("view_in_use")
+                .param("view_id", input.view_id.to_string())
+                .at("/view_id"));
+        }
         let before = p.views.clone();
         p.views.retain(|v| v.id != input.view_id);
         Ok(Done {

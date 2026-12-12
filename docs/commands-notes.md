@@ -829,6 +829,76 @@ ses extrémités en trait fort, une flèche dans le sens de vue et le nom à cha
 - `thickness` : plus petite dimension de la partie coupée, en mm ; marches d'un escalier coupé : une seule partie au profil en marches.
 - Story : S06.4
 
+# Domaine sheet : Feuilles de mise en page
+
+Feuilles de mise en page (S11.1) : formats ISO 216 A4 (210 × 297) à A0 (841 × 1189) ou format
+personnalisé en mm (5000 mm de côté au plus), portrait (grand côté vertical) ou paysage, marges
+réglables (10 mm par défaut) et cadre tracé à leur distance des bords. Repère d'une feuille : mm
+papier, origine au coin bas gauche, `y` vers le haut. Le numéro d'une feuille est sa place dans le
+projet, à partir de 1 : réordonner ou supprimer renumérote les autres. Le projet ne garde que les
+réglages ; le dessin de la feuille est recalculé depuis le modèle à chaque lecture, par une scène
+vectorielle unique (`plancraft_render::sheet::sheet_scene`) qui sert à l'écran (`view.render` de
+la feuille) et servira à l'export PDF (S11.3). Formats ANSI et échelles impériales : S22.5 ;
+cartouche : S11.2.
+
+## sheet.create
+
+- En bref : entrée `{doc, name, format: "A4"|"A3"|"A2"|"A1"|"A0"|"custom", width_mm?, height_mm?, orientation: "portrait"|"landscape", margins_mm?: mm|[haut, droite, bas, gauche], sheet_id?}` ; sortie `{sheet_id, number}` ; inverse : `sheet.restore`
+- `width_mm` et `height_mm` seulement (et obligatoirement) pour `custom` ; ils sont rangés selon l'orientation. Marges qui ne laissent aucun cadre : `invalid_input`.
+- Story : S11.1
+
+## sheet.update
+
+- En bref : entrée `{doc, sheet_id, name?, format?, width_mm?, height_mm?, orientation?, margins_mm?, order?}` ; sortie `{sheet_id}` ; inverse : `sheet.restore`
+- `order` : nouveau numéro (de 1 au nombre de feuilles) ; les autres feuilles suivent.
+- Story : S11.1
+
+## sheet.delete
+
+- En bref : entrée `{doc, sheet_id}` ; sortie `{}` ; inverse : `sheet.restore` ; supprime aussi les fenêtres de vue de la feuille
+- Story : S11.1
+
+## sheet.restore
+
+- En bref : inverse commun des commandes `sheet.*` et `viewport.*` : remet la liste complète des feuilles, fenêtres comprises
+- Story : S11.1
+
+## sheet.list
+
+- En bref : entrée `{doc}` ; sortie `{sheets: [{sheet_id, number, name, format, orientation, size_mm: [largeur, hauteur], margins_mm, frame_mm: [xmin, ymin, xmax, ymax], viewports: [{viewport_id, view_id, kind: "plan"|"elevation"|"section"|"missing", view_name?, rect_mm, scale?, scale_override?, center?, center_fixed, window?, clipped}]}]}`
+- `scale` : échelle effective ; `window` : partie du dessin visible dans le cadre ; `clipped` : le dessin déborde du cadre et y est rogné ; `missing` : l'élévation ou la coupe posée a été supprimée (cadre vide).
+- Story : S11.1
+
+# Domaine viewport : Fenêtres de vue
+
+Fenêtres de vue (S11.1) : une vue enregistrée (S06.6, dessinée en plan avec son niveau, ses
+calques, sa phase et sa légende de phase), une élévation (S06.3) ou une coupe (S06.4) posée dans un
+cadre `[x, y, largeur, hauteur]` de la feuille. Un point du dessin va au centre du cadre plus son
+écart au centre de la vue divisé par l'échelle : une longueur L du modèle mesure L / échelle sur la
+feuille. Échelles proposées 1:5, 1:10, 1:20, 1:50, 1:100, 1:200, 1:500, et toute échelle entière
+libre ; sans échelle, celle de la vue. Sans centre réglé, la fenêtre centre l'emprise des objets du
+niveau de la vue (limitée à son cadrage enregistré), ou le dessin entier d'une élévation ou d'une
+coupe, recalculé quand le modèle change. Le dessin est rogné au cadre ; s'il déborde, l'avertissement
+`viewport_clipped` le signale. Le dessin d'une feuille utilise le style standard ; la vue 3D
+arrivera avec S06.2.
+
+## viewport.add
+
+- En bref : entrée `{doc, sheet_id, view_id, rect_mm: [x, y, largeur, hauteur], scale?: "1:50"|50, center?: [x, y], viewport_id?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
+- Cadre vide ou hors de la feuille : `invalid_input`.
+- Story : S11.1
+
+## viewport.update
+
+- En bref : entrée `{doc, viewport_id, rect_mm?, scale?: "1:50"|50|null, center?: [x, y]|null}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
+- `null` rend l'échelle de la vue ou le centrage automatique.
+- Story : S11.1
+
+## viewport.delete
+
+- En bref : entrée `{doc, viewport_id}` ; sortie `{}` ; inverse : `sheet.restore`
+- Story : S11.1
+
 # Domaine dimension : Cotes
 
 Cotation automatique (S07.1). Le projet garde, par niveau (vue plan) ou par élévation, les options
@@ -943,7 +1013,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.render
 
-- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; la vue `3d` arrive avec S06.2 ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `view` peut aussi être l'identifiant d'une feuille (S11.1) : toute la feuille au 1:1 en mm papier (`scale` `1:1`, `bbox` `[0, 0, largeur, hauteur]`), image aux proportions du papier, grand côté de 2048 pixels par défaut ; la vue `3d` arrive avec S06.2 ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
 - Story : S02.4
 
@@ -961,7 +1031,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.delete
 
-- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `view.restore`. Le refus `view_in_use` (vue posée sur une planche) viendra avec les planches (E11).
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `view.restore` ; refus `view_in_use` si la vue est posée sur une feuille (S11.1) : retirer d'abord la fenêtre de vue.
 - Story : S06.6
 
 ## view.restore
