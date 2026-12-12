@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Pose un appareil électrique (prise, commande, point lumineux, point spécialisé) ; un appareil mural s'accroche à la face de mur la plus proche.",
+  "description": "Pose un appareil électrique (prise, commande, point lumineux, point spécialisé) ; un appareil mural s'accroche à la face de mur à moins de 200 mm (proposée jusqu'à 500 mm), un appareil au plafond suit la pente du plafond.",
   "errors": [
     "command_not_found",
     "doc_not_found",
@@ -102,6 +102,91 @@
             "const": "ev_charger",
             "description": "Borne ou prise de recharge de véhicule électrique.",
             "type": "string"
+          },
+          {
+            "const": "double_switch",
+            "description": "Interrupteur double allumage (deux circuits d'éclairage depuis un même boîtier).",
+            "type": "string"
+          },
+          {
+            "const": "intermediate_switch",
+            "description": "Permutateur (troisième point de commande ou plus d'un va-et-vient).",
+            "type": "string"
+          },
+          {
+            "const": "pilot_light_switch",
+            "description": "Interrupteur à voyant lumineux.",
+            "type": "string"
+          },
+          {
+            "const": "dimmer",
+            "description": "Interrupteur variateur.",
+            "type": "string"
+          },
+          {
+            "const": "shutter_control",
+            "description": "Commande de volet roulant (montée, arrêt, descente).",
+            "type": "string"
+          },
+          {
+            "const": "spotlight",
+            "description": "Spot encastré ou projecteur.",
+            "type": "string"
+          },
+          {
+            "const": "batten_light",
+            "description": "Réglette ou tube lumineux (éclairage linéaire).",
+            "type": "string"
+          },
+          {
+            "const": "waterproof_light",
+            "description": "Luminaire étanche.",
+            "type": "string"
+          },
+          {
+            "const": "waterproof_socket",
+            "description": "Prise étanche (à clapet).",
+            "type": "string"
+          },
+          {
+            "const": "tv_socket",
+            "description": "Prise TV / antenne (coaxiale).",
+            "type": "string"
+          },
+          {
+            "const": "usb_socket",
+            "description": "Prise chargeur USB.",
+            "type": "string"
+          },
+          {
+            "const": "heating_outlet",
+            "description": "Sortie de câble chauffage (radiateur électrique à fil pilote).",
+            "type": "string"
+          },
+          {
+            "const": "distribution_board",
+            "description": "Tableau électrique général (gaine technique logement).",
+            "type": "string"
+          },
+          {
+            "const": "communication_box",
+            "description": "Coffret de communication.",
+            "type": "string"
+          },
+          {
+            "const": "junction_box",
+            "description": "Boîte de dérivation ou de connexion.",
+            "type": "string"
+          },
+          {
+            "const": "ventilation",
+            "description": "Bouche ou groupe de ventilation mécanique contrôlée.",
+            "type": "string"
+          },
+          {
+            "const": "earth_electrode",
+            "description": "Prise de terre (mise à la terre de l'installation).",
+            "type": "string"
           }
         ]
       }
@@ -122,7 +207,7 @@
         "type": "string"
       },
       "height": {
-        "description": "Hauteur de pose en mm ; par défaut celle du type.",
+        "description": "Hauteur de pose en mm (appareil mural) ; par défaut celle du type. Refusée au plafond :\nla hauteur y suit le plafond au point de l'appareil (voir `suspension`).",
         "format": "double",
         "minimum": 0.0,
         "type": [
@@ -164,6 +249,15 @@
           "null"
         ]
       },
+      "suspension": {
+        "description": "Suspension d'un appareil au plafond (luminaire suspendu, tige), en mm sous le plafond ;\n0 par défaut. Refusée pour un appareil mural.",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
       "wall_id": {
         "description": "Mur imposé pour l'accroche (appareil mural seulement).",
         "format": "uuid",
@@ -185,6 +279,26 @@
   "kind": "write",
   "output": {
     "$defs": {
+      "SnapState": {
+        "description": "Accrochage d'un appareil, rendu par `elec.place` et `elec.update`.",
+        "oneOf": [
+          {
+            "const": "attached",
+            "description": "Accroché à une face de mur (mur imposé, ou face à moins de [`SNAP_ATTACH_DISTANCE`]).",
+            "type": "string"
+          },
+          {
+            "const": "suggested",
+            "description": "Libre, mais une face de mur est proposée (entre [`SNAP_ATTACH_DISTANCE`] et\n[`SNAP_SUGGEST_DISTANCE`]) : `suggested_wall_id`, `suggested_point` ; `elec.update` avec\nce `wall_id` l'y accroche.",
+            "type": "string"
+          },
+          {
+            "const": "free",
+            "description": "Libre : appareil au plafond, ou mural loin de tout mur.",
+            "type": "string"
+          }
+        ]
+      },
       "Warning": {
         "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
         "properties": {
@@ -214,6 +328,7 @@
         "type": "string"
       },
       "height": {
+        "description": "Hauteur de pose en mm (au plafond : plafond au point, moins la suspension).",
         "format": "double",
         "type": "number"
       },
@@ -229,6 +344,31 @@
       },
       "room_id": {
         "description": "Pièce qui contient l'appareil.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "snap": {
+        "$ref": "#/$defs/SnapState",
+        "description": "Accrochage : `attached` (collé à la face, mur dans `wall_id`), `suggested` (libre, face\nproposée entre 200 et 500 mm) ou `free`."
+      },
+      "suggested_point": {
+        "description": "Pied de la ligne d'attache sur la face proposée (`snap: suggested`).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "suggested_wall_id": {
+        "description": "Mur proposé (`snap: suggested`) : `elec.update` avec ce `wall_id` y accroche l'appareil.",
         "format": "uuid",
         "type": [
           "string",
@@ -253,6 +393,7 @@
     },
     "required": [
       "device_id",
+      "snap",
       "point",
       "height",
       "warnings"

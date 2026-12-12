@@ -4,9 +4,11 @@
 //! Un appareil (prise, commande, point lumineux, point spécialisé) appartient à un niveau. Le
 //! catalogue (`data/elec/devices.json`) donne sa pose, murale ou au plafond, et sa hauteur par
 //! défaut, valeur usuelle sans portée réglementaire (les contrôles de hauteur relèvent du
-//! référentiel de règles, S08.4). Un appareil mural s'accroche à la face de mur la plus proche,
-//! regarde vers la pièce et suit le mur quand il bouge ([`follow_walls`]). Sa pièce se déduit de
-//! sa position à chaque lecture. Les symboles de plan viennent du jeu du pays du projet
+//! référentiel de règles, S08.4). Un appareil mural s'accroche à la face de mur la plus proche
+//! (accrochage ferme à moins de [`SNAP_ATTACH_DISTANCE`], simple proposition jusqu'à
+//! [`SNAP_SUGGEST_DISTANCE`]), regarde vers la pièce et suit le mur quand il bouge
+//! ([`follow_walls`]). Un appareil au plafond suit la pente du plafond de sa pièce, moins sa
+//! suspension ([`ceiling_device_height`]). Sa pièce se déduit de sa position à chaque lecture. Les symboles de plan viennent du jeu du pays du projet
 //! (`data/symbols/<jeu>/elec.json`), le jeu français à défaut ([`symbol_set`]).
 
 use std::collections::BTreeMap;
@@ -24,9 +26,30 @@ use crate::project::Workspace;
 use crate::wall::{invalid, level_not_found};
 use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
 
-/// Distance maximale entre le point donné et une face de mur pour qu'un appareil mural s'y
-/// accroche sans mur imposé, en mm (tolérance de saisie, pas une règle).
-pub const SNAP_DISTANCE: f64 = 500.0;
+/// Accrochage ferme (décision du 2026-12-12) : à moins de cette distance d'une face de mur, en
+/// mm, un appareil mural sans mur imposé se colle au parement, orienté perpendiculairement au
+/// mur vers la pièce (tolérance de saisie, pas une règle).
+pub const SNAP_ATTACH_DISTANCE: f64 = 200.0;
+
+/// Attraction douce (décision du 2026-12-12) : au-delà de [`SNAP_ATTACH_DISTANCE`] et jusqu'à
+/// cette distance, en mm, l'appareil reste libre (prise de sol, îlot) ; la commande propose
+/// seulement la face la plus proche (ligne d'attache, [`SnapState::Suggested`]). Au-delà :
+/// appareil libre, sans proposition.
+pub const SNAP_SUGGEST_DISTANCE: f64 = 500.0;
+
+/// Accrochage d'un appareil, rendu par `elec.place` et `elec.update`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SnapState {
+    /// Accroché à une face de mur (mur imposé, ou face à moins de [`SNAP_ATTACH_DISTANCE`]).
+    Attached,
+    /// Libre, mais une face de mur est proposée (entre [`SNAP_ATTACH_DISTANCE`] et
+    /// [`SNAP_SUGGEST_DISTANCE`]) : `suggested_wall_id`, `suggested_point` ; `elec.update` avec
+    /// ce `wall_id` l'y accroche.
+    Suggested,
+    /// Libre : appareil au plafond, ou mural loin de tout mur.
+    Free,
+}
 
 /// Recul depuis la face du mur pour chercher la pièce d'un appareil accroché, en mm : la face
 /// est le bord même de la pièce.
@@ -40,7 +63,7 @@ const ROOM_PROBE: f64 = 10.0;
 pub enum Mounting {
     /// Accroché à la face de mur la plus proche.
     Wall,
-    /// Au plafond, à la hauteur sous plafond du niveau.
+    /// Au plafond : hauteur du plafond de la pièce au point de l'appareil, moins la suspension.
     Ceiling,
 }
 
@@ -170,14 +193,14 @@ pub fn facing_deg(dir: [f64; 2]) -> f64 {
     (a + 360.0) % 360.0
 }
 
-/// Accroche du point `p` à la face de mur la plus proche : le mur `wall_id` s'il est donné,
-/// sinon la face la plus proche à moins de [`SNAP_DISTANCE`]. Rend l'accroche et le point posé.
-pub fn snap(
+/// Face de mur la plus proche du point `p` (celles du mur `wall_id` s'il est donné) : distance,
+/// accroche et pied de la perpendiculaire sur la face.
+pub fn nearest_face(
     level: &Level,
     types: &[WallType],
     p: [f64; 2],
     wall_id: Option<ProjectId>,
-) -> Option<(ElecAnchor, [f64; 2])> {
+) -> Option<(f64, ElecAnchor, [f64; 2])> {
     let mut best: Option<(f64, ElecAnchor, [f64; 2])> = None;
     for w in level
         .walls
@@ -201,8 +224,59 @@ pub fn snap(
             }
         }
     }
-    best.filter(|b| wall_id.is_some() || b.0 <= SNAP_DISTANCE)
+    best
+}
+
+/// Accroche du point `p` : au mur `wall_id` s'il est donné, quelle que soit la distance ; sinon
+/// à la face la plus proche si elle est à moins de [`SNAP_ATTACH_DISTANCE`]. Rend l'accroche et
+/// le point posé.
+pub fn snap(
+    level: &Level,
+    types: &[WallType],
+    p: [f64; 2],
+    wall_id: Option<ProjectId>,
+) -> Option<(ElecAnchor, [f64; 2])> {
+    nearest_face(level, types, p, wall_id)
+        .filter(|b| wall_id.is_some() || b.0 <= SNAP_ATTACH_DISTANCE)
         .map(|(_, a, q)| (a, q))
+}
+
+/// Accrochage d'un appareil posé : accroché, proposé (mur et pied de la ligne d'attache) ou
+/// libre.
+pub fn snap_state(
+    level: &Level,
+    types: &[WallType],
+    d: &ElecDevice,
+) -> (SnapState, Option<(ProjectId, [f64; 2])>) {
+    if d.wall.is_some() {
+        return (SnapState::Attached, None);
+    }
+    if entry(d.kind).mounting == Mounting::Wall {
+        if let Some((_, a, q)) =
+            nearest_face(level, types, d.point, None).filter(|b| b.0 <= SNAP_SUGGEST_DISTANCE)
+        {
+            return (SnapState::Suggested, Some((a.wall_id, q)));
+        }
+    }
+    (SnapState::Free, None)
+}
+
+/// Hauteur du plafond au point `p` du niveau : plafond (rampant ou non) de la pièce qui contient
+/// le point, sinon `flat`, la hauteur sous plafond du niveau (S04.4).
+pub fn ceiling_at(level: &Level, flat: f64, p: [f64; 2]) -> f64 {
+    level
+        .rooms
+        .iter()
+        .find(|r| plancraft_geom::ceiling::contains(&r.polygon, p))
+        .map_or(flat, |r| {
+            plancraft_geom::ceiling::height_at(r.ceiling.as_ref(), flat, p)
+        })
+}
+
+/// Hauteur d'un appareil au plafond (décision du 2026-12-12) : plafond au point de l'appareil,
+/// pente d'un rampant comprise, moins la suspension ; jamais sous le sol.
+pub fn ceiling_device_height(level: &Level, flat: f64, p: [f64; 2], suspension: f64) -> f64 {
+    (ceiling_at(level, flat, p) - suspension).max(0.0)
 }
 
 /// Pièce qui contient l'appareil (REQ-08) ; un appareil accroché se cherche juste devant sa
@@ -230,8 +304,9 @@ fn anchored_point(level: &Level, types: &[WallType], a: &ElecAnchor) -> Option<[
 }
 
 /// Suite de toute commande modifiante (REQ-09) : les appareils accrochés aux murs qui ont bougé
-/// suivent leur face ; ceux dont le mur a disparu restent en place, sans accroche. Rend, par
-/// document, l'étape d'annulation qui remet les appareils d'avant.
+/// suivent leur face ; ceux dont le mur a disparu restent en place, sans accroche. Les appareils
+/// au plafond reprennent la hauteur du plafond à leur point (plafond rampant, hauteur du niveau
+/// ou pièce changés). Rend, par document, l'étape d'annulation qui remet les appareils d'avant.
 pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, Inverse)> {
     let mut steps = Vec::new();
     for (name, doc) in after.docs.iter_mut() {
@@ -239,24 +314,36 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
         let old = before.docs.get(name).map(|d| &d.project);
         let types = p.wall_types.clone();
         let types_changed = old.is_none_or(|o| o.wall_types != p.wall_types);
-        for level in p.levels.iter_mut() {
-            if !level.electrical_devices.iter().any(|d| d.wall.is_some()) {
+        let flats: Vec<f64> = p
+            .levels
+            .iter()
+            .map(|l| plancraft_model::clear_height(l, &p.levels))
+            .collect();
+        for (level, flat) in p.levels.iter_mut().zip(flats) {
+            if level.electrical_devices.is_empty() {
                 continue;
             }
             let prev = old.and_then(|o| o.levels.iter().find(|l| l.id == level.id));
-            if prev.is_some_and(|pl| !types_changed && pl.walls == level.walls) {
-                continue;
-            }
-            let devices_before = level.electrical_devices.clone();
+            let walls_moved = prev.is_none_or(|pl| types_changed || pl.walls != level.walls);
             let mut devices = level.electrical_devices.clone();
             for d in devices.iter_mut() {
+                if entry(d.kind).mounting == Mounting::Ceiling {
+                    let h = ceiling_device_height(level, flat, d.point, d.suspension);
+                    if (h - d.height).abs() > 1e-9 {
+                        d.height = h;
+                    }
+                    continue;
+                }
                 let Some(a) = &d.wall else { continue };
+                if !walls_moved {
+                    continue;
+                }
                 match anchored_point(level, &types, a) {
                     Some(q) => d.point = q,
                     None => d.wall = None,
                 }
             }
-            if devices == devices_before {
+            if devices == level.electrical_devices {
                 continue;
             }
             level.electrical_devices = devices;
@@ -344,11 +431,52 @@ fn locate(
     }
 }
 
-/// Hauteur par défaut d'un type sur un niveau (REQ-05).
-fn default_height(p: &Project, level: &Level, kind: ElecKind) -> f64 {
-    match entry(kind).height {
-        Some(h) if entry(kind).mounting == Mounting::Wall => h,
-        _ => plancraft_model::clear_height(level, &p.levels),
+/// Hauteur d'un appareil mural sans hauteur donnée : celle du type (REQ-05).
+fn default_height(kind: ElecKind) -> f64 {
+    entry(kind).height.unwrap_or(0.0)
+}
+
+/// Hauteur d'un appareil au plafond posé au point `point` du niveau, avec sa suspension ; une
+/// suspension qui descendrait sous le sol est refusée.
+fn hanging_height(
+    command: &str,
+    p: &Project,
+    level: &Level,
+    point: [f64; 2],
+    suspension: f64,
+) -> Result<f64, CommandError> {
+    let flat = plancraft_model::clear_height(level, &p.levels);
+    let ceiling = ceiling_at(level, flat, point);
+    if !(suspension.is_finite() && suspension >= 0.0 && suspension <= ceiling) {
+        return Err(invalid(command, "/suspension"));
+    }
+    Ok(ceiling - suspension)
+}
+
+/// Hauteur et suspension d'un appareil (REQ-05) : au plafond, la hauteur se calcule (une
+/// hauteur donnée est refusée) ; au mur, la hauteur donnée ou celle du type, sans suspension.
+fn heights(
+    command: &str,
+    p: &Project,
+    level: &Level,
+    d: &ElecDevice,
+    height: Option<f64>,
+    suspension: Option<f64>,
+) -> Result<(f64, f64), CommandError> {
+    match entry(d.kind).mounting {
+        Mounting::Ceiling => {
+            if height.is_some() {
+                return Err(invalid(command, "/height"));
+            }
+            let s = suspension.unwrap_or(0.0);
+            Ok((hanging_height(command, p, level, d.point, s)?, s))
+        }
+        Mounting::Wall => {
+            if suspension.is_some_and(|s| s != 0.0) {
+                return Err(invalid(command, "/suspension"));
+            }
+            Ok((height.unwrap_or_else(|| default_height(d.kind)), 0.0))
+        }
     }
 }
 
@@ -363,10 +491,16 @@ pub struct PlaceInput {
     pub kind: ElecKind,
     /// Point visé `[x, y]` en mm ; un appareil mural s'accroche à la face de mur la plus proche.
     pub point: [f64; 2],
-    /// Hauteur de pose en mm ; par défaut celle du type.
+    /// Hauteur de pose en mm (appareil mural) ; par défaut celle du type. Refusée au plafond :
+    /// la hauteur y suit le plafond au point de l'appareil (voir `suspension`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0))]
     pub height: Option<f64>,
+    /// Suspension d'un appareil au plafond (luminaire suspendu, tige), en mm sous le plafond ;
+    /// 0 par défaut. Refusée pour un appareil mural.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub suspension: Option<f64>,
     /// Nombre de postes du bloc (prises multiples sous un seul symbole).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 1))]
@@ -391,8 +525,18 @@ pub struct PlaceOutput {
     /// Mur d'accroche.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wall_id: Option<ProjectId>,
+    /// Accrochage : `attached` (collé à la face, mur dans `wall_id`), `suggested` (libre, face
+    /// proposée entre 200 et 500 mm) ou `free`.
+    pub snap: SnapState,
+    /// Mur proposé (`snap: suggested`) : `elec.update` avec ce `wall_id` y accroche l'appareil.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suggested_wall_id: Option<ProjectId>,
+    /// Pied de la ligne d'attache sur la face proposée (`snap: suggested`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suggested_point: Option<[f64; 2]>,
     /// Point posé (sur la face du mur pour un appareil accroché).
     pub point: [f64; 2],
+    /// Hauteur de pose en mm (au plafond : plafond au point, moins la suspension).
     pub height: f64,
     /// `elec_outside_room` si l'appareil n'est dans aucune pièce.
     pub warnings: Vec<Warning>,
@@ -414,10 +558,14 @@ impl CommandInfo for ElecPlace {
 
 fn placed(level: &Level, types: &[WallType], d: &ElecDevice) -> PlaceOutput {
     let room_id = room_of(level, types, d);
+    let (snap, suggested) = snap_state(level, types, d);
     PlaceOutput {
         device_id: d.id,
         room_id,
         wall_id: d.wall.as_ref().map(|a| a.wall_id),
+        snap,
+        suggested_wall_id: suggested.map(|s| s.0),
+        suggested_point: suggested.map(|s| s.1),
         point: d.point,
         height: d.height,
         warnings: if room_id.is_none() {
@@ -450,9 +598,8 @@ impl Mutation<Workspace> for ElecPlace {
             id,
             kind: input.kind,
             point: input.point,
-            height: input
-                .height
-                .unwrap_or_else(|| default_height(p, level, input.kind)),
+            height: 0.0,
+            suspension: 0.0,
             quantity: input.quantity.unwrap_or(1).max(1),
             rotation_deg: input.rotation_deg.unwrap_or(0.0),
             wall: None,
@@ -465,6 +612,8 @@ impl Mutation<Workspace> for ElecPlace {
             input.point,
             input.wall_id,
         )?;
+        (d.height, d.suspension) =
+            heights(Self::NAME, p, level, &d, input.height, input.suspension)?;
         let output = placed(level, &p.wall_types, &d);
         let inverse = restore_inverse(input.doc, level.id, level.electrical_devices.clone());
         p.levels[li].electrical_devices.push(d);
@@ -486,15 +635,22 @@ pub struct UpdateInput {
     /// Document visé.
     pub doc: String,
     pub device_id: ProjectId,
-    /// Nouveau type ; sans `height`, la hauteur devient celle du nouveau type.
+    /// Nouveau type ; sans `height`, la hauteur devient celle du nouveau type (au plafond : celle
+    /// du plafond au point).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<ElecKind>,
-    /// Nouveau point visé ; l'appareil est réaccroché.
+    /// Nouveau point visé ; l'appareil est réaccroché (au plafond : sa hauteur suit le plafond
+    /// au nouveau point).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub point: Option<[f64; 2]>,
+    /// Hauteur de pose en mm (appareil mural seulement).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 0.0))]
     pub height: Option<f64>,
+    /// Suspension sous le plafond en mm (appareil au plafond seulement).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub suspension: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 1))]
     pub quantity: Option<u32>,
@@ -510,6 +666,17 @@ pub struct UpdateOutput {
     pub device_id: ProjectId,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub room_id: Option<ProjectId>,
+    /// Mur d'accroche.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wall_id: Option<ProjectId>,
+    /// Accrochage, comme pour `elec.place`.
+    pub snap: SnapState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suggested_wall_id: Option<ProjectId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suggested_point: Option<[f64; 2]>,
+    pub point: [f64; 2],
+    pub height: f64,
     pub warnings: Vec<Warning>,
 }
 
@@ -542,11 +709,6 @@ impl Mutation<Workspace> for ElecUpdate {
         d.kind = input.kind.unwrap_or(current.kind);
         d.quantity = input.quantity.unwrap_or(current.quantity).max(1);
         d.rotation_deg = input.rotation_deg.unwrap_or(current.rotation_deg);
-        d.height = match input.height {
-            Some(h) => h,
-            None if kind_changed => default_height(p, level, d.kind),
-            None => current.height,
-        };
         let remount = entry(d.kind).mounting != entry(current.kind).mounting;
         if input.point.is_some() || input.wall_id.is_some() || remount {
             locate(
@@ -558,6 +720,20 @@ impl Mutation<Workspace> for ElecUpdate {
                 input.wall_id,
             )?;
         }
+        // Hauteur : celle donnée, sinon (au mur) la même ou celle du nouveau type ; au plafond,
+        // toujours recalculée au point avec la suspension donnée ou gardée.
+        let (height, suspension) = match entry(d.kind).mounting {
+            Mounting::Wall if input.height.is_none() && !kind_changed => {
+                (Some(current.height), input.suspension)
+            }
+            Mounting::Wall => (input.height, input.suspension),
+            Mounting::Ceiling if remount => (input.height, input.suspension),
+            Mounting::Ceiling => (
+                input.height,
+                Some(input.suspension.unwrap_or(current.suspension)),
+            ),
+        };
+        (d.height, d.suspension) = heights(Self::NAME, p, level, &d, height, suspension)?;
         let out = placed(level, &p.wall_types, &d);
         let inverse = restore_inverse(input.doc, level.id, level.electrical_devices.clone());
         p.levels[li].electrical_devices[di] = d;
@@ -565,6 +741,12 @@ impl Mutation<Workspace> for ElecUpdate {
             output: UpdateOutput {
                 device_id: input.device_id,
                 room_id: out.room_id,
+                wall_id: out.wall_id,
+                snap: out.snap,
+                suggested_wall_id: out.suggested_wall_id,
+                suggested_point: out.suggested_point,
+                point: out.point,
+                height: out.height,
                 warnings: out.warnings,
             },
             inverse,
@@ -666,6 +848,9 @@ pub struct ListedDevice {
     /// Direction du regard du symbole, en degrés (0 = +x, sens trigonométrique).
     pub facing_deg: f64,
     pub height: f64,
+    /// Suspension sous le plafond en mm (appareil au plafond suspendu).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub suspension: f64,
     pub quantity: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wall_id: Option<ProjectId>,
@@ -719,6 +904,7 @@ impl Query<Workspace> for ElecList {
                             point: d.point,
                             facing_deg: facing_deg(dir),
                             height: d.height,
+                            suspension: d.suspension,
                             quantity: d.quantity,
                             wall_id: d.wall.as_ref().map(|a| a.wall_id),
                             circuit_id: None,
@@ -735,6 +921,10 @@ impl Query<Workspace> for ElecList {
             devices,
         })
     }
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
 }
 
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {

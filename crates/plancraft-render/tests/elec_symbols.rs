@@ -38,13 +38,15 @@ fn device(n: u128, kind: ElecKind, point: [f64; 2]) -> ElecDevice {
         kind,
         point,
         height: 300.0,
+        suspension: 0.0,
         quantity: 1,
         rotation_deg: 0.0,
         wall: None,
     }
 }
 
-/// Pièce 6000 × 4000 (murs de 200 tracés sur l'axe) : les 18 types en grille, une prise ×3
+/// Pièce 6000 × 4000 (murs de 200 tracés sur l'axe) : les 35 types en grille (ordre de la
+/// légende, sept par rangée), une prise ×3
 /// accrochée au mur du bas, un interrupteur accroché au mur de droite.
 fn project() -> Project {
     let mut p = Project::new(
@@ -68,11 +70,11 @@ fn project() -> Project {
             .push(wall(10 + i as u128, pts[i], pts[(i + 1) % 4]));
     }
     for (i, k) in ElecKind::ALL.iter().enumerate() {
-        let (col, row) = (i % 6, i / 6);
+        let (col, row) = (i % 7, i / 7);
         level.electrical_devices.push(device(
             100 + i as u128,
             *k,
-            [700.0 + 900.0 * col as f64, 900.0 + 1000.0 * row as f64],
+            [600.0 + 800.0 * col as f64, 650.0 + 750.0 * row as f64],
         ));
     }
     let mut block = device(200, ElecKind::Socket, [3000.0, 0.0]);
@@ -145,7 +147,9 @@ fn req06_bloc_de_prises() {
     let mut p = project();
     let scene = plan_scene(&p);
     let block = strokes_of(&scene, id(200));
-    p.levels[0].electrical_devices[18].quantity = 1;
+    let n = ElecKind::ALL.len();
+    assert_eq!(p.levels[0].electrical_devices[n].id, id(200));
+    p.levels[0].electrical_devices[n].quantity = 1;
     let single = strokes_of(&plan_scene(&p), id(200));
     let label = plancraft_render::text::strokes(
         "×3",
@@ -182,7 +186,7 @@ fn s08_1_symboles() {
         return;
     };
     let mut v = PlanView {
-        viewport: [640, 440],
+        viewport: [960, 660],
         grid: false,
         ..PlanView::default()
     };

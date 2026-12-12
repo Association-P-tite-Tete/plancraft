@@ -31,27 +31,19 @@ struct T {
     living: String,
 }
 
-/// Les 18 types de la story (REQ-02, REQ-03).
-const KINDS: [&str; 18] = [
-    "socket",
-    "switched_socket",
-    "socket32a",
-    "switch",
-    "two_way_switch",
-    "push_button",
-    "ceiling_light",
-    "wall_light",
-    "cable_outlet",
-    "rj45",
-    "smoke_detector",
-    "hob",
-    "oven",
-    "washing_machine",
-    "dishwasher",
-    "dryer",
-    "water_heater",
-    "ev_charger",
-];
+/// Tous les types : ceux de la story (REQ-02, REQ-03) et ceux de la légende française.
+fn kinds() -> Vec<String> {
+    plancraft_model::ElecKind::ALL
+        .iter()
+        .map(|k| {
+            serde_json::to_value(k)
+                .unwrap()
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
+        .collect()
+}
 
 impl T {
     /// Rectangle intérieur 5000 × 4000 (murs de 200), coupé en x = 3000 par une cloison :
@@ -164,11 +156,53 @@ fn req01_pose() {
 #[test]
 fn req02_req03_types() {
     let mut t = T::new();
-    for (i, k) in KINDS.iter().enumerate() {
+    let kinds = kinds();
+    assert_eq!(kinds.len(), 35);
+    // Types de la story (REQ-02, REQ-03) et de la légende française.
+    for k in [
+        "socket",
+        "switched_socket",
+        "socket32a",
+        "switch",
+        "two_way_switch",
+        "push_button",
+        "ceiling_light",
+        "wall_light",
+        "cable_outlet",
+        "rj45",
+        "smoke_detector",
+        "hob",
+        "oven",
+        "washing_machine",
+        "dishwasher",
+        "dryer",
+        "water_heater",
+        "ev_charger",
+        "double_switch",
+        "intermediate_switch",
+        "pilot_light_switch",
+        "dimmer",
+        "shutter_control",
+        "spotlight",
+        "batten_light",
+        "waterproof_light",
+        "waterproof_socket",
+        "tv_socket",
+        "usb_socket",
+        "heating_outlet",
+        "distribution_board",
+        "communication_box",
+        "junction_box",
+        "ventilation",
+        "earth_electrode",
+    ] {
+        assert!(kinds.iter().any(|x| x == k), "{k}");
+    }
+    for (i, k) in kinds.iter().enumerate() {
         let out = t.place(k, [500.0 + 100.0 * i as f64, 1500.0]);
         assert!(out["device_id"].is_string(), "{k}");
     }
-    assert_eq!(t.devices(json!({})).len(), KINDS.len());
+    assert_eq!(t.devices(json!({})).len(), kinds.len());
     let l0 = t.l0.clone();
     let e = t
         .exec(
@@ -185,6 +219,7 @@ fn req04_accroche_murale() {
     let mut t = T::new();
     let out = t.place("socket", [2000.0, 30.0]);
     assert_eq!(out["wall_id"], json!(t.bottom));
+    assert_eq!(out["snap"], "attached");
     assert!(close(&out["point"], 2000.0, 0.0), "{}", out["point"]);
     let d = t.device(&out["device_id"]);
     assert_eq!(d["wall_id"], json!(t.bottom));
@@ -218,8 +253,141 @@ fn req04_accroche_murale() {
         json!({"level_id": l0, "kind": "socket", "point": [1500, 2000], "rotation_deg": 30}),
     );
     assert!(out.get("wall_id").is_none());
+    assert_eq!(out["snap"], "free");
     let d = t.device(&out["device_id"]);
     assert!((d["facing_deg"].as_f64().unwrap() - 120.0).abs() < 1e-6);
+}
+
+/// REQ-04, décision du 2026-12-12 : accrochage ferme jusqu'à 200 mm de la face, attraction
+/// douce (face proposée, appareil libre) de 200 à 500 mm, libre au-delà.
+#[test]
+fn req04_zones_d_accrochage() {
+    use plancraft_commands::elec::{SNAP_ATTACH_DISTANCE, SNAP_SUGGEST_DISTANCE};
+    assert_eq!(SNAP_ATTACH_DISTANCE, 200.0);
+    assert_eq!(SNAP_SUGGEST_DISTANCE, 500.0);
+    let mut t = T::new();
+    // 0 à 200 mm : collé au parement, orienté perpendiculairement au mur, vers la pièce.
+    for y in [0.0, 120.0, 200.0] {
+        let out = t.place("socket", [1000.0, y]);
+        assert_eq!(out["snap"], "attached", "{y}");
+        assert_eq!(out["wall_id"], json!(t.bottom));
+        assert!(out.get("suggested_wall_id").is_none());
+        assert!(close(&out["point"], 1000.0, 0.0), "{}", out["point"]);
+        let d = t.device(&out["device_id"]);
+        assert!((d["facing_deg"].as_f64().unwrap() - 90.0).abs() < 1e-6);
+    }
+    // 200 à 500 mm : libre à son point (prise de sol, îlot), face du bas proposée.
+    for y in [201.0, 350.0, 500.0] {
+        let out = t.place("socket", [1000.0, y]);
+        assert_eq!(out["snap"], "suggested", "{y}");
+        assert!(out.get("wall_id").is_none());
+        assert_eq!(out["suggested_wall_id"], json!(t.bottom));
+        assert!(close(&out["suggested_point"], 1000.0, 0.0));
+        assert!(close(&out["point"], 1000.0, y), "{}", out["point"]);
+        let d = t.device(&out["device_id"]);
+        assert!(d.get("wall_id").is_none());
+        // Accepter la proposition : `elec.update` avec le mur proposé.
+        let wall = out["suggested_wall_id"].clone();
+        let up = t.run(
+            "elec.update",
+            json!({"device_id": out["device_id"], "wall_id": wall}),
+        );
+        assert_eq!(up["snap"], "attached");
+        assert!(close(&up["point"], 1000.0, 0.0), "{}", up["point"]);
+    }
+    // Au-delà de 500 mm : libre, sans proposition.
+    let out = t.place("socket", [1000.0, 501.0]);
+    assert_eq!(out["snap"], "free");
+    assert!(out.get("suggested_wall_id").is_none());
+    assert!(out.get("suggested_point").is_none());
+    // Au plafond : toujours libre, même près d'un mur.
+    let out = t.place("ceiling_light", [1000.0, 300.0]);
+    assert_eq!(out["snap"], "free");
+    // Déplacement par `elec.update` : mêmes zones.
+    let id = t.place("switch", [1500.0, 2000.0])["device_id"].clone();
+    let up = t.run(
+        "elec.update",
+        json!({"device_id": id, "point": [1500, 3700]}),
+    );
+    assert_eq!(up["snap"], "suggested");
+    assert!(close(&up["suggested_point"], 1500.0, 4000.0));
+    let up = t.run(
+        "elec.update",
+        json!({"device_id": id, "point": [1500, 3850]}),
+    );
+    assert_eq!(up["snap"], "attached");
+    assert!(close(&up["point"], 1500.0, 4000.0));
+}
+
+/// Décision du 2026-12-12 : un appareil au plafond suit la pente d'un plafond rampant (hauteur
+/// au point de l'appareil), moins sa suspension ; il suit aussi les changements du plafond.
+#[test]
+fn hauteur_sous_plafond_rampant() {
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    // Plafond plat : hauteur sous plafond du niveau.
+    let flat = t.place("ceiling_light", [1500.0, 1000.0]);
+    assert_eq!(flat["height"], 2700.0);
+    // Rampant du séjour : 1000 mm le long de y = 0, monte de 1 pour 2 vers +y.
+    let living = t.living.clone();
+    t.run(
+        "ceiling.set",
+        json!({"room_id": living, "planes": [{"low_line": [[0, 0], [2950, 0]], "low_height": 1000, "high_height": 2000, "high_line_offset": 2000}]}),
+    );
+    // L'appareil déjà posé suit le nouveau plafond (1000 + 1000 / 2).
+    assert_eq!(t.device(&flat["device_id"])["height"], 1500.0);
+    // Deux points différents du rampant.
+    let low = t.place("spotlight", [1500.0, 600.0]);
+    assert_eq!(low["height"], 1300.0);
+    let high = t.place("smoke_detector", [1500.0, 3000.0]);
+    assert_eq!(high["height"], 2500.0);
+    // Luminaire suspendu : 300 mm sous le plafond au point.
+    let hung = t.run(
+        "elec.place",
+        json!({"level_id": l0, "kind": "ceiling_light", "point": [1500, 3000], "suspension": 300}),
+    );
+    assert_eq!(hung["height"], 2200.0);
+    let d = t.device(&hung["device_id"]);
+    assert_eq!(d["suspension"], 300.0);
+    assert_eq!(d["height"], 2200.0);
+    // Déplacé plus bas sur la pente : la hauteur suit, la suspension reste.
+    let up = t.run(
+        "elec.update",
+        json!({"device_id": hung["device_id"], "point": [1500, 2000]}),
+    );
+    assert_eq!(up["height"], 1700.0);
+    let up = t.run(
+        "elec.update",
+        json!({"device_id": hung["device_id"], "suspension": 0}),
+    );
+    assert_eq!(up["height"], 2000.0);
+    // Dans la cuisine (plafond plat) : hauteur du niveau.
+    assert_eq!(t.place("ceiling_light", [4000.0, 2000.0])["height"], 2700.0);
+    // Plafond remis à plat, puis annulation : les hauteurs suivent.
+    t.run("ceiling.set", json!({"room_id": living, "planes": []}));
+    assert_eq!(t.device(&low["device_id"])["height"], 2700.0);
+    t.run("history.undo", json!({}));
+    assert_eq!(t.device(&low["device_id"])["height"], 1300.0);
+    assert_eq!(t.device(&high["device_id"])["height"], 2500.0);
+    // Refus : hauteur imposée au plafond, suspension au mur, suspension sous le sol.
+    for (input, at) in [
+        (
+            json!({"level_id": l0, "kind": "ceiling_light", "point": [1500, 2000], "height": 2000}),
+            "/height",
+        ),
+        (
+            json!({"level_id": l0, "kind": "socket", "point": [1500, 20], "suspension": 100}),
+            "/suspension",
+        ),
+        (
+            json!({"level_id": l0, "kind": "ceiling_light", "point": [1500, 600], "suspension": 1400}),
+            "/suspension",
+        ),
+    ] {
+        let e = t.exec("elec.place", input).unwrap_err();
+        assert_eq!(e.code, "invalid_input");
+        assert_eq!(e.path, at, "{e:?}");
+    }
 }
 
 /// REQ-05 : hauteur par défaut du type ; hauteur donnée enregistrée.

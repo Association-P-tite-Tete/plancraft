@@ -130,6 +130,91 @@
             "const": "ev_charger",
             "description": "Borne ou prise de recharge de véhicule électrique.",
             "type": "string"
+          },
+          {
+            "const": "double_switch",
+            "description": "Interrupteur double allumage (deux circuits d'éclairage depuis un même boîtier).",
+            "type": "string"
+          },
+          {
+            "const": "intermediate_switch",
+            "description": "Permutateur (troisième point de commande ou plus d'un va-et-vient).",
+            "type": "string"
+          },
+          {
+            "const": "pilot_light_switch",
+            "description": "Interrupteur à voyant lumineux.",
+            "type": "string"
+          },
+          {
+            "const": "dimmer",
+            "description": "Interrupteur variateur.",
+            "type": "string"
+          },
+          {
+            "const": "shutter_control",
+            "description": "Commande de volet roulant (montée, arrêt, descente).",
+            "type": "string"
+          },
+          {
+            "const": "spotlight",
+            "description": "Spot encastré ou projecteur.",
+            "type": "string"
+          },
+          {
+            "const": "batten_light",
+            "description": "Réglette ou tube lumineux (éclairage linéaire).",
+            "type": "string"
+          },
+          {
+            "const": "waterproof_light",
+            "description": "Luminaire étanche.",
+            "type": "string"
+          },
+          {
+            "const": "waterproof_socket",
+            "description": "Prise étanche (à clapet).",
+            "type": "string"
+          },
+          {
+            "const": "tv_socket",
+            "description": "Prise TV / antenne (coaxiale).",
+            "type": "string"
+          },
+          {
+            "const": "usb_socket",
+            "description": "Prise chargeur USB.",
+            "type": "string"
+          },
+          {
+            "const": "heating_outlet",
+            "description": "Sortie de câble chauffage (radiateur électrique à fil pilote).",
+            "type": "string"
+          },
+          {
+            "const": "distribution_board",
+            "description": "Tableau électrique général (gaine technique logement).",
+            "type": "string"
+          },
+          {
+            "const": "communication_box",
+            "description": "Coffret de communication.",
+            "type": "string"
+          },
+          {
+            "const": "junction_box",
+            "description": "Boîte de dérivation ou de connexion.",
+            "type": "string"
+          },
+          {
+            "const": "ventilation",
+            "description": "Bouche ou groupe de ventilation mécanique contrôlée.",
+            "type": "string"
+          },
+          {
+            "const": "earth_electrode",
+            "description": "Prise de terre (mise à la terre de l'installation).",
+            "type": "string"
           }
         ]
       },
@@ -184,6 +269,11 @@
               "null"
             ]
           },
+          "suspension": {
+            "description": "Suspension sous le plafond en mm (appareil au plafond suspendu).",
+            "format": "double",
+            "type": "number"
+          },
           "wall_id": {
             "format": "uuid",
             "type": [
@@ -199,6 +289,7 @@
           "point",
           "facing_deg",
           "height",
+          "suspension",
           "quantity"
         ],
         "type": "object"

@@ -848,29 +848,81 @@ pub enum ElecKind {
     WaterHeater,
     /// Borne ou prise de recharge de véhicule électrique.
     EvCharger,
+    /// Interrupteur double allumage (deux circuits d'éclairage depuis un même boîtier).
+    DoubleSwitch,
+    /// Permutateur (troisième point de commande ou plus d'un va-et-vient).
+    IntermediateSwitch,
+    /// Interrupteur à voyant lumineux.
+    PilotLightSwitch,
+    /// Interrupteur variateur.
+    Dimmer,
+    /// Commande de volet roulant (montée, arrêt, descente).
+    ShutterControl,
+    /// Spot encastré ou projecteur.
+    Spotlight,
+    /// Réglette ou tube lumineux (éclairage linéaire).
+    BattenLight,
+    /// Luminaire étanche.
+    WaterproofLight,
+    /// Prise étanche (à clapet).
+    WaterproofSocket,
+    /// Prise TV / antenne (coaxiale).
+    TvSocket,
+    /// Prise chargeur USB.
+    UsbSocket,
+    /// Sortie de câble chauffage (radiateur électrique à fil pilote).
+    HeatingOutlet,
+    /// Tableau électrique général (gaine technique logement).
+    DistributionBoard,
+    /// Coffret de communication.
+    CommunicationBox,
+    /// Boîte de dérivation ou de connexion.
+    JunctionBox,
+    /// Bouche ou groupe de ventilation mécanique contrôlée.
+    Ventilation,
+    /// Prise de terre (mise à la terre de l'installation).
+    EarthElectrode,
 }
 
 impl ElecKind {
-    /// Tous les types, dans l'ordre de la palette.
-    pub const ALL: [ElecKind; 18] = [
-        Self::Socket,
-        Self::SwitchedSocket,
-        Self::Socket32a,
+    /// Tous les types, dans l'ordre de la palette (celui de la légende française : commandes,
+    /// éclairage, prises et courant faible, circuits spécialisés, distribution et sécurité).
+    pub const ALL: [ElecKind; 35] = [
         Self::Switch,
+        Self::DoubleSwitch,
         Self::TwoWaySwitch,
+        Self::IntermediateSwitch,
+        Self::PilotLightSwitch,
         Self::PushButton,
+        Self::Dimmer,
+        Self::ShutterControl,
         Self::CeilingLight,
         Self::WallLight,
-        Self::CableOutlet,
+        Self::Spotlight,
+        Self::BattenLight,
+        Self::WaterproofLight,
+        Self::Socket,
+        Self::SwitchedSocket,
+        Self::WaterproofSocket,
         Self::Rj45,
-        Self::SmokeDetector,
+        Self::TvSocket,
+        Self::UsbSocket,
+        Self::CableOutlet,
+        Self::Socket32a,
         Self::Hob,
         Self::Oven,
         Self::WashingMachine,
         Self::Dishwasher,
         Self::Dryer,
         Self::WaterHeater,
+        Self::HeatingOutlet,
         Self::EvCharger,
+        Self::DistributionBoard,
+        Self::CommunicationBox,
+        Self::JunctionBox,
+        Self::Ventilation,
+        Self::SmokeDetector,
+        Self::EarthElectrode,
     ];
 }
 
@@ -905,9 +957,16 @@ pub struct ElecDevice {
     /// Position en plan, en mm dans le repère du niveau : sur la face du mur pour un appareil
     /// accroché, recalculée quand le mur bouge.
     pub point: [f64; 2],
-    /// Hauteur de pose en mm au-dessus du sol fini (axe de l'appareil).
+    /// Hauteur de pose en mm au-dessus du sol fini (axe de l'appareil). Au plafond : hauteur du
+    /// plafond au point de l'appareil (pente d'un plafond rampant comprise) moins la suspension,
+    /// recalculée quand le plafond ou l'appareil bouge.
     #[schemars(range(min = 0.0))]
     pub height: f64,
+    /// Suspension d'un appareil au plafond (luminaire suspendu, tige) : décalage vers le bas
+    /// depuis le plafond, en mm.
+    #[serde(default, skip_serializing_if = "is_default")]
+    #[schemars(range(min = 0.0))]
+    pub suspension: f64,
     /// Nombre de postes d'un bloc (prises multiples sous un seul symbole, REQ-06).
     #[serde(default = "one", skip_serializing_if = "is_one")]
     #[schemars(range(min = 1))]

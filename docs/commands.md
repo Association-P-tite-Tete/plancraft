@@ -741,31 +741,49 @@ Schéma : [`commands/door.place.schema.json`](commands/door.place.schema.json)
 
 ## Électricité (`elec.*`)
 
-Appareils électriques posés en plan (S08.1) : prises 16 A, commandées et 32 A, interrupteur simple,
-va-et-vient, bouton-poussoir, point lumineux au plafond, applique, sortie de câble, prise RJ45,
-détecteur de fumée, et points spécialisés plaque de cuisson, four, lave-linge, lave-vaisselle,
-sèche-linge, chauffe-eau, recharge de véhicule (`kind` : `socket`, `switched_socket`, `socket32a`,
-`switch`, `two_way_switch`, `push_button`, `ceiling_light`, `wall_light`, `cable_outlet`, `rj45`,
-`smoke_detector`, `hob`, `oven`, `washing_machine`, `dishwasher`, `dryer`, `water_heater`,
-`ev_charger` ; libellés `elec-kind-<type>`). Le catalogue `data/elec/devices.json` donne la pose
-(murale ou au plafond) et la hauteur de pose par défaut, valeur usuelle sans portée réglementaire
-(les contrôles de hauteur relèvent du référentiel de règles, S08.4) ; un appareil au plafond prend
-la hauteur sous plafond du niveau. Un appareil mural s'accroche à la face de mur la plus proche (à
-moins de 500 mm, ou sur le mur imposé par `wall_id`), au pied de la perpendiculaire, et regarde
-vers la pièce ; loin de tout mur il reste libre, orienté par `rotation_deg`. Accroché, il suit son
-mur quand le mur bouge (même distance depuis le départ du mur, même face) ; si le mur disparaît, il
-reste à sa dernière position, libre. Sa pièce se déduit de sa position à chaque lecture. Le plan le
-dessine avec le symbole de son type, pris dans le jeu du pays du projet
-(`data/symbols/<jeu>/elec.json`, le jeu français `fr` à défaut), dessiné par le projet ; un bloc de
-plusieurs postes (`quantity` > 1) est un seul symbole suivi de « ×N ».
+Appareils électriques posés en plan (S08.1), un type par ligne de la légende française des
+symboles (`kind`, dans l'ordre de la légende) : commandes `switch`, `double_switch`,
+`two_way_switch`, `intermediate_switch` (permutateur), `pilot_light_switch` (à voyant),
+`push_button`, `dimmer`, `shutter_control` (volet roulant) ; éclairage `ceiling_light`,
+`wall_light`, `spotlight` (spot encastré / projecteur), `batten_light` (réglette),
+`waterproof_light` ; prises et courant faible `socket` (bloc de prises multiples : `quantity`),
+`switched_socket`, `waterproof_socket`, `rj45`, `tv_socket`, `usb_socket`, `cable_outlet` ;
+circuits spécialisés `socket32a`, `hob`, `oven`, `washing_machine`, `dishwasher`, `dryer`,
+`water_heater`, `heating_outlet` (chauffage), `ev_charger` ; distribution et sécurité
+`distribution_board` (tableau), `communication_box`, `junction_box`, `ventilation` (VMC),
+`smoke_detector`, `earth_electrode` (prise de terre) ; libellés `elec-kind-<type>`. Le catalogue
+`data/elec/devices.json` donne la pose (murale ou au plafond) et la hauteur de pose par défaut,
+valeur usuelle sans portée réglementaire (les contrôles de hauteur relèvent du référentiel de
+règles, S08.4).
+
+Accrochage d'un appareil mural (décision du 2026-12-12) : à moins de 200 mm d'une face de mur
+(`SNAP_ATTACH_DISTANCE`), ou sur le mur imposé par `wall_id`, il se colle à la face au pied de la
+perpendiculaire et regarde vers la pièce (`snap: "attached"`) ; de 200 à 500 mm
+(`SNAP_SUGGEST_DISTANCE`), il reste libre à son point (prise de sol, îlot) et la sortie propose la
+face la plus proche (`snap: "suggested"`, `suggested_wall_id`, `suggested_point` = pied de la ligne
+d'attache) : `elec.update {wall_id: suggested_wall_id}` l'y accroche ; au-delà il reste libre
+(`snap: "free"`), orienté par `rotation_deg`. Accroché, il suit son mur quand le mur bouge (même
+distance depuis le départ du mur, même face) ; si le mur disparaît, il reste à sa dernière
+position, libre.
+
+Hauteur d'un appareil au plafond (décision du 2026-12-12) : celle du plafond de sa pièce à son
+point (pente d'un plafond rampant de S04.4 comprise ; hors pièce ou plafond plat, la hauteur sous
+plafond du niveau), moins sa `suspension` (luminaire suspendu, en mm). Elle se recalcule quand
+l'appareil bouge et après toute commande qui change le plafond, la pièce ou le niveau (annulation
+comprise) ; une `height` donnée pour un appareil au plafond est refusée.
+
+Sa pièce se déduit de sa position à chaque lecture. Le plan le dessine avec le symbole de son type,
+pris dans le jeu du pays du projet (`data/symbols/<jeu>/elec.json`, le jeu français `fr` à défaut),
+dessiné par le projet ; un bloc de plusieurs postes (`quantity` > 1) est un seul symbole suivi de
+« ×N ».
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `elec.delete` | write | Supprime un appareil électrique. |
 | `elec.list` | read | Liste les appareils électriques par pièce, avec type, hauteur et circuit. |
-| `elec.place` | write | Pose un appareil électrique (prise, commande, point lumineux, point spécialisé) ; un appareil mural s'accroche à la face de mur la plus proche. |
+| `elec.place` | write | Pose un appareil électrique (prise, commande, point lumineux, point spécialisé) ; un appareil mural s'accroche à la face de mur à moins de 200 mm (proposée jusqu'à 500 mm), un appareil au plafond suit la pente du plafond. |
 | `elec.restore` | write | Remet les appareils électriques d'un niveau tels qu'ils étaient (annulation). |
-| `elec.update` | write | Modifie le type, la position, la hauteur ou la quantité d'un appareil électrique. |
+| `elec.update` | write | Modifie le type, la position, la hauteur, la suspension ou la quantité d'un appareil électrique. |
 
 ### `elec.delete`
 
@@ -794,7 +812,7 @@ Schéma : [`commands/elec.delete.schema.json`](commands/elec.delete.schema.json)
 
 **read** : Liste les appareils électriques par pièce, avec type, hauteur et circuit.
 
-- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, quantity, wall_id?, circuit_id?}]}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` absent tant que les circuits (S08.3) n'existent pas ; `symbol_set` = jeu de symboles du pays du projet ; un filtre inconnu donne une liste vide
+- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}]}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` absent tant que les circuits (S08.3) n'existent pas ; `symbol_set` = jeu de symboles du pays du projet ; un filtre inconnu donne une liste vide
 - Erreurs : `doc_not_found`
 - Story : S08.1
 
@@ -819,10 +837,10 @@ Schéma : [`commands/elec.list.schema.json`](commands/elec.list.schema.json)
 
 ### `elec.place`
 
-**write** : Pose un appareil électrique (prise, commande, point lumineux, point spécialisé) ; un appareil mural s'accroche à la face de mur la plus proche.
+**write** : Pose un appareil électrique (prise, commande, point lumineux, point spécialisé) ; un appareil mural s'accroche à la face de mur à moins de 200 mm (proposée jusqu'à 500 mm), un appareil au plafond suit la pente du plafond.
 
-- En bref : entrée `{doc, level_id, kind, point: [x, y], height?, quantity?, wall_id?, rotation_deg?, device_id?}` ; `height` en mm au-dessus du sol fini, par défaut celle du type ; sortie `{device_id, room_id?, wall_id?, point, height, warnings}` ; `point` = point posé (sur la face du mur si accroché) ; `warnings` porte `elec_outside_room` si l'appareil n'est dans aucune pièce (il est posé quand même) ; inverse : `elec.restore`
-- Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found` (mur imposé absent du niveau), `invalid_input` (type inconnu, hauteur négative, quantité nulle, `wall_id` pour un appareil au plafond)
+- En bref : entrée `{doc, level_id, kind, point: [x, y], height?, suspension?, quantity?, wall_id?, rotation_deg?, device_id?}` ; `height` (appareil mural) en mm au-dessus du sol fini, par défaut celle du type ; `suspension` (appareil au plafond) en mm sous le plafond, 0 par défaut ; sortie `{device_id, room_id?, wall_id?, snap, suggested_wall_id?, suggested_point?, point, height, warnings}` ; `snap` = `attached` (collé, à moins de 200 mm ou mur imposé), `suggested` (libre, face proposée entre 200 et 500 mm) ou `free` ; `point` = point posé (sur la face du mur si accroché) ; `height` = hauteur posée (au plafond : plafond au point moins la suspension) ; `warnings` porte `elec_outside_room` si l'appareil n'est dans aucune pièce (il est posé quand même) ; inverse : `elec.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found` (mur imposé absent du niveau), `invalid_input` (type inconnu, hauteur négative, quantité nulle, `wall_id` ou `height` pour un appareil au plafond, `suspension` pour un appareil mural ou plus grande que la hauteur du plafond au point)
 - Story : S08.1
 
 Entrée :
@@ -831,12 +849,13 @@ Entrée :
 | --- | --- | --- | --- |
 | `device_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
 | `doc` | texte | oui | Document visé. |
-| `height` | nombre ou `null` (min 0.0) | non | Hauteur de pose en mm ; par défaut celle du type. |
-| `kind` | `socket`, `switched_socket`, `socket32a`, `switch`, `two_way_switch`, `push_button`, `ceiling_light`, `wall_light`, `cable_outlet`, `rj45`, `smoke_detector`, `hob`, `oven`, `washing_machine`, `dishwasher`, `dryer`, `water_heater`, `ev_charger` | oui |  |
+| `height` | nombre ou `null` (min 0.0) | non | Hauteur de pose en mm (appareil mural) ; par défaut celle du type. Refusée au plafond : la hauteur y suit le plafond au point de l'appareil (voir `suspension`). |
+| `kind` | `socket`, `switched_socket`, `socket32a`, `switch`, `two_way_switch`, `push_button`, `ceiling_light`, `wall_light`, `cable_outlet`, `rj45`, `smoke_detector`, `hob`, `oven`, `washing_machine`, `dishwasher`, `dryer`, `water_heater`, `ev_charger`, `double_switch`, `intermediate_switch`, `pilot_light_switch`, `dimmer`, `shutter_control`, `spotlight`, `batten_light`, `waterproof_light`, `waterproof_socket`, `tv_socket`, `usb_socket`, `heating_outlet`, `distribution_board`, `communication_box`, `junction_box`, `ventilation`, `earth_electrode` | oui |  |
 | `level_id` | texte | oui |  |
 | `point` | tableau de nombre | oui | Point visé `[x, y]` en mm ; un appareil mural s'accroche à la face de mur la plus proche. |
 | `quantity` | entier ou `null` (min 1) | non | Nombre de postes du bloc (prises multiples sous un seul symbole). |
 | `rotation_deg` | nombre ou `null` | non | Orientation d'un appareil libre, en degrés. |
+| `suspension` | nombre ou `null` (min 0.0) | non | Suspension d'un appareil au plafond (luminaire suspendu, tige), en mm sous le plafond ; 0 par défaut. Refusée pour un appareil mural. |
 | `wall_id` | texte ou `null` | non | Mur imposé pour l'accroche (appareil mural seulement). |
 
 Sortie :
@@ -844,9 +863,12 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `device_id` | texte | oui |  |
-| `height` | nombre | oui |  |
+| `height` | nombre | oui | Hauteur de pose en mm (au plafond : plafond au point, moins la suspension). |
 | `point` | tableau de nombre | oui | Point posé (sur la face du mur pour un appareil accroché). |
 | `room_id` | texte ou `null` | non | Pièce qui contient l'appareil. |
+| `snap` | `attached`, `suggested`, `free` | oui | Accrochage : `attached` (collé à la face, mur dans `wall_id`), `suggested` (libre, face proposée entre 200 et 500 mm) ou `free`. |
+| `suggested_point` | tableau de nombre ou `null` | non | Pied de la ligne d'attache sur la face proposée (`snap: suggested`). |
+| `suggested_wall_id` | texte ou `null` | non | Mur proposé (`snap: suggested`) : `elec.update` avec ce `wall_id` y accroche l'appareil. |
 | `wall_id` | texte ou `null` | non | Mur d'accroche. |
 | `warnings` | tableau de Warning | oui | `elec_outside_room` si l'appareil n'est dans aucune pièce. |
 
@@ -858,7 +880,7 @@ Schéma : [`commands/elec.place.schema.json`](commands/elec.place.schema.json)
 
 **write** : Remet les appareils électriques d'un niveau tels qu'ils étaient (annulation).
 
-- En bref : entrée `{doc, level_id, devices}` ; remet les appareils d'un niveau tels quels ; annulation commune des commandes électriques et du suivi des murs
+- En bref : entrée `{doc, level_id, devices}` ; remet les appareils d'un niveau tels quels ; annulation commune des commandes électriques et du suivi des murs et des plafonds
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S08.1
 
@@ -880,9 +902,9 @@ Schéma : [`commands/elec.restore.schema.json`](commands/elec.restore.schema.jso
 
 ### `elec.update`
 
-**write** : Modifie le type, la position, la hauteur ou la quantité d'un appareil électrique.
+**write** : Modifie le type, la position, la hauteur, la suspension ou la quantité d'un appareil électrique.
 
-- En bref : entrée `{doc, device_id, kind?, point?, height?, quantity?, wall_id?, rotation_deg?}` ; un nouveau type sans `height` prend la hauteur par défaut de ce type ; un nouveau `point` ou `wall_id` (ou un changement de pose) réaccroche l'appareil ; sortie `{device_id, room_id?, warnings}` ; inverse : `elec.restore`
+- En bref : entrée `{doc, device_id, kind?, point?, height?, suspension?, quantity?, wall_id?, rotation_deg?}` ; un nouveau type sans `height` prend la hauteur par défaut de ce type ; un nouveau `point` ou `wall_id` (ou un changement de pose) réaccroche l'appareil, avec les mêmes zones que `elec.place` ; au plafond, la hauteur se recalcule au point avec la suspension donnée ou gardée ; sortie `{device_id, room_id?, wall_id?, snap, suggested_wall_id?, suggested_point?, point, height, warnings}` ; inverse : `elec.restore`
 - Erreurs : `doc_not_found`, `device_not_found`, `wall_not_found`, `invalid_input`
 - Story : S08.1
 
@@ -892,11 +914,12 @@ Entrée :
 | --- | --- | --- | --- |
 | `device_id` | texte | oui |  |
 | `doc` | texte | oui | Document visé. |
-| `height` | nombre ou `null` (min 0.0) | non |  |
-| `kind` | `socket`, `switched_socket`, `socket32a`, `switch`, `two_way_switch`, `push_button`, `ceiling_light`, `wall_light`, `cable_outlet`, `rj45`, `smoke_detector`, `hob`, `oven`, `washing_machine`, `dishwasher`, `dryer`, `water_heater`, `ev_charger` ou `null` | non | Nouveau type ; sans `height`, la hauteur devient celle du nouveau type. |
-| `point` | tableau de nombre ou `null` | non | Nouveau point visé ; l'appareil est réaccroché. |
+| `height` | nombre ou `null` (min 0.0) | non | Hauteur de pose en mm (appareil mural seulement). |
+| `kind` | `socket`, `switched_socket`, `socket32a`, `switch`, `two_way_switch`, `push_button`, `ceiling_light`, `wall_light`, `cable_outlet`, `rj45`, `smoke_detector`, `hob`, `oven`, `washing_machine`, `dishwasher`, `dryer`, `water_heater`, `ev_charger`, `double_switch`, `intermediate_switch`, `pilot_light_switch`, `dimmer`, `shutter_control`, `spotlight`, `batten_light`, `waterproof_light`, `waterproof_socket`, `tv_socket`, `usb_socket`, `heating_outlet`, `distribution_board`, `communication_box`, `junction_box`, `ventilation`, `earth_electrode` ou `null` | non | Nouveau type ; sans `height`, la hauteur devient celle du nouveau type (au plafond : celle du plafond au point). |
+| `point` | tableau de nombre ou `null` | non | Nouveau point visé ; l'appareil est réaccroché (au plafond : sa hauteur suit le plafond au nouveau point). |
 | `quantity` | entier ou `null` (min 1) | non |  |
 | `rotation_deg` | nombre ou `null` | non |  |
+| `suspension` | nombre ou `null` (min 0.0) | non | Suspension sous le plafond en mm (appareil au plafond seulement). |
 | `wall_id` | texte ou `null` | non | Mur imposé pour l'accroche. |
 
 Sortie :
@@ -904,7 +927,13 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `device_id` | texte | oui |  |
+| `height` | nombre | oui |  |
+| `point` | tableau de nombre | oui |  |
 | `room_id` | texte ou `null` | non |  |
+| `snap` | `attached`, `suggested`, `free` | oui | Accrochage, comme pour `elec.place`. |
+| `suggested_point` | tableau de nombre ou `null` | non |  |
+| `suggested_wall_id` | texte ou `null` | non |  |
+| `wall_id` | texte ou `null` | non | Mur d'accroche. |
 | `warnings` | tableau de Warning | oui |  |
 
 Erreurs : `command_not_found`, `device_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`.

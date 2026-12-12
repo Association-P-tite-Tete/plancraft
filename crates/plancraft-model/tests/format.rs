@@ -836,6 +836,7 @@ fn s08_1_appareils_electriques_et_migration() {
             kind: plancraft_model::ElecKind::Socket,
             point: [1000.0, 0.0],
             height: 300.0,
+            suspension: 0.0,
             quantity: 3,
             rotation_deg: 0.0,
             wall: Some(plancraft_model::ElecAnchor {
