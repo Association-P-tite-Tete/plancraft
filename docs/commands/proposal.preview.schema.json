@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Montre une proposition : image de la copie (ou avant/après côte à côte) et objets ajoutés, supprimés ou modifiés.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "image_too_large",
+    "invalid_input",
+    "level_not_found",
+    "proposal_not_found",
+    "render_unavailable",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "compare": {
+        "default": false,
+        "description": "Avant/après : l'état actuel à gauche, l'état proposé à droite, au même cadrage.",
+        "type": "boolean"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "height": {
+        "default": null,
+        "description": "Hauteur en pixels (768 par défaut).",
+        "format": "uint32",
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "level_id": {
+        "default": null,
+        "description": "Niveau ; par défaut celui de la vue.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "proposal_id": {
+        "description": "Proposition à montrer.",
+        "type": "string"
+      },
+      "view": {
+        "default": "plan",
+        "description": "Vue, comme pour `view.render` (`plan` par défaut).",
+        "type": "string"
+      },
+      "width": {
+        "default": null,
+        "description": "Largeur d'une image en pixels (1024 par défaut) ; avant/après : largeur de chaque moitié.",
+        "format": "uint32",
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "proposal_id"
+    ],
+    "title": "PreviewInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ChangedObject": {
+        "description": "Objet ajouté, supprimé ou modifié par une proposition.",
+        "properties": {
+          "category": {
+            "description": "Catégorie (`wall`, `partition`, `door`, `room`…).",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "level_id": {
+            "description": "Niveau de l'objet.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "level_id"
+        ],
+        "type": "object"
+      },
+      "Diff": {
+        "description": "Différences entre deux états d'un projet, objet par objet.",
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/$defs/ChangedObject"
+            },
+            "type": "array"
+          },
+          "modified": {
+            "items": {
+              "$ref": "#/$defs/ChangedObject"
+            },
+            "type": "array"
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/$defs/ChangedObject"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "added",
+          "removed",
+          "modified"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "compare": {
+        "description": "Image avant/après.",
+        "type": "boolean"
+      },
+      "diff": {
+        "$ref": "#/$defs/Diff",
+        "description": "Objets ajoutés, supprimés et modifiés par la proposition."
+      },
+      "height": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "png_base64": {
+        "description": "Image PNG encodée en base64 (contenu image en MCP).",
+        "type": "string"
+      },
+      "width": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "png_base64",
+      "width",
+      "height",
+      "compare",
+      "diff"
+    ],
+    "title": "PreviewOutput",
+    "type": "object"
+  },
+  "title": "proposal.preview"
+}

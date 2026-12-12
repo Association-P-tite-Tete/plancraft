@@ -139,6 +139,44 @@ disque par l'hôte et relues à l'annulation. L'historique est écrit dans l'arc
 - En bref : entrée `{doc}` ; sortie `{}`
 - Story : S01.3
 
+# Domaine proposal : Propositions
+
+Boucle de dialogue avec l'assistant (S13.2) : il prépare une modification sous forme de
+proposition, la montre en image, et ne l'applique qu'après l'accord de l'utilisateur. Une
+proposition est un état de session du document : elle n'est jamais enregistrée dans le fichier
+et disparaît à sa fermeture. Ses étapes sont gardées telles que l'historique les enregistre
+(identifiants générés compris) : l'application recrée les mêmes objets, avec les mêmes
+identifiants que dans l'aperçu.
+
+## proposal.create
+
+- En bref : entrée `{doc, title, steps: [{command, input}]}` ; sortie `{proposal_id, results}` (sortie de chaque étape) ; exécute les étapes sur une copie du projet, l'original et son historique ne changent pas ; hors historique
+- Étapes : commandes de nature `write` seulement ; leur champ `doc` est remplacé par la copie (il peut être omis) ; les validations des étapes prennent leur choix par défaut (l'accord porte sur la proposition entière)
+- Erreurs : `doc_not_found`, `step_failed` (`step`, `command`, `cause`, `cause_params` ; `cause` vaut `step_not_allowed` pour une commande qui n'est pas `write`) ; rien n'est créé
+- Story : S13.2
+
+## proposal.preview
+
+- En bref : entrée `{doc, proposal_id, view?, level_id?, compare?: bool, width?, height?}` ; sortie `{png_base64, width, height, compare, diff: {added, removed, modified}}` ; lecture seule ; en MCP l'image est aussi rendue en contenu image
+- Différences : objets (`{id, category, level_id}`) ajoutés, supprimés ou modifiés par rapport au projet courant
+- `compare: true` : état actuel à gauche, état proposé à droite, au même niveau et au même cadrage (emprise commune), séparés par un trait ; `width` est la largeur de chaque moitié (image de `2 × width + 4` pixels, 4096 au plus)
+- Erreurs : `doc_not_found`, `proposal_not_found`, `view_not_found`, `level_not_found`, `image_too_large`, `render_unavailable`
+- Story : S13.2
+
+## proposal.apply
+
+- En bref : entrée `{doc, proposal_id}` (et `confirm?: "ask"|"auto"` en MCP) ; sortie `{applied, conflicts: [{id, category, level_id}]}` ; `applied` : nombre d'opérations d'historique, toutes dans un seul groupe au titre de la proposition (un seul Annuler la retire) ; la proposition appliquée est supprimée
+- Validation : point `apply` (choix `apply` par défaut, ou `decline`) avec l'aperçu de la vue plan du projet proposé ; en MCP, résultat `input_required` (MRTR) ; un refus rend `confirmation_declined` et laisse le projet et la proposition tels quels
+- Projet modifié depuis la création : les étapes sont rejouées sur l'état courant ; `conflicts` liste les objets modifiés à la fois par l'utilisateur et par la proposition ; une étape qui ne passe plus rend `proposal_conflict` (`step`, `command`, `cause`) sans rien modifier
+- Erreurs : `doc_not_found`, `proposal_not_found`, `proposal_conflict`, `input_required`, `confirmation_declined`
+- Story : S13.2
+
+## proposal.discard
+
+- En bref : entrée `{doc, proposal_id}` ; sortie `{}` ; supprime la proposition sans l'appliquer ; hors historique
+- Erreurs : `doc_not_found`, `proposal_not_found`
+- Story : S13.2
+
 # Domaine autosave : Sauvegarde automatique
 
 Rangées dans le stockage de l'application fourni par l'hôte (`Env::data_*` ; dossier de données

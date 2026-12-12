@@ -571,6 +571,8 @@ pub fn registry() -> Registry<Workspace> {
     reg.register_query(ViewRender::new(Adapter::Auto))
         .expect("view.render valide");
     reg.register_query(View3dPick).expect("view.3d.pick valide");
+    reg.register_query(crate::proposal::ProposalPreview::new(Adapter::Auto))
+        .expect("proposal.preview valide");
     // Commandes de test (S02.6) : seulement si la variable d'environnement les demande.
     if plancraft_commands::testing::enabled() {
         plancraft_commands::testing::register(&mut reg).expect("commandes de test valides");

@@ -60,6 +60,7 @@ pub mod phase;
 pub mod planning_area;
 pub mod progress;
 pub mod project;
+pub mod proposal;
 mod registry;
 pub mod room;
 pub mod room_label;
@@ -89,4 +90,4 @@ pub use progress::Progress;
 #[cfg(not(target_arch = "wasm32"))]
 pub use project::SystemEnv;
 pub use project::{registry, Document, Env, IoError, SaveState, Workspace};
-pub use registry::{schema, AfterMutation, Guard, MetaFn, Outcome, Recorder, Registry};
+pub use registry::{schema, AfterMutation, Guard, MetaFn, MetaFromFn, Outcome, Recorder, Registry};
