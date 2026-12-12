@@ -16,7 +16,7 @@ const FACADE_GAP: f64 = 1200.0;
 /// Distance d'un repère intérieur au mur regardé, en mm.
 const INTERIOR_GAP: f64 = 700.0;
 
-fn item(object: ProjectId, level: ProjectId, category: &str, shape: Shape) -> Item {
+pub(crate) fn item(object: ProjectId, level: ProjectId, category: &str, shape: Shape) -> Item {
     Item {
         object_id: object,
         level_id: level,

@@ -1,5 +1,6 @@
 //! Traduction du modèle en scène de vue plan : pièces (S05.1), murs (S03.1), doublages (S03.3),
-//! portes et fenêtres (S03.4, S03.5), trémies (S04.2), escaliers (S04.3).
+//! portes et fenêtres (S03.4, S03.5), trémies (S04.2), escaliers (S04.3), repères d'élévations
+//! (S06.3) et de coupes (S06.4).
 
 use plancraft_geom::WallFrame;
 use plancraft_model::{
@@ -186,6 +187,8 @@ pub fn plan_scene(p: &Project) -> Scene {
         }
         // Repères des élévations (S06.3/REQ-07).
         items.extend(crate::elevation::markers(p, level));
+        // Repères des coupes (S06.4/REQ-07).
+        items.extend(crate::section::markers(p, level));
         for ring in &geom.outline {
             let mut closed = ring.clone();
             if let Some(first) = ring.first() {
@@ -440,7 +443,7 @@ fn fingerprint_str(s: &str) -> u64 {
 }
 
 /// Famille de hachure d'un matériau de couche ; `None` sans hachure (plâtre, enduit, air).
-fn hatch_family(material_id: &str) -> Option<&'static str> {
+pub(crate) fn hatch_family(material_id: &str) -> Option<&'static str> {
     plancraft_commands::walltype::material(material_id)?
         .hatch
         .as_deref()

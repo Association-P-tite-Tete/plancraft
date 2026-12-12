@@ -758,6 +758,54 @@ sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert 
 - En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
 - Story : S06.3
 
+# Domaine section : Coupes
+
+Coupes verticales (S06.4). Le projet garde la définition de chaque coupe (niveau de tracé, ligne,
+sens de vue, profondeur, échelle) ; le dessin est recalculé depuis le modèle à chaque lecture et
+suit donc toute modification. La ligne est intersectée avec chaque couche des murs (raccords
+compris, ouvertures percées à leur hauteur), des planchers (trémies retirées) et avec les marches
+des escaliers : une partie coupée par couche, avec son matériau, contour en trait fort ; au rendu,
+chaque partie reçoit la hachure de son matériau, et une couche plus mince que 0,5 mm sur le papier
+est remplie sans hachure. Au-delà du plan, murs, planchers et marches sont dessinés en trait fin
+jusqu'à la profondeur réglée, arêtes cachées retirées (méthode des élévations). Traits de niveau et
+altitudes de part et d'autre. Ligne brisée : les segments parallèles au premier sont des plans de
+coupe, les autres des décrochements qui ne coupent rien. Repère du dessin : `u` en mm depuis le
+point de la ligne le plus à gauche de l'observateur, `z` altitude absolue. L'identifiant d'une
+coupe sert de vue pour `view.render` ; en plan, chaque niveau montre la ligne de coupe en tirets,
+ses extrémités en trait fort, une flèche dans le sens de vue et le nom à chaque bout.
+
+## section.create
+
+- En bref : entrée `{doc, level_id, line: [[x, y]…], look: "left"|"right", depth?, name?, scale?, view_id?}` ; sortie `{view_id}` ; inverse : `section.restore`
+- `look` : côté regardé dans le sens du premier segment ; nom automatique `A`, `B`, `C`… (puis `A2`…) ; points confondus à moins de 1 mm fusionnés, `invalid_section_line` s'il reste moins de deux points ; profondeur absente : sans limite ; échelle par défaut 1:50.
+- Story : S06.4
+
+## section.update
+
+- En bref : entrée `{doc, view_id, line?, look?, depth?: mm|null, name?, scale?}` ; sortie `{view_id}` ; inverse : `section.restore`
+- Story : S06.4
+
+## section.delete
+
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `section.restore`
+- Story : S06.4
+
+## section.restore
+
+- En bref : inverse commun des commandes `section.*` : remet la liste complète des coupes
+- Story : S06.4
+
+## section.list
+
+- En bref : entrée `{doc}` ; sortie `{sections: [{id, name, level_id, line, look, depth?, scale}]}`
+- Story : S06.4
+
+## section.drawing
+
+- En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {cuts: [{polygon, material_id?, object_id, thickness}], lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
+- `thickness` : plus petite dimension de la partie coupée, en mm ; marches d'un escalier coupé : une seule partie au profil en marches.
+- Story : S06.4
+
 # Domaine dimension : Cotes
 
 Cotation automatique (S07.1). Le projet garde, par niveau (vue plan) ou par élévation, les options
@@ -872,7 +920,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 
 ## view.render
 
-- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; la vue `3d` arrive avec S06.2 ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
+- En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; la vue `3d` arrive avec S06.2 ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
 - Story : S02.4
 
