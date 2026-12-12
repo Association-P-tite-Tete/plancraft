@@ -440,6 +440,7 @@ fn s04_4_plafond_de_piece() {
         ]],
         state: Default::default(),
         lot_id: None,
+        label_point: None,
         ceiling: Some(plancraft_model::Ceiling {
             planes: vec![plancraft_model::CeilingPlane {
                 low_line: [[0.0, 0.0], [5000.0, 0.0]],
@@ -917,6 +918,7 @@ fn s05_5_lots_et_migration() {
         state: Default::default(),
         ceiling: None,
         lot_id: Some(id(40)),
+        label_point: None,
     });
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -955,4 +957,56 @@ fn s05_5_lots_et_migration() {
     let mut bare = v23.clone();
     bare["views"] = json!([]);
     assert_eq!(plancraft_model::v23_to_v24(bare.clone()).unwrap(), bare);
+}
+
+/// S05.3 : étiquettes de pièces (format v25), relues à l'identique ; un fichier v24 n'a rien à
+/// réécrire.
+#[test]
+fn s05_3_etiquettes_de_pieces_et_migration() {
+    use plancraft_model::{RoomLabelField, RoomLabelFont, RoomLabelStyle};
+    let mut p = sample();
+    let level = p.levels[0].id;
+    p.levels[0].rooms.push(plancraft_model::Room {
+        id: id(31),
+        name: "Séjour".into(),
+        usage: None,
+        color: None,
+        polygon: vec![vec![
+            [0.0, 0.0],
+            [5000.0, 0.0],
+            [5000.0, 4000.0],
+            [0.0, 4000.0],
+        ]],
+        state: Default::default(),
+        ceiling: None,
+        label_point: Some([1000.0, 1500.0]),
+        lot_id: None,
+    });
+    p.room_labels.insert(
+        level,
+        RoomLabelStyle {
+            fields: vec![RoomLabelField::Name, RoomLabelField::Height],
+            font: RoomLabelFont::Bold,
+            size_mm: 3.0,
+            frame: true,
+        },
+    );
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        v["levels"][0]["rooms"][0]["label_point"],
+        json!([1000.0, 1500.0])
+    );
+    assert_eq!(
+        v["room_labels"][level.to_string()],
+        json!({"fields": ["name", "height"], "font": "bold", "size_mm": 3.0, "frame": true})
+    );
+    // Champs vides refusés par le schéma.
+    let mut bad = v.clone();
+    bad["room_labels"][level.to_string()]["fields"] = json!([]);
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    let v24: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v24.get("room_labels").is_none());
+    assert_eq!(plancraft_model::v24_to_v25(v24.clone()).unwrap(), v24);
 }

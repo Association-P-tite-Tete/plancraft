@@ -21,6 +21,7 @@ pub mod mesh;
 pub mod model;
 pub mod model3d;
 pub mod phase;
+pub mod room_label;
 pub mod scene;
 pub mod section;
 pub mod site;

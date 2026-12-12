@@ -62,6 +62,7 @@ pub mod progress;
 pub mod project;
 mod registry;
 pub mod room;
+pub mod room_label;
 pub mod rules;
 pub mod saved_view;
 pub mod section;
