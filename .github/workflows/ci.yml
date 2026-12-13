@@ -92,7 +92,7 @@ jobs:
       - run: python3 scripts/ci/check_pdf.py target/tmp/plancraft-reference.pdf | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21" }
-      - name: Validation PDF/A-2b par veraPDF (REQ-11)
+      - name: Validation PDF/A-2b par veraPDF (REQ-11, avec calques REQ-07)
         run: |
           curl -sSLo /tmp/vera.zip https://software.verapdf.org/releases/verapdf-installer.zip
           unzip -q /tmp/vera.zip -d /tmp/vera
@@ -114,8 +114,10 @@ jobs:
           XML
           java -jar /tmp/vera/verapdf-greenfield-*/verapdf-izpack-installer-*.jar /tmp/vera/auto.xml
           /tmp/verapdf/verapdf --version | head -1 | tee -a "$GITHUB_STEP_SUMMARY"
-          /tmp/verapdf/verapdf --flavour 2b --format text target/tmp/plancraft-reference-pdfa.pdf | tee -a "$GITHUB_STEP_SUMMARY"
-          /tmp/verapdf/verapdf --flavour 2b --format text target/tmp/plancraft-reference-pdfa.pdf | grep -q '^PASS'
+          for f in target/tmp/plancraft-reference-pdfa.pdf target/tmp/plancraft-reference-calques-pdfa.pdf; do
+            /tmp/verapdf/verapdf --flavour 2b --format text "$f" | tee -a "$GITHUB_STEP_SUMMARY"
+            /tmp/verapdf/verapdf --flavour 2b --format text "$f" | grep -q '^PASS'
+          done
 
   # Contrôle obligatoire de la branche protégée (REQ-09) : le ruleset exige un contrôle nommé « rust ».
   # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.

@@ -1565,7 +1565,8 @@ de PDF y est rasterisée à la finesse du zoom.
 - Même dessin que l'image de la feuille (`view.render`) : traits, remplissages et hachures en tracés vectoriels, en mm papier, donc à l'échelle exacte à l'impression à 100 %
 - Textes : leurs traits, comme à l'écran, et par-dessus le même texte écrit avec DejaVu Sans intégrée (transparent) : sélectionnable et extractible
 - Logo du cartouche en image, réduit à `image_dpi` (300 par défaut) ; métadonnées : titre = nom du projet, auteur = société du concepteur, sujet, date
-- `pdfa: true` : PDF/A-2b, validé par veraPDF en CI ; `layers: true` (calques PDF) pas encore pris en charge : `invalid_input`
+- `pdfa: true` : PDF/A-2b, validé par veraPDF en CI
+- `layers: true` : un calque PDF masquable par catégorie d'objets (murs, cotes, pièces, cadre et cartouche…), nommé dans la langue du projet, tous visibles à l'ouverture ; le texte sélectionnable suit le calque de ses traits ; compatible avec `pdfa`
 - Commande longue : servie en tâche aux clients MCP qui le demandent
 - Erreurs : `sheet_not_found` (chemin `/sheet_ids/<i>`), `invalid_input` (aucune feuille), `io_error`
 - Story : S11.3

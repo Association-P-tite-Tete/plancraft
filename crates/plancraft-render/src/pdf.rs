@@ -49,6 +49,8 @@ pub struct PdfOptions {
     pub language: String,
     /// Date `[année, mois, jour, heure, minute, seconde]` (UTC).
     pub date: [u16; 6],
+    /// Calques PDF masquables, un par catégorie d'objets (REQ-07), nommés dans `language`.
+    pub layers: bool,
 }
 
 /// Erreur d'écriture du PDF.
@@ -242,8 +244,71 @@ struct Shared<'a> {
     dpi: u32,
 }
 
-/// Une page : la feuille `sheet` du projet.
-fn page(doc: &mut Document, p: &Project, sheet: &Sheet, sh: &Shared<'_>) -> Result<(), PdfError> {
+/// Calque PDF d'un élément : sa catégorie sans l'état de phase (`wall@demolished` → `wall`),
+/// les catégories annexes rangées avec leur catégorie principale (repères de cotes avec les
+/// cotes, fond des étiquettes avec les étiquettes…).
+fn layer_key(category: &str) -> &str {
+    match category.split('@').next().unwrap_or(category) {
+        "dimension_mark" | "level_mark" | "temporary" | "temporary_mark" => "dimension",
+        "label_background" => "label",
+        "elevation_cut" | "elevation_marker" => "elevation",
+        "section_cut" | "section_marker" | "section_thin" => "section",
+        "slab_opening" => "slab",
+        "height_threshold" => "room",
+        other => other,
+    }
+}
+
+/// Découpage d'une page en groupes isolés, un par suite d'éléments du même calque (REQ-07) :
+/// l'ordre de dessin reste celui de l'écran ; chaque groupe devient un XObject de formulaire
+/// que [`optional_content`] rattache à son calque.
+struct Runs<'t> {
+    /// Calques du document, dans l'ordre de première apparition ; `None` : sans calques.
+    keys: Option<&'t mut Vec<String>>,
+    current: Option<usize>,
+    /// Calque de chaque groupe de la page, dans l'ordre de dessin.
+    order: Vec<usize>,
+}
+
+impl Runs<'_> {
+    fn enter(&mut self, surface: &mut Surface<'_>, key: &str) {
+        let Some(keys) = self.keys.as_deref_mut() else {
+            return;
+        };
+        let index = match keys.iter().position(|k| k == key) {
+            Some(i) => i,
+            None => {
+                keys.push(key.to_owned());
+                keys.len() - 1
+            }
+        };
+        if self.current == Some(index) {
+            return;
+        }
+        if self.current.is_some() {
+            surface.pop();
+        }
+        surface.push_isolated();
+        self.current = Some(index);
+        self.order.push(index);
+    }
+
+    fn close(&mut self, surface: &mut Surface<'_>) {
+        if self.current.take().is_some() {
+            surface.pop();
+        }
+    }
+}
+
+/// Une page : la feuille `sheet` du projet. Avec `layers`, les éléments sont regroupés par
+/// calque ; rend le calque de chaque groupe, dans l'ordre de dessin.
+fn page(
+    doc: &mut Document,
+    p: &Project,
+    sheet: &Sheet,
+    sh: &Shared<'_>,
+    layers: Option<&mut Vec<String>>,
+) -> Result<Vec<usize>, PdfError> {
     let (font, face, st, logo, dpi) = (&sh.font, &sh.face, &sh.style, sh.logo, sh.dpi);
     let [w, h] = sheet.size();
     let settings = PageSettings::from_wh((w * PT_PER_MM) as f32, (h * PT_PER_MM) as f32)
@@ -261,10 +326,16 @@ fn page(doc: &mut Document, p: &Project, sheet: &Sheet, sh: &Shared<'_>) -> Resu
         0.0,
         (h * PT_PER_MM) as f32,
     ));
+    let mut runs = Runs {
+        keys: layers,
+        current: None,
+        order: Vec::new(),
+    };
     let index = p.sheets.iter().position(|s| s.id == sheet.id);
     if let (Some(bytes), Some((_, rect))) =
         (logo, index.and_then(|i| crate::titleblock::logo_rect(p, i)))
     {
+        runs.enter(&mut surface, crate::sheet::FRAME_CATEGORY);
         draw_logo(&mut surface, bytes, rect, dpi);
     }
     // Ordre de l'écran : la scène dans l'ordre, repères (`label…`) en dernier.
@@ -278,14 +349,18 @@ fn page(doc: &mut Document, p: &Project, sheet: &Sheet, sh: &Shared<'_>) -> Resu
                 .iter()
                 .filter(|it| it.level_id == sheet.id && it.category.starts_with("label")),
         );
+    // Texte sélectionnable : dans le calque de ses traits, l'élément dessiné juste avant.
     let mut texts = Vec::new();
+    let mut last = crate::sheet::FRAME_CATEGORY;
     for it in ordered {
         if let (Some(text), Shape::Polyline(anchor)) = (&it.text, &it.shape) {
             if anchor.len() == 3 {
-                texts.push((text.as_str(), anchor.as_slice()));
+                texts.push((text.as_str(), anchor.as_slice(), last));
             }
             continue;
         }
+        last = layer_key(&it.category);
+        runs.enter(&mut surface, last);
         let look = it
             .category
             .split_once('@')
@@ -300,13 +375,15 @@ fn page(doc: &mut Document, p: &Project, sheet: &Sheet, sh: &Shared<'_>) -> Resu
             1.0,
         );
     }
-    for (text, anchor) in texts {
+    for (text, anchor, key) in texts {
+        runs.enter(&mut surface, key);
         draw_text(&mut surface, font, face, text, anchor);
     }
+    runs.close(&mut surface);
     surface.pop();
     surface.finish();
     page.finish();
-    Ok(())
+    Ok(runs.order)
 }
 
 /// PDF des feuilles `sheets` du projet, une page par feuille ; `logo` : octets de l'image du
@@ -356,11 +433,213 @@ pub fn write(
         logo,
         dpi: options.image_dpi.max(1),
     };
+    let mut keys = Vec::new();
+    let mut groups = Vec::new();
     for (i, sheet) in sheets.iter().enumerate() {
-        page(&mut doc, p, sheet, &shared)?;
+        let layers = options.layers.then_some(&mut keys);
+        groups.push(page(&mut doc, p, sheet, &shared, layers)?);
         progress(i + 1)?;
     }
-    doc.finish().map_err(|e| PdfError(format!("{e:?}")))
+    let pdf = doc.finish().map_err(|e| PdfError(format!("{e:?}")))?;
+    if !options.layers {
+        return Ok(pdf);
+    }
+    let names: Vec<String> = keys
+        .iter()
+        .map(|k| layer_name(&options.language, k))
+        .collect();
+    optional_content(&pdf, &groups, &names)
+}
+
+/// Nom affiché du calque d'une catégorie : clé `pdf-layer-<catégorie>` des traductions, sinon
+/// la catégorie elle-même.
+pub fn layer_name(language: &str, key: &str) -> String {
+    let id = format!("pdf-layer-{}", key.replace('_', "-"));
+    if plancraft_commands::i18n::has_key(language, &id)
+        || plancraft_commands::i18n::has_key("fr", &id)
+    {
+        plancraft_commands::i18n::translate(language, &id, &serde_json::Map::new())
+    } else {
+        key.to_owned()
+    }
+}
+
+/// Position des objets du PDF : `(numéro, début, fin)`, triés par position. Le PDF de krilla a
+/// une table de références classique et ses objets se suivent : un objet s'arrête où commence
+/// le suivant (ou la table).
+fn object_spans(pdf: &[u8]) -> Result<Vec<(u32, usize, usize)>, PdfError> {
+    let bad = || PdfError("calques : table des références illisible".into());
+    let tail = &pdf[pdf.len().saturating_sub(64)..];
+    let tail = std::str::from_utf8(tail).map_err(|_| bad())?;
+    let xref: usize = tail
+        .split("startxref")
+        .nth(1)
+        .and_then(|t| t.split_whitespace().next())
+        .and_then(|n| n.parse().ok())
+        .ok_or_else(bad)?;
+    let table = pdf.get(xref..).ok_or_else(bad)?;
+    let end = find(table, b"trailer").ok_or_else(bad)?;
+    let table = std::str::from_utf8(&table[..end]).map_err(|_| bad())?;
+    let mut lines = table.lines().map(str::trim).filter(|l| !l.is_empty());
+    if lines.next() != Some("xref") {
+        return Err(bad());
+    }
+    let mut spans = Vec::new();
+    let mut number = 0u32;
+    for line in lines {
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        match parts.as_slice() {
+            [first, _count] => number = first.parse().map_err(|_| bad())?,
+            [offset, _gen, kind] => {
+                if *kind == "n" {
+                    spans.push((number, offset.parse::<usize>().map_err(|_| bad())?, 0));
+                }
+                number += 1;
+            }
+            _ => return Err(bad()),
+        }
+    }
+    spans.sort_by_key(|s| s.1);
+    for i in 0..spans.len() {
+        spans[i].2 = spans.get(i + 1).map_or(xref, |n| n.1);
+    }
+    Ok(spans)
+}
+
+fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
+    hay.windows(needle.len()).position(|w| w == needle)
+}
+
+/// Chaîne de texte PDF en UTF-16BE (`<FEFF…>`).
+fn text_string(s: &str) -> String {
+    let mut out = String::from("<FEFF");
+    for u in s.encode_utf16() {
+        out.push_str(&format!("{u:04X}"));
+    }
+    out.push('>');
+    out
+}
+
+/// Calques PDF (contenu optionnel, REQ-07), ajoutés après coup au PDF de krilla qui ne sait pas
+/// les écrire : un groupe de contenu optionnel par nom de `names`, rattaché à chaque XObject de
+/// groupe que la page dessine (`groups[page][i]` : calque du i-ème `Do` du flux de la page),
+/// et la liste des calques dans le catalogue, tous visibles à l'ouverture.
+fn optional_content(
+    pdf: &[u8],
+    groups: &[Vec<usize>],
+    names: &[String],
+) -> Result<Vec<u8>, PdfError> {
+    use hayro_syntax::content::ops::TypedInstruction;
+    let bad = |what: &str| PdfError(format!("calques : {what}"));
+    let doc = hayro_syntax::Pdf::new(pdf.to_vec()).map_err(|e| bad(&format!("{e:?}")))?;
+    let pages = doc.pages();
+    if pages.len() != groups.len() {
+        return Err(bad("nombre de pages inattendu"));
+    }
+    // XObject → calque.
+    let mut owner: std::collections::BTreeMap<u32, usize> = Default::default();
+    for (page, layers) in pages.iter().zip(groups) {
+        let xobjects = &page.resources().x_objects;
+        let mut ops = page.typed_operations();
+        let mut found = Vec::new();
+        while let Some(op) = ops.next() {
+            if let TypedInstruction::XObject(x) = op {
+                let r = xobjects
+                    .get_ref(x.0.as_ref())
+                    .ok_or_else(|| bad("XObject sans référence"))?;
+                found.push(r.obj_number);
+            }
+        }
+        if found.len() != layers.len() {
+            return Err(bad("groupes de la page inattendus"));
+        }
+        for (obj, layer) in found.into_iter().zip(layers) {
+            owner.entry(obj).or_insert(*layer);
+        }
+    }
+    let root = doc.xref().root_id().obj_number;
+    drop(doc);
+    let spans = object_spans(pdf)?;
+    let size = spans.iter().map(|s| s.0).max().unwrap_or(0) + 1;
+    let ocg = |layer: usize| size + layer as u32;
+    let all = (0..names.len())
+        .map(|l| format!("{} 0 R", ocg(l)))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let first = spans.first().map_or(pdf.len(), |s| s.1);
+    let mut out = pdf[..first].to_vec();
+    let mut offsets: Vec<(u32, usize)> = Vec::new();
+    for &(number, start, end) in &spans {
+        let bytes = &pdf[start..end];
+        let extra = if number == root {
+            Some(format!(
+                "/OCProperties<</OCGs[{all}]/D<</Name{}/Order[{all}]/ON[{all}]/OFF[]>>>>",
+                text_string("PlanCraft")
+            ))
+        } else {
+            owner.get(&number).map(|l| format!("/OC {} 0 R", ocg(*l)))
+        };
+        offsets.push((number, out.len()));
+        match extra {
+            Some(extra) => {
+                let at = find(bytes, b"<<").ok_or_else(|| bad("objet sans dictionnaire"))? + 2;
+                out.extend_from_slice(&bytes[..at]);
+                out.extend_from_slice(extra.as_bytes());
+                out.extend_from_slice(&bytes[at..]);
+            }
+            None => out.extend_from_slice(bytes),
+        }
+    }
+    for (l, name) in names.iter().enumerate() {
+        offsets.push((ocg(l), out.len()));
+        out.extend_from_slice(
+            format!(
+                "{} 0 obj\n<</Type/OCG/Name{}>>\nendobj\n\n",
+                ocg(l),
+                text_string(name)
+            )
+            .as_bytes(),
+        );
+    }
+    // Nouvelle table : une entrée par numéro, libre si l'objet n'existe pas.
+    let total = size + names.len() as u32;
+    let mut at = vec![None; total as usize];
+    for (n, o) in offsets {
+        at[n as usize] = Some(o);
+    }
+    let xref = out.len();
+    out.extend_from_slice(format!("xref\n0 {total}\n").as_bytes());
+    for (n, o) in at.iter().enumerate() {
+        let line = match o {
+            Some(o) => format!("{o:010} 00000 n\r\n"),
+            None if n == 0 => "0000000000 65535 f\r\n".to_owned(),
+            None => "0000000000 00000 f\r\n".to_owned(),
+        };
+        out.extend_from_slice(line.as_bytes());
+    }
+    let old = spans.last().map_or(0, |s| s.2);
+    let trailer = &pdf[old..];
+    let start = find(trailer, b"trailer").ok_or_else(|| bad("pas de trailer"))?;
+    let stop = find(trailer, b"startxref").ok_or_else(|| bad("pas de startxref"))?;
+    let dict = std::str::from_utf8(&trailer[start..stop]).map_err(|_| bad("trailer illisible"))?;
+    let size_at = dict
+        .find("/Size")
+        .ok_or_else(|| bad("trailer sans /Size"))?
+        + 5;
+    let digits = dict[size_at..]
+        .trim_start()
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .count();
+    let skip = dict[size_at..].len() - dict[size_at..].trim_start().len();
+    let dict = format!(
+        "{} {total}{}",
+        &dict[..size_at],
+        &dict[size_at + skip + digits..]
+    );
+    out.extend_from_slice(dict.as_bytes());
+    out.extend_from_slice(format!("startxref\n{xref}\n%%EOF").as_bytes());
+    Ok(out)
 }
 
 // --- export.pdf --------------------------------------------------------------------------------
@@ -460,9 +739,6 @@ impl Query<Workspace> for ExportPdf {
         if sheets.is_empty() {
             return Err(invalid("/sheet_ids", "aucune feuille à exporter"));
         }
-        if input.layers == Some(true) {
-            return Err(invalid("/layers", "calques PDF pas encore pris en charge"));
-        }
         let tr = |key: &str, project: &str| {
             let mut m = serde_json::Map::new();
             m.insert("project".into(), project.into());
@@ -480,6 +756,7 @@ impl Query<Workspace> for ExportPdf {
             subject: tr("export-pdf-subject", &p.name),
             language: p.language.clone(),
             date: date_parts(&ws.now().0),
+            layers: input.layers.unwrap_or(false),
         };
         let logo = p
             .info

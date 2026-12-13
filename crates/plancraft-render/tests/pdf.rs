@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use base64::Engine;
 use hayro_syntax::content::ops::TypedInstruction;
-use hayro_syntax::object::{Dict, Name, Object};
+use hayro_syntax::object::{Dict, Name, Object, Stream};
 use hayro_syntax::Pdf;
 use plancraft_commands::{Env, IoError, Registry, Workspace};
 use plancraft_render::command::registry;
@@ -127,7 +127,21 @@ impl T {
 /// Segments `[x1, y1, x2, y2]` tracés sur une page, en points de la page (transformations
 /// appliquées).
 fn segments(page: &hayro_syntax::page::Page<'_>) -> Vec<[f64; 4]> {
+    let mut out = Vec::new();
+    walk(
+        page.page_stream().unwrap_or_default(),
+        &page.resources().x_objects,
+        [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+        &mut out,
+    );
+    out
+}
+
+/// Segments d'un flux de contenu, en suivant les XObjects de formulaire (groupes des calques,
+/// sans matrice propre).
+fn walk(data: &[u8], xobjects: &Dict<'_>, ctm: [f64; 6], out: &mut Vec<[f64; 4]>) {
     type M = [f64; 6];
+    let mut ctm: M = ctm;
     let mul = |a: M, b: M| -> M {
         // a puis b : [a b c d e f] des matrices PDF.
         [
@@ -140,12 +154,10 @@ fn segments(page: &hayro_syntax::page::Page<'_>) -> Vec<[f64; 4]> {
         ]
     };
     let apply = |m: M, x: f64, y: f64| [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
-    let mut ctm: M = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
     let mut stack = Vec::new();
     let mut cur = [0.0; 2];
     let mut start = [0.0; 2];
-    let mut out = Vec::new();
-    let mut ops = page.typed_operations();
+    let mut ops = hayro_syntax::content::TypedIter::new(data);
     while let Some(op) = ops.next() {
         match op {
             TypedInstruction::SaveState(_) => stack.push(ctm),
@@ -174,10 +186,22 @@ fn segments(page: &hayro_syntax::page::Page<'_>) -> Vec<[f64; 4]> {
                 out.push([cur[0], cur[1], p[0], p[1]]);
                 cur = p;
             }
+            TypedInstruction::XObject(x) => {
+                let Some(form) = xobjects.get::<Stream<'_>>(x.0.as_ref()) else {
+                    continue;
+                };
+                let inner = form
+                    .dict()
+                    .get::<Dict<'_>>(b"Resources".as_slice())
+                    .and_then(|r| r.get::<Dict<'_>>(b"XObject".as_slice()))
+                    .unwrap_or_default();
+                if let Ok(content) = form.decoded() {
+                    walk(&content, &inner, ctm, out);
+                }
+            }
             _ => {}
         }
     }
-    out
 }
 
 fn len(s: &[f64; 4]) -> f64 {
@@ -386,17 +410,111 @@ fn req06_logo_a_la_resolution_reglee() {
 }
 
 /// REQ-07 : calques PDF pas encore pris en charge : refus explicite.
+/// Noms des calques PDF (`/OCProperties /OCGs`), dans l'ordre.
+fn layer_names(pdf: &Pdf) -> Vec<String> {
+    let mut names: Vec<(u32, String)> = pdf
+        .objects()
+        .into_iter()
+        .filter_map(|o| match o {
+            Object::Dict(d)
+                if d.get::<Name<'_>>(b"Type".as_slice())
+                    .is_some_and(|n| n.as_ref() == b"OCG") =>
+            {
+                let raw = d
+                    .get::<hayro_syntax::object::String<'_>>(b"Name".as_slice())?
+                    .as_bytes()
+                    .to_vec();
+                let units: Vec<u16> = raw[2..]
+                    .chunks(2)
+                    .map(|c| u16::from_be_bytes([c[0], c[1]]))
+                    .collect();
+                Some((d.obj_id()?.obj_number, String::from_utf16(&units).ok()?))
+            }
+            _ => None,
+        })
+        .collect();
+    names.sort();
+    names.into_iter().map(|(_, n)| n).collect()
+}
+
+/// REQ-07 : `layers: true` range les catégories d'objets en calques PDF masquables (contenu
+/// optionnel) : chaque groupe dessiné par la page appartient à un calque, les calques portent
+/// le nom de la catégorie et le dessin reste le même qu'sans calques.
 #[test]
-fn req07_calques_refuses() {
+fn req07_calques_par_categorie() {
     let mut t = T::new();
-    t.sheet("Plans", "A4", "portrait");
-    let e = t
-        .run("export.pdf", json!({"path": "/x.pdf", "layers": true}))
-        .unwrap_err();
-    assert_eq!(
-        (e.code.as_str(), e.path.as_str()),
-        ("invalid_input", "/layers")
+    let view = t.wall_view();
+    t.ok("dimension.auto", json!({"view_id": "plan"}));
+    let a3 = t.sheet("Plans", "A3", "landscape");
+    t.ok(
+        "viewport.add",
+        json!({"sheet_id": a3, "view_id": view, "rect_mm": [20, 20, 200, 150]}),
     );
+    t.ok(
+        "titleblock.apply",
+        json!({"titleblock_id": "compact", "sheet_ids": [a3]}),
+    );
+    let (_, plain) = t.export(json!({}));
+    let (_, bytes) = t.export(json!({"layers": true}));
+    let pdf = Pdf::new(bytes.clone()).unwrap();
+    assert!(pdf.xref().has_optional_content_groups());
+    let names = layer_names(&pdf);
+    for expected in ["Murs", "Cotes", "Cadre et cartouche"] {
+        assert!(
+            names.iter().any(|n| n == expected),
+            "{expected} : {names:?}"
+        );
+    }
+    // Chaque groupe dessiné par la page est rattaché à un calque.
+    let page = &pdf.pages()[0];
+    let xobjects = &page.resources().x_objects;
+    let mut ops = page.typed_operations();
+    let mut groups = 0;
+    while let Some(op) = ops.next() {
+        if let TypedInstruction::XObject(x) = op {
+            let form = xobjects.get::<Stream<'_>>(x.0.as_ref()).unwrap();
+            assert!(
+                form.dict().contains_key(b"OC".as_slice()),
+                "groupe sans calque"
+            );
+            groups += 1;
+        }
+    }
+    assert!(
+        groups >= names.len(),
+        "{groups} groupes, {} calques",
+        names.len()
+    );
+    // Même dessin qu'sans calques.
+    let mut a = segments(&Pdf::new(plain).unwrap().pages()[0]);
+    let mut b = segments(page);
+    let key = |s: &[f64; 4]| s.map(|v| (v * 100.0).round() as i64);
+    a.sort_by_key(key);
+    b.sort_by_key(key);
+    assert_eq!(a.len(), b.len());
+    assert!(a.iter().zip(&b).all(|(x, y)| key(x) == key(y)));
+    // Sans calques : aucun contenu optionnel.
+    let (_, plain) = t.export(json!({}));
+    assert!(!Pdf::new(plain)
+        .unwrap()
+        .xref()
+        .has_optional_content_groups());
+}
+
+/// REQ-07 en anglais : noms des calques dans la langue du projet.
+#[test]
+fn req07_noms_des_calques_traduits() {
+    let mut t = T::new();
+    let view = t.wall_view();
+    let a3 = t.sheet("Plans", "A3", "landscape");
+    t.ok(
+        "viewport.add",
+        json!({"sheet_id": a3, "view_id": view, "rect_mm": [20, 20, 200, 150]}),
+    );
+    t.ws.docs.get_mut(&t.doc).unwrap().project.language = "en".into();
+    let (_, bytes) = t.export(json!({"layers": true}));
+    let names = layer_names(&Pdf::new(bytes).unwrap());
+    assert!(names.iter().any(|n| n == "Walls"), "{names:?}");
 }
 
 /// REQ-08 : titre = nom du projet, auteur = société, sujet et date renseignés.
@@ -489,6 +607,8 @@ fn req10_taille_du_fichier_a0() {
     std::fs::write(dir.join("plancraft-reference.pdf"), &bytes).unwrap();
     let (_, pdfa) = t.export(json!({"pdfa": true}));
     std::fs::write(dir.join("plancraft-reference-pdfa.pdf"), &pdfa).unwrap();
+    let (_, layers) = t.export(json!({"pdfa": true, "layers": true}));
+    std::fs::write(dir.join("plancraft-reference-calques-pdfa.pdf"), &layers).unwrap();
 }
 
 /// REQ-11 : `pdfa: true` produit un PDF/A-2b (déclaration XMP, profil de sortie) ; krilla
