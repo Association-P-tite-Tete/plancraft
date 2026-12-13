@@ -47,7 +47,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
-| Électricité (`elec.*`) | [`elec.delete`](#elecdelete), [`elec.list`](#eleclist), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.update`](#elecupdate) |
+| Électricité (`elec.*`) | [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Exports (`export.*`) | [`export.ifc`](#exportifc) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
@@ -784,21 +784,34 @@ pris dans le jeu du pays du projet (`data/symbols/<jeu>/elec.json`, le jeu fran�
 dessiné par le projet ; un bloc de plusieurs postes (`quantity` > 1) est un seul symbole suivi de
 « ×N ».
 
+Liaisons de commande (S08.2) : une liaison relie une commande à un point qu'elle pilote. Les types
+compatibles sont dans `data/elec/links.json` : commandes = interrupteur, double allumage, à voyant,
+variateur, va-et-vient, permutateur, bouton-poussoir ; points commandés = points lumineux et prise
+commandée. Le montage d'un point se déduit de ses commandes : boutons-poussoirs = télérupteur
+(`impulse`, sans mélange avec d'autres commandes), deux va-et-vient ou plus (permutateurs compris) =
+`two_way`, sinon `simple`. Les liaisons sont au niveau du projet (va-et-vient d'escalier entre deux
+niveaux) ; le plan dessine un trait courbe de la commande vers chaque point quand les deux sont sur
+le niveau affiché. Supprimer un appareil retire ses liaisons dans la même opération ; une liaison
+dont un appareil n'existe plus (niveau supprimé) est ignorée.
+
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `elec.delete` | write | Supprime un appareil électrique. |
+| `elec.link` | write | Relie une commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur) aux points lumineux ou prises commandées qu'elle pilote ; des va-et-vient sur un même point forment un montage va-et-vient, des boutons-poussoirs un montage télérupteur. |
+| `elec.link_restore` | write | Remet les liaisons de commande du projet telles qu'elles étaient (annulation). |
 | `elec.list` | read | Liste les appareils électriques par pièce, avec type, hauteur et circuit. |
 | `elec.place` | write | Pose un appareil électrique (prise, commande, point lumineux, point spécialisé) ; un appareil mural s'accroche à la face de mur à moins de 200 mm (proposée jusqu'à 500 mm), un appareil au plafond suit la pente du plafond. |
 | `elec.restore` | write | Remet les appareils électriques d'un niveau tels qu'ils étaient (annulation). |
+| `elec.unlink` | write | Retire une liaison de commande. |
 | `elec.update` | write | Modifie le type, la position, la hauteur, la suspension ou la quantité d'un appareil électrique. |
 
 ### `elec.delete`
 
 **write** : Supprime un appareil électrique.
 
-- En bref : entrée `{doc, device_id}` ; sortie `{}` ; inverse : `elec.restore`
+- En bref : entrée `{doc, device_id}` ; sortie `{}` ; retire aussi les liaisons de commande de l'appareil (S08.2) ; inverse : `elec.restore`
 - Erreurs : `doc_not_found`, `device_not_found`
-- Story : S08.1
+- Story : S08.1, S08.2
 
 Entrée :
 
@@ -815,13 +828,64 @@ Erreurs : `command_not_found`, `device_not_found`, `doc_not_found`, `invalid_inp
 
 Schéma : [`commands/elec.delete.schema.json`](commands/elec.delete.schema.json)
 
+### `elec.link`
+
+**write** : Relie une commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur) aux points lumineux ou prises commandées qu'elle pilote ; des va-et-vient sur un même point forment un montage va-et-vient, des boutons-poussoirs un montage télérupteur.
+
+- En bref : entrée `{doc, control_id, target_ids, link_ids?}` ; relie la commande à chaque point ; une paire déjà reliée reprend sa liaison ; sortie `{link_ids, assembly}` ; `assembly` = montage des points (`simple`, `two_way` ou `impulse`, le plus complet s'ils diffèrent) ; tout ou rien : une cible refusée n'en relie aucune ; inverse : `elec.link_restore`
+- Erreurs : `doc_not_found`, `device_not_found`, `elec_link_incompatible` (l'appareil ne commande pas, la cible n'est pas commandable, ou bouton-poussoir mêlé à d'autres commandes sur un même point), `invalid_input`
+- Story : S08.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `control_id` | texte | oui | Commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur…). |
+| `doc` | texte | oui | Document visé. |
+| `link_ids` | tableau de texte ou `null` | non | Identifiants imposés des liaisons créées, dans l'ordre de `target_ids` (rejeu). |
+| `target_ids` | tableau de texte | oui | Points commandés (points lumineux, prises commandées). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `assembly` | `simple`, `two_way`, `impulse` | oui | Montage des points commandés : le plus complet s'ils diffèrent (télérupteur, puis va-et-vient, puis simple). |
+| `link_ids` | tableau de texte | oui | Liaisons, dans l'ordre de `target_ids` (une liaison qui existait déjà est reprise). |
+
+Erreurs : `command_not_found`, `device_not_found`, `doc_not_found`, `elec_link_incompatible`, `invalid_input`.
+
+Schéma : [`commands/elec.link.schema.json`](commands/elec.link.schema.json)
+
+### `elec.link_restore`
+
+**write** : Remet les liaisons de commande du projet telles qu'elles étaient (annulation).
+
+- En bref : entrée `{doc, links}` ; remet les liaisons de commande du projet telles quelles ; annulation de `elec.link` et `elec.unlink`
+- Erreurs : `doc_not_found`
+- Story : S08.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `links` | tableau de ElecLink | oui | Liaisons du projet, telles quelles. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/elec.link_restore.schema.json`](commands/elec.link_restore.schema.json)
+
 ### `elec.list`
 
 **read** : Liste les appareils électriques par pièce, avec type, hauteur et circuit.
 
-- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}]}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` absent tant que les circuits (S08.3) n'existent pas ; `symbol_set` = jeu de symboles du pays du projet ; un filtre inconnu donne une liste vide
+- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}], links?: [{link_id, control_id, target_id, assembly}], warnings?}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` absent tant que les circuits (S08.3) n'existent pas ; `symbol_set` = jeu de symboles du pays du projet ; `links` = liaisons de commande dont un appareil est listé, avec le montage du point (S08.2) ; `warnings` porte `elec_light_without_control` pour chaque point lumineux listé sans commande ; un filtre inconnu donne une liste vide
 - Erreurs : `doc_not_found`
-- Story : S08.1
+- Story : S08.1, S08.2
 
 Entrée :
 
@@ -836,7 +900,9 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `devices` | tableau de ListedDevice | oui | Appareils par niveau puis par pièce (dans l'ordre des pièces, hors pièce à la fin). |
+| `links` | tableau de ListedLink | oui | Liaisons de commande dont au moins un appareil est listé (S08.2). |
 | `symbol_set` | texte | oui | Jeu de symboles utilisé pour le pays du projet (`fr` à défaut). |
+| `warnings` | tableau de Warning | oui | Avertissements : point lumineux listé sans commande (`elec_light_without_control`, S08.2/REQ-07). |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
@@ -887,9 +953,9 @@ Schéma : [`commands/elec.place.schema.json`](commands/elec.place.schema.json)
 
 **write** : Remet les appareils électriques d'un niveau tels qu'ils étaient (annulation).
 
-- En bref : entrée `{doc, level_id, devices}` ; remet les appareils d'un niveau tels quels ; annulation commune des commandes électriques et du suivi des murs et des plafonds
+- En bref : entrée `{doc, level_id, devices, links?}` ; remet les appareils d'un niveau tels quels, et les liaisons de commande du projet si `links` est donné ; annulation commune des commandes électriques et du suivi des murs et des plafonds
 - Erreurs : `doc_not_found`, `level_not_found`
-- Story : S08.1
+- Story : S08.1, S08.2
 
 Entrée :
 
@@ -898,6 +964,7 @@ Entrée :
 | `devices` | tableau de ElecDevice | oui | Appareils du niveau, tels quels. |
 | `doc` | texte | oui | Document visé. |
 | `level_id` | texte | oui |  |
+| `links` | tableau de ElecLink ou `null` | non | Liaisons de commande du projet, telles quelles (S08.2) ; absent : inchangées. |
 
 Sortie :
 
@@ -907,13 +974,36 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_foun
 
 Schéma : [`commands/elec.restore.schema.json`](commands/elec.restore.schema.json)
 
+### `elec.unlink`
+
+**write** : Retire une liaison de commande.
+
+- En bref : entrée `{doc, link_id}` ; sortie `{}` ; inverse : `elec.link_restore`
+- Erreurs : `doc_not_found`, `link_not_found`
+- Story : S08.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `link_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `link_not_found`.
+
+Schéma : [`commands/elec.unlink.schema.json`](commands/elec.unlink.schema.json)
+
 ### `elec.update`
 
 **write** : Modifie le type, la position, la hauteur, la suspension ou la quantité d'un appareil électrique.
 
 - En bref : entrée `{doc, device_id, kind?, point?, height?, suspension?, quantity?, wall_id?, rotation_deg?}` ; un nouveau type sans `height` prend la hauteur par défaut de ce type ; un nouveau `point` ou `wall_id` (ou un changement de pose) réaccroche l'appareil, avec les mêmes zones que `elec.place` ; au plafond, la hauteur se recalcule au point avec la suspension donnée ou gardée ; sortie `{device_id, room_id?, wall_id?, snap, suggested_wall_id?, suggested_point?, point, height, warnings}` ; inverse : `elec.restore`
-- Erreurs : `doc_not_found`, `device_not_found`, `wall_not_found`, `invalid_input`
-- Story : S08.1
+- Erreurs : `doc_not_found`, `device_not_found`, `wall_not_found`, `invalid_input`, `elec_link_incompatible` (nouveau type qui ne peut plus tenir une liaison de l'appareil : la retirer d'abord)
+- Story : S08.1, S08.2
 
 Entrée :
 
@@ -943,7 +1033,7 @@ Sortie :
 | `wall_id` | texte ou `null` | non | Mur d'accroche. |
 | `warnings` | tableau de Warning | oui |  |
 
-Erreurs : `command_not_found`, `device_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`.
+Erreurs : `command_not_found`, `device_not_found`, `doc_not_found`, `elec_link_incompatible`, `invalid_input`, `wall_not_found`.
 
 Schéma : [`commands/elec.update.schema.json`](commands/elec.update.schema.json)
 

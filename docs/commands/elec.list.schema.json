@@ -38,6 +38,26 @@
   "kind": "read",
   "output": {
     "$defs": {
+      "Assembly": {
+        "description": "Montage d'un point commandé (REQ-03, REQ-04).",
+        "oneOf": [
+          {
+            "const": "simple",
+            "description": "Une commande simple (ou plusieurs commandes indépendantes).",
+            "type": "string"
+          },
+          {
+            "const": "two_way",
+            "description": "Va-et-vient : deux commandes va-et-vient ou plus (permutateurs compris).",
+            "type": "string"
+          },
+          {
+            "const": "impulse",
+            "description": "Télérupteur : boutons-poussoirs.",
+            "type": "string"
+          }
+        ]
+      },
       "ElecKind": {
         "description": "Type d'appareil électrique (S08.1/REQ-02, REQ-03) ; libellés traduits par\n`elec-kind-<type>`, hauteur par défaut et pose (murale ou au plafond) dans le catalogue\n`data/elec/devices.json`.",
         "oneOf": [
@@ -293,6 +313,55 @@
           "quantity"
         ],
         "type": "object"
+      },
+      "ListedLink": {
+        "description": "Liaison de commande listée (S08.2).",
+        "properties": {
+          "assembly": {
+            "$ref": "#/$defs/Assembly",
+            "description": "Montage du point commandé."
+          },
+          "control_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "link_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "target_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link_id",
+          "control_id",
+          "target_id",
+          "assembly"
+        ],
+        "type": "object"
+      },
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -304,14 +373,30 @@
         },
         "type": "array"
       },
+      "links": {
+        "description": "Liaisons de commande dont au moins un appareil est listé (S08.2).",
+        "items": {
+          "$ref": "#/$defs/ListedLink"
+        },
+        "type": "array"
+      },
       "symbol_set": {
         "description": "Jeu de symboles utilisé pour le pays du projet (`fr` à défaut).",
         "type": "string"
+      },
+      "warnings": {
+        "description": "Avertissements : point lumineux listé sans commande (`elec_light_without_control`,\nS08.2/REQ-07).",
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
       }
     },
     "required": [
       "symbol_set",
-      "devices"
+      "devices",
+      "links",
+      "warnings"
     ],
     "title": "ListOutput",
     "type": "object"

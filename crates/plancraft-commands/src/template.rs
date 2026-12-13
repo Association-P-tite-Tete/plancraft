@@ -159,6 +159,7 @@ pub(crate) fn instantiate(
         phase_styles: t.phase_styles,
         // Lots du gabarit (S05.5) : ses pièces y restent rattachées.
         lots: t.lots,
+        electrical_links: t.electrical_links,
         assets: t.assets,
         extensions: t.extensions,
     };

@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les liaisons de commande du projet telles qu'elles étaient (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "ElecLink": {
+        "additionalProperties": false,
+        "description": "Liaison de commande (S08.2) : la commande `control_id` pilote l'appareil `target_id`.",
+        "properties": {
+          "control_id": {
+            "description": "Appareil de commande (interrupteur, va-et-vient, permutateur, bouton-poussoir…).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "target_id": {
+            "description": "Appareil commandé (point lumineux, prise commandée).",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "control_id",
+          "target_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "links": {
+        "description": "Liaisons du projet, telles quelles.",
+        "items": {
+          "$ref": "#/$defs/ElecLink"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "links"
+    ],
+    "title": "LinkRestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "elec.link_restore"
+}

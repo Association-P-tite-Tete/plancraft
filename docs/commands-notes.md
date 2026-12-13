@@ -947,6 +947,16 @@ pris dans le jeu du pays du projet (`data/symbols/<jeu>/elec.json`, le jeu fran�
 dessiné par le projet ; un bloc de plusieurs postes (`quantity` > 1) est un seul symbole suivi de
 « ×N ».
 
+Liaisons de commande (S08.2) : une liaison relie une commande à un point qu'elle pilote. Les types
+compatibles sont dans `data/elec/links.json` : commandes = interrupteur, double allumage, à voyant,
+variateur, va-et-vient, permutateur, bouton-poussoir ; points commandés = points lumineux et prise
+commandée. Le montage d'un point se déduit de ses commandes : boutons-poussoirs = télérupteur
+(`impulse`, sans mélange avec d'autres commandes), deux va-et-vient ou plus (permutateurs compris) =
+`two_way`, sinon `simple`. Les liaisons sont au niveau du projet (va-et-vient d'escalier entre deux
+niveaux) ; le plan dessine un trait courbe de la commande vers chaque point quand les deux sont sur
+le niveau affiché. Supprimer un appareil retire ses liaisons dans la même opération ; une liaison
+dont un appareil n'existe plus (niveau supprimé) est ignorée.
+
 ## elec.place
 
 - En bref : entrée `{doc, level_id, kind, point: [x, y], height?, suspension?, quantity?, wall_id?, rotation_deg?, device_id?}` ; `height` (appareil mural) en mm au-dessus du sol fini, par défaut celle du type ; `suspension` (appareil au plafond) en mm sous le plafond, 0 par défaut ; sortie `{device_id, room_id?, wall_id?, snap, suggested_wall_id?, suggested_point?, point, height, warnings}` ; `snap` = `attached` (collé, à moins de 200 mm ou mur imposé), `suggested` (libre, face proposée entre 200 et 500 mm) ou `free` ; `point` = point posé (sur la face du mur si accroché) ; `height` = hauteur posée (au plafond : plafond au point moins la suspension) ; `warnings` porte `elec_outside_room` si l'appareil n'est dans aucune pièce (il est posé quand même) ; inverse : `elec.restore`
@@ -956,26 +966,44 @@ dessiné par le projet ; un bloc de plusieurs postes (`quantity` > 1) est un seu
 ## elec.update
 
 - En bref : entrée `{doc, device_id, kind?, point?, height?, suspension?, quantity?, wall_id?, rotation_deg?}` ; un nouveau type sans `height` prend la hauteur par défaut de ce type ; un nouveau `point` ou `wall_id` (ou un changement de pose) réaccroche l'appareil, avec les mêmes zones que `elec.place` ; au plafond, la hauteur se recalcule au point avec la suspension donnée ou gardée ; sortie `{device_id, room_id?, wall_id?, snap, suggested_wall_id?, suggested_point?, point, height, warnings}` ; inverse : `elec.restore`
-- Erreurs : `doc_not_found`, `device_not_found`, `wall_not_found`, `invalid_input`
-- Story : S08.1
+- Erreurs : `doc_not_found`, `device_not_found`, `wall_not_found`, `invalid_input`, `elec_link_incompatible` (nouveau type qui ne peut plus tenir une liaison de l'appareil : la retirer d'abord)
+- Story : S08.1, S08.2
 
 ## elec.delete
 
-- En bref : entrée `{doc, device_id}` ; sortie `{}` ; inverse : `elec.restore`
+- En bref : entrée `{doc, device_id}` ; sortie `{}` ; retire aussi les liaisons de commande de l'appareil (S08.2) ; inverse : `elec.restore`
 - Erreurs : `doc_not_found`, `device_not_found`
-- Story : S08.1
+- Story : S08.1, S08.2
 
 ## elec.restore
 
-- En bref : entrée `{doc, level_id, devices}` ; remet les appareils d'un niveau tels quels ; annulation commune des commandes électriques et du suivi des murs et des plafonds
+- En bref : entrée `{doc, level_id, devices, links?}` ; remet les appareils d'un niveau tels quels, et les liaisons de commande du projet si `links` est donné ; annulation commune des commandes électriques et du suivi des murs et des plafonds
 - Erreurs : `doc_not_found`, `level_not_found`
-- Story : S08.1
+- Story : S08.1, S08.2
 
 ## elec.list
 
-- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}]}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` absent tant que les circuits (S08.3) n'existent pas ; `symbol_set` = jeu de symboles du pays du projet ; un filtre inconnu donne une liste vide
+- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}], links?: [{link_id, control_id, target_id, assembly}], warnings?}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` absent tant que les circuits (S08.3) n'existent pas ; `symbol_set` = jeu de symboles du pays du projet ; `links` = liaisons de commande dont un appareil est listé, avec le montage du point (S08.2) ; `warnings` porte `elec_light_without_control` pour chaque point lumineux listé sans commande ; un filtre inconnu donne une liste vide
 - Erreurs : `doc_not_found`
-- Story : S08.1
+- Story : S08.1, S08.2
+
+## elec.link
+
+- En bref : entrée `{doc, control_id, target_ids, link_ids?}` ; relie la commande à chaque point ; une paire déjà reliée reprend sa liaison ; sortie `{link_ids, assembly}` ; `assembly` = montage des points (`simple`, `two_way` ou `impulse`, le plus complet s'ils diffèrent) ; tout ou rien : une cible refusée n'en relie aucune ; inverse : `elec.link_restore`
+- Erreurs : `doc_not_found`, `device_not_found`, `elec_link_incompatible` (l'appareil ne commande pas, la cible n'est pas commandable, ou bouton-poussoir mêlé à d'autres commandes sur un même point), `invalid_input`
+- Story : S08.2
+
+## elec.unlink
+
+- En bref : entrée `{doc, link_id}` ; sortie `{}` ; inverse : `elec.link_restore`
+- Erreurs : `doc_not_found`, `link_not_found`
+- Story : S08.2
+
+## elec.link_restore
+
+- En bref : entrée `{doc, links}` ; remet les liaisons de commande du projet telles quelles ; annulation de `elec.link` et `elec.unlink`
+- Erreurs : `doc_not_found`
+- Story : S08.2
 
 # Domaine object : Objets
 

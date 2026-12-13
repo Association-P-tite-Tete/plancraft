@@ -1123,3 +1123,22 @@ fn s08_1_appareils_electriques_et_migration() {
     assert!(v27["levels"][0].get("electrical_devices").is_none());
     assert_eq!(plancraft_model::v27_to_v28(v27.clone()).unwrap(), v27);
 }
+
+/// S08.2 : liaisons de commande (format v29), relues à l'identique ; un fichier v28 n'a rien à
+/// réécrire.
+#[test]
+fn s08_2_liaisons_de_commande_et_migration() {
+    let mut p = sample();
+    p.electrical_links.push(plancraft_model::ElecLink {
+        id: id(95),
+        control_id: id(96),
+        target_id: id(97),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["electrical_links"][0]["control_id"], id(96).to_string());
+    let v28: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v28.get("electrical_links").is_none());
+    assert_eq!(plancraft_model::v28_to_v29(v28.clone()).unwrap(), v28);
+}

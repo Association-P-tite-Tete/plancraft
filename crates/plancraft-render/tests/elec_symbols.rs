@@ -204,3 +204,46 @@ fn s08_1_symboles() {
     let d = img.difference(&expected, 64);
     assert!(d <= 0.01, "{:.2} % des pixels diffèrent", d * 100.0);
 }
+
+/// S08.2/REQ-02 : chaque liaison est un trait courbe de la commande vers le point commandé,
+/// dans la catégorie `electrical` ; une liaison vers un autre niveau n'est pas dessinée.
+#[test]
+fn s08_2_req02_trait_de_liaison() {
+    let mut p = project();
+    // Interrupteur (id 201, accroché au mur de droite) → plafonnier (8e type de la grille).
+    let light = p.levels[0]
+        .electrical_devices
+        .iter()
+        .find(|d| d.kind == ElecKind::CeilingLight)
+        .unwrap()
+        .clone();
+    p.electrical_links.push(plancraft_model::ElecLink {
+        id: id(300),
+        control_id: id(201),
+        target_id: light.id,
+    });
+    p.electrical_links.push(plancraft_model::ElecLink {
+        id: id(301),
+        control_id: id(201),
+        target_id: id(999),
+    });
+    let scene = plan_scene(&p);
+    let link = strokes_of(&scene, id(300));
+    assert_eq!(link.len(), 1);
+    let curve = &link[0];
+    let switch = &p.levels[0].electrical_devices[ElecKind::ALL.len() + 1];
+    let (from, _) = plancraft_commands::elec::placement(&p.levels[0], &p.wall_types, switch);
+    let close = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-6;
+    assert!(close(curve[0], from));
+    assert!(close(*curve.last().unwrap(), light.point));
+    // Courbe : le milieu du trait s'écarte de la corde.
+    let mid = curve[curve.len() / 2];
+    let chord = [
+        (from[0] + light.point[0]) / 2.0,
+        (from[1] + light.point[1]) / 2.0,
+    ];
+    assert!((mid[0] - chord[0]).hypot(mid[1] - chord[1]) > 100.0);
+    let item = scene.items.iter().find(|i| i.object_id == id(300)).unwrap();
+    assert_eq!(item.category, "electrical");
+    assert!(strokes_of(&scene, id(301)).is_empty());
+}

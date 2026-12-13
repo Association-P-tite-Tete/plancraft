@@ -655,6 +655,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::slab_opening::register(reg)?;
     crate::stair::register(reg)?;
     crate::elec::register(reg)?;
+    crate::elec_link::register(reg)?;
     crate::describe::register(reg)?;
     crate::layer::register(reg)?;
     crate::template::register(reg)?;
