@@ -1,0 +1,20 @@
+{
+  "id": "column",
+  "size_mm": [70, 130],
+  "zones": [
+    { "field": "logo", "rect": [0, 110, 70, 20] },
+    { "field": "company", "rect": [0, 98, 70, 12], "text_mm": 3.5 },
+    { "field": "project", "rect": [0, 86, 70, 12], "text_mm": 3.5 },
+    { "field": "client", "rect": [0, 74, 70, 12] },
+    { "field": "site_address", "rect": [0, 62, 70, 12], "text_mm": 2.5 },
+    { "field": "phase", "rect": [0, 50, 70, 12] },
+    { "field": "sheet_title", "rect": [0, 38, 70, 12] },
+    { "field": "scale", "rect": [0, 26, 35, 12], "text_mm": 2.5 },
+    { "field": "date", "rect": [35, 26, 35, 12], "text_mm": 2.5 },
+    { "field": "revision", "rect": [0, 14, 35, 12] },
+    { "field": "sheet_number", "rect": [35, 14, 35, 12] },
+    { "field": "drawn_by", "rect": [0, 0, 35, 14], "text_mm": 2.5 },
+    { "field": "checked_by", "rect": [35, 0, 35, 14], "text_mm": 2.5 }
+  ],
+  "free_fields": ["phase", "drawn_by", "checked_by"]
+}

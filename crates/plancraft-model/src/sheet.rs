@@ -6,6 +6,8 @@
 //! cadre, son échelle et son centrage : le dessin est recalculé depuis le modèle à chaque
 //! lecture (REQ-10).
 
+use std::collections::BTreeMap;
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -89,6 +91,40 @@ pub struct Sheet {
     /// Fenêtres de vue, dans l'ordre de dessin.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub viewports: Vec<Viewport>,
+    /// Cartouche posé (S11.2) ; absent : feuille sans cartouche.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub titleblock: Option<SheetTitleblock>,
+    /// Tableau des indices (S11.2/REQ-06), du plus ancien au plus récent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub revisions: Vec<Revision>,
+}
+
+/// Cartouche d'une feuille (S11.2) : modèle choisi et valeurs des champs libres. Les champs
+/// automatiques (société, client, échelle…) ne sont pas stockés : ils sont lus dans le projet à
+/// chaque dessin (REQ-07).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SheetTitleblock {
+    /// Modèle de cartouche (identifiant d'un modèle fourni).
+    #[schemars(length(min = 1))]
+    pub template_id: String,
+    /// Champs libres remplis, par nom.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fields: BTreeMap<String, String>,
+}
+
+/// Indice de révision d'une feuille (S11.2/REQ-06).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Revision {
+    /// Indice : `A`, `B`… `Z`, puis `AA`.
+    #[schemars(regex(pattern = r"^[A-Z]+$"))]
+    pub index: String,
+    /// Date `AAAA-MM-JJ`.
+    #[schemars(regex(pattern = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))]
+    pub date: String,
+    /// Description de la modification.
+    pub description: String,
 }
 
 impl Sheet {

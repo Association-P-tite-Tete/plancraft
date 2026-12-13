@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ajoute un indice (A, B, C…) avec sa date et sa description au tableau des indices d'une feuille.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "sheet_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "date": {
+        "description": "Date `AAAA-MM-JJ` ; par défaut aujourd'hui.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "description": {
+        "description": "Description de la modification.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "sheet_id": {
+        "description": "Feuille visée.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "sheet_id",
+      "description"
+    ],
+    "title": "RevisionAddInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "date": {
+        "description": "Date de l'indice.",
+        "type": "string"
+      },
+      "revision": {
+        "description": "Indice ajouté (`A`, `B`…).",
+        "type": "string"
+      }
+    },
+    "required": [
+      "revision",
+      "date"
+    ],
+    "title": "RevisionAddOutput",
+    "type": "object"
+  },
+  "title": "sheet.revision.add"
+}

@@ -30,6 +30,7 @@ pub mod section;
 pub mod sheet;
 pub mod site;
 pub mod text;
+pub mod titleblock;
 pub mod tools;
 pub mod underlay;
 pub mod view3d;

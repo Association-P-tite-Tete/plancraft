@@ -78,6 +78,7 @@ pub mod stair;
 pub mod surface;
 pub mod template;
 pub mod testing;
+pub mod titleblock;
 pub mod underlay;
 pub mod view;
 pub mod view3d;

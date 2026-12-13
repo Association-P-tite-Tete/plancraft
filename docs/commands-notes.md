@@ -1528,3 +1528,32 @@ de PDF y est rasterisée à la finesse du zoom.
 - En bref : entrée `{doc, underlay_id}` ; sortie `{}` ; inverse : `underlay.import` avec la ressource et le placement d'avant
 - La ressource sort du projet si plus aucun calque ne s'en sert
 - Story : S12.1
+
+## titleblock.list
+
+- En bref : entrée `{doc}` ; sortie `{titleblocks: [{titleblock_id, name, fields, free_fields, size_mm}]}` ; lecture seule
+- Modèles fournis : `compact` (bandeau 180 × 60 mm) et `column` (colonne 70 × 130 mm), décrits en données dans `data/titleblocks/<id>.json` (zones et champs) ; noms dans la langue du projet
+- Champs automatiques, lus dans le projet à chaque dessin : `company`, `logo`, `client`, `site_address`, `project`, `sheet_title`, `sheet_number` (`1/3`), `scale` (échelles des fenêtres, `Échelles multiples` au-delà de 3), `date` (date de l'indice en cours, sinon jour de la dernière modification), `revision`
+- Story : S11.2
+
+## titleblock.apply
+
+- En bref : entrée `{doc, titleblock_id, sheet_ids}` ; sortie `{count}` ; inverse : `sheet.restore` (cartouches précédents)
+- Le cartouche se dessine dans le coin bas droit du cadre (réduit s'il ne tient pas), le tableau des indices au-dessus ; un changement de modèle garde les champs libres que le nouveau modèle connaît
+- `sheet.list` donne pour chaque feuille le cartouche résolu (`titleblock.fields` : nom, libellé traduit, valeur) et les indices
+- Erreurs : `titleblock_not_found`, `sheet_not_found` (chemin `/sheet_ids/<i>`)
+- Story : S11.2
+
+## titleblock.set_fields
+
+- En bref : entrée `{doc, sheet_id, fields: {nom: valeur}}` ; sortie `{sheet_id}` ; inverse : `sheet.restore` (valeurs précédentes)
+- Seuls les champs libres du modèle posé sont acceptés (`phase`, `drawn_by`, `checked_by` selon le modèle) ; une valeur vide efface le champ
+- Erreurs : `unknown_field` (champ automatique, inconnu, ou feuille sans cartouche), `sheet_not_found`
+- Story : S11.2
+
+## sheet.revision.add
+
+- En bref : entrée `{doc, sheet_id, description, date?}` ; sortie `{revision, date}` ; inverse : `sheet.restore` (retire l'indice)
+- Indices `A`, `B`… `Z`, puis `AA` ; date `AAAA-MM-JJ`, aujourd'hui par défaut (figée pour le rejeu)
+- Le cartouche affiche le dernier indice et sa date
+- Story : S11.2

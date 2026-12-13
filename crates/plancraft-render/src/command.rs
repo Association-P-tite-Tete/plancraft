@@ -316,7 +316,21 @@ impl Query<Workspace> for ViewRender {
         if let Some(s) = sheet {
             let size = [w.max(1), h.max(1)];
             let mut guard = self.renderer()?;
-            let img = crate::sheet::render_sheet(guard.as_mut().expect("rendu créé"), p, s, size)?;
+            // Logo du cartouche (S11.2), lu dans les ressources du document.
+            let logo = p
+                .info
+                .designer
+                .as_ref()
+                .and_then(|d| d.logo_asset_id.as_ref())
+                .and_then(|id| ws.doc(&input.doc).ok()?.assets.get(id))
+                .map(|b| b.as_slice());
+            let img = crate::sheet::render_sheet_with_logo(
+                guard.as_mut().expect("rendu créé"),
+                p,
+                s,
+                size,
+                logo,
+            )?;
             let [sw, sh] = s.size();
             return Ok(RenderOutput {
                 png_base64: base64::engine::general_purpose::STANDARD.encode(img.to_png()),

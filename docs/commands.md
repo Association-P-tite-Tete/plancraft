@@ -69,13 +69,14 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist), [`rules.packs.list`](#rulespackslist), [`rules.packs.load`](#rulespacksload) |
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
-| Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.update`](#sheetupdate) |
+| Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.update`](#sheetupdate) |
 | Terrain (`site.*`) | [`site.get`](#siteget), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
 | Surfaces (`surface.*`) | [`surface.report`](#surfacereport) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
+| Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.import`](#underlayimport), [`underlay.update`](#underlayupdate) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
@@ -3703,6 +3704,7 @@ cartouche : S11.2.
 | `sheet.delete` | write | Supprime une feuille et ses fenêtres de vue. |
 | `sheet.list` | read | Liste les feuilles dans l'ordre de leur numéro, avec format, cadre et fenêtres de vue (échelle, centre, partie visible, rognage). |
 | `sheet.restore` | write | Remet les feuilles du projet (annulation des commandes de feuilles et de fenêtres de vue). |
+| `sheet.revision.add` | write | Ajoute un indice (A, B, C…) avec sa date et sa description au tableau des indices d'une feuille. |
 | `sheet.update` | write | Modifie le nom, le format, l'orientation, les marges ou le numéro d'une feuille. |
 
 ### `sheet.create`
@@ -3819,6 +3821,35 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/sheet.restore.schema.json`](commands/sheet.restore.schema.json)
+
+### `sheet.revision.add`
+
+**write** : Ajoute un indice (A, B, C…) avec sa date et sa description au tableau des indices d'une feuille.
+
+- En bref : entrée `{doc, sheet_id, description, date?}` ; sortie `{revision, date}` ; inverse : `sheet.restore` (retire l'indice)
+- Indices `A`, `B`… `Z`, puis `AA` ; date `AAAA-MM-JJ`, aujourd'hui par défaut (figée pour le rejeu)
+- Le cartouche affiche le dernier indice et sa date
+- Story : S11.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `date` | texte ou `null` | non | Date `AAAA-MM-JJ` ; par défaut aujourd'hui. |
+| `description` | texte | oui | Description de la modification. |
+| `doc` | texte | oui | Document visé. |
+| `sheet_id` | texte | oui | Feuille visée. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `date` | texte | oui | Date de l'indice. |
+| `revision` | texte | oui | Indice ajouté (`A`, `B`…). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `sheet_not_found`.
+
+Schéma : [`commands/sheet.revision.add.schema.json`](commands/sheet.revision.add.schema.json)
 
 ### `sheet.update`
 
@@ -4696,6 +4727,94 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `template_name_taken`.
 
 Schéma : [`commands/template.save.schema.json`](commands/template.save.schema.json)
+
+## Titleblock (`titleblock.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `titleblock.apply` | write | Pose un modèle de cartouche sur les feuilles désignées ; les champs se remplissent depuis le projet. |
+| `titleblock.list` | read | Liste les modèles de cartouche fournis, avec leurs champs (automatiques et libres). |
+| `titleblock.set_fields` | write | Remplit les champs libres du cartouche d'une feuille (une valeur vide efface le champ). |
+
+### `titleblock.apply`
+
+**write** : Pose un modèle de cartouche sur les feuilles désignées ; les champs se remplissent depuis le projet.
+
+- En bref : entrée `{doc, titleblock_id, sheet_ids}` ; sortie `{count}` ; inverse : `sheet.restore` (cartouches précédents)
+- Le cartouche se dessine dans le coin bas droit du cadre (réduit s'il ne tient pas), le tableau des indices au-dessus ; un changement de modèle garde les champs libres que le nouveau modèle connaît
+- `sheet.list` donne pour chaque feuille le cartouche résolu (`titleblock.fields` : nom, libellé traduit, valeur) et les indices
+- Erreurs : `titleblock_not_found`, `sheet_not_found` (chemin `/sheet_ids/<i>`)
+- Story : S11.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `sheet_ids` | tableau de texte | oui | Feuilles qui reçoivent le cartouche. |
+| `titleblock_id` | texte | oui | Modèle de cartouche (`titleblock.list`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `count` | entier (min 0) | oui | Nombre de feuilles qui portent le cartouche. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `sheet_not_found`, `titleblock_not_found`.
+
+Schéma : [`commands/titleblock.apply.schema.json`](commands/titleblock.apply.schema.json)
+
+### `titleblock.list`
+
+**read** : Liste les modèles de cartouche fournis, avec leurs champs (automatiques et libres).
+
+- En bref : entrée `{doc}` ; sortie `{titleblocks: [{titleblock_id, name, fields, free_fields, size_mm}]}` ; lecture seule
+- Modèles fournis : `compact` (bandeau 180 × 60 mm) et `column` (colonne 70 × 130 mm), décrits en données dans `data/titleblocks/<id>.json` (zones et champs) ; noms dans la langue du projet
+- Champs automatiques, lus dans le projet à chaque dessin : `company`, `logo`, `client`, `site_address`, `project`, `sheet_title`, `sheet_number` (`1/3`), `scale` (échelles des fenêtres, `Échelles multiples` au-delà de 3), `date` (date de l'indice en cours, sinon jour de la dernière modification), `revision`
+- Story : S11.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `titleblocks` | tableau de ListedTemplate | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/titleblock.list.schema.json`](commands/titleblock.list.schema.json)
+
+### `titleblock.set_fields`
+
+**write** : Remplit les champs libres du cartouche d'une feuille (une valeur vide efface le champ).
+
+- En bref : entrée `{doc, sheet_id, fields: {nom: valeur}}` ; sortie `{sheet_id}` ; inverse : `sheet.restore` (valeurs précédentes)
+- Seuls les champs libres du modèle posé sont acceptés (`phase`, `drawn_by`, `checked_by` selon le modèle) ; une valeur vide efface le champ
+- Erreurs : `unknown_field` (champ automatique, inconnu, ou feuille sans cartouche), `sheet_not_found`
+- Story : S11.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `fields` | objet | oui | Valeurs des champs libres, par nom ; une valeur vide efface le champ. |
+| `sheet_id` | texte | oui | Feuille visée (elle doit porter un cartouche). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `sheet_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `sheet_not_found`, `unknown_field`.
+
+Schéma : [`commands/titleblock.set_fields.schema.json`](commands/titleblock.set_fields.schema.json)
 
 ## Calques de fond (`underlay.*`)
 
