@@ -111,6 +111,12 @@ pub struct Project {
     /// dans un seul lot.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lots: Vec<Lot>,
+    /// Liaisons de commande (S08.2) : quelle commande (interrupteur, va-et-vient,
+    /// bouton-poussoir…) pilote quel point (point lumineux, prise commandée). Au niveau du projet,
+    /// car un va-et-vient d'escalier relie deux niveaux. Une liaison dont un appareil n'existe
+    /// plus (niveau supprimé) est ignorée.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub electrical_links: Vec<ElecLink>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1062,6 +1068,18 @@ fn one() -> u32 {
     1
 }
 
+/// Liaison de commande (S08.2) : la commande `control_id` pilote l'appareil `target_id`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ElecLink {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Appareil de commande (interrupteur, va-et-vient, permutateur, bouton-poussoir…).
+    pub control_id: ProjectId,
+    /// Appareil commandé (point lumineux, prise commandée).
+    pub target_id: ProjectId,
+}
+
 /// Appareil électrique posé en plan (S08.1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -1452,6 +1470,7 @@ impl Project {
             phases: BTreeMap::new(),
             phase_styles: BTreeMap::new(),
             lots: Vec::new(),
+            electrical_links: Vec::new(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }

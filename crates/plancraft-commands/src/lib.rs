@@ -43,6 +43,7 @@ pub mod confirm;
 pub mod describe;
 pub mod dimension;
 pub mod elec;
+pub mod elec_link;
 pub mod elevation;
 mod error;
 pub mod file;

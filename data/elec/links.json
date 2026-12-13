@@ -1,0 +1,20 @@
+{
+  "description": "Compatibilité des liaisons de commande (S08.2) : quels types d'appareils commandent (controls) et quels types peuvent être commandés (targets). Une commande ne pilote qu'un point commandé ; un bouton-poussoir ne se mélange pas avec d'autres commandes sur un même point (montage télérupteur). Règles de câblage usuelles, sans valeur réglementaire.",
+  "controls": [
+    { "kind": "switch", "role": "switch" },
+    { "kind": "double_switch", "role": "switch" },
+    { "kind": "pilot_light_switch", "role": "switch" },
+    { "kind": "dimmer", "role": "switch" },
+    { "kind": "two_way_switch", "role": "two_way" },
+    { "kind": "intermediate_switch", "role": "two_way" },
+    { "kind": "push_button", "role": "push_button" }
+  ],
+  "targets": [
+    { "kind": "ceiling_light", "light": true },
+    { "kind": "wall_light", "light": true },
+    { "kind": "spotlight", "light": true },
+    { "kind": "batten_light", "light": true },
+    { "kind": "waterproof_light", "light": true },
+    { "kind": "switched_socket", "light": false }
+  ]
+}

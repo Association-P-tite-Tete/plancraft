@@ -9,13 +9,15 @@
 //! [`SNAP_SUGGEST_DISTANCE`]), regarde vers la pièce et suit le mur quand il bouge
 //! ([`follow_walls`]). Un appareil au plafond suit la pente du plafond de sa pièce, moins sa
 //! suspension ([`ceiling_device_height`]). Sa pièce se déduit de sa position à chaque lecture. Les symboles de plan viennent du jeu du pays du projet
-//! (`data/symbols/<jeu>/elec.json`), le jeu français à défaut ([`symbol_set`]).
+//! (`data/symbols/<jeu>/elec.json`), le jeu français à défaut ([`symbol_set`]). Les liaisons
+//! de commande (S08.2) sont dans [`crate::elec_link`] : supprimer un appareil retire ses
+//! liaisons dans la même opération.
 
 use std::collections::BTreeMap;
 
 use plancraft_geom::WallFrame;
 use plancraft_model::{
-    ElecAnchor, ElecDevice, ElecKind, Level, Project, ProjectId, WallSide, WallType,
+    ElecAnchor, ElecDevice, ElecKind, ElecLink, Level, Project, ProjectId, WallSide, WallType,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -392,6 +394,7 @@ fn restore_inverse(doc: String, level_id: ProjectId, devices: Vec<ElecDevice>) -
             doc,
             level_id,
             devices,
+            links: None,
         },
     )
 }
@@ -694,6 +697,7 @@ impl CommandInfo for ElecUpdate {
         "device_not_found",
         "wall_not_found",
         "invalid_input",
+        "elec_link_incompatible",
     ];
 }
 
@@ -710,6 +714,23 @@ impl Mutation<Workspace> for ElecUpdate {
         let mut d = current.clone();
         let kind_changed = input.kind.is_some_and(|k| k != current.kind);
         d.kind = input.kind.unwrap_or(current.kind);
+        if kind_changed {
+            // S08.2 : le nouveau type doit pouvoir tenir les liaisons de l'appareil.
+            for k in p.electrical_links.iter() {
+                let ok = if k.control_id == d.id {
+                    crate::elec_link::role(d.kind).is_some()
+                } else if k.target_id == d.id {
+                    crate::elec_link::is_target(d.kind)
+                } else {
+                    true
+                };
+                if !ok {
+                    return Err(CommandError::new("elec_link_incompatible")
+                        .param("link_id", k.id.to_string())
+                        .at("/kind"));
+                }
+            }
+        }
         d.quantity = input.quantity.unwrap_or(current.quantity).max(1);
         d.rotation_deg = input.rotation_deg.unwrap_or(current.rotation_deg);
         let remount = entry(d.kind).mounting != entry(current.kind).mounting;
@@ -780,8 +801,20 @@ impl Mutation<Workspace> for ElecDelete {
     fn run(&self, input: DeleteInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, di) = find(p, input.device_id).ok_or_else(|| device_not_found(input.device_id))?;
+        let links_before = p.electrical_links.clone();
+        // REQ-06 (S08.2) : les liaisons de l'appareil partent avec lui.
+        let dropped = crate::elec_link::drop_links_of(&mut p.electrical_links, input.device_id);
         let level = &mut p.levels[li];
-        let inverse = restore_inverse(input.doc, level.id, level.electrical_devices.clone());
+        let mut inverse = RestoreInput {
+            doc: input.doc,
+            level_id: level.id,
+            devices: level.electrical_devices.clone(),
+            links: None,
+        };
+        if dropped {
+            inverse.links = Some(links_before);
+        }
+        let inverse = Inverse::new(ElecRestore::NAME, inverse);
         level.electrical_devices.remove(di);
         Ok(Done {
             output: Nothing {},
@@ -800,6 +833,9 @@ pub struct RestoreInput {
     pub level_id: ProjectId,
     /// Appareils du niveau, tels quels.
     pub devices: Vec<ElecDevice>,
+    /// Liaisons de commande du projet, telles quelles (S08.2) ; absent : inchangées.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub links: Option<Vec<ElecLink>>,
 }
 
 pub struct ElecRestore;
@@ -820,9 +856,20 @@ impl Mutation<Workspace> for ElecRestore {
             .find(|l| l.id == input.level_id)
             .ok_or_else(|| level_not_found(input.level_id))?;
         let before = std::mem::replace(&mut level.electrical_devices, input.devices);
+        let links = input
+            .links
+            .map(|links| std::mem::replace(&mut p.electrical_links, links));
         Ok(Done {
             output: Nothing {},
-            inverse: restore_inverse(input.doc, input.level_id, before),
+            inverse: Inverse::new(
+                ElecRestore::NAME,
+                RestoreInput {
+                    doc: input.doc,
+                    level_id: input.level_id,
+                    devices: before,
+                    links,
+                },
+            ),
         })
     }
 }
@@ -862,12 +909,39 @@ pub struct ListedDevice {
     pub circuit_id: Option<ProjectId>,
 }
 
+/// Liaison de commande listée (S08.2).
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedLink {
+    pub link_id: ProjectId,
+    pub control_id: ProjectId,
+    pub target_id: ProjectId,
+    /// Montage du point commandé.
+    pub assembly: crate::elec_link::Assembly,
+}
+
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct ListOutput {
     /// Jeu de symboles utilisé pour le pays du projet (`fr` à défaut).
     pub symbol_set: String,
     /// Appareils par niveau puis par pièce (dans l'ordre des pièces, hors pièce à la fin).
     pub devices: Vec<ListedDevice>,
+    /// Liaisons de commande dont au moins un appareil est listé (S08.2).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<ListedLink>,
+    /// Avertissements : point lumineux listé sans commande (`elec_light_without_control`,
+    /// S08.2/REQ-07).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<Warning>,
+}
+
+fn light_without_control(id: ProjectId) -> Warning {
+    let mut params = serde_json::Map::new();
+    params.insert("device_id".into(), Value::String(id.to_string()));
+    Warning {
+        code: "elec_light_without_control".into(),
+        message_key: "warning-elec-light-without-control".into(),
+        params,
+    }
 }
 
 pub struct ElecList;
@@ -919,9 +993,30 @@ impl Query<Workspace> for ElecList {
             listed.sort_by_key(|(rank, _)| *rank);
             devices.extend(listed.into_iter().map(|(_, d)| d));
         }
+        let listed = |id: ProjectId| devices.iter().any(|d| d.device_id == id);
+        let links: Vec<ListedLink> = crate::elec_link::live_links(p)
+            .filter(|k| listed(k.control_id) || listed(k.target_id))
+            .map(|k| ListedLink {
+                link_id: k.id,
+                control_id: k.control_id,
+                target_id: k.target_id,
+                assembly: crate::elec_link::assembly(p, k.target_id)
+                    .unwrap_or(crate::elec_link::Assembly::Simple),
+            })
+            .collect();
+        let warnings = devices
+            .iter()
+            .filter(|d| {
+                crate::elec_link::is_light(d.kind)
+                    && crate::elec_link::assembly(p, d.device_id).is_none()
+            })
+            .map(|d| light_without_control(d.device_id))
+            .collect();
         Ok(ListOutput {
             symbol_set: symbol_set(&p.country).set.clone(),
             devices,
+            links,
+            warnings,
         })
     }
 }

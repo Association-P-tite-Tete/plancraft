@@ -810,6 +810,33 @@
         }
       ]
     },
+    "ElecLink": {
+      "additionalProperties": false,
+      "description": "Liaison de commande (S08.2) : la commande `control_id` pilote l'appareil `target_id`.",
+      "properties": {
+        "control_id": {
+          "description": "Appareil de commande (interrupteur, va-et-vient, permutateur, bouton-poussoir…).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "target_id": {
+          "description": "Appareil commandé (point lumineux, prise commandée).",
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "control_id",
+        "target_id"
+      ],
+      "type": "object"
+    },
     "Elevation": {
       "additionalProperties": false,
       "description": "Élévation du projet (S06.3) : seulement sa définition ; le dessin est calculé depuis le\nmodèle à chaque lecture, il suit donc toutes les modifications (REQ-08).",
@@ -3058,6 +3085,13 @@
     "display_units": {
       "$ref": "#/$defs/DisplayUnits",
       "description": "Unités d'affichage ; le fichier stocke toujours des millimètres."
+    },
+    "electrical_links": {
+      "description": "Liaisons de commande (S08.2) : quelle commande (interrupteur, va-et-vient,\nbouton-poussoir…) pilote quel point (point lumineux, prise commandée). Au niveau du projet,\ncar un va-et-vient d'escalier relie deux niveaux. Une liaison dont un appareil n'existe\nplus (niveau supprimé) est ignorée.",
+      "items": {
+        "$ref": "#/$defs/ElecLink"
+      },
+      "type": "array"
     },
     "elevations": {
       "description": "Élévations du projet (S06.3) : façades et élévations intérieures, recalculées depuis le\nmodèle à chaque lecture.",

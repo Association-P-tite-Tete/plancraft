@@ -1,6 +1,7 @@
 //! Symboles électriques en plan (S08.1/REQ-07) : chaque appareil devient les traits de son
 //! symbole, pris dans le jeu du pays du projet (REQ-12), posés au point de pose et tournés vers
-//! la pièce ; un bloc de plusieurs postes porte « ×N » (REQ-06).
+//! la pièce ; un bloc de plusieurs postes porte « ×N » (REQ-06). Les liaisons de commande
+//! (S08.2/REQ-02) sont des traits courbes de la commande vers chaque point commandé.
 
 use plancraft_commands::elec::{placement, symbol, Primitive};
 use plancraft_model::{ElecDevice, Level, Project};
@@ -16,9 +17,53 @@ pub const QUANTITY_TEXT_MM: f64 = 120.0;
 /// Écart entre le symbole et le repère de quantité, en mm.
 const QUANTITY_GAP_MM: f64 = 60.0;
 
-/// Éléments de scène des appareils électriques d'un niveau, catégorie `electrical`.
+/// Flèche de la courbe d'une liaison, en part de la distance entre les deux appareils.
+pub const LINK_BOW: f64 = 0.2;
+/// Nombre de segments du trait d'une liaison.
+const LINK_SEGMENTS: usize = 24;
+
+/// Trait courbe d'une liaison de commande (S08.2/REQ-02) : arc de Bézier quadratique de `from`
+/// (commande) à `to` (point commandé), bombé à gauche du sens commande → point.
+pub fn link_curve(from: Point, to: Point) -> Vec<Point> {
+    let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
+    let c = [
+        (from[0] + to[0]) / 2.0 - dy * LINK_BOW,
+        (from[1] + to[1]) / 2.0 + dx * LINK_BOW,
+    ];
+    (0..=LINK_SEGMENTS)
+        .map(|i| {
+            let t = i as f64 / LINK_SEGMENTS as f64;
+            let (a, b, d) = ((1.0 - t) * (1.0 - t), 2.0 * (1.0 - t) * t, t * t);
+            [
+                a * from[0] + b * c[0] + d * to[0],
+                a * from[1] + b * c[1] + d * to[1],
+            ]
+        })
+        .collect()
+}
+
+/// Éléments de scène des appareils électriques d'un niveau et de leurs liaisons, catégorie
+/// `electrical`. Une liaison n'est dessinée que si ses deux appareils sont sur ce niveau.
 pub fn items(p: &Project, level: &Level) -> Vec<Item> {
     let mut out = Vec::new();
+    let on_level = |id| level.electrical_devices.iter().find(|d| d.id == id);
+    for k in &p.electrical_links {
+        let (Some(c), Some(t)) = (on_level(k.control_id), on_level(k.target_id)) else {
+            continue;
+        };
+        let (from, _) = placement(level, &p.wall_types, c);
+        let (to, _) = placement(level, &p.wall_types, t);
+        let curve = link_curve(from, to);
+        out.push(Item {
+            object_id: k.id,
+            level_id: level.id,
+            category: "electrical".into(),
+            version: fingerprint(&curve),
+            shape: Shape::Polyline(curve),
+            layers: Vec::new(),
+            stroke: true,
+        });
+    }
     for d in &level.electrical_devices {
         for stroke in strokes(p, level, d) {
             out.push(Item {

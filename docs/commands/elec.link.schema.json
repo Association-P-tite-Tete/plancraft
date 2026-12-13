@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Relie une commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur) aux points lumineux ou prises commandées qu'elle pilote ; des va-et-vient sur un même point forment un montage va-et-vient, des boutons-poussoirs un montage télérupteur.",
+  "errors": [
+    "command_not_found",
+    "device_not_found",
+    "doc_not_found",
+    "elec_link_incompatible",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "control_id": {
+        "description": "Commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur…).",
+        "format": "uuid",
+        "type": "string"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "link_ids": {
+        "description": "Identifiants imposés des liaisons créées, dans l'ordre de `target_ids` (rejeu).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "target_ids": {
+        "description": "Points commandés (points lumineux, prises commandées).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "minItems": 1,
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "control_id",
+      "target_ids"
+    ],
+    "title": "LinkInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Assembly": {
+        "description": "Montage d'un point commandé (REQ-03, REQ-04).",
+        "oneOf": [
+          {
+            "const": "simple",
+            "description": "Une commande simple (ou plusieurs commandes indépendantes).",
+            "type": "string"
+          },
+          {
+            "const": "two_way",
+            "description": "Va-et-vient : deux commandes va-et-vient ou plus (permutateurs compris).",
+            "type": "string"
+          },
+          {
+            "const": "impulse",
+            "description": "Télérupteur : boutons-poussoirs.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "assembly": {
+        "$ref": "#/$defs/Assembly",
+        "description": "Montage des points commandés : le plus complet s'ils diffèrent (télérupteur, puis\nva-et-vient, puis simple)."
+      },
+      "link_ids": {
+        "description": "Liaisons, dans l'ordre de `target_ids` (une liaison qui existait déjà est reprise).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "link_ids",
+      "assembly"
+    ],
+    "title": "LinkOutput",
+    "type": "object"
+  },
+  "title": "elec.link"
+}

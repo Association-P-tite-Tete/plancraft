@@ -5,6 +5,7 @@
     "command_not_found",
     "device_not_found",
     "doc_not_found",
+    "elec_link_incompatible",
     "invalid_input",
     "wall_not_found"
   ],

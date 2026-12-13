@@ -279,6 +279,33 @@
           }
         ]
       },
+      "ElecLink": {
+        "additionalProperties": false,
+        "description": "Liaison de commande (S08.2) : la commande `control_id` pilote l'appareil `target_id`.",
+        "properties": {
+          "control_id": {
+            "description": "Appareil de commande (interrupteur, va-et-vient, permutateur, bouton-poussoir…).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "target_id": {
+            "description": "Appareil commandé (point lumineux, prise commandée).",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "control_id",
+          "target_id"
+        ],
+        "type": "object"
+      },
       "WallSide": {
         "description": "Face d'un mur, dans le sens du tracé.",
         "enum": [
@@ -305,6 +332,16 @@
       "level_id": {
         "format": "uuid",
         "type": "string"
+      },
+      "links": {
+        "description": "Liaisons de commande du projet, telles quelles (S08.2) ; absent : inchangées.",
+        "items": {
+          "$ref": "#/$defs/ElecLink"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
       }
     },
     "required": [
