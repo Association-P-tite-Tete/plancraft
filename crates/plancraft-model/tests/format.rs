@@ -36,6 +36,7 @@ fn sample() -> Project {
         slab_openings: Vec::new(),
         stairs: Vec::new(),
         underlays: Vec::new(),
+        electrical_devices: Vec::new(),
     });
     p.levels.push(Level {
         id: id(4),
@@ -51,6 +52,7 @@ fn sample() -> Project {
         slab_openings: Vec::new(),
         stairs: Vec::new(),
         underlays: Vec::new(),
+        electrical_devices: Vec::new(),
     });
     p
 }
@@ -164,6 +166,7 @@ fn req05_aller_retour_par_proprietes() {
                 slab_openings: Vec::new(),
                 stairs: Vec::new(),
                 underlays: Vec::new(),
+                electrical_devices: Vec::new(),
             });
         }
         if next() % 2 == 0 {
@@ -1085,4 +1088,38 @@ fn s11_1_feuilles_et_migration() {
     let v26: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
     assert!(v26.get("sheets").is_none());
     assert_eq!(plancraft_model::v26_to_v27(v26.clone()).unwrap(), v26);
+}
+
+/// S08.1 : appareils électriques des niveaux (format v28), relus à l'identique ; un fichier v27
+/// n'a rien à réécrire.
+#[test]
+fn s08_1_appareils_electriques_et_migration() {
+    let mut p = sample();
+    p.levels[0]
+        .electrical_devices
+        .push(plancraft_model::ElecDevice {
+            id: plancraft_model::ProjectId::from_u128(81),
+            kind: plancraft_model::ElecKind::Socket,
+            point: [1000.0, 0.0],
+            height: 300.0,
+            suspension: 0.0,
+            quantity: 3,
+            rotation_deg: 0.0,
+            wall: Some(plancraft_model::ElecAnchor {
+                wall_id: plancraft_model::ProjectId::from_u128(82),
+                offset: 1100.0,
+                side: plancraft_model::WallSide::Left,
+            }),
+        });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let d = &v["levels"][0]["electrical_devices"][0];
+    assert_eq!(d["kind"], "socket");
+    assert_eq!(d["quantity"], 3);
+    assert!(d.get("rotation_deg").is_none());
+    assert_eq!(d["wall"]["side"], "left");
+    let v27: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(v27["levels"][0].get("electrical_devices").is_none());
+    assert_eq!(plancraft_model::v27_to_v28(v27.clone()).unwrap(), v27);
 }

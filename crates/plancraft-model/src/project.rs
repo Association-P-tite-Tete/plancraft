@@ -725,6 +725,10 @@ pub struct Level {
     /// Escaliers qui partent de ce niveau (S04.3).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stairs: Vec<Stair>,
+    /// Appareils électriques du niveau (S08.1) : prises, commandes, points lumineux, points
+    /// spécialisés.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub electrical_devices: Vec<ElecDevice>,
     /// Calques de fond (décalque, S12.1) : images ou pages de PDF calées à l'échelle, dessinées
     /// sous les objets du niveau, dans l'ordre (le premier tout en dessous).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -913,6 +917,182 @@ pub struct SlabOpening {
     pub usage: SlabOpeningUsage,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guard: Option<Guard>,
+}
+
+/// Type d'appareil électrique (S08.1/REQ-02, REQ-03) ; libellés traduits par
+/// `elec-kind-<type>`, hauteur par défaut et pose (murale ou au plafond) dans le catalogue
+/// `data/elec/devices.json`.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ElecKind {
+    /// Prise de courant 16 A.
+    Socket,
+    /// Prise commandée (par un interrupteur).
+    SwitchedSocket,
+    /// Prise 32 A.
+    Socket32a,
+    /// Interrupteur simple.
+    Switch,
+    /// Va-et-vient.
+    TwoWaySwitch,
+    /// Bouton-poussoir.
+    PushButton,
+    /// Point lumineux au plafond.
+    CeilingLight,
+    /// Applique murale.
+    WallLight,
+    /// Sortie de câble.
+    CableOutlet,
+    /// Prise de communication RJ45.
+    Rj45,
+    /// Détecteur de fumée.
+    SmokeDetector,
+    /// Point spécialisé plaque de cuisson.
+    Hob,
+    /// Point spécialisé four.
+    Oven,
+    /// Point spécialisé lave-linge.
+    WashingMachine,
+    /// Point spécialisé lave-vaisselle.
+    Dishwasher,
+    /// Point spécialisé sèche-linge.
+    Dryer,
+    /// Point spécialisé chauffe-eau.
+    WaterHeater,
+    /// Borne ou prise de recharge de véhicule électrique.
+    EvCharger,
+    /// Interrupteur double allumage (deux circuits d'éclairage depuis un même boîtier).
+    DoubleSwitch,
+    /// Permutateur (troisième point de commande ou plus d'un va-et-vient).
+    IntermediateSwitch,
+    /// Interrupteur à voyant lumineux.
+    PilotLightSwitch,
+    /// Interrupteur variateur.
+    Dimmer,
+    /// Commande de volet roulant (montée, arrêt, descente).
+    ShutterControl,
+    /// Spot encastré ou projecteur.
+    Spotlight,
+    /// Réglette ou tube lumineux (éclairage linéaire).
+    BattenLight,
+    /// Luminaire étanche.
+    WaterproofLight,
+    /// Prise étanche (à clapet).
+    WaterproofSocket,
+    /// Prise TV / antenne (coaxiale).
+    TvSocket,
+    /// Prise chargeur USB.
+    UsbSocket,
+    /// Sortie de câble chauffage (radiateur électrique à fil pilote).
+    HeatingOutlet,
+    /// Tableau électrique général (gaine technique logement).
+    DistributionBoard,
+    /// Coffret de communication.
+    CommunicationBox,
+    /// Boîte de dérivation ou de connexion.
+    JunctionBox,
+    /// Bouche ou groupe de ventilation mécanique contrôlée.
+    Ventilation,
+    /// Prise de terre (mise à la terre de l'installation).
+    EarthElectrode,
+}
+
+impl ElecKind {
+    /// Tous les types, dans l'ordre de la palette (celui de la légende française : commandes,
+    /// éclairage, prises et courant faible, circuits spécialisés, distribution et sécurité).
+    pub const ALL: [ElecKind; 35] = [
+        Self::Switch,
+        Self::DoubleSwitch,
+        Self::TwoWaySwitch,
+        Self::IntermediateSwitch,
+        Self::PilotLightSwitch,
+        Self::PushButton,
+        Self::Dimmer,
+        Self::ShutterControl,
+        Self::CeilingLight,
+        Self::WallLight,
+        Self::Spotlight,
+        Self::BattenLight,
+        Self::WaterproofLight,
+        Self::Socket,
+        Self::SwitchedSocket,
+        Self::WaterproofSocket,
+        Self::Rj45,
+        Self::TvSocket,
+        Self::UsbSocket,
+        Self::CableOutlet,
+        Self::Socket32a,
+        Self::Hob,
+        Self::Oven,
+        Self::WashingMachine,
+        Self::Dishwasher,
+        Self::Dryer,
+        Self::WaterHeater,
+        Self::HeatingOutlet,
+        Self::EvCharger,
+        Self::DistributionBoard,
+        Self::CommunicationBox,
+        Self::JunctionBox,
+        Self::Ventilation,
+        Self::SmokeDetector,
+        Self::EarthElectrode,
+    ];
+}
+
+/// Accroche d'un appareil mural à une face de mur (S08.1/REQ-04) : l'appareil suit le mur
+/// quand il bouge (REQ-09).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ElecAnchor {
+    pub wall_id: ProjectId,
+    /// Distance le long du tracé du mur depuis son extrémité de départ, en mm.
+    pub offset: f64,
+    /// Face du mur portant l'appareil (gauche ou droite du tracé) ; l'appareil regarde du côté
+    /// de cette face.
+    pub side: WallSide,
+}
+
+fn is_one(v: &u32) -> bool {
+    *v == 1
+}
+
+fn one() -> u32 {
+    1
+}
+
+/// Appareil électrique posé en plan (S08.1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ElecDevice {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub kind: ElecKind,
+    /// Position en plan, en mm dans le repère du niveau : sur la face du mur pour un appareil
+    /// accroché, recalculée quand le mur bouge.
+    pub point: [f64; 2],
+    /// Hauteur de pose en mm au-dessus du sol fini (axe de l'appareil). Au plafond : hauteur du
+    /// plafond au point de l'appareil (pente d'un plafond rampant comprise) moins la suspension,
+    /// recalculée quand le plafond ou l'appareil bouge.
+    #[schemars(range(min = 0.0))]
+    pub height: f64,
+    /// Suspension d'un appareil au plafond (luminaire suspendu, tige) : décalage vers le bas
+    /// depuis le plafond, en mm.
+    #[serde(default, skip_serializing_if = "is_default")]
+    #[schemars(range(min = 0.0))]
+    pub suspension: f64,
+    /// Nombre de postes d'un bloc (prises multiples sous un seul symbole, REQ-06).
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    #[schemars(range(min = 1))]
+    pub quantity: u32,
+    /// Orientation du symbole d'un appareil libre, en degrés (sens trigonométrique) ; un
+    /// appareil accroché suit la face de son mur.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub rotation_deg: f64,
+    /// Accroche au mur ; absente : appareil libre (plafond, ou mural loin de tout mur).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall: Option<ElecAnchor>,
 }
 
 /// Type de plancher : couches du haut vers le bas (S04.1), revêtement en premier.
@@ -1256,6 +1436,7 @@ impl Project {
                 slabs: vec![Slab::for_level(rdc_id)],
                 slab_openings: Vec::new(),
                 stairs: Vec::new(),
+                electrical_devices: Vec::new(),
                 underlays: Vec::new(),
             }],
             info: ProjectInfo::default(),

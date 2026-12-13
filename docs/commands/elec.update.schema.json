@@ -1,0 +1,398 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie le type, la position, la hauteur, la suspension ou la quantité d'un appareil électrique.",
+  "errors": [
+    "command_not_found",
+    "device_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "wall_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "ElecKind": {
+        "description": "Type d'appareil électrique (S08.1/REQ-02, REQ-03) ; libellés traduits par\n`elec-kind-<type>`, hauteur par défaut et pose (murale ou au plafond) dans le catalogue\n`data/elec/devices.json`.",
+        "oneOf": [
+          {
+            "const": "socket",
+            "description": "Prise de courant 16 A.",
+            "type": "string"
+          },
+          {
+            "const": "switched_socket",
+            "description": "Prise commandée (par un interrupteur).",
+            "type": "string"
+          },
+          {
+            "const": "socket32a",
+            "description": "Prise 32 A.",
+            "type": "string"
+          },
+          {
+            "const": "switch",
+            "description": "Interrupteur simple.",
+            "type": "string"
+          },
+          {
+            "const": "two_way_switch",
+            "description": "Va-et-vient.",
+            "type": "string"
+          },
+          {
+            "const": "push_button",
+            "description": "Bouton-poussoir.",
+            "type": "string"
+          },
+          {
+            "const": "ceiling_light",
+            "description": "Point lumineux au plafond.",
+            "type": "string"
+          },
+          {
+            "const": "wall_light",
+            "description": "Applique murale.",
+            "type": "string"
+          },
+          {
+            "const": "cable_outlet",
+            "description": "Sortie de câble.",
+            "type": "string"
+          },
+          {
+            "const": "rj45",
+            "description": "Prise de communication RJ45.",
+            "type": "string"
+          },
+          {
+            "const": "smoke_detector",
+            "description": "Détecteur de fumée.",
+            "type": "string"
+          },
+          {
+            "const": "hob",
+            "description": "Point spécialisé plaque de cuisson.",
+            "type": "string"
+          },
+          {
+            "const": "oven",
+            "description": "Point spécialisé four.",
+            "type": "string"
+          },
+          {
+            "const": "washing_machine",
+            "description": "Point spécialisé lave-linge.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Point spécialisé lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "dryer",
+            "description": "Point spécialisé sèche-linge.",
+            "type": "string"
+          },
+          {
+            "const": "water_heater",
+            "description": "Point spécialisé chauffe-eau.",
+            "type": "string"
+          },
+          {
+            "const": "ev_charger",
+            "description": "Borne ou prise de recharge de véhicule électrique.",
+            "type": "string"
+          },
+          {
+            "const": "double_switch",
+            "description": "Interrupteur double allumage (deux circuits d'éclairage depuis un même boîtier).",
+            "type": "string"
+          },
+          {
+            "const": "intermediate_switch",
+            "description": "Permutateur (troisième point de commande ou plus d'un va-et-vient).",
+            "type": "string"
+          },
+          {
+            "const": "pilot_light_switch",
+            "description": "Interrupteur à voyant lumineux.",
+            "type": "string"
+          },
+          {
+            "const": "dimmer",
+            "description": "Interrupteur variateur.",
+            "type": "string"
+          },
+          {
+            "const": "shutter_control",
+            "description": "Commande de volet roulant (montée, arrêt, descente).",
+            "type": "string"
+          },
+          {
+            "const": "spotlight",
+            "description": "Spot encastré ou projecteur.",
+            "type": "string"
+          },
+          {
+            "const": "batten_light",
+            "description": "Réglette ou tube lumineux (éclairage linéaire).",
+            "type": "string"
+          },
+          {
+            "const": "waterproof_light",
+            "description": "Luminaire étanche.",
+            "type": "string"
+          },
+          {
+            "const": "waterproof_socket",
+            "description": "Prise étanche (à clapet).",
+            "type": "string"
+          },
+          {
+            "const": "tv_socket",
+            "description": "Prise TV / antenne (coaxiale).",
+            "type": "string"
+          },
+          {
+            "const": "usb_socket",
+            "description": "Prise chargeur USB.",
+            "type": "string"
+          },
+          {
+            "const": "heating_outlet",
+            "description": "Sortie de câble chauffage (radiateur électrique à fil pilote).",
+            "type": "string"
+          },
+          {
+            "const": "distribution_board",
+            "description": "Tableau électrique général (gaine technique logement).",
+            "type": "string"
+          },
+          {
+            "const": "communication_box",
+            "description": "Coffret de communication.",
+            "type": "string"
+          },
+          {
+            "const": "junction_box",
+            "description": "Boîte de dérivation ou de connexion.",
+            "type": "string"
+          },
+          {
+            "const": "ventilation",
+            "description": "Bouche ou groupe de ventilation mécanique contrôlée.",
+            "type": "string"
+          },
+          {
+            "const": "earth_electrode",
+            "description": "Prise de terre (mise à la terre de l'installation).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "device_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "height": {
+        "description": "Hauteur de pose en mm (appareil mural seulement).",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "kind": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ElecKind"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Nouveau type ; sans `height`, la hauteur devient celle du nouveau type (au plafond : celle\ndu plafond au point)."
+      },
+      "point": {
+        "description": "Nouveau point visé ; l'appareil est réaccroché (au plafond : sa hauteur suit le plafond\nau nouveau point).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "quantity": {
+        "format": "uint32",
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "rotation_deg": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "suspension": {
+        "description": "Suspension sous le plafond en mm (appareil au plafond seulement).",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "wall_id": {
+        "description": "Mur imposé pour l'accroche.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "device_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "SnapState": {
+        "description": "Accrochage d'un appareil, rendu par `elec.place` et `elec.update`.",
+        "oneOf": [
+          {
+            "const": "attached",
+            "description": "Accroché à une face de mur (mur imposé, ou face à moins de [`SNAP_ATTACH_DISTANCE`]).",
+            "type": "string"
+          },
+          {
+            "const": "suggested",
+            "description": "Libre, mais une face de mur est proposée (entre [`SNAP_ATTACH_DISTANCE`] et\n[`SNAP_SUGGEST_DISTANCE`]) : `suggested_wall_id`, `suggested_point` ; `elec.update` avec\nce `wall_id` l'y accroche.",
+            "type": "string"
+          },
+          {
+            "const": "free",
+            "description": "Libre : appareil au plafond, ou mural loin de tout mur.",
+            "type": "string"
+          }
+        ]
+      },
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "device_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "height": {
+        "format": "double",
+        "type": "number"
+      },
+      "point": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "room_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "snap": {
+        "$ref": "#/$defs/SnapState",
+        "description": "Accrochage, comme pour `elec.place`."
+      },
+      "suggested_point": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "suggested_wall_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "wall_id": {
+        "description": "Mur d'accroche.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "device_id",
+      "snap",
+      "point",
+      "height",
+      "warnings"
+    ],
+    "title": "UpdateOutput",
+    "type": "object"
+  },
+  "title": "elec.update"
+}

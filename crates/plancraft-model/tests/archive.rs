@@ -260,6 +260,7 @@ fn aller_retour_par_proprietes() {
                 slabs: Vec::new(),
                 slab_openings: Vec::new(),
                 stairs: Vec::new(),
+                electrical_devices: Vec::new(),
                 underlays: Vec::new(),
             });
         }
@@ -286,6 +287,7 @@ fn req13_cache_par_contenu() {
             slabs: Vec::new(),
             slab_openings: Vec::new(),
             stairs: Vec::new(),
+            electrical_devices: Vec::new(),
             underlays: Vec::new(),
         });
     }

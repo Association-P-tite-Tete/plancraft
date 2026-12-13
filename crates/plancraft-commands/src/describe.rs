@@ -33,6 +33,7 @@ pub const CATEGORIES: &[&str] = &[
     "slab",
     "slab_opening",
     "stair",
+    "electrical",
 ];
 
 /// Identifiant court : 6 derniers chiffres hexadécimaux (repères des rendus, REQ-08).
@@ -97,7 +98,7 @@ fn props(v: &Value, keys: &[&str]) -> Map<String, Value> {
 }
 
 /// Tous les objets d'un niveau, dans l'ordre : murs (et leurs doublages et baies), pièces,
-/// planchers, trémies, escaliers.
+/// planchers, trémies, escaliers, appareils électriques.
 pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
     let mut out = Vec::new();
     let mut nested = Vec::new();
@@ -230,6 +231,22 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
                 || bbox_of([&s.origin], 0.0),
                 |c| bbox_of(&c.layout.footprint, 0.0),
             ),
+            summary,
+            full,
+        });
+    }
+    // Appareils électriques (S08.1).
+    for d in &level.electrical_devices {
+        let full = serde_json::to_value(d).unwrap_or_default();
+        let mut summary = props(&full, &["kind", "height", "quantity"]);
+        if let Some(r) = crate::elec::room_of(level, &p.wall_types, d) {
+            summary.insert("room_id".into(), json!(r));
+        }
+        out.push(ObjectRef {
+            id: d.id,
+            category: "electrical",
+            level_id: level.id,
+            bbox: bbox_of([&d.point], 150.0),
             summary,
             full,
         });

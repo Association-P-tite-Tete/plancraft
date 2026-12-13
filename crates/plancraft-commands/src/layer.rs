@@ -27,6 +27,7 @@ pub fn category_of(kind: &str) -> Option<LayerCategory> {
         "room" => LayerCategory::Room,
         "slab" | "slab_opening" => LayerCategory::Slab,
         "stair" => LayerCategory::Stair,
+        "electrical" => LayerCategory::Electrical,
         _ => return None,
     })
 }
@@ -568,6 +569,9 @@ pub fn visible_project<'a>(p: &'a Project, hidden: &[ProjectId]) -> std::borrow:
         level.slabs.retain(|s| shown(s.id, "slab"));
         level.slab_openings.retain(|o| shown(o.id, "slab_opening"));
         level.stairs.retain(|s| shown(s.id, "stair"));
+        level
+            .electrical_devices
+            .retain(|d| shown(d.id, "electrical"));
     }
     std::borrow::Cow::Owned(v)
 }
