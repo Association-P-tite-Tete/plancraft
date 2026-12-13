@@ -123,32 +123,28 @@ impl Painter for PdfPainter<'_, '_> {
     }
 }
 
-/// Glyphes de `text` mis en ligne sur `width` (en corps de police : avances au prorata).
-fn glyphs(face: &rustybuzz::Face<'_>, text: &str) -> (Vec<KrillaGlyph>, f32) {
-    let mut buffer = rustybuzz::UnicodeBuffer::new();
-    buffer.push_str(text);
-    buffer.set_direction(rustybuzz::Direction::LeftToRight);
-    let out = rustybuzz::shape(face, &[], buffer);
-    let upem = f32::from(face.units_per_em() as u16);
-    let infos = out.glyph_infos();
-    let positions = out.glyph_positions();
+/// Glyphes de `text` un par caractère (sans crénage ni ligature : le texte est transparent,
+/// seule compte sa sélection), avances en corps de police ; et largeur totale.
+fn glyphs(face: &skrifa::FontRef<'_>, text: &str) -> (Vec<KrillaGlyph>, f32) {
+    use skrifa::prelude::{LocationRef, Size};
+    use skrifa::raw::TableProvider;
+    use skrifa::MetadataProvider;
+    let charmap = face.charmap();
+    let metrics = face.glyph_metrics(Size::unscaled(), LocationRef::default());
+    let upem = f32::from(face.head().map_or(2048, |h| h.units_per_em()));
     let mut total = 0.0;
-    let mut glyphs = Vec::with_capacity(infos.len());
-    for (i, (info, pos)) in infos.iter().zip(positions).enumerate() {
-        let start = info.cluster as usize;
-        let end = infos
-            .get(i + 1)
-            .map_or(text.len(), |n| n.cluster as usize)
-            .max(start);
-        let adv = pos.x_advance as f32 / upem;
+    let mut glyphs = Vec::new();
+    for (start, c) in text.char_indices() {
+        let gid = charmap.map(c).unwrap_or_default();
+        let adv = metrics.advance_width(gid).unwrap_or(0.0) / upem;
         total += adv;
         glyphs.push(KrillaGlyph::new(
-            GlyphId::new(info.glyph_id),
+            GlyphId::new(gid.to_u32()),
             adv,
-            pos.x_offset as f32 / upem,
-            pos.y_offset as f32 / upem,
             0.0,
-            start..end,
+            0.0,
+            0.0,
+            start..start + c.len_utf8(),
             None,
         ));
     }
@@ -160,7 +156,7 @@ fn glyphs(face: &rustybuzz::Face<'_>, text: &str) -> (Vec<KrillaGlyph>, f32) {
 fn draw_text(
     surface: &mut Surface<'_>,
     font: &Font,
-    face: &rustybuzz::Face<'_>,
+    face: &skrifa::FontRef<'_>,
     text: &str,
     anchor: &[Point],
 ) {
@@ -240,7 +236,7 @@ fn sheet_style() -> Style {
 /// Ce que toutes les pages partagent : police, style, logo, résolution des images.
 struct Shared<'a> {
     font: Font,
-    face: rustybuzz::Face<'a>,
+    face: skrifa::FontRef<'a>,
     style: Style,
     logo: Option<&'a [u8]>,
     dpi: u32,
@@ -351,8 +347,8 @@ pub fn write(
     doc.set_metadata(meta);
     let font = Font::new(FONT.to_vec().into(), 0)
         .ok_or_else(|| PdfError("police intégrée illisible".into()))?;
-    let face = rustybuzz::Face::from_slice(FONT, 0)
-        .ok_or_else(|| PdfError("police intégrée illisible".into()))?;
+    let face =
+        skrifa::FontRef::new(FONT).map_err(|_| PdfError("police intégrée illisible".into()))?;
     let shared = Shared {
         font,
         face,
