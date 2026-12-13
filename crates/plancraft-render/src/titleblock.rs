@@ -46,6 +46,7 @@ fn rect_ring(r: [f64; 4]) -> Vec<Point> {
 
 fn item(sheet: ProjectId, category: &str, line: Vec<Point>) -> Item {
     Item {
+        text: None,
         object_id: ProjectId::nil(),
         level_id: sheet,
         category: category.into(),
@@ -74,6 +75,12 @@ fn push_text(out: &mut Vec<Item>, sheet: ProjectId, s: &str, at: Point, h: f64) 
     for stroke in text::strokes(s, at, h, Align::Left) {
         out.push(item(sheet, TEXT_CATEGORY, stroke));
     }
+    out.push(text::anchor_item(
+        sheet,
+        ProjectId::nil(),
+        s,
+        text::anchor_points(s, at, h, Align::Left),
+    ));
 }
 
 /// Éléments du cartouche et du tableau des indices de la feuille de rang `index` ; aucun sans

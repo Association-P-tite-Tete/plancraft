@@ -505,3 +505,6 @@ titleblock-scales-multiple = Échelles multiples
 titleblock-revisions-index = Ind.
 titleblock-revisions-date = Date
 titleblock-revisions-description = Modification
+# Export PDF (S11.3)
+export-pdf-summary = Exporte des feuilles en PDF vectoriel, une page par feuille, à l'échelle exacte (polices intégrées, PDF/A-2b en option).
+export-pdf-subject = Planches du projet « { $project } »

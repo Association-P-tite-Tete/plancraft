@@ -72,6 +72,12 @@ pub fn section_scene(p: &Project, s: &Section) -> Result<(Scene, [f64; 4]), Comm
         for st in text::strokes(&t.text, at, h, Align::Right) {
             items.push(item(ProjectId::nil(), s.id, "text", Shape::Polyline(st)));
         }
+        items.push(text::anchor_item(
+            s.id,
+            ProjectId::nil(),
+            &t.text,
+            text::anchor_points(&t.text, at, h, Align::Right),
+        ));
     }
     Ok((
         Scene {
@@ -140,6 +146,12 @@ pub fn markers(p: &Project, level: &Level) -> Vec<Item> {
             for st in text::strokes(&s.name, c, NAME_MM, Align::Center) {
                 out.push(item(s.id, level.id, "text", Shape::Polyline(st)));
             }
+            out.push(text::anchor_item(
+                level.id,
+                s.id,
+                &s.name,
+                text::anchor_points(&s.name, c, NAME_MM, Align::Center),
+            ));
         }
     }
     out

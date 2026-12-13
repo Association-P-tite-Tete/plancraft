@@ -23,6 +23,7 @@ pub fn plan_scene(p: &Project) -> Scene {
                 continue;
             };
             items.push(Item {
+                text: None,
                 object_id: room.id,
                 level_id: level.id,
                 category: match room.state {
@@ -47,6 +48,7 @@ pub fn plan_scene(p: &Project) -> Scene {
                     t,
                 ) {
                     items.push(Item {
+                        text: None,
                         object_id: room.id,
                         level_id: level.id,
                         category: "height_threshold".into(),
@@ -66,6 +68,7 @@ pub fn plan_scene(p: &Project) -> Scene {
             let layers_fp = layers_fingerprint(&hatched);
             for (k, piece) in pieces.iter().enumerate() {
                 items.push(Item {
+                    text: None,
                     object_id: wall.id,
                     level_id: level.id,
                     category: "wall".into(),
@@ -85,6 +88,7 @@ pub fn plan_scene(p: &Project) -> Scene {
                 let layers_fp = layers_fingerprint(&hatched);
                 for (k, piece) in s.polygons.iter().enumerate() {
                     items.push(Item {
+                        text: None,
                         object_id: lining.id,
                         level_id: level.id,
                         category: "lining".into(),
@@ -105,6 +109,7 @@ pub fn plan_scene(p: &Project) -> Scene {
             for o in &w.openings {
                 for (shape, category) in door_symbol(&f, o) {
                     items.push(Item {
+                        text: None,
                         object_id: o.id,
                         level_id: level.id,
                         category: category.into(),
@@ -121,6 +126,7 @@ pub fn plan_scene(p: &Project) -> Scene {
         for o in &level.slab_openings {
             for (shape, category) in opening_symbol(&o.polygon) {
                 items.push(Item {
+                    text: None,
                     object_id: o.id,
                     level_id: level.id,
                     category: category.into(),
@@ -135,6 +141,7 @@ pub fn plan_scene(p: &Project) -> Scene {
                 for &s in g.sides.iter().filter(|s| **s < n) {
                     let seg = vec![o.polygon[s], o.polygon[(s + 1) % n]];
                     items.push(Item {
+                        text: None,
                         object_id: o.id,
                         level_id: level.id,
                         category: "guardrail".into(),
@@ -154,6 +161,7 @@ pub fn plan_scene(p: &Project) -> Scene {
             };
             for (shape, category) in stair_symbol(&c) {
                 items.push(Item {
+                    text: None,
                     object_id: st.id,
                     level_id: level.id,
                     category: category.into(),
@@ -177,6 +185,7 @@ pub fn plan_scene(p: &Project) -> Scene {
                     closed.push(*first);
                 }
                 items.push(Item {
+                    text: None,
                     object_id: o.id,
                     level_id: level.id,
                     category: "hidden".into(),
@@ -197,6 +206,7 @@ pub fn plan_scene(p: &Project) -> Scene {
                 closed.push(*first);
             }
             items.push(Item {
+                text: None,
                 object_id: ProjectId::nil(),
                 level_id: level.id,
                 category: "wall".into(),

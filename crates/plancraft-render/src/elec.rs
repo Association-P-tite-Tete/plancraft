@@ -55,6 +55,7 @@ pub fn items(p: &Project, level: &Level) -> Vec<Item> {
         let (to, _) = placement(level, &p.wall_types, t);
         let curve = link_curve(from, to);
         out.push(Item {
+            text: None,
             object_id: k.id,
             level_id: level.id,
             category: "electrical".into(),
@@ -67,6 +68,7 @@ pub fn items(p: &Project, level: &Level) -> Vec<Item> {
     for d in &level.electrical_devices {
         for stroke in strokes(p, level, d) {
             out.push(Item {
+                text: None,
                 object_id: d.id,
                 level_id: level.id,
                 category: "electrical".into(),

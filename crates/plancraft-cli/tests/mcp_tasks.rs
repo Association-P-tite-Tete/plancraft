@@ -274,3 +274,30 @@ fn s02_6_req11_cli_progression_sur_stderr() {
         .unwrap();
     assert!(!String::from_utf8_lossy(&out.stderr).contains("progression"));
 }
+
+/// S11.3/REQ-09 : `export.pdf` appelé en tâche par MCP, suivi jusqu'au fichier écrit.
+#[test]
+fn s11_3_req09_export_pdf_en_tache() {
+    let mut c = Client::start("taches-export-pdf", None);
+    let doc = c.tool("project.new", json!({ "name": "Maison" }))["structuredContent"]["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    c.tool(
+        "sheet.create",
+        json!({ "doc": doc, "name": "Plans", "format": "A3", "orientation": "landscape" }),
+    );
+    let path = c._dir.0.join("plans.pdf");
+    let r = c.tool(
+        "export.pdf",
+        json!({ "doc": doc, "path": path.to_string_lossy() }),
+    );
+    assert_eq!(r["resultType"], "task", "{r}");
+    let task = r["taskId"].as_str().unwrap().to_owned();
+    let done = c.wait(&task);
+    assert_eq!(done["status"], "completed", "{done}");
+    assert_eq!(done["result"]["structuredContent"]["pages"], 1);
+    assert_eq!(percent(&done), 100);
+    let bytes = std::fs::read(&path).expect("PDF écrit");
+    assert!(bytes.starts_with(b"%PDF-"));
+}

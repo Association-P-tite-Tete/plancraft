@@ -1557,3 +1557,15 @@ de PDF y est rasterisée à la finesse du zoom.
 - Indices `A`, `B`… `Z`, puis `AA` ; date `AAAA-MM-JJ`, aujourd'hui par défaut (figée pour le rejeu)
 - Le cartouche affiche le dernier indice et sa date
 - Story : S11.2
+
+## export.pdf
+
+- En bref : entrée `{doc, path, sheet_ids?, image_dpi?, layers?, pdfa?}` ; sortie `{path, pages, bytes}` ; sans annulation (fichier écrit)
+- Une page par feuille, à la taille exacte du papier ; toutes les feuilles dans l'ordre de leur numéro par défaut, sinon celles de `sheet_ids` dans l'ordre donné
+- Même dessin que l'image de la feuille (`view.render`) : traits, remplissages et hachures en tracés vectoriels, en mm papier, donc à l'échelle exacte à l'impression à 100 %
+- Textes : leurs traits, comme à l'écran, et par-dessus le même texte écrit avec DejaVu Sans intégrée (transparent) : sélectionnable et extractible
+- Logo du cartouche en image, réduit à `image_dpi` (300 par défaut) ; métadonnées : titre = nom du projet, auteur = société du concepteur, sujet, date
+- `pdfa: true` : PDF/A-2b, validé par veraPDF en CI ; `layers: true` (calques PDF) pas encore pris en charge : `invalid_input`
+- Commande longue : servie en tâche aux clients MCP qui le demandent
+- Erreurs : `sheet_not_found` (chemin `/sheet_ids/<i>`), `invalid_input` (aucune feuille), `io_error`
+- Story : S11.3

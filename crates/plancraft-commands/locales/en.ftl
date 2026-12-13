@@ -440,3 +440,6 @@ titleblock-scales-multiple = Multiple scales
 titleblock-revisions-index = Rev.
 titleblock-revisions-date = Date
 titleblock-revisions-description = Description
+# PDF export (S11.3)
+export-pdf-summary = Exports sheets as a vector PDF, one page per sheet, at exact scale (embedded fonts, optional PDF/A-2b).
+export-pdf-subject = Sheets of project "{ $project }"

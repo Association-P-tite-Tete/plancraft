@@ -165,6 +165,22 @@ fn place_items(items: &[&Item], pl: &Placement, sheet: ProjectId, out: &mut Vec<
     let clip = pl.clip();
     let map = |pts: &[Point]| -> Vec<Point> { pts.iter().map(|p| pl.to_paper(*p)).collect() };
     for it in items {
+        // Repère de texte (S11.3) : déplacé entier, gardé s'il tient dans le cadre.
+        if it.text.is_some() {
+            let pts = map(it.shape.points());
+            let inside = pts
+                .iter()
+                .all(|p| p[0] >= clip[0] && p[0] <= clip[2] && p[1] >= clip[1] && p[1] <= clip[3]);
+            if inside {
+                out.push(Item {
+                    level_id: sheet,
+                    version: it.version ^ crate::model::fingerprint(&pts),
+                    shape: Shape::Polyline(pts),
+                    ..(*it).clone()
+                });
+            }
+            continue;
+        }
         let layers: Vec<Layer> = it
             .layers
             .iter()
@@ -192,6 +208,7 @@ fn place_items(items: &[&Item], pl: &Placement, sheet: ProjectId, out: &mut Vec<
         };
         for (k, shape) in shapes.into_iter().enumerate() {
             out.push(Item {
+                text: None,
                 object_id: it.object_id,
                 level_id: sheet,
                 category: it.category.clone(),
@@ -217,6 +234,7 @@ fn frame_item(sheet: &Sheet) -> Item {
         [f[0], f[1]],
     ];
     Item {
+        text: None,
         object_id: ProjectId::nil(),
         level_id: sheet.id,
         category: FRAME_CATEGORY.into(),

@@ -39,6 +39,7 @@ fn wall(n: u128, level: ProjectId, a: Point, b: Point, layers: &[(&str, f64)]) -
         d -= t;
     }
     Item {
+        text: None,
         object_id: id(n),
         level_id: level,
         category: "wall".into(),
@@ -63,6 +64,7 @@ fn socket(n: u128, level: ProjectId, c: Point) -> Item {
         })
         .collect();
     Item {
+        text: None,
         object_id: id(n),
         level_id: level,
         category: "electrical".into(),

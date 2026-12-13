@@ -21,6 +21,7 @@ pub mod lot;
 pub mod mesh;
 pub mod model;
 pub mod model3d;
+pub mod pdf;
 pub mod phase;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod proposal;

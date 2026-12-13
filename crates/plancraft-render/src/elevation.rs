@@ -18,6 +18,7 @@ const INTERIOR_GAP: f64 = 700.0;
 
 pub(crate) fn item(object: ProjectId, level: ProjectId, category: &str, shape: Shape) -> Item {
     Item {
+        text: None,
         object_id: object,
         level_id: level,
         category: category.into(),
@@ -75,6 +76,12 @@ pub fn elevation_scene(p: &Project, e: &Elevation) -> Result<(Scene, [f64; 4]), 
         for s in text::strokes(&t.text, at, h, Align::Right) {
             items.push(item(ProjectId::nil(), e.id, "text", Shape::Polyline(s)));
         }
+        items.push(text::anchor_item(
+            e.id,
+            ProjectId::nil(),
+            &t.text,
+            text::anchor_points(&t.text, at, h, Align::Right),
+        ));
     }
     Ok((
         Scene {
@@ -119,6 +126,12 @@ pub fn markers(p: &Project, level: &Level) -> Vec<Item> {
         for s in text::strokes(&e.name, at, MARKER_TEXT_MM, Align::Center) {
             out.push(item(e.id, level.id, "text", Shape::Polyline(s)));
         }
+        out.push(text::anchor_item(
+            level.id,
+            e.id,
+            &e.name,
+            text::anchor_points(&e.name, at, MARKER_TEXT_MM, Align::Center),
+        ));
     }
     out
 }

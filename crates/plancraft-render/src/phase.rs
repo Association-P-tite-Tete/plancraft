@@ -106,6 +106,7 @@ pub fn apply(scene: &mut Scene, p: &Project, phase: ViewPhase) {
                 closed.push(*first);
             }
             scene.items.push(Item {
+                text: None,
                 object_id: ProjectId::nil(),
                 level_id: level.id,
                 category: "wall@kept".into(),
@@ -151,6 +152,7 @@ pub fn legend(p: &Project, phase: ViewPhase, at: Point, scale: f64, level: Proje
     let text_item = |s: &str, at: Point, items: &mut Vec<Item>| {
         for stroke in text::strokes(s, at, h, Align::Left) {
             items.push(Item {
+                text: None,
                 object_id: ProjectId::nil(),
                 level_id: level,
                 category: "text".into(),
@@ -160,6 +162,12 @@ pub fn legend(p: &Project, phase: ViewPhase, at: Point, scale: f64, level: Proje
                 stroke: true,
             });
         }
+        items.push(text::anchor_item(
+            level,
+            ProjectId::nil(),
+            s,
+            text::anchor_points(s, at, h, Align::Left),
+        ));
     };
     text_item(&tr("legend-phase-title"), [at[0], at[1] - h], &mut items);
     let looks = looks(p);
@@ -173,6 +181,7 @@ pub fn legend(p: &Project, phase: ViewPhase, at: Point, scale: f64, level: Proje
         ];
         let key = state.as_str();
         items.push(Item {
+            text: None,
             object_id: ProjectId::nil(),
             level_id: level,
             category: format!("wall@{key}"),
