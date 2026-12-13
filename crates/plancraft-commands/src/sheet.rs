@@ -435,7 +435,7 @@ impl Mutation<Workspace> for SheetRestore {
     }
 }
 
-fn restore(doc: &str, sheets: Vec<Sheet>) -> Inverse {
+pub(crate) fn restore(doc: &str, sheets: Vec<Sheet>) -> Inverse {
     Inverse::new(
         SheetRestore::NAME,
         RestoreInput {
@@ -517,6 +517,8 @@ impl Mutation<Workspace> for SheetCreate {
                 .margins_mm
                 .map_or([DEFAULT_SHEET_MARGIN; 4], MarginsInput::sides),
             viewports: Vec::new(),
+            titleblock: None,
+            revisions: Vec::new(),
         };
         check_sheet(Self::NAME, &sheet)?;
         let p = &mut ws.doc_mut(&input.doc)?.project;
@@ -725,6 +727,12 @@ pub struct ListedSheet {
     /// Cadre `[xmin, ymin, xmax, ymax]` en mm.
     pub frame_mm: [f64; 4],
     pub viewports: Vec<ListedViewport>,
+    /// Cartouche tel qu'il est dessiné, champs lus dans le projet (S11.2).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub titleblock: Option<crate::titleblock::ResolvedTitleblock>,
+    /// Tableau des indices (S11.2/REQ-06).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub revisions: Vec<plancraft_model::Revision>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -789,6 +797,8 @@ impl Query<Workspace> for SheetList {
                         .iter()
                         .map(|v| describe_viewport(p, v))
                         .collect(),
+                    titleblock: crate::titleblock::resolve(p, i).map(|(_, r)| r),
+                    revisions: s.revisions.clone(),
                 })
                 .collect(),
         })

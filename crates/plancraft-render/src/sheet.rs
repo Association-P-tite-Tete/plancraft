@@ -275,6 +275,10 @@ pub fn sheet_scene(p: &Project, sheet: &Sheet) -> Result<Scene, CommandError> {
     for vp in &sheet.viewports {
         viewport_items(p, sheet, vp, &mut scene)?;
     }
+    // Cartouche et tableau des indices (S11.2).
+    if let Some(i) = p.sheets.iter().position(|s| s.id == sheet.id) {
+        scene.items.extend(crate::titleblock::items(p, i));
+    }
     Ok(scene)
 }
 
@@ -326,7 +330,37 @@ pub fn render_sheet(
     sheet: &Sheet,
     size: [u32; 2],
 ) -> Result<crate::Image, CommandError> {
+    render_sheet_with_logo(renderer, p, sheet, size, None)
+}
+
+/// Image d'une feuille entière, avec le logo du cartouche (octets de l'image de la ressource
+/// `designer.logo_asset_id`) posé dans sa zone (S11.2/REQ-03) ; sans logo, zone vide (REQ-08).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn render_sheet_with_logo(
+    renderer: &mut crate::PlanRenderer,
+    p: &Project,
+    sheet: &Sheet,
+    size: [u32; 2],
+    logo: Option<&[u8]>,
+) -> Result<crate::Image, CommandError> {
     let scene = sheet_scene(p, sheet)?;
     let view = sheet_view(sheet, size);
-    Ok(renderer.render(&scene, &view, Some(sheet.id)))
+    let index = p.sheets.iter().position(|s| s.id == sheet.id);
+    let underlay = match (logo, index.and_then(|i| crate::titleblock::logo_rect(p, i))) {
+        (Some(bytes), Some((asset, rect))) => {
+            plancraft_io::underlay::decode_image(bytes).ok().map(|r| {
+                (
+                    crate::titleblock::logo_underlay(&asset, [r.width, r.height], rect),
+                    bytes,
+                )
+            })
+        }
+        _ => None,
+    };
+    let layers: Vec<crate::UnderlayLayer<'_>> = underlay
+        .as_ref()
+        .map(|(u, bytes)| crate::UnderlayLayer { underlay: u, bytes })
+        .into_iter()
+        .collect();
+    Ok(renderer.render_full(&scene, &view, Some(sheet.id), None, &layers))
 }

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose un modèle de cartouche sur les feuilles désignées ; les champs se remplissent depuis le projet.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "sheet_not_found",
+    "titleblock_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "sheet_ids": {
+        "description": "Feuilles qui reçoivent le cartouche.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "minItems": 1,
+        "type": "array"
+      },
+      "titleblock_id": {
+        "description": "Modèle de cartouche (`titleblock.list`).",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "titleblock_id",
+      "sheet_ids"
+    ],
+    "title": "ApplyInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "count": {
+        "description": "Nombre de feuilles qui portent le cartouche.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "count"
+    ],
+    "title": "ApplyOutput",
+    "type": "object"
+  },
+  "title": "titleblock.apply"
+}

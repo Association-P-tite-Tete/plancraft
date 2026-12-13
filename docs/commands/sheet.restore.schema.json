@@ -43,6 +43,32 @@
           }
         ]
       },
+      "Revision": {
+        "additionalProperties": false,
+        "description": "Indice de révision d'une feuille (S11.2/REQ-06).",
+        "properties": {
+          "date": {
+            "description": "Date `AAAA-MM-JJ`.",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "type": "string"
+          },
+          "description": {
+            "description": "Description de la modification.",
+            "type": "string"
+          },
+          "index": {
+            "description": "Indice : `A`, `B`… `Z`, puis `AA`.",
+            "pattern": "^[A-Z]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "date",
+          "description"
+        ],
+        "type": "object"
+      },
       "Sheet": {
         "additionalProperties": false,
         "description": "Feuille de mise en page (S11.1). Son numéro est sa place dans `Project::sheets`, à partir\nde 1 (REQ-11).",
@@ -75,6 +101,13 @@
             "$ref": "#/$defs/Orientation",
             "description": "Orientation."
           },
+          "revisions": {
+            "description": "Tableau des indices (S11.2/REQ-06), du plus ancien au plus récent.",
+            "items": {
+              "$ref": "#/$defs/Revision"
+            },
+            "type": "array"
+          },
           "size_mm": {
             "description": "Dimensions d'un format personnalisé `[largeur, hauteur]` en mm, rangées ensuite selon\nl'orientation ; absentes pour un format ISO.",
             "items": {
@@ -87,6 +120,17 @@
               "array",
               "null"
             ]
+          },
+          "titleblock": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SheetTitleblock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cartouche posé (S11.2) ; absent : feuille sans cartouche."
           },
           "viewports": {
             "description": "Fenêtres de vue, dans l'ordre de dessin.",
@@ -102,6 +146,28 @@
           "format",
           "orientation",
           "margins_mm"
+        ],
+        "type": "object"
+      },
+      "SheetTitleblock": {
+        "additionalProperties": false,
+        "description": "Cartouche d'une feuille (S11.2) : modèle choisi et valeurs des champs libres. Les champs\nautomatiques (société, client, échelle…) ne sont pas stockés : ils sont lus dans le projet à\nchaque dessin (REQ-07).",
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Champs libres remplis, par nom.",
+            "type": "object"
+          },
+          "template_id": {
+            "description": "Modèle de cartouche (identifiant d'un modèle fourni).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "template_id"
         ],
         "type": "object"
       },

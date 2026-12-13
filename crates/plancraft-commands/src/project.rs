@@ -663,6 +663,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::elevation::register(reg)?;
     crate::section::register(reg)?;
     crate::sheet::register(reg)?;
+    crate::titleblock::register(reg)?;
     crate::site::register(reg)?;
     crate::dimension::register(reg)?;
     crate::annotation::register(reg)?;

@@ -11,7 +11,7 @@ conteneur.
 
 ## Règles du format
 
-- **Version** : `schema_version`, entier. La version courante est `29`. Tout champ ajouté
+- **Version** : `schema_version`, entier. La version courante est `30`. Tout champ ajouté
   l'incrémente, avec une migration `n → n+1` sur le JSON brut, testée (INV-9). Un fichier plus
   récent que le logiciel est refusé (`schema_too_new`) ; un fichier plus ancien est migré à la
   lecture.
@@ -131,12 +131,13 @@ plancher, sol fini des pièces qu'il porte, est à `elevation + offset`.
 | 27 | feuilles de mise en page (`sheets` : nom, format A4 à A0 ou sur mesure, orientation, marges, fenêtres de vue avec échelle et cadrage) (S11.1) | aucune réécriture : champ facultatif |
 | 28 | appareils électriques des niveaux (`electrical_devices` : type, point, hauteur de pose, quantité, rotation, accroche à une face de mur) (S08.1) | aucune réécriture : champ facultatif |
 | 29 | liaisons de commande (`electrical_links` : commande et point commandé, au niveau du projet) (S08.2) | aucune réécriture : champ facultatif |
+| 30 | cartouche des feuilles (`sheets[].titleblock` : modèle et champs libres) et tableau des indices (`sheets[].revisions`) (S11.2) | aucune réécriture : champs facultatifs |
 
 ## Exemple minimal
 
 ```json
 {
-  "schema_version": 29,
+  "schema_version": 30,
   "id": "019b0a1e-9f40-7000-8000-000000000001",
   "name": "Essai",
   "country": "FR",

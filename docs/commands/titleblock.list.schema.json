@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les modèles de cartouche fournis, avec leurs champs (automatiques et libres).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ListedTemplate": {
+        "properties": {
+          "fields": {
+            "description": "Champs du modèle, dans l'ordre des zones.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "free_fields": {
+            "description": "Champs libres parmi eux.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Nom dans la langue du projet.",
+            "type": "string"
+          },
+          "size_mm": {
+            "description": "Taille `[largeur, hauteur]` en mm papier.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "titleblock_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "titleblock_id",
+          "name",
+          "fields",
+          "free_fields",
+          "size_mm"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "titleblocks": {
+        "items": {
+          "$ref": "#/$defs/ListedTemplate"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "titleblocks"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "titleblock.list"
+}

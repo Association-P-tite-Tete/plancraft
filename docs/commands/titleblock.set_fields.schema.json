@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remplit les champs libres du cartouche d'une feuille (une valeur vide efface le champ).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "sheet_not_found",
+    "unknown_field"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "fields": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Valeurs des champs libres, par nom ; une valeur vide efface le champ.",
+        "type": "object"
+      },
+      "sheet_id": {
+        "description": "Feuille visée (elle doit porter un cartouche).",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "sheet_id",
+      "fields"
+    ],
+    "title": "SetFieldsInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "sheet_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "sheet_id"
+    ],
+    "title": "SheetOutput",
+    "type": "object"
+  },
+  "title": "titleblock.set_fields"
+}

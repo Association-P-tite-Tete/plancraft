@@ -1063,6 +1063,8 @@ fn s11_1_feuilles_et_migration() {
             scale: Some(50),
             center: None,
         }],
+        titleblock: None,
+        revisions: Vec::new(),
     });
     p.sheets.push(Sheet {
         id: id(92),
@@ -1072,6 +1074,8 @@ fn s11_1_feuilles_et_migration() {
         orientation: Orientation::Portrait,
         margins_mm: [5.0; 4],
         viewports: Vec::new(),
+        titleblock: None,
+        revisions: Vec::new(),
     });
     assert_eq!(p.sheets[0].size(), [420.0, 297.0]);
     assert_eq!(p.sheets[0].frame(), [20.0, 10.0, 410.0, 287.0]);
@@ -1141,4 +1145,41 @@ fn s08_2_liaisons_de_commande_et_migration() {
     let v28: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
     assert!(v28.get("electrical_links").is_none());
     assert_eq!(plancraft_model::v28_to_v29(v28.clone()).unwrap(), v28);
+}
+
+/// S11.2 : cartouche et indices des feuilles (format v30), relus à l'identique ; un fichier v29
+/// n'a rien à réécrire.
+#[test]
+fn s11_2_cartouche_et_migration() {
+    use plancraft_model::{Orientation, PaperFormat, Revision, Sheet, SheetTitleblock};
+    let mut p = sample();
+    p.sheets.push(Sheet {
+        id: id(98),
+        name: "Plans".into(),
+        format: PaperFormat::A3,
+        size_mm: None,
+        orientation: Orientation::Landscape,
+        margins_mm: [10.0; 4],
+        viewports: Vec::new(),
+        titleblock: Some(SheetTitleblock {
+            template_id: "compact".into(),
+            fields: [("phase".to_owned(), "APD".to_owned())].into(),
+        }),
+        revisions: vec![Revision {
+            index: "A".into(),
+            date: "2026-12-13".into(),
+            description: "Création".into(),
+        }],
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["sheets"][0]["titleblock"]["template_id"], "compact");
+    assert_eq!(v["sheets"][0]["titleblock"]["fields"]["phase"], "APD");
+    assert_eq!(v["sheets"][0]["revisions"][0]["index"], "A");
+    let mut bad = v.clone();
+    bad["sheets"][0]["revisions"][0]["index"] = json!("a1");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    let v29: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert_eq!(plancraft_model::v29_to_v30(v29.clone()).unwrap(), v29);
 }

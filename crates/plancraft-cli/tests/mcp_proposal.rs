@@ -207,7 +207,10 @@ fn req06_refus_garde_la_proposition() {
     }
     // La proposition est toujours là : on peut la montrer puis l'appliquer.
     let preview = s.ok("proposal.preview", args.clone());
-    assert_eq!(preview["diff"]["removed"][0]["category"], "partition");
+    // Supprimés triés par identifiant : la cloison et la pièce fusionnée, dans un ordre qui
+    // dépend des identifiants tirés.
+    let removed = preview["diff"]["removed"].as_array().unwrap();
+    assert!(removed.iter().any(|o| o["category"] == "partition"));
     let mut auto = args;
     auto["confirm"] = json!("auto");
     assert_eq!(s.ok("proposal.apply", auto)["applied"], 1);
