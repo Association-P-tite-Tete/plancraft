@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ajoute un matériau au projet : nom, famille, couleur, texture en ressource avec sa licence déclarée, rugosité, hachure.",
+  "errors": [
+    "asset_not_found",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "license_required"
+  ],
+  "input": {
+    "$defs": {
+      "MaterialLicense": {
+        "additionalProperties": false,
+        "description": "Licence d'une texture ou d'un matériau (S06.7/REQ-08) : identifiant SPDX, auteur, source.",
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "source_url": {
+            "description": "Adresse d'origine de la texture.",
+            "type": "string"
+          },
+          "spdx": {
+            "description": "Identifiant SPDX (`CC0-1.0`, `CC-BY-4.0`…).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "spdx",
+          "author"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "color": {
+        "description": "Couleur de base, `#rrggbb`.",
+        "type": "string"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "family": {
+        "description": "Famille (`paint`, `tile`, `flooring`, `wood`…).",
+        "type": "string"
+      },
+      "hatch": {
+        "description": "Hachure en coupe : `masonry`, `concrete`, `insulation` ou `wood`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "license": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/MaterialLicense"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Licence de la texture : obligatoire avec une texture (REQ-08)."
+      },
+      "material_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "name": {
+        "type": "string"
+      },
+      "roughness": {
+        "description": "Rugosité, de 0 (brillant) à 1 (mat) ; 0,9 par défaut.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "texture_asset": {
+        "description": "Texture : identifiant d'une ressource du projet (`asset.add`).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "texture_scale_mm": {
+        "description": "Côté d'un motif de la texture, en mm.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "name",
+      "family",
+      "color"
+    ],
+    "title": "CreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "material_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "material_id"
+    ],
+    "title": "CreateOutput",
+    "type": "object"
+  },
+  "title": "material.create"
+}

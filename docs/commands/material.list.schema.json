@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie la bibliothèque de matériaux (fournis et propres au projet) par famille, avec couleur, texture et licence.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "family": {
+        "description": "Famille retenue ; absente : toutes.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Family": {
+        "properties": {
+          "family": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "family",
+          "name"
+        ],
+        "type": "object"
+      },
+      "MaterialInfo": {
+        "description": "Matériau tel que décrit aux appelants (REQ-02).",
+        "properties": {
+          "color": {
+            "description": "`#rrggbb`.",
+            "type": "string"
+          },
+          "family": {
+            "type": "string"
+          },
+          "hatch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "license": {
+            "$ref": "#/$defs/MaterialLicense"
+          },
+          "material_id": {
+            "type": "string"
+          },
+          "name": {
+            "description": "Nom dans la langue du projet.",
+            "type": "string"
+          },
+          "name_key": {
+            "description": "Clé de traduction du nom (bibliothèque fournie).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "description": "`builtin` (bibliothèque fournie) ou `project`.",
+            "type": "string"
+          },
+          "roughness": {
+            "format": "double",
+            "type": "number"
+          },
+          "texture": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "texture_scale_mm": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "material_id",
+          "name",
+          "family",
+          "color",
+          "roughness",
+          "license",
+          "origin"
+        ],
+        "type": "object"
+      },
+      "MaterialLicense": {
+        "additionalProperties": false,
+        "description": "Licence d'une texture ou d'un matériau (S06.7/REQ-08) : identifiant SPDX, auteur, source.",
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "source_url": {
+            "description": "Adresse d'origine de la texture.",
+            "type": "string"
+          },
+          "spdx": {
+            "description": "Identifiant SPDX (`CC0-1.0`, `CC-BY-4.0`…).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "spdx",
+          "author"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "families": {
+        "description": "Familles présentes, avec leur nom dans la langue du projet.",
+        "items": {
+          "$ref": "#/$defs/Family"
+        },
+        "type": "array"
+      },
+      "materials": {
+        "items": {
+          "$ref": "#/$defs/MaterialInfo"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "materials",
+      "families"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "material.list"
+}

@@ -122,6 +122,14 @@ pub struct Project {
     /// légende recalculés à chaque lecture.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub annotations: BTreeMap<ProjectId, ViewAnnotations>,
+    /// Matériaux propres au projet (S06.7), en plus de la bibliothèque fournie ; texture en
+    /// ressource, licence déclarée.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub materials: Vec<ProjectMaterial>,
+    /// Finitions (S06.7) : matériau affecté au projet, à un niveau, une pièce, un objet ou une
+    /// face d'objet ; la cible la plus précise l'emporte.
+    #[serde(default, skip_serializing_if = "Finishes::is_empty")]
+    pub finishes: Finishes,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1477,6 +1485,8 @@ impl Project {
             lots: Vec::new(),
             electrical_links: Vec::new(),
             annotations: BTreeMap::new(),
+            materials: Vec::new(),
+            finishes: Finishes::default(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
@@ -2497,4 +2507,82 @@ pub struct Legend {
     /// Hauteur des capitales en mm papier.
     #[schemars(range(min = 0.5, max = 100.0))]
     pub size_mm: f64,
+}
+
+/// Licence d'une texture ou d'un matériau (S06.7/REQ-08) : identifiant SPDX, auteur, source.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MaterialLicense {
+    /// Identifiant SPDX (`CC0-1.0`, `CC-BY-4.0`…).
+    #[schemars(length(min = 1))]
+    pub spdx: String,
+    pub author: String,
+    /// Adresse d'origine de la texture.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source_url: String,
+}
+
+/// Matériau propre au projet (S06.7/REQ-07).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectMaterial {
+    /// Identifiant, distinct de ceux de la bibliothèque fournie.
+    #[schemars(length(min = 1))]
+    pub id: String,
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Famille (`paint`, `tile`, `wood`…).
+    #[schemars(length(min = 1))]
+    pub family: String,
+    /// Couleur de base, `#rrggbb`.
+    #[schemars(regex(pattern = r"^#[0-9a-fA-F]{6}$"))]
+    pub color: String,
+    /// Texture : ressource du projet (`assets`), par son identifiant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub texture_asset: Option<String>,
+    /// Côté d'un motif de la texture, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub texture_scale_mm: Option<f64>,
+    /// Rugosité, de 0 (brillant) à 1 (mat).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub roughness: f64,
+    /// Famille de hachure en coupe (`masonry`, `concrete`, `insulation`, `wood`) ou aucune.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hatch: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub license: Option<MaterialLicense>,
+}
+
+/// Affectations de finitions (S06.7/REQ-03, REQ-04), du moins au plus précis. Les matériaux
+/// sont désignés par leur identifiant (bibliothèque ou projet).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Finishes {
+    /// Matériau de tout le projet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    /// Par niveau.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub levels: BTreeMap<ProjectId, String>,
+    /// Par pièce : son sol, son plafond et les faces des murs qui la bordent.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rooms: BTreeMap<ProjectId, String>,
+    /// Par objet : toutes ses faces.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub objects: BTreeMap<ProjectId, String>,
+    /// Par face d'objet, nommée de façon stable (`left`/`right` d'un mur, `floor`/`ceiling`
+    /// d'une pièce, `top`/`bottom` d'un plancher).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub faces: BTreeMap<ProjectId, BTreeMap<String, String>>,
+}
+
+impl Finishes {
+    pub fn is_empty(&self) -> bool {
+        self.project.is_none()
+            && self.levels.is_empty()
+            && self.rooms.is_empty()
+            && self.objects.is_empty()
+            && self.faces.is_empty()
+    }
 }

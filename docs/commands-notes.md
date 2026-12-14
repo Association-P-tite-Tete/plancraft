@@ -1636,3 +1636,50 @@ de PDF y est rasterisée à la finesse du zoom.
 - En bref : entrée `{doc, annotations}` ; sortie `{}` ; inverse d'elle-même
 - Inverse des commandes `annotation.*` et `legend.create` : remet les annotations de toutes les vues
 - Story : S07.3
+
+## material.list
+
+- En bref : entrée `{doc, family?}` ; sortie `{materials, families}` ; requête
+- Bibliothèque fournie (`data/materials.json`, créée par le projet, CC0-1.0, couleurs unies) puis matériaux du projet ; chacun avec nom traduit (`name_key` pour la bibliothèque), famille, couleur, texture, échelle de texture, rugosité, hachure, licence et origine (`builtin` ou `project`)
+- `families` : familles présentes, nommées dans la langue du projet
+- Story : S06.7
+
+## material.create
+
+- En bref : entrée `{doc, name, family, color, texture_asset?, texture_scale_mm?, roughness?, hatch?, license?, material_id?}` ; sortie `{material_id}` ; inverse : `material.restore` (supprime)
+- Texture : ressource du projet ajoutée par `asset.add` ; elle ne peut plus être retirée tant qu'un matériau l'utilise (`asset_in_use`)
+- Licence obligatoire avec une texture : identifiant SPDX CC0-1.0 ou CC-BY-* (sans NC ni ND) et auteur ; sinon `license_required`
+- Identifiant `prj-…` par défaut
+- Erreurs : `license_required`, `asset_not_found`, `invalid_input` (couleur `#rrggbb`, rugosité de 0 à 1, hachure inconnue)
+- Story : S06.7
+
+## material.apply
+
+- En bref : entrée `{doc, material_id, target: {kind, id?, face?}}` ; sortie `{faces_changed}` ; inverse : `material.restore` (matériaux précédents de toutes les faces)
+- `kind` : `face` (avec `face`), `object`, `room`, `level` ou `project` ; `material_id: null` retire l'affectation de la cible
+- Faces nommées : `left`/`right` d'un mur ou d'une cloison (côtés de son tracé, doublages compris), `floor`/`ceiling` d'une pièce, `top`/`bottom` d'un plancher
+- Pour chaque face, la cible la plus précise l'emporte : face, objet, pièce, niveau, projet. Une pièce couvre son sol, son plafond et les faces des murs tournées vers elle ; niveau et projet couvrent les faces des murs, sols et plafonds ; les faces d'un plancher ne prennent une finition que par la face ou l'objet
+- `faces_changed` : faces dont le matériau effectif a changé
+- Vue 3D : sol fini, plafond teinté et pellicule devant chaque face de mur finie ; le pinceau (`plancraft_render::material::BrushTool`) produit cette entrée pour la face cliquée
+- Erreurs : `material_not_found`, `target_not_found`, `invalid_input`
+- Story : S06.7
+
+## material.pick
+
+- En bref : entrée `{doc, object_id, face?}` ; sortie `{material_id, source}` ; requête
+- Pipette : matériau effectif de la face (ou de l'objet sans face) et cible dont il vient (`face`, `object`, `room`, `level`, `project`) ; sans finition, `construction` et le matériau de la couche extérieure (plaque de plâtre d'un doublage, couche du plancher) s'il est connu
+- Erreurs : `object_not_found`, `invalid_input` (face inconnue pour l'objet)
+- Story : S06.7
+
+## material.areas
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{materials: [{material_id, area_m2, faces}]}` ; requête
+- Surface couverte par chaque matériau de finition, pour les métrés : face de mur = longueur du tracé × hauteur moins les baies ; sol et plafond = aire de la pièce ; plancher = aire nette
+- Erreurs : `level_not_found`
+- Story : S06.7
+
+## material.restore
+
+- En bref : entrée `{doc, materials, finishes}` ; sortie `{}` ; inverse d'elle-même
+- Inverse des commandes `material.create` et `material.apply`
+- Story : S06.7

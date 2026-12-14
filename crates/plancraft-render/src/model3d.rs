@@ -12,6 +12,7 @@ use lyon::path::Path;
 use lyon::tessellation::{
     BuffersBuilder, FillOptions, FillRule, FillTessellator, FillVertex, VertexBuffers,
 };
+use plancraft_commands::material::{lining_depth, Holder};
 use plancraft_commands::view3d::View3d;
 use plancraft_geom::rooms::Region;
 use plancraft_geom::slabs::{difference, ring_region, union};
@@ -29,6 +30,10 @@ const GLASS: f64 = 12.0;
 const GUARD: f64 = 40.0;
 /// Étendue minimale du sol autour du bâtiment, en mm.
 const GROUND_MARGIN: f64 = 20_000.0;
+/// Écart entre une face et sa pellicule de finition (S06.7), en mm.
+pub const FINISH_GAP: f64 = 2.0;
+/// Épaisseur de la pellicule de finition d'un mur, en mm.
+const FINISH_FILM: f64 = 1.0;
 
 /// Morceau de la scène 3D : triangles d'un objet, d'une catégorie et d'un matériau.
 #[derive(Debug, Clone, PartialEq)]
@@ -37,12 +42,16 @@ pub struct Part {
     pub object_id: ProjectId,
     pub level_id: ProjectId,
     /// `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`,
-    /// `ground`.
+    /// `floor` (sol fini d'une pièce), `finish` (pellicule de finition d'une face), `ground`.
     pub category: &'static str,
     /// Matériau de `data/materials.json` (couleur, REQ-06) ; absent : couleur de la catégorie.
     pub material: Option<String>,
     /// Face visible d'un seul côté, celui de sa normale (plafonds : vus d'en dessous seulement).
     pub one_sided: bool,
+    /// Couleur imposée par une finition (S06.7), RGBA ; prime sur le matériau.
+    pub rgba: Option<[u8; 4]>,
+    /// Face nommée que porte tout le morceau (finition, plafond, sol d'une pièce, S06.7).
+    pub face: Option<&'static str>,
     pub positions: Vec<P3>,
     pub triangles: Vec<[u32; 3]>,
 }
@@ -60,6 +69,8 @@ impl Part {
             category,
             material,
             one_sided: false,
+            rgba: None,
+            face: None,
             positions: Vec::new(),
             triangles: Vec::new(),
         }
@@ -204,7 +215,12 @@ impl Scene3d {
     /// Objet touché le premier par le rayon `o + t·d` (REQ-10) : rang du morceau et distance. Le
     /// sol et la face cachée d'un plafond ne se sélectionnent pas.
     pub fn pick(&self, o: P3, d: P3) -> Option<(usize, f64)> {
-        let mut best: Option<(usize, f64)> = None;
+        self.pick_triangle(o, d).map(|(i, _, t)| (i, t))
+    }
+
+    /// Comme [`Scene3d::pick`], avec le rang du triangle touché (sa normale donne la face).
+    pub fn pick_triangle(&self, o: P3, d: P3) -> Option<(usize, usize, f64)> {
+        let mut best: Option<(usize, usize, f64)> = None;
         for (i, part) in self.parts.iter().enumerate() {
             if part.object_id.is_nil() || part.is_empty() {
                 continue;
@@ -219,8 +235,8 @@ impl Scene3d {
                     continue;
                 }
                 if let Some(t) = v3::ray_triangle(o, d, a, b, c) {
-                    if best.is_none_or(|(_, bt)| t < bt) {
-                        best = Some((i, t));
+                    if best.is_none_or(|(_, _, bt)| t < bt) {
+                        best = Some((i, k, t));
                     }
                 }
             }
@@ -247,6 +263,7 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         slabs(p, level, &mut parts);
         stairs(p, level, &mut parts);
         ceilings(p, level, &mut parts);
+        floors(p, level, &mut parts);
     }
     parts.retain(|part| !part.is_empty());
     let boxes: Vec<[P3; 2]> = parts.iter().map(Part::bbox).collect();
@@ -315,6 +332,25 @@ fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
         }
         for o in &w.openings {
             joinery(&f, o, level, base, parts);
+        }
+        // Finitions des deux faces (S06.7) : pellicule devant la face (doublages compris),
+        // percée des baies.
+        for (side, face) in [(WallSide::Left, "left"), (WallSide::Right, "right")] {
+            let Some(rgba) = finish_rgba(p, Holder::Wall(level, w), face) else {
+                continue;
+            };
+            let sgn = match side {
+                WallSide::Left => 1.0,
+                WallSide::Right => -1.0,
+            };
+            let o1 = f.face(side) + sgn * (lining_depth(w, side) + FINISH_GAP);
+            let o2 = o1 + sgn * FINISH_FILM;
+            let region = ring_region(&f.rect(0.0, w.length(), o1.min(o2), o1.max(o2)));
+            let mut part = Part::new(w.id, level.id, "finish", None);
+            part.rgba = Some(rgba);
+            part.face = Some(face);
+            pierced(&mut part, &region, &cuts, base, w.height);
+            parts.push(part);
         }
     }
     // Doublages (S03.3) : interrompus au droit des baies, sur la hauteur du mur.
@@ -432,8 +468,22 @@ fn slabs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             .map(|l| l.material_id.clone());
         let mut part = Part::new(s.id, level.id, "slab", material);
         let top = s.top(level);
-        part.prism(&region, top - s.thickness(level, &p.floor_types), top);
+        let bottom = top - s.thickness(level, &p.floor_types);
+        part.prism(&region, bottom, top);
         parts.push(part);
+        // Finitions du dessus et du dessous (S06.7).
+        for (face, z, down) in [
+            ("top", top + FINISH_GAP, false),
+            ("bottom", bottom - FINISH_GAP, true),
+        ] {
+            if let Some(rgba) = finish_rgba(p, Holder::Slab(level, s.id), face) {
+                let mut f = Part::new(s.id, level.id, "finish", None);
+                f.rgba = Some(rgba);
+                f.face = Some(face);
+                f.surface(&region, |_| z, down);
+                parts.push(f);
+            }
+        }
     }
     for o in &level.slab_openings {
         let Some(g) = &o.guard else { continue };
@@ -519,6 +569,8 @@ fn ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
         }
         let mut part = Part::new(room.id, level.id, "ceiling", None);
         part.one_sided = true;
+        part.face = Some("ceiling");
+        part.rgba = finish_rgba(p, Holder::Room(level, room.id), "ceiling");
         let z = |q: Point| {
             level.elevation + plancraft_geom::ceiling::height_at(room.ceiling.as_ref(), flat, q)
         };
@@ -573,8 +625,35 @@ fn ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     }
 }
 
-/// Couleur de base d'un morceau (REQ-06) : celle de son matériau, sinon celle de sa catégorie.
+/// Sols des pièces qui ont une finition (S06.7) : surface juste au-dessus du plancher.
+fn floors(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    for room in &level.rooms {
+        let Some(rgba) = finish_rgba(p, Holder::Room(level, room.id), "floor") else {
+            continue;
+        };
+        let mut part = Part::new(room.id, level.id, "floor", None);
+        part.rgba = Some(rgba);
+        part.face = Some("floor");
+        part.one_sided = true;
+        part.surface(&room.polygon, |_| level.elevation + FINISH_GAP, false);
+        parts.push(part);
+    }
+}
+
+/// Couleur de la finition d'une face, si elle en a une (S06.7).
+fn finish_rgba(p: &Project, h: Holder<'_>, face: &str) -> Option<[u8; 4]> {
+    let m = plancraft_commands::material::finish(p, h, face)?;
+    plancraft_commands::material::color(p, &m)
+        .as_deref()
+        .and_then(plancraft_commands::phase::parse_color)
+}
+
+/// Couleur de base d'un morceau (REQ-06) : celle de sa finition, sinon de son matériau, sinon
+/// celle de sa catégorie.
 pub fn color(part: &Part) -> [f32; 4] {
+    if let Some(c) = part.rgba {
+        return c.map(|v| f32::from(v) / 255.0);
+    }
     if let Some(c) = part
         .material
         .as_deref()

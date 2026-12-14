@@ -60,6 +60,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
 | Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
+| Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore) |
 | Objets (`object.*`) | [`object.get`](#objectget), [`object.set_layer`](#objectset_layer) |
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
@@ -2434,6 +2435,189 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_not_found`, `lot_number_taken`.
 
 Schéma : [`commands/lot.update.schema.json`](commands/lot.update.schema.json)
+
+## Material (`material.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `material.apply` | write | Affecte un matériau à une face d'objet, un objet, une pièce, un niveau ou tout le projet ; la cible la plus précise l'emporte. |
+| `material.areas` | read | Renvoie la surface couverte par chaque matériau de finition (murs, sols, plafonds, planchers), pour les métrés. |
+| `material.create` | write | Ajoute un matériau au projet : nom, famille, couleur, texture en ressource avec sa licence déclarée, rugosité, hachure. |
+| `material.list` | read | Renvoie la bibliothèque de matériaux (fournis et propres au projet) par famille, avec couleur, texture et licence. |
+| `material.pick` | read | Pipette : renvoie le matériau effectif d'une face ou d'un objet et la cible dont il vient. |
+| `material.restore` | write | Remet les matériaux et finitions du projet (annulation des commandes de matériaux). |
+
+### `material.apply`
+
+**write** : Affecte un matériau à une face d'objet, un objet, une pièce, un niveau ou tout le projet ; la cible la plus précise l'emporte.
+
+- En bref : entrée `{doc, material_id, target: {kind, id?, face?}}` ; sortie `{faces_changed}` ; inverse : `material.restore` (matériaux précédents de toutes les faces)
+- `kind` : `face` (avec `face`), `object`, `room`, `level` ou `project` ; `material_id: null` retire l'affectation de la cible
+- Faces nommées : `left`/`right` d'un mur ou d'une cloison (côtés de son tracé, doublages compris), `floor`/`ceiling` d'une pièce, `top`/`bottom` d'un plancher
+- Pour chaque face, la cible la plus précise l'emporte : face, objet, pièce, niveau, projet. Une pièce couvre son sol, son plafond et les faces des murs tournées vers elle ; niveau et projet couvrent les faces des murs, sols et plafonds ; les faces d'un plancher ne prennent une finition que par la face ou l'objet
+- `faces_changed` : faces dont le matériau effectif a changé
+- Vue 3D : sol fini, plafond teinté et pellicule devant chaque face de mur finie ; le pinceau (`plancraft_render::material::BrushTool`) produit cette entrée pour la face cliquée
+- Erreurs : `material_not_found`, `target_not_found`, `invalid_input`
+- Story : S06.7
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `material_id` | texte ou `null` | non | Matériau (bibliothèque ou projet) ; `null` retire l'affectation de la cible. |
+| `target` | Target | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `faces_changed` | entier (min 0) | oui | Nombre de faces dont le matériau effectif a changé. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `material_not_found`, `target_not_found`.
+
+Schéma : [`commands/material.apply.schema.json`](commands/material.apply.schema.json)
+
+### `material.areas`
+
+**read** : Renvoie la surface couverte par chaque matériau de finition (murs, sols, plafonds, planchers), pour les métrés.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{materials: [{material_id, area_m2, faces}]}` ; requête
+- Surface couverte par chaque matériau de finition, pour les métrés : face de mur = longueur du tracé × hauteur moins les baies ; sol et plafond = aire de la pièce ; plancher = aire nette
+- Erreurs : `level_not_found`
+- Story : S06.7
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Niveau retenu ; absent : tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `materials` | tableau de MaterialArea | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/material.areas.schema.json`](commands/material.areas.schema.json)
+
+### `material.create`
+
+**write** : Ajoute un matériau au projet : nom, famille, couleur, texture en ressource avec sa licence déclarée, rugosité, hachure.
+
+- En bref : entrée `{doc, name, family, color, texture_asset?, texture_scale_mm?, roughness?, hatch?, license?, material_id?}` ; sortie `{material_id}` ; inverse : `material.restore` (supprime)
+- Texture : ressource du projet ajoutée par `asset.add` ; elle ne peut plus être retirée tant qu'un matériau l'utilise (`asset_in_use`)
+- Licence obligatoire avec une texture : identifiant SPDX CC0-1.0 ou CC-BY-* (sans NC ni ND) et auteur ; sinon `license_required`
+- Identifiant `prj-…` par défaut
+- Erreurs : `license_required`, `asset_not_found`, `invalid_input` (couleur `#rrggbb`, rugosité de 0 à 1, hachure inconnue)
+- Story : S06.7
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `color` | texte | oui | Couleur de base, `#rrggbb`. |
+| `doc` | texte | oui | Document visé. |
+| `family` | texte | oui | Famille (`paint`, `tile`, `flooring`, `wood`…). |
+| `hatch` | texte ou `null` | non | Hachure en coupe : `masonry`, `concrete`, `insulation` ou `wood`. |
+| `license` | MaterialLicense ou `null` | non | Licence de la texture : obligatoire avec une texture (REQ-08). |
+| `material_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `name` | texte | oui |  |
+| `roughness` | nombre ou `null` | non | Rugosité, de 0 (brillant) à 1 (mat) ; 0,9 par défaut. |
+| `texture_asset` | texte ou `null` | non | Texture : identifiant d'une ressource du projet (`asset.add`). |
+| `texture_scale_mm` | nombre ou `null` | non | Côté d'un motif de la texture, en mm. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `material_id` | texte | oui |  |
+
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `license_required`.
+
+Schéma : [`commands/material.create.schema.json`](commands/material.create.schema.json)
+
+### `material.list`
+
+**read** : Renvoie la bibliothèque de matériaux (fournis et propres au projet) par famille, avec couleur, texture et licence.
+
+- En bref : entrée `{doc, family?}` ; sortie `{materials, families}` ; requête
+- Bibliothèque fournie (`data/materials.json`, créée par le projet, CC0-1.0, couleurs unies) puis matériaux du projet ; chacun avec nom traduit (`name_key` pour la bibliothèque), famille, couleur, texture, échelle de texture, rugosité, hachure, licence et origine (`builtin` ou `project`)
+- `families` : familles présentes, nommées dans la langue du projet
+- Story : S06.7
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `family` | texte ou `null` | non | Famille retenue ; absente : toutes. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `families` | tableau de Family | oui | Familles présentes, avec leur nom dans la langue du projet. |
+| `materials` | tableau de MaterialInfo | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/material.list.schema.json`](commands/material.list.schema.json)
+
+### `material.pick`
+
+**read** : Pipette : renvoie le matériau effectif d'une face ou d'un objet et la cible dont il vient.
+
+- En bref : entrée `{doc, object_id, face?}` ; sortie `{material_id, source}` ; requête
+- Pipette : matériau effectif de la face (ou de l'objet sans face) et cible dont il vient (`face`, `object`, `room`, `level`, `project`) ; sans finition, `construction` et le matériau de la couche extérieure (plaque de plâtre d'un doublage, couche du plancher) s'il est connu
+- Erreurs : `object_not_found`, `invalid_input` (face inconnue pour l'objet)
+- Story : S06.7
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `face` | texte ou `null` | non | Face nommée ; absente : l'objet entier. |
+| `object_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `material_id` | texte ou `null` | non | Matériau effectif ; `null` si aucun n'est connu. |
+| `source` | `face`, `object`, `room`, `level`, `project` ou `construction` | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
+
+Schéma : [`commands/material.pick.schema.json`](commands/material.pick.schema.json)
+
+### `material.restore`
+
+**write** : Remet les matériaux et finitions du projet (annulation des commandes de matériaux).
+
+- En bref : entrée `{doc, materials, finishes}` ; sortie `{}` ; inverse d'elle-même
+- Inverse des commandes `material.create` et `material.apply`
+- Story : S06.7
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `finishes` | Finishes | oui |  |
+| `materials` | tableau de ProjectMaterial | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/material.restore.schema.json`](commands/material.restore.schema.json)
 
 ## Objets (`object.*`)
 

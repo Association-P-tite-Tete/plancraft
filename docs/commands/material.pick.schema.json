@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pipette : renvoie le matériau effectif d'une face ou d'un objet et la cible dont il vient.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "object_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "face": {
+        "description": "Face nommée ; absente : l'objet entier.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "object_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "object_id"
+    ],
+    "title": "PickInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Source": {
+        "description": "Cible d'où vient un matériau effectif.",
+        "oneOf": [
+          {
+            "enum": [
+              "face",
+              "object",
+              "room",
+              "level",
+              "project"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "construction",
+            "description": "Aucune finition : matériau de construction de la face, s'il est connu.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "material_id": {
+        "description": "Matériau effectif ; `null` si aucun n'est connu.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "source": {
+        "$ref": "#/$defs/Source"
+      }
+    },
+    "required": [
+      "source"
+    ],
+    "title": "PickOutput",
+    "type": "object"
+  },
+  "title": "material.pick"
+}
