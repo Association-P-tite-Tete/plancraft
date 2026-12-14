@@ -79,6 +79,7 @@ pub mod slab_opening;
 pub mod stair;
 pub mod surface;
 pub mod takeoff;
+pub mod takeoff_shape;
 pub mod template;
 pub mod testing;
 pub mod titleblock;

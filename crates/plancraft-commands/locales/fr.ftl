@@ -232,6 +232,7 @@ lot-assign-rooms-summary = Rattache des pièces, de n'importe quels niveaux, à 
 lot-restore-summary = Remet les lots et le lot des pièces tels qu'ils étaient (annulation des commandes de lots).
 lot-report-summary = Renvoie, par lot et par niveau, les pièces et leurs surfaces au sol et habitable, et les pièces sans lot.
 error-lot-not-found = Le lot « { $lot_id } » n'existe pas.
+error-shape-not-found = La forme de métré « { $shape_id } » n'existe pas.
 error-lot-number-taken = Le numéro de lot « { $number } » est déjà pris.
 lot-kind-dwelling = Logement
 lot-kind-professional = Local professionnel
@@ -538,6 +539,7 @@ legend-create-summary = Pose une légende vivante des symboles présents dans la
 error-annotation-not-found = L'annotation « { $annotation_id } » n'existe pas.
 legend-title = Légende
 pdf-layer-annotation = Annotations
+pdf-layer-takeoff = Métrés
 
 ## Matériaux et finitions (S06.7)
 material-family-masonry = Maçonnerie
@@ -599,6 +601,10 @@ error-license-required = La texture doit avoir une licence libre déclarée (CC0
 ## Métrés (S17.1)
 takeoff-compute-summary = Renvoie les lignes de métré du projet (catégorie d'ouvrage, quantité, unité, objets d'origine) et leurs totaux, regroupés par niveau, pièce, lot, phase ou lot de travaux.
 takeoff-rules-summary = Renvoie les règles de métré en vigueur : unité, seuil de déduction des vides et lot de travaux de chaque catégorie.
+takeoff-shape-create-summary = Dessine une forme de métré sur un niveau : surface (polygone fermé, en m²) ou longueur (polyligne, en ml, et surface verticale si une hauteur est donnée), nommée et rattachée à une pièce, un lot et une phase.
+takeoff-shape-update-summary = Modifie une forme de métré : tracé, nom, catégorie, lot de travaux, lot, phase ou hauteur.
+takeoff-shape-delete-summary = Supprime une forme de métré.
+takeoff-shape-restore-summary = Remet les formes de métré d'un niveau telles qu'elles étaient (annulation).
 takeoff-category-wall-layer = Couche de mur
 takeoff-category-partition = Cloison
 takeoff-category-lining = Doublage

@@ -6,7 +6,14 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 32;
+pub const SCHEMA_VERSION: u32 = 33;
+
+/// Version 32 → 33 (S17.2) : formes de métré des niveaux (`levels[].takeoff_shapes`), champ
+/// facultatif ; un projet qui a les vues fournies reçoit la vue fournie « Métrés », sauf si une
+/// vue porte déjà ce nom.
+pub fn v32_to_v33(value: Value) -> Result<Value, FormatError> {
+    add_builtin_view(value, crate::BuiltinView::Takeoff)
+}
 
 /// Version 31 → 32 (S06.7) : matériaux du projet (`materials`) et finitions (`finishes`) ;
 /// champs facultatifs, rien à réécrire.
@@ -60,39 +67,51 @@ pub fn v24_to_v25(value: Value) -> Result<Value, FormatError> {
 /// Version 23 → 24 (S05.5) : lots du projet (`lots`) et rattachement des pièces (`lot_id`),
 /// champs facultatifs ; un projet qui a les vues fournies reçoit la vue fournie « Lots »
 /// (pièces colorées selon leur lot), sauf si une vue porte déjà ce nom.
-pub fn v23_to_v24(mut value: Value) -> Result<Value, FormatError> {
+pub fn v23_to_v24(value: Value) -> Result<Value, FormatError> {
+    add_builtin_view(value, crate::BuiltinView::Lots)
+}
+
+/// Ajoute la vue fournie `view` à un projet qui a les vues fournies, sauf si une vue porte déjà
+/// ce nom (dans l'une des langues) ou vient déjà de cette vue fournie.
+fn add_builtin_view(mut value: Value, view: crate::BuiltinView) -> Result<Value, FormatError> {
     let id = value
         .get("id")
         .and_then(Value::as_str)
         .and_then(|s| crate::ProjectId::parse_str(s).ok())
         .ok_or_else(|| FormatError::invalid("/id", "id invalide"))?;
-    let lots = crate::BuiltinView::Lots;
+    let language = value
+        .get("language")
+        .and_then(Value::as_str)
+        .unwrap_or("en")
+        .to_owned();
+    let key = serde_json::to_value(view).expect("vue fournie");
     let Some(views) = value.get_mut("views").and_then(Value::as_array_mut) else {
         return Ok(value);
     };
-    let builtin = |v: &Value| v.get("builtin").and_then(Value::as_str).map(str::to_owned);
-    let has_builtin = views.iter().any(|v| builtin(v).is_some());
+    let has_builtin = views.iter().any(|v| v.get("builtin").is_some());
     let taken = views.iter().any(|v| {
-        builtin(v).as_deref() == Some("lots")
-            || v.get("name").and_then(Value::as_str) == Some(lots.default_name(""))
+        v.get("builtin") == Some(&key)
+            || v.get("name")
+                .and_then(Value::as_str)
+                .is_some_and(|n| n == view.default_name("fr") || n == view.default_name("en"))
     });
     if has_builtin && !taken {
         let i = crate::BuiltinView::ALL
             .iter()
-            .position(|b| *b == lots)
+            .position(|b| *b == view)
             .expect("vue fournie");
-        let view = crate::SavedView {
+        let v = crate::SavedView {
             id: crate::derived_id(id, i as u32, b"view"),
-            name: lots.default_name("").to_owned(),
-            builtin: Some(lots),
+            name: view.default_name(&language).to_owned(),
+            builtin: Some(view),
             level_id: None,
             layers: None,
             phase: None,
             scale: crate::DEFAULT_VIEW_SCALE,
-            style_id: lots.style_id().to_owned(),
+            style_id: view.style_id().to_owned(),
             bbox: None,
         };
-        views.push(serde_json::to_value(view).expect("vue"));
+        views.push(serde_json::to_value(v).expect("vue"));
     }
     Ok(value)
 }
@@ -183,7 +202,7 @@ pub const MIGRATIONS: &[Migration] = &[
     v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
     v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16, v16_to_v17, v17_to_v18,
     v18_to_v19, v19_to_v20, v20_to_v21, v21_to_v22, v22_to_v23, v23_to_v24, v24_to_v25, v25_to_v26,
-    v26_to_v27, v27_to_v28, v28_to_v29, v29_to_v30, v30_to_v31, v31_to_v32,
+    v26_to_v27, v27_to_v28, v28_to_v29, v29_to_v30, v30_to_v31, v31_to_v32, v32_to_v33,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et

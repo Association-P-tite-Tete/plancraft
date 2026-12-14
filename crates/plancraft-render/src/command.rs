@@ -434,6 +434,10 @@ pub(crate) fn plan_drawing_scaled<'w>(
     if v.style_id == crate::lot::STYLE {
         crate::lot::apply(&mut scene, &shown);
     }
+    // Vue Métrés (S17.2/REQ-08) : formes de métré et leurs quantités.
+    if v.style_id == crate::takeoff::STYLE {
+        crate::takeoff::apply(&mut scene, &shown, v.scale);
+    }
     // Cotes automatiques (S07.1), à l'échelle de la vue.
     scene
         .items

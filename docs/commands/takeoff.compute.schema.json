@@ -167,6 +167,13 @@
               "null"
             ]
           },
+          "label": {
+            "description": "Nom saisi de l'ouvrage (forme de métré, S17.2).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "level_id": {
             "format": "uuid",
             "type": "string"
@@ -245,6 +252,13 @@
             "$ref": "#/$defs/Group"
           },
           "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "description": "Nom de l'ouvrage (formes de métré).",
             "type": [
               "string",
               "null"

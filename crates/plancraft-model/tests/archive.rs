@@ -262,6 +262,7 @@ fn aller_retour_par_proprietes() {
                 stairs: Vec::new(),
                 electrical_devices: Vec::new(),
                 underlays: Vec::new(),
+                takeoff_shapes: Vec::new(),
             });
         }
         let opened =
@@ -289,6 +290,7 @@ fn req13_cache_par_contenu() {
             stairs: Vec::new(),
             electrical_devices: Vec::new(),
             underlays: Vec::new(),
+            takeoff_shapes: Vec::new(),
         });
     }
     // Résultat dérivé fictif par niveau (en attendant les maillages des murs).

@@ -673,6 +673,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::notes::register(reg)?;
     crate::material::register(reg)?;
     crate::takeoff::register(reg)?;
+    crate::takeoff_shape::register(reg)?;
     crate::proposal::register(reg)?;
     crate::underlay::register(reg)?;
     crate::history::register(reg)

@@ -59,6 +59,7 @@ fn house(base: Project) -> Project {
         stairs: Vec::new(),
         electrical_devices: Vec::new(),
         underlays: Vec::new(),
+        takeoff_shapes: Vec::new(),
     };
     p.levels.push(level);
     p

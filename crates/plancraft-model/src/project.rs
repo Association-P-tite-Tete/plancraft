@@ -752,6 +752,46 @@ pub struct Level {
     /// sous les objets du niveau, dans l'ordre (le premier tout en dessous).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub underlays: Vec<Underlay>,
+    /// Formes de métré du niveau (S17.2) : surfaces et longueurs dessinées pour métrer ce que le
+    /// modèle ne contient pas (ragréage, saignée, tranchée). Elles ne sont pas des objets du
+    /// bâtiment : seuls les métrés et la vue Métrés les montrent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub takeoff_shapes: Vec<TakeoffShape>,
+}
+
+/// Forme de métré (S17.2) : polygone fermé (surface en m²) ou polyligne ouverte (longueur en ml,
+/// et surface verticale si une hauteur est donnée). La pièce qui la contient est retrouvée à
+/// chaque calcul.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TakeoffShape {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Nom de l'ouvrage (ex. `Ragréage`).
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Catégorie d'ouvrage du moteur de métrés (ex. `floor_covering`) ou catégorie libre.
+    #[schemars(length(min = 1))]
+    pub category: String,
+    /// Lot de travaux ; absent : celui de la règle de la catégorie, sinon `other`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trade: Option<String>,
+    /// Sommets en mm dans le repère du niveau, sans répéter le premier pour un polygone.
+    #[schemars(length(min = 2))]
+    pub points: Vec<[f64; 2]>,
+    /// Polygone fermé (surface) ; sinon polyligne (longueur).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub closed: bool,
+    /// Hauteur d'une longueur, en mm : donne aussi la surface verticale (saignée, soubassement).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub height: Option<f64>,
+    /// Lot du projet (S05.5) ; absent : celui de la pièce qui contient la forme.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lot_id: Option<ProjectId>,
+    /// Phase de l'ouvrage (E16) ; absente : sans phase.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<PhaseState>,
 }
 
 fn default_true() -> bool {
@@ -1469,6 +1509,7 @@ impl Project {
                 stairs: Vec::new(),
                 electrical_devices: Vec::new(),
                 underlays: Vec::new(),
+                takeoff_shapes: Vec::new(),
             }],
             info: ProjectInfo::default(),
             site: Site::default(),
@@ -2229,16 +2270,19 @@ pub enum BuiltinView {
     Demolition,
     Project,
     Lots,
+    /// Métrés (S17.2) : formes de métré et leurs quantités sur le plan.
+    Takeoff,
 }
 
 impl BuiltinView {
-    pub const ALL: [BuiltinView; 6] = [
+    pub const ALL: [BuiltinView; 7] = [
         Self::General,
         Self::Electrical,
         Self::Plumbing,
         Self::Demolition,
         Self::Project,
         Self::Lots,
+        Self::Takeoff,
     ];
 
     /// Nom de la vue dans la langue du projet (français, sinon anglais).
@@ -2256,6 +2300,8 @@ impl BuiltinView {
             (Self::Project, true) => "Projet",
             (Self::Project, false) => "Project",
             (Self::Lots, _) => "Lots",
+            (Self::Takeoff, true) => "Métrés",
+            (Self::Takeoff, false) => "Takeoff",
         }
     }
 
@@ -2265,6 +2311,7 @@ impl BuiltinView {
             Self::Electrical => "electricite",
             Self::Plumbing => "plomberie",
             Self::Lots => "lots",
+            Self::Takeoff => "takeoff",
             _ => "standard",
         }
     }
@@ -2329,7 +2376,7 @@ pub struct SavedView {
     /// Dénominateur de l'échelle (50 pour 1:50).
     #[schemars(range(min = 1, max = 100_000))]
     pub scale: u32,
-    /// Style d'affichage (`standard`, `electricite`, `plomberie`, `lots`).
+    /// Style d'affichage (`standard`, `electricite`, `plomberie`, `lots`, `takeoff`).
     #[schemars(length(min = 1))]
     pub style_id: String,
     /// Cadrage `[xmin, ymin, xmax, ymax]` en mm ; absent : celui de la vue où elle est

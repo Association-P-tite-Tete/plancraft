@@ -498,6 +498,13 @@
             "minimum": 1.0,
             "type": "number"
           },
+          "takeoff_shapes": {
+            "description": "Formes de métré du niveau (S17.2) : surfaces et longueurs dessinées pour métrer ce que le\nmodèle ne contient pas (ragréage, saignée, tranchée). Elles ne sont pas des objets du\nbâtiment : seuls les métrés et la vue Métrés les montrent.",
+            "items": {
+              "$ref": "#/$defs/TakeoffShape"
+            },
+            "type": "array"
+          },
           "underlays": {
             "description": "Calques de fond (décalque, S12.1) : images ou pages de PDF calées à l'échelle, dessinées\nsous les objets du niveau, dans l'ordre (le premier tout en dessous).",
             "items": {
@@ -788,6 +795,15 @@
             "type": "string"
           }
         ]
+      },
+      "PhaseState": {
+        "description": "État d'un objet dans une vue de phase (S16.1) : existant conservé, démoli, neuf.",
+        "enum": [
+          "kept",
+          "demolished",
+          "new"
+        ],
+        "type": "string"
       },
       "Room": {
         "additionalProperties": false,
@@ -1244,6 +1260,87 @@
             "type": "string"
           }
         ]
+      },
+      "TakeoffShape": {
+        "additionalProperties": false,
+        "description": "Forme de métré (S17.2) : polygone fermé (surface en m²) ou polyligne ouverte (longueur en ml,\net surface verticale si une hauteur est donnée). La pièce qui la contient est retrouvée à\nchaque calcul.",
+        "properties": {
+          "category": {
+            "description": "Catégorie d'ouvrage du moteur de métrés (ex. `floor_covering`) ou catégorie libre.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "closed": {
+            "description": "Polygone fermé (surface) ; sinon polyligne (longueur).",
+            "type": "boolean"
+          },
+          "height": {
+            "description": "Hauteur d'une longueur, en mm : donne aussi la surface verticale (saignée, soubassement).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "lot_id": {
+            "description": "Lot du projet (S05.5) ; absent : celui de la pièce qui contient la forme.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Nom de l'ouvrage (ex. `Ragréage`).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PhaseState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Phase de l'ouvrage (E16) ; absente : sans phase."
+          },
+          "points": {
+            "description": "Sommets en mm dans le repère du niveau, sans répéter le premier pour un polygone.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "trade": {
+            "description": "Lot de travaux ; absent : celui de la règle de la catégorie, sinon `other`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category",
+          "points"
+        ],
+        "type": "object"
       },
       "Underlay": {
         "additionalProperties": false,

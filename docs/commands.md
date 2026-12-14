@@ -78,7 +78,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
 | Surfaces (`surface.*`) | [`surface.report`](#surfacereport) |
-| Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.rules`](#takeoffrules) |
+| Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.import`](#underlayimport), [`underlay.update`](#underlayupdate) |
@@ -1990,6 +1990,7 @@ Entrée :
 | `slabs` | tableau de Slab ou `null` | non | Planchers à remettre (annulation de `level.delete`) ; par défaut le plancher du niveau (S04.1/REQ-01). |
 | `stairs` | tableau de Stair ou `null` | non | Escaliers (S04.3), pour rétablir un niveau supprimé. |
 | `storey_height` | nombre (min 1.0) | oui | Hauteur d'étage en mm. |
+| `takeoff_shapes` | tableau de TakeoffShape ou `null` | non | Formes de métré (S17.2), pour rétablir un niveau supprimé. |
 | `underlays` | tableau de Underlay ou `null` | non | Calques de fond (S12.1), pour rétablir un niveau supprimé. |
 | `walls` | tableau de Wall ou `null` | non | Murs à remettre sur le niveau (annulation de `level.delete`). |
 
@@ -5127,6 +5128,10 @@ Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema
 | --- | --- | --- |
 | `takeoff.compute` | read | Renvoie les lignes de métré du projet (catégorie d'ouvrage, quantité, unité, objets d'origine) et leurs totaux, regroupés par niveau, pièce, lot, phase ou lot de travaux. |
 | `takeoff.rules` | read | Renvoie les règles de métré en vigueur : unité, seuil de déduction des vides et lot de travaux de chaque catégorie. |
+| `takeoff.shape.create` | write | Dessine une forme de métré sur un niveau : surface (polygone fermé, en m²) ou longueur (polyligne, en ml, et surface verticale si une hauteur est donnée), nommée et rattachée à une pièce, un lot et une phase. |
+| `takeoff.shape.delete` | write | Supprime une forme de métré. |
+| `takeoff.shape.restore` | write | Remet les formes de métré d'un niveau telles qu'elles étaient (annulation). |
+| `takeoff.shape.update` | write | Modifie une forme de métré : tracé, nom, catégorie, lot de travaux, lot, phase ou hauteur. |
 
 ### `takeoff.compute`
 
@@ -5138,9 +5143,10 @@ Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema
 - `group_by` : `level`, `room`, `lot`, `phase`, `trade`, combinables ; `totals` additionne par groupe et par ouvrage (catégorie, sorte, matériau, unité) ; sans `group_by`, totaux du projet
 - Règles : `data/takeoff/rules.fr.json`, puis la copie de l'utilisateur dans le stockage de l'application (`takeoff/rules.json`, même forme, champs partiels), puis `rules` de l'appel, catégorie par catégorie
 - Cache par objet : seules les lignes des objets touchés sont recalculées (`recomputed`) ; les finitions sont recalculées à chaque appel
+- Formes de métré (S17.2) : une ligne par forme, nommée (`label`), dans sa catégorie, en m² (surface) ou ml (longueur), plus une ligne m² de surface verticale pour une longueur qui a une hauteur ; unité de la forme, lot de travaux de la forme, sinon de la règle de la catégorie, sinon `other` ; les totaux séparent les ouvrages par nom
 - Sanitaires et meubles : comptés quand ils existeront dans le modèle (E09, S14.4)
 - Erreurs : `level_not_found`, `invalid_input` (unité inconnue, seuil négatif)
-- Story : S17.1
+- Story : S17.1, S17.2
 
 Entrée :
 
@@ -5187,6 +5193,132 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/takeoff.rules.schema.json`](commands/takeoff.rules.schema.json)
+
+### `takeoff.shape.create`
+
+**write** : Dessine une forme de métré sur un niveau : surface (polygone fermé, en m²) ou longueur (polyligne, en ml, et surface verticale si une hauteur est donnée), nommée et rattachée à une pièce, un lot et une phase.
+
+- En bref : entrée `{doc, level_id, points, closed, name, category, trade?, lot_id?, phase?, height?}` ; sortie `{shape_id, quantity, unit, vertical_area?, room_id?}` ; annulation : supprime la forme
+- Surface : polygone fermé d'au moins 3 sommets (le premier peut être répété à la fin), en m² ; longueur : polyligne ouverte d'au moins 2 sommets, en ml ; `height` (longueur seulement) donne aussi la surface verticale en m²
+- Rattachement : pièce qui contient le centre de gravité de la surface ou le milieu de la polyligne, retrouvée à chaque calcul ; lot donné, sinon celui de la pièce ; phase `kept`, `demolished` ou `new`
+- Les formes ne sont pas des objets du bâtiment : seuls `takeoff.compute` et la vue fournie « Métrés » les montrent
+- Erreurs : `level_not_found`, `lot_not_found`, `invalid_polygon` (polygone qui se recoupe ou de surface nulle), `invalid_input` (polyligne de longueur nulle, nom ou catégorie vides, hauteur sur une surface)
+- Story : S17.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `category` | texte | oui | Catégorie d'ouvrage (ex. `floor_covering`, ou une catégorie libre). |
+| `closed` | booléen | oui | `true` : surface (polygone fermé) ; `false` : longueur (polyligne ouverte). |
+| `doc` | texte | oui | Document visé. |
+| `height` | nombre ou `null` (min 0.0) | non | Hauteur d'une longueur en mm (surface verticale) ; refusée pour une surface. |
+| `level_id` | texte | oui |  |
+| `lot_id` | texte ou `null` | non | Lot du projet ; absent : celui de la pièce qui contient la forme. |
+| `name` | texte | oui | Nom de l'ouvrage (ex. `Ragréage`). |
+| `phase` | `kept`, `demolished`, `new` ou `null` | non | Phase de l'ouvrage. |
+| `points` | tableau de tableau de nombre | oui | Sommets `[x, y]` en mm : au moins 3 pour une surface, 2 pour une longueur. |
+| `shape_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `trade` | texte ou `null` | non | Lot de travaux ; absent : celui de la règle de la catégorie, sinon `other`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `quantity` | nombre | oui | Surface en m² ou longueur en ml, arrondie au centième. |
+| `room_id` | texte ou `null` | non | Pièce qui contient la forme. |
+| `shape_id` | texte | oui |  |
+| `unit` | texte | oui | `m2` (surface) ou `ml` (longueur). |
+| `vertical_area` | nombre ou `null` | non | Surface verticale en m² d'une longueur qui a une hauteur. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `level_not_found`, `lot_not_found`.
+
+Schéma : [`commands/takeoff.shape.create.schema.json`](commands/takeoff.shape.create.schema.json)
+
+### `takeoff.shape.delete`
+
+**write** : Supprime une forme de métré.
+
+- En bref : entrée `{doc, shape_id}` ; sortie `{}` ; annulation : recrée la forme
+- Erreurs : `shape_not_found`
+- Story : S17.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `shape_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `shape_not_found`.
+
+Schéma : [`commands/takeoff.shape.delete.schema.json`](commands/takeoff.shape.delete.schema.json)
+
+### `takeoff.shape.restore`
+
+**write** : Remet les formes de métré d'un niveau telles qu'elles étaient (annulation).
+
+- En bref : entrée `{doc, level_id, shapes}` ; sortie `{}` ; remet les formes d'un niveau telles quelles (inverse des trois commandes précédentes)
+- Erreurs : `level_not_found`
+- Story : S17.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui |  |
+| `shapes` | tableau de TakeoffShape | oui | Formes de métré du niveau, telles quelles. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/takeoff.shape.restore.schema.json`](commands/takeoff.shape.restore.schema.json)
+
+### `takeoff.shape.update`
+
+**write** : Modifie une forme de métré : tracé, nom, catégorie, lot de travaux, lot, phase ou hauteur.
+
+- En bref : entrée `{doc, shape_id, points?, closed?, name?, category?, trade?, lot_id?, phase?, height?}` ; sortie comme `takeoff.shape.create` ; annulation : valeurs précédentes
+- `null` sur `trade`, `lot_id`, `phase` ou `height` retire la valeur ; fermer une polyligne oublie sa hauteur
+- Erreurs : `shape_not_found`, `lot_not_found`, `invalid_polygon`, `invalid_input`
+- Story : S17.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `category` | texte ou `null` | non |  |
+| `closed` | booléen ou `null` | non |  |
+| `doc` | texte | oui | Document visé. |
+| `height` | nombre ou `null` | non | Hauteur d'une longueur en mm ; `null` : sans surface verticale. |
+| `lot_id` | texte ou `null` | non | Lot du projet ; `null` : celui de la pièce. |
+| `name` | texte ou `null` | non |  |
+| `phase` | `kept`, `demolished`, `new` ou `null` | non | Phase ; `null` : sans phase. |
+| `points` | tableau de tableau de nombre ou `null` | non |  |
+| `shape_id` | texte | oui |  |
+| `trade` | texte ou `null` | non | Lot de travaux ; `null` : celui de la règle de la catégorie. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `quantity` | nombre | oui | Surface en m² ou longueur en ml, arrondie au centième. |
+| `room_id` | texte ou `null` | non | Pièce qui contient la forme. |
+| `shape_id` | texte | oui |  |
+| `unit` | texte | oui | `m2` (surface) ou `ml` (longueur). |
+| `vertical_area` | nombre ou `null` | non | Surface verticale en m² d'une longueur qui a une hauteur. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `lot_not_found`, `shape_not_found`.
+
+Schéma : [`commands/takeoff.shape.update.schema.json`](commands/takeoff.shape.update.schema.json)
 
 ## Gabarits (`template.*`)
 

@@ -26,15 +26,24 @@
     "$defs": {
       "BuiltinView": {
         "description": "Vue fournie à la création d'un projet (S06.6/REQ-03) ; `lots` : pièces colorées selon leur\nlot (S05.5/REQ-10).",
-        "enum": [
-          "general",
-          "electrical",
-          "plumbing",
-          "demolition",
-          "project",
-          "lots"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "enum": [
+              "general",
+              "electrical",
+              "plumbing",
+              "demolition",
+              "project",
+              "lots"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "takeoff",
+            "description": "Métrés (S17.2) : formes de métré et leurs quantités sur le plan.",
+            "type": "string"
+          }
+        ]
       },
       "ListedView": {
         "properties": {

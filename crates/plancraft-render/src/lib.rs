@@ -35,6 +35,7 @@ pub mod section;
 pub mod sheet;
 pub mod site;
 pub mod svg;
+pub mod takeoff;
 pub mod text;
 pub mod titleblock;
 pub mod tools;

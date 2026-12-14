@@ -3,10 +3,10 @@
 //! Le modèle est seulement lu (INV-2). Un extracteur par sorte d'objet produit des lignes de
 //! métré (catégorie d'ouvrage, quantité, unité, objets d'origine) : couches de murs et de
 //! cloisons, doublages, ouvertures, sols, plafonds et plinthes des pièces, planchers, escaliers,
-//! appareils électriques, surfaces de finition (S06.7). Les règles de calcul (unité, seuil de
-//! déduction des vides, lot de travaux) viennent de `data/takeoff/rules.fr.json`, que la copie
-//! du stockage de l'application (`takeoff/rules.json`) puis l'entrée `rules` complètent
-//! catégorie par catégorie (REQ-08).
+//! appareils électriques, surfaces de finition (S06.7), formes de métré dessinées (S17.2). Les
+//! règles de calcul (unité, seuil de déduction des vides, lot de travaux) viennent de
+//! `data/takeoff/rules.fr.json`, que la copie du stockage de l'application (`takeoff/rules.json`)
+//! puis l'entrée `rules` complètent catégorie par catégorie (REQ-08).
 //!
 //! Les lignes de chaque objet sont gardées en cache avec l'empreinte de ce dont elles dépendent :
 //! un nouvel appel ne recalcule que les objets touchés (REQ-10).
@@ -15,7 +15,9 @@ use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{Hash, Hasher};
 
-use plancraft_model::{Level, Project, ProjectId, Room, Wall, WallCategory, WallSide};
+use plancraft_model::{
+    Level, Project, ProjectId, Room, TakeoffShape, Wall, WallCategory, WallSide,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -160,6 +162,9 @@ pub struct Line {
     pub trade: String,
     /// Clé de traduction du libellé de la catégorie.
     pub description_key: String,
+    /// Nom saisi de l'ouvrage (forme de métré, S17.2).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
     /// Sorte précise : type d'ouverture, d'appareil…
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
@@ -257,6 +262,7 @@ impl Ctx<'_> {
             category: category.to_owned(),
             trade: rule.trade.clone(),
             description_key: format!("takeoff-category-{}", category.replace('_', "-")),
+            label: None,
             kind,
             material_id,
             quantity: round(quantity, &rule.unit),
@@ -471,6 +477,39 @@ fn finish_lines(c: &Ctx<'_>) -> Vec<Line> {
     out
 }
 
+/// Lignes d'une forme de métré (S17.2/REQ-07) : sa quantité, et la surface verticale d'une
+/// longueur qui a une hauteur (REQ-06). L'unité vient de la forme, pas de la règle.
+fn shape_lines(c: &Ctx<'_>, level: &Level, sh: &TakeoffShape) -> Vec<Line> {
+    let q = crate::takeoff_shape::quantity(sh);
+    let room_id = crate::takeoff_shape::room_of(level, sh);
+    let trade = sh
+        .trade
+        .clone()
+        .or_else(|| c.rule(&sh.category).map(|r| r.trade.clone()))
+        .unwrap_or_else(|| "other".into());
+    let line = |part: &str, quantity: f64, unit: &str| Line {
+        line_id: format!("{}:{}{part}", sh.category, sh.id),
+        category: sh.category.clone(),
+        trade: trade.clone(),
+        description_key: format!("takeoff-category-{}", sh.category.replace('_', "-")),
+        label: Some(sh.name.clone()),
+        kind: None,
+        material_id: None,
+        quantity: round(quantity, unit),
+        unit: unit.to_owned(),
+        room_id,
+        lot_id: sh.lot_id.or_else(|| c.lot(level, room_id)),
+        level_id: level.id,
+        phase: sh.phase.map(|p| p.as_str().to_owned()),
+        object_ids: vec![sh.id],
+    };
+    let mut out = vec![line("", q.quantity, q.unit)];
+    if let Some(v) = q.vertical_area {
+        out.push(line(":vertical", v, "m2"));
+    }
+    out
+}
+
 /// Empreinte de la géométrie des murs d'un niveau qui compte pour les pièces (tracés,
 /// épaisseurs, types, doublages, ouvertures ; pas les hauteurs).
 fn walls_plan_hash(level: &Level) -> u64 {
@@ -619,6 +658,15 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
                 &mut out,
             );
         }
+        for sh in &level.takeoff_shapes {
+            let k = key(&|h| {
+                lvl(h);
+                hash_of(sh, h);
+                rooms.hash(h);
+                hash_of(&p.lots, h);
+            });
+            cached(sh.id, k, &|| shape_lines(&c, level, sh), &mut out);
+        }
     }
     cache.entries.retain(|id, _| seen.contains(id));
     cache.recomputed = recomputed;
@@ -660,6 +708,9 @@ pub struct Group {
 pub struct Total {
     pub group: Group,
     pub category: String,
+    /// Nom de l'ouvrage (formes de métré).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -671,7 +722,14 @@ pub struct Total {
 
 /// Totaux des lignes par groupe (REQ-07) ; sans clé, sur tout le projet.
 pub fn totals(lines: &[Line], by: &[GroupBy]) -> Vec<Total> {
-    type Key = (Group, String, Option<String>, Option<String>, String);
+    type Key = (
+        Group,
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        String,
+    );
     let mut acc: BTreeMap<Key, (f64, Vec<ProjectId>)> = BTreeMap::new();
     for l in lines {
         let mut g = Group::default();
@@ -688,6 +746,7 @@ pub fn totals(lines: &[Line], by: &[GroupBy]) -> Vec<Total> {
             .entry((
                 g,
                 l.category.clone(),
+                l.label.clone(),
                 l.kind.clone(),
                 l.material_id.clone(),
                 l.unit.clone(),
@@ -702,10 +761,11 @@ pub fn totals(lines: &[Line], by: &[GroupBy]) -> Vec<Total> {
     }
     acc.into_iter()
         .map(
-            |((group, category, kind, material_id, unit), (q, object_ids))| Total {
+            |((group, category, label, kind, material_id, unit), (q, object_ids))| Total {
                 quantity: round(q, &unit),
                 group,
                 category,
+                label,
                 kind,
                 material_id,
                 unit,

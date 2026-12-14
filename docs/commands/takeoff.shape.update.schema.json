@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie une forme de métré : tracé, nom, catégorie, lot de travaux, lot, phase ou hauteur.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_polygon",
+    "lot_not_found",
+    "shape_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "PhaseState": {
+        "description": "État d'un objet dans une vue de phase (S16.1) : existant conservé, démoli, neuf.",
+        "enum": [
+          "kept",
+          "demolished",
+          "new"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "category": {
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "closed": {
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "height": {
+        "description": "Hauteur d'une longueur en mm ; `null` : sans surface verticale.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "lot_id": {
+        "description": "Lot du projet ; `null` : celui de la pièce.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "name": {
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "phase": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PhaseState"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Phase ; `null` : sans phase."
+      },
+      "points": {
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "shape_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "trade": {
+        "description": "Lot de travaux ; `null` : celui de la règle de la catégorie.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "shape_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Résultat commun à la création et à la modification.",
+    "properties": {
+      "quantity": {
+        "description": "Surface en m² ou longueur en ml, arrondie au centième.",
+        "format": "double",
+        "type": "number"
+      },
+      "room_id": {
+        "description": "Pièce qui contient la forme.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "shape_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "unit": {
+        "description": "`m2` (surface) ou `ml` (longueur).",
+        "type": "string"
+      },
+      "vertical_area": {
+        "description": "Surface verticale en m² d'une longueur qui a une hauteur.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "shape_id",
+      "quantity",
+      "unit"
+    ],
+    "title": "ShapeOutput",
+    "type": "object"
+  },
+  "title": "takeoff.shape.update"
+}

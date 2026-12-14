@@ -153,6 +153,7 @@ lot-assign-rooms-summary = Assigns rooms, from any levels, to a lot; a room of a
 lot-restore-summary = Puts the lots and the lot of each room back as they were (undo of lot commands).
 lot-report-summary = Returns, per lot and per level, the rooms with their floor and habitable areas, and the rooms without a lot.
 error-lot-not-found = Lot "{ $lot_id }" does not exist.
+error-shape-not-found = Takeoff shape "{ $shape_id }" does not exist.
 error-lot-number-taken = Lot number "{ $number }" is already taken.
 lot-kind-dwelling = Dwelling
 lot-kind-professional = Professional premises
@@ -473,6 +474,7 @@ legend-create-summary = Places a live legend of the symbols present in the view,
 error-annotation-not-found = Annotation “{ $annotation_id }” does not exist.
 legend-title = Legend
 pdf-layer-annotation = Annotations
+pdf-layer-takeoff = Takeoff
 
 ## Materials and finishes (S06.7)
 material-family-masonry = Masonry
@@ -534,6 +536,10 @@ error-license-required = The texture must have a declared free licence (CC0 or C
 ## Quantities (S17.1)
 takeoff-compute-summary = Returns the project quantity lines (work category, quantity, unit, source objects) and their totals, grouped by level, room, lot, phase or trade.
 takeoff-rules-summary = Returns the quantity rules in force: unit, opening deduction threshold and trade of each category.
+takeoff-shape-create-summary = Draws a takeoff shape on a level: an area (closed polygon, in m²) or a length (polyline, in linear metres, plus a vertical area when a height is given), named and linked to a room, a lot and a phase.
+takeoff-shape-update-summary = Changes a takeoff shape: outline, name, category, trade, lot, phase or height.
+takeoff-shape-delete-summary = Deletes a takeoff shape.
+takeoff-shape-restore-summary = Puts back the takeoff shapes of a level as they were (undo).
 takeoff-category-wall-layer = Wall layer
 takeoff-category-partition = Partition
 takeoff-category-lining = Lining
