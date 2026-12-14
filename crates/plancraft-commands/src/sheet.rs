@@ -519,6 +519,7 @@ impl Mutation<Workspace> for SheetCreate {
             viewports: Vec::new(),
             titleblock: None,
             revisions: Vec::new(),
+            tables: Vec::new(),
         };
         check_sheet(Self::NAME, &sheet)?;
         let p = &mut ws.doc_mut(&input.doc)?.project;

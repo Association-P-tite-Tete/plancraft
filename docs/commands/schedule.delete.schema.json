@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Supprime une nomenclature et ses tableaux posés sur les feuilles ; les repères des objets restent.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "schedule_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "schedule_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "schedule_id"
+    ],
+    "title": "IdInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "schedule.delete"
+}

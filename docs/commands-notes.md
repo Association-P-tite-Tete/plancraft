@@ -1730,3 +1730,68 @@ de PDF y est rasterisée à la finesse du zoom.
 - En bref : entrée `{doc, level_id, shapes}` ; sortie `{}` ; remet les formes d'un niveau telles quelles (inverse des trois commandes précédentes)
 - Erreurs : `level_not_found`
 - Story : S17.2
+
+## schedule.categories
+
+- En bref : entrée `{doc}` ; sortie `{categories: [{category, label, properties: [{prop, label, kind}], default_columns}]}` ; requête
+- Catégories : `rooms`, `doors`, `windows`, `electrical`, `plumbing`, `furniture` ; sanitaires et meubles restent vides tant que le modèle n'a pas ces objets (E09, S14.4)
+- `kind` : `text`, `length` (mm, affichée dans l'unité du projet), `area` (m²), `count`
+- Story : S17.3
+
+## schedule.create
+
+- En bref : entrée `{doc, category, name?, columns?: [{prop, label?}], sort?: [{prop, descending?}], group?, level_ids?, numbering?: {pattern}}` ; sortie `{schedule_id}` ; annulation : supprime la nomenclature et les repères posés
+- Colonnes absentes : colonnes par défaut de la catégorie ; libellé absent : nom de la propriété dans la langue du projet, avec l'unité des longueurs (`Largeur (cm)`) et des surfaces
+- Numérotation : `{level}` (0 pour le premier niveau hors sol, négatif en dessous), `{n}` ou `{n:02}` (compteur sur 2 chiffres, par niveau si `{level}` est présent) ; `P{level}{n:02}` donne `P001` ; les repères sont posés sur les objets qui n'en ont pas
+- Erreurs : `unknown_category`, `unknown_column` (colonne ou clé de tri), `level_not_found`, `invalid_input` (modèle sans compteur, nom vide)
+- Story : S17.3
+
+## schedule.update
+
+- En bref : entrée `{doc, schedule_id, name?, columns?, sort?, group?, level_ids?, numbering?}` ; sortie `{schedule_id}` ; annulation : valeurs et repères précédents
+- `null` sur `level_ids` : tous les niveaux ; sur `numbering` : plus de numérotation (les repères posés restent) ; `columns: []` : colonnes par défaut
+- Pose les repères des objets ajoutés depuis la dernière commande de la nomenclature
+- Erreurs : `schedule_not_found`, `unknown_column`, `level_not_found`, `invalid_input`
+- Story : S17.3
+
+## schedule.delete
+
+- En bref : entrée `{doc, schedule_id}` ; sortie `{}` ; annulation : recrée la nomenclature et ses tableaux
+- Ses tableaux posés sur les feuilles partent avec elle ; les repères des objets restent
+- Erreurs : `schedule_not_found`
+- Story : S17.3
+
+## schedule.compute
+
+- En bref : entrée `{doc, schedule_id}` ; sortie `{title, columns: [{prop, label}], rows: [{mark?, values, quantity, object_ids}]}` ; requête
+- Lignes lues dans le modèle à chaque appel ; tri par les clés données, sinon par repère puis niveau ; avec `group`, les objets aux mêmes valeurs affichées (hors repère) font une ligne avec leur quantité et leurs repères
+- Un objet ajouté après la numérotation reçoit le numéro suivant le plus grand déjà posé : les trous laissés par une suppression restent
+- `object_ids` : objets à sélectionner dans le plan quand on clique la ligne
+- Erreurs : `schedule_not_found`
+- Story : S17.3
+
+## schedule.renumber
+
+- En bref : entrée `{doc, schedule_id}` ; sortie `{count}` ; annulation : repères précédents
+- Renumérote tous les objets de la catégorie à partir de 1, sans trou (seule façon de combler les trous)
+- Erreurs : `schedule_not_found`, `schedule_not_numbered`
+- Story : S17.3
+
+## schedule.place
+
+- En bref : entrée `{doc, schedule_id, sheet_id, position: [x, y], text_mm?}` ; sortie `{table_id}` ; annulation : retire le tableau
+- `position` : coin haut gauche du tableau sur la feuille, en mm ; `text_mm` : hauteur des textes (2,5 mm par défaut)
+- Le tableau est redessiné depuis le modèle à chaque lecture de la feuille ; calque PDF « Nomenclatures »
+- Erreurs : `schedule_not_found`, `sheet_not_found`, `invalid_input`
+- Story : S17.3
+
+## schedule.unplace
+
+- En bref : entrée `{doc, table_id}` ; sortie `{}` ; annulation : remet le tableau
+- Erreurs : `table_not_found`
+- Story : S17.3
+
+## schedule.restore
+
+- En bref : entrée `{doc, schedules, marks, sheets?}` ; sortie `{}` ; remet nomenclatures, repères et feuilles (inverse des commandes `schedule.*`)
+- Story : S17.3

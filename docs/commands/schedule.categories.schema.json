@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les catégories de nomenclature (pièces, portes, fenêtres, appareils électriques, sanitaires, meubles) et leurs propriétés.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "CategoriesInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ListedCategory": {
+        "properties": {
+          "category": {
+            "$ref": "#/$defs/ScheduleCategory"
+          },
+          "default_columns": {
+            "description": "Colonnes par défaut.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "label": {
+            "type": "string"
+          },
+          "properties": {
+            "items": {
+              "$ref": "#/$defs/ListedProp"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "category",
+          "label",
+          "properties",
+          "default_columns"
+        ],
+        "type": "object"
+      },
+      "ListedProp": {
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/PropKind"
+          },
+          "label": {
+            "type": "string"
+          },
+          "prop": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "prop",
+          "label",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "PropKind": {
+        "description": "Sorte de valeur d'une propriété.",
+        "oneOf": [
+          {
+            "const": "text",
+            "description": "Texte (nom, type, repère…).",
+            "type": "string"
+          },
+          {
+            "const": "length",
+            "description": "Longueur en mm, affichée dans l'unité du projet.",
+            "type": "string"
+          },
+          {
+            "const": "area",
+            "description": "Surface en m².",
+            "type": "string"
+          },
+          {
+            "const": "count",
+            "description": "Nombre entier.",
+            "type": "string"
+          }
+        ]
+      },
+      "ScheduleCategory": {
+        "description": "Catégorie d'objets d'une nomenclature (REQ-02).",
+        "enum": [
+          "rooms",
+          "doors",
+          "windows",
+          "electrical",
+          "plumbing",
+          "furniture"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "categories": {
+        "items": {
+          "$ref": "#/$defs/ListedCategory"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "categories"
+    ],
+    "title": "CategoriesOutput",
+    "type": "object"
+  },
+  "title": "schedule.categories"
+}

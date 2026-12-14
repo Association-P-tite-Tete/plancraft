@@ -71,6 +71,7 @@ pub mod room;
 pub mod room_label;
 pub mod rules;
 pub mod saved_view;
+pub mod schedule;
 pub mod section;
 pub mod sheet;
 pub mod site;

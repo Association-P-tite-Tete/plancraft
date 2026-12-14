@@ -2463,6 +2463,138 @@
       ],
       "type": "object"
     },
+    "Schedule": {
+      "additionalProperties": false,
+      "description": "Nomenclature (S17.3).",
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/ScheduleCategory"
+        },
+        "columns": {
+          "description": "Colonnes, dans l'ordre ; vides : colonnes par défaut de la catégorie.",
+          "items": {
+            "$ref": "#/$defs/ScheduleColumn"
+          },
+          "type": "array"
+        },
+        "group": {
+          "description": "Objets identiques (mêmes valeurs affichées hors repère) fusionnés, avec leur quantité.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "level_ids": {
+          "description": "Niveaux retenus ; absents : tous.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Nom affiché (titre du tableau).",
+          "minLength": 1,
+          "type": "string"
+        },
+        "numbering": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScheduleNumbering"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Numérotation des objets ; absente : pas de repère."
+        },
+        "sort": {
+          "description": "Tri, clé par clé ; vide : par repère, puis niveau.",
+          "items": {
+            "$ref": "#/$defs/ScheduleSort"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category"
+      ],
+      "type": "object"
+    },
+    "ScheduleCategory": {
+      "description": "Catégorie d'objets d'une nomenclature (REQ-02).",
+      "enum": [
+        "rooms",
+        "doors",
+        "windows",
+        "electrical",
+        "plumbing",
+        "furniture"
+      ],
+      "type": "string"
+    },
+    "ScheduleColumn": {
+      "additionalProperties": false,
+      "description": "Colonne d'une nomenclature : propriété de la catégorie et libellé saisi.",
+      "properties": {
+        "label": {
+          "description": "Libellé affiché ; absent : celui de la propriété, dans la langue du projet.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prop": {
+          "description": "Propriété (ex. `width`).",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "prop"
+      ],
+      "type": "object"
+    },
+    "ScheduleNumbering": {
+      "additionalProperties": false,
+      "description": "Numérotation des objets (REQ-06) : modèle avec `{level}` (numéro du niveau, 0 pour le\nrez-de-chaussée) et `{n}` ou `{n:02}` (compteur, sur 2 chiffres), ex. `P{level}{n:02}`.",
+      "properties": {
+        "pattern": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "pattern"
+      ],
+      "type": "object"
+    },
+    "ScheduleSort": {
+      "additionalProperties": false,
+      "description": "Clé de tri d'une nomenclature.",
+      "properties": {
+        "descending": {
+          "description": "Ordre décroissant.",
+          "type": "boolean"
+        },
+        "prop": {
+          "description": "Propriété triée.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "prop"
+      ],
+      "type": "object"
+    },
     "Section": {
       "additionalProperties": false,
       "description": "Coupe verticale du projet (S06.4) : seulement sa définition ; le dessin (parties coupées\nhachurées, objets vus au-delà, traits de niveau) est calculé depuis le modèle à chaque\nlecture, il suit donc toutes les modifications (REQ-08).",
@@ -2579,6 +2711,13 @@
             "null"
           ]
         },
+        "tables": {
+          "description": "Nomenclatures posées (S17.3/REQ-08), dans l'ordre de dessin.",
+          "items": {
+            "$ref": "#/$defs/SheetTable"
+          },
+          "type": "array"
+        },
         "titleblock": {
           "anyOf": [
             {
@@ -2604,6 +2743,45 @@
         "format",
         "orientation",
         "margins_mm"
+      ],
+      "type": "object"
+    },
+    "SheetTable": {
+      "additionalProperties": false,
+      "description": "Nomenclature posée sur une feuille (S17.3/REQ-08), redessinée depuis le modèle à chaque\nlecture.",
+      "properties": {
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "position_mm": {
+          "description": "Coin haut gauche du tableau sur la feuille, en mm.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "schedule_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "text_mm": {
+          "description": "Hauteur des textes, en mm papier.",
+          "format": "double",
+          "maximum": 20.0,
+          "minimum": 0.5,
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "schedule_id",
+        "position_mm",
+        "text_mm"
       ],
       "type": "object"
     },
@@ -3681,6 +3859,13 @@
       },
       "type": "array"
     },
+    "marks": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Repères des objets numérotés par une nomenclature (S17.3/REQ-06), par identifiant d'objet\n(`P001`…). Ils gardent leurs trous après une suppression.",
+      "type": "object"
+    },
     "materials": {
       "description": "Matériaux propres au projet (S06.7), en plus de la bibliothèque fournie ; texture en\nressource, licence déclarée.",
       "items": {
@@ -3738,6 +3923,13 @@
       },
       "description": "Style des étiquettes de pièces des vues plan (S05.3), par niveau ; absent : nom et\nsurface au sol en 2,5 mm. Le texte des étiquettes est recalculé à chaque lecture.",
       "type": "object"
+    },
+    "schedules": {
+      "description": "Nomenclatures du projet (S17.3) : réglages seulement, lignes recalculées à chaque lecture.",
+      "items": {
+        "$ref": "#/$defs/Schedule"
+      },
+      "type": "array"
     },
     "schema_version": {
       "description": "Version du schéma de ce fichier, entier croissant (voir docs/format/README.md).",

@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie une nomenclature : titre, colonnes, tri, regroupement, niveaux ou numérotation.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "schedule_not_found",
+    "unknown_column"
+  ],
+  "input": {
+    "$defs": {
+      "ScheduleColumn": {
+        "additionalProperties": false,
+        "description": "Colonne d'une nomenclature : propriété de la catégorie et libellé saisi.",
+        "properties": {
+          "label": {
+            "description": "Libellé affiché ; absent : celui de la propriété, dans la langue du projet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prop": {
+            "description": "Propriété (ex. `width`).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "prop"
+        ],
+        "type": "object"
+      },
+      "ScheduleNumbering": {
+        "additionalProperties": false,
+        "description": "Numérotation des objets (REQ-06) : modèle avec `{level}` (numéro du niveau, 0 pour le\nrez-de-chaussée) et `{n}` ou `{n:02}` (compteur, sur 2 chiffres), ex. `P{level}{n:02}`.",
+        "properties": {
+          "pattern": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern"
+        ],
+        "type": "object"
+      },
+      "ScheduleSort": {
+        "additionalProperties": false,
+        "description": "Clé de tri d'une nomenclature.",
+        "properties": {
+          "descending": {
+            "description": "Ordre décroissant.",
+            "type": "boolean"
+          },
+          "prop": {
+            "description": "Propriété triée.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "prop"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "columns": {
+        "description": "Colonnes ; `[]` : celles par défaut.",
+        "items": {
+          "$ref": "#/$defs/ScheduleColumn"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "group": {
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "level_ids": {
+        "description": "Niveaux retenus ; `null` : tous.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "numbering": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ScheduleNumbering"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Numérotation ; `null` : sans numérotation (les repères posés restent)."
+      },
+      "schedule_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "sort": {
+        "items": {
+          "$ref": "#/$defs/ScheduleSort"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "schedule_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "schedule_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "schedule_id"
+    ],
+    "title": "ScheduleOutput",
+    "type": "object"
+  },
+  "title": "schedule.update"
+}

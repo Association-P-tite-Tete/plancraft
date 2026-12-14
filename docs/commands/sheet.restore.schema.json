@@ -121,6 +121,13 @@
               "null"
             ]
           },
+          "tables": {
+            "description": "Nomenclatures posées (S17.3/REQ-08), dans l'ordre de dessin.",
+            "items": {
+              "$ref": "#/$defs/SheetTable"
+            },
+            "type": "array"
+          },
           "titleblock": {
             "anyOf": [
               {
@@ -146,6 +153,45 @@
           "format",
           "orientation",
           "margins_mm"
+        ],
+        "type": "object"
+      },
+      "SheetTable": {
+        "additionalProperties": false,
+        "description": "Nomenclature posée sur une feuille (S17.3/REQ-08), redessinée depuis le modèle à chaque\nlecture.",
+        "properties": {
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "position_mm": {
+            "description": "Coin haut gauche du tableau sur la feuille, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "schedule_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "text_mm": {
+            "description": "Hauteur des textes, en mm papier.",
+            "format": "double",
+            "maximum": 20.0,
+            "minimum": 0.5,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "schedule_id",
+          "position_mm",
+          "text_mm"
         ],
         "type": "object"
       },

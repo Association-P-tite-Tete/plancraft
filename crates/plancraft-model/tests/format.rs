@@ -1070,6 +1070,7 @@ fn s11_1_feuilles_et_migration() {
         }],
         titleblock: None,
         revisions: Vec::new(),
+        tables: Vec::new(),
     });
     p.sheets.push(Sheet {
         id: id(92),
@@ -1081,6 +1082,7 @@ fn s11_1_feuilles_et_migration() {
         viewports: Vec::new(),
         titleblock: None,
         revisions: Vec::new(),
+        tables: Vec::new(),
     });
     assert_eq!(p.sheets[0].size(), [420.0, 297.0]);
     assert_eq!(p.sheets[0].frame(), [20.0, 10.0, 410.0, 287.0]);
@@ -1175,6 +1177,7 @@ fn s11_2_cartouche_et_migration() {
             date: "2026-12-13".into(),
             description: "Création".into(),
         }],
+        tables: Vec::new(),
     });
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -1369,4 +1372,65 @@ fn s17_2_formes_de_metre_v33() {
     assert_eq!(plancraft_model::v32_to_v33(named.clone()).unwrap(), named);
     let old = json!({"id": id(1).to_string(), "views": []});
     assert_eq!(plancraft_model::v32_to_v33(old.clone()).unwrap(), old);
+}
+
+#[test]
+fn s17_3_nomenclatures_v34() {
+    use plancraft_model::{
+        Orientation, PaperFormat, Schedule, ScheduleCategory, ScheduleColumn, ScheduleNumbering,
+        ScheduleSort, Sheet, SheetTable,
+    };
+    let mut p = sample();
+    p.schedules.push(Schedule {
+        id: id(80),
+        name: "Portes".into(),
+        category: ScheduleCategory::Doors,
+        columns: vec![ScheduleColumn {
+            prop: "width".into(),
+            label: Some("L".into()),
+        }],
+        sort: vec![ScheduleSort {
+            prop: "width".into(),
+            descending: true,
+        }],
+        group: true,
+        level_ids: Some(vec![p.levels[0].id]),
+        numbering: Some(ScheduleNumbering {
+            pattern: "P{level}{n:02}".into(),
+        }),
+    });
+    p.marks.insert(id(81), "P001".into());
+    p.sheets.push(Sheet {
+        id: id(82),
+        name: "Menuiseries".into(),
+        format: PaperFormat::A3,
+        size_mm: None,
+        orientation: Orientation::Landscape,
+        margins_mm: [10.0; 4],
+        viewports: Vec::new(),
+        titleblock: None,
+        revisions: Vec::new(),
+        tables: vec![SheetTable {
+            id: id(83),
+            schedule_id: id(80),
+            position_mm: [20.0, 280.0],
+            text_mm: 2.5,
+        }],
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["schedules"][0]["category"], "doors");
+    assert_eq!(v["schedules"][0]["sort"][0]["descending"], true);
+    assert_eq!(v["marks"][id(81).to_string()], "P001");
+    assert_eq!(v["sheets"][0]["tables"][0]["text_mm"], 2.5);
+    // Catégorie inconnue refusée par le schéma.
+    let mut bad = v.clone();
+    bad["schedules"][0]["category"] = json!("cars");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    // Rien d'écrit sans nomenclature ; migration v33 → v34 sans changement.
+    let empty: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(empty.get("schedules").is_none() && empty.get("marks").is_none());
+    let old = json!({"a": 1});
+    assert_eq!(plancraft_model::v33_to_v34(old.clone()).unwrap(), old);
 }

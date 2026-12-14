@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Calcule le tableau d'une nomenclature depuis le modèle : colonnes, lignes avec repère, valeurs, quantité et objets.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "schedule_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "schedule_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "schedule_id"
+    ],
+    "title": "IdInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "TableColumn": {
+        "description": "Colonne calculée.",
+        "properties": {
+          "label": {
+            "description": "Libellé affiché (saisi, sinon celui de la propriété avec son unité).",
+            "type": "string"
+          },
+          "prop": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "prop",
+          "label"
+        ],
+        "type": "object"
+      },
+      "TableRow": {
+        "description": "Ligne calculée.",
+        "properties": {
+          "mark": {
+            "description": "Repère (ligne d'un seul objet) ; les repères d'une ligne regroupée sont dans `values`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "object_ids": {
+            "description": "Objets de la ligne, à sélectionner dans le plan (REQ-09).",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "quantity": {
+            "description": "Nombre d'objets de la ligne.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "values": {
+            "description": "Valeurs affichées, une par colonne.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "values",
+          "quantity",
+          "object_ids"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Tableau d'une nomenclature.",
+    "properties": {
+      "columns": {
+        "items": {
+          "$ref": "#/$defs/TableColumn"
+        },
+        "type": "array"
+      },
+      "rows": {
+        "items": {
+          "$ref": "#/$defs/TableRow"
+        },
+        "type": "array"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "title",
+      "columns",
+      "rows"
+    ],
+    "title": "Table",
+    "type": "object"
+  },
+  "title": "schedule.compute"
+}
