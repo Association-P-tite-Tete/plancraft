@@ -575,19 +575,31 @@ impl Session<Workspace> for ProjectNew {
         // Bibliothèque de types de planchers du pays (S04.1/REQ-05).
         project.floor_types = crate::slab::library(country);
         // Gabarit de départ (S01.6/REQ-02) : pays et langue du gabarit sauf s'ils sont donnés.
-        let (project, assets) = match &input.template_id {
+        let (mut project, assets) = match &input.template_id {
             Some(t) => {
-                let (mut p, assets) = crate::template::instantiate(ws, t, project)?;
-                if let Some(c) = &input.country {
-                    p.country = c.clone();
-                }
-                if let Some(l) = &input.language {
-                    p.language = l.clone();
+                let (mut p, assets) = crate::template::instantiate(ws, t, project.clone())?;
+                if input.country.is_some() || input.language.is_some() {
+                    // Pays ou langue donnés : profil recalculé comme pour un projet vierge.
+                    let country = input.country.clone().unwrap_or_else(|| p.country.clone());
+                    let language = input.language.clone().unwrap_or_else(|| {
+                        if input.country.is_some() {
+                            project.language.clone()
+                        } else {
+                            p.language.clone()
+                        }
+                    });
+                    p.locale = plancraft_model::LocaleProfile::for_project(&country, &language);
+                    p.country = country;
+                    p.language = language;
                 }
                 (p, assets)
             }
             None => (project, BTreeMap::new()),
         };
+        // Profil pays (S23.2/REQ-01, REQ-04) : valeurs du pack de la juridiction.
+        if input.template_id.is_none() || input.country.is_some() || input.language.is_some() {
+            crate::locale::initial(ws.referential(), &mut project);
+        }
         let project_id = project.id;
         let doc = ws.insert(crate::template::document(project, assets));
         Ok(NewOutput { doc, project_id })
@@ -650,6 +662,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::room::register(reg)?;
     crate::slab::register(reg)?;
     crate::rules::register(reg)?;
+    crate::locale::register(reg)?;
     crate::ceiling::register(reg)?;
     crate::io::register(reg)?;
     crate::surface::register(reg)?;

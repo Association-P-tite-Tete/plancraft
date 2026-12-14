@@ -31,7 +31,7 @@ fn stair_not_found(id: ProjectId) -> CommandError {
 
 fn rule<'a>(p: &Project, name: &str) -> Result<Resolved<'a>, CommandError> {
     Referential::builtin()
-        .find(&p.country, "stairs", name, p.reference_date())
+        .find(&p.locale.jurisdiction, "stairs", name, p.reference_date())
         .map_err(|e| {
             let mut c = CommandError::new(e.code);
             for (k, v) in e.params {

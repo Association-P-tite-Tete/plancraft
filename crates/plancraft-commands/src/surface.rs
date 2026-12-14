@@ -230,7 +230,7 @@ pub fn report_with(
 ) -> ReportOutput {
     let date = p.reference_date();
     let mut warnings = Vec::new();
-    let rule = match refs.find(&p.country, "surface", "habitable", date) {
+    let rule = match refs.find(&p.locale.jurisdiction, "surface", "habitable", date) {
         Ok(r) => Some(r),
         Err(_) => {
             warnings.push(ReportWarning {

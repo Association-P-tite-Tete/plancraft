@@ -56,7 +56,7 @@ pub struct RegulatoryOutput {
     pub reference_date: String,
 }
 
-fn output(p: &plancraft_model::Project) -> RegulatoryOutput {
+pub(crate) fn output(p: &plancraft_model::Project) -> RegulatoryOutput {
     RegulatoryOutput {
         profile: p.info.regulatory.profile,
         reference_date: p.reference_date().to_owned(),

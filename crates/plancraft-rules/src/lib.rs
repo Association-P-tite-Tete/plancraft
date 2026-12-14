@@ -427,6 +427,10 @@ pub struct Manifest {
     pub languages: Vec<String>,
     /// Domaines : un fichier `<domaine>.json` chacun.
     pub domains: Vec<String>,
+    /// Valeurs par défaut du profil pays (S23.2/REQ-01) : langue des documents, locale, unités,
+    /// papier, monnaie, TVA, conventions graphiques ; un champ absent vient du pack parent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub defaults: Option<plancraft_model::LocaleDefaults>,
 }
 
 impl Manifest {
@@ -688,6 +692,7 @@ impl Referential {
                         .collect::<BTreeSet<_>>()
                         .into_iter()
                         .collect(),
+                    defaults: None,
                 },
                 rules,
             })

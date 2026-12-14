@@ -1465,3 +1465,46 @@ fn s17_4_prix_du_projet_v35() {
     let old = json!({"a": 1});
     assert_eq!(plancraft_model::v34_to_v35(old.clone()).unwrap(), old);
 }
+
+#[test]
+fn s23_2_profil_pays_v36() {
+    use plancraft_model::{LocaleField, PaperSize, UnitSystem};
+    let mut p = sample();
+    assert_eq!(p.locale.jurisdiction, p.country);
+    p.locale.jurisdiction = "CA-QC".into();
+    p.locale.paper = PaperSize::Letter;
+    p.locale.units = UnitSystem::Imperial;
+    p.locale.overridden = vec![LocaleField::Paper];
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["locale"]["paper"], "letter");
+    assert_eq!(v["locale"]["overridden"], json!(["paper"]));
+    // Monnaie mal formée refusée par le schéma.
+    let mut bad = v.clone();
+    bad["locale"]["currency"] = json!("eur");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    // Migration : profil déduit du pays, de la langue et des unités.
+    let fr = plancraft_model::v35_to_v36(json!({"country": "FR", "language": "fr-FR",
+        "display_units": {"length": "centimeter", "area": "square_meter"}}))
+    .unwrap();
+    assert_eq!(
+        fr["locale"],
+        json!({"jurisdiction": "FR", "doc_language": "fr", "locale": "fr-FR", "units": "metric",
+            "paper": "a4", "currency": "EUR", "vat_profile": "fr", "graphic_conventions": "fr"})
+    );
+    let us = plancraft_model::v35_to_v36(json!({"country": "US", "language": "en-US",
+        "display_units": {"length": "foot_inch", "area": "square_foot"}}))
+    .unwrap();
+    assert_eq!(us["locale"]["units"], "imperial");
+    assert_eq!(us["locale"]["paper"], "letter");
+    assert_eq!(us["locale"]["currency"], "USD");
+    // Langue différente de celle du pays : choix gardé.
+    let en = plancraft_model::v35_to_v36(json!({"country": "FR", "language": "en"})).unwrap();
+    assert_eq!(en["locale"]["doc_language"], "en");
+    assert_eq!(en["locale"]["locale"], "fr-FR");
+    assert_eq!(en["locale"]["overridden"], json!(["doc_language"]));
+    // Déjà présent : inchangé.
+    let done = json!({"locale": {"jurisdiction": "BE"}});
+    assert_eq!(plancraft_model::v35_to_v36(done.clone()).unwrap(), done);
+}

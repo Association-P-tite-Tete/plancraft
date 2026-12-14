@@ -4,5 +4,14 @@
   "version": "1.0.0",
   "published_on": "2026-12-12",
   "languages": ["fr", "en"],
-  "domains": ["decence", "safety", "stairs", "surface"]
+  "domains": ["decence", "safety", "stairs", "surface"],
+  "defaults": {
+    "doc_language": "fr",
+    "locale": "fr-FR",
+    "units": "metric",
+    "paper": "a4",
+    "currency": "EUR",
+    "vat_profile": "fr",
+    "graphic_conventions": "fr"
+  }
 }

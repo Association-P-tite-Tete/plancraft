@@ -6,7 +6,37 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 35;
+pub const SCHEMA_VERSION: u32 = 36;
+
+/// Version 35 → 36 (S23.2) : profil pays du projet (`locale`), champ obligatoire déduit du
+/// pays, de la langue et des unités d'affichage ; les projets existants restent en `FR` s'ils
+/// l'étaient.
+pub fn v35_to_v36(mut value: Value) -> Result<Value, FormatError> {
+    let Some(obj) = value.as_object_mut() else {
+        return Ok(value);
+    };
+    if obj.contains_key("locale") {
+        return Ok(value);
+    }
+    let country = obj.get("country").and_then(Value::as_str).unwrap_or("FR");
+    let language = obj
+        .get("language")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .unwrap_or_else(|| crate::country_defaults(country).0.to_owned());
+    let mut locale = crate::LocaleProfile::for_project(country, &language);
+    let length = obj
+        .get("display_units")
+        .and_then(|u| u.get("length"))
+        .and_then(Value::as_str);
+    if length == Some("foot_inch") {
+        locale.units = crate::UnitSystem::Imperial;
+    }
+    let locale =
+        serde_json::to_value(locale).map_err(|e| FormatError::invalid("/locale", e.to_string()))?;
+    obj.insert("locale".into(), locale);
+    Ok(value)
+}
 
 /// Version 34 → 35 (S17.4) : prix copiés dans le projet (`prices`) ; champ facultatif, rien à
 /// réécrire.
@@ -216,7 +246,7 @@ pub const MIGRATIONS: &[Migration] = &[
     v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16, v16_to_v17, v17_to_v18,
     v18_to_v19, v19_to_v20, v20_to_v21, v21_to_v22, v22_to_v23, v23_to_v24, v24_to_v25, v25_to_v26,
     v26_to_v27, v27_to_v28, v28_to_v29, v29_to_v30, v30_to_v31, v31_to_v32, v32_to_v33, v33_to_v34,
-    v34_to_v35,
+    v34_to_v35, v35_to_v36,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et

@@ -39,6 +39,20 @@
       "minItems": 1,
       "uniqueItems": true,
       "items": {"type": "string", "pattern": "^[a-z_]+$"}
+    },
+    "defaults": {
+      "description": "Valeurs par défaut du profil pays d'un projet de cette juridiction (S23.2). Un champ absent vient du pack parent, puis de la table intégrée du pays.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "doc_language": {"description": "Langue des documents (ISO 639).", "type": "string", "pattern": "^[a-z]{2,3}$"},
+        "locale": {"description": "Locale des nombres et des dates (BCP 47).", "type": "string", "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$"},
+        "units": {"description": "Système d'unités affiché.", "enum": ["metric", "imperial"]},
+        "paper": {"description": "Papier par défaut.", "enum": ["a4", "a3", "letter", "legal", "tabloid"]},
+        "currency": {"description": "Monnaie (ISO 4217).", "type": "string", "pattern": "^[A-Z]{3}$"},
+        "vat_profile": {"description": "Profil de TVA.", "type": "string", "minLength": 1},
+        "graphic_conventions": {"description": "Conventions graphiques (data/graphics/<id>.json).", "type": "string", "minLength": 1}
+      }
     }
   },
   "$defs": {

@@ -203,7 +203,9 @@ fn req06_req07_garde_corps_du_referentiel() {
         .unwrap_err();
     assert_eq!(e.code, "invalid_input");
     // Pays sans règle de garde-corps : refus plutôt qu'une valeur inventée.
-    t.ws.docs.get_mut(&t.doc).unwrap().project.country = "ZZ".into();
+    let p = &mut t.ws.docs.get_mut(&t.doc).unwrap().project;
+    p.country = "ZZ".into();
+    p.locale.jurisdiction = "ZZ".into();
     let e = t
         .exec(
             "slab_opening.create",
