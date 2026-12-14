@@ -46,6 +46,7 @@ pub mod elec;
 pub mod elec_link;
 pub mod elevation;
 mod error;
+pub mod estimate;
 pub mod file;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod fs;
@@ -62,6 +63,7 @@ pub mod opening;
 pub mod partition;
 pub mod phase;
 pub mod planning_area;
+pub mod pricebook;
 pub mod progress;
 pub mod project;
 pub mod proposal;

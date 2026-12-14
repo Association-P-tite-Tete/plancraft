@@ -674,6 +674,8 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::material::register(reg)?;
     crate::takeoff::register(reg)?;
     crate::takeoff_shape::register(reg)?;
+    crate::pricebook::register(reg)?;
+    crate::estimate::register(reg)?;
     crate::schedule::register(reg)?;
     crate::proposal::register(reg)?;
     crate::underlay::register(reg)?;

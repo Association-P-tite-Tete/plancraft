@@ -50,6 +50,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Électricité (`elec.*`) | [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
+| Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild) |
 | Exports (`export.*`) | [`export.ifc`](#exportifc), [`export.pdf`](#exportpdf) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
@@ -66,6 +67,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
+| Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
@@ -1403,6 +1405,49 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
 
 Schéma : [`commands/elevation.update.schema.json`](commands/elevation.update.schema.json)
+
+## Estimate (`estimate.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `estimate.build` | read | Chiffre le métré du projet : prix unitaire, marge et total HT par ligne, totaux HT, TVA par taux et TTC par lot, par phase et pour le projet. |
+
+### `estimate.build`
+
+**read** : Chiffre le métré du projet : prix unitaire, marge et total HT par ligne, totaux HT, TVA par taux et TTC par lot, par phase et pour le projet.
+
+- En bref : entrée `{doc, margin_pct?, overrides?: [{line_id?|trade?, margin_pct?, code?}], group_by?: ["lot"|"phase"|"trade"]}` ; sortie `{lines, totals: {ht_cents, vat_by_rate: [{vat_rate, base_ht_cents, vat_cents}], ttc_cents}, groups?, warnings}` ; requête
+- Une ligne par ligne de métré (`takeoff.compute`, lu sans rien changer) : `line_id`, code et libellé du prix, provenance (`project` puis `user`), quantité, unité, prix unitaire, marge, total HT (`total_ht_cents`), taux de TVA, lot de travaux, phase, lot
+- Prix d'une ligne : celui de `overrides[].code` pour la ligne, sinon le prix de la catégorie de la ligne le plus précis (matériau, sorte), d'abord parmi les prix du projet, puis dans la bibliothèque
+- Marge en pour cent : globale (`margin_pct`, 0 par défaut), remplacée par celle du lot de travaux (`overrides[].trade`) puis par celle de la ligne (`overrides[].line_id`) ; coefficient sur le déboursé : total = quantité × prix × (1 + marge)
+- Calcul en entiers : quantité au millième, centimes, marge au centième de pour cent ; chaque total de ligne arrondi au centime (moitié vers le haut) ; TVA par taux sur la somme HT du groupe, arrondie au centime ; TTC = HT + TVA
+- `groups` : totaux par lot (copropriété), phase et lot de travaux, combinables
+- Avertissements `{code, message_key, line_id?, price_code?}` : `price_missing` (ligne gardée à prix zéro), `price_not_found`, `unit_mismatch` (prix d'une autre unité, ligne à zéro), `price_from_library` (prix pas encore copié dans le projet : `pricebook.set` en portée projet le copie)
+- Le métré change : l'estimation suivante suit, avec les prix copiés dans le projet
+- Erreurs : `invalid_input` (marge hors de -100 à 1 000 %, réglage sans cible ou à deux cibles, `code` sans `line_id`)
+- Story : S17.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `group_by` | tableau de `lot`, `phase`, `trade` | non | Regroupements des totaux (`groups`) ; absents : totaux du projet seuls. |
+| `margin_pct` | nombre ou `null` | non | Marge globale en pour cent ; absente : 0. |
+| `overrides` | tableau de Override | non | Marges et prix par ligne ou par lot de travaux ; la ligne l'emporte sur le lot. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `groups` | tableau de GroupTotals | oui | Totaux par groupe, si `group_by` est donné. |
+| `lines` | tableau de EstimateLine | oui |  |
+| `totals` | Amounts | oui | Totaux du projet. |
+| `warnings` | tableau de Warning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/estimate.build.schema.json`](commands/estimate.build.schema.json)
 
 ## Exports (`export.*`)
 
@@ -3129,6 +3174,136 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/planning_area.report.schema.json`](commands/planning_area.report.schema.json)
+
+## Pricebook (`pricebook.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `pricebook.import` | write | Importe un bordereau CSV : crée ou met à jour les prix par code et donne les lignes refusées. |
+| `pricebook.list` | read | Liste les prix du bordereau de l'utilisateur ou du projet. |
+| `pricebook.restore` | write | Remet un bordereau tel quel (annulation des commandes de prix). |
+| `pricebook.set` | write | Crée ou modifie un prix du bordereau de l'utilisateur ou du projet ; en portée projet, un code seul copie le prix de la bibliothèque avec sa date. |
+
+### `pricebook.import`
+
+**write** : Importe un bordereau CSV : crée ou met à jour les prix par code et donne les lignes refusées.
+
+- En bref : entrée `{doc?, scope, path?, content?}` (fichier de l'hôte ou texte, l'un des deux) ; sortie `{created, updated, rejected: [{line, code}]}` ; annulation : bordereau précédent
+- CSV avec en-tête, séparateur `;`, `,` ou tabulation (celui de l'en-tête), guillemets doubles ; colonnes `code`, `label`, `unit`, `unit_price`, `vat_rate`, et facultatives `category`, `material_id`, `kind` (noms français admis : libellé, unité, prix_ht, tva, catégorie…)
+- Prix en euros, virgule ou point décimal, deux décimales au plus, `€` et espaces ignorés ; unités `m²`/`m³` admises
+- Crée ou met à jour les prix par code ; en portée `project`, chaque prix importé est daté du jour
+- Lignes refusées, numérotées dans le fichier (en-tête = 1) : `invalid_row`, `invalid_code`, `duplicate_code`, `invalid_label`, `invalid_unit`, `invalid_price`, `invalid_vat_rate`, `unit_mismatch`
+- Erreurs : `invalid_csv` (fichier vide, colonne requise absente, non UTF-8), `io_error`, `invalid_input`
+- Story : S17.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `content` | texte ou `null` | non | Texte CSV, à la place de `path`. |
+| `doc` | texte ou `null` | non | Document visé, requis en portée `project`. |
+| `path` | texte ou `null` | non | Fichier CSV de l'hôte ; ou bien `content`. |
+| `scope` | `user`, `project` | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `created` | entier (min 0) | oui |  |
+| `rejected` | tableau de Rejected | oui |  |
+| `updated` | entier (min 0) | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_csv`, `invalid_input`, `io_error`.
+
+Schéma : [`commands/pricebook.import.schema.json`](commands/pricebook.import.schema.json)
+
+### `pricebook.list`
+
+**read** : Liste les prix du bordereau de l'utilisateur ou du projet.
+
+- En bref : entrée `{doc?, scope, category?}` ; sortie `{items}` triés par code ; requête
+- Story : S17.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `category` | texte ou `null` | non | Seuls les prix de cette catégorie de métré. |
+| `doc` | texte ou `null` | non | Document visé, requis en portée `project`. |
+| `scope` | `user`, `project` | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `items` | tableau de Price | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/pricebook.list.schema.json`](commands/pricebook.list.schema.json)
+
+### `pricebook.restore`
+
+**write** : Remet un bordereau tel quel (annulation des commandes de prix).
+
+- En bref : entrée `{doc?, scope, prices}` ; sortie `{count}` ; annulation des commandes de prix : remet le bordereau tel quel
+- Story : S17.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte ou `null` | non | Document visé, requis en portée `project`. |
+| `prices` | tableau de Price | oui | Bordereau complet, tel quel. |
+| `scope` | `user`, `project` | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `count` | entier (min 0) | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`.
+
+Schéma : [`commands/pricebook.restore.schema.json`](commands/pricebook.restore.schema.json)
+
+### `pricebook.set`
+
+**write** : Crée ou modifie un prix du bordereau de l'utilisateur ou du projet ; en portée projet, un code seul copie le prix de la bibliothèque avec sa date.
+
+- En bref : entrée `{doc?, scope: "user"|"project", code, label?, unit?, unit_price_cents?, vat_rate?, category?, material_id?, kind?}` ; sortie `{code, price}` ; annulation : bordereau précédent (`pricebook.restore`)
+- Deux bordereaux : la bibliothèque de l'utilisateur (`scope: "user"`, stockage de l'application `pricebook/prices.json`, hors du fichier projet, commune à tous les projets) et les prix copiés dans le projet (`scope: "project"`, `doc` requis, champ `prices` du format, avec la date de copie `copied_on`)
+- Un nouveau prix demande `label`, `unit` (`m2`, `ml`, `m3`, `u`), `unit_price_cents` (centimes HT) et `vat_rate` (pour cent, au centième) ; en portée `project`, un code seul copie le prix de la bibliothèque, daté du jour, et les champs donnés le modifient
+- `category` lie le prix aux lignes de métré de cette catégorie, `material_id` et `kind` le restreignent ; l'unité doit être celle de la règle de métré de la catégorie (`unit_mismatch`)
+- Aucune règle fiscale codée : le taux de TVA est celui saisi
+- Erreurs : `invalid_input` (champ manquant, taux hors de 0 à 100, `doc` absent en portée projet), `unit_mismatch`, `io_error`
+- Story : S17.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `category` | texte ou `null` | non | Catégorie de métré ; `null` l'efface ; absente : inchangée. |
+| `code` | texte | oui |  |
+| `doc` | texte ou `null` | non | Document visé, requis en portée `project`. |
+| `kind` | texte ou `null` | non | Sorte des lignes visées ; `null` l'efface. |
+| `label` | texte ou `null` | non |  |
+| `material_id` | texte ou `null` | non | Matériau des lignes visées ; `null` l'efface. |
+| `scope` | `user`, `project` | oui |  |
+| `unit` | `m2`, `ml`, `m3`, `u` ou `null` | non |  |
+| `unit_price_cents` | entier ou `null` (min 0) | non | Prix unitaire hors taxes, en centimes. |
+| `vat_rate` | nombre ou `null` | non | Taux de TVA en pour cent (`20`, `10`, `5.5`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `code` | texte | oui |  |
+| `price` | Price | oui | Prix enregistré. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `unit_mismatch`.
+
+Schéma : [`commands/pricebook.set.schema.json`](commands/pricebook.set.schema.json)
 
 ## Projet (`project.*`)
 

@@ -6,7 +6,13 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 34;
+pub const SCHEMA_VERSION: u32 = 35;
+
+/// Version 34 → 35 (S17.4) : prix copiés dans le projet (`prices`) ; champ facultatif, rien à
+/// réécrire.
+pub fn v34_to_v35(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
 
 /// Version 33 → 34 (S17.3) : nomenclatures (`schedules`), repères des objets (`marks`) et
 /// nomenclatures posées sur les feuilles (`sheets[].tables`) ; champs facultatifs, rien à
@@ -210,6 +216,7 @@ pub const MIGRATIONS: &[Migration] = &[
     v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16, v16_to_v17, v17_to_v18,
     v18_to_v19, v19_to_v20, v20_to_v21, v21_to_v22, v22_to_v23, v23_to_v24, v24_to_v25, v25_to_v26,
     v26_to_v27, v27_to_v28, v28_to_v29, v29_to_v30, v30_to_v31, v31_to_v32, v32_to_v33, v33_to_v34,
+    v34_to_v35,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et

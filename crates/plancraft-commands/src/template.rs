@@ -169,6 +169,8 @@ pub(crate) fn instantiate(
         // Nomenclatures et repères du gabarit (S17.3) : ils suivent ses objets.
         schedules: t.schedules,
         marks: t.marks,
+        // Prix copiés dans le gabarit (S17.4) : bordereau du bureau.
+        prices: t.prices,
         assets: t.assets,
         extensions: t.extensions,
     };

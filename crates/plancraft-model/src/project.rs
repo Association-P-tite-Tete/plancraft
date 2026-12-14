@@ -137,6 +137,9 @@ pub struct Project {
     /// (`P001`…). Ils gardent leurs trous après une suppression.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub marks: BTreeMap<ProjectId, String>,
+    /// Prix copiés dans le projet (S17.4/REQ-03), triés par code, avec leur date de copie.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub prices: Vec<crate::Price>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1537,6 +1540,7 @@ impl Project {
             finishes: Finishes::default(),
             schedules: Vec::new(),
             marks: BTreeMap::new(),
+            prices: Vec::new(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }

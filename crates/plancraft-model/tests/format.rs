@@ -1434,3 +1434,34 @@ fn s17_3_nomenclatures_v34() {
     let old = json!({"a": 1});
     assert_eq!(plancraft_model::v33_to_v34(old.clone()).unwrap(), old);
 }
+
+#[test]
+fn s17_4_prix_du_projet_v35() {
+    use plancraft_model::{Price, PriceUnit};
+    let mut p = sample();
+    p.prices.push(Price {
+        code: "CLO-BA13".into(),
+        label: "Cloison BA13".into(),
+        unit: PriceUnit::M2,
+        unit_price_cents: 3200,
+        vat_rate: 10.0,
+        category: Some("partition".into()),
+        material_id: None,
+        kind: None,
+        copied_on: Some("2026-12-14".into()),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["prices"][0]["unit"], "m2");
+    assert_eq!(v["prices"][0]["unit_price_cents"], 3200);
+    // Unité inconnue refusée par le schéma.
+    let mut bad = v.clone();
+    bad["prices"][0]["unit"] = json!("kg");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    // Rien d'écrit sans prix ; migration v34 → v35 sans changement.
+    let empty: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(empty.get("prices").is_none());
+    let old = json!({"a": 1});
+    assert_eq!(plancraft_model::v34_to_v35(old.clone()).unwrap(), old);
+}

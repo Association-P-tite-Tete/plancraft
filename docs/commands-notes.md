@@ -1796,3 +1796,46 @@ de PDF y est rasterisée à la finesse du zoom.
 
 - En bref : entrée `{doc, schedules, marks, sheets?}` ; sortie `{}` ; remet nomenclatures, repères et feuilles (inverse des commandes `schedule.*`)
 - Story : S17.3
+
+## pricebook.set
+
+- En bref : entrée `{doc?, scope: "user"|"project", code, label?, unit?, unit_price_cents?, vat_rate?, category?, material_id?, kind?}` ; sortie `{code, price}` ; annulation : bordereau précédent (`pricebook.restore`)
+- Deux bordereaux : la bibliothèque de l'utilisateur (`scope: "user"`, stockage de l'application `pricebook/prices.json`, hors du fichier projet, commune à tous les projets) et les prix copiés dans le projet (`scope: "project"`, `doc` requis, champ `prices` du format, avec la date de copie `copied_on`)
+- Un nouveau prix demande `label`, `unit` (`m2`, `ml`, `m3`, `u`), `unit_price_cents` (centimes HT) et `vat_rate` (pour cent, au centième) ; en portée `project`, un code seul copie le prix de la bibliothèque, daté du jour, et les champs donnés le modifient
+- `category` lie le prix aux lignes de métré de cette catégorie, `material_id` et `kind` le restreignent ; l'unité doit être celle de la règle de métré de la catégorie (`unit_mismatch`)
+- Aucune règle fiscale codée : le taux de TVA est celui saisi
+- Erreurs : `invalid_input` (champ manquant, taux hors de 0 à 100, `doc` absent en portée projet), `unit_mismatch`, `io_error`
+- Story : S17.4
+
+## pricebook.import
+
+- En bref : entrée `{doc?, scope, path?, content?}` (fichier de l'hôte ou texte, l'un des deux) ; sortie `{created, updated, rejected: [{line, code}]}` ; annulation : bordereau précédent
+- CSV avec en-tête, séparateur `;`, `,` ou tabulation (celui de l'en-tête), guillemets doubles ; colonnes `code`, `label`, `unit`, `unit_price`, `vat_rate`, et facultatives `category`, `material_id`, `kind` (noms français admis : libellé, unité, prix_ht, tva, catégorie…)
+- Prix en euros, virgule ou point décimal, deux décimales au plus, `€` et espaces ignorés ; unités `m²`/`m³` admises
+- Crée ou met à jour les prix par code ; en portée `project`, chaque prix importé est daté du jour
+- Lignes refusées, numérotées dans le fichier (en-tête = 1) : `invalid_row`, `invalid_code`, `duplicate_code`, `invalid_label`, `invalid_unit`, `invalid_price`, `invalid_vat_rate`, `unit_mismatch`
+- Erreurs : `invalid_csv` (fichier vide, colonne requise absente, non UTF-8), `io_error`, `invalid_input`
+- Story : S17.4
+
+## pricebook.list
+
+- En bref : entrée `{doc?, scope, category?}` ; sortie `{items}` triés par code ; requête
+- Story : S17.4
+
+## pricebook.restore
+
+- En bref : entrée `{doc?, scope, prices}` ; sortie `{count}` ; annulation des commandes de prix : remet le bordereau tel quel
+- Story : S17.4
+
+## estimate.build
+
+- En bref : entrée `{doc, margin_pct?, overrides?: [{line_id?|trade?, margin_pct?, code?}], group_by?: ["lot"|"phase"|"trade"]}` ; sortie `{lines, totals: {ht_cents, vat_by_rate: [{vat_rate, base_ht_cents, vat_cents}], ttc_cents}, groups?, warnings}` ; requête
+- Une ligne par ligne de métré (`takeoff.compute`, lu sans rien changer) : `line_id`, code et libellé du prix, provenance (`project` puis `user`), quantité, unité, prix unitaire, marge, total HT (`total_ht_cents`), taux de TVA, lot de travaux, phase, lot
+- Prix d'une ligne : celui de `overrides[].code` pour la ligne, sinon le prix de la catégorie de la ligne le plus précis (matériau, sorte), d'abord parmi les prix du projet, puis dans la bibliothèque
+- Marge en pour cent : globale (`margin_pct`, 0 par défaut), remplacée par celle du lot de travaux (`overrides[].trade`) puis par celle de la ligne (`overrides[].line_id`) ; coefficient sur le déboursé : total = quantité × prix × (1 + marge)
+- Calcul en entiers : quantité au millième, centimes, marge au centième de pour cent ; chaque total de ligne arrondi au centime (moitié vers le haut) ; TVA par taux sur la somme HT du groupe, arrondie au centime ; TTC = HT + TVA
+- `groups` : totaux par lot (copropriété), phase et lot de travaux, combinables
+- Avertissements `{code, message_key, line_id?, price_code?}` : `price_missing` (ligne gardée à prix zéro), `price_not_found`, `unit_mismatch` (prix d'une autre unité, ligne à zéro), `price_from_library` (prix pas encore copié dans le projet : `pricebook.set` en portée projet le copie)
+- Le métré change : l'estimation suivante suit, avec les prix copiés dans le projet
+- Erreurs : `invalid_input` (marge hors de -100 à 1 000 %, réglage sans cible ou à deux cibles, `code` sans `line_id`)
+- Story : S17.4

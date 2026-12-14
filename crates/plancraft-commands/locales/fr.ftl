@@ -678,3 +678,21 @@ error-schedule-not-found = La nomenclature « { $schedule_id } » n'existe pas.
 error-schedule-not-numbered = La nomenclature « { $schedule_id } » n'a pas de numérotation.
 error-table-not-found = Le tableau « { $table_id } » n'est posé sur aucune feuille.
 schedule-quantity = Quantité
+
+# Bordereau de prix et estimation (S17.4)
+pricebook-set-summary = Crée ou modifie un prix du bordereau de l'utilisateur ou du projet ; en portée projet, un code seul copie le prix de la bibliothèque avec sa date.
+pricebook-import-summary = Importe un bordereau CSV : crée ou met à jour les prix par code et donne les lignes refusées.
+pricebook-list-summary = Liste les prix du bordereau de l'utilisateur ou du projet.
+pricebook-restore-summary = Remet un bordereau tel quel (annulation des commandes de prix).
+estimate-build-summary = Chiffre le métré du projet : prix unitaire, marge et total HT par ligne, totaux HT, TVA par taux et TTC par lot, par phase et pour le projet.
+error-unit-mismatch = L'unité du prix ({ $price_unit }) diffère de celle du métré de la catégorie « { $category } » ({ $takeoff_unit }).
+error-invalid-csv = Fichier CSV illisible : { $detail }.
+warning-price-missing = Ligne sans prix : comptée à zéro.
+warning-price-not-found = Prix demandé introuvable dans le bordereau.
+warning-unit-mismatch = Le prix n'a pas l'unité de la ligne : ligne comptée à zéro.
+warning-price-from-library = Prix pris dans la bibliothèque, pas encore copié dans le projet.
+panel-estimate-title = Estimation
+panel-estimate-margin = Marge
+panel-estimate-total-ht = Total HT
+panel-estimate-vat = TVA
+panel-estimate-total-ttc = Total TTC

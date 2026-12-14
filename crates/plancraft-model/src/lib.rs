@@ -7,6 +7,7 @@
 mod archive;
 pub mod cache;
 mod format;
+mod price;
 mod project;
 mod room_label;
 mod schedule;
@@ -25,8 +26,10 @@ pub use format::{
     v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16, v16_to_v17, v17_to_v18,
     v18_to_v19, v19_to_v20, v1_to_v2, v20_to_v21, v21_to_v22, v22_to_v23, v23_to_v24, v24_to_v25,
     v25_to_v26, v26_to_v27, v27_to_v28, v28_to_v29, v29_to_v30, v2_to_v3, v30_to_v31, v31_to_v32,
-    v32_to_v33, v33_to_v34, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
+    v32_to_v33, v33_to_v34, v34_to_v35, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
+    v9_to_v10,
 };
+pub use price::{Price, PriceUnit};
 pub use project::{
     builtin_views, clear_height, country_defaults, default_layers, derived_id, Address, Anchor,
     AnchorRef, AreaUnit, Asset, AutoDimensions, Band, BuiltinView, Ceiling, CeilingPlane, Client,
