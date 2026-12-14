@@ -16,7 +16,7 @@ use plancraft_model::ProjectId;
 use crate::mesh::{paint_item, Painter};
 use crate::pdf::{layer_key, layer_name, FONT_CAP};
 use crate::scene::{Item, Point, Scene, Shape};
-use crate::text::{self, Align};
+use crate::text;
 
 /// Police déclarée pour les textes (la police libre intégrée au PDF, puis le repli générique).
 pub const FONT_FAMILY: &str = "DejaVu Sans, sans-serif";
@@ -36,6 +36,7 @@ pub fn group_id(key: &str) -> String {
         "guardrail" => "guardrails".into(),
         "elevation" => "elevations".into(),
         "section" => "sections".into(),
+        "annotation" => "annotations".into(),
         "sheet_frame" => "frame".into(),
         other => other.replace('_', "-"),
     }
@@ -153,27 +154,6 @@ impl Painter for SvgPainter<'_> {
     }
 }
 
-/// Traits de police attendus pour le texte `text` posé sur le repère `anchor` (comme les pose
-/// [`text::strokes`], transformés avec le repère).
-fn expected_strokes(text: &str, anchor: &[Point]) -> Vec<Vec<Point>> {
-    let [p0, p1, p2] = [anchor[0], anchor[1], anchor[2]];
-    let h = (p2[0] - p0[0]).hypot(p2[1] - p0[1]);
-    let w = (p1[0] - p0[0]).hypot(p1[1] - p0[1]);
-    if h <= 0.0 || w <= 0.0 {
-        return Vec::new();
-    }
-    let u = [(p1[0] - p0[0]) / w, (p1[1] - p0[1]) / w];
-    let v = [(p2[0] - p0[0]) / h, (p2[1] - p0[1]) / h];
-    text::strokes(text, [0.0, 0.0], h, Align::Left)
-        .into_iter()
-        .map(|line| {
-            line.into_iter()
-                .map(|[x, y]| [p0[0] + x * u[0] + y * v[0], p0[1] + x * u[1] + y * v[1]])
-                .collect()
-        })
-        .collect()
-}
-
 /// Traits de police des textes posés, rangés par la case (0,01 mm) de leur premier point.
 #[derive(Default)]
 struct GlyphIndex {
@@ -270,7 +250,7 @@ pub fn write(scene: &Scene, o: &SvgOptions<'_>) -> String {
     for it in &ordered {
         if let (Some(t), Shape::Polyline(a)) = (&it.text, &it.shape) {
             if a.len() == 3 {
-                for line in expected_strokes(t, a) {
+                for line in text::placed_strokes(t, a) {
                     glyphs.insert(line);
                 }
             }

@@ -79,6 +79,17 @@ pub fn section_scene(p: &Project, s: &Section) -> Result<(Scene, [f64; 4]), Comm
             text::anchor_points(&t.text, at, h, Align::Right),
         ));
     }
+    // Textes, repères et légendes de la vue (S07.3).
+    for it in crate::annotation::items(p, s.id, s.scale) {
+        let b = it.bbox();
+        bbox = [
+            bbox[0].min(b[0]),
+            bbox[1].min(b[1]),
+            bbox[2].max(b[2]),
+            bbox[3].max(b[3]),
+        ];
+        items.push(it);
+    }
     Ok((
         Scene {
             items,

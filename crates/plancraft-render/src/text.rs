@@ -342,6 +342,28 @@ pub fn anchor_points(text: &str, at: Point, h: f64, align: Align) -> Vec<Point> 
     vec![[x0, at[1]], [x0 + w, at[1]], [x0, at[1] + h]]
 }
 
+/// Traits d'un texte posé selon son repère `[début de la ligne de base, fin de la ligne de
+/// base, haut du début]` (S07.3) : ceux de [`strokes`], tournés avec le repère. Le SVG s'en sert
+/// pour reconnaître les traits à remplacer par le texte (S12.10).
+pub fn placed_strokes(text: &str, anchor: &[Point]) -> Vec<Vec<Point>> {
+    let [p0, p1, p2] = [anchor[0], anchor[1], anchor[2]];
+    let h = (p2[0] - p0[0]).hypot(p2[1] - p0[1]);
+    let w = (p1[0] - p0[0]).hypot(p1[1] - p0[1]);
+    if h <= 0.0 || w <= 0.0 {
+        return Vec::new();
+    }
+    let u = [(p1[0] - p0[0]) / w, (p1[1] - p0[1]) / w];
+    let v = [(p2[0] - p0[0]) / h, (p2[1] - p0[1]) / h];
+    strokes(text, [0.0, 0.0], h, Align::Left)
+        .into_iter()
+        .map(|line| {
+            line.into_iter()
+                .map(|[x, y]| [p0[0] + x * u[0] + y * v[0], p0[1] + x * u[1] + y * v[1]])
+                .collect()
+        })
+        .collect()
+}
+
 /// Élément repère d'un texte (S11.3) : ne se dessine pas ; l'export PDF y écrit le texte
 /// sélectionnable, par-dessus ses traits.
 pub fn anchor_item(

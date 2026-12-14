@@ -117,6 +117,11 @@ pub struct Project {
     /// plus (niveau supprimé) est ignorée.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub electrical_links: Vec<ElecLink>,
+    /// Annotations des vues (S07.3) : textes, repères fléchés et légendes, par niveau (vue plan),
+    /// élévation ou coupe. Tailles en mm papier ; champs, pointes accrochées et entrées de
+    /// légende recalculés à chaque lecture.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub annotations: BTreeMap<ProjectId, ViewAnnotations>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1471,6 +1476,7 @@ impl Project {
             phase_styles: BTreeMap::new(),
             lots: Vec::new(),
             electrical_links: Vec::new(),
+            annotations: BTreeMap::new(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
@@ -2389,4 +2395,106 @@ pub fn country_defaults(country: &str) -> (&'static str, DisplayUnits) {
         "GB" => ("en-GB", METRIC),
         _ => ("en", METRIC),
     }
+}
+
+/// Annotations d'une vue (S07.3).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ViewAnnotations {
+    /// Textes posés (REQ-01).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub texts: Vec<TextAnnotation>,
+    /// Repères fléchés (REQ-03).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub leaders: Vec<LeaderAnnotation>,
+    /// Légendes des symboles (REQ-05).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub legends: Vec<Legend>,
+}
+
+impl ViewAnnotations {
+    /// Aucune annotation.
+    pub fn is_empty(&self) -> bool {
+        self.texts.is_empty() && self.leaders.is_empty() && self.legends.is_empty()
+    }
+}
+
+/// Alignement d'un texte sur son point.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TextAlign {
+    #[default]
+    Left,
+    Center,
+    Right,
+}
+
+/// Texte posé (S07.3/REQ-01) : une ou plusieurs lignes (`\n`), la première ligne de base au
+/// point. Les champs `{project.name}`, `{level.name}` et `{date}` sont remplacés à la lecture
+/// (REQ-09).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TextAnnotation {
+    pub id: ProjectId,
+    /// Point d'accroche, en mm de la vue (plan : repère du niveau ; élévation, coupe : repère
+    /// du dessin).
+    pub point: [f64; 2],
+    #[schemars(length(min = 1))]
+    pub text: String,
+    /// Hauteur des capitales en mm papier, constante à toute échelle (REQ-02).
+    #[schemars(range(min = 0.5, max = 100.0))]
+    pub size_mm: f64,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub align: TextAlign,
+    /// Rotation en degrés, sens trigonométrique.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub rotation_deg: f64,
+}
+
+/// Point visé par un repère fléché (S07.3/REQ-03, REQ-04).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LeaderTarget {
+    /// Point visé ; avec `object_id`, dernière position connue (gardée si l'objet disparaît).
+    pub point: [f64; 2],
+    /// Objet visé : la pointe suit l'objet quand il bouge (REQ-04).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub object_id: Option<ProjectId>,
+    /// Décalage de la pointe depuis le centre de l'emprise de l'objet, en mm.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub offset: [f64; 2],
+}
+
+/// Repère fléché (S07.3/REQ-03) : flèche du point visé vers un texte.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LeaderAnnotation {
+    pub id: ProjectId,
+    pub target: LeaderTarget,
+    /// Point du texte, en mm de la vue.
+    pub text_point: [f64; 2],
+    #[schemars(length(min = 1))]
+    pub text: String,
+    /// Hauteur des capitales en mm papier.
+    #[schemars(range(min = 0.5, max = 100.0))]
+    pub size_mm: f64,
+}
+
+/// Légende des symboles d'une vue (S07.3/REQ-05) : ses entrées sont recalculées à chaque
+/// lecture depuis les symboles visibles (REQ-06).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Legend {
+    pub id: ProjectId,
+    /// Coin haut gauche, en mm de la vue.
+    pub point: [f64; 2],
+    /// Nombre d'occurrences de chaque symbole (REQ-07).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub count: bool,
+    /// Catégories de symboles retenues (`electrical`) ; absentes : toutes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub categories: Option<Vec<String>>,
+    /// Hauteur des capitales en mm papier.
+    #[schemars(range(min = 0.5, max = 100.0))]
+    pub size_mm: f64,
 }

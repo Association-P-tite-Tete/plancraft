@@ -83,6 +83,17 @@ pub fn elevation_scene(p: &Project, e: &Elevation) -> Result<(Scene, [f64; 4]), 
             text::anchor_points(&t.text, at, h, Align::Right),
         ));
     }
+    // Textes, repères et légendes de la vue (S07.3).
+    for it in crate::annotation::items(p, e.id, e.scale) {
+        let b = it.bbox();
+        bbox = [
+            bbox[0].min(b[0]),
+            bbox[1].min(b[1]),
+            bbox[2].max(b[2]),
+            bbox[3].max(b[3]),
+        ];
+        items.push(it);
+    }
     Ok((
         Scene {
             items,

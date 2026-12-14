@@ -442,6 +442,10 @@ pub(crate) fn plan_drawing_scaled<'w>(
     scene
         .items
         .extend(crate::room_label::plan_items(&shown, v.scale));
+    // Textes, repères et légendes (S07.3), taille en mm papier à l'échelle de la vue.
+    scene
+        .items
+        .extend(crate::annotation::plan_items(p, v.scale, &v.hidden_layers));
     // Objets à cadrer : ils doivent exister ; leur niveau sert de niveau par défaut.
     let mut target: Option<[f64; 4]> = input.bbox.or(saved.and_then(|s| s.bbox));
     let mut level = input.level_id;

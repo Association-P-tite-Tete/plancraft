@@ -47,6 +47,10 @@ fn view_scene(
             scene
                 .items
                 .extend(crate::dimension::plan_items(p, scale, &hidden)?);
+            // Textes, repères et légendes (S07.3) à l'échelle de la fenêtre.
+            scene
+                .items
+                .extend(crate::annotation::plan_items(p, scale, &hidden));
             Ok((scene, plan_level(p, saved)))
         }
         PlacedView::Elevation(e) => {

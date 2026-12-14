@@ -56,6 +56,7 @@ pub mod layer;
 pub mod level;
 pub mod lining;
 pub mod lot;
+pub mod notes;
 pub mod opening;
 pub mod partition;
 pub mod phase;

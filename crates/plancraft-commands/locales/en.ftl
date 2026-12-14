@@ -461,3 +461,15 @@ pdf-layer-section = Sections
 pdf-layer-hidden = Hidden edges
 pdf-layer-parcel = Parcel
 pdf-layer-north-arrow = North arrow
+
+## Texts, leaders and legends (S07.3)
+annotation-restore-summary = Restores the texts, leaders and legends of the views (undo of the annotation commands).
+annotation-text-summary = Places a free text on a view (plan, elevation, section): several lines, size in paper mm, alignment, rotation, fields for project name, level name and date.
+annotation-leader-summary = Places a leader: an arrow to a point or an object (it follows the object), and a text.
+annotation-update-summary = Changes a text, a leader or a legend.
+annotation-delete-summary = Deletes a text, a leader or a legend.
+annotation-list-summary = Returns the texts, leaders and legends of a view, with fields replaced and legends recomputed.
+legend-create-summary = Places a live legend of the symbols present in the view, with their count if asked.
+error-annotation-not-found = Annotation “{ $annotation_id }” does not exist.
+legend-title = Legend
+pdf-layer-annotation = Annotations
