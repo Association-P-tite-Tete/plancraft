@@ -71,6 +71,8 @@ pub struct Gpu {
     info: wgpu::AdapterInfo,
     /// Pipelines de la vue 3D (S06.2).
     p3d: crate::gpu3d::Pipelines3d,
+    /// Fond imposé `[r, g, b, a]` (S12.10/REQ-05) ; `None` : fond habituel de la vue.
+    background: std::sync::Mutex<Option<[f64; 4]>>,
 }
 
 /// Sommet d'un quadrilatère texturé : position (mm relatifs à l'origine), coordonnées de
@@ -275,7 +277,23 @@ impl Gpu {
             sampler,
             info,
             p3d,
+            background: std::sync::Mutex::new(None),
         })
+    }
+
+    /// Fond des rendus suivants (S12.10/REQ-05) : `[r, g, b, a]` de 0 à 1, ou `None` pour le
+    /// fond habituel (blanc en plan, ciel en 3D). Un fond transparent donne des couleurs
+    /// prémultipliées : voir [`Image::unpremultiply`].
+    pub fn set_background(&self, rgba: Option<[f64; 4]>) {
+        *self.background.lock().unwrap_or_else(|e| e.into_inner()) = rgba;
+    }
+
+    /// Couleur d'effacement : le fond imposé, sinon `default`.
+    pub(crate) fn clear_color(&self, default: wgpu::Color) -> wgpu::Color {
+        match *self.background.lock().unwrap_or_else(|e| e.into_inner()) {
+            Some([r, g, b, a]) => wgpu::Color { r, g, b, a },
+            None => default,
+        }
     }
 
     pub(crate) fn device(&self) -> &wgpu::Device {
@@ -542,7 +560,7 @@ impl Gpu {
                     depth_slice: None,
                     resolve_target: Some(&resolved_view),
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::WHITE),
+                        load: wgpu::LoadOp::Clear(self.clear_color(wgpu::Color::WHITE)),
                         store: wgpu::StoreOp::Discard,
                     },
                 })],

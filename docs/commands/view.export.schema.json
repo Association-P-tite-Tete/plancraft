@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Exporte une vue en SVG à l'échelle (calques nommés, textes éditables) ou en PNG haute définition, fond blanc ou transparent.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "image_too_large",
+    "invalid_input",
+    "invalid_scale",
+    "io_error",
+    "level_not_found",
+    "render_unavailable",
+    "unsupported_view",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Background": {
+        "description": "Fond de l'image.",
+        "enum": [
+          "transparent",
+          "white"
+        ],
+        "type": "string"
+      },
+      "ExportFormat": {
+        "description": "Format du fichier.",
+        "enum": [
+          "svg",
+          "png"
+        ],
+        "type": "string"
+      },
+      "ExportView": {
+        "description": "Sorte de vue exportée.",
+        "enum": [
+          "plan",
+          "elevation",
+          "section",
+          "3d"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "background": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Background"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Fond : `white` ou `transparent` ; par défaut blanc (ciel en 3D)."
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "format": {
+        "$ref": "#/$defs/ExportFormat",
+        "description": "Format du fichier : `svg` (vues 2D) ou `png`."
+      },
+      "height_px": {
+        "description": "Hauteur du PNG en pixels (16 384 au plus) ; seule : largeur aux proportions du dessin.\nSans taille : grand côté de 2048 pixels.",
+        "format": "uint32",
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "level_id": {
+        "description": "Niveau montré (plan, 3D) ; par défaut celui de la vue.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "path": {
+        "description": "Fichier écrit.",
+        "type": "string"
+      },
+      "scale": {
+        "description": "Échelle `1:50` ; par défaut celle de la vue. Fixe la taille physique du SVG et la taille\ndes annotations.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "view": {
+        "$ref": "#/$defs/ExportView",
+        "description": "Sorte de vue : `plan`, `elevation`, `section` ou `3d`."
+      },
+      "view_id": {
+        "description": "Vue : plan → vue ouverte ou enregistrée (`plan` par défaut) ; élévation, coupe → son\nidentifiant (obligatoire) ; 3D → vue 3D ouverte (`3d` par défaut).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "width_px": {
+        "description": "Largeur du PNG en pixels (16 384 au plus) ; seule : hauteur aux proportions du dessin.",
+        "format": "uint32",
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "view",
+      "format",
+      "path"
+    ],
+    "title": "ViewExportInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "height": {
+        "description": "Hauteur : mm pour le SVG, pixels pour le PNG.",
+        "format": "double",
+        "type": "number"
+      },
+      "path": {
+        "type": "string"
+      },
+      "scale": {
+        "description": "Échelle `1:50` ; `perspective` pour la vue 3D.",
+        "type": "string"
+      },
+      "unit": {
+        "description": "`mm` (SVG) ou `px` (PNG).",
+        "type": "string"
+      },
+      "width": {
+        "description": "Largeur : mm pour le SVG, pixels pour le PNG.",
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "path",
+      "width",
+      "height",
+      "unit",
+      "scale"
+    ],
+    "title": "ViewExportOutput",
+    "type": "object"
+  },
+  "title": "view.export"
+}

@@ -33,7 +33,7 @@ pub const DEFAULT_IMAGE_DPI: u32 = 300;
 /// et domaine public).
 pub const FONT: &[u8] = include_bytes!("../../../data/fonts/DejaVuSans.ttf");
 /// Hauteur des capitales de la police, en fraction du corps.
-const FONT_CAP: f64 = 1493.0 / 2048.0;
+pub(crate) const FONT_CAP: f64 = 1493.0 / 2048.0;
 
 /// Réglages de l'export.
 #[derive(Debug, Clone)]
@@ -246,11 +246,11 @@ struct Shared<'a> {
 
 /// Calque PDF d'un élément : sa catégorie sans l'état de phase (`wall@demolished` → `wall`),
 /// les catégories annexes rangées avec leur catégorie principale (repères de cotes avec les
-/// cotes, fond des étiquettes avec les étiquettes…).
-fn layer_key(category: &str) -> &str {
+/// cotes, repères et étiquettes avec les textes…).
+pub(crate) fn layer_key(category: &str) -> &str {
     match category.split('@').next().unwrap_or(category) {
         "dimension_mark" | "level_mark" | "temporary" | "temporary_mark" => "dimension",
-        "label_background" => "label",
+        "label" | "label_background" => "text",
         "elevation_cut" | "elevation_marker" => "elevation",
         "section_cut" | "section_marker" | "section_thin" => "section",
         "slab_opening" => "slab",

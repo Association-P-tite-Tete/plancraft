@@ -546,7 +546,7 @@ pub fn view<'a>(ws: &'a Workspace, doc: &str, view: &str) -> Result<&'a PlanView
 }
 
 /// Lit `1:50` (ou `50`) : dénominateur d'échelle entre 1 et 100 000.
-pub(crate) fn parse_scale(s: &str) -> Result<u32, CommandError> {
+pub fn parse_scale(s: &str) -> Result<u32, CommandError> {
     let bad = || {
         CommandError::new("invalid_scale")
             .param("scale", s.to_owned())

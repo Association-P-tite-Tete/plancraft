@@ -13,6 +13,8 @@ pub mod command;
 pub mod dimension;
 pub mod elec;
 pub mod elevation;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod export;
 pub mod gpu;
 pub mod gpu3d;
 pub mod hatch;
@@ -30,6 +32,7 @@ pub mod scene;
 pub mod section;
 pub mod sheet;
 pub mod site;
+pub mod svg;
 pub mod text;
 pub mod titleblock;
 pub mod tools;
@@ -64,6 +67,19 @@ impl Image {
             self.rgba[i + 2],
             self.rgba[i + 3],
         ]
+    }
+
+    /// Couleurs prémultipliées (rendu sur fond transparent) ramenées en couleurs droites, comme
+    /// les attend le PNG.
+    pub fn unpremultiply(&mut self) {
+        for px in self.rgba.chunks_exact_mut(4) {
+            let a = u32::from(px[3]);
+            if a > 0 && a < 255 {
+                for c in &mut px[..3] {
+                    *c = ((u32::from(*c) * 255 + a / 2) / a).min(255) as u8;
+                }
+            }
+        }
     }
 
     /// Encodage PNG.

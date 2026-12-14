@@ -78,7 +78,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.import`](#underlayimport), [`underlay.update`](#underlayupdate) |
-| Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
+| Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
@@ -5027,6 +5027,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 | `view.3d.walk` | session | Fait avancer, reculer, pivoter ou glisser de côté la caméra de visite, à hauteur d'œil, sans traverser les murs. |
 | `view.apply` | session | Applique une vue enregistrée à une vue ouverte : niveau, calques visibles, phase, échelle, style et cadrage. |
 | `view.delete` | write | Supprime une vue enregistrée. |
+| `view.export` | read | Exporte une vue en SVG à l'échelle (calques nommés, textes éditables) ou en PNG haute définition, fond blanc ou transparent. |
 | `view.fit` | session | Cadre dans la vue tous les objets du niveau affiché. |
 | `view.get` | read | Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille. |
 | `view.list` | read | Liste les vues enregistrées du projet avec leur nom, leur sorte et leurs réglages. |
@@ -5273,6 +5274,47 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_in_use`, `view_not_found`.
 
 Schéma : [`commands/view.delete.schema.json`](commands/view.delete.schema.json)
+
+### `view.export`
+
+**read** : Exporte une vue en SVG à l'échelle (calques nommés, textes éditables) ou en PNG haute définition, fond blanc ou transparent.
+
+- En bref : entrée `{doc, view: "plan"|"elevation"|"section"|"3d", view_id?, level_id?, format: "svg"|"png", path, scale?, width_px?, height_px?, background?: "white"|"transparent"}` ; sortie `{path, width, height, unit, scale}` (mm pour le SVG, pixels pour le PNG) ; sans annulation (fichier écrit)
+- Vue prise comme `view.render` la dessine : plan (vue ouverte ou enregistrée, `plan` par défaut), élévation ou coupe (`view_id` obligatoire), vue 3D (`3d` par défaut, PNG seulement) ; dessin entier avec une marge, sans grille ni niveau fantôme
+- SVG : tracés vectoriels en mm du projet, taille physique = étendue ÷ échelle (`scale` imposée ou celle de la vue ; elle fixe aussi la taille des annotations) ; un groupe nommé par catégorie (`walls`, `dimensions`, `labels`, `rooms`…, avec son nom traduit en `<title>`) ; textes en vrais textes (police DejaVu Sans déclarée), éditables ; calques de fond non repris
+- PNG : `width_px` et `height_px`, un seul : l'autre aux proportions du dessin, aucun : grand côté de 2048 pixels (3D : 16:9) ; 16 384 pixels de côté au plus, rendus par tuiles au-delà de la taille de texture du GPU ; fond blanc par défaut (ciel en 3D), `transparent` : canal alpha
+- Commande longue : servie en tâche aux clients MCP qui le demandent
+- Erreurs : `unsupported_view` (3D en SVG), `image_too_large` (chemin `/width_px` ou `/height_px`), `invalid_input` (`view_id` manquant), `view_not_found`, `level_not_found`, `invalid_scale`, `render_unavailable`, `io_error`
+- Story : S12.10
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `background` | `transparent`, `white` ou `null` | non | Fond : `white` ou `transparent` ; par défaut blanc (ciel en 3D). |
+| `doc` | texte | oui | Document visé. |
+| `format` | `svg`, `png` | oui | Format du fichier : `svg` (vues 2D) ou `png`. |
+| `height_px` | entier ou `null` (min 1) | non | Hauteur du PNG en pixels (16 384 au plus) ; seule : largeur aux proportions du dessin. Sans taille : grand côté de 2048 pixels. |
+| `level_id` | texte ou `null` | non | Niveau montré (plan, 3D) ; par défaut celui de la vue. |
+| `path` | texte | oui | Fichier écrit. |
+| `scale` | texte ou `null` | non | Échelle `1:50` ; par défaut celle de la vue. Fixe la taille physique du SVG et la taille des annotations. |
+| `view` | `plan`, `elevation`, `section`, `3d` | oui | Sorte de vue : `plan`, `elevation`, `section` ou `3d`. |
+| `view_id` | texte ou `null` | non | Vue : plan → vue ouverte ou enregistrée (`plan` par défaut) ; élévation, coupe → son identifiant (obligatoire) ; 3D → vue 3D ouverte (`3d` par défaut). |
+| `width_px` | entier ou `null` (min 1) | non | Largeur du PNG en pixels (16 384 au plus) ; seule : hauteur aux proportions du dessin. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `height` | nombre | oui | Hauteur : mm pour le SVG, pixels pour le PNG. |
+| `path` | texte | oui |  |
+| `scale` | texte | oui | Échelle `1:50` ; `perspective` pour la vue 3D. |
+| `unit` | texte | oui | `mm` (SVG) ou `px` (PNG). |
+| `width` | nombre | oui | Largeur : mm pour le SVG, pixels pour le PNG. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `invalid_scale`, `io_error`, `level_not_found`, `render_unavailable`, `unsupported_view`, `view_not_found`.
+
+Schéma : [`commands/view.export.schema.json`](commands/view.export.schema.json)
 
 ### `view.fit`
 

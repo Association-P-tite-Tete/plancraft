@@ -94,7 +94,9 @@ impl ViewRender {
 }
 
 impl ViewRender {
-    fn renderer(&self) -> Result<std::sync::MutexGuard<'_, Option<PlanRenderer>>, CommandError> {
+    pub(crate) fn renderer(
+        &self,
+    ) -> Result<std::sync::MutexGuard<'_, Option<PlanRenderer>>, CommandError> {
         let mut guard = self.renderer.lock().unwrap_or_else(|e| e.into_inner());
         if guard.is_none() {
             *guard = Some(PlanRenderer::new(self.adapter).map_err(|e| {
@@ -355,186 +357,231 @@ impl Query<Workspace> for ViewRender {
             let (scene, bbox) = crate::section::section_scene(p, s)?;
             return self.render_drawing(scene, bbox, s.id, s.scale, [w.max(1), h.max(1)]);
         }
-        // Vue enregistrée (S06.6/REQ-06) : ses réglages appliqués à la vue plan du document.
-        let saved = plancraft_commands::saved_view::by_view(p, &input.view);
-        let mut v: PlanView = match saved {
-            Some(s) => {
-                let mut v = view(ws, &input.doc, plancraft_commands::view::DEFAULT_VIEW)?.clone();
-                plancraft_commands::saved_view::apply(p, s, &mut v);
-                v
-            }
-            None => view(ws, &input.doc, &input.view)?.clone(),
-        };
-        v.viewport = [w.max(1), h.max(1)];
-        // Objets des calques masqués dans la vue retirés (S01.5/REQ-05).
-        // Objets hors de la phase de la vue retirés (S16.2/REQ-07 : provisoires absents de la
-        // vue projet).
-        let phased = plancraft_commands::phase::visible_project(p, v.phase);
-        let shown = plancraft_commands::layer::visible_project(&phased, &v.hidden_layers);
-        let mut scene: Scene = plan_scene(&shown);
-        // Code graphique des phases (S16.1/REQ-03 à REQ-06).
-        if let Some(phase) = v.phase {
-            crate::phase::apply(&mut scene, &shown, phase);
-        }
-        // Vue Lots (S05.5/REQ-10) : pièces teintées selon leur lot.
-        if v.style_id == crate::lot::STYLE {
-            crate::lot::apply(&mut scene, &shown);
-        }
-        // Cotes automatiques (S07.1), à l'échelle de la vue.
-        scene
-            .items
-            .extend(crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?);
-        // Étiquettes des pièces visibles (S05.3), taille en mm papier à l'échelle de la vue.
-        scene
-            .items
-            .extend(crate::room_label::plan_items(&shown, v.scale));
-        // Objets à cadrer : ils doivent exister ; leur niveau sert de niveau par défaut.
-        let mut target: Option<[f64; 4]> = input.bbox.or(saved.and_then(|s| s.bbox));
-        let mut level = input.level_id;
-        if let Some(ids) = &input.object_ids {
-            for (i, id) in ids.iter().enumerate() {
-                let o = plancraft_commands::describe::find_object(p, *id).ok_or_else(|| {
-                    CommandError::new("object_not_found")
-                        .param("object_id", id.to_string())
-                        .at(format!("/object_ids/{i}"))
-                })?;
-                level = level.or(Some(o.level_id));
-                let items: Vec<&Item> = scene
-                    .items
-                    .iter()
-                    .filter(|it| it.object_id == *id)
-                    .collect();
-                let b = if items.is_empty() {
-                    o.bbox
-                } else {
-                    bbox(items.iter().flat_map(|it| it.shape.points().iter()))
-                };
-                target = Some(target.map_or(b, |t| union(t, b)));
-            }
-        }
-        if let Some(id) = level {
-            if !p.levels.iter().any(|l| l.id == id) {
-                return Err(CommandError::new("level_not_found")
-                    .param("level_id", id.to_string())
-                    .at("/level_id"));
-            }
-        }
-        let level = level.or_else(|| v.active_level(p));
-        // Calques de fond affichés du niveau (S12.1/REQ-11), sous ses objets.
-        let doc = ws.doc(&input.doc)?;
-        let underlays: Vec<UnderlayLayer<'_>> = p
-            .levels
-            .iter()
-            .filter(|l| Some(l.id) == level)
-            .flat_map(|l| &l.underlays)
-            .filter(|u| u.visible && u.opacity > 0.0)
-            .filter_map(|u| {
-                doc.assets.get(&u.asset_id).map(|b| UnderlayLayer {
-                    underlay: u,
-                    bytes: b.as_slice(),
-                })
-            })
-            .collect();
-        // Sans zone ni objets : tout le niveau, calques de fond compris.
-        let target = target.or_else(|| {
-            let pts: Vec<[f64; 2]> = scene
-                .items
-                .iter()
-                .filter(|it| Some(it.level_id) == level)
-                .flat_map(|it| it.shape.points().iter().copied())
-                .chain(underlays.iter().flat_map(|l| l.underlay.corners()))
-                .collect();
-            (!pts.is_empty()).then(|| bbox(pts.iter()))
-        });
-        if let Some(t) = target {
-            v.fit(t);
-        }
-        if input.labels {
-            let k = v.px_per_mm();
-            let visible = v.visible();
-            let mut seen: Vec<(ProjectId, [f64; 4])> = Vec::new();
-            for it in scene
-                .items
-                .iter()
-                .filter(|it| Some(it.level_id) == level && !it.object_id.is_nil())
-            {
-                let b = it.bbox();
-                match seen.iter_mut().find(|(id, _)| *id == it.object_id) {
-                    Some((_, sb)) => *sb = union(*sb, b),
-                    None => seen.push((it.object_id, b)),
-                }
-            }
-            for (id, b) in seen {
-                let c = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
-                if c[0] < visible[0] || c[0] > visible[2] || c[1] < visible[1] || c[1] > visible[3]
-                {
-                    continue;
-                }
-                // Repère gardé entier dans l'image.
-                let text = short_id(id);
-                let h = LABEL_PX / k;
-                let half = [0.45 * h * text.len() as f64 + h, h];
-                let c = [
-                    c[0].clamp(
-                        visible[0] + half[0],
-                        (visible[2] - half[0]).max(visible[0] + half[0]),
-                    ),
-                    c[1].clamp(
-                        visible[1] + half[1],
-                        (visible[3] - half[1]).max(visible[1] + half[1]),
-                    ),
-                ];
-                // Fond blanc sous le repère, pour le lire par-dessus les traits.
-                let (hw, hh) = (half[0] - 0.5 * h, 0.75 * h);
-                scene.items.push(Item {
-                    text: None,
-                    object_id: ProjectId::nil(),
-                    level_id: level.unwrap_or_default(),
-                    category: "label_background".into(),
-                    version: 0,
-                    shape: Shape::Polygon(vec![
-                        [c[0] - hw, c[1] - hh],
-                        [c[0] + hw, c[1] - hh],
-                        [c[0] + hw, c[1] + hh],
-                        [c[0] - hw, c[1] + hh],
-                    ]),
-                    layers: Vec::new(),
-                    stroke: false,
-                });
-                for seg in label(&text, c, h) {
-                    scene.items.push(Item {
-                        text: None,
-                        object_id: ProjectId::nil(),
-                        level_id: level.unwrap_or_default(),
-                        category: "label".into(),
-                        version: 0,
-                        shape: Shape::Polyline(seg),
-                        layers: Vec::new(),
-                        stroke: true,
-                    });
-                }
-            }
-        }
+        let d = plan_drawing(ws, &input, [w.max(1), h.max(1)])?;
         let mut guard = self.renderer()?;
-        // Niveau fantôme de la vue, relatif au niveau rendu (S01.8/REQ-08).
-        let ghost = {
-            let mut g = v.clone();
-            g.level_id = level;
-            g.ghost_level(p)
-        };
-        let img = guard
-            .as_mut()
-            .expect("rendu créé")
-            .render_full(&scene, &v, level, ghost, &underlays);
+        let img = guard.as_mut().expect("rendu créé").render_full(
+            &d.scene,
+            &d.view,
+            d.level,
+            d.ghost,
+            &d.underlays,
+        );
         Ok(RenderOutput {
             png_base64: base64::engine::general_purpose::STANDARD.encode(img.to_png()),
             width: img.width,
             height: img.height,
-            scale: format!("1:{}", v.scale),
-            level_id: level,
-            bbox: v.visible(),
+            scale: format!("1:{}", d.view.scale),
+            level_id: d.level,
+            bbox: d.view.visible(),
         })
     }
+}
+
+/// Dessin d'une vue plan (vue ouverte ou enregistrée) prêt à rendre : scène, vue cadrée,
+/// niveau, niveau fantôme et calques de fond (S02.4, partagé avec `view.export`, S12.10).
+pub(crate) struct PlanDrawing<'w> {
+    pub scene: Scene,
+    pub view: PlanView,
+    pub level: Option<ProjectId>,
+    pub ghost: Option<ProjectId>,
+    pub underlays: Vec<UnderlayLayer<'w>>,
+    /// Zone cadrée (demandée, objets, ou tout le niveau), avant les marges.
+    pub target: Option<[f64; 4]>,
+}
+
+/// Dessin de la vue plan `input.view` du document, cadré dans une fenêtre de `viewport` pixels.
+pub(crate) fn plan_drawing<'w>(
+    ws: &'w Workspace,
+    input: &RenderInput,
+    viewport: [u32; 2],
+) -> Result<PlanDrawing<'w>, CommandError> {
+    plan_drawing_scaled(ws, input, viewport, None)
+}
+
+/// Comme [`plan_drawing`], à l'échelle `scale` si elle est donnée (taille des annotations).
+pub(crate) fn plan_drawing_scaled<'w>(
+    ws: &'w Workspace,
+    input: &RenderInput,
+    viewport: [u32; 2],
+    scale: Option<u32>,
+) -> Result<PlanDrawing<'w>, CommandError> {
+    let p = &ws.doc(&input.doc)?.project;
+    // Vue enregistrée (S06.6/REQ-06) : ses réglages appliqués à la vue plan du document.
+    let saved = plancraft_commands::saved_view::by_view(p, &input.view);
+    let mut v: PlanView = match saved {
+        Some(s) => {
+            let mut v = view(ws, &input.doc, plancraft_commands::view::DEFAULT_VIEW)?.clone();
+            plancraft_commands::saved_view::apply(p, s, &mut v);
+            v
+        }
+        None => view(ws, &input.doc, &input.view)?.clone(),
+    };
+    v.viewport = viewport;
+    if let Some(s) = scale {
+        v.scale = s;
+    }
+    // Objets des calques masqués dans la vue retirés (S01.5/REQ-05).
+    // Objets hors de la phase de la vue retirés (S16.2/REQ-07 : provisoires absents de la
+    // vue projet).
+    let phased = plancraft_commands::phase::visible_project(p, v.phase);
+    let shown = plancraft_commands::layer::visible_project(&phased, &v.hidden_layers);
+    let mut scene: Scene = plan_scene(&shown);
+    // Code graphique des phases (S16.1/REQ-03 à REQ-06).
+    if let Some(phase) = v.phase {
+        crate::phase::apply(&mut scene, &shown, phase);
+    }
+    // Vue Lots (S05.5/REQ-10) : pièces teintées selon leur lot.
+    if v.style_id == crate::lot::STYLE {
+        crate::lot::apply(&mut scene, &shown);
+    }
+    // Cotes automatiques (S07.1), à l'échelle de la vue.
+    scene
+        .items
+        .extend(crate::dimension::plan_items(p, v.scale, &v.hidden_layers)?);
+    // Étiquettes des pièces visibles (S05.3), taille en mm papier à l'échelle de la vue.
+    scene
+        .items
+        .extend(crate::room_label::plan_items(&shown, v.scale));
+    // Objets à cadrer : ils doivent exister ; leur niveau sert de niveau par défaut.
+    let mut target: Option<[f64; 4]> = input.bbox.or(saved.and_then(|s| s.bbox));
+    let mut level = input.level_id;
+    if let Some(ids) = &input.object_ids {
+        for (i, id) in ids.iter().enumerate() {
+            let o = plancraft_commands::describe::find_object(p, *id).ok_or_else(|| {
+                CommandError::new("object_not_found")
+                    .param("object_id", id.to_string())
+                    .at(format!("/object_ids/{i}"))
+            })?;
+            level = level.or(Some(o.level_id));
+            let items: Vec<&Item> = scene
+                .items
+                .iter()
+                .filter(|it| it.object_id == *id)
+                .collect();
+            let b = if items.is_empty() {
+                o.bbox
+            } else {
+                bbox(items.iter().flat_map(|it| it.shape.points().iter()))
+            };
+            target = Some(target.map_or(b, |t| union(t, b)));
+        }
+    }
+    if let Some(id) = level {
+        if !p.levels.iter().any(|l| l.id == id) {
+            return Err(CommandError::new("level_not_found")
+                .param("level_id", id.to_string())
+                .at("/level_id"));
+        }
+    }
+    let level = level.or_else(|| v.active_level(p));
+    // Calques de fond affichés du niveau (S12.1/REQ-11), sous ses objets.
+    let doc = ws.doc(&input.doc)?;
+    let underlays: Vec<UnderlayLayer<'_>> = p
+        .levels
+        .iter()
+        .filter(|l| Some(l.id) == level)
+        .flat_map(|l| &l.underlays)
+        .filter(|u| u.visible && u.opacity > 0.0)
+        .filter_map(|u| {
+            doc.assets.get(&u.asset_id).map(|b| UnderlayLayer {
+                underlay: u,
+                bytes: b.as_slice(),
+            })
+        })
+        .collect();
+    // Sans zone ni objets : tout le niveau, calques de fond compris.
+    let target = target.or_else(|| {
+        let pts: Vec<[f64; 2]> = scene
+            .items
+            .iter()
+            .filter(|it| Some(it.level_id) == level)
+            .flat_map(|it| it.shape.points().iter().copied())
+            .chain(underlays.iter().flat_map(|l| l.underlay.corners()))
+            .collect();
+        (!pts.is_empty()).then(|| bbox(pts.iter()))
+    });
+    if let Some(t) = target {
+        v.fit(t);
+    }
+    if input.labels {
+        let k = v.px_per_mm();
+        let visible = v.visible();
+        let mut seen: Vec<(ProjectId, [f64; 4])> = Vec::new();
+        for it in scene
+            .items
+            .iter()
+            .filter(|it| Some(it.level_id) == level && !it.object_id.is_nil())
+        {
+            let b = it.bbox();
+            match seen.iter_mut().find(|(id, _)| *id == it.object_id) {
+                Some((_, sb)) => *sb = union(*sb, b),
+                None => seen.push((it.object_id, b)),
+            }
+        }
+        for (id, b) in seen {
+            let c = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
+            if c[0] < visible[0] || c[0] > visible[2] || c[1] < visible[1] || c[1] > visible[3] {
+                continue;
+            }
+            // Repère gardé entier dans l'image.
+            let text = short_id(id);
+            let h = LABEL_PX / k;
+            let half = [0.45 * h * text.len() as f64 + h, h];
+            let c = [
+                c[0].clamp(
+                    visible[0] + half[0],
+                    (visible[2] - half[0]).max(visible[0] + half[0]),
+                ),
+                c[1].clamp(
+                    visible[1] + half[1],
+                    (visible[3] - half[1]).max(visible[1] + half[1]),
+                ),
+            ];
+            // Fond blanc sous le repère, pour le lire par-dessus les traits.
+            let (hw, hh) = (half[0] - 0.5 * h, 0.75 * h);
+            scene.items.push(Item {
+                text: None,
+                object_id: ProjectId::nil(),
+                level_id: level.unwrap_or_default(),
+                category: "label_background".into(),
+                version: 0,
+                shape: Shape::Polygon(vec![
+                    [c[0] - hw, c[1] - hh],
+                    [c[0] + hw, c[1] - hh],
+                    [c[0] + hw, c[1] + hh],
+                    [c[0] - hw, c[1] + hh],
+                ]),
+                layers: Vec::new(),
+                stroke: false,
+            });
+            for seg in label(&text, c, h) {
+                scene.items.push(Item {
+                    text: None,
+                    object_id: ProjectId::nil(),
+                    level_id: level.unwrap_or_default(),
+                    category: "label".into(),
+                    version: 0,
+                    shape: Shape::Polyline(seg),
+                    layers: Vec::new(),
+                    stroke: true,
+                });
+            }
+        }
+    }
+    // Niveau fantôme de la vue, relatif au niveau rendu (S01.8/REQ-08).
+    let ghost = {
+        let mut g = v.clone();
+        g.level_id = level;
+        g.ghost_level(p)
+    };
+    Ok(PlanDrawing {
+        scene,
+        view: v,
+        level,
+        ghost,
+        underlays,
+        target,
+    })
 }
 
 // --- view.3d.pick ------------------------------------------------------------------------------
@@ -612,6 +659,8 @@ pub fn registry() -> Registry<Workspace> {
     reg.register_query(View3dPick).expect("view.3d.pick valide");
     reg.register_query(crate::pdf::ExportPdf)
         .expect("export.pdf valide");
+    reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
+        .expect("view.export valide");
     reg.register_query(crate::proposal::ProposalPreview::new(Adapter::Auto))
         .expect("proposal.preview valide");
     // Commandes de test (S02.6) : seulement si la variable d'environnement les demande.
