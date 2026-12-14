@@ -50,6 +50,74 @@ pub fn raster(layer: &UnderlayLayer<'_>, e: i32, max_side: u32) -> Result<Raster
     Ok(r.fit(max_side))
 }
 
+/// Couleur d'un calque de fond vectoriel sans couleur, ou de couleur illisible.
+pub const VECTOR_GREY: [u8; 3] = [110, 110, 110];
+
+/// Couleur RGB d'un texte `#rrggbb`.
+pub fn parse_hex(c: &str) -> Option<[u8; 3]> {
+    let h = c.strip_prefix('#')?;
+    if h.len() != 6 {
+        return None;
+    }
+    let v = u32::from_str_radix(h, 16).ok()?;
+    Some([(v >> 16) as u8, (v >> 8) as u8, v as u8])
+}
+
+/// Traits affichés d'un fond vectoriel (S12.4/REQ-06, REQ-08), dans le repère du projet, avec
+/// leur couleur : calques visibles seulement.
+pub fn vector_paths(u: &Underlay) -> Vec<(Vec<[f64; 2]>, bool, [u8; 3])> {
+    let Some(v) = &u.vector else {
+        return Vec::new();
+    };
+    v.layers
+        .iter()
+        .filter(|l| l.visible)
+        .flat_map(|l| {
+            let color = l
+                .color
+                .as_deref()
+                .and_then(parse_hex)
+                .unwrap_or(VECTOR_GREY);
+            // Le noir et le blanc du dessin d'origine : gris, pour rester distincts des objets.
+            let color = if color == [0, 0, 0] || color == [255, 255, 255] {
+                VECTOR_GREY
+            } else {
+                color
+            };
+            l.paths.iter().map(move |p| {
+                (
+                    p.points.iter().map(|q| u.to_project(*q)).collect(),
+                    p.closed,
+                    color,
+                )
+            })
+        })
+        .collect()
+}
+
+/// Maillage des traits des fonds vectoriels affichés qui touchent `visible`, d'épaisseur
+/// `width` mm (un pixel), à l'opacité de chaque fond.
+pub fn vector_mesh(
+    layers: &[UnderlayLayer<'_>],
+    visible: [f64; 4],
+    origin: [f64; 2],
+    width: f64,
+) -> crate::mesh::Mesh {
+    let mut m = crate::mesh::Mesh::default();
+    for layer in layers {
+        let u = layer.underlay;
+        let alpha = (u.opacity.clamp(0.0, 1.0) * 255.0).round() as u8;
+        for (pts, closed, c) in vector_paths(u) {
+            let b = crate::scene::bbox(pts.iter());
+            if b[0] > visible[2] || b[2] < visible[0] || b[1] > visible[3] || b[3] < visible[1] {
+                continue;
+            }
+            m.stroke(&pts, closed, origin, width, [c[0], c[1], c[2], alpha]);
+        }
+    }
+    m
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -70,6 +138,7 @@ mod tests {
             locked: false,
             visible: true,
             lines: Vec::new(),
+            vector: None,
         }
     }
 

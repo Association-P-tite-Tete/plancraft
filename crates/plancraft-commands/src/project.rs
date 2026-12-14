@@ -60,6 +60,17 @@ pub trait Env: Send + Sync {
     fn data_delete(&self, key: &str) -> Result<(), IoError> {
         Err(IoError::unsupported(key))
     }
+    /// Convertit un dessin DWG en DXF ou l'inverse (`to` : format voulu) par l'outil externe
+    /// configuré, appelé en processus séparé (S12.4/REQ-09). Sans outil :
+    /// `dwg_converter_missing` (REQ-10).
+    fn convert_dwg(
+        &self,
+        bytes: &[u8],
+        to: crate::dxf::CadFormat,
+    ) -> Result<Vec<u8>, CommandError> {
+        let _ = (bytes, to);
+        Err(crate::dxf::converter_missing())
+    }
 }
 
 /// Clé du stockage de l'application acceptée : relative, sans `..`, `\` ni `:`.
@@ -107,6 +118,8 @@ impl IoError {
 pub struct SystemEnv {
     spill_dir: std::sync::OnceLock<std::path::PathBuf>,
     data_dir: Option<std::path::PathBuf>,
+    /// Convertisseur DWG imposé ; sinon la variable `PLANCRAFT_DWG_CONVERTER` (S12.4).
+    dwg_converter: Option<std::path::PathBuf>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -117,6 +130,7 @@ impl SystemEnv {
         Self {
             spill_dir: std::sync::OnceLock::new(),
             data_dir: Self::default_data_dir(),
+            dwg_converter: None,
         }
     }
 
@@ -125,7 +139,15 @@ impl SystemEnv {
         Self {
             spill_dir: std::sync::OnceLock::new(),
             data_dir: Some(dir.into()),
+            dwg_converter: None,
         }
+    }
+
+    /// Même environnement, avec le convertisseur DWG `program` (préférence de l'utilisateur,
+    /// tests) au lieu de la variable `PLANCRAFT_DWG_CONVERTER`.
+    pub fn with_dwg_converter(mut self, program: impl Into<std::path::PathBuf>) -> Self {
+        self.dwg_converter = Some(program.into());
+        self
     }
 
     /// Dossier de données de l'application : `PLANCRAFT_DATA_DIR` s'il est défini, sinon
@@ -282,6 +304,20 @@ impl Env for SystemEnv {
             }
             _ => Ok(()),
         }
+    }
+
+    fn convert_dwg(
+        &self,
+        bytes: &[u8],
+        to: crate::dxf::CadFormat,
+    ) -> Result<Vec<u8>, CommandError> {
+        let program = self
+            .dwg_converter
+            .clone()
+            .or_else(|| std::env::var_os(crate::dxf::CONVERTER_VAR).map(Into::into))
+            .filter(|p| !p.as_os_str().is_empty())
+            .ok_or_else(crate::dxf::converter_missing)?;
+        crate::dxf::run_converter(&program, bytes, to, crate::dxf::CONVERTER_TIMEOUT)
     }
 
     fn random_bytes(&self) -> [u8; 10] {
@@ -694,6 +730,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::schedule::register(reg)?;
     crate::proposal::register(reg)?;
     crate::underlay::register(reg)?;
+    crate::dxf::register(reg)?;
     crate::history::register(reg)
 }
 

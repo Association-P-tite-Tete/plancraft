@@ -108,7 +108,7 @@ fn req03_table_markdown() {
     assert!(line("gltf").contains("glTF 2.0") && line("gltf").contains("prévu"));
     assert!(line("ifc4").contains("IFC 4") && line("ifc4").contains("partiel"));
     assert!(line("ifc4_import").contains("prévu"));
-    assert!(line("dxf").contains("prévu"));
+    assert!(line("dxf").contains("R2013") && line("dxf").contains("partiel"));
     assert!(line("pdf").contains("PDF 1.7"));
     assert!(line("png_view").contains("complet") && line("svg").contains("SVG 1.1"));
     assert!(md.contains("## Manques des formats partiels"));

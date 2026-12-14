@@ -51,11 +51,12 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Électricité (`elec.*`) | [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
-| Exports (`export.*`) | [`export.ifc`](#exportifc), [`export.pdf`](#exportpdf) |
+| Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.ifc`](#exportifc), [`export.pdf`](#exportpdf) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
-| Échanges (`io.*`) | [`io.formats.list`](#ioformatslist) |
+| Imports (`import.*`) | [`import.dxf`](#importdxf) |
+| Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
@@ -1495,8 +1496,48 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `export.dxf` | read | Exporte une vue (en mm réels) ou une feuille (en mm papier) en DXF R2013 : calques nommés, textes, cotes et hachures ; DWG par l'outil externe. |
 | `export.ifc` | read | Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces). |
 | `export.pdf` | read | Exporte des feuilles en PDF vectoriel, une page par feuille, à l'échelle exacte (polices intégrées, PDF/A-2b en option). |
+
+### `export.dxf`
+
+**read** : Exporte une vue (en mm réels) ou une feuille (en mm papier) en DXF R2013 : calques nommés, textes, cotes et hachures ; DWG par l'outil externe.
+
+- En bref : entrée `{doc, view_id? | sheet_id?, level_id?, path, format?: dxf|dwg, version?: "R2013"}` ; sortie `{path, entities, layers, version, units}` ; lecture seule, tâche longue par MCP
+- Vue : `plan` par défaut, vue ouverte ou enregistrée, élévation ou coupe (leur identifiant) en mm réels (`units: mm`) ; feuille (`sheet_id`, ou son identifiant en `view_id`) en mm papier (`units: paper_mm`)
+- DXF ASCII R2013 (`AC1027`, seule version écrite), `$INSUNITS` 4 (millimètre). Un calque DXF par calque de la vue, nommé dans la langue des documents du projet (`Murs`, `Cotes`… ; `Walls`, `Dimensions`… en anglais), couleur et type de ligne du style de la vue
+- Entités : contours en `LINE` et `LWPOLYLINE` ; remplissages en `HATCH` plein ; couches de murs hachurées en `HATCH` à lignes (motif utilisateur : angle, pas à l'échelle de la vue) ; textes posés en `TEXT` (leurs traits de police ne sont pas écrits) ; cotes linéaires en `DIMENSION` alignée dont le dessin (ligne, extrémités, texte) est le bloc anonyme `*Dn`
+- `format: "dwg"` : le DXF est converti par l'outil externe (voir `io.dwg.convert`)
+- Écrivain du projet (pur Rust, compilable pour le navigateur) : la bibliothèque `dxf` envisagée n'écrit pas les hachures. La CI relit l'export du projet de référence avec une bibliothèque DXF indépendante (`scripts/ci/check_dxf.py` : audit, version, calques, mur de 5000, textes, cotes, hachures)
+- Erreurs : `view_not_found`, `sheet_not_found`, `level_not_found`, `unsupported_version`, `dwg_converter_missing`, `dwg_conversion_failed`, `io_error`
+- Story : S12.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `format` | `dxf`, `dwg` ou `null` | non | `dxf` (par défaut) ou `dwg`, converti par l'outil externe (REQ-09). |
+| `level_id` | texte ou `null` | non | Niveau exporté (vue plan) ; par défaut celui de la vue. |
+| `path` | texte | oui | Fichier écrit. |
+| `sheet_id` | texte ou `null` | non | Feuille exportée, en mm papier (REQ-03). |
+| `version` | texte ou `null` | non | Version du DXF : seule `R2013` (AC1027) est écrite (REQ-11). |
+| `view_id` | texte ou `null` | non | Vue exportée : `plan` (par défaut), vue ouverte ou enregistrée, élévation ou coupe (son identifiant), ou feuille. Exclusif avec `sheet_id`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `entities` | entier (min 0) | oui | Entités écrites (blocs des cotes compris). |
+| `layers` | tableau de texte | oui | Calques écrits, dans l'ordre. |
+| `path` | texte | oui |  |
+| `units` | texte | oui | Unités : `mm` (mm réels, vue) ou `paper_mm` (mm papier, feuille). |
+| `version` | texte | oui | Version écrite (`AC1027`). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `dwg_conversion_failed`, `dwg_converter_missing`, `invalid_input`, `io_error`, `level_not_found`, `sheet_not_found`, `unsupported_version`, `view_not_found`.
+
+Schéma : [`commands/export.dxf.schema.json`](commands/export.dxf.schema.json)
 
 ### `export.ifc`
 
@@ -1850,6 +1891,64 @@ Erreurs : `command_not_found`, `invalid_input`, `unknown_language`.
 
 Schéma : [`commands/i18n.catalog.schema.json`](commands/i18n.catalog.schema.json)
 
+## Imports (`import.*`)
+
+Fichiers d'autres logiciels posés dans le projet ouvert.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `import.dxf` | write | Pose un plan DXF (ou DWG converti par l'outil externe) comme calque de fond vectoriel d'un niveau, unités converties en millimètres et calques conservés. |
+
+### `import.dxf`
+
+**write** : Pose un plan DXF (ou DWG converti par l'outil externe) comme calque de fond vectoriel d'un niveau, unités converties en millimètres et calques conservés.
+
+- En bref : entrée `{doc, level_id, format?: dxf|dwg, units?, hidden_layers?, name?, opacity?}` et une source : `path` ou `asset_id` ; sortie `{underlay_id, asset_id, layers: [{name, visible, paths}], entities, skipped, mm_per_unit}` ; inverse : `underlay.delete`
+- Le dessin devient un calque de fond vectoriel du niveau (`vector` du calque, format v37) : ses calques gardés dans leur ordre, avec leur couleur ; un calque éteint ou gelé dans le fichier arrive masqué. Le DXF est gardé en ressource du projet (`image/vnd.dxf`)
+- Unités (REQ-07) : `units` (`mm`, `cm`, `dm`, `m`, `in`, `ft`) si donné, sinon `$INSUNITS` du fichier, sinon le millimètre ; tout est converti en mm. Le dessin garde ses coordonnées (son origine sur celle du projet) : un pixel du calque vaut un mm (`mm_per_px` 1), `underlay.calibrate` et `underlay.update` le calent ensuite
+- Entités converties en traits : `LINE`, `LWPOLYLINE` et `POLYLINE` (arcs des renflements compris), `CIRCLE`, `ARC`, `ELLIPSE`, `SPLINE` (par ses points), blocs insérés (`INSERT`, 8 niveaux) et dessin des cotes ; laissées de côté et comptées dans `skipped` : textes, hachures, entités 3D, espace papier. DXF ASCII seulement
+- `format: "dwg"` (ou extension `.dwg`) : converti en DXF par l'outil externe, puis importé ; c'est le DXF qui est gardé
+- Affichage : traits d'un pixel sous les objets du niveau, à l'opacité du calque ; sommets et segments des calques affichés accrochables. `underlay.update {layers: {nom: bool}}` masque ou affiche chaque calque
+- `underlay_id`, `mm_per_unit`, `offset`, `mm_per_px`, `rotation_deg`, `locked`, `visible` : identifiant et placement imposés (annulation de `underlay.delete`, rejeu)
+- Erreurs : `invalid_dxf` (`reason` : `binary_dxf`, `unreadable_group_codes`, `no_entities_section`), `dwg_converter_missing`, `dwg_conversion_failed`, `level_not_found`, `asset_too_large`
+- Story : S12.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte ou `null` | non | Ressource DXF déjà chargée dans le document (empreinte SHA-256). |
+| `doc` | texte | oui | Document visé. |
+| `format` | `dxf`, `dwg` ou `null` | non | Format de la source ; par défaut d'après l'extension, sinon le contenu. Un DWG passe par le convertisseur externe (REQ-09). |
+| `hidden_layers` | tableau de texte ou `null` | non | Calques à masquer dès l'import ; par défaut ceux éteints ou gelés dans le fichier. |
+| `level_id` | texte | oui | Niveau sous lequel poser le fond. |
+| `locked` | booléen ou `null` | non | Verrouillé dès l'import. |
+| `mm_per_px` | nombre ou `null` | non | Échelle, mm du projet par mm du dessin (1 par défaut ; rétablir un calage). |
+| `mm_per_unit` | nombre ou `null` | non | Millimètres par unité du dessin, prioritaire sur `units` (rejeu, annulation). |
+| `name` | texte ou `null` | non | Nom affiché ; par défaut le nom du fichier. |
+| `offset` | tableau de nombre ou `null` | non | Coin haut gauche du dessin dans le projet, en mm ; par défaut le dessin garde ses coordonnées (son origine sur celle du projet). |
+| `opacity` | nombre ou `null` (min 0.0, max 1.0) | non | Opacité de 0 à 1 (1 par défaut). |
+| `path` | texte ou `null` | non | Fichier de l'hôte, DXF ou DWG (exactement une source parmi `path` et `asset_id`). |
+| `rotation_deg` | nombre ou `null` | non | Rotation en degrés (0 par défaut). |
+| `underlay_id` | texte ou `null` | non | Identifiant imposé (rejeu, annulation d'une suppression) ; par défaut un nouveau. |
+| `units` | `mm`, `cm`, `dm`, `m`, `in`, `ft` ou `null` | non | Unité du dessin, prioritaire sur `$INSUNITS` ; sans l'une ni l'autre : le millimètre. |
+| `visible` | booléen ou `null` | non | Affiché (vrai par défaut). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte | oui | Ressource du projet qui porte le DXF (empreinte SHA-256). |
+| `entities` | entier (min 0) | oui | Entités converties en traits. |
+| `layers` | tableau de ImportedLayer | oui | Calques du dessin (REQ-08). |
+| `mm_per_unit` | nombre | oui | Millimètres par unité appliqués (REQ-07). |
+| `skipped` | objet | non | Entités laissées de côté (textes, hachures, 3D…), par type DXF. |
+| `underlay_id` | texte | oui |  |
+
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `dwg_conversion_failed`, `dwg_converter_missing`, `file_not_found`, `invalid_dxf`, `invalid_input`, `io_error`, `level_not_found`.
+
+Schéma : [`commands/import.dxf.schema.json`](commands/import.dxf.schema.json)
+
 ## Échanges (`io.*`)
 
 Formats lus et écrits par PlanCraft, déclarés dans le registre de `plancraft-io` : version, sens,
@@ -1859,7 +1958,35 @@ générée par `plancraft-cli docs formats` et contrôlée en CI (`--check`).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `io.dwg.convert` | read | Convertit un fichier entre DWG et DXF par l'outil externe configuré, appelé en processus séparé. |
 | `io.formats.list` | read | Donne les formats lus et écrits : version, sens, niveau de prise en charge, manques, extension, bibliothèque et licence. |
+
+### `io.dwg.convert`
+
+**read** : Convertit un fichier entre DWG et DXF par l'outil externe configuré, appelé en processus séparé.
+
+- En bref : entrée `{input, output}` ; sortie `{output, bytes}` ; le sens se lit aux extensions (`.dwg` → `.dxf` ou l'inverse) ; lecture seule du projet
+- Le DWG n'est jamais lu ni écrit par PlanCraft : l'outil choisi par l'utilisateur est appelé en processus séparé `<programme> <entrée> <sortie>` (fichiers temporaires), arrêté après 120 s. Chemin de l'outil : préférence « Convertisseur DWG » de l'application, sinon la variable d'environnement `PLANCRAFT_DWG_CONVERTER`. Aucune bibliothèque DWG n'est liée (INV-4)
+- Erreurs : `dwg_converter_missing` (aucun outil : le message donne la variable et la forme de l'appel), `dwg_conversion_failed` (`reason` : `spawn`, `exit_status`, `no_output`, `timeout`, `io`)
+- Story : S12.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `input` | texte | oui | Fichier lu (DWG ou DXF). |
+| `output` | texte | oui | Fichier écrit (DXF ou DWG, l'autre format que l'entrée). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bytes` | entier (min 0) | oui |  |
+| `output` | texte | oui |  |
+
+Erreurs : `command_not_found`, `dwg_conversion_failed`, `dwg_converter_missing`, `file_not_found`, `invalid_input`, `io_error`.
+
+Schéma : [`commands/io.dwg.convert.schema.json`](commands/io.dwg.convert.schema.json)
 
 ### `io.formats.list`
 
@@ -6156,7 +6283,7 @@ Schéma : [`commands/underlay.calibrate.schema.json`](commands/underlay.calibrat
 
 **write** : Supprime un calque de fond.
 
-- En bref : entrée `{doc, underlay_id}` ; sortie `{}` ; inverse : `underlay.import` avec la ressource et le placement d'avant
+- En bref : entrée `{doc, underlay_id}` ; sortie `{}` ; inverse : `underlay.import` avec la ressource et le placement d'avant (fond vectoriel : `import.dxf`, calques masqués compris)
 - La ressource sort du projet si plus aucun calque ne s'en sert
 - Story : S12.1
 
@@ -6223,15 +6350,17 @@ Schéma : [`commands/underlay.import.schema.json`](commands/underlay.import.sche
 
 **write** : Règle l'opacité, le verrou, la visibilité ou la position d'un calque de fond.
 
-- En bref : entrée `{doc, underlay_id, opacity?, locked?, visible?, offset?, mm_per_px?, rotation_deg?}` ; sortie `{underlay_id}` ; inverse : `underlay.update` avec les valeurs d'avant
+- En bref : entrée `{doc, underlay_id, opacity?, locked?, visible?, offset?, mm_per_px?, rotation_deg?, layers?}` ; sortie `{underlay_id}` ; inverse : `underlay.update` avec les valeurs d'avant
 - Verrouillé, le calque refuse calage et déplacement (`underlay_locked`), sauf s'il est déverrouillé dans le même appel
-- Story : S12.1
+- `layers: {nom: bool}` (fond vectoriel DXF, S12.4) : affiche ou masque chaque calque du dessin ; un nom inconnu refuse tout l'appel (`underlay_layer_not_found`)
+- Story : S12.1, S12.4
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
+| `layers` | objet ou `null` | non | Fond vectoriel (DXF, S12.4/REQ-08) : calques affichés (`true`) ou masqués (`false`), par nom. |
 | `locked` | booléen ou `null` | non | Verrou : un calque verrouillé ne se cale ni ne se déplace. |
 | `mm_per_px` | nombre ou `null` | non | Échelle, mm par pixel (rétablir un calage). |
 | `offset` | tableau de nombre ou `null` | non | Nouvelle position du coin haut gauche de l'image, en mm. |
@@ -6246,7 +6375,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `underlay_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `underlay_locked`, `underlay_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `underlay_layer_not_found`, `underlay_locked`, `underlay_not_found`.
 
 Schéma : [`commands/underlay.update.schema.json`](commands/underlay.update.schema.json)
 

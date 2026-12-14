@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose un plan DXF (ou DWG converti par l'outil externe) comme calque de fond vectoriel d'un niveau, unités converties en millimètres et calques conservés.",
+  "errors": [
+    "asset_not_found",
+    "asset_too_large",
+    "command_not_found",
+    "doc_not_found",
+    "dwg_conversion_failed",
+    "dwg_converter_missing",
+    "file_not_found",
+    "invalid_dxf",
+    "invalid_input",
+    "io_error",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "CadFormat": {
+        "description": "Format de dessin échangé.",
+        "enum": [
+          "dxf",
+          "dwg"
+        ],
+        "type": "string"
+      },
+      "DxfUnit": {
+        "description": "Unité imposée d'un DXF importé (REQ-07).",
+        "enum": [
+          "mm",
+          "cm",
+          "dm",
+          "m",
+          "in",
+          "ft"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "asset_id": {
+        "description": "Ressource DXF déjà chargée dans le document (empreinte SHA-256).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "format": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/CadFormat"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Format de la source ; par défaut d'après l'extension, sinon le contenu. Un DWG passe par\nle convertisseur externe (REQ-09)."
+      },
+      "hidden_layers": {
+        "description": "Calques à masquer dès l'import ; par défaut ceux éteints ou gelés dans le fichier.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "level_id": {
+        "description": "Niveau sous lequel poser le fond.",
+        "format": "uuid",
+        "type": "string"
+      },
+      "locked": {
+        "description": "Verrouillé dès l'import.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "mm_per_px": {
+        "description": "Échelle, mm du projet par mm du dessin (1 par défaut ; rétablir un calage).",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "mm_per_unit": {
+        "description": "Millimètres par unité du dessin, prioritaire sur `units` (rejeu, annulation).",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "name": {
+        "description": "Nom affiché ; par défaut le nom du fichier.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "offset": {
+        "description": "Coin haut gauche du dessin dans le projet, en mm ; par défaut le dessin garde ses\ncoordonnées (son origine sur celle du projet).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "opacity": {
+        "description": "Opacité de 0 à 1 (1 par défaut).",
+        "format": "double",
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "path": {
+        "description": "Fichier de l'hôte, DXF ou DWG (exactement une source parmi `path` et `asset_id`).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "rotation_deg": {
+        "description": "Rotation en degrés (0 par défaut).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "underlay_id": {
+        "description": "Identifiant imposé (rejeu, annulation d'une suppression) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "units": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DxfUnit"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Unité du dessin, prioritaire sur `$INSUNITS` ; sans l'une ni l'autre : le millimètre."
+      },
+      "visible": {
+        "description": "Affiché (vrai par défaut).",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "level_id"
+    ],
+    "title": "ImportInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "ImportedLayer": {
+        "description": "Calque importé.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "paths": {
+            "description": "Traits du calque.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "visible": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "visible",
+          "paths"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "asset_id": {
+        "description": "Ressource du projet qui porte le DXF (empreinte SHA-256).",
+        "type": "string"
+      },
+      "entities": {
+        "description": "Entités converties en traits.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "layers": {
+        "description": "Calques du dessin (REQ-08).",
+        "items": {
+          "$ref": "#/$defs/ImportedLayer"
+        },
+        "type": "array"
+      },
+      "mm_per_unit": {
+        "description": "Millimètres par unité appliqués (REQ-07).",
+        "format": "double",
+        "type": "number"
+      },
+      "skipped": {
+        "additionalProperties": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "description": "Entités laissées de côté (textes, hachures, 3D…), par type DXF.",
+        "type": "object"
+      },
+      "underlay_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "underlay_id",
+      "asset_id",
+      "layers",
+      "entities",
+      "mm_per_unit"
+    ],
+    "title": "ImportOutput",
+    "type": "object"
+  },
+  "title": "import.dxf"
+}

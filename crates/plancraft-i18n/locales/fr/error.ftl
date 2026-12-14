@@ -112,3 +112,9 @@ error-table-not-found = Le tableau « { $table_id } » n'est posé sur aucune fe
 error-unit-mismatch = L'unité du prix ({ $price_unit }) diffère de celle du métré de la catégorie « { $category } » ({ $takeoff_unit }).
 error-invalid-csv = Fichier CSV illisible : { $detail }.
 error-write-failed = Le fichier « { $path } » n'a pas pu être écrit.
+# DXF et DWG (S12.4)
+error-invalid-dxf = Le fichier n'est pas un DXF lisible ({ $reason }).
+error-dwg-converter-missing = Aucun convertisseur DWG n'est configuré : indiquez son chemin dans les préférences, ou dans la variable { $variable }. Il est appelé ainsi : { $call }.
+error-dwg-conversion-failed = La conversion DWG a échoué ({ $reason } : { $detail }).
+error-underlay-layer-not-found = Le calque « { $layer } » n'existe pas dans le fond « { $underlay_id } ».
+error-unsupported-version = La version { $version } n'est pas prise en charge ; version écrite : { $supported }.

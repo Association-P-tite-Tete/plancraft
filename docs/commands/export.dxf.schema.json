@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Exporte une vue (en mm réels) ou une feuille (en mm papier) en DXF R2013 : calques nommés, textes, cotes et hachures ; DWG par l'outil externe.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "dwg_conversion_failed",
+    "dwg_converter_missing",
+    "invalid_input",
+    "io_error",
+    "level_not_found",
+    "sheet_not_found",
+    "unsupported_version",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "CadFormat": {
+        "description": "Format de dessin échangé.",
+        "enum": [
+          "dxf",
+          "dwg"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "format": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/CadFormat"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "`dxf` (par défaut) ou `dwg`, converti par l'outil externe (REQ-09)."
+      },
+      "level_id": {
+        "description": "Niveau exporté (vue plan) ; par défaut celui de la vue.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "path": {
+        "description": "Fichier écrit.",
+        "type": "string"
+      },
+      "sheet_id": {
+        "description": "Feuille exportée, en mm papier (REQ-03).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "version": {
+        "description": "Version du DXF : seule `R2013` (AC1027) est écrite (REQ-11).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "view_id": {
+        "description": "Vue exportée : `plan` (par défaut), vue ouverte ou enregistrée, élévation ou coupe (son\nidentifiant), ou feuille. Exclusif avec `sheet_id`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "path"
+    ],
+    "title": "ExportDxfInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "entities": {
+        "description": "Entités écrites (blocs des cotes compris).",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "layers": {
+        "description": "Calques écrits, dans l'ordre.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "path": {
+        "type": "string"
+      },
+      "units": {
+        "description": "Unités : `mm` (mm réels, vue) ou `paper_mm` (mm papier, feuille).",
+        "type": "string"
+      },
+      "version": {
+        "description": "Version écrite (`AC1027`).",
+        "type": "string"
+      }
+    },
+    "required": [
+      "path",
+      "entities",
+      "layers",
+      "version",
+      "units"
+    ],
+    "title": "ExportDxfOutput",
+    "type": "object"
+  },
+  "title": "export.dxf"
+}

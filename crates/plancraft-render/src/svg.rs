@@ -156,7 +156,7 @@ impl Painter for SvgPainter<'_> {
 
 /// Traits de police des textes posés, rangés par la case (0,01 mm) de leur premier point.
 #[derive(Default)]
-struct GlyphIndex {
+pub(crate) struct GlyphIndex {
     cells: HashMap<(i64, i64), Vec<Vec<Point>>>,
 }
 
@@ -171,14 +171,14 @@ impl GlyphIndex {
         )
     }
 
-    fn insert(&mut self, line: Vec<Point>) {
+    pub(crate) fn insert(&mut self, line: Vec<Point>) {
         if let Some(first) = line.first() {
             self.cells.entry(Self::cell(*first)).or_default().push(line);
         }
     }
 
     /// Vrai si `points` est un trait de police d'un texte posé.
-    fn contains(&self, points: &[Point]) -> bool {
+    pub(crate) fn contains(&self, points: &[Point]) -> bool {
         let Some(first) = points.first() else {
             return false;
         };

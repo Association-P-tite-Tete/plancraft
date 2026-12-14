@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Convertit un fichier entre DWG et DXF par l'outil externe configuré, appelé en processus séparé.",
+  "errors": [
+    "command_not_found",
+    "dwg_conversion_failed",
+    "dwg_converter_missing",
+    "file_not_found",
+    "invalid_input",
+    "io_error"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "input": {
+        "description": "Fichier lu (DWG ou DXF).",
+        "type": "string"
+      },
+      "output": {
+        "description": "Fichier écrit (DXF ou DWG, l'autre format que l'entrée).",
+        "type": "string"
+      }
+    },
+    "required": [
+      "input",
+      "output"
+    ],
+    "title": "ConvertInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "bytes": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "output": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "output",
+      "bytes"
+    ],
+    "title": "ConvertOutput",
+    "type": "object"
+  },
+  "title": "io.dwg.convert"
+}

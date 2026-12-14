@@ -31,6 +31,29 @@ fn item(level: ProjectId, object: ProjectId, category: &str, shape: Shape) -> It
     }
 }
 
+/// Catégorie du repère qui ouvre le dessin d'une cote linéaire : forme `[a, b, ligne0,
+/// ligne1]` (points mesurés, ligne de cote).
+pub const DIMENSION_START: &str = "dimension_def";
+/// Catégorie du repère qui ferme le dessin d'une cote linéaire.
+pub const DIMENSION_END: &str = "dimension_end";
+
+/// Repère sans trait d'une cote : ses points mesurés et sa ligne de cote.
+fn marker(
+    level: ProjectId,
+    object: ProjectId,
+    category: &str,
+    d: &plancraft_geom::dimension::Dimension,
+) -> Item {
+    let mut it = item(
+        level,
+        object,
+        category,
+        Shape::Polyline(vec![d.a, d.b, d.line[0], d.line[1]]),
+    );
+    it.stroke = false;
+    it
+}
+
 fn unit(a: Point, b: Point) -> Option<Point> {
     let l = (b[0] - a[0]).hypot(b[1] - a[1]);
     (l > 1e-9).then(|| [(b[0] - a[0]) / l, (b[1] - a[1]) / l])
@@ -153,6 +176,12 @@ pub fn items(dims: &Dimensions, style: &DimensionStyle, scale: u32, level: Proje
         let Some(u) = unit(d.line[0], d.line[1]) else {
             continue;
         };
+        // Cote linéaire : bornes de son dessin (ligne, extrémités, texte) pour l'export DXF, qui
+        // en fait une entité cote (S12.4/REQ-04). Sans trait : rien n'est dessiné.
+        let linear = d.kind != DimensionKind::Radius;
+        if linear {
+            out.push(marker(level, object, DIMENSION_START, d));
+        }
         out.push(item(
             level,
             object,
@@ -174,6 +203,9 @@ pub fn items(dims: &Dimensions, style: &DimensionStyle, scale: u32, level: Proje
             ));
         }
         push_label(&d.label, level, object, &mut out);
+        if linear {
+            out.push(marker(level, object, DIMENSION_END, d));
+        }
     }
     for n in &dims.notes {
         push_label(&n.label, level, n.object_id, &mut out);

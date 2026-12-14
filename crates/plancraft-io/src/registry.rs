@@ -77,6 +77,8 @@ pub struct Format {
 }
 
 const OWN: &str = "PlanCraft (code du projet)";
+/// Entités d'un DXF importé laissées de côté (S12.4) : textes, hachures, 3D.
+const DXF_IMPORT_SKIPPED: &str = "import: TEXT, MTEXT, HATCH, 3D";
 const OWN_LICENSE: &str = "MIT OR Apache-2.0";
 
 #[allow(clippy::too_many_arguments)]
@@ -215,26 +217,32 @@ pub fn formats() -> Vec<Format> {
             OWN_LICENSE,
             "S12.3",
         ),
-        planned(
-            "dxf",
-            "DXF",
-            "ASCII, version à fixer par S12.4",
-            Both,
-            ".dxf",
-            "dxf",
-            "MIT",
-            "S12.4",
-        ),
-        planned(
-            "dwg",
-            "DWG (par conversion DXF)",
-            "selon l'outil de conversion",
-            Both,
-            ".dwg",
-            "outil externe appelé en processus séparé, jamais lié : dwg2dxf et dxf2dwg de LibreDWG ou convertisseur déjà installé",
-            "GPL-3.0 (outil externe, hors produit)",
-            "S12.4",
-        ),
+        // S12.4 : écrivain et lecteur du projet (la bibliothèque `dxf` n'écrit pas les hachures).
+        // Manques : entités lues mais laissées de côté à l'import (codes DXF).
+        Format {
+            id: "dxf",
+            name: "DXF",
+            version: "R2013 (AC1027)".into(),
+            direction: Both,
+            level: Level::Partial,
+            missing: vec![DXF_IMPORT_SKIPPED, "import: binaire"],
+            extension: ".dxf",
+            library: OWN,
+            license: OWN_LICENSE,
+            story: "S12.4",
+        },
+        Format {
+            id: "dwg",
+            name: "DWG (par conversion DXF)",
+            version: "selon l'outil de conversion".into(),
+            direction: Both,
+            level: Level::Partial,
+            missing: vec![DXF_IMPORT_SKIPPED],
+            extension: ".dwg",
+            library: "outil externe appelé en processus séparé, jamais lié : dwg2dxf et dxf2dwg de LibreDWG ou convertisseur déjà installé",
+            license: "GPL-3.0 (outil externe, hors produit)",
+            story: "S12.4",
+        },
         planned(
             "gltf",
             "glTF",
