@@ -595,3 +595,19 @@ material-restore-summary = Remet les matériaux et finitions du projet (annulati
 material-areas-summary = Renvoie la surface couverte par chaque matériau de finition (murs, sols, plafonds, planchers), pour les métrés.
 error-target-not-found = La cible « { $target } » n'existe pas.
 error-license-required = La texture doit avoir une licence libre déclarée (CC0 ou CC-BY, identifiant SPDX).
+
+## Métrés (S17.1)
+takeoff-compute-summary = Renvoie les lignes de métré du projet (catégorie d'ouvrage, quantité, unité, objets d'origine) et leurs totaux, regroupés par niveau, pièce, lot, phase ou lot de travaux.
+takeoff-rules-summary = Renvoie les règles de métré en vigueur : unité, seuil de déduction des vides et lot de travaux de chaque catégorie.
+takeoff-category-wall-layer = Couche de mur
+takeoff-category-partition = Cloison
+takeoff-category-lining = Doublage
+takeoff-category-floor-covering = Revêtement de sol
+takeoff-category-ceiling = Plafond
+takeoff-category-skirting = Plinthes
+takeoff-category-slab = Plancher
+takeoff-category-door = Porte
+takeoff-category-window = Fenêtre
+takeoff-category-stair = Escalier
+takeoff-category-electrical = Appareil électrique
+takeoff-category-finish = Finition

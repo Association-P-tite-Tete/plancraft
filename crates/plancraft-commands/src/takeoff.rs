@@ -1,0 +1,829 @@
+//! Moteur de métrés (S17.1) : `takeoff.compute` et `takeoff.rules`.
+//!
+//! Le modèle est seulement lu (INV-2). Un extracteur par sorte d'objet produit des lignes de
+//! métré (catégorie d'ouvrage, quantité, unité, objets d'origine) : couches de murs et de
+//! cloisons, doublages, ouvertures, sols, plafonds et plinthes des pièces, planchers, escaliers,
+//! appareils électriques, surfaces de finition (S06.7). Les règles de calcul (unité, seuil de
+//! déduction des vides, lot de travaux) viennent de `data/takeoff/rules.fr.json`, que la copie
+//! du stockage de l'application (`takeoff/rules.json`) puis l'entrée `rules` complètent
+//! catégorie par catégorie (REQ-08).
+//!
+//! Les lignes de chaque objet sont gardées en cache avec l'empreinte de ce dont elles dépendent :
+//! un nouvel appel ne recalcule que les objets touchés (REQ-10).
+
+use std::collections::hash_map::DefaultHasher;
+use std::collections::{BTreeMap, HashMap};
+use std::hash::{Hash, Hasher};
+
+use plancraft_model::{Level, Project, ProjectId, Room, Wall, WallCategory, WallSide};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::material::{self, Holder};
+use crate::project::Workspace;
+use crate::{CommandError, CommandInfo, Query, Registry};
+
+/// Clé du stockage de l'application où l'utilisateur peut poser ses règles de métré.
+pub const USER_RULES_KEY: &str = "takeoff/rules.json";
+
+/// Règle de métré d'une catégorie d'ouvrage.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Rule {
+    pub category: String,
+    /// `m2`, `ml`, `m3` ou `u`.
+    pub unit: String,
+    /// Lot de travaux (`structure`, `drywall`, `joinery`, `flooring`, `electrical`,
+    /// `finishes`…).
+    pub trade: String,
+    /// Un vide n'est déduit que si sa surface dépasse ce seuil, en m².
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deduct_openings_over_m2: Option<f64>,
+    /// Plinthes : largeur des portes retirée.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deduct_door_widths: Option<bool>,
+}
+
+/// Modification d'une règle : seuls les champs donnés changent.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RuleOverride {
+    pub category: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trade: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deduct_openings_over_m2: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deduct_door_widths: Option<bool>,
+}
+
+#[derive(Deserialize)]
+struct RulesFile<T> {
+    rules: Vec<T>,
+}
+
+/// Unités admises.
+pub const UNITS: [&str; 4] = ["m2", "ml", "m3", "u"];
+
+/// Règles fournies (`data/takeoff/rules.fr.json`).
+pub fn builtin_rules() -> Vec<Rule> {
+    let f: RulesFile<Rule> =
+        serde_json::from_str(include_str!("../../../data/takeoff/rules.fr.json"))
+            .expect("data/takeoff/rules.fr.json valide");
+    f.rules
+}
+
+fn apply_overrides(rules: &mut Vec<Rule>, overrides: &[RuleOverride]) {
+    for o in overrides {
+        let r = match rules.iter_mut().find(|r| r.category == o.category) {
+            Some(r) => r,
+            None => {
+                rules.push(Rule {
+                    category: o.category.clone(),
+                    unit: "u".into(),
+                    trade: "other".into(),
+                    deduct_openings_over_m2: None,
+                    deduct_door_widths: None,
+                });
+                rules.last_mut().expect("règle ajoutée")
+            }
+        };
+        if let Some(v) = &o.unit {
+            r.unit = v.clone();
+        }
+        if let Some(v) = &o.trade {
+            r.trade = v.clone();
+        }
+        if o.deduct_openings_over_m2.is_some() {
+            r.deduct_openings_over_m2 = o.deduct_openings_over_m2;
+        }
+        if o.deduct_door_widths.is_some() {
+            r.deduct_door_widths = o.deduct_door_widths;
+        }
+    }
+}
+
+fn invalid(command: &str, path: &str, detail: &str) -> CommandError {
+    CommandError::new(crate::codes::INVALID_INPUT)
+        .param("command", command.to_owned())
+        .param("field", path.to_owned())
+        .param("detail", detail.to_owned())
+        .at(path.to_owned())
+}
+
+fn check_overrides(command: &str, overrides: &[RuleOverride]) -> Result<(), CommandError> {
+    for (i, o) in overrides.iter().enumerate() {
+        if let Some(u) = &o.unit {
+            if !UNITS.contains(&u.as_str()) {
+                return Err(invalid(
+                    command,
+                    &format!("/rules/{i}/unit"),
+                    "m2, ml, m3 ou u",
+                ));
+            }
+        }
+        if o.deduct_openings_over_m2
+            .is_some_and(|v| v < 0.0 || !v.is_finite())
+        {
+            return Err(invalid(
+                command,
+                &format!("/rules/{i}/deduct_openings_over_m2"),
+                "seuil positif attendu",
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Règles en vigueur : fournies, puis celles du stockage de l'application, puis `overrides`.
+pub fn rules(ws: &Workspace, overrides: &[RuleOverride]) -> Vec<Rule> {
+    let mut r = builtin_rules();
+    if let Ok(bytes) = ws.env().data_read(USER_RULES_KEY) {
+        if let Ok(f) = serde_json::from_slice::<RulesFile<RuleOverride>>(&bytes) {
+            if check_overrides("takeoff.rules", &f.rules).is_ok() {
+                apply_overrides(&mut r, &f.rules);
+            }
+        }
+    }
+    apply_overrides(&mut r, overrides);
+    r
+}
+
+/// Ligne de métré.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct Line {
+    /// Identifiant stable : catégorie, objet et partie.
+    pub line_id: String,
+    pub category: String,
+    pub trade: String,
+    /// Clé de traduction du libellé de la catégorie.
+    pub description_key: String,
+    /// Sorte précise : type d'ouverture, d'appareil…
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// Matériau de la couche ou de la finition.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub material_id: Option<String>,
+    /// Quantité, arrondie au centième (m², ml, m³) ou entière (u).
+    pub quantity: f64,
+    pub unit: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<ProjectId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lot_id: Option<ProjectId>,
+    pub level_id: ProjectId,
+    /// État de phase de l'objet (`kept`, `demolished`, `new`) s'il en a une.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phase: Option<String>,
+    /// Objets qui produisent la ligne (REQ-09).
+    pub object_ids: Vec<ProjectId>,
+}
+
+/// Cache des lignes par objet (REQ-10).
+#[derive(Debug, Default)]
+pub struct Cache {
+    entries: HashMap<ProjectId, (u64, Vec<Line>)>,
+    /// Objets recalculés au dernier appel.
+    pub recomputed: usize,
+}
+
+/// Cache partagé d'un document : sans incidence sur l'égalité des documents (les lignes ne
+/// dépendent que du modèle, retrouvé par empreinte).
+#[derive(Debug, Clone, Default)]
+pub struct CacheCell(pub std::sync::Arc<std::sync::Mutex<Cache>>);
+
+impl PartialEq for CacheCell {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+fn hash_of<T: Serialize + ?Sized>(v: &T, h: &mut DefaultHasher) {
+    serde_json::to_vec(v).unwrap_or_default().hash(h);
+}
+
+fn round(q: f64, unit: &str) -> f64 {
+    if unit == "u" {
+        q.round()
+    } else {
+        (q * 100.0).round() / 100.0
+    }
+}
+
+/// Contexte commun à toutes les lignes.
+struct Ctx<'a> {
+    p: &'a Project,
+    rules: &'a [Rule],
+}
+
+impl Ctx<'_> {
+    fn rule(&self, category: &str) -> Option<&Rule> {
+        self.rules.iter().find(|r| r.category == category)
+    }
+
+    fn phase(&self, id: ProjectId) -> Option<String> {
+        crate::phase::state_of(self.p, id)
+            .and_then(|s| serde_json::to_value(s).ok())
+            .and_then(|v| v.as_str().map(str::to_owned))
+    }
+
+    fn lot(&self, level: &Level, room: Option<ProjectId>) -> Option<ProjectId> {
+        let id = room?;
+        level.rooms.iter().find(|r| r.id == id)?.lot_id
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn line(
+        &self,
+        level: &Level,
+        category: &str,
+        part: &str,
+        kind: Option<String>,
+        material_id: Option<String>,
+        quantity: f64,
+        room_id: Option<ProjectId>,
+        object: ProjectId,
+    ) -> Option<Line> {
+        let rule = self.rule(category)?;
+        let quantity = match rule.unit.as_str() {
+            // Une règle passée en unités compte les objets.
+            "u" if category != "electrical" => 1.0,
+            _ => quantity,
+        };
+        Some(Line {
+            line_id: format!("{category}:{object}{part}"),
+            category: category.to_owned(),
+            trade: rule.trade.clone(),
+            description_key: format!("takeoff-category-{}", category.replace('_', "-")),
+            kind,
+            material_id,
+            quantity: round(quantity, &rule.unit),
+            unit: rule.unit.clone(),
+            room_id,
+            lot_id: self.lot(level, room_id),
+            level_id: level.id,
+            phase: self.phase(object),
+            object_ids: vec![object],
+        })
+    }
+}
+
+fn snake<T: Serialize>(v: &T) -> Option<String> {
+    serde_json::to_value(v)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_owned))
+}
+
+/// Surface d'une ouverture dans la hauteur du mur, en m².
+fn opening_area(w: &Wall, o: &plancraft_model::Opening) -> f64 {
+    let h = (o.head_height().min(w.height) - o.sill.max(0.0)).max(0.0);
+    o.width * h / 1e6
+}
+
+/// Surface des vides à déduire sur `[t1, t2]` le long du mur (vides au-delà du seuil).
+fn deducted(w: &Wall, span: [f64; 2], threshold: Option<f64>) -> f64 {
+    let Some(min) = threshold else {
+        return 0.0;
+    };
+    w.openings
+        .iter()
+        .filter(|o| opening_area(w, o) > min + 1e-9)
+        .map(|o| {
+            let [s, e] = o.span();
+            let overlap = (e.min(span[1]) - s.max(span[0])).max(0.0);
+            let h = (o.head_height().min(w.height) - o.sill.max(0.0)).max(0.0);
+            overlap * h / 1e6
+        })
+        .sum()
+}
+
+/// Lignes d'un mur : couches (REQ-03), doublages, ouvertures (REQ-05).
+fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
+    let p = c.p;
+    let mut out = Vec::new();
+    let len = w.length();
+    let category = match w.category {
+        WallCategory::Partition => "partition",
+        _ => "wall_layer",
+    };
+    let threshold = c.rule(category).and_then(|r| r.deduct_openings_over_m2);
+    let face = (len * w.height / 1e6 - deducted(w, [0.0, len], threshold)).max(0.0);
+    for (i, b) in w.bands(&p.wall_types).iter().enumerate() {
+        out.extend(c.line(
+            level,
+            category,
+            &format!(":{i}"),
+            None,
+            b.material_id.clone(),
+            face,
+            None,
+            w.id,
+        ));
+    }
+    // Doublages : chaque couche (hors lame d'air) en m² sur sa portée, dans la pièce bordée.
+    let lthreshold = c.rule("lining").and_then(|r| r.deduct_openings_over_m2);
+    for l in &w.linings {
+        let span = [l.from.unwrap_or(0.0).max(0.0), l.to.unwrap_or(len).min(len)];
+        let area = ((span[1] - span[0]).max(0.0) * w.height / 1e6 - deducted(w, span, lthreshold))
+            .max(0.0);
+        let room = material::room_facing(p, level, w, l.side);
+        for (k, (m, _)) in l.layers().iter().enumerate() {
+            if *m == "air" {
+                continue;
+            }
+            out.extend(c.line(
+                level,
+                "lining",
+                &format!(":{k}"),
+                None,
+                Some((*m).to_owned()),
+                area,
+                room,
+                l.id,
+            ));
+        }
+    }
+    for o in &w.openings {
+        let category = if o.kind.is_window() { "window" } else { "door" };
+        let room = material::room_facing(p, level, w, o.opens_to).or_else(|| {
+            let other = match o.opens_to {
+                WallSide::Left => WallSide::Right,
+                WallSide::Right => WallSide::Left,
+            };
+            material::room_facing(p, level, w, other)
+        });
+        out.extend(c.line(level, category, "", snake(&o.kind), None, 1.0, room, o.id));
+    }
+    out
+}
+
+/// Périmètre d'une région (tous ses anneaux), en mm.
+fn perimeter(r: &plancraft_geom::rooms::Region) -> f64 {
+    r.iter()
+        .map(|ring| {
+            (0..ring.len())
+                .map(|i| {
+                    let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+                    (b[0] - a[0]).hypot(b[1] - a[1])
+                })
+                .sum::<f64>()
+        })
+        .sum()
+}
+
+/// Lignes d'une pièce : sol, plafond (REQ-04, matériau de finition s'il y en a un), plinthes.
+fn room_lines(c: &Ctx<'_>, level: &Level, room: &Room) -> Vec<Line> {
+    let p = c.p;
+    let mut out = Vec::new();
+    let area = plancraft_geom::slabs::area(&room.polygon) / 1e6;
+    let h = Holder::Room(level, room.id);
+    out.extend(c.line(
+        level,
+        "floor_covering",
+        "",
+        None,
+        material::finish(p, h, "floor"),
+        area,
+        Some(room.id),
+        room.id,
+    ));
+    out.extend(c.line(
+        level,
+        "ceiling",
+        "",
+        None,
+        material::finish(p, h, "ceiling"),
+        area,
+        Some(room.id),
+        room.id,
+    ));
+    // Plinthes : périmètre moins les portes qui donnent dans la pièce.
+    let mut length = perimeter(&room.polygon);
+    let mut doors = Vec::new();
+    if c.rule("skirting").and_then(|r| r.deduct_door_widths) == Some(true) {
+        for w in &level.walls {
+            for o in w.openings.iter().filter(|o| !o.kind.is_window()) {
+                let touches = [WallSide::Left, WallSide::Right]
+                    .into_iter()
+                    .any(|s| material::room_facing(p, level, w, s) == Some(room.id));
+                if touches {
+                    length -= o.width;
+                    doors.push(o.id);
+                }
+            }
+        }
+    }
+    if let Some(mut l) = c.line(
+        level,
+        "skirting",
+        "",
+        None,
+        None,
+        length.max(0.0) / 1000.0,
+        Some(room.id),
+        room.id,
+    ) {
+        l.object_ids.extend(doors);
+        out.push(l);
+    }
+    out
+}
+
+/// Pièce du niveau qui contient le point.
+fn room_at(level: &Level, at: [f64; 2]) -> Option<ProjectId> {
+    level
+        .rooms
+        .iter()
+        .find(|r| plancraft_geom::ceiling::contains(&r.polygon, at))
+        .map(|r| r.id)
+}
+
+/// Lignes des surfaces de finition (REQ-06) : une par face finie, dans sa pièce.
+fn finish_lines(c: &Ctx<'_>) -> Vec<Line> {
+    let p = c.p;
+    let mut out = Vec::new();
+    for f in material::faces(p) {
+        let Some(m) = material::finish(p, f.holder, f.face) else {
+            continue;
+        };
+        let (level, room) = match f.holder {
+            Holder::Wall(l, w) => (
+                l,
+                material::side(f.face).and_then(|s| material::room_facing(p, l, w, s)),
+            ),
+            Holder::Room(l, id) => (l, Some(id)),
+            Holder::Slab(l, _) => (l, None),
+            Holder::Other(..) => continue,
+        };
+        out.extend(c.line(
+            level,
+            "finish",
+            &format!(":{}", f.face),
+            None,
+            Some(m),
+            material::face_area(p, &f),
+            room,
+            f.holder.id(),
+        ));
+    }
+    out
+}
+
+/// Empreinte de la géométrie des murs d'un niveau qui compte pour les pièces (tracés,
+/// épaisseurs, types, doublages, ouvertures ; pas les hauteurs).
+fn walls_plan_hash(level: &Level) -> u64 {
+    let mut h = DefaultHasher::new();
+    for w in &level.walls {
+        hash_of(
+            &(
+                w.id,
+                w.start,
+                w.end,
+                w.thickness,
+                &w.alignment,
+                w.walltype_id,
+            ),
+            &mut h,
+        );
+        hash_of(&w.reference, &mut h);
+        hash_of(&w.linings, &mut h);
+        hash_of(&w.openings, &mut h);
+    }
+    h.finish()
+}
+
+fn rooms_hash(level: &Level) -> u64 {
+    let mut h = DefaultHasher::new();
+    hash_of(&level.rooms, &mut h);
+    h.finish()
+}
+
+/// Toutes les lignes du projet, par le cache.
+pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
+    let c = Ctx { p, rules };
+    // Ce dont dépendent toutes les lignes, hors géométrie.
+    let mut g = DefaultHasher::new();
+    hash_of(rules, &mut g);
+    hash_of(&p.wall_types, &mut g);
+    hash_of(&p.floor_types, &mut g);
+    hash_of(&p.finishes, &mut g);
+    hash_of(&p.phases, &mut g);
+    let global = g.finish();
+    let mut recomputed = 0;
+    let mut seen: Vec<ProjectId> = Vec::new();
+    let mut out = Vec::new();
+    let mut cached =
+        |id: ProjectId, key: u64, make: &dyn Fn() -> Vec<Line>, out: &mut Vec<Line>| {
+            seen.push(id);
+            match cache.entries.get(&id) {
+                Some((k, lines)) if *k == key => out.extend(lines.iter().cloned()),
+                _ => {
+                    let lines = make();
+                    recomputed += 1;
+                    out.extend(lines.iter().cloned());
+                    cache.entries.insert(id, (key, lines));
+                }
+            }
+        };
+    let key = |parts: &dyn Fn(&mut DefaultHasher)| {
+        let mut h = DefaultHasher::new();
+        global.hash(&mut h);
+        parts(&mut h);
+        h.finish()
+    };
+    for level in &p.levels {
+        let rooms = rooms_hash(level);
+        let plan = walls_plan_hash(level);
+        let lvl = |h: &mut DefaultHasher| hash_of(&(level.id, level.elevation), h);
+        for w in &level.walls {
+            let k = key(&|h| {
+                lvl(h);
+                hash_of(w, h);
+                rooms.hash(h);
+                hash_of(&p.lots, h);
+            });
+            cached(w.id, k, &|| wall_lines(&c, level, w), &mut out);
+        }
+        for r in &level.rooms {
+            let k = key(&|h| {
+                lvl(h);
+                hash_of(r, h);
+                plan.hash(h);
+                hash_of(&p.lots, h);
+            });
+            cached(r.id, k, &|| room_lines(&c, level, r), &mut out);
+        }
+        for s in &level.slabs {
+            let k = key(&|h| {
+                lvl(h);
+                hash_of(s, h);
+                hash_of(&level.slab_openings, h);
+            });
+            cached(
+                s.id,
+                k,
+                &|| {
+                    let region = crate::slab_opening::net_polygon(level, s);
+                    let v = plancraft_geom::slabs::area(&region)
+                        * s.thickness(level, &p.floor_types)
+                        / 1e9;
+                    c.line(level, "slab", "", None, None, v, None, s.id)
+                        .into_iter()
+                        .collect()
+                },
+                &mut out,
+            );
+        }
+        for st in &level.stairs {
+            let k = key(&|h| {
+                lvl(h);
+                hash_of(st, h);
+            });
+            cached(
+                st.id,
+                k,
+                &|| {
+                    c.line(level, "stair", "", snake(&st.shape), None, 1.0, None, st.id)
+                        .into_iter()
+                        .collect()
+                },
+                &mut out,
+            );
+        }
+        for d in &level.electrical_devices {
+            let k = key(&|h| {
+                lvl(h);
+                hash_of(d, h);
+                rooms.hash(h);
+                hash_of(&p.lots, h);
+            });
+            cached(
+                d.id,
+                k,
+                &|| {
+                    c.line(
+                        level,
+                        "electrical",
+                        "",
+                        snake(&d.kind),
+                        None,
+                        f64::from(d.quantity.max(1)),
+                        room_at(level, d.point),
+                        d.id,
+                    )
+                    .into_iter()
+                    .collect()
+                },
+                &mut out,
+            );
+        }
+    }
+    cache.entries.retain(|id, _| seen.contains(id));
+    cache.recomputed = recomputed;
+    // Finitions : rapides, recalculées à chaque appel.
+    out.extend(finish_lines(&c));
+    out
+}
+
+/// Clés de regroupement.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum GroupBy {
+    Level,
+    Room,
+    Lot,
+    Phase,
+    Trade,
+}
+
+/// Groupe d'un total.
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
+pub struct Group {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub level_id: Option<ProjectId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<ProjectId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lot_id: Option<ProjectId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phase: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trade: Option<String>,
+}
+
+/// Total d'un ouvrage (catégorie, sorte, matériau, unité) dans un groupe.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct Total {
+    pub group: Group,
+    pub category: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub material_id: Option<String>,
+    pub quantity: f64,
+    pub unit: String,
+    pub object_ids: Vec<ProjectId>,
+}
+
+/// Totaux des lignes par groupe (REQ-07) ; sans clé, sur tout le projet.
+pub fn totals(lines: &[Line], by: &[GroupBy]) -> Vec<Total> {
+    type Key = (Group, String, Option<String>, Option<String>, String);
+    let mut acc: BTreeMap<Key, (f64, Vec<ProjectId>)> = BTreeMap::new();
+    for l in lines {
+        let mut g = Group::default();
+        for b in by {
+            match b {
+                GroupBy::Level => g.level_id = Some(l.level_id),
+                GroupBy::Room => g.room_id = l.room_id,
+                GroupBy::Lot => g.lot_id = l.lot_id,
+                GroupBy::Phase => g.phase = l.phase.clone(),
+                GroupBy::Trade => g.trade = Some(l.trade.clone()),
+            }
+        }
+        let e = acc
+            .entry((
+                g,
+                l.category.clone(),
+                l.kind.clone(),
+                l.material_id.clone(),
+                l.unit.clone(),
+            ))
+            .or_default();
+        e.0 += l.quantity;
+        for id in &l.object_ids {
+            if !e.1.contains(id) {
+                e.1.push(*id);
+            }
+        }
+    }
+    acc.into_iter()
+        .map(
+            |((group, category, kind, material_id, unit), (q, object_ids))| Total {
+                quantity: round(q, &unit),
+                group,
+                category,
+                kind,
+                material_id,
+                unit,
+                object_ids,
+            },
+        )
+        .collect()
+}
+
+// --- takeoff.compute -------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ComputeInput {
+    /// Document visé.
+    pub doc: String,
+    /// Regroupements des totaux ; absents : totaux du projet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub group_by: Vec<GroupBy>,
+    /// Catégories retenues ; absentes : toutes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub categories: Option<Vec<String>>,
+    /// Niveaux retenus ; absents : tous.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_ids: Option<Vec<ProjectId>>,
+    /// Règles modifiées pour ce calcul, catégorie par catégorie.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<RuleOverride>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ComputeOutput {
+    pub lines: Vec<Line>,
+    pub totals: Vec<Total>,
+    /// Objets dont les lignes ont été recalculées (les autres viennent du cache).
+    pub recomputed: usize,
+}
+
+pub struct TakeoffCompute;
+impl CommandInfo for TakeoffCompute {
+    type Input = ComputeInput;
+    type Output = ComputeOutput;
+    const NAME: &'static str = "takeoff.compute";
+    const SUMMARY_KEY: &'static str = "takeoff-compute-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found", "invalid_input"];
+}
+impl Query<Workspace> for TakeoffCompute {
+    fn run(&self, input: ComputeInput, ws: &Workspace) -> Result<ComputeOutput, CommandError> {
+        check_overrides(Self::NAME, &input.rules)?;
+        let d = ws.doc(&input.doc)?;
+        let p = &d.project;
+        for (i, l) in input.level_ids.iter().flatten().enumerate() {
+            if !p.levels.iter().any(|x| x.id == *l) {
+                return Err(CommandError::new("level_not_found")
+                    .param("level_id", l.to_string())
+                    .at(format!("/level_ids/{i}")));
+            }
+        }
+        let rules = rules(ws, &input.rules);
+        let mut cache = d
+            .takeoff
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut lines = compute(p, &rules, &mut cache);
+        let recomputed = cache.recomputed;
+        drop(cache);
+        lines.retain(|l| {
+            input
+                .categories
+                .as_ref()
+                .is_none_or(|cs| cs.contains(&l.category))
+                && input
+                    .level_ids
+                    .as_ref()
+                    .is_none_or(|ls| ls.contains(&l.level_id))
+        });
+        let totals = totals(&lines, &input.group_by);
+        Ok(ComputeOutput {
+            lines,
+            totals,
+            recomputed,
+        })
+    }
+}
+
+// --- takeoff.rules ---------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RulesInput {
+    /// Document visé.
+    pub doc: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct RulesOutput {
+    pub rules: Vec<Rule>,
+}
+
+pub struct TakeoffRules;
+impl CommandInfo for TakeoffRules {
+    type Input = RulesInput;
+    type Output = RulesOutput;
+    const NAME: &'static str = "takeoff.rules";
+    const SUMMARY_KEY: &'static str = "takeoff-rules-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+}
+impl Query<Workspace> for TakeoffRules {
+    fn run(&self, input: RulesInput, ws: &Workspace) -> Result<RulesOutput, CommandError> {
+        ws.doc(&input.doc)?;
+        Ok(RulesOutput {
+            rules: rules(ws, &[]),
+        })
+    }
+}
+
+pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_query(TakeoffCompute)?;
+    reg.register_query(TakeoffRules)
+}
