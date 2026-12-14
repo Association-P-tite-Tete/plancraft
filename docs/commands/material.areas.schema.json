@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie la surface couverte par chaque matériau de finition (murs, sols, plafonds, planchers), pour les métrés.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "level_id": {
+        "description": "Niveau retenu ; absent : tous.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "AreasInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "MaterialArea": {
+        "properties": {
+          "area_m2": {
+            "description": "Surface couverte, en m², arrondie au centième.",
+            "format": "double",
+            "type": "number"
+          },
+          "faces": {
+            "description": "Nombre de faces couvertes.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "material_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "material_id",
+          "area_m2",
+          "faces"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "materials": {
+        "items": {
+          "$ref": "#/$defs/MaterialArea"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "materials"
+    ],
+    "title": "AreasOutput",
+    "type": "object"
+  },
+  "title": "material.areas"
+}

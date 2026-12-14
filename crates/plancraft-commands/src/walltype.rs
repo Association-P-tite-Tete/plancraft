@@ -26,6 +26,16 @@ pub struct Material {
     /// Couleur de base dans la vue 3D (S06.2), `#rrggbb`.
     #[serde(default)]
     pub color: Option<String>,
+    /// Famille du panneau Matériaux (S06.7).
+    #[serde(default)]
+    pub family: String,
+    /// Rugosité, de 0 (brillant) à 1 (mat).
+    #[serde(default = "default_roughness")]
+    pub roughness: f64,
+}
+
+fn default_roughness() -> f64 {
+    0.9
 }
 
 #[derive(Deserialize)]

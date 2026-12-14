@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les matériaux et finitions du projet (annulation des commandes de matériaux).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Finishes": {
+        "additionalProperties": false,
+        "description": "Affectations de finitions (S06.7/REQ-03, REQ-04), du moins au plus précis. Les matériaux\nsont désignés par leur identifiant (bibliothèque ou projet).",
+        "properties": {
+          "faces": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "description": "Par face d'objet, nommée de façon stable (`left`/`right` d'un mur, `floor`/`ceiling`\nd'une pièce, `top`/`bottom` d'un plancher).",
+            "type": "object"
+          },
+          "levels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Par niveau.",
+            "type": "object"
+          },
+          "objects": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Par objet : toutes ses faces.",
+            "type": "object"
+          },
+          "project": {
+            "description": "Matériau de tout le projet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rooms": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Par pièce : son sol, son plafond et les faces des murs qui la bordent.",
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "MaterialLicense": {
+        "additionalProperties": false,
+        "description": "Licence d'une texture ou d'un matériau (S06.7/REQ-08) : identifiant SPDX, auteur, source.",
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "source_url": {
+            "description": "Adresse d'origine de la texture.",
+            "type": "string"
+          },
+          "spdx": {
+            "description": "Identifiant SPDX (`CC0-1.0`, `CC-BY-4.0`…).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "spdx",
+          "author"
+        ],
+        "type": "object"
+      },
+      "ProjectMaterial": {
+        "additionalProperties": false,
+        "description": "Matériau propre au projet (S06.7/REQ-07).",
+        "properties": {
+          "color": {
+            "description": "Couleur de base, `#rrggbb`.",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": "string"
+          },
+          "family": {
+            "description": "Famille (`paint`, `tile`, `wood`…).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "hatch": {
+            "description": "Famille de hachure en coupe (`masonry`, `concrete`, `insulation`, `wood`) ou aucune.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant, distinct de ceux de la bibliothèque fournie.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/MaterialLicense"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "roughness": {
+            "description": "Rugosité, de 0 (brillant) à 1 (mat).",
+            "format": "double",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "texture_asset": {
+            "description": "Texture : ressource du projet (`assets`), par son identifiant.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "texture_scale_mm": {
+            "description": "Côté d'un motif de la texture, en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "family",
+          "color",
+          "roughness"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "finishes": {
+        "$ref": "#/$defs/Finishes"
+      },
+      "materials": {
+        "items": {
+          "$ref": "#/$defs/ProjectMaterial"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "materials",
+      "finishes"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "material.restore"
+}

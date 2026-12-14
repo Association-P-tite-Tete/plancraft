@@ -398,7 +398,16 @@ impl CommandInfo for AssetRemove {
 impl Mutation<Workspace> for AssetRemove {
     fn run(&self, input: RemoveInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
         let d = ws.doc_mut(&input.doc)?;
-        // asset_in_use : aucun objet ne référence encore de ressource (murs, textures à venir).
+        // asset_in_use : texture d'un matériau du projet (S06.7).
+        if d.project
+            .materials
+            .iter()
+            .any(|m| m.texture_asset.as_deref() == Some(input.asset_id.as_str()))
+        {
+            return Err(CommandError::new("asset_in_use")
+                .param("asset_id", input.asset_id.clone())
+                .at("/asset_id"));
+        }
         let asset = d.project.assets.remove(&input.asset_id).ok_or_else(|| {
             CommandError::new("asset_not_found")
                 .param("asset_id", input.asset_id.clone())

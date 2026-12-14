@@ -1237,3 +1237,52 @@ fn s07_3_annotations_v31() {
     let v30: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
     assert_eq!(plancraft_model::v30_to_v31(v30.clone()).unwrap(), v30);
 }
+
+#[test]
+fn s06_7_materiaux_et_finitions_v32() {
+    use plancraft_model::{Finishes, MaterialLicense, ProjectMaterial};
+    let mut p = sample();
+    let level = p.levels[0].id;
+    p.materials.push(ProjectMaterial {
+        id: "m1".into(),
+        name: "Brique de parement".into(),
+        family: "masonry".into(),
+        color: "#a8553a".into(),
+        texture_asset: Some("ab".repeat(32)),
+        texture_scale_mm: Some(600.0),
+        roughness: 0.9,
+        hatch: Some("masonry".into()),
+        license: Some(MaterialLicense {
+            spdx: "CC0-1.0".into(),
+            author: "Auteur".into(),
+            source_url: "https://example.org/brique".into(),
+        }),
+    });
+    let mut finishes = Finishes {
+        project: Some("paint_white".into()),
+        ..Finishes::default()
+    };
+    finishes.levels.insert(level, "render".into());
+    finishes.rooms.insert(id(5), "tile".into());
+    finishes.objects.insert(id(6), "m1".into());
+    finishes
+        .faces
+        .entry(id(6))
+        .or_default()
+        .insert("left".into(), "brick".into());
+    p.finishes = finishes;
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["finishes"]["project"], "paint_white");
+    assert_eq!(v["materials"][0]["license"]["spdx"], "CC0-1.0");
+    // Couleur invalide refusée par le schéma.
+    let mut bad = v.clone();
+    bad["materials"][0]["color"] = json!("rouge");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    // Rien d'écrit sans matériau ni finition ; migration v31 → v32 sans changement.
+    let empty: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(empty.get("finishes").is_none() && empty.get("materials").is_none());
+    let old = json!({"a": 1});
+    assert_eq!(plancraft_model::v31_to_v32(old.clone()).unwrap(), old);
+}

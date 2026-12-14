@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Affecte un matériau à une face d'objet, un objet, une pièce, un niveau ou tout le projet ; la cible la plus précise l'emporte.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "material_not_found",
+    "target_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Target": {
+        "additionalProperties": false,
+        "properties": {
+          "face": {
+            "description": "Face : `left`/`right` (mur), `floor`/`ceiling` (pièce), `top`/`bottom` (plancher).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Objet (face, objet), pièce ou niveau ; sans objet pour le projet.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/TargetKind"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "TargetKind": {
+        "description": "Sorte de cible.",
+        "enum": [
+          "face",
+          "object",
+          "room",
+          "level",
+          "project"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "material_id": {
+        "description": "Matériau (bibliothèque ou projet) ; `null` retire l'affectation de la cible.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "target": {
+        "$ref": "#/$defs/Target"
+      }
+    },
+    "required": [
+      "doc",
+      "target"
+    ],
+    "title": "ApplyInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "faces_changed": {
+        "description": "Nombre de faces dont le matériau effectif a changé.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "faces_changed"
+    ],
+    "title": "ApplyOutput",
+    "type": "object"
+  },
+  "title": "material.apply"
+}
