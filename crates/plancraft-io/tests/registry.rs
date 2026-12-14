@@ -110,6 +110,6 @@ fn req03_table_markdown() {
     assert!(line("ifc4_import").contains("prévu"));
     assert!(line("dxf").contains("prévu"));
     assert!(line("pdf").contains("PDF 1.7"));
-    assert!(line("png_view").contains("partiel"));
+    assert!(line("png_view").contains("complet") && line("svg").contains("SVG 1.1"));
     assert!(md.contains("## Manques des formats partiels"));
 }

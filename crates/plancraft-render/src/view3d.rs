@@ -144,6 +144,39 @@ impl PlanRenderer {
             .render_3d(&[&cached.mesh], &f, viewport[0].max(1), viewport[1].max(1))
     }
 
+    /// Morceau `[x, y, largeur, hauteur]` (pixels, origine en haut à gauche) de l'image de taille
+    /// `full` de la vue 3D vue par `cam` : les grandes images se rendent par tuiles (S12.10),
+    /// chaque tuile recadrant la projection de l'image entière.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn render_3d_tile(
+        &mut self,
+        p: &Project,
+        view: &View3d,
+        cam: &Camera3,
+        full: [u32; 2],
+        tile: [u32; 4],
+        shadows: bool,
+    ) -> crate::Image {
+        let mut f = frame(self.scene_3d(p, view), cam, full, shadows);
+        let (w, h) = (full[0].max(1) as f32, full[1].max(1) as f32);
+        let x0 = 2.0 * tile[0] as f32 / w - 1.0;
+        let x1 = 2.0 * (tile[0] + tile[2]) as f32 / w - 1.0;
+        let y1 = 1.0 - 2.0 * tile[1] as f32 / h;
+        let y0 = 1.0 - 2.0 * (tile[1] + tile[3]) as f32 / h;
+        let (sx, tx) = (2.0 / (x1 - x0), -(x1 + x0) / (x1 - x0));
+        let (sy, ty) = (2.0 / (y1 - y0), -(y1 + y0) / (y1 - y0));
+        // Matrice par colonnes : x' = sx·x + tx·w, y' = sy·y + ty·w.
+        for col in f.view_proj.iter_mut() {
+            let wv = col[3];
+            col[0] = sx * col[0] + tx * wv;
+            col[1] = sy * col[1] + ty * wv;
+        }
+        let cached = self.cache3d.as_ref().expect("scène 3D");
+        self.drawn_indices = u64::from(cached.mesh.vertices());
+        self.gpu()
+            .render_3d(&[&cached.mesh], &f, tile[2].max(1), tile[3].max(1))
+    }
+
     /// Objet sous le pixel `px` de la vue 3D (REQ-10) : identifiant, catégorie du morceau et
     /// point touché.
     pub fn pick_3d(

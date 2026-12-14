@@ -363,12 +363,12 @@ impl Gpu {
                     depth_slice: None,
                     resolve_target: Some(&resolved_view),
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
+                        load: wgpu::LoadOp::Clear(self.clear_color(wgpu::Color {
                             r: SKY[0],
                             g: SKY[1],
                             b: SKY[2],
                             a: 1.0,
-                        }),
+                        })),
                         store: wgpu::StoreOp::Discard,
                     },
                 })],

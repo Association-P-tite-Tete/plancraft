@@ -1315,6 +1315,16 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
 - Story : S02.4, S06.2 (vue `3d`)
 
+## view.export
+
+- En bref : entrée `{doc, view: "plan"|"elevation"|"section"|"3d", view_id?, level_id?, format: "svg"|"png", path, scale?, width_px?, height_px?, background?: "white"|"transparent"}` ; sortie `{path, width, height, unit, scale}` (mm pour le SVG, pixels pour le PNG) ; sans annulation (fichier écrit)
+- Vue prise comme `view.render` la dessine : plan (vue ouverte ou enregistrée, `plan` par défaut), élévation ou coupe (`view_id` obligatoire), vue 3D (`3d` par défaut, PNG seulement) ; dessin entier avec une marge, sans grille ni niveau fantôme
+- SVG : tracés vectoriels en mm du projet, taille physique = étendue ÷ échelle (`scale` imposée ou celle de la vue ; elle fixe aussi la taille des annotations) ; un groupe nommé par catégorie (`walls`, `dimensions`, `labels`, `rooms`…, avec son nom traduit en `<title>`) ; textes en vrais textes (police DejaVu Sans déclarée), éditables ; calques de fond non repris
+- PNG : `width_px` et `height_px`, un seul : l'autre aux proportions du dessin, aucun : grand côté de 2048 pixels (3D : 16:9) ; 16 384 pixels de côté au plus, rendus par tuiles au-delà de la taille de texture du GPU ; fond blanc par défaut (ciel en 3D), `transparent` : canal alpha
+- Commande longue : servie en tâche aux clients MCP qui le demandent
+- Erreurs : `unsupported_view` (3D en SVG), `image_too_large` (chemin `/width_px` ou `/height_px`), `invalid_input` (`view_id` manquant), `view_not_found`, `level_not_found`, `invalid_scale`, `render_unavailable`, `io_error`
+- Story : S12.10
+
 ## view.save
 
 - En bref : entrée `{doc, name, from_view_id?, level_id?, layers?, phase?: "existing"|"demolition"|"project"|"overlay", scale?: "1:50", style_id?, bbox?: [xmin, ymin, xmax, ymax], view_id?}` ; sortie `{view_id}` ; inverse : `view.restore`
