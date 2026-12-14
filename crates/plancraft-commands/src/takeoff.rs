@@ -22,6 +22,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::material::{self, Holder};
+use crate::phase::WorkKind;
 use crate::project::Workspace;
 use crate::{CommandError, CommandInfo, Query, Registry};
 
@@ -171,7 +172,7 @@ pub struct Line {
     /// Matériau de la couche ou de la finition.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub material_id: Option<String>,
-    /// Quantité, arrondie au centième (m², ml, m³) ou entière (u).
+    /// Quantité, arrondie au centième (m², ml), au millième (m³) ou entière (u).
     pub quantity: f64,
     pub unit: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -179,7 +180,8 @@ pub struct Line {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lot_id: Option<ProjectId>,
     pub level_id: ProjectId,
-    /// État de phase de l'objet (`kept`, `demolished`, `new`) s'il en a une.
+    /// État de phase de l'objet (`kept`, `demolished`, `new`, ou `temporary` pour un objet
+    /// provisoire, S16.3) s'il en a une.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub phase: Option<String>,
     /// Objets qui produisent la ligne (REQ-09).
@@ -210,10 +212,11 @@ fn hash_of<T: Serialize + ?Sized>(v: &T, h: &mut DefaultHasher) {
 }
 
 fn round(q: f64, unit: &str) -> f64 {
-    if unit == "u" {
-        q.round()
-    } else {
-        (q * 100.0).round() / 100.0
+    match unit {
+        "u" => q.round(),
+        // Volumes au millième (S16.3 : 0,339 m³ de démolition partielle).
+        "m3" => (q * 1000.0).round() / 1000.0,
+        _ => (q * 100.0).round() / 100.0,
     }
 }
 
@@ -229,9 +232,12 @@ impl Ctx<'_> {
     }
 
     fn phase(&self, id: ProjectId) -> Option<String> {
-        crate::phase::state_of(self.p, id)
-            .and_then(|s| serde_json::to_value(s).ok())
-            .and_then(|v| v.as_str().map(str::to_owned))
+        let state = crate::phase::state_of(self.p, id)?;
+        // Provisoires (étaiement, protection) comptés à part (S16.3/REQ-07).
+        if self.p.phase_of(id).temporary {
+            return Some(LinePhase::Temporary.as_str().to_owned());
+        }
+        snake(&state)
     }
 
     fn lot(&self, level: &Level, room: Option<ProjectId>) -> Option<ProjectId> {
@@ -361,6 +367,28 @@ fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
             material::room_facing(p, level, w, other)
         });
         out.extend(c.line(level, category, "", snake(&o.kind), None, 1.0, room, o.id));
+    }
+    // Ouvrages induits par les ouvertures d'un mur conservé (S16.3/REQ-02, REQ-03) : volume de
+    // mur démoli pour une baie neuve, rebouchage neuf pour une baie existante démolie.
+    for work in crate::phase::wall_works(p, w) {
+        let (category, phase) = match work.kind {
+            WorkKind::PartialDemolition => ("partial_demolition", LinePhase::Demolished),
+            WorkKind::Infill => ("infill", LinePhase::New),
+        };
+        if let Some(mut l) = c.line(
+            level,
+            category,
+            "",
+            None,
+            None,
+            work.volume_mm3 / 1e9,
+            None,
+            work.opening_id,
+        ) {
+            l.phase = Some(phase.as_str().to_owned());
+            l.object_ids = vec![work.opening_id, work.wall_id];
+            out.push(l);
+        }
     }
     out
 }
@@ -775,6 +803,27 @@ pub fn totals(lines: &[Line], by: &[GroupBy]) -> Vec<Total> {
         .collect()
 }
 
+/// État de phase d'une ligne, pour le filtre de `takeoff.compute` (S16.3/REQ-06).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LinePhase {
+    Kept,
+    Demolished,
+    New,
+    Temporary,
+}
+
+impl LinePhase {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Kept => "kept",
+            Self::Demolished => "demolished",
+            Self::New => "new",
+            Self::Temporary => "temporary",
+        }
+    }
+}
+
 // --- takeoff.compute -------------------------------------------------------------------------
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -794,6 +843,10 @@ pub struct ComputeInput {
     /// Règles modifiées pour ce calcul, catégorie par catégorie.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<RuleOverride>,
+    /// États de phase retenus (S16.3) ; absents : toutes les lignes. Une ligne sans phase
+    /// (pièce, finition) est écartée dès qu'un filtre est donné.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase_filter: Option<Vec<LinePhase>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -842,6 +895,10 @@ impl Query<Workspace> for TakeoffCompute {
                     .level_ids
                     .as_ref()
                     .is_none_or(|ls| ls.contains(&l.level_id))
+                && input
+                    .phase_filter
+                    .as_ref()
+                    .is_none_or(|ps| ps.iter().any(|p| l.phase.as_deref() == Some(p.as_str())))
         });
         let totals = totals(&lines, &input.group_by);
         Ok(ComputeOutput {

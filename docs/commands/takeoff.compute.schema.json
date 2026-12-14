@@ -20,6 +20,16 @@
         ],
         "type": "string"
       },
+      "LinePhase": {
+        "description": "État de phase d'une ligne, pour le filtre de `takeoff.compute` (S16.3/REQ-06).",
+        "enum": [
+          "kept",
+          "demolished",
+          "new",
+          "temporary"
+        ],
+        "type": "string"
+      },
       "RuleOverride": {
         "additionalProperties": false,
         "description": "Modification d'une règle : seuls les champs donnés changent.",
@@ -88,6 +98,16 @@
         "items": {
           "format": "uuid",
           "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "phase_filter": {
+        "description": "États de phase retenus (S16.3) ; absents : toutes les lignes. Une ligne sans phase\n(pièce, finition) est écartée dès qu'un filtre est donné.",
+        "items": {
+          "$ref": "#/$defs/LinePhase"
         },
         "type": [
           "array",
@@ -205,14 +225,14 @@
             "type": "array"
           },
           "phase": {
-            "description": "État de phase de l'objet (`kept`, `demolished`, `new`) s'il en a une.",
+            "description": "État de phase de l'objet (`kept`, `demolished`, `new`, ou `temporary` pour un objet\nprovisoire, S16.3) s'il en a une.",
             "type": [
               "string",
               "null"
             ]
           },
           "quantity": {
-            "description": "Quantité, arrondie au centième (m², ml, m³) ou entière (u).",
+            "description": "Quantité, arrondie au centième (m², ml), au millième (m³) ou entière (u).",
             "format": "double",
             "type": "number"
           },

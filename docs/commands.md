@@ -5402,16 +5402,17 @@ Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema
 
 **read** : Renvoie les lignes de métré du projet (catégorie d'ouvrage, quantité, unité, objets d'origine) et leurs totaux, regroupés par niveau, pièce, lot, phase ou lot de travaux.
 
-- En bref : entrée `{doc, group_by?, categories?, level_ids?, rules?}` ; sortie `{lines, totals, recomputed}` ; requête
+- En bref : entrée `{doc, group_by?, categories?, level_ids?, rules?, phase_filter?}` ; sortie `{lines, totals, recomputed}` ; requête
 - Lignes : `line_id`, catégorie, lot de travaux (`trade`), clé de libellé, sorte (`kind`) et matériau éventuels, quantité, unité, pièce, lot, niveau, phase, objets d'origine (`object_ids`)
-- Catégories : `wall_layer` et `partition` (une ligne par couche, m² de face = longueur du tracé × hauteur, vides déduits au-delà du seuil), `lining` (une ligne par couche hors lame d'air, dans la pièce bordée), `floor_covering` et `ceiling` (m² de la pièce, matériau de finition s'il y en a un), `skirting` (ml : périmètre de la pièce moins les portes qui y donnent), `slab` (m³ net), `door`, `window`, `stair`, `electrical` (u, par sorte ; un bloc de n postes compte n), `finish` (m² par face finie, S06.7)
+- Catégories : `wall_layer` et `partition` (une ligne par couche, m² de face = longueur du tracé × hauteur, vides déduits au-delà du seuil), `lining` (une ligne par couche hors lame d'air, dans la pièce bordée), `floor_covering` et `ceiling` (m² de la pièce, matériau de finition s'il y en a un), `skirting` (ml : périmètre de la pièce moins les portes qui y donnent), `slab` (m³ net), `door`, `window`, `stair`, `electrical` (u, par sorte ; un bloc de n postes compte n), `finish` (m² par face finie, S06.7), `partial_demolition` (m³ de mur démoli pour une baie neuve dans un mur conservé, lot `demolition`, état `demolished`) et `infill` (m³ de rebouchage d'une baie existante démolie, état `new`), S16.3 ; volumes arrondis au millième
+- Phase (S16.3) : chaque ligne d'un objet à phase porte `kept`, `demolished`, `new`, ou `temporary` pour un objet provisoire (étaiement, protection), compté à part ; `phase_filter` ne garde que les lignes des états donnés (les lignes sans phase, pièces et finitions, sont alors écartées)
 - `group_by` : `level`, `room`, `lot`, `phase`, `trade`, combinables ; `totals` additionne par groupe et par ouvrage (catégorie, sorte, matériau, unité) ; sans `group_by`, totaux du projet
 - Règles : `data/takeoff/rules.fr.json`, puis la copie de l'utilisateur dans le stockage de l'application (`takeoff/rules.json`, même forme, champs partiels), puis `rules` de l'appel, catégorie par catégorie
 - Cache par objet : seules les lignes des objets touchés sont recalculées (`recomputed`) ; les finitions sont recalculées à chaque appel
 - Formes de métré (S17.2) : une ligne par forme, nommée (`label`), dans sa catégorie, en m² (surface) ou ml (longueur), plus une ligne m² de surface verticale pour une longueur qui a une hauteur ; unité de la forme, lot de travaux de la forme, sinon de la règle de la catégorie, sinon `other` ; les totaux séparent les ouvrages par nom
 - Sanitaires et meubles : comptés quand ils existeront dans le modèle (E09, S14.4)
 - Erreurs : `level_not_found`, `invalid_input` (unité inconnue, seuil négatif)
-- Story : S17.1, S17.2
+- Story : S17.1, S17.2, S16.3
 
 Entrée :
 
@@ -5421,6 +5422,7 @@ Entrée :
 | `doc` | texte | oui | Document visé. |
 | `group_by` | tableau de `level`, `room`, `lot`, `phase`, `trade` | non | Regroupements des totaux ; absents : totaux du projet. |
 | `level_ids` | tableau de texte ou `null` | non | Niveaux retenus ; absents : tous. |
+| `phase_filter` | tableau de `kept`, `demolished`, `new`, `temporary` ou `null` | non | États de phase retenus (S16.3) ; absents : toutes les lignes. Une ligne sans phase (pièce, finition) est écartée dès qu'un filtre est donné. |
 | `rules` | tableau de RuleOverride | non | Règles modifiées pour ce calcul, catégorie par catégorie. |
 
 Sortie :

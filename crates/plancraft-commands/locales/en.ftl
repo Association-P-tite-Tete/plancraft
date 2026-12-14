@@ -552,6 +552,12 @@ takeoff-category-window = Window
 takeoff-category-stair = Staircase
 takeoff-category-electrical = Electrical device
 takeoff-category-finish = Finish
+takeoff-category-partial-demolition = Partial wall demolition
+takeoff-category-infill = Opening infill
+takeoff-phase-kept = Existing kept
+takeoff-phase-demolished = Demolished
+takeoff-phase-new = New
+takeoff-phase-temporary = Temporary
 
 # Nomenclatures (S17.3)
 schedule-categories-summary = Lists the schedule categories (rooms, doors, windows, electrical devices, plumbing fixtures, furniture) and their properties.

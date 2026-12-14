@@ -499,30 +499,38 @@ pub struct ListOutput {
 
 /// Démolitions partielles et rebouchages du projet (REQ-05, REQ-06), dans un mur conservé.
 pub fn works(p: &Project) -> Vec<Work> {
-    let mut out = Vec::new();
-    for w in p.levels.iter().flat_map(|l| &l.walls) {
-        let wp = p.phase_of(w.id);
-        if wp.created != CreatedPhase::Existing || wp.demolished {
-            continue;
-        }
-        let f = plancraft_geom::WallFrame::of(w, &p.wall_types);
-        let thickness = f.hi - f.lo;
-        for o in &w.openings {
+    p.levels
+        .iter()
+        .flat_map(|l| &l.walls)
+        .flat_map(|w| wall_works(p, w))
+        .collect()
+}
+
+/// Démolitions partielles et rebouchages d'un mur : aucun si le mur n'est pas conservé.
+pub fn wall_works(p: &Project, w: &plancraft_model::Wall) -> Vec<Work> {
+    let wp = p.phase_of(w.id);
+    if wp.created != CreatedPhase::Existing || wp.demolished {
+        return Vec::new();
+    }
+    let f = plancraft_geom::WallFrame::of(w, &p.wall_types);
+    let thickness = f.hi - f.lo;
+    w.openings
+        .iter()
+        .filter_map(|o| {
             let op = p.phase_of(o.id);
             let kind = match (op.created, op.demolished) {
                 (CreatedPhase::New, _) => WorkKind::PartialDemolition,
                 (CreatedPhase::Existing, true) => WorkKind::Infill,
-                _ => continue,
+                _ => return None,
             };
-            out.push(Work {
+            Some(Work {
                 kind,
                 opening_id: o.id,
                 wall_id: w.id,
                 volume_mm3: o.width * o.height * thickness,
-            });
-        }
-    }
-    out
+            })
+        })
+        .collect()
 }
 
 pub struct PhaseList;
