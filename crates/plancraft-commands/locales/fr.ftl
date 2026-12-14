@@ -526,3 +526,15 @@ pdf-layer-section = Coupes
 pdf-layer-hidden = Arêtes cachées
 pdf-layer-parcel = Parcelle
 pdf-layer-north-arrow = Nord
+
+## Textes, repères et légendes (S07.3)
+annotation-restore-summary = Remet les textes, repères et légendes des vues (annulation des commandes d'annotation).
+annotation-text-summary = Pose un texte libre sur une vue (plan, élévation, coupe) : plusieurs lignes, taille en mm papier, alignement, rotation, champs nom du projet, nom du niveau et date.
+annotation-leader-summary = Pose un repère fléché : une flèche vers un point ou un objet (elle suit l'objet), et un texte.
+annotation-update-summary = Modifie un texte, un repère ou une légende.
+annotation-delete-summary = Supprime un texte, un repère ou une légende.
+annotation-list-summary = Renvoie les textes, repères et légendes d'une vue, champs remplacés et légendes recalculées.
+legend-create-summary = Pose une légende vivante des symboles présents dans la vue, avec leur nombre si demandé.
+error-annotation-not-found = L'annotation « { $annotation_id } » n'existe pas.
+legend-title = Légende
+pdf-layer-annotation = Annotations

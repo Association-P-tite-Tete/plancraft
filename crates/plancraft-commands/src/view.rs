@@ -408,6 +408,9 @@ pub fn styles() -> Vec<Style> {
             // Cotes (S07.1) : lignes fines, extrémités plus marquées.
             ("dimension", solid(0.18, BLACK, None)),
             ("dimension_mark", solid(0.35, BLACK, Some(BLACK))),
+            // Textes, repères et légendes (S07.3) : noirs dans tous les styles.
+            ("annotation", solid(0.18, BLACK, None)),
+            ("annotation_mark", solid(0.18, BLACK, Some(BLACK))),
             // Cotes temporaires (S07.4) : couleur d'interface, jamais imprimées comme cotes.
             ("temporary", solid(0.25, TEMPORARY_BLUE, None)),
             (
@@ -462,6 +465,9 @@ pub fn styles() -> Vec<Style> {
             ("label_background", solid(0.0, WHITE, Some(WHITE))),
             ("dimension", solid(0.18, BLACK, None)),
             ("dimension_mark", solid(0.25, BLACK, Some(BLACK))),
+            // Textes, repères et légendes (S07.3) : noirs dans tous les styles.
+            ("annotation", solid(0.18, BLACK, None)),
+            ("annotation_mark", solid(0.18, BLACK, Some(BLACK))),
             ("temporary", solid(0.25, TEMPORARY_BLUE, None)),
             (
                 "temporary_mark",

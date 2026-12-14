@@ -1183,3 +1183,57 @@ fn s11_2_cartouche_et_migration() {
     let v29: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
     assert_eq!(plancraft_model::v29_to_v30(v29.clone()).unwrap(), v29);
 }
+
+/// S07.3 : annotations des vues (format v31) : textes, repères fléchés, légendes, relus à
+/// l'identique ; migration v30 → v31 sans réécriture.
+#[test]
+fn s07_3_annotations_v31() {
+    use plancraft_model::{
+        LeaderAnnotation, LeaderTarget, Legend, TextAlign, TextAnnotation, ViewAnnotations,
+    };
+    let mut p = sample();
+    let level = p.levels[0].id;
+    p.annotations.insert(
+        level,
+        ViewAnnotations {
+            texts: vec![TextAnnotation {
+                id: id(1),
+                point: [100.0, 200.0],
+                text: "Séjour\n{project.name}".into(),
+                size_mm: 3.0,
+                align: TextAlign::Center,
+                rotation_deg: 90.0,
+            }],
+            leaders: vec![LeaderAnnotation {
+                id: id(2),
+                target: LeaderTarget {
+                    point: [0.0, 0.0],
+                    object_id: Some(id(9)),
+                    offset: [10.0, 0.0],
+                },
+                text_point: [500.0, 500.0],
+                text: "Mur porteur".into(),
+                size_mm: 2.5,
+            }],
+            legends: vec![Legend {
+                id: id(3),
+                point: [6000.0, 4000.0],
+                count: true,
+                categories: Some(vec!["electrical".into()]),
+                size_mm: 2.5,
+            }],
+        },
+    );
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let a = &v["annotations"][level.to_string()];
+    assert_eq!(a["texts"][0]["align"], "center");
+    assert_eq!(a["leaders"][0]["target"]["object_id"], id(9).to_string());
+    assert_eq!(a["legends"][0]["count"], true);
+    let mut bad = v.clone();
+    bad["annotations"][level.to_string()]["texts"][0]["size_mm"] = json!(0);
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    let v30: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert_eq!(plancraft_model::v30_to_v31(v30.clone()).unwrap(), v30);
+}

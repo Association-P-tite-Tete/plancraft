@@ -1101,6 +1101,133 @@
         }
       ]
     },
+    "LeaderAnnotation": {
+      "additionalProperties": false,
+      "description": "Repère fléché (S07.3/REQ-03) : flèche du point visé vers un texte.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "size_mm": {
+          "description": "Hauteur des capitales en mm papier.",
+          "format": "double",
+          "maximum": 100.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "target": {
+          "$ref": "#/$defs/LeaderTarget"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "text_point": {
+          "description": "Point du texte, en mm de la vue.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "target",
+        "text_point",
+        "text",
+        "size_mm"
+      ],
+      "type": "object"
+    },
+    "LeaderTarget": {
+      "additionalProperties": false,
+      "description": "Point visé par un repère fléché (S07.3/REQ-03, REQ-04).",
+      "properties": {
+        "object_id": {
+          "description": "Objet visé : la pointe suit l'objet quand il bouge (REQ-04).",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "offset": {
+          "description": "Décalage de la pointe depuis le centre de l'emprise de l'objet, en mm.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "point": {
+          "description": "Point visé ; avec `object_id`, dernière position connue (gardée si l'objet disparaît).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "point"
+      ],
+      "type": "object"
+    },
+    "Legend": {
+      "additionalProperties": false,
+      "description": "Légende des symboles d'une vue (S07.3/REQ-05) : ses entrées sont recalculées à chaque\nlecture depuis les symboles visibles (REQ-06).",
+      "properties": {
+        "categories": {
+          "description": "Catégories de symboles retenues (`electrical`) ; absentes : toutes.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "count": {
+          "description": "Nombre d'occurrences de chaque symbole (REQ-07).",
+          "type": "boolean"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "point": {
+          "description": "Coin haut gauche, en mm de la vue.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "size_mm": {
+          "description": "Hauteur des capitales en mm papier.",
+          "format": "double",
+          "maximum": 100.0,
+          "minimum": 0.5,
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "point",
+        "size_mm"
+      ],
+      "type": "object"
+    },
     "LengthUnit": {
       "description": "Unité de longueur affichée.",
       "oneOf": [
@@ -2706,6 +2833,61 @@
         }
       ]
     },
+    "TextAlign": {
+      "description": "Alignement d'un texte sur son point.",
+      "enum": [
+        "left",
+        "center",
+        "right"
+      ],
+      "type": "string"
+    },
+    "TextAnnotation": {
+      "additionalProperties": false,
+      "description": "Texte posé (S07.3/REQ-01) : une ou plusieurs lignes (`\\n`), la première ligne de base au\npoint. Les champs `{project.name}`, `{level.name}` et `{date}` sont remplacés à la lecture\n(REQ-09).",
+      "properties": {
+        "align": {
+          "$ref": "#/$defs/TextAlign"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "point": {
+          "description": "Point d'accroche, en mm de la vue (plan : repère du niveau ; élévation, coupe : repère\ndu dessin).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "rotation_deg": {
+          "description": "Rotation en degrés, sens trigonométrique.",
+          "format": "double",
+          "type": "number"
+        },
+        "size_mm": {
+          "description": "Hauteur des capitales en mm papier, constante à toute échelle (REQ-02).",
+          "format": "double",
+          "maximum": 100.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "point",
+        "text",
+        "size_mm"
+      ],
+      "type": "object"
+    },
     "Timestamp": {
       "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
@@ -2816,6 +2998,34 @@
         "offset",
         "opacity"
       ],
+      "type": "object"
+    },
+    "ViewAnnotations": {
+      "additionalProperties": false,
+      "description": "Annotations d'une vue (S07.3).",
+      "properties": {
+        "leaders": {
+          "description": "Repères fléchés (REQ-03).",
+          "items": {
+            "$ref": "#/$defs/LeaderAnnotation"
+          },
+          "type": "array"
+        },
+        "legends": {
+          "description": "Légendes des symboles (REQ-05).",
+          "items": {
+            "$ref": "#/$defs/Legend"
+          },
+          "type": "array"
+        },
+        "texts": {
+          "description": "Textes posés (REQ-01).",
+          "items": {
+            "$ref": "#/$defs/TextAnnotation"
+          },
+          "type": "array"
+        }
+      },
       "type": "object"
     },
     "ViewDimensions": {
@@ -3125,6 +3335,13 @@
   "additionalProperties": false,
   "description": "Projet PlanCraft : contenu de `project.json`.",
   "properties": {
+    "annotations": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ViewAnnotations"
+      },
+      "description": "Annotations des vues (S07.3) : textes, repères fléchés et légendes, par niveau (vue plan),\nélévation ou coupe. Tailles en mm papier ; champs, pointes accrochées et entrées de\nlégende recalculés à chaque lecture.",
+      "type": "object"
+    },
     "assets": {
       "additionalProperties": {
         "$ref": "#/$defs/Asset"

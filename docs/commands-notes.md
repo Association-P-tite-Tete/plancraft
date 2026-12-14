@@ -1580,3 +1580,59 @@ de PDF y est rasterisée à la finesse du zoom.
 - Commande longue : servie en tâche aux clients MCP qui le demandent
 - Erreurs : `sheet_not_found` (chemin `/sheet_ids/<i>`), `invalid_input` (aucune feuille), `io_error`
 - Story : S11.3
+
+## annotation.text
+
+- En bref : entrée `{doc, view_id, point, text, size_mm?, align?, rotation_deg?, annotation_id?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (supprime)
+- Vue : vue plan (le texte est rangé sur son niveau actif), identifiant d'élévation ou de coupe
+- Plusieurs lignes séparées par `\n` ; `point` est sur la ligne de base de la première, les suivantes dessous
+- `size_mm` : hauteur des capitales en mm papier (2,5 par défaut, de 0,5 à 100), la même au 1:50 et au 1:100
+- Champs remplacés à l'affichage par leur valeur courante : `{project.name}`, `{level.name}` (nom du niveau, de l'élévation ou de la coupe), `{date}` (jour de la dernière modification du projet)
+- Rendu dans le calque Textes : masqué avec lui ; calque « Annotations » des PDF et groupe `annotations` des SVG, texte sélectionnable
+- Erreurs : `view_not_found`, `invalid_input` (texte vide, taille hors bornes)
+- Story : S07.3
+
+## annotation.leader
+
+- En bref : entrée `{doc, view_id, target: {point?, object_id?}, text_point, text, size_mm?, annotation_id?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (supprime)
+- `target.object_id` : la pointe se pose au centre de l'emprise de l'objet (ou sur `target.point`) et suit l'objet quand il bouge ; objet supprimé, elle reste au dernier point enregistré
+- Trait du texte à la pointe, pointe pleine, texte du côté opposé à la pointe
+- Erreurs : `object_not_found` (chemin `/target/object_id`), `view_not_found`, `invalid_input` (ni point ni objet)
+- Story : S07.3
+
+## legend.create
+
+- En bref : entrée `{doc, view_id, point, count?, categories?, size_mm?, legend_id?}` ; sortie `{legend_id, entries}` ; inverse : `annotation.restore` (supprime)
+- Légende vivante : une ligne par type de symbole présent dans la vue (symbole, libellé dans la langue du projet, nombre si `count`), recalculée à chaque rendu ; rien de dessiné sans symbole
+- Catégories : `electrical` (appareils électriques du niveau) ; d'autres viendront avec leurs symboles
+- `point` : coin haut gauche du cadre
+- Erreurs : `view_not_found`, `invalid_input` (catégorie inconnue)
+- Story : S07.3
+
+## annotation.update
+
+- En bref : entrée `{doc, annotation_id, point?, text?, size_mm?, align?, rotation_deg?, text_point?, target?, count?, categories?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (valeurs précédentes)
+- Texte : `point`, `text`, `size_mm`, `align`, `rotation_deg` ; repère : `text`, `size_mm`, `text_point`, `target` ; légende : `point`, `size_mm`, `count`, `categories` (liste vide : toutes)
+- Un champ sans objet pour la sorte d'annotation est refusé (`invalid_input`)
+- Erreurs : `annotation_not_found`, `object_not_found`, `invalid_input`
+- Story : S07.3
+
+## annotation.delete
+
+- En bref : entrée `{doc, annotation_id}` ; sortie `{}` ; inverse : `annotation.restore` (recrée)
+- Erreurs : `annotation_not_found`
+- Story : S07.3
+
+## annotation.list
+
+- En bref : entrée `{doc, view_id?}` ; sortie `{annotations}` ; requête
+- Pour chaque annotation : sorte (`text`, `leader`, `legend`), vue où elle est rangée, point, texte saisi et texte affiché (champs remplacés), pointe du repère, entrées courantes de la légende
+- Sans `view_id` : toutes les vues
+- Erreurs : `view_not_found`
+- Story : S07.3
+
+## annotation.restore
+
+- En bref : entrée `{doc, annotations}` ; sortie `{}` ; inverse d'elle-même
+- Inverse des commandes `annotation.*` et `legend.create` : remet les annotations de toutes les vues
+- Story : S07.3

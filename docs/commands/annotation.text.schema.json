@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose un texte libre sur une vue (plan, élévation, coupe) : plusieurs lignes, taille en mm papier, alignement, rotation, champs nom du projet, nom du niveau et date.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "TextAlign": {
+        "description": "Alignement d'un texte sur son point.",
+        "enum": [
+          "left",
+          "center",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "align": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TextAlign"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "annotation_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "point": {
+        "description": "Point d'accroche (ligne de base de la première ligne), en mm de la vue.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "rotation_deg": {
+        "description": "Rotation en degrés, sens trigonométrique.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "size_mm": {
+        "description": "Hauteur des capitales en mm papier (2,5 par défaut).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "text": {
+        "description": "Texte, plusieurs lignes séparées par `\\n` ; champs `{project.name}`, `{level.name}`,\n`{date}`.",
+        "type": "string"
+      },
+      "view_id": {
+        "description": "Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id",
+      "point",
+      "text"
+    ],
+    "title": "TextInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie des commandes qui posent ou modifient une annotation.",
+    "properties": {
+      "annotation_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "annotation_id"
+    ],
+    "title": "AnnotationOutput",
+    "type": "object"
+  },
+  "title": "annotation.text"
+}

@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie les textes, repères et légendes d'une vue, champs remplacés et légendes recalculées.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "view_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "view_id": {
+        "description": "Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe ; absente :\ntoutes les vues.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "LegendEntry": {
+        "description": "Entrée d'une légende : un type de symbole présent dans la vue.",
+        "properties": {
+          "category": {
+            "description": "Catégorie du symbole (`electrical`).",
+            "type": "string"
+          },
+          "count": {
+            "description": "Nombre de symboles de ce type dans la vue (REQ-07).",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "label": {
+            "description": "Libellé dans la langue du projet (REQ-08).",
+            "type": "string"
+          },
+          "symbol": {
+            "description": "Type du symbole (`socket`, `switch`…).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "symbol",
+          "label",
+          "count"
+        ],
+        "type": "object"
+      },
+      "ListedAnnotation": {
+        "description": "Annotation telle qu'affichée.",
+        "properties": {
+          "annotation_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "count": {
+            "description": "Légende : comptage affiché.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "display": {
+            "description": "Texte affiché, champs remplacés.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entries": {
+            "description": "Légende : entrées courantes.",
+            "items": {
+              "$ref": "#/$defs/LegendEntry"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "`text`, `leader` ou `legend`.",
+            "type": "string"
+          },
+          "object_id": {
+            "description": "Repère : objet visé.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "point": {
+            "description": "Point du texte, ou coin de la légende.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "size_mm": {
+            "format": "double",
+            "type": "number"
+          },
+          "text": {
+            "description": "Texte saisi (champs non remplacés).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tip": {
+            "description": "Repère : pointe de la flèche, sur l'objet visé s'il existe.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "view_key": {
+            "description": "Niveau, élévation ou coupe où elle est rangée.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "annotation_id",
+          "kind",
+          "view_key",
+          "point",
+          "size_mm"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "annotations": {
+        "items": {
+          "$ref": "#/$defs/ListedAnnotation"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "annotations"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "annotation.list"
+}

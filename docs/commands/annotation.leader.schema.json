@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose un repère fléché : une flèche vers un point ou un objet (elle suit l'objet), et un texte.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "object_not_found",
+    "view_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "TargetInput": {
+        "additionalProperties": false,
+        "description": "Point visé par un repère : un point, ou un objet (la pointe suit l'objet).",
+        "properties": {
+          "object_id": {
+            "description": "Objet visé (vue plan) : mur, ouverture, pièce, appareil…",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "point": {
+            "description": "Point visé, en mm de la vue ; avec `object_id`, point de l'objet où poser la pointe\n(par défaut le centre de son emprise).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "annotation_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "size_mm": {
+        "description": "Hauteur des capitales en mm papier (2,5 par défaut).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "target": {
+        "$ref": "#/$defs/TargetInput"
+      },
+      "text": {
+        "type": "string"
+      },
+      "text_point": {
+        "description": "Point du texte, en mm de la vue.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "view_id": {
+        "description": "Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "view_id",
+      "target",
+      "text_point",
+      "text"
+    ],
+    "title": "LeaderInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie des commandes qui posent ou modifient une annotation.",
+    "properties": {
+      "annotation_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "annotation_id"
+    ],
+    "title": "AnnotationOutput",
+    "type": "object"
+  },
+  "title": "annotation.leader"
+}

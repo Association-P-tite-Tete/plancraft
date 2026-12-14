@@ -93,6 +93,26 @@ pub fn strokes(p: &Project, level: &Level, d: &ElecDevice) -> Vec<Vec<Point>> {
             origin[1] + right[1] * q[0] + up[1] * q[1],
         ]
     };
+    let (mut out, top) = primitive_strokes(symbol(&p.country, d.kind), world);
+    if d.quantity > 1 {
+        let c = world([0.0, top + QUANTITY_GAP_MM + QUANTITY_TEXT_MM / 2.0]);
+        out.extend(text::strokes(
+            &format!("×{}", d.quantity),
+            [c[0], c[1] - QUANTITY_TEXT_MM / 2.0],
+            QUANTITY_TEXT_MM,
+            Align::Center,
+        ));
+    }
+    out
+}
+
+/// Traits des primitives d'un symbole passées au repère du dessin par `world` (repère local en
+/// mm : +y = regard), et le haut du symbole dans le repère local. Les textes restent à
+/// l'endroit, à leur hauteur locale.
+pub fn primitive_strokes(
+    prims: &[Primitive],
+    world: impl Fn([f64; 2]) -> Point,
+) -> (Vec<Vec<Point>>, f64) {
     let mut out = Vec::new();
     let mut top = 0.0f64;
     let arc = |c: [f64; 2], r: f64, from: f64, to: f64| -> Vec<Point> {
@@ -104,7 +124,7 @@ pub fn strokes(p: &Project, level: &Level, d: &ElecDevice) -> Vec<Vec<Point>> {
             })
             .collect()
     };
-    for prim in symbol(&p.country, d.kind) {
+    for prim in prims {
         match prim {
             Primitive::Line(pts) => {
                 top = pts.iter().fold(top, |t, q| t.max(q[1]));
@@ -131,14 +151,5 @@ pub fn strokes(p: &Project, level: &Level, d: &ElecDevice) -> Vec<Vec<Point>> {
             }
         }
     }
-    if d.quantity > 1 {
-        let c = world([0.0, top + QUANTITY_GAP_MM + QUANTITY_TEXT_MM / 2.0]);
-        out.extend(text::strokes(
-            &format!("×{}", d.quantity),
-            [c[0], c[1] - QUANTITY_TEXT_MM / 2.0],
-            QUANTITY_TEXT_MM,
-            Align::Center,
-        ));
-    }
-    out
+    (out, top)
 }

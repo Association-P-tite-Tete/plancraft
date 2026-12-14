@@ -40,6 +40,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 
 | Domaine | Commandes |
 | --- | --- |
+| Annotation (`annotation.*`) | [`annotation.delete`](#annotationdelete), [`annotation.leader`](#annotationleader), [`annotation.list`](#annotationlist), [`annotation.restore`](#annotationrestore), [`annotation.text`](#annotationtext), [`annotation.update`](#annotationupdate) |
 | Archives (`archive.*`) | [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
@@ -54,6 +55,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Échanges (`io.*`) | [`io.formats.list`](#ioformatslist) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
+| Legend (`legend.*`) | [`legend.create`](#legendcreate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
@@ -83,6 +85,194 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
 | Fenêtres (`window.*`) | [`window.place`](#windowplace) |
+
+## Annotation (`annotation.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `annotation.delete` | write | Supprime un texte, un repère ou une légende. |
+| `annotation.leader` | write | Pose un repère fléché : une flèche vers un point ou un objet (elle suit l'objet), et un texte. |
+| `annotation.list` | read | Renvoie les textes, repères et légendes d'une vue, champs remplacés et légendes recalculées. |
+| `annotation.restore` | write | Remet les textes, repères et légendes des vues (annulation des commandes d'annotation). |
+| `annotation.text` | write | Pose un texte libre sur une vue (plan, élévation, coupe) : plusieurs lignes, taille en mm papier, alignement, rotation, champs nom du projet, nom du niveau et date. |
+| `annotation.update` | write | Modifie un texte, un repère ou une légende. |
+
+### `annotation.delete`
+
+**write** : Supprime un texte, un repère ou une légende.
+
+- En bref : entrée `{doc, annotation_id}` ; sortie `{}` ; inverse : `annotation.restore` (recrée)
+- Erreurs : `annotation_not_found`
+- Story : S07.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `annotation_id` | texte | oui | Texte, repère ou légende. |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `annotation_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/annotation.delete.schema.json`](commands/annotation.delete.schema.json)
+
+### `annotation.leader`
+
+**write** : Pose un repère fléché : une flèche vers un point ou un objet (elle suit l'objet), et un texte.
+
+- En bref : entrée `{doc, view_id, target: {point?, object_id?}, text_point, text, size_mm?, annotation_id?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (supprime)
+- `target.object_id` : la pointe se pose au centre de l'emprise de l'objet (ou sur `target.point`) et suit l'objet quand il bouge ; objet supprimé, elle reste au dernier point enregistré
+- Trait du texte à la pointe, pointe pleine, texte du côté opposé à la pointe
+- Erreurs : `object_not_found` (chemin `/target/object_id`), `view_not_found`, `invalid_input` (ni point ni objet)
+- Story : S07.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `annotation_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `doc` | texte | oui | Document visé. |
+| `size_mm` | nombre ou `null` | non | Hauteur des capitales en mm papier (2,5 par défaut). |
+| `target` | TargetInput | oui |  |
+| `text` | texte | oui |  |
+| `text_point` | tableau de nombre | oui | Point du texte, en mm de la vue. |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `annotation_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`, `view_not_found`.
+
+Schéma : [`commands/annotation.leader.schema.json`](commands/annotation.leader.schema.json)
+
+### `annotation.list`
+
+**read** : Renvoie les textes, repères et légendes d'une vue, champs remplacés et légendes recalculées.
+
+- En bref : entrée `{doc, view_id?}` ; sortie `{annotations}` ; requête
+- Pour chaque annotation : sorte (`text`, `leader`, `legend`), vue où elle est rangée, point, texte saisi et texte affiché (champs remplacés), pointe du repère, entrées courantes de la légende
+- Sans `view_id` : toutes les vues
+- Erreurs : `view_not_found`
+- Story : S07.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte ou `null` | non | Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe ; absente : toutes les vues. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `annotations` | tableau de ListedAnnotation | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/annotation.list.schema.json`](commands/annotation.list.schema.json)
+
+### `annotation.restore`
+
+**write** : Remet les textes, repères et légendes des vues (annulation des commandes d'annotation).
+
+- En bref : entrée `{doc, annotations}` ; sortie `{}` ; inverse d'elle-même
+- Inverse des commandes `annotation.*` et `legend.create` : remet les annotations de toutes les vues
+- Story : S07.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `annotations` | objet | oui | Annotations des vues à remettre. |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/annotation.restore.schema.json`](commands/annotation.restore.schema.json)
+
+### `annotation.text`
+
+**write** : Pose un texte libre sur une vue (plan, élévation, coupe) : plusieurs lignes, taille en mm papier, alignement, rotation, champs nom du projet, nom du niveau et date.
+
+- En bref : entrée `{doc, view_id, point, text, size_mm?, align?, rotation_deg?, annotation_id?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (supprime)
+- Vue : vue plan (le texte est rangé sur son niveau actif), identifiant d'élévation ou de coupe
+- Plusieurs lignes séparées par `\n` ; `point` est sur la ligne de base de la première, les suivantes dessous
+- `size_mm` : hauteur des capitales en mm papier (2,5 par défaut, de 0,5 à 100), la même au 1:50 et au 1:100
+- Champs remplacés à l'affichage par leur valeur courante : `{project.name}`, `{level.name}` (nom du niveau, de l'élévation ou de la coupe), `{date}` (jour de la dernière modification du projet)
+- Rendu dans le calque Textes : masqué avec lui ; calque « Annotations » des PDF et groupe `annotations` des SVG, texte sélectionnable
+- Erreurs : `view_not_found`, `invalid_input` (texte vide, taille hors bornes)
+- Story : S07.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `align` | `left`, `center`, `right` ou `null` | non |  |
+| `annotation_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `doc` | texte | oui | Document visé. |
+| `point` | tableau de nombre | oui | Point d'accroche (ligne de base de la première ligne), en mm de la vue. |
+| `rotation_deg` | nombre ou `null` | non | Rotation en degrés, sens trigonométrique. |
+| `size_mm` | nombre ou `null` | non | Hauteur des capitales en mm papier (2,5 par défaut). |
+| `text` | texte | oui | Texte, plusieurs lignes séparées par `\n` ; champs `{project.name}`, `{level.name}`, `{date}`. |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `annotation_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/annotation.text.schema.json`](commands/annotation.text.schema.json)
+
+### `annotation.update`
+
+**write** : Modifie un texte, un repère ou une légende.
+
+- En bref : entrée `{doc, annotation_id, point?, text?, size_mm?, align?, rotation_deg?, text_point?, target?, count?, categories?}` ; sortie `{annotation_id}` ; inverse : `annotation.restore` (valeurs précédentes)
+- Texte : `point`, `text`, `size_mm`, `align`, `rotation_deg` ; repère : `text`, `size_mm`, `text_point`, `target` ; légende : `point`, `size_mm`, `count`, `categories` (liste vide : toutes)
+- Un champ sans objet pour la sorte d'annotation est refusé (`invalid_input`)
+- Erreurs : `annotation_not_found`, `object_not_found`, `invalid_input`
+- Story : S07.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `align` | `left`, `center`, `right` ou `null` | non | Texte. |
+| `annotation_id` | texte | oui | Texte, repère ou légende. |
+| `categories` | tableau de texte ou `null` | non | Légende ; liste vide : toutes les catégories. |
+| `count` | booléen ou `null` | non | Légende. |
+| `doc` | texte | oui | Document visé. |
+| `point` | tableau de nombre ou `null` | non | Point du texte ou coin de la légende. |
+| `rotation_deg` | nombre ou `null` | non | Texte. |
+| `size_mm` | nombre ou `null` | non |  |
+| `target` | TargetInput ou `null` | non | Repère : nouveau point visé. |
+| `text` | texte ou `null` | non | Texte ou repère. |
+| `text_point` | tableau de nombre ou `null` | non | Repère : point du texte. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `annotation_id` | texte | oui |  |
+
+Erreurs : `annotation_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
+
+Schéma : [`commands/annotation.update.schema.json`](commands/annotation.update.schema.json)
 
 ## Archives (`archive.*`)
 
@@ -1720,6 +1910,46 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_name_taken`, `layer_not_found`, `view_not_found`.
 
 Schéma : [`commands/layer.update.schema.json`](commands/layer.update.schema.json)
+
+## Legend (`legend.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `legend.create` | write | Pose une légende vivante des symboles présents dans la vue, avec leur nombre si demandé. |
+
+### `legend.create`
+
+**write** : Pose une légende vivante des symboles présents dans la vue, avec leur nombre si demandé.
+
+- En bref : entrée `{doc, view_id, point, count?, categories?, size_mm?, legend_id?}` ; sortie `{legend_id, entries}` ; inverse : `annotation.restore` (supprime)
+- Légende vivante : une ligne par type de symbole présent dans la vue (symbole, libellé dans la langue du projet, nombre si `count`), recalculée à chaque rendu ; rien de dessiné sans symbole
+- Catégories : `electrical` (appareils électriques du niveau) ; d'autres viendront avec leurs symboles
+- `point` : coin haut gauche du cadre
+- Erreurs : `view_not_found`, `invalid_input` (catégorie inconnue)
+- Story : S07.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `categories` | tableau de texte ou `null` | non | Catégories de symboles retenues (`electrical`) ; absentes : toutes. |
+| `count` | booléen | non | Nombre d'occurrences de chaque symbole. |
+| `doc` | texte | oui | Document visé. |
+| `legend_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `point` | tableau de nombre | oui | Coin haut gauche de la légende, en mm de la vue. |
+| `size_mm` | nombre ou `null` | non | Hauteur des capitales en mm papier (2,5 par défaut). |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `entries` | tableau de LegendEntry | oui | Entrées au moment de la création ; elles suivent ensuite les symboles de la vue. |
+| `legend_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/legend.create.schema.json`](commands/legend.create.schema.json)
 
 ## Niveaux (`level.*`)
 
