@@ -78,6 +78,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
 | Surfaces (`surface.*`) | [`surface.report`](#surfacereport) |
+| Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.rules`](#takeoffrules) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.import`](#underlayimport), [`underlay.update`](#underlayupdate) |
@@ -5119,6 +5120,73 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema.json)
+
+## Takeoff (`takeoff.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `takeoff.compute` | read | Renvoie les lignes de métré du projet (catégorie d'ouvrage, quantité, unité, objets d'origine) et leurs totaux, regroupés par niveau, pièce, lot, phase ou lot de travaux. |
+| `takeoff.rules` | read | Renvoie les règles de métré en vigueur : unité, seuil de déduction des vides et lot de travaux de chaque catégorie. |
+
+### `takeoff.compute`
+
+**read** : Renvoie les lignes de métré du projet (catégorie d'ouvrage, quantité, unité, objets d'origine) et leurs totaux, regroupés par niveau, pièce, lot, phase ou lot de travaux.
+
+- En bref : entrée `{doc, group_by?, categories?, level_ids?, rules?}` ; sortie `{lines, totals, recomputed}` ; requête
+- Lignes : `line_id`, catégorie, lot de travaux (`trade`), clé de libellé, sorte (`kind`) et matériau éventuels, quantité, unité, pièce, lot, niveau, phase, objets d'origine (`object_ids`)
+- Catégories : `wall_layer` et `partition` (une ligne par couche, m² de face = longueur du tracé × hauteur, vides déduits au-delà du seuil), `lining` (une ligne par couche hors lame d'air, dans la pièce bordée), `floor_covering` et `ceiling` (m² de la pièce, matériau de finition s'il y en a un), `skirting` (ml : périmètre de la pièce moins les portes qui y donnent), `slab` (m³ net), `door`, `window`, `stair`, `electrical` (u, par sorte ; un bloc de n postes compte n), `finish` (m² par face finie, S06.7)
+- `group_by` : `level`, `room`, `lot`, `phase`, `trade`, combinables ; `totals` additionne par groupe et par ouvrage (catégorie, sorte, matériau, unité) ; sans `group_by`, totaux du projet
+- Règles : `data/takeoff/rules.fr.json`, puis la copie de l'utilisateur dans le stockage de l'application (`takeoff/rules.json`, même forme, champs partiels), puis `rules` de l'appel, catégorie par catégorie
+- Cache par objet : seules les lignes des objets touchés sont recalculées (`recomputed`) ; les finitions sont recalculées à chaque appel
+- Sanitaires et meubles : comptés quand ils existeront dans le modèle (E09, S14.4)
+- Erreurs : `level_not_found`, `invalid_input` (unité inconnue, seuil négatif)
+- Story : S17.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `categories` | tableau de texte ou `null` | non | Catégories retenues ; absentes : toutes. |
+| `doc` | texte | oui | Document visé. |
+| `group_by` | tableau de `level`, `room`, `lot`, `phase`, `trade` | non | Regroupements des totaux ; absents : totaux du projet. |
+| `level_ids` | tableau de texte ou `null` | non | Niveaux retenus ; absents : tous. |
+| `rules` | tableau de RuleOverride | non | Règles modifiées pour ce calcul, catégorie par catégorie. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lines` | tableau de Line | oui |  |
+| `recomputed` | entier (min 0) | oui | Objets dont les lignes ont été recalculées (les autres viennent du cache). |
+| `totals` | tableau de Total | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/takeoff.compute.schema.json`](commands/takeoff.compute.schema.json)
+
+### `takeoff.rules`
+
+**read** : Renvoie les règles de métré en vigueur : unité, seuil de déduction des vides et lot de travaux de chaque catégorie.
+
+- En bref : entrée `{doc}` ; sortie `{rules: [{category, unit, trade, deduct_openings_over_m2?, deduct_door_widths?}]}` ; requête
+- Règles en vigueur : fichier fourni complété par celui de l'utilisateur
+- Story : S17.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `rules` | tableau de Rule | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/takeoff.rules.schema.json`](commands/takeoff.rules.schema.json)
 
 ## Gabarits (`template.*`)
 

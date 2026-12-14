@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie les règles de métré en vigueur : unité, seuil de déduction des vides et lot de travaux de chaque catégorie.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "RulesInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Rule": {
+        "additionalProperties": false,
+        "description": "Règle de métré d'une catégorie d'ouvrage.",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "deduct_door_widths": {
+            "description": "Plinthes : largeur des portes retirée.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "deduct_openings_over_m2": {
+            "description": "Un vide n'est déduit que si sa surface dépasse ce seuil, en m².",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "trade": {
+            "description": "Lot de travaux (`structure`, `drywall`, `joinery`, `flooring`, `electrical`,\n`finishes`…).",
+            "type": "string"
+          },
+          "unit": {
+            "description": "`m2`, `ml`, `m3` ou `u`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "unit",
+          "trade"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "rules": {
+        "items": {
+          "$ref": "#/$defs/Rule"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "rules"
+    ],
+    "title": "RulesOutput",
+    "type": "object"
+  },
+  "title": "takeoff.rules"
+}

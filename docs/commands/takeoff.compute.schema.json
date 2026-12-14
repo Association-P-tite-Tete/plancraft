@@ -1,0 +1,314 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie les lignes de métré du projet (catégorie d'ouvrage, quantité, unité, objets d'origine) et leurs totaux, regroupés par niveau, pièce, lot, phase ou lot de travaux.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "GroupBy": {
+        "description": "Clés de regroupement.",
+        "enum": [
+          "level",
+          "room",
+          "lot",
+          "phase",
+          "trade"
+        ],
+        "type": "string"
+      },
+      "RuleOverride": {
+        "additionalProperties": false,
+        "description": "Modification d'une règle : seuls les champs donnés changent.",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "deduct_door_widths": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "deduct_openings_over_m2": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "trade": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "category"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "categories": {
+        "description": "Catégories retenues ; absentes : toutes.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "group_by": {
+        "description": "Regroupements des totaux ; absents : totaux du projet.",
+        "items": {
+          "$ref": "#/$defs/GroupBy"
+        },
+        "type": "array"
+      },
+      "level_ids": {
+        "description": "Niveaux retenus ; absents : tous.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "rules": {
+        "description": "Règles modifiées pour ce calcul, catégorie par catégorie.",
+        "items": {
+          "$ref": "#/$defs/RuleOverride"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ComputeInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Group": {
+        "description": "Groupe d'un total.",
+        "properties": {
+          "level_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lot_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phase": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trade": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Line": {
+        "description": "Ligne de métré.",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "description_key": {
+            "description": "Clé de traduction du libellé de la catégorie.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Sorte précise : type d'ouverture, d'appareil…",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "line_id": {
+            "description": "Identifiant stable : catégorie, objet et partie.",
+            "type": "string"
+          },
+          "lot_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "material_id": {
+            "description": "Matériau de la couche ou de la finition.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "object_ids": {
+            "description": "Objets qui produisent la ligne (REQ-09).",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "phase": {
+            "description": "État de phase de l'objet (`kept`, `demolished`, `new`) s'il en a une.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "description": "Quantité, arrondie au centième (m², ml, m³) ou entière (u).",
+            "format": "double",
+            "type": "number"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trade": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "line_id",
+          "category",
+          "trade",
+          "description_key",
+          "quantity",
+          "unit",
+          "level_id",
+          "object_ids"
+        ],
+        "type": "object"
+      },
+      "Total": {
+        "description": "Total d'un ouvrage (catégorie, sorte, matériau, unité) dans un groupe.",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "group": {
+            "$ref": "#/$defs/Group"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "material_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "object_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "quantity": {
+            "format": "double",
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "category",
+          "quantity",
+          "unit",
+          "object_ids"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "lines": {
+        "items": {
+          "$ref": "#/$defs/Line"
+        },
+        "type": "array"
+      },
+      "recomputed": {
+        "description": "Objets dont les lignes ont été recalculées (les autres viennent du cache).",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "totals": {
+        "items": {
+          "$ref": "#/$defs/Total"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "lines",
+      "totals",
+      "recomputed"
+    ],
+    "title": "ComputeOutput",
+    "type": "object"
+  },
+  "title": "takeoff.compute"
+}

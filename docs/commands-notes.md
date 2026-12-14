@@ -1683,3 +1683,21 @@ de PDF y est rasterisée à la finesse du zoom.
 - En bref : entrée `{doc, materials, finishes}` ; sortie `{}` ; inverse d'elle-même
 - Inverse des commandes `material.create` et `material.apply`
 - Story : S06.7
+
+## takeoff.compute
+
+- En bref : entrée `{doc, group_by?, categories?, level_ids?, rules?}` ; sortie `{lines, totals, recomputed}` ; requête
+- Lignes : `line_id`, catégorie, lot de travaux (`trade`), clé de libellé, sorte (`kind`) et matériau éventuels, quantité, unité, pièce, lot, niveau, phase, objets d'origine (`object_ids`)
+- Catégories : `wall_layer` et `partition` (une ligne par couche, m² de face = longueur du tracé × hauteur, vides déduits au-delà du seuil), `lining` (une ligne par couche hors lame d'air, dans la pièce bordée), `floor_covering` et `ceiling` (m² de la pièce, matériau de finition s'il y en a un), `skirting` (ml : périmètre de la pièce moins les portes qui y donnent), `slab` (m³ net), `door`, `window`, `stair`, `electrical` (u, par sorte ; un bloc de n postes compte n), `finish` (m² par face finie, S06.7)
+- `group_by` : `level`, `room`, `lot`, `phase`, `trade`, combinables ; `totals` additionne par groupe et par ouvrage (catégorie, sorte, matériau, unité) ; sans `group_by`, totaux du projet
+- Règles : `data/takeoff/rules.fr.json`, puis la copie de l'utilisateur dans le stockage de l'application (`takeoff/rules.json`, même forme, champs partiels), puis `rules` de l'appel, catégorie par catégorie
+- Cache par objet : seules les lignes des objets touchés sont recalculées (`recomputed`) ; les finitions sont recalculées à chaque appel
+- Sanitaires et meubles : comptés quand ils existeront dans le modèle (E09, S14.4)
+- Erreurs : `level_not_found`, `invalid_input` (unité inconnue, seuil négatif)
+- Story : S17.1
+
+## takeoff.rules
+
+- En bref : entrée `{doc}` ; sortie `{rules: [{category, unit, trade, deduct_openings_over_m2?, deduct_door_widths?}]}` ; requête
+- Règles en vigueur : fichier fourni complété par celui de l'utilisateur
+- Story : S17.1

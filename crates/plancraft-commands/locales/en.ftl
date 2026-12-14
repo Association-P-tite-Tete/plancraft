@@ -530,3 +530,19 @@ material-restore-summary = Restores the project materials and finishes (undo of 
 material-areas-summary = Returns the area covered by each finish material (walls, floors, ceilings, slabs), for quantities.
 error-target-not-found = Target “{ $target }” does not exist.
 error-license-required = The texture must have a declared free licence (CC0 or CC-BY, SPDX identifier).
+
+## Quantities (S17.1)
+takeoff-compute-summary = Returns the project quantity lines (work category, quantity, unit, source objects) and their totals, grouped by level, room, lot, phase or trade.
+takeoff-rules-summary = Returns the quantity rules in force: unit, opening deduction threshold and trade of each category.
+takeoff-category-wall-layer = Wall layer
+takeoff-category-partition = Partition
+takeoff-category-lining = Lining
+takeoff-category-floor-covering = Floor covering
+takeoff-category-ceiling = Ceiling
+takeoff-category-skirting = Skirting
+takeoff-category-slab = Slab
+takeoff-category-door = Door
+takeoff-category-window = Window
+takeoff-category-stair = Staircase
+takeoff-category-electrical = Electrical device
+takeoff-category-finish = Finish

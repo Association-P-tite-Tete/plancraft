@@ -318,6 +318,8 @@ pub struct Document {
     /// Propositions en attente de validation (S13.2), par identifiant ; état de session, non
     /// enregistré dans le fichier. Partagées pour que la copie du document reste légère.
     pub proposals: BTreeMap<String, Arc<crate::proposal::Proposal>>,
+    /// Lignes de métré gardées par objet (S17.1/REQ-10) ; état de session.
+    pub takeoff: crate::takeoff::CacheCell,
 }
 
 /// État de sauvegarde d'un document : révision courante (chaque modification ou annulation
@@ -351,6 +353,7 @@ impl Document {
             views: crate::view::default_views(),
             views_3d: crate::view3d::default_views(),
             proposals: BTreeMap::new(),
+            takeoff: crate::takeoff::CacheCell::default(),
         }
     }
 }
@@ -669,6 +672,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::annotation::register(reg)?;
     crate::notes::register(reg)?;
     crate::material::register(reg)?;
+    crate::takeoff::register(reg)?;
     crate::proposal::register(reg)?;
     crate::underlay::register(reg)?;
     crate::history::register(reg)
