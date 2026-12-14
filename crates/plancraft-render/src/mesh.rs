@@ -130,21 +130,13 @@ impl Mesh {
         s: &CategoryStyle,
         scale: f64,
     ) {
-        let width = s.stroke_mm * scale;
-        match s.dash {
-            Dash::Solid => self.stroke(points, closed, origin, width, s.color),
-            Dash::Dashed { on_mm, off_mm } => {
-                let mut pts = points.to_vec();
-                if closed {
-                    if let Some(first) = points.first() {
-                        pts.push(*first);
-                    }
-                }
-                for d in dashes(&pts, on_mm * scale, off_mm * scale) {
-                    self.stroke(&d, false, origin, width, s.color);
-                }
-            }
-        }
+        paint_styled(
+            &mut MeshPainter { mesh: self, origin },
+            points,
+            closed,
+            s,
+            scale,
+        );
     }
 }
 
@@ -199,6 +191,56 @@ pub fn tint(c: [u8; 4]) -> [u8; 4] {
     [l(c[0]), l(c[1]), l(c[2]), 255]
 }
 
+/// Surface de dessin : le même code de dessin des éléments ([`paint_item`]) sert l'écran (pavage
+/// en triangles, [`Mesh`]) et l'export PDF (S11.3). Points en mm du projet, épaisseurs en mm du
+/// projet.
+pub trait Painter {
+    /// Remplit un polygone.
+    fn fill(&mut self, polygon: &[Point], color: [u8; 4]);
+    /// Trace une ligne brisée de largeur `width`.
+    fn stroke(&mut self, points: &[Point], closed: bool, width: f64, color: [u8; 4]);
+}
+
+/// Pavage autour d'une origine (sommets `f32` relatifs).
+struct MeshPainter<'a> {
+    mesh: &'a mut Mesh,
+    origin: Point,
+}
+
+impl Painter for MeshPainter<'_> {
+    fn fill(&mut self, polygon: &[Point], color: [u8; 4]) {
+        self.mesh.fill(polygon, self.origin, color);
+    }
+    fn stroke(&mut self, points: &[Point], closed: bool, width: f64, color: [u8; 4]) {
+        self.mesh.stroke(points, closed, self.origin, width, color);
+    }
+}
+
+/// Trait d'une catégorie : plein ou en tirets, épaisseur en mm papier à l'échelle.
+pub fn paint_styled(
+    p: &mut impl Painter,
+    points: &[Point],
+    closed: bool,
+    s: &CategoryStyle,
+    scale: f64,
+) {
+    let width = s.stroke_mm * scale;
+    match s.dash {
+        Dash::Solid => p.stroke(points, closed, width, s.color),
+        Dash::Dashed { on_mm, off_mm } => {
+            let mut pts = points.to_vec();
+            if closed {
+                if let Some(first) = points.first() {
+                    pts.push(*first);
+                }
+            }
+            for d in dashes(&pts, on_mm * scale, off_mm * scale) {
+                p.stroke(&d, false, width, s.color);
+            }
+        }
+    }
+}
+
 /// Pavage d'un élément, habillé de l'apparence de son état de phase s'il en a une (S16.1) :
 /// couleur et trait de l'état ; aplat clair ou hachures de la couleur de l'état à la place des
 /// hachures des matériaux.
@@ -209,6 +251,29 @@ pub fn item_mesh_phased(
     scale: f64,
     origin: Point,
 ) -> Mesh {
+    let mut m = Mesh::default();
+    paint_item(
+        &mut MeshPainter {
+            mesh: &mut m,
+            origin,
+        },
+        item,
+        style,
+        look,
+        scale,
+    );
+    m
+}
+
+/// Dessin d'un élément dans un style, à l'échelle `1:scale`, sur une surface quelconque :
+/// remplissage, hachures (des matériaux ou de l'état de phase), limites de couches, contour.
+pub fn paint_item(
+    m: &mut impl Painter,
+    item: &Item,
+    style: &Style,
+    look: Option<&PhaseLook>,
+    scale: f64,
+) {
     let mut cat = style.category(crate::scene::base_category(&item.category));
     let hatch = look.map_or(PhaseHatch::None, |l| l.hatch);
     if let Some(l) = look {
@@ -218,10 +283,9 @@ pub fn item_mesh_phased(
             cat.fill = cat.fill.map(|_| tint(l.color));
         }
     }
-    let mut m = Mesh::default();
     if let Shape::Polygon(poly) = &item.shape {
         if let Some(fill) = cat.fill {
-            m.fill(poly, origin, fill);
+            m.fill(poly, fill);
         }
         // Hachures de l'état sur les parties coupées (S16.1/REQ-06, REQ-07).
         if cat.fill.is_some() && matches!(hatch, PhaseHatch::Diagonal | PhaseHatch::Cross) {
@@ -232,7 +296,7 @@ pub fn item_mesh_phased(
                 color: cat.color,
             };
             for s in hatch::segments(poly, &h, scale) {
-                m.stroke(&s, false, origin, HATCH_STROKE_MM * scale, h.color);
+                m.stroke(&s, false, HATCH_STROKE_MM * scale, h.color);
             }
         }
     }
@@ -243,18 +307,12 @@ pub fn item_mesh_phased(
         if hatch == PhaseHatch::None {
             if let Some(h) = hatch::pattern(&layer.material) {
                 for s in hatch::segments(&layer.polygon, &h, scale) {
-                    m.stroke(&s, false, origin, HATCH_STROKE_MM * scale, h.color);
+                    m.stroke(&s, false, HATCH_STROKE_MM * scale, h.color);
                 }
             }
         }
         // Limite entre couches : trait fin de la couleur du contour.
-        m.stroke(
-            &layer.polygon,
-            true,
-            origin,
-            HATCH_STROKE_MM * scale,
-            cat.color,
-        );
+        m.stroke(&layer.polygon, true, HATCH_STROKE_MM * scale, cat.color);
     }
     if item.stroke {
         let pts = item.shape.points();
@@ -262,13 +320,12 @@ pub fn item_mesh_phased(
         let looped =
             matches!(item.shape, Shape::Polyline(_)) && pts.len() > 2 && pts.first() == pts.last();
         if looped {
-            m.styled(&pts[..pts.len() - 1], true, origin, &cat, scale);
+            paint_styled(m, &pts[..pts.len() - 1], true, &cat, scale);
         } else {
             let closed = matches!(item.shape, Shape::Polygon(_));
-            m.styled(pts, closed, origin, &cat, scale);
+            paint_styled(m, pts, closed, &cat, scale);
         }
     }
-    m
 }
 
 /// Lignes de grille sur la partie `visible`, pas `step` (mm), d'un pixel d'épaisseur (`px_mm` :

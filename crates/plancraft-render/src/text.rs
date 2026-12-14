@@ -330,6 +330,41 @@ pub fn strokes(text: &str, at: Point, h: f64, align: Align) -> Vec<Vec<Point>> {
     out
 }
 
+/// Repère d'un texte posé (S11.3) : `[début de la ligne de base, fin de la ligne de base, haut
+/// du début]`, pour le texte `text` de hauteur `h` posé comme par [`strokes`].
+pub fn anchor_points(text: &str, at: Point, h: f64, align: Align) -> Vec<Point> {
+    let w = width(text, h);
+    let x0 = match align {
+        Align::Left => at[0],
+        Align::Center => at[0] - w / 2.0,
+        Align::Right => at[0] - w,
+    };
+    vec![[x0, at[1]], [x0 + w, at[1]], [x0, at[1] + h]]
+}
+
+/// Élément repère d'un texte (S11.3) : ne se dessine pas ; l'export PDF y écrit le texte
+/// sélectionnable, par-dessus ses traits.
+pub fn anchor_item(
+    level: plancraft_model::ProjectId,
+    object: plancraft_model::ProjectId,
+    text: &str,
+    points: Vec<Point>,
+) -> crate::scene::Item {
+    crate::scene::Item {
+        object_id: object,
+        level_id: level,
+        category: TEXT_ANCHOR.into(),
+        version: crate::model::fingerprint(&points) ^ text.len() as u64,
+        shape: crate::scene::Shape::Polyline(points),
+        layers: Vec::new(),
+        stroke: false,
+        text: Some(text.to_owned()),
+    }
+}
+
+/// Catégorie des repères de texte.
+pub const TEXT_ANCHOR: &str = "text_anchor";
+
 /// Vrai si chaque caractère du texte (hors espace) a un dessin.
 pub fn drawable(text: &str) -> bool {
     text.chars()

@@ -19,6 +19,7 @@ const DOT_MM: f64 = 1.0;
 
 fn item(level: ProjectId, object: ProjectId, category: &str, shape: Shape) -> Item {
     Item {
+        text: None,
         object_id: object,
         level_id: level,
         category: category.into(),
@@ -215,6 +216,12 @@ fn push_label(l: &Label, level: ProjectId, object: ProjectId, out: &mut Vec<Item
     for s in label_strokes(l) {
         out.push(item(level, object, "text", Shape::Polyline(s)));
     }
+    let (c, s) = (l.angle.cos(), l.angle.sin());
+    let anchor = text::anchor_points(&l.text, [0.0, -l.height / 2.0], l.height, Align::Center)
+        .into_iter()
+        .map(|[x, y]| [l.at[0] + x * c - y * s, l.at[1] + x * s + y * c])
+        .collect();
+    out.push(text::anchor_item(level, object, &l.text, anchor));
     // Texte forcé (S07.2/REQ-09) : souligné, pour le distinguer d'une valeur mesurée.
     if l.forced {
         let (c, s) = (l.angle.cos(), l.angle.sin());

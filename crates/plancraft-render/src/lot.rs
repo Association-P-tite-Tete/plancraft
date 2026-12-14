@@ -75,6 +75,7 @@ pub fn legend(p: &Project, at: Point, scale: f64, level: ProjectId) -> Scene {
     let text_item = |s: &str, at: Point, items: &mut Vec<Item>| {
         for stroke in text::strokes(s, at, h, Align::Left) {
             items.push(Item {
+                text: None,
                 object_id: ProjectId::nil(),
                 level_id: level,
                 category: "text".into(),
@@ -84,6 +85,12 @@ pub fn legend(p: &Project, at: Point, scale: f64, level: ProjectId) -> Scene {
                 stroke: true,
             });
         }
+        items.push(text::anchor_item(
+            level,
+            ProjectId::nil(),
+            s,
+            text::anchor_points(s, at, h, Align::Left),
+        ));
     };
     text_item(
         &tr("legend-lots-title"),
@@ -101,6 +108,7 @@ pub fn legend(p: &Project, at: Point, scale: f64, level: ProjectId) -> Scene {
         let l = look(p, lot);
         scene.phase_looks.insert(key(lot.id), l);
         scene.items.push(Item {
+            text: None,
             object_id: lot.id,
             level_id: level,
             category: format!("room@{}", key(lot.id)),

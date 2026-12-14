@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Exporte des feuilles en PDF vectoriel, une page par feuille, à l'échelle exacte (polices intégrées, PDF/A-2b en option).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "io_error",
+    "sheet_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "image_dpi": {
+        "description": "Résolution des images intégrées (logo), en points par pouce ; 300 par défaut.",
+        "format": "uint32",
+        "maximum": 1200,
+        "minimum": 72,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "layers": {
+        "description": "Catégories d'objets en calques PDF masquables.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "path": {
+        "description": "Fichier `.pdf` écrit.",
+        "type": "string"
+      },
+      "pdfa": {
+        "description": "PDF/A-2b (archivage).",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "sheet_ids": {
+        "description": "Feuilles exportées, une page chacune, dans cet ordre ; absent : toutes, dans l'ordre de\nleur numéro.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "path"
+    ],
+    "title": "ExportPdfInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "bytes": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "pages": {
+        "description": "Nombre de pages (une par feuille).",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "path": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "path",
+      "pages",
+      "bytes"
+    ],
+    "title": "ExportPdfOutput",
+    "type": "object"
+  },
+  "title": "export.pdf"
+}

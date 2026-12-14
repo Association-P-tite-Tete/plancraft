@@ -154,16 +154,18 @@ pub fn formats() -> Vec<Format> {
         planned(
             "svg", "SVG des vues", "SVG 1.1", Write, ".svg", OWN, OWN_LICENSE, "S12.10",
         ),
-        planned(
-            "pdf",
-            "PDF vectoriel des planches",
-            "PDF 1.7, PDF/A-2b",
-            Write,
-            ".pdf",
-            "krilla",
-            "MIT OR Apache-2.0",
-            "S11.3",
-        ),
+        Format {
+            id: "pdf",
+            name: "PDF vectoriel des planches",
+            version: "PDF 1.7, PDF/A-2b".into(),
+            direction: Write,
+            level: Level::Complete,
+            missing: vec![],
+            extension: ".pdf",
+            library: "krilla",
+            license: "MIT OR Apache-2.0",
+            story: "S11.3",
+        },
         Format {
             id: "pdf_underlay",
             name: "PDF ou image en calque de décalque",

@@ -40,6 +40,7 @@ pub fn items(p: &Project, level: &Level, drawn: &[Item]) -> Vec<Item> {
             let mut closed = parcel.polygon.clone();
             closed.push(parcel.polygon[0]);
             out.push(Item {
+                text: None,
                 object_id: parcel.id,
                 level_id: level.id,
                 category: "parcel".into(),
@@ -70,6 +71,7 @@ pub fn items(p: &Project, level: &Level, drawn: &[Item]) -> Vec<Item> {
     let salt = angle.to_bits();
     let mut push = |shape: Shape| {
         out.push(Item {
+            text: None,
             object_id: ProjectId::nil(),
             level_id: level.id,
             category: "north_arrow".into(),

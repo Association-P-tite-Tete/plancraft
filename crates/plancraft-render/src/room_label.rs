@@ -21,6 +21,7 @@ pub const CATEGORY: &str = "text";
 
 fn item(level: ProjectId, room: ProjectId, shape: Shape) -> Item {
     Item {
+        text: None,
         object_id: room,
         level_id: level,
         category: CATEGORY.into(),
@@ -57,6 +58,12 @@ pub fn label_items(label: &RoomLabel, style: &RoomLabelStyle, scale: u32) -> Vec
                 out.push(item(label.level_id, label.room_id, Shape::Polyline(stroke)));
             }
         }
+        out.push(text::anchor_item(
+            label.level_id,
+            label.room_id,
+            line,
+            text::anchor_points(line, [cx, base], h, Align::Center),
+        ));
     }
     if style.frame {
         let m = FRAME_MARGIN * h;

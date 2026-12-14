@@ -49,7 +49,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Électricité (`elec.*`) | [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
-| Exports (`export.*`) | [`export.ifc`](#exportifc) |
+| Exports (`export.*`) | [`export.ifc`](#exportifc), [`export.pdf`](#exportpdf) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Échanges (`io.*`) | [`io.formats.list`](#ioformatslist) |
@@ -1219,6 +1219,7 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `export.ifc` | read | Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces). |
+| `export.pdf` | read | Exporte des feuilles en PDF vectoriel, une page par feuille, à l'échelle exacte (polices intégrées, PDF/A-2b en option). |
 
 ### `export.ifc`
 
@@ -1253,6 +1254,44 @@ Sortie :
 Erreurs : `command_not_found`, `document_not_found`, `invalid_input`, `io_error`, `unsupported_schema`.
 
 Schéma : [`commands/export.ifc.schema.json`](commands/export.ifc.schema.json)
+
+### `export.pdf`
+
+**read** : Exporte des feuilles en PDF vectoriel, une page par feuille, à l'échelle exacte (polices intégrées, PDF/A-2b en option).
+
+- En bref : entrée `{doc, path, sheet_ids?, image_dpi?, layers?, pdfa?}` ; sortie `{path, pages, bytes}` ; sans annulation (fichier écrit)
+- Une page par feuille, à la taille exacte du papier ; toutes les feuilles dans l'ordre de leur numéro par défaut, sinon celles de `sheet_ids` dans l'ordre donné
+- Même dessin que l'image de la feuille (`view.render`) : traits, remplissages et hachures en tracés vectoriels, en mm papier, donc à l'échelle exacte à l'impression à 100 %
+- Textes : leurs traits, comme à l'écran, et par-dessus le même texte écrit avec DejaVu Sans intégrée (transparent) : sélectionnable et extractible
+- Logo du cartouche en image, réduit à `image_dpi` (300 par défaut) ; métadonnées : titre = nom du projet, auteur = société du concepteur, sujet, date
+- `pdfa: true` : PDF/A-2b, validé par veraPDF en CI
+- `layers: true` : un calque PDF masquable par catégorie d'objets (murs, cotes, pièces, cadre et cartouche…), nommé dans la langue du projet, tous visibles à l'ouverture ; le texte sélectionnable suit le calque de ses traits ; compatible avec `pdfa`
+- Commande longue : servie en tâche aux clients MCP qui le demandent
+- Erreurs : `sheet_not_found` (chemin `/sheet_ids/<i>`), `invalid_input` (aucune feuille), `io_error`
+- Story : S11.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `image_dpi` | entier ou `null` (min 72, max 1200) | non | Résolution des images intégrées (logo), en points par pouce ; 300 par défaut. |
+| `layers` | booléen ou `null` | non | Catégories d'objets en calques PDF masquables. |
+| `path` | texte | oui | Fichier `.pdf` écrit. |
+| `pdfa` | booléen ou `null` | non | PDF/A-2b (archivage). |
+| `sheet_ids` | tableau de texte ou `null` | non | Feuilles exportées, une page chacune, dans cet ordre ; absent : toutes, dans l'ordre de leur numéro. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bytes` | entier (min 0) | oui |  |
+| `pages` | entier (min 0) | oui | Nombre de pages (une par feuille). |
+| `path` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `sheet_not_found`.
+
+Schéma : [`commands/export.pdf.schema.json`](commands/export.pdf.schema.json)
 
 ## Types de planchers (`floortype.*`)
 

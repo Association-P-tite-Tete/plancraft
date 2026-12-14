@@ -78,17 +78,58 @@ jobs:
       - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest
       - run: python3 scripts/ci/check_ifc.py target/tmp/plancraft-reference.ifc data/ids/export-ifc.ids
 
+  # Export PDF du projet de référence (S11.3) : contrôles poppler (page A0, aucune image, polices
+  # intégrées, texte extractible, taille) et validation PDF/A-2b par veraPDF (REQ-11). poppler et
+  # veraPDF sont des outils de CI, jamais liés au produit.
+  pdf:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p plancraft-render --test pdf
+      - run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
+      - run: python3 scripts/ci/check_pdf.py target/tmp/plancraft-reference.pdf | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - name: Validation PDF/A-2b par veraPDF (REQ-11, avec calques REQ-07)
+        run: |
+          curl -sSLo /tmp/vera.zip https://software.verapdf.org/releases/verapdf-installer.zip
+          unzip -q /tmp/vera.zip -d /tmp/vera
+          cat > /tmp/vera/auto.xml <<'XML'
+          <?xml version="1.0" encoding="UTF-8" standalone="no"?>
+          <AutomatedInstallation langpack="eng">
+            <com.izforge.izpack.panels.htmlhello.HTMLHelloPanel id="welcome"/>
+            <com.izforge.izpack.panels.target.TargetPanel id="install_dir"><installpath>/tmp/verapdf</installpath></com.izforge.izpack.panels.target.TargetPanel>
+            <com.izforge.izpack.panels.packs.PacksPanel id="sdk_pack_select">
+              <pack index="0" name="veraPDF GUI" selected="true"/>
+              <pack index="1" name="veraPDF Batch files" selected="true"/>
+              <pack index="2" name="veraPDF Validation model" selected="false"/>
+              <pack index="3" name="veraPDF Documentation" selected="false"/>
+              <pack index="4" name="veraPDF Sample Plugins" selected="false"/>
+            </com.izforge.izpack.panels.packs.PacksPanel>
+            <com.izforge.izpack.panels.install.InstallPanel id="install"/>
+            <com.izforge.izpack.panels.finish.FinishPanel id="finish"/>
+          </AutomatedInstallation>
+          XML
+          java -jar /tmp/vera/verapdf-greenfield-*/verapdf-izpack-installer-*.jar /tmp/vera/auto.xml
+          /tmp/verapdf/verapdf --version | head -1 | tee -a "$GITHUB_STEP_SUMMARY"
+          for f in target/tmp/plancraft-reference-pdfa.pdf target/tmp/plancraft-reference-calques-pdfa.pdf; do
+            /tmp/verapdf/verapdf --flavour 2b --format text "$f" | tee -a "$GITHUB_STEP_SUMMARY"
+            /tmp/verapdf/verapdf --flavour 2b --format text "$f" | grep -q '^PASS'
+          done
+
   # Contrôle obligatoire de la branche protégée (REQ-09) : le ruleset exige un contrôle nommé « rust ».
   # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.
   rust:
     if: always()
-    needs: [build, wasm32, ifc]
+    needs: [build, wasm32, ifc, pdf]
     runs-on: ubuntu-latest
     steps:
       - name: Résultat des jobs Rust
         run: |
-          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}"
-          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success"
+          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, pdf: ${{ needs.pdf.result }}"
+          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.pdf.result }}" = "success"
 
   stories:
     runs-on: ubuntu-latest

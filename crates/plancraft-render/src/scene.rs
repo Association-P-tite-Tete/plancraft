@@ -52,6 +52,10 @@ pub struct Item {
     pub stroke: bool,
     /// Version de l'objet : le pavage mis en cache est refait quand elle change.
     pub version: u64,
+    /// Texte posé (S11.3) : l'élément ne se dessine pas, il situe le texte dont les traits sont
+    /// des éléments voisins. Forme : ligne brisée `[début de la ligne de base, fin de la ligne de
+    /// base, haut du début]`. L'export PDF y écrit le texte, sélectionnable.
+    pub text: Option<String>,
 }
 
 impl Item {

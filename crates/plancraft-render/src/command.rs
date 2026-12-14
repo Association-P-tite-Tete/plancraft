@@ -487,6 +487,7 @@ impl Query<Workspace> for ViewRender {
                 // Fond blanc sous le repère, pour le lire par-dessus les traits.
                 let (hw, hh) = (half[0] - 0.5 * h, 0.75 * h);
                 scene.items.push(Item {
+                    text: None,
                     object_id: ProjectId::nil(),
                     level_id: level.unwrap_or_default(),
                     category: "label_background".into(),
@@ -502,6 +503,7 @@ impl Query<Workspace> for ViewRender {
                 });
                 for seg in label(&text, c, h) {
                     scene.items.push(Item {
+                        text: None,
                         object_id: ProjectId::nil(),
                         level_id: level.unwrap_or_default(),
                         category: "label".into(),
@@ -608,6 +610,8 @@ pub fn registry() -> Registry<Workspace> {
     reg.register_query(ViewRender::new(Adapter::Auto))
         .expect("view.render valide");
     reg.register_query(View3dPick).expect("view.3d.pick valide");
+    reg.register_query(crate::pdf::ExportPdf)
+        .expect("export.pdf valide");
     reg.register_query(crate::proposal::ProposalPreview::new(Adapter::Auto))
         .expect("proposal.preview valide");
     // Commandes de test (S02.6) : seulement si la variable d'environnement les demande.
