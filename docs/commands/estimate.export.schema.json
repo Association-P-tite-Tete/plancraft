@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Exporte l'estimation en XLSX, ODS ou CSV : une feuille par regroupement et une synthèse, montants en nombres et totaux en formules.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "write_failed"
+  ],
+  "input": {
+    "$defs": {
+      "EstimateGroupBy": {
+        "description": "Regroupements des totaux.",
+        "oneOf": [
+          {
+            "const": "lot",
+            "description": "Lot de copropriété (S05.5).",
+            "type": "string"
+          },
+          {
+            "const": "phase",
+            "description": "État de phase (S16.3).",
+            "type": "string"
+          },
+          {
+            "const": "trade",
+            "description": "Lot de travaux.",
+            "type": "string"
+          }
+        ]
+      },
+      "Override": {
+        "additionalProperties": false,
+        "description": "Réglage d'une ligne ou d'un lot de travaux (REQ-05).",
+        "properties": {
+          "code": {
+            "description": "Code du prix à appliquer à la ligne (avec `line_id` seulement).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line_id": {
+            "description": "Ligne de métré visée ; ou bien `trade`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "margin_pct": {
+            "description": "Marge en pour cent, à la place de la marge globale.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "trade": {
+            "description": "Lot de travaux visé (toutes ses lignes).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "TableFormat": {
+        "description": "Format du fichier.",
+        "enum": [
+          "xlsx",
+          "ods",
+          "csv"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "format": {
+        "$ref": "#/$defs/TableFormat"
+      },
+      "group_by": {
+        "description": "Une feuille par groupe (classeurs) ; absents : une seule feuille de lignes.",
+        "items": {
+          "$ref": "#/$defs/EstimateGroupBy"
+        },
+        "type": "array"
+      },
+      "locale": {
+        "description": "Langue des libellés et des nombres (`fr`, `en`…) ; absente : celle du projet.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "margin_pct": {
+        "description": "Marge globale, comme `estimate.build`.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "overrides": {
+        "description": "Réglages par ligne ou lot de travaux, comme `estimate.build`.",
+        "items": {
+          "$ref": "#/$defs/Override"
+        },
+        "type": "array"
+      },
+      "path": {
+        "description": "Fichier à écrire.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "path",
+      "format"
+    ],
+    "title": "EstimateExportInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "path": {
+        "type": "string"
+      },
+      "rows": {
+        "description": "Lignes de métré ou d'estimation écrites.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "sheets": {
+        "description": "Feuilles du classeur ; absentes en CSV.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "path",
+      "rows"
+    ],
+    "title": "ExportOutput",
+    "type": "object"
+  },
+  "title": "estimate.export"
+}

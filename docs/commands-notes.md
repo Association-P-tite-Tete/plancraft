@@ -1839,3 +1839,21 @@ de PDF y est rasterisée à la finesse du zoom.
 - Le métré change : l'estimation suivante suit, avec les prix copiés dans le projet
 - Erreurs : `invalid_input` (marge hors de -100 à 1 000 %, réglage sans cible ou à deux cibles, `code` sans `line_id`)
 - Story : S17.4
+
+## estimate.export
+
+- En bref : entrée `{doc, path, format: "xlsx"|"ods"|"csv", group_by?: ["lot"|"phase"|"trade"], locale?, margin_pct?, overrides?}` ; sortie `{path, sheets?, rows}` ; requête (le projet n'est pas modifié, seul le fichier est écrit)
+- Lignes et marges comme `estimate.build` ; colonnes : code, libellé, lot de travaux, phase, pièce, quantité, unité, prix unitaire HT, marge, total HT, puis taux de TVA
+- XLSX (Office Open XML) et ODS (OpenDocument) : une feuille par regroupement (une seule feuille de lignes sans `group_by`) avec sa ligne Total HT, puis une feuille de synthèse (total HT de chaque feuille, total HT, base et TVA par taux, total TTC)
+- Quantités et montants écrits comme nombres avec format d'affichage (décimales selon l'unité, euros, pourcentages) ; total de ligne `ROUND(quantité × prix × (1 + marge), 2)`, totaux de feuille et de synthèse en formules (`SUM`, `SUMIF` par taux), chacune avec la valeur calculée par le logiciel ; le XLSX demande un recalcul à l'ouverture
+- CSV : UTF-8 avec BOM, une ligne par ligne d'estimation ; en français `;` et virgule décimale, en anglais `,` et point
+- Langue des en-têtes, libellés et nombres : `locale`, sinon celle des documents du projet
+- Erreurs : `write_failed` (fichier impossible à écrire, avec `path`), `invalid_input`
+- Story : S17.6
+
+## takeoff.export
+
+- En bref : entrée `{doc, path, format, group_by?, locale?}` ; sortie `{path, sheets?, rows}` ; requête
+- Lignes de métré sans prix : libellé, lot de travaux, phase, pièce, niveau, quantité, unité ; une feuille par regroupement en XLSX et ODS
+- Erreurs : `write_failed`
+- Story : S17.6
