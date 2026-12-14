@@ -125,6 +125,7 @@ pub(crate) fn instantiate(
         modified_at: base.modified_at,
         // Copiés du gabarit (REQ-02) : niveaux, calques, préférences, fiche concepteur.
         display_units: t.display_units,
+        locale: t.locale,
         preferences: t.preferences,
         wall_types: t.wall_types,
         floor_types: t.floor_types,

@@ -28,7 +28,7 @@ const MAX_SLOPE_DEG: f64 = 89.0;
 /// la règle (non vérifiée).
 pub fn threshold(p: &Project) -> Result<(f64, String, Vec<RuleWarning>), RuleError> {
     let date = p.reference_date();
-    let r = Referential::builtin().find(&p.country, "surface", "habitable", date)?;
+    let r = Referential::builtin().find(&p.locale.jurisdiction, "surface", "habitable", date)?;
     let t = r.number("min_height").ok_or_else(|| RuleError {
         code: RuleError::RULE_MISSING_FOR_COUNTRY,
         params: [("country".to_owned(), p.country.clone().into())].into(),

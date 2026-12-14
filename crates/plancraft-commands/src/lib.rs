@@ -56,6 +56,7 @@ pub mod io;
 pub mod layer;
 pub mod level;
 pub mod lining;
+pub mod locale;
 pub mod lot;
 pub mod material;
 pub mod notes;

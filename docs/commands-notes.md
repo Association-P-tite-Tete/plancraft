@@ -86,6 +86,26 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 - En bref : entrée `{doc}` ; sortie `{profile?, reference_date}` ; sans date fixée, `reference_date` est le jour de création du projet
 - Story : S18.9
 
+## project.set_locale
+
+- En bref : profil pays du projet ; entrée `{doc, jurisdiction?, doc_language?, locale?, units?, paper?, currency?, vat_profile?, graphic_conventions?}` ; sortie `{locale: {jurisdiction, doc_language, locale, units, paper, currency, vat_profile, graphic_conventions, overridden?, regulatory?}}`
+- La juridiction (`FR`, `CA-QC`) applique les valeurs `defaults` des manifestes de ses packs, du pays à la région, sur la table intégrée du pays ; une région sans pack prend celui de son pays. Un champ donné est « fixé » (`overridden`) et gardé quand la juridiction change ; `null` le rend au pack. `units` : `metric`, `imperial` ; `paper` : `a4`, `a3`, `letter`, `legal`, `tabloid` ; `currency` : ISO 4217
+- Le pays (`country`) et la langue des documents (`language`) du projet suivent le profil ; les règles du projet (surfaces, garde-corps, escaliers) sont lues pour la juridiction. Aucune longueur n'est convertie (INV-8) : l'affichage, le papier et les documents relèvent de S22.4, S22.5 et S22.6
+- Pour une juridiction française, `regulatory` reprend `project.regulatory.get` (S18.9), dont les commandes ne changent pas
+- Erreurs : `doc_not_found`, `unknown_jurisdiction` (aucun pack chargé, profil inchangé), `unknown_language` (langue sans catalogue), `invalid_input` (code mal formé)
+- Annulation : `project.restore_locale` remet le profil, le pays et la langue précédents
+- Story : S23.2
+
+## project.get_locale
+
+- En bref : entrée `{doc}` ; sortie `{locale}` comme `project.set_locale`
+- Story : S23.2
+
+## project.restore_locale
+
+- En bref : annulation de `project.set_locale` ; entrée `{doc, locale, country, language}` ; remet ces valeurs telles quelles
+- Story : S23.2
+
 ## project.describe_schema
 
 - En bref : entrée `{}` ; sortie `{schema_version, schema}` (schéma de `project.json`, voir `docs/format/`)

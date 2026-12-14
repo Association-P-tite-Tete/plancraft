@@ -68,7 +68,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
-| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.save`](#projectsave), [`project.set_info`](#projectset_info) |
+| Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
@@ -3353,12 +3353,15 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 | `project.close` | session | Ferme le document et libère son identifiant. |
 | `project.describe` | read | Décrit le projet pour une IA : niveaux, comptes et objets (identifiants, catégories, propriétés principales), avec filtres et pages. |
 | `project.describe_schema` | read | Renvoie le schéma de project.json et sa version. |
+| `project.get_locale` | read | Renvoie le profil pays du projet, avec les champs fixés et, pour la France, le profil réglementaire. |
 | `project.new` | session | Crée un projet d'un niveau « RDC » et l'ouvre dans l'espace de travail. |
 | `project.open` | session | Ouvre un fichier .plancraft et renvoie l'identifiant du document. |
 | `project.regulatory.get` | read | Renvoie le profil réglementaire du projet et sa date de référence. |
 | `project.regulatory.set` | write | Fixe le profil réglementaire du projet (neuf vendu, neuf pour soi, rénovation, location) et sa date de référence. |
+| `project.restore_locale` | write | Remet le profil pays, le pays et la langue du projet tels qu'ils étaient (annulation de project.set_locale). |
 | `project.save` | session | Enregistre le document dans un fichier .plancraft (écriture sûre). |
 | `project.set_info` | write | Renseigne la fiche du projet : client, concepteur (avec logo) et adresse du chantier. |
+| `project.set_locale` | write | Règle le profil pays du projet : juridiction (valeurs par défaut de son pack), langue des documents, locale, unités, papier, monnaie, profil de TVA et conventions graphiques ; un champ fixé est gardé quand la juridiction change. |
 
 ### `project.close`
 
@@ -3437,6 +3440,29 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/project.describe_schema.schema.json`](commands/project.describe_schema.schema.json)
+
+### `project.get_locale`
+
+**read** : Renvoie le profil pays du projet, avec les champs fixés et, pour la France, le profil réglementaire.
+
+- En bref : entrée `{doc}` ; sortie `{locale}` comme `project.set_locale`
+- Story : S23.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `locale` | LocaleView | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/project.get_locale.schema.json`](commands/project.get_locale.schema.json)
 
 ### `project.new`
 
@@ -3557,6 +3583,32 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_date`, `invalid_input`,
 
 Schéma : [`commands/project.regulatory.set.schema.json`](commands/project.regulatory.set.schema.json)
 
+### `project.restore_locale`
+
+**write** : Remet le profil pays, le pays et la langue du projet tels qu'ils étaient (annulation de project.set_locale).
+
+- En bref : annulation de `project.set_locale` ; entrée `{doc, locale, country, language}` ; remet ces valeurs telles quelles
+- Story : S23.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `country` | texte | oui | Pays du projet. |
+| `doc` | texte | oui | Document visé. |
+| `language` | texte | oui | Langue des documents du projet. |
+| `locale` | LocaleProfile | oui | Profil complet. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `locale` | LocaleView | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/project.restore_locale.schema.json`](commands/project.restore_locale.schema.json)
+
 ### `project.save`
 
 **session** : Enregistre le document dans un fichier .plancraft (écriture sûre).
@@ -3609,6 +3661,42 @@ Aucun champ.
 Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/project.set_info.schema.json`](commands/project.set_info.schema.json)
+
+### `project.set_locale`
+
+**write** : Règle le profil pays du projet : juridiction (valeurs par défaut de son pack), langue des documents, locale, unités, papier, monnaie, profil de TVA et conventions graphiques ; un champ fixé est gardé quand la juridiction change.
+
+- En bref : profil pays du projet ; entrée `{doc, jurisdiction?, doc_language?, locale?, units?, paper?, currency?, vat_profile?, graphic_conventions?}` ; sortie `{locale: {jurisdiction, doc_language, locale, units, paper, currency, vat_profile, graphic_conventions, overridden?, regulatory?}}`
+- La juridiction (`FR`, `CA-QC`) applique les valeurs `defaults` des manifestes de ses packs, du pays à la région, sur la table intégrée du pays ; une région sans pack prend celui de son pays. Un champ donné est « fixé » (`overridden`) et gardé quand la juridiction change ; `null` le rend au pack. `units` : `metric`, `imperial` ; `paper` : `a4`, `a3`, `letter`, `legal`, `tabloid` ; `currency` : ISO 4217
+- Le pays (`country`) et la langue des documents (`language`) du projet suivent le profil ; les règles du projet (surfaces, garde-corps, escaliers) sont lues pour la juridiction. Aucune longueur n'est convertie (INV-8) : l'affichage, le papier et les documents relèvent de S22.4, S22.5 et S22.6
+- Pour une juridiction française, `regulatory` reprend `project.regulatory.get` (S18.9), dont les commandes ne changent pas
+- Erreurs : `doc_not_found`, `unknown_jurisdiction` (aucun pack chargé, profil inchangé), `unknown_language` (langue sans catalogue), `invalid_input` (code mal formé)
+- Annulation : `project.restore_locale` remet le profil, le pays et la langue précédents
+- Story : S23.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `currency` | texte ou `null` | non | Monnaie ISO 4217 (`EUR`) ; `null` : celle du pack. |
+| `doc` | texte | oui | Document visé. |
+| `doc_language` | texte ou `null` | non | Langue des documents (`fr`, `en`) ; `null` : celle du pack ; absente : inchangée. |
+| `graphic_conventions` | texte ou `null` | non | Conventions graphiques ; `null` : celles du pack. |
+| `jurisdiction` | texte ou `null` | non | Juridiction : ISO 3166-1 alpha-2 (`FR`) ou ISO 3166-2 (`CA-QC`) ; ses valeurs par défaut remplacent les champs non fixés. Absente : inchangée. |
+| `locale` | texte ou `null` | non | Locale des nombres et des dates, BCP 47 (`fr-CA`) ; `null` : celle du pack. |
+| `paper` | `a4`, `a3`, `letter`, `legal`, `tabloid` ou `null` | non | Papier : `a4`, `a3`, `letter`, `legal`, `tabloid` ; `null` : celui du pack. |
+| `units` | `metric`, `imperial` ou `null` | non | Unités : `metric`, `imperial` ; `null` : celles du pack. |
+| `vat_profile` | texte ou `null` | non | Profil de TVA ; `null` : celui du pack. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `locale` | LocaleView | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `unknown_jurisdiction`, `unknown_language`.
+
+Schéma : [`commands/project.set_locale.schema.json`](commands/project.set_locale.schema.json)
 
 ## Propositions (`proposal.*`)
 

@@ -12,7 +12,9 @@ passage, distance…) vient de ces fichiers, jamais du code (invariant INV-7).
   - `pack.json`, le manifeste : `jurisdiction` (ISO 3166-1 alpha-2 pour un pays, `FR` ; ISO 3166-2
     pour une région, `BE-BRU`, `CH-VD`, `CA-QC`), `parent` éventuel (une région hérite par défaut
     de son pays ; un pays n'a pas de parent), `version` (`MAJEUR.MINEUR.CORRECTIF`),
-    `published_on`, `languages` (la langue du pays obligatoire) et `domains` ;
+    `published_on`, `languages` (la langue du pays obligatoire), `domains` et `defaults` éventuel,
+    valeurs par défaut du profil pays d'un projet (S23.2 : `doc_language`, `locale`, `units`,
+    `paper`, `currency`, `vat_profile`, `graphic_conventions`), un champ absent venant du parent ;
   - un fichier `<domaine>.json` par domaine déclaré (`surface`, `electricity`, `accessibility`,
     `urbanism`…), ni plus ni moins.
 - Chaque fichier d'un pack livré est embarqué dans le logiciel par

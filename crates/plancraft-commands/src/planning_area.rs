@@ -291,7 +291,7 @@ pub fn report_with(p: &Project, refs: &Referential) -> ReportOutput {
     let date = p.reference_date();
     let mut warnings = Vec::new();
     let mut rule_ids = Vec::new();
-    let mut find = |name: &str| match refs.find(&p.country, "surface", name, date) {
+    let mut find = |name: &str| match refs.find(&p.locale.jurisdiction, "surface", name, date) {
         Ok(r) => {
             rule_ids.push(r.rule.id.clone());
             if let Some(w) = r.warning() {

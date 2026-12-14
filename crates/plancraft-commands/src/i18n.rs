@@ -39,6 +39,11 @@ pub fn translate(lang: &str, key: &str, params: &Map<String, Value>) -> String {
     out
 }
 
+/// Langues qui ont un catalogue.
+pub fn languages() -> impl Iterator<Item = &'static str> {
+    CATALOGS.iter().map(|(l, _)| *l)
+}
+
 /// Vrai si `key` a une traduction dans `lang` (sans repli).
 pub fn has_key(lang: &str, key: &str) -> bool {
     lookup(lang, key).is_some()

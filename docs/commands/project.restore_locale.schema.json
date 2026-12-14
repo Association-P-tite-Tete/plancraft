@@ -1,0 +1,359 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet le profil pays, le pays et la langue du projet tels qu'ils étaient (annulation de project.set_locale).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "LocaleField": {
+        "description": "Champ du profil pays.",
+        "enum": [
+          "doc_language",
+          "locale",
+          "units",
+          "paper",
+          "currency",
+          "vat_profile",
+          "graphic_conventions"
+        ],
+        "type": "string"
+      },
+      "LocaleProfile": {
+        "additionalProperties": false,
+        "description": "Profil pays du projet (REQ-02).",
+        "properties": {
+          "currency": {
+            "description": "Monnaie, code ISO 4217 (ex. `EUR`).",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "doc_language": {
+            "description": "Langue des documents produits, code ISO 639 (ex. `fr`).",
+            "pattern": "^[a-z]{2,3}$",
+            "type": "string"
+          },
+          "graphic_conventions": {
+            "description": "Conventions graphiques (`data/graphics/<id>.json`, ex. `fr`).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "jurisdiction": {
+            "description": "Juridiction : ISO 3166-1 alpha-2 (pays) ou ISO 3166-2 (région, ex. `CA-QC`).",
+            "pattern": "^[A-Z]{2}(-[A-Z0-9]{1,3})?$",
+            "type": "string"
+          },
+          "locale": {
+            "description": "Locale des nombres et des dates, BCP 47 (ex. `fr-CA`).",
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+            "type": "string"
+          },
+          "overridden": {
+            "description": "Champs fixés par l'utilisateur : gardés quand la juridiction change (REQ-03).",
+            "items": {
+              "$ref": "#/$defs/LocaleField"
+            },
+            "type": "array"
+          },
+          "paper": {
+            "$ref": "#/$defs/PaperSize",
+            "description": "Papier par défaut."
+          },
+          "units": {
+            "$ref": "#/$defs/UnitSystem",
+            "description": "Système d'unités affiché."
+          },
+          "vat_profile": {
+            "description": "Profil de TVA (taux et mentions), identifiant du pays (ex. `fr`).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "jurisdiction",
+          "doc_language",
+          "locale",
+          "units",
+          "paper",
+          "currency",
+          "vat_profile",
+          "graphic_conventions"
+        ],
+        "type": "object"
+      },
+      "PaperSize": {
+        "description": "Format de papier par défaut des documents.",
+        "oneOf": [
+          {
+            "const": "a4",
+            "description": "ISO 216, 210 × 297 mm.",
+            "type": "string"
+          },
+          {
+            "const": "a3",
+            "description": "ISO 216, 297 × 420 mm.",
+            "type": "string"
+          },
+          {
+            "const": "letter",
+            "description": "8,5 × 11 pouces.",
+            "type": "string"
+          },
+          {
+            "const": "legal",
+            "description": "8,5 × 14 pouces.",
+            "type": "string"
+          },
+          {
+            "const": "tabloid",
+            "description": "11 × 17 pouces.",
+            "type": "string"
+          }
+        ]
+      },
+      "UnitSystem": {
+        "description": "Système d'unités affiché.",
+        "oneOf": [
+          {
+            "const": "metric",
+            "description": "Mètres, centimètres, mètres carrés.",
+            "type": "string"
+          },
+          {
+            "const": "imperial",
+            "description": "Pieds, pouces, pieds carrés.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Entrée de `project.restore_locale` : profil, pays et langue à remettre tels quels.",
+    "properties": {
+      "country": {
+        "description": "Pays du projet.",
+        "type": "string"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "language": {
+        "description": "Langue des documents du projet.",
+        "type": "string"
+      },
+      "locale": {
+        "$ref": "#/$defs/LocaleProfile",
+        "description": "Profil complet."
+      }
+    },
+    "required": [
+      "doc",
+      "locale",
+      "country",
+      "language"
+    ],
+    "title": "Restore",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "LocaleField": {
+        "description": "Champ du profil pays.",
+        "enum": [
+          "doc_language",
+          "locale",
+          "units",
+          "paper",
+          "currency",
+          "vat_profile",
+          "graphic_conventions"
+        ],
+        "type": "string"
+      },
+      "LocaleView": {
+        "description": "Profil pays renvoyé par les commandes.",
+        "properties": {
+          "currency": {
+            "description": "Monnaie, code ISO 4217 (ex. `EUR`).",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "doc_language": {
+            "description": "Langue des documents produits, code ISO 639 (ex. `fr`).",
+            "pattern": "^[a-z]{2,3}$",
+            "type": "string"
+          },
+          "graphic_conventions": {
+            "description": "Conventions graphiques (`data/graphics/<id>.json`, ex. `fr`).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "jurisdiction": {
+            "description": "Juridiction : ISO 3166-1 alpha-2 (pays) ou ISO 3166-2 (région, ex. `CA-QC`).",
+            "pattern": "^[A-Z]{2}(-[A-Z0-9]{1,3})?$",
+            "type": "string"
+          },
+          "locale": {
+            "description": "Locale des nombres et des dates, BCP 47 (ex. `fr-CA`).",
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+            "type": "string"
+          },
+          "overridden": {
+            "description": "Champs fixés par l'utilisateur : gardés quand la juridiction change (REQ-03).",
+            "items": {
+              "$ref": "#/$defs/LocaleField"
+            },
+            "type": "array"
+          },
+          "paper": {
+            "$ref": "#/$defs/PaperSize",
+            "description": "Papier par défaut."
+          },
+          "regulatory": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RegulatoryOutput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Partie française (REQ-07) : profil réglementaire et date de référence de S18.9, pour une\njuridiction française."
+          },
+          "units": {
+            "$ref": "#/$defs/UnitSystem",
+            "description": "Système d'unités affiché."
+          },
+          "vat_profile": {
+            "description": "Profil de TVA (taux et mentions), identifiant du pays (ex. `fr`).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "jurisdiction",
+          "doc_language",
+          "locale",
+          "units",
+          "paper",
+          "currency",
+          "vat_profile",
+          "graphic_conventions"
+        ],
+        "type": "object"
+      },
+      "PaperSize": {
+        "description": "Format de papier par défaut des documents.",
+        "oneOf": [
+          {
+            "const": "a4",
+            "description": "ISO 216, 210 × 297 mm.",
+            "type": "string"
+          },
+          {
+            "const": "a3",
+            "description": "ISO 216, 297 × 420 mm.",
+            "type": "string"
+          },
+          {
+            "const": "letter",
+            "description": "8,5 × 11 pouces.",
+            "type": "string"
+          },
+          {
+            "const": "legal",
+            "description": "8,5 × 14 pouces.",
+            "type": "string"
+          },
+          {
+            "const": "tabloid",
+            "description": "11 × 17 pouces.",
+            "type": "string"
+          }
+        ]
+      },
+      "RegulatoryOutput": {
+        "description": "Profil et date de référence en vigueur pour le projet.",
+        "properties": {
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RegulatoryProfile"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Profil réglementaire ; absent : aucun (toutes les règles, `profile_missing`)."
+          },
+          "reference_date": {
+            "description": "Date de référence `AAAA-MM-JJ` : celle fixée, sinon le jour de création du projet.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference_date"
+        ],
+        "type": "object"
+      },
+      "RegulatoryProfile": {
+        "description": "Profil réglementaire d'un projet (S18.9/REQ-01) : choisit les règles qui s'appliquent.",
+        "oneOf": [
+          {
+            "const": "new_sale",
+            "description": "Neuf destiné à la vente.",
+            "type": "string"
+          },
+          {
+            "const": "new_own",
+            "description": "Neuf pour soi.",
+            "type": "string"
+          },
+          {
+            "const": "renovation",
+            "description": "Rénovation.",
+            "type": "string"
+          },
+          {
+            "const": "rental",
+            "description": "Location.",
+            "type": "string"
+          }
+        ]
+      },
+      "UnitSystem": {
+        "description": "Système d'unités affiché.",
+        "oneOf": [
+          {
+            "const": "metric",
+            "description": "Mètres, centimètres, mètres carrés.",
+            "type": "string"
+          },
+          {
+            "const": "imperial",
+            "description": "Pieds, pouces, pieds carrés.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie de `project.set_locale` et `project.get_locale`.",
+    "properties": {
+      "locale": {
+        "$ref": "#/$defs/LocaleView"
+      }
+    },
+    "required": [
+      "locale"
+    ],
+    "title": "LocaleOutput",
+    "type": "object"
+  },
+  "title": "project.restore_locale"
+}

@@ -52,7 +52,7 @@ fn guard_height(p: &Project) -> Result<(f64, Option<RuleWarning>), CommandError>
         c.at("/guard")
     };
     let r = Referential::builtin()
-        .find(&p.country, "safety", "guardrail_height", date)
+        .find(&p.locale.jurisdiction, "safety", "guardrail_height", date)
         .map_err(to_err)?;
     let h = r.number("min_height").ok_or_else(|| {
         CommandError::new("rule_missing_for_country")

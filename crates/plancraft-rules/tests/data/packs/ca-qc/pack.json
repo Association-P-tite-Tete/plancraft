@@ -1,0 +1,21 @@
+{
+  "comment": "Pack de test (S23.2) : fictif, pour les tests seulement.",
+  "jurisdiction": "CA-QC",
+  "version": "0.1.0",
+  "published_on": "2026-12-14",
+  "languages": [
+    "fr"
+  ],
+  "domains": [
+    "stairs"
+  ],
+  "defaults": {
+    "doc_language": "fr",
+    "locale": "fr-CA",
+    "units": "imperial",
+    "paper": "letter",
+    "currency": "CAD",
+    "vat_profile": "ca-qc",
+    "graphic_conventions": "fr"
+  }
+}

@@ -9,5 +9,14 @@
   "domains": [
     "ventilation",
     "stairs"
-  ]
+  ],
+  "defaults": {
+    "doc_language": "fr",
+    "locale": "fr-CH",
+    "units": "metric",
+    "paper": "a4",
+    "currency": "CHF",
+    "vat_profile": "ch",
+    "graphic_conventions": "fr"
+  }
 }

@@ -43,6 +43,9 @@ pub struct Project {
     pub language: String,
     /// Unités d'affichage ; le fichier stocke toujours des millimètres.
     pub display_units: DisplayUnits,
+    /// Profil pays (S23.2) : juridiction, langue des documents, locale, unités, papier, monnaie,
+    /// TVA et conventions graphiques ; `country` et `language` en sont dérivés.
+    pub locale: crate::LocaleProfile,
     /// Valeurs par défaut des outils de dessin (préférences, pas des règles).
     pub preferences: Preferences,
     /// Types de murs du projet (S03.2) : bibliothèque du pays à la création, puis ceux du projet.
@@ -1499,6 +1502,10 @@ impl Project {
             country: country.to_owned(),
             language: language.unwrap_or(default_language).to_owned(),
             display_units,
+            locale: crate::LocaleProfile::for_project(
+                country,
+                language.unwrap_or(default_language),
+            ),
             preferences: Preferences::default(),
             wall_types: Vec::new(),
             floor_types: Vec::new(),
