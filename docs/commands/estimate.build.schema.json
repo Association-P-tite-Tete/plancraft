@@ -1,0 +1,413 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Chiffre le métré du projet : prix unitaire, marge et total HT par ligne, totaux HT, TVA par taux et TTC par lot, par phase et pour le projet.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "EstimateGroupBy": {
+        "description": "Regroupements des totaux.",
+        "oneOf": [
+          {
+            "const": "lot",
+            "description": "Lot de copropriété (S05.5).",
+            "type": "string"
+          },
+          {
+            "const": "phase",
+            "description": "État de phase (S16.3).",
+            "type": "string"
+          },
+          {
+            "const": "trade",
+            "description": "Lot de travaux.",
+            "type": "string"
+          }
+        ]
+      },
+      "Override": {
+        "additionalProperties": false,
+        "description": "Réglage d'une ligne ou d'un lot de travaux (REQ-05).",
+        "properties": {
+          "code": {
+            "description": "Code du prix à appliquer à la ligne (avec `line_id` seulement).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line_id": {
+            "description": "Ligne de métré visée ; ou bien `trade`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "margin_pct": {
+            "description": "Marge en pour cent, à la place de la marge globale.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "trade": {
+            "description": "Lot de travaux visé (toutes ses lignes).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "group_by": {
+        "description": "Regroupements des totaux (`groups`) ; absents : totaux du projet seuls.",
+        "items": {
+          "$ref": "#/$defs/EstimateGroupBy"
+        },
+        "type": "array"
+      },
+      "margin_pct": {
+        "description": "Marge globale en pour cent ; absente : 0.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "overrides": {
+        "description": "Marges et prix par ligne ou par lot de travaux ; la ligne l'emporte sur le lot.",
+        "items": {
+          "$ref": "#/$defs/Override"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "BuildInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Amounts": {
+        "description": "Totaux HT, TVA par taux et TTC (REQ-06).",
+        "properties": {
+          "ht_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ttc_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "vat_by_rate": {
+            "items": {
+              "$ref": "#/$defs/VatTotal"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ht_cents",
+          "vat_by_rate",
+          "ttc_cents"
+        ],
+        "type": "object"
+      },
+      "EstimateLine": {
+        "description": "Ligne d'estimation (REQ-04).",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "code": {
+            "description": "Code du prix appliqué ; absent : prix manquant (REQ-07).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description_key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "line_id": {
+            "description": "Ligne de métré d'origine.",
+            "type": "string"
+          },
+          "lot_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "margin_pct": {
+            "format": "double",
+            "type": "number"
+          },
+          "material_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phase": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price_source": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PriceSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quantity": {
+            "format": "double",
+            "type": "number"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_ht_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "trade": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unit_price_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "vat_rate": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "line_id",
+          "category",
+          "description_key",
+          "quantity",
+          "unit",
+          "unit_price_cents",
+          "margin_pct",
+          "total_ht_cents",
+          "vat_rate",
+          "trade",
+          "level_id"
+        ],
+        "type": "object"
+      },
+      "Group": {
+        "description": "Groupe d'un total.",
+        "properties": {
+          "level_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lot_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phase": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trade": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "GroupTotals": {
+        "description": "Totaux d'un groupe.",
+        "properties": {
+          "group": {
+            "$ref": "#/$defs/Group"
+          },
+          "totals": {
+            "$ref": "#/$defs/Amounts"
+          }
+        },
+        "required": [
+          "group",
+          "totals"
+        ],
+        "type": "object"
+      },
+      "PriceSource": {
+        "description": "Provenance du prix d'une ligne.",
+        "oneOf": [
+          {
+            "const": "project",
+            "description": "Prix copié dans le projet.",
+            "type": "string"
+          },
+          {
+            "const": "user",
+            "description": "Prix de la bibliothèque de l'utilisateur, pas encore copié dans le projet.",
+            "type": "string"
+          }
+        ]
+      },
+      "VatTotal": {
+        "description": "TVA d'un taux.",
+        "properties": {
+          "base_ht_cents": {
+            "description": "Base hors taxes à ce taux.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "vat_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "vat_rate": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "vat_rate",
+          "base_ht_cents",
+          "vat_cents"
+        ],
+        "type": "object"
+      },
+      "Warning": {
+        "description": "Avertissement d'estimation.",
+        "properties": {
+          "code": {
+            "description": "`price_missing` (ligne gardée à prix zéro), `price_not_found` (code demandé inconnu),\n`unit_mismatch` (prix d'une autre unité que la ligne, gardée à prix zéro) ou\n`price_from_library` (prix pris dans la bibliothèque, pas encore copié dans le projet).",
+            "type": "string"
+          },
+          "line_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message_key": {
+            "description": "Clé de traduction du message.",
+            "type": "string"
+          },
+          "price_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message_key"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "groups": {
+        "description": "Totaux par groupe, si `group_by` est donné.",
+        "items": {
+          "$ref": "#/$defs/GroupTotals"
+        },
+        "type": "array"
+      },
+      "lines": {
+        "items": {
+          "$ref": "#/$defs/EstimateLine"
+        },
+        "type": "array"
+      },
+      "totals": {
+        "$ref": "#/$defs/Amounts",
+        "description": "Totaux du projet."
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "lines",
+      "totals",
+      "groups",
+      "warnings"
+    ],
+    "title": "BuildOutput",
+    "type": "object"
+  },
+  "title": "estimate.build"
+}

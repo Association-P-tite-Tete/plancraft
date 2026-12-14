@@ -1976,6 +1976,96 @@
       ],
       "type": "object"
     },
+    "Price": {
+      "additionalProperties": false,
+      "description": "Prix unitaire d'un bordereau (REQ-01).",
+      "properties": {
+        "category": {
+          "description": "Catégorie de métré à laquelle le prix s'applique (`partition`, `door`…).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Code du prix, unique dans son bordereau.",
+          "type": "string"
+        },
+        "copied_on": {
+          "description": "Date de la copie dans le projet (`AAAA-MM-JJ`) ; absente dans la bibliothèque.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "Restreint le prix aux lignes de cette sorte (type d'ouverture, d'appareil…).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "material_id": {
+          "description": "Restreint le prix aux lignes de ce matériau (couche, finition).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "$ref": "#/$defs/PriceUnit"
+        },
+        "unit_price_cents": {
+          "description": "Prix unitaire hors taxes, en centimes.",
+          "format": "int64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "vat_rate": {
+          "description": "Taux de TVA en pour cent (`20`, `10`, `5.5`), au centième au plus.",
+          "format": "double",
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "code",
+        "label",
+        "unit",
+        "unit_price_cents",
+        "vat_rate"
+      ],
+      "type": "object"
+    },
+    "PriceUnit": {
+      "description": "Unité d'un prix, celle des lignes de métré auxquelles il s'applique.",
+      "oneOf": [
+        {
+          "const": "m2",
+          "description": "Mètre carré.",
+          "type": "string"
+        },
+        {
+          "const": "ml",
+          "description": "Mètre linéaire.",
+          "type": "string"
+        },
+        {
+          "const": "m3",
+          "description": "Mètre cube.",
+          "type": "string"
+        },
+        {
+          "const": "u",
+          "description": "Unité.",
+          "type": "string"
+        }
+      ]
+    },
     "ProjectInfo": {
       "additionalProperties": false,
       "description": "Fiche du projet (S01.6).",
@@ -3916,6 +4006,13 @@
     "preferences": {
       "$ref": "#/$defs/Preferences",
       "description": "Valeurs par défaut des outils de dessin (préférences, pas des règles)."
+    },
+    "prices": {
+      "description": "Prix copiés dans le projet (S17.4/REQ-03), triés par code, avec leur date de copie.",
+      "items": {
+        "$ref": "#/$defs/Price"
+      },
+      "type": "array"
     },
     "room_labels": {
       "additionalProperties": {

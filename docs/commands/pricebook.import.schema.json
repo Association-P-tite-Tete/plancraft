@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Importe un bordereau CSV : crée ou met à jour les prix par code et donne les lignes refusées.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_csv",
+    "invalid_input",
+    "io_error"
+  ],
+  "input": {
+    "$defs": {
+      "Scope": {
+        "description": "Bordereau visé.",
+        "oneOf": [
+          {
+            "const": "user",
+            "description": "Bibliothèque de l'utilisateur, commune à tous ses projets.",
+            "type": "string"
+          },
+          {
+            "const": "project",
+            "description": "Prix copiés dans le projet (`doc` requis).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "content": {
+        "description": "Texte CSV, à la place de `path`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé, requis en portée `project`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "path": {
+        "description": "Fichier CSV de l'hôte ; ou bien `content`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "scope": {
+        "$ref": "#/$defs/Scope"
+      }
+    },
+    "required": [
+      "scope"
+    ],
+    "title": "ImportInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Rejected": {
+        "description": "Ligne refusée d'un import (REQ-09).",
+        "properties": {
+          "code": {
+            "description": "`invalid_row`, `invalid_code`, `duplicate_code`, `invalid_label`, `invalid_unit`,\n`invalid_price`, `invalid_vat_rate` ou `unit_mismatch`.",
+            "type": "string"
+          },
+          "line": {
+            "description": "Numéro de ligne dans le fichier, en-tête compris (en-tête = 1).",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "line",
+          "code"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "created": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "rejected": {
+        "items": {
+          "$ref": "#/$defs/Rejected"
+        },
+        "type": "array"
+      },
+      "updated": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "created",
+      "updated",
+      "rejected"
+    ],
+    "title": "ImportOutput",
+    "type": "object"
+  },
+  "title": "pricebook.import"
+}

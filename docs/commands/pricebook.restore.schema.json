@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet un bordereau tel quel (annulation des commandes de prix).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "io_error"
+  ],
+  "input": {
+    "$defs": {
+      "Price": {
+        "additionalProperties": false,
+        "description": "Prix unitaire d'un bordereau (REQ-01).",
+        "properties": {
+          "category": {
+            "description": "Catégorie de métré à laquelle le prix s'applique (`partition`, `door`…).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "description": "Code du prix, unique dans son bordereau.",
+            "type": "string"
+          },
+          "copied_on": {
+            "description": "Date de la copie dans le projet (`AAAA-MM-JJ`) ; absente dans la bibliothèque.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Restreint le prix aux lignes de cette sorte (type d'ouverture, d'appareil…).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "material_id": {
+            "description": "Restreint le prix aux lignes de ce matériau (couche, finition).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "$ref": "#/$defs/PriceUnit"
+          },
+          "unit_price_cents": {
+            "description": "Prix unitaire hors taxes, en centimes.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "vat_rate": {
+            "description": "Taux de TVA en pour cent (`20`, `10`, `5.5`), au centième au plus.",
+            "format": "double",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "unit",
+          "unit_price_cents",
+          "vat_rate"
+        ],
+        "type": "object"
+      },
+      "PriceUnit": {
+        "description": "Unité d'un prix, celle des lignes de métré auxquelles il s'applique.",
+        "oneOf": [
+          {
+            "const": "m2",
+            "description": "Mètre carré.",
+            "type": "string"
+          },
+          {
+            "const": "ml",
+            "description": "Mètre linéaire.",
+            "type": "string"
+          },
+          {
+            "const": "m3",
+            "description": "Mètre cube.",
+            "type": "string"
+          },
+          {
+            "const": "u",
+            "description": "Unité.",
+            "type": "string"
+          }
+        ]
+      },
+      "Scope": {
+        "description": "Bordereau visé.",
+        "oneOf": [
+          {
+            "const": "user",
+            "description": "Bibliothèque de l'utilisateur, commune à tous ses projets.",
+            "type": "string"
+          },
+          {
+            "const": "project",
+            "description": "Prix copiés dans le projet (`doc` requis).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé, requis en portée `project`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "prices": {
+        "description": "Bordereau complet, tel quel.",
+        "items": {
+          "$ref": "#/$defs/Price"
+        },
+        "type": "array"
+      },
+      "scope": {
+        "$ref": "#/$defs/Scope"
+      }
+    },
+    "required": [
+      "scope",
+      "prices"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "count": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "count"
+    ],
+    "title": "RestoreOutput",
+    "type": "object"
+  },
+  "title": "pricebook.restore"
+}

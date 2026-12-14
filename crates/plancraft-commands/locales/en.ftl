@@ -613,3 +613,21 @@ error-schedule-not-found = Schedule "{ $schedule_id }" does not exist.
 error-schedule-not-numbered = Schedule "{ $schedule_id }" has no numbering.
 error-table-not-found = Table "{ $table_id }" is not placed on any sheet.
 schedule-quantity = Quantity
+
+# Price book and estimate (S17.4)
+pricebook-set-summary = Creates or changes a price in the user's or the project's price book; in project scope, a code alone copies the library price with its date.
+pricebook-import-summary = Imports a CSV price book: creates or updates prices by code and returns the rejected lines.
+pricebook-list-summary = Lists the prices of the user's or the project's price book.
+pricebook-restore-summary = Puts a price book back as given (undo of price commands).
+estimate-build-summary = Prices the project takeoff: unit price, margin and net total per line, net, VAT by rate and gross totals by lot, phase and for the project.
+error-unit-mismatch = The price unit ({ $price_unit }) differs from the takeoff unit of category "{ $category }" ({ $takeoff_unit }).
+error-invalid-csv = Unreadable CSV file: { $detail }.
+warning-price-missing = Line without a price: counted as zero.
+warning-price-not-found = Requested price not found in the price book.
+warning-unit-mismatch = The price unit differs from the line unit: line counted as zero.
+warning-price-from-library = Price taken from the library, not yet copied into the project.
+panel-estimate-title = Estimate
+panel-estimate-margin = Margin
+panel-estimate-total-ht = Net total
+panel-estimate-vat = VAT
+panel-estimate-total-ttc = Gross total
