@@ -617,6 +617,12 @@ takeoff-category-window = Fenêtre
 takeoff-category-stair = Escalier
 takeoff-category-electrical = Appareil électrique
 takeoff-category-finish = Finition
+takeoff-category-partial-demolition = Démolition partielle de mur
+takeoff-category-infill = Rebouchage de baie
+takeoff-phase-kept = Existant conservé
+takeoff-phase-demolished = Démoli
+takeoff-phase-new = Neuf
+takeoff-phase-temporary = Provisoire
 
 # Nomenclatures (S17.3)
 schedule-categories-summary = Liste les catégories de nomenclature (pièces, portes, fenêtres, appareils électriques, sanitaires, meubles) et leurs propriétés.
