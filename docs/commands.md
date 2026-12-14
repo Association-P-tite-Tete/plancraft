@@ -50,7 +50,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Électricité (`elec.*`) | [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
-| Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild) |
+| Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
 | Exports (`export.*`) | [`export.ifc`](#exportifc), [`export.pdf`](#exportpdf) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
@@ -81,7 +81,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
 | Surfaces (`surface.*`) | [`surface.report`](#surfacereport) |
-| Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
+| Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.import`](#underlayimport), [`underlay.update`](#underlayupdate) |
@@ -1411,6 +1411,7 @@ Schéma : [`commands/elevation.update.schema.json`](commands/elevation.update.sc
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `estimate.build` | read | Chiffre le métré du projet : prix unitaire, marge et total HT par ligne, totaux HT, TVA par taux et TTC par lot, par phase et pour le projet. |
+| `estimate.export` | read | Exporte l'estimation en XLSX, ODS ou CSV : une feuille par regroupement et une synthèse, montants en nombres et totaux en formules. |
 
 ### `estimate.build`
 
@@ -1448,6 +1449,43 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/estimate.build.schema.json`](commands/estimate.build.schema.json)
+
+### `estimate.export`
+
+**read** : Exporte l'estimation en XLSX, ODS ou CSV : une feuille par regroupement et une synthèse, montants en nombres et totaux en formules.
+
+- En bref : entrée `{doc, path, format: "xlsx"|"ods"|"csv", group_by?: ["lot"|"phase"|"trade"], locale?, margin_pct?, overrides?}` ; sortie `{path, sheets?, rows}` ; requête (le projet n'est pas modifié, seul le fichier est écrit)
+- Lignes et marges comme `estimate.build` ; colonnes : code, libellé, lot de travaux, phase, pièce, quantité, unité, prix unitaire HT, marge, total HT, puis taux de TVA
+- XLSX (Office Open XML) et ODS (OpenDocument) : une feuille par regroupement (une seule feuille de lignes sans `group_by`) avec sa ligne Total HT, puis une feuille de synthèse (total HT de chaque feuille, total HT, base et TVA par taux, total TTC)
+- Quantités et montants écrits comme nombres avec format d'affichage (décimales selon l'unité, euros, pourcentages) ; total de ligne `ROUND(quantité × prix × (1 + marge), 2)`, totaux de feuille et de synthèse en formules (`SUM`, `SUMIF` par taux), chacune avec la valeur calculée par le logiciel ; le XLSX demande un recalcul à l'ouverture
+- CSV : UTF-8 avec BOM, une ligne par ligne d'estimation ; en français `;` et virgule décimale, en anglais `,` et point
+- Langue des en-têtes, libellés et nombres : `locale`, sinon celle des documents du projet
+- Erreurs : `write_failed` (fichier impossible à écrire, avec `path`), `invalid_input`
+- Story : S17.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `format` | `xlsx`, `ods`, `csv` | oui |  |
+| `group_by` | tableau de `lot`, `phase`, `trade` | non | Une feuille par groupe (classeurs) ; absents : une seule feuille de lignes. |
+| `locale` | texte ou `null` | non | Langue des libellés et des nombres (`fr`, `en`…) ; absente : celle du projet. |
+| `margin_pct` | nombre ou `null` | non | Marge globale, comme `estimate.build`. |
+| `overrides` | tableau de Override | non | Réglages par ligne ou lot de travaux, comme `estimate.build`. |
+| `path` | texte | oui | Fichier à écrire. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `path` | texte | oui |  |
+| `rows` | entier (min 0) | oui | Lignes de métré ou d'estimation écrites. |
+| `sheets` | tableau de texte ou `null` | non | Feuilles du classeur ; absentes en CSV. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `write_failed`.
+
+Schéma : [`commands/estimate.export.schema.json`](commands/estimate.export.schema.json)
 
 ## Exports (`export.*`)
 
@@ -5567,6 +5605,7 @@ Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `takeoff.compute` | read | Renvoie les lignes de métré du projet (catégorie d'ouvrage, quantité, unité, objets d'origine) et leurs totaux, regroupés par niveau, pièce, lot, phase ou lot de travaux. |
+| `takeoff.export` | read | Exporte les lignes de métré, sans prix, en XLSX, ODS ou CSV. |
 | `takeoff.rules` | read | Renvoie les règles de métré en vigueur : unité, seuil de déduction des vides et lot de travaux de chaque catégorie. |
 | `takeoff.shape.create` | write | Dessine une forme de métré sur un niveau : surface (polygone fermé, en m²) ou longueur (polyligne, en ml, et surface verticale si une hauteur est donnée), nommée et rattachée à une pièce, un lot et une phase. |
 | `takeoff.shape.delete` | write | Supprime une forme de métré. |
@@ -5611,6 +5650,37 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/takeoff.compute.schema.json`](commands/takeoff.compute.schema.json)
+
+### `takeoff.export`
+
+**read** : Exporte les lignes de métré, sans prix, en XLSX, ODS ou CSV.
+
+- En bref : entrée `{doc, path, format, group_by?, locale?}` ; sortie `{path, sheets?, rows}` ; requête
+- Lignes de métré sans prix : libellé, lot de travaux, phase, pièce, niveau, quantité, unité ; une feuille par regroupement en XLSX et ODS
+- Erreurs : `write_failed`
+- Story : S17.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `format` | `xlsx`, `ods`, `csv` | oui |  |
+| `group_by` | tableau de `lot`, `phase`, `trade` | non | Une feuille par groupe (classeurs) ; absents : une seule feuille. |
+| `locale` | texte ou `null` | non | Langue des libellés et des nombres ; absente : celle du projet. |
+| `path` | texte | oui | Fichier à écrire. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `path` | texte | oui |  |
+| `rows` | entier (min 0) | oui | Lignes de métré ou d'estimation écrites. |
+| `sheets` | tableau de texte ou `null` | non | Feuilles du classeur ; absentes en CSV. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `write_failed`.
+
+Schéma : [`commands/takeoff.export.schema.json`](commands/takeoff.export.schema.json)
 
 ### `takeoff.rules`
 
