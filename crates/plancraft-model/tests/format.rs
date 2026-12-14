@@ -36,6 +36,7 @@ fn sample() -> Project {
         slab_openings: Vec::new(),
         stairs: Vec::new(),
         underlays: Vec::new(),
+        takeoff_shapes: Vec::new(),
         electrical_devices: Vec::new(),
     });
     p.levels.push(Level {
@@ -52,6 +53,7 @@ fn sample() -> Project {
         slab_openings: Vec::new(),
         stairs: Vec::new(),
         underlays: Vec::new(),
+        takeoff_shapes: Vec::new(),
         electrical_devices: Vec::new(),
     });
     p
@@ -166,6 +168,7 @@ fn req05_aller_retour_par_proprietes() {
                 slab_openings: Vec::new(),
                 stairs: Vec::new(),
                 underlays: Vec::new(),
+                takeoff_shapes: Vec::new(),
                 electrical_devices: Vec::new(),
             });
         }
@@ -704,7 +707,8 @@ fn s06_6_vues_enregistrees_et_migration() {
             "Plomberie",
             "Démolition",
             "Projet",
-            "Lots"
+            "Lots",
+            "Métrés"
         ]
     );
     let elec = &p.views[1];
@@ -939,7 +943,8 @@ fn s05_5_lots_et_migration() {
     let mut v23: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
     v23["schema_version"] = json!(23);
     let views = v23["views"].as_array_mut().unwrap();
-    views.retain(|v| v["builtin"] != "lots");
+    // Un projet v23 n'a pas non plus la vue « Métrés » (v33).
+    views.retain(|v| v["builtin"] != "lots" && v["builtin"] != "takeoff");
     assert_eq!(views.len(), 5);
     let migrated = plancraft_model::v23_to_v24(v23.clone()).unwrap();
     let after = migrated["views"].as_array().unwrap();
@@ -1285,4 +1290,83 @@ fn s06_7_materiaux_et_finitions_v32() {
     assert!(empty.get("finishes").is_none() && empty.get("materials").is_none());
     let old = json!({"a": 1});
     assert_eq!(plancraft_model::v31_to_v32(old.clone()).unwrap(), old);
+}
+
+#[test]
+fn s17_2_formes_de_metre_v33() {
+    use plancraft_model::{BuiltinView, PhaseState, TakeoffShape};
+    let mut p = sample();
+    p.levels[0].takeoff_shapes.push(TakeoffShape {
+        id: id(70),
+        name: "Saignée".into(),
+        category: "electrical_chase".into(),
+        trade: Some("electrical".into()),
+        points: vec![[0.0, 0.0], [4000.0, 0.0]],
+        closed: false,
+        height: Some(1200.0),
+        lot_id: None,
+        phase: Some(PhaseState::New),
+    });
+    p.levels[0].takeoff_shapes.push(TakeoffShape {
+        id: id(71),
+        name: "Ragréage".into(),
+        category: "floor_covering".into(),
+        trade: None,
+        points: vec![[0.0, 0.0], [3000.0, 0.0], [3000.0, 2000.0]],
+        closed: true,
+        height: None,
+        lot_id: None,
+        phase: None,
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let shapes = &v["levels"][0]["takeoff_shapes"];
+    assert_eq!(shapes[0]["phase"], "new");
+    assert!(shapes[0].get("closed").is_none());
+    assert_eq!(shapes[1]["closed"], true);
+    // Nom vide refusé par le schéma.
+    let mut bad = v.clone();
+    bad["levels"][0]["takeoff_shapes"][0]["name"] = json!("");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    // Vue fournie « Métrés » à la création, style takeoff.
+    let view = p
+        .views
+        .iter()
+        .find(|v| v.builtin == Some(BuiltinView::Takeoff))
+        .unwrap();
+    assert_eq!(view.style_id, "takeoff");
+    // Migration v32 → v33 : la vue est ajoutée, nommée dans la langue du projet.
+    let mut v32: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    v32["schema_version"] = json!(32);
+    v32["views"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|v| v["builtin"] != "takeoff");
+    let migrated = plancraft_model::v32_to_v33(v32.clone()).unwrap();
+    let last = migrated["views"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()
+        .clone();
+    assert_eq!(last["builtin"], "takeoff");
+    assert_eq!(last["id"], view.id.to_string());
+    assert_eq!(last["name"], view.name.as_str());
+    assert_eq!(
+        read_project(&serde_json::to_vec(&v32).unwrap())
+            .unwrap()
+            .views,
+        sample().views
+    );
+    // Déjà là, nom pris, ou projet sans vues fournies : rien n'est ajouté.
+    assert_eq!(
+        plancraft_model::v32_to_v33(migrated.clone()).unwrap(),
+        migrated
+    );
+    let mut named = v32.clone();
+    named["views"][0]["name"] = json!("Takeoff");
+    assert_eq!(plancraft_model::v32_to_v33(named.clone()).unwrap(), named);
+    let old = json!({"id": id(1).to_string(), "views": []});
+    assert_eq!(plancraft_model::v32_to_v33(old.clone()).unwrap(), old);
 }

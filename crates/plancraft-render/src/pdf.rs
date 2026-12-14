@@ -255,6 +255,7 @@ pub(crate) fn layer_key(category: &str) -> &str {
         "section_cut" | "section_marker" | "section_thin" => "section",
         "slab_opening" => "slab",
         "annotation_mark" => "annotation",
+        "takeoff_area" | "takeoff_length" | "takeoff_label" => "takeoff",
         "height_threshold" => "room",
         other => other,
     }

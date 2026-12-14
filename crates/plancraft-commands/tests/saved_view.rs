@@ -89,7 +89,8 @@ fn req03_vues_fournies_a_la_creation() {
             "Plomberie",
             "Démolition",
             "Projet",
-            "Lots"
+            "Lots",
+            "Métrés"
         ]
     );
     // REQ-04 : un style par vue.
@@ -105,7 +106,8 @@ fn req03_vues_fournies_a_la_creation() {
             "plomberie",
             "standard",
             "standard",
-            "lots"
+            "lots",
+            "takeoff"
         ]
     );
     // Électricité : calques utiles seulement.
@@ -166,7 +168,7 @@ fn req01_req10_enregistrer_depuis_la_vue_ouverte() {
     assert_eq!(v["bbox"], visible);
     // Annuler l'enregistrement retire la vue.
     t.ok("history.undo", json!({}));
-    assert_eq!(t.views().len(), 6);
+    assert_eq!(t.views().len(), 7);
 }
 
 #[test]
@@ -257,9 +259,9 @@ fn modifier_supprimer_annuler() {
     t.ok("history.undo", json!({}));
     assert_eq!(t.view("Élec RDC")["style_id"], "standard");
     t.ok("view.delete", json!({"view_id": id}));
-    assert_eq!(t.views().len(), 6);
-    t.ok("history.undo", json!({}));
     assert_eq!(t.views().len(), 7);
+    t.ok("history.undo", json!({}));
+    assert_eq!(t.views().len(), 8);
     // Erreurs.
     let unknown = "01890a5d-ac96-774b-bcce-b302099a8057";
     for (cmd, input) in [

@@ -348,6 +348,9 @@ const LEVEL_MARK: CategoryStyle = CategoryStyle {
 
 /// Couleur des cotes temporaires (S07.4), distincte des cotes du dessin.
 const TEMPORARY_BLUE: [u8; 4] = [0, 122, 204, 255];
+/// Formes de métré (S17.2) : trait orange, aplat orange clair.
+const TAKEOFF: [u8; 4] = [214, 104, 0, 255];
+const TAKEOFF_FILL: [u8; 4] = [255, 222, 186, 255];
 
 fn solid(stroke_mm: f64, color: [u8; 4], fill: Option<[u8; 4]>) -> CategoryStyle {
     CategoryStyle {
@@ -516,7 +519,30 @@ pub fn styles() -> Vec<Style> {
     let mut lots = standard.clone();
     lots.id = "lots";
     lots.name = "Lots";
-    vec![standard, electricite, plomberie, lots]
+    // Métrés (S17.2/REQ-08) : le style standard, plus les formes de métré en orange (surfaces
+    // en aplat clair, longueurs en trait épais tireté) et leurs quantités.
+    let mut takeoff = standard.clone();
+    takeoff.id = "takeoff";
+    takeoff.name = "Métrés";
+    takeoff
+        .categories
+        .insert("takeoff_area", solid(0.35, TAKEOFF, Some(TAKEOFF_FILL)));
+    takeoff.categories.insert(
+        "takeoff_length",
+        CategoryStyle {
+            stroke_mm: 0.7,
+            color: TAKEOFF,
+            dash: Dash::Dashed {
+                on_mm: 4.0,
+                off_mm: 1.5,
+            },
+            fill: None,
+        },
+    );
+    takeoff
+        .categories
+        .insert("takeoff_label", solid(0.25, TAKEOFF, None));
+    vec![standard, electricite, plomberie, lots, takeoff]
 }
 
 /// Style d'identifiant `id`.

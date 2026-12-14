@@ -113,6 +113,9 @@ pub struct CreateInput {
     /// Calques de fond (S12.1), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub underlays: Option<Vec<plancraft_model::Underlay>>,
+    /// Formes de métré (S17.2), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub takeoff_shapes: Option<Vec<plancraft_model::TakeoffShape>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -175,6 +178,7 @@ impl Mutation<Workspace> for LevelCreate {
             stairs: input.stairs.unwrap_or_default(),
             electrical_devices: input.electrical_devices.unwrap_or_default(),
             underlays: input.underlays.unwrap_or_default(),
+            takeoff_shapes: input.takeoff_shapes.unwrap_or_default(),
         };
         check_overlap(p, &level)?;
         p.levels.push(level);
@@ -389,6 +393,8 @@ impl Mutation<Workspace> for LevelDelete {
                     electrical_devices: (!level.electrical_devices.is_empty())
                         .then_some(level.electrical_devices),
                     underlays: (!level.underlays.is_empty()).then_some(level.underlays),
+                    takeoff_shapes: (!level.takeoff_shapes.is_empty())
+                        .then_some(level.takeoff_shapes),
                 },
             ),
         })

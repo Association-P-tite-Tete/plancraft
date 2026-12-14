@@ -1692,12 +1692,41 @@ de PDF y est rasterisée à la finesse du zoom.
 - `group_by` : `level`, `room`, `lot`, `phase`, `trade`, combinables ; `totals` additionne par groupe et par ouvrage (catégorie, sorte, matériau, unité) ; sans `group_by`, totaux du projet
 - Règles : `data/takeoff/rules.fr.json`, puis la copie de l'utilisateur dans le stockage de l'application (`takeoff/rules.json`, même forme, champs partiels), puis `rules` de l'appel, catégorie par catégorie
 - Cache par objet : seules les lignes des objets touchés sont recalculées (`recomputed`) ; les finitions sont recalculées à chaque appel
+- Formes de métré (S17.2) : une ligne par forme, nommée (`label`), dans sa catégorie, en m² (surface) ou ml (longueur), plus une ligne m² de surface verticale pour une longueur qui a une hauteur ; unité de la forme, lot de travaux de la forme, sinon de la règle de la catégorie, sinon `other` ; les totaux séparent les ouvrages par nom
 - Sanitaires et meubles : comptés quand ils existeront dans le modèle (E09, S14.4)
 - Erreurs : `level_not_found`, `invalid_input` (unité inconnue, seuil négatif)
-- Story : S17.1
+- Story : S17.1, S17.2
 
 ## takeoff.rules
 
 - En bref : entrée `{doc}` ; sortie `{rules: [{category, unit, trade, deduct_openings_over_m2?, deduct_door_widths?}]}` ; requête
 - Règles en vigueur : fichier fourni complété par celui de l'utilisateur
 - Story : S17.1
+
+## takeoff.shape.create
+
+- En bref : entrée `{doc, level_id, points, closed, name, category, trade?, lot_id?, phase?, height?}` ; sortie `{shape_id, quantity, unit, vertical_area?, room_id?}` ; annulation : supprime la forme
+- Surface : polygone fermé d'au moins 3 sommets (le premier peut être répété à la fin), en m² ; longueur : polyligne ouverte d'au moins 2 sommets, en ml ; `height` (longueur seulement) donne aussi la surface verticale en m²
+- Rattachement : pièce qui contient le centre de gravité de la surface ou le milieu de la polyligne, retrouvée à chaque calcul ; lot donné, sinon celui de la pièce ; phase `kept`, `demolished` ou `new`
+- Les formes ne sont pas des objets du bâtiment : seuls `takeoff.compute` et la vue fournie « Métrés » les montrent
+- Erreurs : `level_not_found`, `lot_not_found`, `invalid_polygon` (polygone qui se recoupe ou de surface nulle), `invalid_input` (polyligne de longueur nulle, nom ou catégorie vides, hauteur sur une surface)
+- Story : S17.2
+
+## takeoff.shape.update
+
+- En bref : entrée `{doc, shape_id, points?, closed?, name?, category?, trade?, lot_id?, phase?, height?}` ; sortie comme `takeoff.shape.create` ; annulation : valeurs précédentes
+- `null` sur `trade`, `lot_id`, `phase` ou `height` retire la valeur ; fermer une polyligne oublie sa hauteur
+- Erreurs : `shape_not_found`, `lot_not_found`, `invalid_polygon`, `invalid_input`
+- Story : S17.2
+
+## takeoff.shape.delete
+
+- En bref : entrée `{doc, shape_id}` ; sortie `{}` ; annulation : recrée la forme
+- Erreurs : `shape_not_found`
+- Story : S17.2
+
+## takeoff.shape.restore
+
+- En bref : entrée `{doc, level_id, shapes}` ; sortie `{}` ; remet les formes d'un niveau telles quelles (inverse des trois commandes précédentes)
+- Erreurs : `level_not_found`
+- Story : S17.2

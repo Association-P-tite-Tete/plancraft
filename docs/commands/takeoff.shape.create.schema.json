@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Dessine une forme de métré sur un niveau : surface (polygone fermé, en m²) ou longueur (polyligne, en ml, et surface verticale si une hauteur est donnée), nommée et rattachée à une pièce, un lot et une phase.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_polygon",
+    "level_not_found",
+    "lot_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "PhaseState": {
+        "description": "État d'un objet dans une vue de phase (S16.1) : existant conservé, démoli, neuf.",
+        "enum": [
+          "kept",
+          "demolished",
+          "new"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "category": {
+        "description": "Catégorie d'ouvrage (ex. `floor_covering`, ou une catégorie libre).",
+        "minLength": 1,
+        "type": "string"
+      },
+      "closed": {
+        "description": "`true` : surface (polygone fermé) ; `false` : longueur (polyligne ouverte).",
+        "type": "boolean"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "height": {
+        "description": "Hauteur d'une longueur en mm (surface verticale) ; refusée pour une surface.",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "lot_id": {
+        "description": "Lot du projet ; absent : celui de la pièce qui contient la forme.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "name": {
+        "description": "Nom de l'ouvrage (ex. `Ragréage`).",
+        "minLength": 1,
+        "type": "string"
+      },
+      "phase": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PhaseState"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Phase de l'ouvrage."
+      },
+      "points": {
+        "description": "Sommets `[x, y]` en mm : au moins 3 pour une surface, 2 pour une longueur.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "minItems": 2,
+        "type": "array"
+      },
+      "shape_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "trade": {
+        "description": "Lot de travaux ; absent : celui de la règle de la catégorie, sinon `other`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "points",
+      "closed",
+      "name",
+      "category"
+    ],
+    "title": "CreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Résultat commun à la création et à la modification.",
+    "properties": {
+      "quantity": {
+        "description": "Surface en m² ou longueur en ml, arrondie au centième.",
+        "format": "double",
+        "type": "number"
+      },
+      "room_id": {
+        "description": "Pièce qui contient la forme.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "shape_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "unit": {
+        "description": "`m2` (surface) ou `ml` (longueur).",
+        "type": "string"
+      },
+      "vertical_area": {
+        "description": "Surface verticale en m² d'une longueur qui a une hauteur.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "shape_id",
+      "quantity",
+      "unit"
+    ],
+    "title": "ShapeOutput",
+    "type": "object"
+  },
+  "title": "takeoff.shape.create"
+}
