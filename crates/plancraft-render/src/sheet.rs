@@ -51,6 +51,10 @@ fn view_scene(
             scene
                 .items
                 .extend(crate::annotation::plan_items(p, scale, &hidden));
+            // Repères des objets numérotés (S17.3/REQ-06).
+            scene
+                .items
+                .extend(crate::schedule::plan_items(&shown, scale, &hidden));
             Ok((scene, plan_level(p, saved)))
         }
         PlacedView::Elevation(e) => {
@@ -297,6 +301,8 @@ pub fn sheet_scene(p: &Project, sheet: &Sheet) -> Result<Scene, CommandError> {
     for vp in &sheet.viewports {
         viewport_items(p, sheet, vp, &mut scene)?;
     }
+    // Nomenclatures posées (S17.3/REQ-08), recalculées depuis le modèle.
+    scene.items.extend(crate::schedule::sheet_items(p, sheet));
     // Cartouche et tableau des indices (S11.2).
     if let Some(i) = p.sheets.iter().position(|s| s.id == sheet.id) {
         scene.items.extend(crate::titleblock::items(p, i));

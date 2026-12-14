@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose une nomenclature comme tableau sur une feuille, redessiné depuis le modèle à chaque lecture.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "schedule_not_found",
+    "sheet_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "position": {
+        "description": "Coin haut gauche du tableau sur la feuille, en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "schedule_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "sheet_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "table_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "text_mm": {
+        "description": "Hauteur des textes en mm papier ; 2,5 par défaut.",
+        "format": "double",
+        "maximum": 20.0,
+        "minimum": 0.5,
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "schedule_id",
+      "sheet_id",
+      "position"
+    ],
+    "title": "PlaceInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "table_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "table_id"
+    ],
+    "title": "PlaceOutput",
+    "type": "object"
+  },
+  "title": "schedule.place"
+}

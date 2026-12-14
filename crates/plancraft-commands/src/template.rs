@@ -166,6 +166,9 @@ pub(crate) fn instantiate(
         // Lots du gabarit (S05.5) : ses pièces y restent rattachées.
         lots: t.lots,
         electrical_links: t.electrical_links,
+        // Nomenclatures et repères du gabarit (S17.3) : ils suivent ses objets.
+        schedules: t.schedules,
+        marks: t.marks,
         assets: t.assets,
         extensions: t.extensions,
     };

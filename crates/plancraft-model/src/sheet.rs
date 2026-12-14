@@ -97,6 +97,9 @@ pub struct Sheet {
     /// Tableau des indices (S11.2/REQ-06), du plus ancien au plus récent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub revisions: Vec<Revision>,
+    /// Nomenclatures posées (S17.3/REQ-08), dans l'ordre de dessin.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tables: Vec<crate::SheetTable>,
 }
 
 /// Cartouche d'une feuille (S11.2) : modèle choisi et valeurs des champs libres. Les champs

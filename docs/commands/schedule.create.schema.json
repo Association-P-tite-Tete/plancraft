@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée une nomenclature d'une catégorie d'objets : colonnes choisies, tri, filtre par niveau, regroupement et numérotation.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "unknown_category",
+    "unknown_column"
+  ],
+  "input": {
+    "$defs": {
+      "ScheduleColumn": {
+        "additionalProperties": false,
+        "description": "Colonne d'une nomenclature : propriété de la catégorie et libellé saisi.",
+        "properties": {
+          "label": {
+            "description": "Libellé affiché ; absent : celui de la propriété, dans la langue du projet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prop": {
+            "description": "Propriété (ex. `width`).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "prop"
+        ],
+        "type": "object"
+      },
+      "ScheduleNumbering": {
+        "additionalProperties": false,
+        "description": "Numérotation des objets (REQ-06) : modèle avec `{level}` (numéro du niveau, 0 pour le\nrez-de-chaussée) et `{n}` ou `{n:02}` (compteur, sur 2 chiffres), ex. `P{level}{n:02}`.",
+        "properties": {
+          "pattern": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern"
+        ],
+        "type": "object"
+      },
+      "ScheduleSort": {
+        "additionalProperties": false,
+        "description": "Clé de tri d'une nomenclature.",
+        "properties": {
+          "descending": {
+            "description": "Ordre décroissant.",
+            "type": "boolean"
+          },
+          "prop": {
+            "description": "Propriété triée.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "prop"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "category": {
+        "description": "`rooms`, `doors`, `windows`, `electrical`, `plumbing` ou `furniture`.",
+        "type": "string"
+      },
+      "columns": {
+        "description": "Colonnes, dans l'ordre ; par défaut celles de la catégorie.",
+        "items": {
+          "$ref": "#/$defs/ScheduleColumn"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "group": {
+        "description": "Fusionner les objets identiques.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "level_ids": {
+        "description": "Niveaux retenus ; par défaut tous.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "name": {
+        "description": "Titre ; par défaut le nom de la catégorie.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "numbering": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ScheduleNumbering"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Numérotation des objets (`{level}`, `{n}`, `{n:02}`)."
+      },
+      "schedule_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "sort": {
+        "items": {
+          "$ref": "#/$defs/ScheduleSort"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "category"
+    ],
+    "title": "CreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "schedule_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "schedule_id"
+    ],
+    "title": "ScheduleOutput",
+    "type": "object"
+  },
+  "title": "schedule.create"
+}

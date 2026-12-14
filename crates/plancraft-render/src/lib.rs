@@ -31,6 +31,7 @@ pub mod phase;
 pub mod proposal;
 pub mod room_label;
 pub mod scene;
+pub mod schedule;
 pub mod section;
 pub mod sheet;
 pub mod site;

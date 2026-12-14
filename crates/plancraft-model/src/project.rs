@@ -130,6 +130,13 @@ pub struct Project {
     /// face d'objet ; la cible la plus précise l'emporte.
     #[serde(default, skip_serializing_if = "Finishes::is_empty")]
     pub finishes: Finishes,
+    /// Nomenclatures du projet (S17.3) : réglages seulement, lignes recalculées à chaque lecture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub schedules: Vec<crate::Schedule>,
+    /// Repères des objets numérotés par une nomenclature (S17.3/REQ-06), par identifiant d'objet
+    /// (`P001`…). Ils gardent leurs trous après une suppression.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub marks: BTreeMap<ProjectId, String>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1528,6 +1535,8 @@ impl Project {
             annotations: BTreeMap::new(),
             materials: Vec::new(),
             finishes: Finishes::default(),
+            schedules: Vec::new(),
+            marks: BTreeMap::new(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }

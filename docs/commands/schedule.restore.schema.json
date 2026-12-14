@@ -1,0 +1,456 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les nomenclatures, les repères et les feuilles tels qu'ils étaient (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Orientation": {
+        "description": "Orientation d'une feuille.",
+        "oneOf": [
+          {
+            "const": "portrait",
+            "description": "Grand côté vertical.",
+            "type": "string"
+          },
+          {
+            "const": "landscape",
+            "description": "Grand côté horizontal.",
+            "type": "string"
+          }
+        ]
+      },
+      "PaperFormat": {
+        "description": "Format de papier.",
+        "oneOf": [
+          {
+            "enum": [
+              "A4",
+              "A3",
+              "A2",
+              "A1",
+              "A0"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "custom",
+            "description": "Format personnalisé : dimensions dans `size_mm`.",
+            "type": "string"
+          }
+        ]
+      },
+      "Revision": {
+        "additionalProperties": false,
+        "description": "Indice de révision d'une feuille (S11.2/REQ-06).",
+        "properties": {
+          "date": {
+            "description": "Date `AAAA-MM-JJ`.",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "type": "string"
+          },
+          "description": {
+            "description": "Description de la modification.",
+            "type": "string"
+          },
+          "index": {
+            "description": "Indice : `A`, `B`… `Z`, puis `AA`.",
+            "pattern": "^[A-Z]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "date",
+          "description"
+        ],
+        "type": "object"
+      },
+      "Schedule": {
+        "additionalProperties": false,
+        "description": "Nomenclature (S17.3).",
+        "properties": {
+          "category": {
+            "$ref": "#/$defs/ScheduleCategory"
+          },
+          "columns": {
+            "description": "Colonnes, dans l'ordre ; vides : colonnes par défaut de la catégorie.",
+            "items": {
+              "$ref": "#/$defs/ScheduleColumn"
+            },
+            "type": "array"
+          },
+          "group": {
+            "description": "Objets identiques (mêmes valeurs affichées hors repère) fusionnés, avec leur quantité.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "level_ids": {
+            "description": "Niveaux retenus ; absents : tous.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Nom affiché (titre du tableau).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "numbering": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ScheduleNumbering"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Numérotation des objets ; absente : pas de repère."
+          },
+          "sort": {
+            "description": "Tri, clé par clé ; vide : par repère, puis niveau.",
+            "items": {
+              "$ref": "#/$defs/ScheduleSort"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category"
+        ],
+        "type": "object"
+      },
+      "ScheduleCategory": {
+        "description": "Catégorie d'objets d'une nomenclature (REQ-02).",
+        "enum": [
+          "rooms",
+          "doors",
+          "windows",
+          "electrical",
+          "plumbing",
+          "furniture"
+        ],
+        "type": "string"
+      },
+      "ScheduleColumn": {
+        "additionalProperties": false,
+        "description": "Colonne d'une nomenclature : propriété de la catégorie et libellé saisi.",
+        "properties": {
+          "label": {
+            "description": "Libellé affiché ; absent : celui de la propriété, dans la langue du projet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prop": {
+            "description": "Propriété (ex. `width`).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "prop"
+        ],
+        "type": "object"
+      },
+      "ScheduleNumbering": {
+        "additionalProperties": false,
+        "description": "Numérotation des objets (REQ-06) : modèle avec `{level}` (numéro du niveau, 0 pour le\nrez-de-chaussée) et `{n}` ou `{n:02}` (compteur, sur 2 chiffres), ex. `P{level}{n:02}`.",
+        "properties": {
+          "pattern": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern"
+        ],
+        "type": "object"
+      },
+      "ScheduleSort": {
+        "additionalProperties": false,
+        "description": "Clé de tri d'une nomenclature.",
+        "properties": {
+          "descending": {
+            "description": "Ordre décroissant.",
+            "type": "boolean"
+          },
+          "prop": {
+            "description": "Propriété triée.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "prop"
+        ],
+        "type": "object"
+      },
+      "Sheet": {
+        "additionalProperties": false,
+        "description": "Feuille de mise en page (S11.1). Son numéro est sa place dans `Project::sheets`, à partir\nde 1 (REQ-11).",
+        "properties": {
+          "format": {
+            "$ref": "#/$defs/PaperFormat",
+            "description": "Format de papier."
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7), qui sert aussi d'identifiant de vue (`view.render`).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "margins_mm": {
+            "description": "Marges `[haut, droite, bas, gauche]` en mm ; le cadre est tracé à cette distance des\nbords (REQ-03).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "name": {
+            "description": "Nom affiché.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "orientation": {
+            "$ref": "#/$defs/Orientation",
+            "description": "Orientation."
+          },
+          "revisions": {
+            "description": "Tableau des indices (S11.2/REQ-06), du plus ancien au plus récent.",
+            "items": {
+              "$ref": "#/$defs/Revision"
+            },
+            "type": "array"
+          },
+          "size_mm": {
+            "description": "Dimensions d'un format personnalisé `[largeur, hauteur]` en mm, rangées ensuite selon\nl'orientation ; absentes pour un format ISO.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "tables": {
+            "description": "Nomenclatures posées (S17.3/REQ-08), dans l'ordre de dessin.",
+            "items": {
+              "$ref": "#/$defs/SheetTable"
+            },
+            "type": "array"
+          },
+          "titleblock": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SheetTitleblock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cartouche posé (S11.2) ; absent : feuille sans cartouche."
+          },
+          "viewports": {
+            "description": "Fenêtres de vue, dans l'ordre de dessin.",
+            "items": {
+              "$ref": "#/$defs/Viewport"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "format",
+          "orientation",
+          "margins_mm"
+        ],
+        "type": "object"
+      },
+      "SheetTable": {
+        "additionalProperties": false,
+        "description": "Nomenclature posée sur une feuille (S17.3/REQ-08), redessinée depuis le modèle à chaque\nlecture.",
+        "properties": {
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "position_mm": {
+            "description": "Coin haut gauche du tableau sur la feuille, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "schedule_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "text_mm": {
+            "description": "Hauteur des textes, en mm papier.",
+            "format": "double",
+            "maximum": 20.0,
+            "minimum": 0.5,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "schedule_id",
+          "position_mm",
+          "text_mm"
+        ],
+        "type": "object"
+      },
+      "SheetTitleblock": {
+        "additionalProperties": false,
+        "description": "Cartouche d'une feuille (S11.2) : modèle choisi et valeurs des champs libres. Les champs\nautomatiques (société, client, échelle…) ne sont pas stockés : ils sont lus dans le projet à\nchaque dessin (REQ-07).",
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Champs libres remplis, par nom.",
+            "type": "object"
+          },
+          "template_id": {
+            "description": "Modèle de cartouche (identifiant d'un modèle fourni).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "template_id"
+        ],
+        "type": "object"
+      },
+      "Viewport": {
+        "additionalProperties": false,
+        "description": "Fenêtre de vue (S11.1) : une vue posée dans un cadre de la feuille.",
+        "properties": {
+          "center": {
+            "description": "Point du modèle au centre du cadre, en mm ; absent : centre du dessin de la vue, recalculé\nà chaque lecture.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "rect_mm": {
+            "description": "Cadre `[x, y, largeur, hauteur]` en mm sur la feuille, coin bas gauche en `x, y`.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "scale": {
+            "description": "Dénominateur de l'échelle (50 pour 1:50) ; absent : celle de la vue posée.",
+            "format": "uint32",
+            "maximum": 100000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "view_id": {
+            "description": "Vue posée : vue enregistrée (S06.6), élévation (S06.3) ou coupe (S06.4).",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "view_id",
+          "rect_mm"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "marks": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "default": {},
+        "description": "Repères des objets, tels quels.",
+        "type": "object"
+      },
+      "schedules": {
+        "description": "Nomenclatures du projet, telles quelles.",
+        "items": {
+          "$ref": "#/$defs/Schedule"
+        },
+        "type": "array"
+      },
+      "sheets": {
+        "description": "Feuilles du projet (tableaux posés) ; absentes : inchangées.",
+        "items": {
+          "$ref": "#/$defs/Sheet"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "schedules"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "schedule.restore"
+}

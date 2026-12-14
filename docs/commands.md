@@ -71,6 +71,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist), [`rules.packs.list`](#rulespackslist), [`rules.packs.load`](#rulespacksload) |
+| Schedule (`schedule.*`) | [`schedule.categories`](#schedulecategories), [`schedule.compute`](#schedulecompute), [`schedule.create`](#schedulecreate), [`schedule.delete`](#scheduledelete), [`schedule.place`](#scheduleplace), [`schedule.renumber`](#schedulerenumber), [`schedule.restore`](#schedulerestore), [`schedule.unplace`](#scheduleunplace), [`schedule.update`](#scheduleupdate) |
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.update`](#sheetupdate) |
 | Terrain (`site.*`) | [`site.get`](#siteget), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
@@ -3959,6 +3960,270 @@ Sortie :
 Erreurs : `command_not_found`, `file_not_found`, `invalid_input`, `invalid_pack`, `io_error`, `pack_conflict`.
 
 Schéma : [`commands/rules.packs.load.schema.json`](commands/rules.packs.load.schema.json)
+
+## Schedule (`schedule.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `schedule.categories` | read | Liste les catégories de nomenclature (pièces, portes, fenêtres, appareils électriques, sanitaires, meubles) et leurs propriétés. |
+| `schedule.compute` | read | Calcule le tableau d'une nomenclature depuis le modèle : colonnes, lignes avec repère, valeurs, quantité et objets. |
+| `schedule.create` | write | Crée une nomenclature d'une catégorie d'objets : colonnes choisies, tri, filtre par niveau, regroupement et numérotation. |
+| `schedule.delete` | write | Supprime une nomenclature et ses tableaux posés sur les feuilles ; les repères des objets restent. |
+| `schedule.place` | write | Pose une nomenclature comme tableau sur une feuille, redessiné depuis le modèle à chaque lecture. |
+| `schedule.renumber` | write | Renumérote tous les objets d'une nomenclature numérotée à partir de 1. |
+| `schedule.restore` | write | Remet les nomenclatures, les repères et les feuilles tels qu'ils étaient (annulation). |
+| `schedule.unplace` | write | Retire un tableau de nomenclature d'une feuille. |
+| `schedule.update` | write | Modifie une nomenclature : titre, colonnes, tri, regroupement, niveaux ou numérotation. |
+
+### `schedule.categories`
+
+**read** : Liste les catégories de nomenclature (pièces, portes, fenêtres, appareils électriques, sanitaires, meubles) et leurs propriétés.
+
+- En bref : entrée `{doc}` ; sortie `{categories: [{category, label, properties: [{prop, label, kind}], default_columns}]}` ; requête
+- Catégories : `rooms`, `doors`, `windows`, `electrical`, `plumbing`, `furniture` ; sanitaires et meubles restent vides tant que le modèle n'a pas ces objets (E09, S14.4)
+- `kind` : `text`, `length` (mm, affichée dans l'unité du projet), `area` (m²), `count`
+- Story : S17.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `categories` | tableau de ListedCategory | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/schedule.categories.schema.json`](commands/schedule.categories.schema.json)
+
+### `schedule.compute`
+
+**read** : Calcule le tableau d'une nomenclature depuis le modèle : colonnes, lignes avec repère, valeurs, quantité et objets.
+
+- En bref : entrée `{doc, schedule_id}` ; sortie `{title, columns: [{prop, label}], rows: [{mark?, values, quantity, object_ids}]}` ; requête
+- Lignes lues dans le modèle à chaque appel ; tri par les clés données, sinon par repère puis niveau ; avec `group`, les objets aux mêmes valeurs affichées (hors repère) font une ligne avec leur quantité et leurs repères
+- Un objet ajouté après la numérotation reçoit le numéro suivant le plus grand déjà posé : les trous laissés par une suppression restent
+- `object_ids` : objets à sélectionner dans le plan quand on clique la ligne
+- Erreurs : `schedule_not_found`
+- Story : S17.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `schedule_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `columns` | tableau de TableColumn | oui |  |
+| `rows` | tableau de TableRow | oui |  |
+| `title` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `schedule_not_found`.
+
+Schéma : [`commands/schedule.compute.schema.json`](commands/schedule.compute.schema.json)
+
+### `schedule.create`
+
+**write** : Crée une nomenclature d'une catégorie d'objets : colonnes choisies, tri, filtre par niveau, regroupement et numérotation.
+
+- En bref : entrée `{doc, category, name?, columns?: [{prop, label?}], sort?: [{prop, descending?}], group?, level_ids?, numbering?: {pattern}}` ; sortie `{schedule_id}` ; annulation : supprime la nomenclature et les repères posés
+- Colonnes absentes : colonnes par défaut de la catégorie ; libellé absent : nom de la propriété dans la langue du projet, avec l'unité des longueurs (`Largeur (cm)`) et des surfaces
+- Numérotation : `{level}` (0 pour le premier niveau hors sol, négatif en dessous), `{n}` ou `{n:02}` (compteur sur 2 chiffres, par niveau si `{level}` est présent) ; `P{level}{n:02}` donne `P001` ; les repères sont posés sur les objets qui n'en ont pas
+- Erreurs : `unknown_category`, `unknown_column` (colonne ou clé de tri), `level_not_found`, `invalid_input` (modèle sans compteur, nom vide)
+- Story : S17.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `category` | texte | oui | `rooms`, `doors`, `windows`, `electrical`, `plumbing` ou `furniture`. |
+| `columns` | tableau de ScheduleColumn ou `null` | non | Colonnes, dans l'ordre ; par défaut celles de la catégorie. |
+| `doc` | texte | oui | Document visé. |
+| `group` | booléen ou `null` | non | Fusionner les objets identiques. |
+| `level_ids` | tableau de texte ou `null` | non | Niveaux retenus ; par défaut tous. |
+| `name` | texte ou `null` | non | Titre ; par défaut le nom de la catégorie. |
+| `numbering` | ScheduleNumbering ou `null` | non | Numérotation des objets (`{level}`, `{n}`, `{n:02}`). |
+| `schedule_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `sort` | tableau de ScheduleSort ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `schedule_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `unknown_category`, `unknown_column`.
+
+Schéma : [`commands/schedule.create.schema.json`](commands/schedule.create.schema.json)
+
+### `schedule.delete`
+
+**write** : Supprime une nomenclature et ses tableaux posés sur les feuilles ; les repères des objets restent.
+
+- En bref : entrée `{doc, schedule_id}` ; sortie `{}` ; annulation : recrée la nomenclature et ses tableaux
+- Ses tableaux posés sur les feuilles partent avec elle ; les repères des objets restent
+- Erreurs : `schedule_not_found`
+- Story : S17.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `schedule_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `schedule_not_found`.
+
+Schéma : [`commands/schedule.delete.schema.json`](commands/schedule.delete.schema.json)
+
+### `schedule.place`
+
+**write** : Pose une nomenclature comme tableau sur une feuille, redessiné depuis le modèle à chaque lecture.
+
+- En bref : entrée `{doc, schedule_id, sheet_id, position: [x, y], text_mm?}` ; sortie `{table_id}` ; annulation : retire le tableau
+- `position` : coin haut gauche du tableau sur la feuille, en mm ; `text_mm` : hauteur des textes (2,5 mm par défaut)
+- Le tableau est redessiné depuis le modèle à chaque lecture de la feuille ; calque PDF « Nomenclatures »
+- Erreurs : `schedule_not_found`, `sheet_not_found`, `invalid_input`
+- Story : S17.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `position` | tableau de nombre | oui | Coin haut gauche du tableau sur la feuille, en mm. |
+| `schedule_id` | texte | oui |  |
+| `sheet_id` | texte | oui |  |
+| `table_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `text_mm` | nombre ou `null` (min 0.5, max 20.0) | non | Hauteur des textes en mm papier ; 2,5 par défaut. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `table_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `schedule_not_found`, `sheet_not_found`.
+
+Schéma : [`commands/schedule.place.schema.json`](commands/schedule.place.schema.json)
+
+### `schedule.renumber`
+
+**write** : Renumérote tous les objets d'une nomenclature numérotée à partir de 1.
+
+- En bref : entrée `{doc, schedule_id}` ; sortie `{count}` ; annulation : repères précédents
+- Renumérote tous les objets de la catégorie à partir de 1, sans trou (seule façon de combler les trous)
+- Erreurs : `schedule_not_found`, `schedule_not_numbered`
+- Story : S17.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `schedule_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `count` | entier (min 0) | oui | Objets numérotés. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `schedule_not_found`, `schedule_not_numbered`.
+
+Schéma : [`commands/schedule.renumber.schema.json`](commands/schedule.renumber.schema.json)
+
+### `schedule.restore`
+
+**write** : Remet les nomenclatures, les repères et les feuilles tels qu'ils étaient (annulation).
+
+- En bref : entrée `{doc, schedules, marks, sheets?}` ; sortie `{}` ; remet nomenclatures, repères et feuilles (inverse des commandes `schedule.*`)
+- Story : S17.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `marks` | objet | non | Repères des objets, tels quels. |
+| `schedules` | tableau de Schedule | oui | Nomenclatures du projet, telles quelles. |
+| `sheets` | tableau de Sheet ou `null` | non | Feuilles du projet (tableaux posés) ; absentes : inchangées. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/schedule.restore.schema.json`](commands/schedule.restore.schema.json)
+
+### `schedule.unplace`
+
+**write** : Retire un tableau de nomenclature d'une feuille.
+
+- En bref : entrée `{doc, table_id}` ; sortie `{}` ; annulation : remet le tableau
+- Erreurs : `table_not_found`
+- Story : S17.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `table_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `table_not_found`.
+
+Schéma : [`commands/schedule.unplace.schema.json`](commands/schedule.unplace.schema.json)
+
+### `schedule.update`
+
+**write** : Modifie une nomenclature : titre, colonnes, tri, regroupement, niveaux ou numérotation.
+
+- En bref : entrée `{doc, schedule_id, name?, columns?, sort?, group?, level_ids?, numbering?}` ; sortie `{schedule_id}` ; annulation : valeurs et repères précédents
+- `null` sur `level_ids` : tous les niveaux ; sur `numbering` : plus de numérotation (les repères posés restent) ; `columns: []` : colonnes par défaut
+- Pose les repères des objets ajoutés depuis la dernière commande de la nomenclature
+- Erreurs : `schedule_not_found`, `unknown_column`, `level_not_found`, `invalid_input`
+- Story : S17.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `columns` | tableau de ScheduleColumn ou `null` | non | Colonnes ; `[]` : celles par défaut. |
+| `doc` | texte | oui | Document visé. |
+| `group` | booléen ou `null` | non |  |
+| `level_ids` | tableau de texte ou `null` | non | Niveaux retenus ; `null` : tous. |
+| `name` | texte ou `null` | non |  |
+| `numbering` | ScheduleNumbering ou `null` | non | Numérotation ; `null` : sans numérotation (les repères posés restent). |
+| `schedule_id` | texte | oui |  |
+| `sort` | tableau de ScheduleSort ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `schedule_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `schedule_not_found`, `unknown_column`.
+
+Schéma : [`commands/schedule.update.schema.json`](commands/schedule.update.schema.json)
 
 ## Coupes (`section.*`)
 
