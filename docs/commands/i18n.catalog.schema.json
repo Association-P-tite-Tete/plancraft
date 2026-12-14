@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie les messages d'une langue et la part des messages de la langue source qui y sont traduits.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "unknown_language"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "lang": {
+        "description": "Langue du catalogue (`fr`, `en`).",
+        "type": "string"
+      }
+    },
+    "required": [
+      "lang"
+    ],
+    "title": "CatalogInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie de `i18n.catalog`.",
+    "properties": {
+      "completeness": {
+        "description": "Part des clés de la langue source (français) traduites, entre 0 et 1.",
+        "format": "double",
+        "type": "number"
+      },
+      "lang": {
+        "type": "string"
+      },
+      "messages": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Clé → texte, variables laissées sous la forme `{$nom}`.",
+        "type": "object"
+      }
+    },
+    "required": [
+      "lang",
+      "messages",
+      "completeness"
+    ],
+    "title": "CatalogOutput",
+    "type": "object"
+  },
+  "title": "i18n.catalog"
+}

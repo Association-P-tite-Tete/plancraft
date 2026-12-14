@@ -1,0 +1,31 @@
+# Catalogue français (langue source), domaine « export ». Format Fluent : clé = texte, variables { $nom }.
+
+export-ifc-summary = Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces).
+# Export PDF (S11.3)
+export-pdf-summary = Exporte des feuilles en PDF vectoriel, une page par feuille, à l'échelle exacte (polices intégrées, PDF/A-2b en option).
+export-pdf-subject = Planches du projet « { $project } »
+export-column-code = Code
+export-column-label = Libellé
+export-column-trade = Lot
+export-column-phase = Phase
+export-column-room = Pièce
+export-column-level = Niveau
+export-column-quantity = Quantité
+export-column-unit = Unité
+export-column-unit-price = Prix unitaire HT
+export-column-margin = Marge
+export-column-total-ht = Total HT
+export-column-vat-rate = TVA
+export-column-group = Regroupement
+export-estimate-lines-sheet = Estimation
+export-takeoff-lines-sheet = Métrés
+export-summary-sheet = Synthèse
+export-total-ht = Total HT
+export-vat-base = Base HT à { $rate } %
+export-vat = TVA à { $rate } %
+export-total-ttc = Total TTC
+export-none = Sans
+export-unit-m2 = m²
+export-unit-ml = ml
+export-unit-m3 = m³
+export-unit-u = u

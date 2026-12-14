@@ -52,6 +52,7 @@ pub mod file;
 pub mod fs;
 pub mod history;
 pub mod i18n;
+pub mod i18n_catalog;
 pub mod io;
 pub mod layer;
 pub mod level;

@@ -1,0 +1,15 @@
+# English catalogue, domain "panel". Fluent format: key = text, variables { $name }.
+
+panel-lots-title = Lots
+panel-lots-add = Add a lot
+panel-lots-number = Number
+panel-lots-name = Name
+panel-lots-kind = Kind
+panel-lots-rooms = Rooms
+panel-lots-unassigned = Rooms without a lot
+panel-lots-drop-hint = Drag rooms here to assign them to the lot.
+panel-estimate-title = Estimate
+panel-estimate-margin = Margin
+panel-estimate-total-ht = Net total
+panel-estimate-vat = VAT
+panel-estimate-total-ttc = Gross total

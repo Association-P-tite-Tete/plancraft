@@ -56,6 +56,10 @@ Chaque pull request coche la case « Clean-room » du modèle et remplit la rubr
 - Chaque commande a : un schéma d'entrée/sortie, un test, une entrée dans le catalogue MCP,
   un comportement d'annulation.
 - Documentation et messages en français ; identifiants de code en anglais.
+- Tout texte montré à l'utilisateur vient d'un catalogue Fluent
+  (`crates/plancraft-i18n/locales/<langue>/<domaine>.ftl`, clé `domaine-objet-message`, français
+  langue source) et passe par `i18n::translate`. Une chaîne affichée écrite en dur fait échouer la
+  CI (`scripts/checks/i18n_lint.py`) ; une clé plus utilisée est signalée en avertissement.
 
 ## Contrôles automatiques
 

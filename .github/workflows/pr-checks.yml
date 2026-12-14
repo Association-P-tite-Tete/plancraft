@@ -1,5 +1,6 @@
 # Contrôles PlanCraft des pull requests : branche story, ticket fermé, story prête (BMAD),
-# clean-room, MCP 2026-07-28, catalogue des commandes, backlog, licences des dépendances.
+# clean-room, MCP 2026-07-28, catalogue des commandes, backlog, textes traduisibles, licences des
+# dépendances.
 # Noms de produits interdits : workflow séparé denylist-check.yml (seul à recevoir le secret).
 # Règles : .github/plancraft-checks.yml. Événement pull_request : jeton en lecture seule,
 # aucun secret exposé au code de la PR.
@@ -49,6 +50,8 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install pyyaml
       - run: python3 scripts/checks/backlog_lint.py
+      - name: Textes traduisibles (chaînes en dur, clés orphelines)
+        run: python3 scripts/checks/i18n_lint.py
       - name: Tests des scripts de contrôle
         run: python3 -m unittest discover -s scripts/checks -p "test_*.py"
       - name: Tests de backlog.py

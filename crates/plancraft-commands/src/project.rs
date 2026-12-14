@@ -663,6 +663,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::slab::register(reg)?;
     crate::rules::register(reg)?;
     crate::locale::register(reg)?;
+    crate::i18n_catalog::register(reg)?;
     crate::ceiling::register(reg)?;
     crate::io::register(reg)?;
     crate::surface::register(reg)?;

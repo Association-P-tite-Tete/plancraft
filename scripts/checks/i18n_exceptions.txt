@@ -1,0 +1,23 @@
+# Exceptions du contrôle des chaînes en dur (S22.1/REQ-06), chacune avec sa raison.
+# Format : `chemin` (tout le fichier) ou `chemin | texte exact du littéral`.
+
+# Documentation des développeurs générée en français (docs/commands.md, docs/formats.md) :
+# langue du projet, pas un texte de l'application.
+crates/plancraft-cli/src/catalogue.rs
+crates/plancraft-io/src/registry.rs | # Formats lus et écrits\n\n
+crates/plancraft-io/src/registry.rs | \n## Manques des formats partiels\n\n
+
+# Identifiants de licence SPDX : codes, jamais traduits.
+crates/plancraft-io/src/registry.rs | MIT OR Apache-2.0
+
+# Étiquettes de débogage des ressources graphiques (wgpu) : visibles seulement dans les outils
+# de profilage du GPU.
+crates/plancraft-render/src/gpu.rs | caméra
+crates/plancraft-render/src/gpu.rs | calque de fond
+crates/plancraft-render/src/gpu.rs | calques de fond
+
+# Nom de police CSS d'un fichier SVG.
+crates/plancraft-render/src/svg.rs | DejaVu Sans, sans-serif
+
+# Erreur de lecture des catalogues eux-mêmes : bogue de développement, couvert par les tests.
+crates/plancraft-i18n/src/lib.rs | langue invalide

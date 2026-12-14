@@ -1,0 +1,22 @@
+# Catalogue français (langue source), domaine « view ». Format Fluent : clé = texte, variables { $nom }.
+
+view-plan-set-summary = Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille.
+view-get-summary = Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille.
+view-save-summary = Enregistre une vue nommée (niveau, calques visibles, phase, échelle, style, cadrage), à partir d'une vue ouverte.
+view-update-summary = Modifie le nom ou les réglages d'une vue enregistrée.
+view-delete-summary = Supprime une vue enregistrée.
+view-restore-summary = Remet les vues enregistrées (annulation des commandes de vues enregistrées).
+view-list-summary = Liste les vues enregistrées du projet avec leur nom, leur sorte et leurs réglages.
+view-apply-summary = Applique une vue enregistrée à une vue ouverte : niveau, calques visibles, phase, échelle, style et cadrage.
+view-zoom-summary = Zoome la vue plan autour d'un point qui reste fixe à l'écran.
+view-pan-summary = Déplace la vue plan.
+view-fit-summary = Cadre dans la vue tous les objets du niveau affiché.
+view-3d-set-camera-summary = Place la caméra de la vue 3D à une position, tournée vers un point visé.
+view-3d-mode-summary = Règle la vue 3D : orbite ou visite, hauteur d'œil, niveaux affichés.
+view-3d-orbit-summary = Tourne la caméra de la vue 3D autour du point visé et l'en rapproche ou l'en éloigne.
+view-3d-walk-summary = Fait avancer, reculer, pivoter ou glisser de côté la caméra de visite, à hauteur d'œil, sans traverser les murs.
+view-3d-get-summary = Décrit la vue 3D : mode, caméra, angle de champ, hauteur d'œil, niveaux affichés.
+view-3d-pick-summary = Donne l'objet visible sous un pixel de la vue 3D, le même que la sélection en plan.
+view-export-summary = Exporte une vue en SVG à l'échelle (calques nommés, textes éditables) ou en PNG haute définition, fond blanc ou transparent.
+view-render-summary = Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs.
+view-set-ghost-level-summary = Affiche en grisé un niveau voisin (inférieur, supérieur ou choisi) sous le niveau actif de la vue plan, ou le retire.

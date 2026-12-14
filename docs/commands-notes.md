@@ -1877,3 +1877,12 @@ de PDF y est rasterisée à la finesse du zoom.
 - Lignes de métré sans prix : libellé, lot de travaux, phase, pièce, niveau, quantité, unité ; une feuille par regroupement en XLSX et ODS
 - Erreurs : `write_failed`
 - Story : S17.6
+
+# Domaine i18n : Textes traduits
+
+## i18n.catalog
+
+- En bref : entrée `{lang}` ; sortie `{lang, messages: {clé: texte}, completeness}` : messages de la langue, variables laissées `{$nom}`, `completeness` = part des clés du français (langue source) traduites, entre 0 et 1
+- Catalogues Fluent `crates/plancraft-i18n/locales/<langue>/<domaine>.ftl`, embarqués ; clé absente : texte français, clé journalisée
+- Erreur : `unknown_language` (langue sans catalogue)
+- Story : S22.1
