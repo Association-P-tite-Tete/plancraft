@@ -1,0 +1,36 @@
+# English catalogue, domain "takeoff". Fluent format: key = text, variables { $name }.
+
+## Quantities (S17.1)
+takeoff-compute-summary = Returns the project quantity lines (work category, quantity, unit, source objects) and their totals, grouped by level, room, lot, phase or trade.
+takeoff-rules-summary = Returns the quantity rules in force: unit, opening deduction threshold and trade of each category.
+takeoff-shape-create-summary = Draws a takeoff shape on a level: an area (closed polygon, in m²) or a length (polyline, in linear metres, plus a vertical area when a height is given), named and linked to a room, a lot and a phase.
+takeoff-shape-update-summary = Changes a takeoff shape: outline, name, category, trade, lot, phase or height.
+takeoff-shape-delete-summary = Deletes a takeoff shape.
+takeoff-shape-restore-summary = Puts back the takeoff shapes of a level as they were (undo).
+takeoff-category-wall-layer = Wall layer
+takeoff-category-partition = Partition
+takeoff-category-lining = Lining
+takeoff-category-floor-covering = Floor covering
+takeoff-category-ceiling = Ceiling
+takeoff-category-skirting = Skirting
+takeoff-category-slab = Slab
+takeoff-category-door = Door
+takeoff-category-window = Window
+takeoff-category-stair = Staircase
+takeoff-category-electrical = Electrical device
+takeoff-category-finish = Finish
+takeoff-category-partial-demolition = Partial wall demolition
+takeoff-category-infill = Opening infill
+takeoff-phase-kept = Existing kept
+takeoff-phase-demolished = Demolished
+takeoff-phase-new = New
+takeoff-phase-temporary = Temporary
+takeoff-export-summary = Exports the takeoff lines, without prices, as XLSX, ODS or CSV.
+takeoff-trade-structure = Structural work
+takeoff-trade-drywall = Drywall
+takeoff-trade-joinery = Joinery
+takeoff-trade-flooring = Flooring
+takeoff-trade-electrical = Electrical
+takeoff-trade-finishes = Painting and finishes
+takeoff-trade-demolition = Demolition
+takeoff-trade-other = Other

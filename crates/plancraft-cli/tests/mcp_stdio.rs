@@ -420,3 +420,22 @@ fn s12_8_req06_liste_des_formats() {
     assert!(write.iter().any(|f| f["id"] == "pdf"));
     assert!(!write.iter().any(|f| f["id"] == "e57"));
 }
+
+/// S22.1/REQ-08 : `i18n.catalog` par MCP renvoie les messages d'une langue et sa complétude.
+#[test]
+fn s22_1_req08_catalogue_de_messages() {
+    let mut c = Client::start("s22_1");
+    let en = c.ok("i18n.catalog", json!({ "lang": "en" }));
+    assert_eq!(en["lang"], "en");
+    let completeness = en["completeness"].as_f64().unwrap();
+    assert!((0.0..=1.0).contains(&completeness), "{completeness}");
+    assert_eq!(en["messages"]["room-default-name"], "Room {$n}");
+    let fr = c.ok("i18n.catalog", json!({ "lang": "fr" }));
+    assert_eq!(fr["completeness"], 1.0);
+    let r = c.tool("i18n.catalog", json!({ "lang": "xx" }));
+    assert_eq!(r["isError"], true);
+    assert_eq!(r["structuredContent"]["error"]["code"], "unknown_language");
+    assert!(r["structuredContent"]["error"]["message"]
+        .as_str()
+        .is_some_and(|m| m.contains("xx")));
+}

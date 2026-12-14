@@ -1,0 +1,19 @@
+# Catalogue français (langue source), domaine « walltype ». Format Fluent : clé = texte, variables { $nom }.
+
+walltype-list-summary = Liste les types de murs du projet avec leurs couches et leur épaisseur.
+walltype-create-summary = Crée un type de mur multicouche (couches de l'extérieur vers l'intérieur).
+walltype-update-summary = Modifie un type de mur ; les murs de ce type suivent sa nouvelle épaisseur.
+walltype-restore-summary = Remet un type de mur tel qu'il était (annulation).
+walltype-delete-summary = Supprime un type de mur qu'aucun mur n'utilise.
+walltype-builtin-parpaing-20 = Parpaing 20
+walltype-builtin-parpaing-20-doublage = Parpaing 20 + doublage 13+100
+walltype-builtin-brique-20 = Brique 20
+walltype-builtin-brique-20-doublage = Brique 20 + doublage 13+100
+walltype-builtin-pierre-50 = Pierre 50
+walltype-builtin-pierre-50-doublage = Pierre 50 + doublage 13+100
+walltype-builtin-beton-20 = Béton 20
+walltype-builtin-beton-20-doublage = Béton 20 + doublage 13+100
+walltype-builtin-ossature-bois = Ossature bois 145
+walltype-builtin-ossature-bois-doublage = Ossature bois 145 + doublage 13+45
+walltype-builtin-cloison-72-48 = Cloison 72/48
+walltype-builtin-cloison-98-48 = Cloison 98/48

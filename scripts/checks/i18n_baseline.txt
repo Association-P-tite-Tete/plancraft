@@ -1,0 +1,224 @@
+# Chaînes affichables écrites en dur avant S22.1 : dette à reprendre dans les
+# catalogues (crates/plancraft-i18n/locales). Format : chemin | texte. Ne pas allonger :
+# toute nouvelle chaîne va dans un catalogue. Régénérer après une reprise :
+# python3 scripts/checks/i18n_lint.py --update-baseline
+crates/plancraft-cli/src/lib.rs | id {id} répété
+crates/plancraft-cli/src/main.rs | PlanCraft en ligne de commande
+crates/plancraft-cli/src/main.rs | exemple faux : {p}
+crates/plancraft-cli/src/main.rs | script ou --command attendu
+crates/plancraft-cli/src/main.rs | serveur MCP : {e}
+crates/plancraft-cli/src/main.rs | version {} non prise en charge
+crates/plancraft-cli/src/main.rs | {} : commande inconnue du registre
+crates/plancraft-cli/src/main.rs | {} n'est pas à jour (lancer `plancraft-cli docs commands`) :
+crates/plancraft-cli/src/main.rs | {} n'est pas à jour (lancer `plancraft-cli docs formats`) :
+crates/plancraft-commands/src/annotation.rs | cote angulaire : deux murs
+crates/plancraft-commands/src/annotation.rs | cote linéaire seulement
+crates/plancraft-commands/src/annotation.rs | nombre fini attendu
+crates/plancraft-commands/src/annotation.rs | objet ou point, l'un des deux
+crates/plancraft-commands/src/annotation.rs | point fini attendu
+crates/plancraft-commands/src/annotation.rs | point ou objet, l'un des deux
+crates/plancraft-commands/src/annotation.rs | ref seulement avec un objet
+crates/plancraft-commands/src/annotation.rs | rien à coter (points confondus, alignés ou murs parallèles)
+crates/plancraft-commands/src/annotation.rs | texte non vide attendu
+crates/plancraft-commands/src/annotation.rs | élévation : accroches par points libres
+crates/plancraft-commands/src/confirm.rs | choix inconnu : {answer}
+crates/plancraft-commands/src/dimension.rs | valeur positive attendue
+crates/plancraft-commands/src/elevation.rs | East elevation
+crates/plancraft-commands/src/elevation.rs | Façade est
+crates/plancraft-commands/src/elevation.rs | Façade nord
+crates/plancraft-commands/src/elevation.rs | Façade ouest
+crates/plancraft-commands/src/elevation.rs | Façade sud
+crates/plancraft-commands/src/elevation.rs | North elevation
+crates/plancraft-commands/src/elevation.rs | South elevation
+crates/plancraft-commands/src/elevation.rs | West elevation
+crates/plancraft-commands/src/elevation.rs | côté attendu
+crates/plancraft-commands/src/elevation.rs | direction ou all_facades attendu
+crates/plancraft-commands/src/elevation.rs | façade : pas de mur ni de côté
+crates/plancraft-commands/src/elevation.rs | mur attendu
+crates/plancraft-commands/src/elevation.rs | nom déjà pris
+crates/plancraft-commands/src/elevation.rs | profondeur positive attendue
+crates/plancraft-commands/src/elevation.rs | un identifiant par élévation
+crates/plancraft-commands/src/elevation.rs | un nom pour une seule élévation
+crates/plancraft-commands/src/elevation.rs | Élévation
+crates/plancraft-commands/src/elevation.rs | élévation intérieure : mur et côté, pas de direction
+crates/plancraft-commands/src/estimate.rs | code avec line_id seulement
+crates/plancraft-commands/src/estimate.rs | line_id ou trade, l'un des deux
+crates/plancraft-commands/src/estimate.rs | marge de -100 à 1000 %, au centième
+crates/plancraft-commands/src/file.rs | {path} : empreinte fausse
+crates/plancraft-commands/src/history.rs | bloc d'historique incomplet
+crates/plancraft-commands/src/history.rs | {HISTORY_FILE} : opération appliquée après une opération annulée
+crates/plancraft-commands/src/layer.rs | couleur #rrggbb attendue
+crates/plancraft-commands/src/material.rs | Projet PlanCraft
+crates/plancraft-commands/src/material.rs | couleur #rrggbb attendue
+crates/plancraft-commands/src/material.rs | face attendue
+crates/plancraft-commands/src/material.rs | face inconnue pour cet objet
+crates/plancraft-commands/src/material.rs | face seulement pour une cible face
+crates/plancraft-commands/src/material.rs | famille vide
+crates/plancraft-commands/src/material.rs | hachure inconnue
+crates/plancraft-commands/src/material.rs | identifiant attendu
+crates/plancraft-commands/src/material.rs | identifiant déjà pris
+crates/plancraft-commands/src/material.rs | nom vide
+crates/plancraft-commands/src/material.rs | positif attendu
+crates/plancraft-commands/src/notes.rs | catégorie inconnue
+crates/plancraft-commands/src/notes.rs | point ou objet visé attendu
+crates/plancraft-commands/src/notes.rs | sans objet pour {kind}
+crates/plancraft-commands/src/notes.rs | texte vide
+crates/plancraft-commands/src/notes.rs | un repère
+crates/plancraft-commands/src/notes.rs | un texte
+crates/plancraft-commands/src/notes.rs | une légende
+crates/plancraft-commands/src/phase.rs | couleur attendue au format #RRGGBB
+crates/plancraft-commands/src/pricebook.rs | ' if quoted && chars.peek() == Some(&'
+crates/plancraft-commands/src/pricebook.rs | code de 1 à 64 caractères
+crates/plancraft-commands/src/pricebook.rs | colonnes manquantes : {}
+crates/plancraft-commands/src/pricebook.rs | doc requis en portée project
+crates/plancraft-commands/src/pricebook.rs | fichier non UTF-8
+crates/plancraft-commands/src/pricebook.rs | fichier vide
+crates/plancraft-commands/src/pricebook.rs | libellé requis
+crates/plancraft-commands/src/pricebook.rs | nouveau prix : {} requis
+crates/plancraft-commands/src/pricebook.rs | path ou content, l'un des deux
+crates/plancraft-commands/src/pricebook.rs | prix positif attendu
+crates/plancraft-commands/src/pricebook.rs | taux de 0 à 100, au centième
+crates/plancraft-commands/src/project.rs | Library/Application Support/PlanCraft
+crates/plancraft-commands/src/project.rs | accès aux fichiers non fourni par l'hôte
+crates/plancraft-commands/src/project.rs | clé refusée
+crates/plancraft-commands/src/project.rs | dossier de données de l'application inconnu
+crates/plancraft-commands/src/rules.rs | le dossier {base} ne porte pas le nom de sa juridiction
+crates/plancraft-commands/src/saved_view.rs | cadrage vide
+crates/plancraft-commands/src/saved_view.rs | identifiant déjà pris
+crates/plancraft-commands/src/saved_view.rs | nom vide
+crates/plancraft-commands/src/section.rs | identifiant déjà pris
+crates/plancraft-commands/src/section.rs | nom déjà pris
+crates/plancraft-commands/src/section.rs | profondeur positive attendue
+crates/plancraft-commands/src/sheet.rs | cadre hors de la feuille
+crates/plancraft-commands/src/sheet.rs | cadre vide
+crates/plancraft-commands/src/sheet.rs | centre invalide
+crates/plancraft-commands/src/sheet.rs | dimensions hors de ]0, 5000] mm
+crates/plancraft-commands/src/sheet.rs | dimensions réservées au format personnalisé
+crates/plancraft-commands/src/sheet.rs | identifiant déjà pris
+crates/plancraft-commands/src/sheet.rs | largeur et hauteur requises pour un format personnalisé
+crates/plancraft-commands/src/sheet.rs | marge négative
+crates/plancraft-commands/src/sheet.rs | marges plus grandes que la feuille
+crates/plancraft-commands/src/sheet.rs | nom vide
+crates/plancraft-commands/src/sheet.rs | numéro hors des feuilles
+crates/plancraft-commands/src/site.rs | altitude NGF de -500 à 9000 m attendue
+crates/plancraft-commands/src/site.rs | angle de -360 à 360 degrés attendu
+crates/plancraft-commands/src/site.rs | donner ground_ngf_m ou level0_ngf_m
+crates/plancraft-commands/src/site.rs | donner soit points, soit legs
+crates/plancraft-commands/src/site.rs | origine réservée à la saisie par cotes
+crates/plancraft-commands/src/site.rs | sommet de 0 à {}
+crates/plancraft-commands/src/takeoff.rs | seuil positif attendu
+crates/plancraft-commands/src/template.rs | Detached house
+crates/plancraft-commands/src/template.rs | Maison individuelle
+crates/plancraft-commands/src/template.rs | SIRET attendu : 14 chiffres, clé valide
+crates/plancraft-commands/src/template.rs | adresse de courriel attendue
+crates/plancraft-commands/src/titleblock.rs | date AAAA-MM-JJ attendue
+crates/plancraft-commands/src/titleblock.rs | description vide
+crates/plancraft-commands/src/underlay.rs | identifiant déjà pris
+crates/plancraft-commands/src/underlay.rs | traits : seulement pour une page de PDF
+crates/plancraft-commands/src/underlay.rs | une source : path ou asset_id
+crates/plancraft-commands/src/view.rs | Fantôme
+crates/plancraft-commands/src/view.rs | Métrés
+crates/plancraft-commands/src/view.rs | Électricité
+crates/plancraft-io/src/ifc/mod.rs | Fenêtre
+crates/plancraft-io/src/ifc/mod.rs | Trémie
+crates/plancraft-io/src/registry.rs | ASCII, version à fixer par S12.4
+crates/plancraft-io/src/registry.rs | Annotations BCF
+crates/plancraft-io/src/registry.rs | DWG (par conversion DXF)
+crates/plancraft-io/src/registry.rs | Exigences d'information IDS
+crates/plancraft-io/src/registry.rs | GPL-3.0 (outil externe, hors produit)
+crates/plancraft-io/src/registry.rs | IFC 4 ADD2 TC1, vue de référence
+crates/plancraft-io/src/registry.rs | Image PNG d'une vue
+crates/plancraft-io/src/registry.rs | Modèle du projet (JSON)
+crates/plancraft-io/src/registry.rs | Nuage de points E57
+crates/plancraft-io/src/registry.rs | PDF 1.7 (une page) ; PNG, JPEG, TIFF, WebP
+crates/plancraft-io/src/registry.rs | PDF ou image en calque de décalque
+crates/plancraft-io/src/registry.rs | PDF protégé par mot de passe
+crates/plancraft-io/src/registry.rs | PDF vectoriel des planches
+crates/plancraft-io/src/registry.rs | PlanCraft (code du projet)
+crates/plancraft-io/src/registry.rs | Projet PlanCraft
+crates/plancraft-io/src/registry.rs | Projet au format ouvert SH3D
+crates/plancraft-io/src/registry.rs | SVG des vues
+crates/plancraft-io/src/registry.rs | TIFF : stocké converti en PNG ; GIF et BMP refusés
+crates/plancraft-io/src/registry.rs | USDZ (réalité augmentée)
+crates/plancraft-io/src/registry.rs | Wavefront OBJ
+crates/plancraft-io/src/registry.rs | calques facultatifs du PDF : affichés tels que le document les règle
+crates/plancraft-io/src/registry.rs | classification par pays : aucun pack n'en fournit encore
+crates/plancraft-io/src/registry.rs | doublages exportés en objets génériques
+crates/plancraft-io/src/registry.rs | escaliers sans forme
+crates/plancraft-io/src/registry.rs | format ouvert (archive ZIP et Home.xml)
+crates/plancraft-io/src/registry.rs | gltf (lecture) ; écrivain du projet
+crates/plancraft-io/src/registry.rs | lecture et écriture
+crates/plancraft-io/src/registry.rs | outil externe appelé en processus séparé, jamais lié : dwg2dxf et dxf2dwg de LibreDWG ou convertisseur déjà installé
+crates/plancraft-io/src/registry.rs | prévu
+crates/plancraft-io/src/registry.rs | selon l'outil de conversion
+crates/plancraft-io/src/registry.rs | tout : pas encore livré
+crates/plancraft-io/src/registry.rs | traits vectoriels : tracés seulement, sans le texte ni les images
+crates/plancraft-io/src/registry.rs | zip (archive ZIP)
+crates/plancraft-io/src/registry.rs | écriture
+crates/plancraft-io/src/underlay.rs | fichier illisible : {e}
+crates/plancraft-io/src/underlay.rs | format non pris en charge
+crates/plancraft-io/src/underlay.rs | image vide
+crates/plancraft-mcp/src/lib.rs | Catalogue des commandes PlanCraft
+crates/plancraft-mcp/src/lib.rs | Schéma JSON de project.json
+crates/plancraft-mcp/src/lib.rs | outil inconnu : {name}
+crates/plancraft-mcp/src/lib.rs | ressource inconnue : {uri}
+crates/plancraft-mcp/src/lib.rs | sauvegarde automatique : {}
+crates/plancraft-mcp/src/lib.rs | serveur MCP 2026-07-28 sur http://{}/mcp
+crates/plancraft-mcp/src/lib.rs | valeur inconnue : {v} (auto ou ask)
+crates/plancraft-model/src/archive.rs | ZIP illisible : {e}
+crates/plancraft-model/src/archive.rs | chemin refusé dans l'archive : {name}
+crates/plancraft-model/src/archive.rs | empreinte fausse : {}
+crates/plancraft-model/src/archive.rs | entrée {i} : {e}
+crates/plancraft-model/src/archive.rs | manifest.json absent
+crates/plancraft-model/src/archive.rs | manifest.json invalide : {e}
+crates/plancraft-model/src/archive.rs | nom d'entrée {i} : {e}
+crates/plancraft-model/src/archive.rs | project.json absent
+crates/plancraft-model/src/archive.rs | project.json absent du manifeste
+crates/plancraft-model/src/archive.rs | ressource {id} : empreinte fausse
+crates/plancraft-model/src/format.rs | id invalide
+crates/plancraft-model/src/format.rs | niveau non objet
+crates/plancraft-model/src/format.rs | schema_version absent ou invalide
+crates/plancraft-model/src/project.rs | Démolition
+crates/plancraft-model/src/project.rs | General plan
+crates/plancraft-model/src/project.rs | Métrés
+crates/plancraft-model/src/project.rs | Pièces
+crates/plancraft-model/src/project.rs | Plan général
+crates/plancraft-model/src/project.rs | Électricité
+crates/plancraft-render/src/export.rs | identifiant de la vue attendu
+crates/plancraft-render/src/gpu.rs | aucun adaptateur graphique : {e}
+crates/plancraft-render/src/gpu.rs | périphérique graphique : {e}
+crates/plancraft-render/src/lib.rs | PNG RGBA 8 bits attendu
+crates/plancraft-render/src/lib.rs | PNG trop grand
+crates/plancraft-render/src/pdf.rs | XObject sans référence
+crates/plancraft-render/src/pdf.rs | aucune feuille à exporter
+crates/plancraft-render/src/pdf.rs | calques : table des références illisible
+crates/plancraft-render/src/pdf.rs | format de page invalide : {w} × {h} mm
+crates/plancraft-render/src/pdf.rs | groupes de la page inattendus
+crates/plancraft-render/src/pdf.rs | nombre de pages inattendu
+crates/plancraft-render/src/pdf.rs | objet sans dictionnaire
+crates/plancraft-render/src/pdf.rs | pas de startxref
+crates/plancraft-render/src/pdf.rs | pas de trailer
+crates/plancraft-render/src/pdf.rs | police intégrée illisible
+crates/plancraft-render/src/pdf.rs | trailer illisible
+crates/plancraft-render/src/pdf.rs | trailer sans /Size
+crates/plancraft-rules/src/lib.rs | aucun cas de test
+crates/plancraft-rules/src/lib.rs | aucune version en vigueur le {}
+crates/plancraft-rules/src/lib.rs | domaine {} dans le fichier {name}
+crates/plancraft-rules/src/lib.rs | fichier absent
+crates/plancraft-rules/src/lib.rs | identifiant en double dans le pack
+crates/plancraft-rules/src/lib.rs | l'identifiant doit commencer par {prefix}
+crates/plancraft-rules/src/lib.rs | langue du pays ({origin}) manquante
+crates/plancraft-rules/src/lib.rs | langue {l} non déclarée par le manifeste
+crates/plancraft-rules/src/lib.rs | le dossier {dir} ne porte pas le nom de sa juridiction
+crates/plancraft-rules/src/lib.rs | le parent de {j} doit être une autre juridiction de {country}
+crates/plancraft-rules/src/lib.rs | mesure sur une règle sans contrôle
+crates/plancraft-rules/src/lib.rs | mesure {measure} : écart {finding}, attendu {:?}
+crates/plancraft-rules/src/lib.rs | paramètre numérique {} absent
+crates/plancraft-rules/src/lib.rs | paramètre {name} absent
+crates/plancraft-rules/src/lib.rs | règle de {} dans le pack {j}
+crates/plancraft-rules/src/lib.rs | résumé dans la langue du pays ({}) manquant
+crates/plancraft-rules/src/lib.rs | un pack de pays n'a pas de parent
+crates/plancraft-rules/src/lib.rs | version du {} : fin avant le début
+crates/plancraft-rules/src/lib.rs | version du {} : paramètre numérique {} absent
+crates/plancraft-rules/src/lib.rs | versions du {} et du {} qui se chevauchent
+crates/plancraft-rules/src/lib.rs | {} : identifiant en double

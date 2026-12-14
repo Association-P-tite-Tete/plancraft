@@ -1,0 +1,31 @@
+# English catalogue, domain "export". Fluent format: key = text, variables { $name }.
+
+export-ifc-summary = Exports the project to IFC4 (walls, slabs, openings, spaces).
+# PDF export (S11.3)
+export-pdf-summary = Exports sheets as a vector PDF, one page per sheet, at exact scale (embedded fonts, optional PDF/A-2b).
+export-pdf-subject = Sheets of project "{ $project }"
+export-column-code = Code
+export-column-label = Description
+export-column-trade = Trade
+export-column-phase = Phase
+export-column-room = Room
+export-column-level = Level
+export-column-quantity = Quantity
+export-column-unit = Unit
+export-column-unit-price = Unit price (net)
+export-column-margin = Margin
+export-column-total-ht = Net total
+export-column-vat-rate = VAT
+export-column-group = Group
+export-estimate-lines-sheet = Estimate
+export-takeoff-lines-sheet = Takeoff
+export-summary-sheet = Summary
+export-total-ht = Net total
+export-vat-base = Net base at { $rate } %
+export-vat = VAT at { $rate } %
+export-total-ttc = Gross total
+export-none = None
+export-unit-m2 = m²
+export-unit-ml = lm
+export-unit-m3 = m³
+export-unit-u = pcs

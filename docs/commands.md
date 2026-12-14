@@ -54,6 +54,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Exports (`export.*`) | [`export.ifc`](#exportifc), [`export.pdf`](#exportpdf) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
+| Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Échanges (`io.*`) | [`io.formats.list`](#ioformatslist) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
@@ -1815,6 +1816,39 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `nothing_to_undo`.
 
 Schéma : [`commands/history.undo.schema.json`](commands/history.undo.schema.json)
+
+## Textes traduits (`i18n.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `i18n.catalog` | read | Renvoie les messages d'une langue et la part des messages de la langue source qui y sont traduits. |
+
+### `i18n.catalog`
+
+**read** : Renvoie les messages d'une langue et la part des messages de la langue source qui y sont traduits.
+
+- En bref : entrée `{lang}` ; sortie `{lang, messages: {clé: texte}, completeness}` : messages de la langue, variables laissées `{$nom}`, `completeness` = part des clés du français (langue source) traduites, entre 0 et 1
+- Catalogues Fluent `crates/plancraft-i18n/locales/<langue>/<domaine>.ftl`, embarqués ; clé absente : texte français, clé journalisée
+- Erreur : `unknown_language` (langue sans catalogue)
+- Story : S22.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lang` | texte | oui | Langue du catalogue (`fr`, `en`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `completeness` | nombre | oui | Part des clés de la langue source (français) traduites, entre 0 et 1. |
+| `lang` | texte | oui |  |
+| `messages` | objet | oui | Clé → texte, variables laissées sous la forme `{$nom}`. |
+
+Erreurs : `command_not_found`, `invalid_input`, `unknown_language`.
+
+Schéma : [`commands/i18n.catalog.schema.json`](commands/i18n.catalog.schema.json)
 
 ## Échanges (`io.*`)
 

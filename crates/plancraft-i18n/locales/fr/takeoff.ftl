@@ -1,0 +1,36 @@
+# Catalogue français (langue source), domaine « takeoff ». Format Fluent : clé = texte, variables { $nom }.
+
+## Métrés (S17.1)
+takeoff-compute-summary = Renvoie les lignes de métré du projet (catégorie d'ouvrage, quantité, unité, objets d'origine) et leurs totaux, regroupés par niveau, pièce, lot, phase ou lot de travaux.
+takeoff-rules-summary = Renvoie les règles de métré en vigueur : unité, seuil de déduction des vides et lot de travaux de chaque catégorie.
+takeoff-shape-create-summary = Dessine une forme de métré sur un niveau : surface (polygone fermé, en m²) ou longueur (polyligne, en ml, et surface verticale si une hauteur est donnée), nommée et rattachée à une pièce, un lot et une phase.
+takeoff-shape-update-summary = Modifie une forme de métré : tracé, nom, catégorie, lot de travaux, lot, phase ou hauteur.
+takeoff-shape-delete-summary = Supprime une forme de métré.
+takeoff-shape-restore-summary = Remet les formes de métré d'un niveau telles qu'elles étaient (annulation).
+takeoff-category-wall-layer = Couche de mur
+takeoff-category-partition = Cloison
+takeoff-category-lining = Doublage
+takeoff-category-floor-covering = Revêtement de sol
+takeoff-category-ceiling = Plafond
+takeoff-category-skirting = Plinthes
+takeoff-category-slab = Plancher
+takeoff-category-door = Porte
+takeoff-category-window = Fenêtre
+takeoff-category-stair = Escalier
+takeoff-category-electrical = Appareil électrique
+takeoff-category-finish = Finition
+takeoff-category-partial-demolition = Démolition partielle de mur
+takeoff-category-infill = Rebouchage de baie
+takeoff-phase-kept = Existant conservé
+takeoff-phase-demolished = Démoli
+takeoff-phase-new = Neuf
+takeoff-phase-temporary = Provisoire
+takeoff-export-summary = Exporte les lignes de métré, sans prix, en XLSX, ODS ou CSV.
+takeoff-trade-structure = Gros œuvre
+takeoff-trade-drywall = Plâtrerie
+takeoff-trade-joinery = Menuiserie
+takeoff-trade-flooring = Revêtements de sol
+takeoff-trade-electrical = Électricité
+takeoff-trade-finishes = Peinture et finitions
+takeoff-trade-demolition = Démolition
+takeoff-trade-other = Divers
