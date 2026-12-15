@@ -71,11 +71,16 @@ enum Cmd {
         #[command(subcommand)]
         what: DocsCmd,
     },
-    /// Serveur MCP (spécification 2026-07-28) : stdio par défaut, Streamable HTTP avec --http.
+    /// Serveur MCP (spécification 2026-07-28) : stdio par défaut, Streamable HTTP avec --http,
+    /// application de bureau ouverte avec --connect.
     Mcp {
         /// Adresse d'écoute HTTP (`127.0.0.1:8765`) ; sans elle, dialogue sur stdio.
-        #[arg(long, value_name = "ADRESSE:PORT")]
+        #[arg(long, value_name = "ADRESSE:PORT", conflicts_with = "connect")]
         http: Option<String>,
+        /// Relaie stdio vers l'application de bureau ouverte : l'assistant travaille sur les
+        /// projets affichés (S14.1/REQ-14).
+        #[arg(long)]
+        connect: bool,
     },
 }
 
@@ -341,7 +346,13 @@ fn main() -> ExitCode {
             }
             report.exit_code()
         }
-        Cmd::Mcp { http } => mcp(lang, http),
+        Cmd::Mcp { http, connect } => {
+            if connect {
+                mcp_connect(lang)
+            } else {
+                mcp(lang, http)
+            }
+        }
         Cmd::Docs {
             what: DocsCmd::Commands { check, dir },
         } => docs_commands(&dir, check),
@@ -373,6 +384,38 @@ fn mcp(lang: &str, http: Option<String>) -> i32 {
         Ok(()) => exit::OK,
         Err(e) => {
             eprintln!("serveur MCP : {e}");
+            exit::FILE
+        }
+    }
+}
+
+/// `plancraft-cli mcp --connect` (S14.1/REQ-14) : relais vers l'application de bureau ouverte.
+/// Sans application ouverte : message sur la sortie d'erreur, code 5.
+fn mcp_connect(lang: &str) -> i32 {
+    let env = SystemEnv::new();
+    let Some(info) = plancraft_mcp::bridge::read_info(&env) else {
+        let e = plancraft_commands::CommandError::new("desktop_not_running");
+        eprintln!(
+            "{}",
+            plancraft_commands::i18n::translate(lang, &e.message_key, &e.params)
+        );
+        return exit::FILE;
+    };
+    let runtime = match tokio::runtime::Runtime::new() {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("mcp --connect : {e}");
+            return exit::FILE;
+        }
+    };
+    match runtime.block_on(plancraft_mcp::bridge::connect_stdio(&info)) {
+        Ok(()) => exit::OK,
+        Err(_) => {
+            let err = plancraft_commands::CommandError::new("desktop_not_running");
+            eprintln!(
+                "{}",
+                plancraft_commands::i18n::translate(lang, &err.message_key, &err.params)
+            );
             exit::FILE
         }
     }

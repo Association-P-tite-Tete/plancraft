@@ -118,3 +118,4 @@ error-dwg-converter-missing = Aucun convertisseur DWG n'est configuré : indique
 error-dwg-conversion-failed = La conversion DWG a échoué ({ $reason } : { $detail }).
 error-underlay-layer-not-found = Le calque « { $layer } » n'existe pas dans le fond « { $underlay_id } ».
 error-unsupported-version = La version { $version } n'est pas prise en charge ; version écrite : { $supported }.
+error-desktop-not-running = Aucune application PlanCraft ouverte : lancez l'application de bureau, puis relancez « plancraft-cli mcp --connect ».

@@ -55,7 +55,9 @@ fn s14_1_req07_selection_partagee() {
         .map(|v| v.as_str().unwrap().to_owned())
         .collect();
     assert!(ids(&run("selection.get", json!({})).unwrap().output).is_empty());
-    let out = run("selection.set", json!({"object_ids": [walls[0]]})).unwrap().output;
+    let out = run("selection.set", json!({"object_ids": [walls[0]]}))
+        .unwrap()
+        .output;
     assert_eq!(ids(&out), [walls[0].clone()]);
     assert_eq!(out["selection"][0]["category"], "wall");
     assert_eq!(out["selection"][0]["update_command"], "wall.update");
@@ -83,7 +85,10 @@ fn s14_1_req07_selection_partagee() {
     .unwrap_err();
     assert_eq!(e.code, "object_not_found");
     assert_eq!(e.path, "/object_ids/1");
-    assert_eq!(ids(&run("selection.get", json!({})).unwrap().output), [walls[1].clone()]);
+    assert_eq!(
+        ids(&run("selection.get", json!({})).unwrap().output),
+        [walls[1].clone()]
+    );
     // État d'affichage : ni historique ni modification du document.
     let history = run("history.list", json!({})).unwrap().output;
     assert!(!history.to_string().contains("selection.set"));
@@ -109,5 +114,8 @@ fn s14_1_req05_commandes_de_modification_existent() {
         let name = plancraft_commands::selection::update_command(c).unwrap();
         assert!(reg.names().contains(&name), "{name}");
     }
-    assert_eq!(plancraft_commands::selection::update_command("lining"), None);
+    assert_eq!(
+        plancraft_commands::selection::update_command("lining"),
+        None
+    );
 }
