@@ -178,7 +178,17 @@ where
         output.flush().await
     };
     let (up, down) = tokio::join!(upstream, downstream);
-    up?;
-    down?;
+    closed_by_peer(up)?;
+    closed_by_peer(down)?;
     Ok(())
+}
+
+/// Une connexion fermée par l'application (jeton refusé, application quittée) termine le relais
+/// normalement : Windows la signale par une erreur (ConnectionAborted) là où Linux lit une fin.
+fn closed_by_peer(r: std::io::Result<()>) -> std::io::Result<()> {
+    use std::io::ErrorKind::{BrokenPipe, ConnectionAborted, ConnectionReset};
+    match r {
+        Err(e) if matches!(e.kind(), ConnectionAborted | ConnectionReset | BrokenPipe) => Ok(()),
+        r => r,
+    }
 }
