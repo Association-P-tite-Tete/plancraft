@@ -6,7 +6,7 @@
   "identifier": "org.ptitetete.plancraft",
   "build": {
     "frontendDist": "ui/dist",
-    "beforeBuildCommand": "npm --prefix ui run build"
+    "beforeBuildCommand": "npm run build"
   },
   "app": {
     "windows": [],
