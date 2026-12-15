@@ -44,4 +44,3 @@ gdkx11 = "0.19"
 
 [profile.release]
 opt-level = 3
-lto = "thin"

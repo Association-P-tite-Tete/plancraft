@@ -102,7 +102,6 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
         match event {
             TaoEvent::CursorMoved { position, .. } => {
                 let p = [position.x, position.y];
-                let prev = st.cursor;
                 st.cursor = p;
                 if let Some(from) = st.pan_from {
                     st.pan_from = Some(p);
@@ -112,7 +111,6 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                     self.shell.refresh();
                     return false;
                 }
-                let _ = prev;
                 if let Some(v) = layout.pointer_in_view(p) {
                     let r = self.shell.desktop().pointer(Pointer::Move(v));
                     let now = Instant::now();
@@ -185,7 +183,7 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
             }
             TaoEvent::DroppedFile(path) => {
                 drop(st);
-                open_dropped(&self.app, &[path.clone()]);
+                open_dropped(&self.app, std::slice::from_ref(path));
             }
             _ => {}
         }
