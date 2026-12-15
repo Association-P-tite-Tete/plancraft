@@ -68,6 +68,7 @@ pub mod opening;
 pub mod partition;
 pub mod phase;
 pub mod planning_area;
+pub mod plumbing;
 pub mod pricebook;
 pub mod progress;
 pub mod project;

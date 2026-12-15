@@ -93,4 +93,5 @@ error-unsupported-version = Version { $version } is not supported; version writt
 error-desktop-not-running = No PlanCraft application is open: start the desktop application, then run “plancraft-cli mcp --connect” again.
 error-object-not-found = Object "{ $object_id }" does not exist.
 error-item-not-found = Object "{ $item_id }" is not in the library.
+error-fixture-not-found = Plumbing fixture "{ $fixture_id }" does not exist.
 error-object-not-resizable = Object "{ $item_id }" has a fixed size.

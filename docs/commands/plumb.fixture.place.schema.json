@@ -1,0 +1,316 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose un appareil sanitaire avec ses points de raccordement ; près d'un mur, il s'y adosse.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "wall_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "FixtureKind": {
+        "description": "Type d'appareil sanitaire (REQ-02).",
+        "oneOf": [
+          {
+            "enum": [
+              "bidet"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "washbasin",
+            "description": "Lavabo.",
+            "type": "string"
+          },
+          {
+            "const": "basin",
+            "description": "Vasque à poser.",
+            "type": "string"
+          },
+          {
+            "const": "shower",
+            "description": "Douche (receveur et paroi).",
+            "type": "string"
+          },
+          {
+            "const": "shower_tray",
+            "description": "Receveur de douche seul.",
+            "type": "string"
+          },
+          {
+            "const": "bathtub",
+            "description": "Baignoire.",
+            "type": "string"
+          },
+          {
+            "const": "wc",
+            "description": "WC posé.",
+            "type": "string"
+          },
+          {
+            "const": "wall_hung_wc",
+            "description": "WC suspendu.",
+            "type": "string"
+          },
+          {
+            "const": "sink",
+            "description": "Évier.",
+            "type": "string"
+          },
+          {
+            "const": "washing_machine",
+            "description": "Lave-linge.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "water_heater",
+            "description": "Ballon d'eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "outdoor_tap",
+            "description": "Robinet extérieur.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "depth": {
+        "description": "Profondeur en mm.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "doc": {
+        "type": "string"
+      },
+      "fixture_id": {
+        "description": "Identifiant imposé (rejeu, annulation).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "height": {
+        "description": "Hauteur en mm.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "kind": {
+        "$ref": "#/$defs/FixtureKind"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "point": {
+        "description": "Centre de l'emprise en mm ; un appareil près d'un mur s'y adosse (REQ-04).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "rotation_deg": {
+        "description": "Orientation en degrés (0 : le devant regarde vers +y) ; un appareil adossé regarde vers la\npièce.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "wall_id": {
+        "description": "Mur auquel adosser l'appareil, quelle que soit la distance.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "width": {
+        "description": "Largeur en mm ; par défaut celle du type.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "kind",
+      "point"
+    ],
+    "title": "PlaceInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Connection": {
+        "description": "Point de raccordement d'un appareil posé (REQ-03).",
+        "properties": {
+          "height": {
+            "description": "Hauteur au-dessus du sol fini, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "kind": {
+            "$ref": "#/$defs/ConnectionKind"
+          },
+          "point": {
+            "description": "Position en plan, en mm du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "point",
+          "height"
+        ],
+        "type": "object"
+      },
+      "ConnectionKind": {
+        "description": "Réseau d'un raccordement (REQ-03).",
+        "oneOf": [
+          {
+            "const": "cold",
+            "description": "Eau froide.",
+            "type": "string"
+          },
+          {
+            "const": "hot",
+            "description": "Eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "waste",
+            "description": "Évacuation.",
+            "type": "string"
+          }
+        ]
+      },
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "connections": {
+        "items": {
+          "$ref": "#/$defs/Connection"
+        },
+        "type": "array"
+      },
+      "fixture_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "item_id": {
+        "description": "Article de la bibliothèque posé.",
+        "type": "string"
+      },
+      "point": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "room_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "rotation_deg": {
+        "format": "double",
+        "type": "number"
+      },
+      "size": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+      },
+      "wall_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "warnings": {
+        "description": "`fixture_overlaps_wall` pour chaque mur chevauché : l'appareil est posé quand même.",
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "fixture_id",
+      "item_id",
+      "point",
+      "rotation_deg",
+      "size",
+      "connections",
+      "warnings"
+    ],
+    "title": "PlaceOutput",
+    "type": "object"
+  },
+  "title": "plumb.fixture.place"
+}

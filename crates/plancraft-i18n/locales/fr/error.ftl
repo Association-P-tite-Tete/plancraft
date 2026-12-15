@@ -120,4 +120,5 @@ error-underlay-layer-not-found = Le calque « { $layer } » n'existe pas dans le
 error-unsupported-version = La version { $version } n'est pas prise en charge ; version écrite : { $supported }.
 error-desktop-not-running = Aucune application PlanCraft ouverte : lancez l'application de bureau, puis relancez « plancraft-cli mcp --connect ».
 error-item-not-found = L'objet « { $item_id } » n'est pas dans la bibliothèque.
+error-fixture-not-found = L'appareil sanitaire « { $fixture_id } » n'existe pas.
 error-object-not-resizable = L'objet « { $item_id } » a une taille fixe.

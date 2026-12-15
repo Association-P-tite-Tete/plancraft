@@ -97,8 +97,16 @@ pub fn attach(
     Some((a, center, rotation))
 }
 
-/// Pose (ou repose) d'un objet à son centre `point` : accroche au mur d'un objet mural.
-fn locate(
+/// Vrai pour un objet qui s'adosse au mur proche : objet mural, ou appareil sanitaire qui se
+/// pose contre un mur (S09.1/REQ-04 : WC, lavabo, douche…).
+pub fn backs_to_wall(item: &Item) -> bool {
+    item.mounting == Mounting::Wall
+        || crate::plumbing::fixture_of_item(&item.id).is_some_and(|f| f.against_wall)
+}
+
+/// Pose (ou repose) d'un objet à son centre `point` : accroche au mur d'un objet qui s'adosse
+/// ([`backs_to_wall`]).
+pub(crate) fn locate(
     level: &Level,
     types: &[WallType],
     item: &Item,
@@ -109,7 +117,7 @@ fn locate(
     o.point = point;
     o.wall = None;
     if let Some(id) = wall_id {
-        if item.mounting != Mounting::Wall {
+        if !backs_to_wall(item) {
             return Err(invalid(LibraryPlace::NAME, "/wall_id"));
         }
         if !level.walls.iter().any(|w| w.id == id) {
@@ -118,7 +126,7 @@ fn locate(
                 .at("/wall_id"));
         }
     }
-    if item.mounting == Mounting::Wall {
+    if backs_to_wall(item) {
         if let Some((a, c, r)) = attach(level, types, point, o.size[1], wall_id) {
             o.point = c;
             o.rotation_deg = r;
@@ -129,7 +137,7 @@ fn locate(
 }
 
 /// Hauteur d'un objet suspendu : plafond de sa pièce à son point moins sa hauteur.
-fn hanging(p: &Project, level: &Level, o: &PlacedObject) -> f64 {
+pub(crate) fn hanging(p: &Project, level: &Level, o: &PlacedObject) -> f64 {
     let flat = plancraft_model::clear_height(level, &p.levels);
     (crate::elec::ceiling_at(level, flat, o.point) - o.size[2]).max(0.0)
 }
@@ -201,7 +209,7 @@ pub fn follow_walls(before: &Workspace, after: &mut Workspace) -> Vec<(String, I
 
 // --- Recherche, annulation -------------------------------------------------------------------
 
-fn object_not_found(id: ProjectId, at: String) -> CommandError {
+pub(crate) fn object_not_found(id: ProjectId, at: String) -> CommandError {
     CommandError::new("object_not_found")
         .param("object_id", id.to_string())
         .at(at)
@@ -242,7 +250,7 @@ pub struct Located {
 }
 
 /// Annulation qui remet les objets `at` dans leur état actuel.
-fn snapshot(doc: &str, p: &Project, at: &[(usize, usize)]) -> Inverse {
+pub(crate) fn snapshot(doc: &str, p: &Project, at: &[(usize, usize)]) -> Inverse {
     Inverse::new(
         ObjectRestore::NAME,
         RestoreInput {
@@ -319,7 +327,7 @@ pub struct PlaceOutput {
     pub wall_id: Option<ProjectId>,
 }
 
-fn placed(o: &PlacedObject) -> PlaceOutput {
+pub(crate) fn placed(o: &PlacedObject) -> PlaceOutput {
     PlaceOutput {
         object_id: o.id,
         point: o.point,
@@ -471,7 +479,7 @@ impl Mutation<Workspace> for ObjectMove {
             o.elevation = (o.elevation + input.dz.unwrap_or(0.0)).max(0.0);
             match item_of(&o) {
                 // Un objet mural se ré-adosse au mur le plus proche de sa nouvelle place.
-                Some(item) if item.mounting == Mounting::Wall => {
+                Some(item) if backs_to_wall(item) => {
                     locate(&p.levels[li], &types, item, &mut o, target, None)?;
                 }
                 _ => o.point = target,
@@ -571,7 +579,7 @@ impl CommandInfo for ObjectResize {
 
 /// Nouvelle taille d'un objet : refus pour un objet de taille fixe ; un objet adossé garde son
 /// dos contre le mur.
-fn resize(
+pub(crate) fn resize(
     level: &Level,
     types: &[WallType],
     o: &mut PlacedObject,
@@ -697,7 +705,7 @@ impl Mutation<Workspace> for ObjectUpdate {
         resize(level, &types, &mut o, size, "/width", Self::NAME)?;
         if let Some(point) = input.point {
             match item_of(&o) {
-                Some(item) if item.mounting == Mounting::Wall => {
+                Some(item) if backs_to_wall(item) => {
                     locate(level, &types, item, &mut o, point, None)?;
                 }
                 _ => o.point = point,

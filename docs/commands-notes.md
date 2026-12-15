@@ -1117,6 +1117,56 @@ objets au sol ne s'accrochent pas.
 - Erreurs : `doc_not_found`, `level_not_found`, `item_not_found`, `wall_not_found`, `object_not_resizable` (`scale` sur un objet à taille fixe), `invalid_input` (`wall_id` pour un objet qui n'est pas mural), `layer_locked`
 - Story : S14.4
 
+# Domaine plumb : Plomberie
+
+Appareils sanitaires et points d'eau (S09.1). Un appareil sanitaire est un objet de la
+bibliothèque (S14.4) dont l'article appartient à un type du catalogue `data/plumbing/fixtures.json` :
+`washbasin` (lavabo), `basin` (vasque à poser), `shower` (douche), `shower_tray` (receveur),
+`bathtub` (baignoire), `wc` (WC posé), `wall_hung_wc` (WC suspendu), `bidet`, `sink` (évier),
+`washing_machine` (lave-linge), `dishwasher` (lave-vaisselle), `water_heater` (ballon d'eau
+chaude), `outdoor_tap` (robinet extérieur) ; libellés `plumb-fixture-kind-<type>`. Le type donne
+l'article posé par défaut (ses dimensions sont les dimensions par défaut), d'autres articles du
+même type (douche 80, 120…), l'adossement au mur et les points de raccordement. Un article d'un
+type sanitaire posé par `library.place` est aussi un appareil : `plumb.fixture.list` le liste.
+Les appareils se manipulent aussi avec les commandes `object.*`.
+
+Adossement : comme un objet mural de la bibliothèque, un appareil posé à moins de 200 mm d'une
+face de mur (mesurés depuis son dos), ou sur le mur imposé par `wall_id`, s'adosse à la face,
+devant vers la pièce, et suit le mur quand il bouge.
+
+Raccordements (`cold` eau froide, `hot` eau chaude, `waste` évacuation) : calculés à la lecture
+d'après la position, l'orientation et la taille de l'appareil ; position en plan (mm du niveau)
+et hauteur au-dessus du sol fini. Valeurs courantes de pose, sans portée réglementaire. Le plan
+les marque d'un cercle (eau froide), d'un cercle barré (eau chaude) ou d'un carré (évacuation).
+
+Pièce : celle qui contient le centre de l'appareil. Chevauchement : un appareil dont l'emprise
+entre de plus de 1 mm dans un mur est posé quand même, avec l'avertissement
+`fixture_overlaps_wall` (un par mur).
+
+## plumb.fixture.place
+
+- En bref : entrée `{doc, level_id, kind, point: [x, y], rotation_deg?, width?, depth?, height?, wall_id?, fixture_id?}` ; dimensions en mm, par défaut celles du type ; sortie `{fixture_id, item_id, point, rotation_deg, size, room_id?, wall_id?, connections: [{kind, point, height}], warnings}` ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found`, `invalid_input` (type inconnu, dimension nulle)
+- Story : S09.1
+
+## plumb.fixture.update
+
+- En bref : entrée `{doc, fixture_id, kind?, point?, rotation_deg?, width?, depth?, height?, wall_id?}` ; un nouveau type prend l'article et les dimensions par défaut de ce type, sauf dimensions données ; un nouveau point ou mur réadosse l'appareil ; une rotation le détache du mur ; sortie `{fixture_id, connections, warnings}` ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `fixture_not_found` (objet absent ou qui n'est pas un appareil sanitaire), `wall_not_found`, `invalid_input`
+- Story : S09.1
+
+## plumb.fixture.delete
+
+- En bref : entrée `{doc, fixture_id}` ; sortie `{}` ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `fixture_not_found`
+- Story : S09.1
+
+## plumb.fixture.list
+
+- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{fixtures: [{fixture_id, level_id, kind, item_id, room_id?, point, rotation_deg, size, elevation, wall_id?, connections, warnings?}]}` ; par niveau, dans l'ordre de pose
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S09.1
+
 # Domaine template : Gabarits
 
 Un gabarit est un point de départ de projet. Gabarit fourni : `maison-individuelle` (RDC et R+1,

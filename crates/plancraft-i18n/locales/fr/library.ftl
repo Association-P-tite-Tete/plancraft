@@ -267,6 +267,10 @@ library-item-washbasin = Lavabo suspendu
 library-item-washbasin-keywords = lavabo, vasque, salle de bain
 library-item-washbasin-pedestal = Lavabo sur colonne
 library-item-washbasin-pedestal-keywords = lavabo, colonne, vasque
+library-item-basin-countertop = Vasque à poser
+library-item-basin-countertop-keywords = vasque, lavabo, plan vasque, salle de bain
+library-item-shower-tray-90 = Receveur de douche 90 × 90
+library-item-shower-tray-90-keywords = receveur, douche, bac, salle de bain
 library-item-vanity-single = Meuble vasque
 library-item-vanity-single-keywords = meuble vasque, lavabo, salle de bain
 library-item-vanity-double = Meuble double vasque
@@ -443,6 +447,8 @@ library-item-compost-bin = Composteur
 library-item-compost-bin-keywords = composteur, compost, jardin
 library-item-woodpile = Abri à bois
 library-item-woodpile-keywords = bûches, bois, abri, réserve
+library-item-outdoor-tap = Robinet extérieur
+library-item-outdoor-tap-keywords = robinet, puisage, jardin, eau, extérieur
 
 # Commandes de la bibliothèque (S14.4)
 library-list-summary = Liste les objets de la bibliothèque, par catégorie, avec leur vignette.
