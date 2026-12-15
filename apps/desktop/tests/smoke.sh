@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Essai de démarrage réel de l'application de bureau (S14.1/REQ-02, REQ-03, REQ-09) : un projet
+# de quatre murs est créé par la CLI, l'application l'ouvre (argument, comme un double-clic),
+# écrit son rapport après la première image puis quitte. Sous Linux, lancé dans Xvfb.
+#
+# Sous Linux avec xdotool, un scénario pilote ensuite la souris et le clavier comme
+# l'utilisateur (REQ-04 à REQ-07) : outil Mur dans la barre d'outils, deux clics dans la vue,
+# Entrée, puis outil Sélection et clic sur le mur ; le rapport doit montrer `wall.create` et
+# `selection.set` dans le journal, et l'inspecteur du mur.
+#
+# Usage : PLANCRAFT_CLI=<plancraft-cli> PLANCRAFT_APP=<plancraft> smoke.sh [dossier de sortie]
+set -euo pipefail
+cli="${PLANCRAFT_CLI:?chemin de plancraft-cli}"
+app="${PLANCRAFT_APP:?chemin de l application}"
+out="${1:-sortie}"
+here="$(cd "$(dirname "$0")" && pwd)"
+mkdir -p "$out"
+out="$(cd "$out" && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+export PLANCRAFT_DATA_DIR="$work/donnees"
+project="$work/maison.plancraft"
+cat > "$work/creer.json" <<JSON
+{"version": 1, "steps": [
+  {"id": "p", "command": "project.new", "input": {"name": "Maison d'essai"}},
+  {"id": "l", "command": "level.list", "input": {"doc": "\$ref:p.doc"}},
+  {"command": "wall.create", "input": {"doc": "\$ref:p.doc", "level_id": "\$ref:l.levels.0.level_id",
+    "points": [[0, 0], [8000, 0], [8000, 6000], [0, 6000]], "closed": true}},
+  {"command": "project.save", "input": {"doc": "\$ref:p.doc", "path": "$project"}}
+]}
+JSON
+"$cli" run "$work/creer.json" > "$work/creer.log"
+report="$out/smoke.json"
+rm -f "$report"
+export PLANCRAFT_SMOKE="$report"
+xvfb=""
+if [ "$(uname)" = "Linux" ]; then
+  export GDK_BACKEND=x11
+  export DISPLAY=:97
+  Xvfb "$DISPLAY" -screen 0 1400x900x24 >/dev/null 2>&1 &
+  xvfb=$!
+  sleep 1
+fi
+scenario=""
+if [ -n "$xvfb" ] && command -v xdotool >/dev/null; then
+  scenario=1
+  export PLANCRAFT_SMOKE_WAIT_MS=9000
+  export PLANCRAFT_SMOKE_SCENARIO=1
+fi
+"$app" "$project" &
+pid=$!
+if [ -n "$scenario" ]; then
+  sleep 4
+  # Fenêtre en 0,0 (Xvfb sans gestionnaire de fenêtres) ; coordonnées de la disposition par
+  # défaut 1280 × 800 : barre de menus, barre d'outils, vue plan à gauche.
+  xdotool mousemove 137 47 click 1; sleep 0.5          # outil Mur
+  xdotool mousemove 200 420 click 1; sleep 0.3         # premier point
+  xdotool mousemove 600 420 click 1; sleep 0.3         # second point
+  xdotool key Return; sleep 0.5                         # fin du tracé : wall.create
+  xdotool mousemove 55 47 click 1; sleep 0.5           # outil Sélection
+  xdotool mousemove 400 420 click 1; sleep 1           # clic sur le nouveau mur
+fi
+for _ in $(seq 1 240); do
+  [ -s "$report" ] && break
+  sleep 0.5
+done
+if [ -s "$report" ] && [ -n "$xvfb" ] && command -v import >/dev/null; then
+  import -window root "$out/smoke.png" || true
+fi
+if ! [ -s "$report" ]; then
+  kill "$pid" 2>/dev/null || true
+  [ -n "$xvfb" ] && kill "$xvfb" 2>/dev/null
+  echo "aucun rapport après 120 s" >&2
+  exit 1
+fi
+wait "$pid" || true
+[ -n "$xvfb" ] && kill "$xvfb" 2>/dev/null || true
+python3 "$here/check_smoke.py" "$report"

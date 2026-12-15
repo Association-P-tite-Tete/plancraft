@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "panels",
+  "description": "Les panneaux lisent l'état de l'application et écoutent ses changements ; les actions passent par les commandes ui_*.",
+  "windows": ["main"],
+  "webviews": ["toolbar", "side", "status"],
+  "permissions": ["core:event:default"]
+}

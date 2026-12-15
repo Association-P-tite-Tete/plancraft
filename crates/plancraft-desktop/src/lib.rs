@@ -46,7 +46,7 @@ pub const UI_PREFIXES: &[&str] = &[
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
-const QUIET: &[&str] = &["view.pan", "view.zoom", "view.plan.set", "view.fit"];
+const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit"];
 
 /// Distance d'accrochage et de fermeture de l'outil Mur, en pixels d'écran.
 const SNAP_PX: f64 = 8.0;
@@ -183,6 +183,11 @@ impl Desktop {
         self.generation.load(Ordering::SeqCst)
     }
 
+    /// Le compteur lui-même, à surveiller sans verrouiller l'application.
+    pub fn generation_counter(&self) -> Arc<AtomicU64> {
+        self.generation.clone()
+    }
+
     fn error(&self, e: &CommandError) -> UiError {
         UiError {
             code: e.code.clone(),
@@ -238,11 +243,7 @@ impl Desktop {
         self.doc = Some(doc.to_owned());
         self.tool = Tool::Select;
         self.frame = None;
-        let [w, h] = self.viewport;
-        let _ = self.execute(
-            "view.plan.set",
-            json!({ "doc": doc, "view_id": PLAN_VIEW, "viewport": [w, h] }),
-        );
+        self.sync_viewport();
         let _ = self.execute("view.fit", json!({ "doc": doc, "view_id": PLAN_VIEW }));
         Ok(doc.to_owned())
     }
@@ -325,11 +326,22 @@ impl Desktop {
     /// Taille de la vue centrale, en pixels physiques.
     pub fn resize(&mut self, width: u32, height: u32) {
         self.viewport = [width.max(1), height.max(1)];
-        if let Some(doc) = self.doc.clone() {
-            let _ = self.execute(
-                "view.plan.set",
-                json!({ "doc": doc, "view_id": PLAN_VIEW, "viewport": self.viewport }),
-            );
+        self.sync_viewport();
+    }
+
+    /// Taille de la fenêtre reportée sur la vue plan du document (état d'affichage de la
+    /// session, comme le centre et le zoom). Pas par `view.plan.set` : cette commande modifie le
+    /// projet et entre dans l'historique, alors qu'une fenêtre redimensionnée ne change rien au
+    /// projet.
+    fn sync_viewport(&mut self) {
+        let Some(doc) = self.doc.clone() else {
+            return;
+        };
+        let viewport = self.viewport;
+        if let Ok(d) = self.ws().doc_mut(&doc) {
+            if let Some(v) = d.views.get_mut(PLAN_VIEW) {
+                v.viewport = viewport;
+            }
         }
     }
 
@@ -349,6 +361,16 @@ impl Desktop {
             input["center"] = json!(c);
         }
         self.execute("view.zoom", input).map(|_| ())
+    }
+
+    /// Zoom d'un facteur autour du centre de la vue (menus).
+    pub fn zoom_center(&mut self, factor: f64) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute(
+            "view.zoom",
+            json!({ "doc": doc, "view_id": PLAN_VIEW, "factor": factor }),
+        )
+        .map(|_| ())
     }
 
     /// Glisse la vue de `(dx, dy)` pixels (le dessin suit le pointeur).

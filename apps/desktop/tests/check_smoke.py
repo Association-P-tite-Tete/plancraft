@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Vérifie le rapport de l'essai de démarrage (S14.1/REQ-02, REQ-03, REQ-09, REQ-14).
+
+Usage : python3 check_smoke.py smoke.json
+"""
+import json
+import sys
+
+
+def problems(r):
+    out = []
+    if r.get("panels") != ["toolbar", "side", "status"]:
+        out.append(f"panneaux : {r.get('panels')}")
+    if "project.open" not in r.get("log", []):
+        out.append(f"project.open absent du journal : {r.get('log')}")
+    status = r.get("status") or {}
+    if status.get("project") != "Maison d'essai":
+        out.append(f"projet ouvert : {status.get('project')}")
+    if status.get("modified") and not r.get("scenario"):
+        out.append("projet marqué modifié juste après l'ouverture")
+    frame = r.get("frame")
+    if not frame or frame[0] < 100 or frame[1] < 100:
+        out.append(f"image de la vue : {frame}")
+    if not (r.get("levels") or {}).get("levels"):
+        out.append("sélecteur de niveau vide")
+    if r.get("scenario"):
+        log = r.get("log", [])
+        for command in ("wall.create", "selection.set"):
+            if command not in log:
+                out.append(f"{command} absent du journal après le scénario : {log}")
+        form = r.get("inspector") or {}
+        if form.get("command") != "wall.update":
+            out.append(f"inspecteur du mur attendu : {form.get('command')}")
+        names = [f.get("name") for f in form.get("fields", [])]
+        for name in ("thickness", "height", "alignment"):
+            if name not in names:
+                out.append(f"champ {name} absent de l'inspecteur : {names}")
+    return out
+
+
+def main():
+    r = json.load(open(sys.argv[1], encoding="utf-8"))
+    bad = problems(r)
+    print(f"démarrage : première image après {r.get('startup_ms')} ms ; vue {r.get('frame')}")
+    for b in bad:
+        print(f"::error::{b}")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

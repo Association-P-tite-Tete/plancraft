@@ -1,0 +1,211 @@
+//! Saisie de la vue plan (spike S00.7, condition 1) : Tauri ne transmet ni souris ni clavier de
+//! la fenêtre ; ils sont lus dans la boucle de tao par un greffon wry (API instable).
+//!
+//! - Clic gauche (sans glisser) : point de l'outil, ou sélection (REQ-04, REQ-07).
+//! - Glisser avec le bouton du milieu ou le bouton droit : déplace la vue.
+//! - Molette : zoom autour du pointeur.
+//! - Clavier : longueur tapée, Entrée, Échap, Retour arrière pour l'outil en cours.
+//! - Fichier déposé sur la fenêtre : ouvert (REQ-03).
+
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use plancraft_desktop::Pointer;
+use tauri::{AppHandle, DragDropEvent};
+use tauri_runtime_wry::tao::event::{
+    ElementState, Event, MouseButton, MouseScrollDelta, WindowEvent as TaoEvent,
+};
+use tauri_runtime_wry::tao::keyboard::Key;
+
+use crate::layout::Layout;
+use crate::Shell;
+
+/// Déplacement (pixels) au-delà duquel un appui gauche n'est plus un clic.
+const CLICK_SLOP: f64 = 4.0;
+/// Facteur de zoom d'un cran de molette.
+const WHEEL_STEP: f64 = 1.15;
+/// Intervalle minimal entre deux rafraîchissements des panneaux pendant un mouvement.
+const MOVE_REFRESH: Duration = Duration::from_millis(80);
+
+#[derive(Default)]
+struct State {
+    cursor: [f64; 2],
+    left_down: Option<[f64; 2]>,
+    pan_from: Option<[f64; 2]>,
+    last_refresh: Option<Instant>,
+}
+
+/// Greffon de la boucle tao.
+pub struct Input {
+    shell: Arc<Shell>,
+    app: AppHandle,
+}
+
+impl Input {
+    pub fn new(shell: Arc<Shell>, app: AppHandle) -> Self {
+        Self { shell, app }
+    }
+}
+
+pub struct InputPlugin {
+    shell: Arc<Shell>,
+    app: AppHandle,
+    state: Mutex<State>,
+}
+
+type T = tauri::EventLoopMessage;
+
+impl tauri_runtime_wry::PluginBuilder<T> for Input {
+    type Plugin = InputPlugin;
+    fn build(self, _: tauri_runtime_wry::Context<T>) -> InputPlugin {
+        InputPlugin {
+            shell: self.shell,
+            app: self.app,
+            state: Mutex::default(),
+        }
+    }
+}
+
+impl InputPlugin {
+    fn layout(&self) -> Option<Layout> {
+        use tauri::Manager;
+        let w = self.app.get_window(crate::MAIN)?;
+        self.shell.layout(&w)
+    }
+
+    fn report(&self, r: Result<(), plancraft_desktop::UiError>) {
+        if let Err(e) = r {
+            crate::actions::show_error(&self.app, &e);
+        }
+    }
+}
+
+impl tauri_runtime_wry::Plugin<T> for InputPlugin {
+    fn on_event(
+        &mut self,
+        event: &Event<tauri_runtime_wry::Message<T>>,
+        _: &tauri_runtime_wry::tao::event_loop::EventLoopWindowTarget<
+            tauri_runtime_wry::Message<T>,
+        >,
+        _: &tauri_runtime_wry::tao::event_loop::EventLoopProxy<tauri_runtime_wry::Message<T>>,
+        _: &mut tauri_runtime_wry::tao::event_loop::ControlFlow,
+        _: tauri_runtime_wry::EventLoopIterationContext<'_, T>,
+        _: &tauri_runtime_wry::WebContextStore,
+    ) -> bool {
+        let Event::WindowEvent { event, .. } = event else {
+            return false;
+        };
+        let Some(layout) = self.layout() else {
+            return false;
+        };
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        match event {
+            TaoEvent::CursorMoved { position, .. } => {
+                let p = [position.x, position.y];
+                let prev = st.cursor;
+                st.cursor = p;
+                if let Some(from) = st.pan_from {
+                    st.pan_from = Some(p);
+                    let r = self.shell.desktop().pan_px(p[0] - from[0], p[1] - from[1]);
+                    drop(st);
+                    self.report(r);
+                    self.shell.refresh();
+                    return false;
+                }
+                let _ = prev;
+                if let Some(v) = layout.pointer_in_view(p) {
+                    let r = self.shell.desktop().pointer(Pointer::Move(v));
+                    let now = Instant::now();
+                    let due = st
+                        .last_refresh
+                        .is_none_or(|t| now.duration_since(t) >= MOVE_REFRESH);
+                    if due {
+                        st.last_refresh = Some(now);
+                        drop(st);
+                        self.report(r);
+                        self.shell.refresh();
+                    }
+                }
+            }
+            TaoEvent::MouseInput { state, button, .. } => {
+                let p = st.cursor;
+                match (button, state) {
+                    (MouseButton::Left, ElementState::Pressed) => {
+                        st.left_down = layout.pointer_in_view(p).map(|_| p);
+                    }
+                    (MouseButton::Left, ElementState::Released) => {
+                        let down = st.left_down.take();
+                        drop(st);
+                        if let (Some(d), Some(v)) = (down, layout.pointer_in_view(p)) {
+                            if (p[0] - d[0]).hypot(p[1] - d[1]) <= CLICK_SLOP {
+                                let r = self.shell.desktop().pointer(Pointer::Click(v));
+                                self.report(r);
+                                self.shell.refresh();
+                            }
+                        }
+                    }
+                    (MouseButton::Middle | MouseButton::Right, ElementState::Pressed) => {
+                        if layout.pointer_in_view(p).is_some() {
+                            st.pan_from = Some(p);
+                        }
+                    }
+                    (MouseButton::Middle | MouseButton::Right, ElementState::Released) => {
+                        st.pan_from = None;
+                    }
+                    _ => {}
+                }
+            }
+            TaoEvent::MouseWheel { delta, .. } => {
+                let p = st.cursor;
+                drop(st);
+                let steps = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => f64::from(*y),
+                    MouseScrollDelta::PixelDelta(d) => d.y / 40.0,
+                    _ => 0.0,
+                };
+                if let (Some(v), true) = (layout.pointer_in_view(p), steps != 0.0) {
+                    let r = self.shell.desktop().zoom_at(WHEEL_STEP.powf(steps), v);
+                    self.report(r);
+                    self.shell.refresh();
+                }
+            }
+            TaoEvent::KeyboardInput { event: k, .. } if k.state == ElementState::Pressed => {
+                drop(st);
+                let key = match &k.logical_key {
+                    Key::Enter => Some("Enter".to_owned()),
+                    Key::Escape => Some("Escape".to_owned()),
+                    Key::Backspace => Some("Backspace".to_owned()),
+                    other => other.to_text().map(str::to_owned),
+                };
+                if let Some(key) = key {
+                    let r = self.shell.desktop().key(&key);
+                    self.report(r);
+                    self.shell.refresh();
+                }
+            }
+            TaoEvent::DroppedFile(path) => {
+                drop(st);
+                open_dropped(&self.app, &[path.clone()]);
+            }
+            _ => {}
+        }
+        false
+    }
+}
+
+/// Fichiers déposés sur un panneau ou sur la fenêtre.
+pub fn dropped(app: &AppHandle, ev: &DragDropEvent) {
+    if let DragDropEvent::Drop { paths, .. } = ev {
+        open_dropped(app, paths);
+    }
+}
+
+fn open_dropped(app: &AppHandle, paths: &[std::path::PathBuf]) {
+    let project = paths.iter().find(|p| {
+        p.extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("plancraft"))
+    });
+    if let Some(p) = project {
+        crate::actions::open_path(app, &p.to_string_lossy());
+    }
+}

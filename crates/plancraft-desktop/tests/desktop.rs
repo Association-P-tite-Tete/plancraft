@@ -71,6 +71,8 @@ fn req03_opens_a_file_with_project_open() {
     assert!(d.doc().is_none());
     d.open(path.to_str().unwrap()).unwrap();
     assert_eq!(d.status().project.as_deref(), Some("Maison"));
+    // REQ-12 : un projet juste ouvert n'est pas modifié.
+    assert!(!d.modified());
     let commands: Vec<String> = d.log_rows(0, 100).into_iter().map(|e| e.command).collect();
     assert!(
         commands.contains(&"project.open".to_owned()),

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "PlanCraft",
+  "mainBinaryName": "plancraft",
+  "version": "0.0.1",
+  "identifier": "org.ptitetete.plancraft",
+  "build": {
+    "frontendDist": "ui/dist",
+    "beforeBuildCommand": "npm --prefix ui run build"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Productivity",
+    "shortDescription": "Conception de maisons et de rénovation, en 2D et en 3D",
+    "license": "MIT OR Apache-2.0",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["plancraft"],
+        "name": "PlanCraft",
+        "description": "Projet PlanCraft",
+        "mimeType": "application/x-plancraft",
+        "role": "Editor"
+      }
+    ],
+    "linux": { "deb": { "section": "graphics" } },
+    "macOS": { "minimumSystemVersion": "11.0" }
+  }
+}

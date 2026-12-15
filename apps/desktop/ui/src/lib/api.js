@@ -1,0 +1,27 @@
+// Pont entre les panneaux et l'application (S14.1). Les panneaux n'ont aucune logique métier
+// (INV-2) : ils lisent l'état et demandent des actions, que l'application exécute en commandes
+// du registre. `setBackend` remplace Tauri dans les tests.
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+let backend = {
+  call: (cmd, args) => invoke(cmd, args),
+  listen: (name, handler) => listen(name, handler),
+};
+
+export function setBackend(b) {
+  backend = b;
+}
+
+/** Évènement envoyé par l'application quand son état change. */
+export const REFRESH = "plancraft://refresh";
+
+export const api = {
+  state: () => backend.call("ui_state"),
+  setTool: (name) => backend.call("ui_set_tool", { name }),
+  setLevel: (levelId) => backend.call("ui_set_level", { levelId }),
+  setProperty: (field, value) => backend.call("ui_set_property", { field, value }),
+  logRows: (from, to) => backend.call("ui_log_rows", { from, to }),
+  action: (name) => backend.call("ui_action", { name }),
+  onRefresh: (handler) => backend.listen(REFRESH, handler),
+};

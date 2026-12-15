@@ -118,15 +118,28 @@ def catalog_keys(root, lang=SOURCE_LANG):
     return keys
 
 
+# Gabarit JavaScript `tool-${nom}` : le préfixe devient `tool-{` comme un `format!` Rust.
+TEMPLATE = re.compile(r"`((?:[^`\\\n]|\\.)*)`")
+
+
 def code_corpus(root):
-    """Littéraux de tout le code Rust (sources et tests) et des données JSON."""
+    """Littéraux de tout le code Rust (sources et tests), des données JSON et des panneaux de
+    l'application de bureau (Svelte, JavaScript)."""
     literals = set()
     files = list((root / "crates").glob("*/**/*.rs")) + list((root / "data").glob("**/*.json"))
-    for f in files:
+    files += list((root / "apps").glob("*/src/**/*.rs"))
+    ui = []
+    for ext in ("svelte", "js"):
+        ui += [f for f in (root / "apps").glob(f"*/ui/src/**/*.{ext}") if "node_modules" not in f.parts]
+    for f in files + ui:
         if "plancraft-i18n/locales" in f.as_posix():
             continue
-        for m in STRING.finditer(f.read_text(encoding="utf-8", errors="replace")):
+        text = f.read_text(encoding="utf-8", errors="replace")
+        for m in STRING.finditer(text):
             literals.add(m.group(1))
+        if f in ui:
+            for m in TEMPLATE.finditer(text):
+                literals.add(m.group(1).replace("${", "{"))
     return literals
 
 
