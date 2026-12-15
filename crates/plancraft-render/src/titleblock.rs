@@ -215,5 +215,6 @@ pub fn logo_underlay(asset_id: &str, size: [u32; 2], rect: [f64; 4]) -> plancraf
         locked: true,
         visible: true,
         lines: Vec::new(),
+        vector: None,
     }
 }

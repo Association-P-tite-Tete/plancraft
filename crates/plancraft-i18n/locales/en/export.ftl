@@ -29,3 +29,5 @@ export-unit-m2 = m²
 export-unit-ml = lm
 export-unit-m3 = m³
 export-unit-u = pcs
+# DXF export (S12.4)
+export-dxf-summary = Exports a view (in real mm) or a sheet (in paper mm) to DXF R2013: named layers, texts, dimensions and hatches; DWG through the external tool.

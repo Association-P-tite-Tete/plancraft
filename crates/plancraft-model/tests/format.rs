@@ -881,6 +881,7 @@ fn s12_1_calques_de_fond_et_migration() {
         locked: true,
         visible: false,
         lines: vec![[[0.0, 10.0], [100.0, 10.0]]],
+        vector: None,
     });
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -1507,4 +1508,58 @@ fn s23_2_profil_pays_v36() {
     // Déjà présent : inchangé.
     let done = json!({"locale": {"jurisdiction": "BE"}});
     assert_eq!(plancraft_model::v35_to_v36(done.clone()).unwrap(), done);
+}
+
+/// S12.4 : fond vectoriel d'un DXF (format v37), relu à l'identique ; un fichier v36 n'a rien
+/// à réécrire.
+#[test]
+fn s12_4_fond_vectoriel_v37() {
+    use plancraft_model::{VectorLayer, VectorPath, VectorUnderlay};
+    let mut p = sample();
+    p.levels[0].underlays.push(plancraft_model::Underlay {
+        id: plancraft_model::ProjectId::from_u128(92),
+        name: Some("releve.dxf".into()),
+        asset_id: "cd".repeat(32),
+        page: None,
+        width_px: 5000,
+        height_px: 200,
+        mm_per_px: 1.0,
+        rotation_deg: 0.0,
+        offset: [0.0, 200.0],
+        opacity: 1.0,
+        locked: false,
+        visible: true,
+        lines: Vec::new(),
+        vector: Some(VectorUnderlay {
+            mm_per_unit: 1000.0,
+            layers: vec![
+                VectorLayer {
+                    name: "MURS".into(),
+                    visible: true,
+                    color: Some("#ff0000".into()),
+                    paths: vec![VectorPath {
+                        points: vec![[0.0, 0.0], [5000.0, 0.0]],
+                        closed: false,
+                    }],
+                },
+                VectorLayer {
+                    name: "AXES".into(),
+                    visible: false,
+                    color: None,
+                    paths: Vec::new(),
+                },
+            ],
+        }),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let vector = &v["levels"][0]["underlays"][0]["vector"];
+    assert_eq!(vector["layers"][1]["visible"], false);
+    assert_eq!(
+        vector["layers"][0]["paths"][0]["points"][1],
+        json!([5000.0, 0.0])
+    );
+    let v36 = json!({"levels": []});
+    assert_eq!(plancraft_model::v36_to_v37(v36.clone()).unwrap(), v36);
 }

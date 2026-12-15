@@ -42,6 +42,7 @@ mod command;
 pub mod confirm;
 pub mod describe;
 pub mod dimension;
+pub mod dxf;
 pub mod elec;
 pub mod elec_link;
 pub mod elevation;

@@ -675,6 +675,8 @@ pub fn registry() -> Registry<Workspace> {
         .expect("export.pdf valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
         .expect("view.export valide");
+    reg.register_query(crate::dxf::ExportDxf)
+        .expect("export.dxf valide");
     reg.register_query(crate::proposal::ProposalPreview::new(Adapter::Auto))
         .expect("proposal.preview valide");
     // Commandes de test (S02.6) : seulement si la variable d'environnement les demande.

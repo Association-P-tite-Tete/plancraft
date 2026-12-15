@@ -5,6 +5,7 @@
     "command_not_found",
     "doc_not_found",
     "invalid_input",
+    "underlay_layer_not_found",
     "underlay_locked",
     "underlay_not_found"
   ],
@@ -15,6 +16,16 @@
       "doc": {
         "description": "Document visé.",
         "type": "string"
+      },
+      "layers": {
+        "additionalProperties": {
+          "type": "boolean"
+        },
+        "description": "Fond vectoriel (DXF, S12.4/REQ-08) : calques affichés (`true`) ou masqués (`false`),\npar nom.",
+        "type": [
+          "object",
+          "null"
+        ]
       },
       "locked": {
         "description": "Verrou : un calque verrouillé ne se cale ni ne se déplace.",

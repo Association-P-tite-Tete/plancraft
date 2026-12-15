@@ -3598,6 +3598,17 @@
           "format": "double",
           "type": "number"
         },
+        "vector": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VectorUnderlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Fond vectoriel importé d'un DXF (S12.4) : ses calques et leurs traits, en pixels de\nl'image (un pixel = un millimètre du dessin). Absent pour une image ou un PDF."
+        },
         "visible": {
           "description": "Affiché dans les vues.",
           "type": "boolean"
@@ -3634,6 +3645,84 @@
           "type": "string"
         }
       ]
+    },
+    "VectorLayer": {
+      "description": "Calque d'un fond vectoriel.",
+      "properties": {
+        "color": {
+          "description": "Couleur `#rrggbb` du calque dans le fichier.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Nom du calque dans le fichier.",
+          "type": "string"
+        },
+        "paths": {
+          "description": "Traits du calque, en pixels de l'image du fond.",
+          "items": {
+            "$ref": "#/$defs/VectorPath"
+          },
+          "type": "array"
+        },
+        "visible": {
+          "description": "Affiché (masquable un à un, REQ-08).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "VectorPath": {
+      "description": "Trait d'un fond vectoriel : polyligne, fermée ou non.",
+      "properties": {
+        "closed": {
+          "type": "boolean"
+        },
+        "points": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "points"
+      ],
+      "type": "object"
+    },
+    "VectorUnderlay": {
+      "description": "Contenu d'un fond vectoriel (S12.4/REQ-06).",
+      "properties": {
+        "layers": {
+          "description": "Calques du fichier, dans leur ordre (REQ-08).",
+          "items": {
+            "$ref": "#/$defs/VectorLayer"
+          },
+          "type": "array"
+        },
+        "mm_per_unit": {
+          "description": "Millimètres par unité du fichier appliqués à l'import (`$INSUNITS` ou unité imposée).",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "mm_per_unit",
+        "layers"
+      ],
+      "type": "object"
     },
     "ViewAnnotations": {
       "additionalProperties": false,

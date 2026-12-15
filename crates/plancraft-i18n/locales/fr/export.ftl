@@ -29,3 +29,5 @@ export-unit-m2 = m²
 export-unit-ml = ml
 export-unit-m3 = m³
 export-unit-u = u
+# Export DXF (S12.4)
+export-dxf-summary = Exporte une vue (en mm réels) ou une feuille (en mm papier) en DXF R2013 : calques nommés, textes, cotes et hachures ; DWG par l'outil externe.

@@ -12,6 +12,8 @@ pub mod annotation;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod command;
 pub mod dimension;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod dxf;
 pub mod elec;
 pub mod elevation;
 #[cfg(not(target_arch = "wasm32"))]
@@ -431,6 +433,11 @@ impl PlanRenderer {
             let g = mesh::grid(view.visible(), grid_step(k, GRID_MIN_PX), 1.0 / k, origin);
             self.gpu.upload(&g)
         });
+        // Fonds vectoriels (DXF, S12.4) : traits d'un pixel, sous les objets du niveau.
+        let vector_mesh = {
+            let m = underlay::vector_mesh(underlays, view.visible(), origin, 1.0 / k);
+            (!m.is_empty()).then(|| self.gpu.upload(&m))
+        };
         let camera = Camera {
             offset: [view.center[0] - origin[0], view.center[1] - origin[1]],
             px_per_mm: k,
@@ -440,6 +447,9 @@ impl PlanRenderer {
         let mut meshes: Vec<&GpuMesh> = Vec::new();
         if let Some(g) = &grid_mesh {
             meshes.push(g);
+        }
+        if let Some(v) = &vector_mesh {
+            meshes.push(v);
         }
         meshes.extend(
             cached
@@ -473,6 +483,9 @@ impl PlanRenderer {
         let mut keys = Vec::new();
         for layer in underlays {
             let u = layer.underlay;
+            if u.vector.is_some() {
+                continue;
+            }
             let e = underlay::raster_exponent(u, k);
             let key = (u.asset_id.clone(), u.page.unwrap_or(0), e);
             if !self.textures.contains_key(&key) {

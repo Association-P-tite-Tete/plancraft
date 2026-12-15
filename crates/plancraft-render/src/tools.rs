@@ -93,7 +93,7 @@ pub fn wall_snap_targets(p: &Project, level_id: ProjectId) -> Vec<SnapTarget> {
 }
 
 /// Cibles d'accrochage des traits importés des calques de fond affichés d'un niveau
-/// (S12.1/REQ-12) : extrémités et segments, dans le repère du projet.
+/// (S12.1/REQ-12, fonds DXF S12.4) : extrémités et segments, dans le repère du projet.
 pub fn underlay_snap_targets(p: &Project, level_id: ProjectId) -> Vec<SnapTarget> {
     let Some(level) = p.levels.iter().find(|l| l.id == level_id) else {
         return Vec::new();
@@ -105,6 +105,16 @@ pub fn underlay_snap_targets(p: &Project, level_id: ProjectId) -> Vec<SnapTarget
             out.push(SnapTarget::Point(a));
             out.push(SnapTarget::Point(b));
             out.push(SnapTarget::Segment(a, b));
+        }
+        // Fond vectoriel (DXF, S12.4) : sommets et segments des calques affichés.
+        for (pts, closed, _) in crate::underlay::vector_paths(u) {
+            let n = pts.len();
+            for (i, a) in pts.iter().enumerate() {
+                out.push(SnapTarget::Point(*a));
+                if i + 1 < n || (closed && n > 2) {
+                    out.push(SnapTarget::Segment(*a, pts[(i + 1) % n]));
+                }
+            }
         }
     }
     out

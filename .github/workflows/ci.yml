@@ -78,6 +78,21 @@ jobs:
       - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest
       - run: python3 scripts/ci/check_ifc.py target/tmp/plancraft-reference.ifc data/ids/export-ifc.ids
 
+  # Export DXF du projet de référence relu par une bibliothèque DXF indépendante (S12.4) : audit,
+  # version R2013, calques, mur de 5000, textes, cotes et hachures. ezdxf (MIT) est un outil de
+  # CI installé par pip, jamais lié au produit.
+  dxf:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p plancraft-render --test dxf
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install ezdxf==1.4.5
+      - run: python3 scripts/ci/check_dxf.py target/tmp/plancraft-reference.dxf | tee -a "$GITHUB_STEP_SUMMARY"
+
   # Export PDF du projet de référence (S11.3) : contrôles poppler (page A0, aucune image, polices
   # intégrées, texte extractible, taille) et validation PDF/A-2b par veraPDF (REQ-11). poppler et
   # veraPDF sont des outils de CI, jamais liés au produit.
@@ -123,13 +138,13 @@ jobs:
   # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.
   rust:
     if: always()
-    needs: [build, wasm32, ifc, pdf]
+    needs: [build, wasm32, ifc, dxf, pdf]
     runs-on: ubuntu-latest
     steps:
       - name: Résultat des jobs Rust
         run: |
-          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, pdf: ${{ needs.pdf.result }}"
-          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.pdf.result }}" = "success"
+          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, dxf: ${{ needs.dxf.result }}, pdf: ${{ needs.pdf.result }}"
+          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.dxf.result }}" = "success" && test "${{ needs.pdf.result }}" = "success"
 
   stories:
     runs-on: ubuntu-latest

@@ -309,6 +309,7 @@ impl Mutation<Workspace> for UnderlayImport {
             locked: input.locked.unwrap_or(false),
             visible: input.visible.unwrap_or(true),
             lines,
+            vector: None,
         };
         let level = d
             .project
@@ -479,6 +480,7 @@ impl Mutation<Workspace> for UnderlayCalibrate {
                     offset: Some(before.offset),
                     mm_per_px: Some(before.mm_per_px),
                     rotation_deg: Some(before.rotation_deg),
+                    layers: None,
                 },
             ),
         })
@@ -513,6 +515,10 @@ pub struct UpdateInput {
     /// Rotation en degrés (rétablir un calage).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rotation_deg: Option<f64>,
+    /// Fond vectoriel (DXF, S12.4/REQ-08) : calques affichés (`true`) ou masqués (`false`),
+    /// par nom.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layers: Option<std::collections::BTreeMap<String, bool>>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -526,8 +532,13 @@ impl CommandInfo for UnderlayUpdate {
     type Output = UpdateOutput;
     const NAME: &'static str = "underlay.update";
     const SUMMARY_KEY: &'static str = "underlay-update-summary";
-    const ERRORS: &'static [&'static str] =
-        &["doc_not_found", "underlay_not_found", "underlay_locked"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "underlay_not_found",
+        "underlay_locked",
+        "underlay_layer_not_found",
+        "invalid_input",
+    ];
 }
 
 impl Mutation<Workspace> for UnderlayUpdate {
@@ -555,6 +566,7 @@ impl Mutation<Workspace> for UnderlayUpdate {
             offset: None,
             mm_per_px: None,
             rotation_deg: None,
+            layers: None,
         };
         if let Some(v) = input.opacity {
             u.opacity = v;
@@ -580,8 +592,30 @@ impl Mutation<Workspace> for UnderlayUpdate {
             u.rotation_deg = v;
             inverse.rotation_deg = Some(before.rotation_deg);
         }
+        let id = u.id;
+        if let Some(wanted) = input.layers {
+            let vector = crate::dxf::vector_mut(p, id)?;
+            // Tous les noms vérifiés avant tout changement.
+            if let Some(name) = wanted
+                .keys()
+                .find(|n| !vector.layers.iter().any(|l| &l.name == *n))
+            {
+                return Err(CommandError::new("underlay_layer_not_found")
+                    .param("underlay_id", id.to_string())
+                    .param("layer", name.clone())
+                    .at(format!("/layers/{name}")));
+            }
+            let mut back = std::collections::BTreeMap::new();
+            for l in &mut vector.layers {
+                if let Some(v) = wanted.get(&l.name) {
+                    back.insert(l.name.clone(), l.visible);
+                    l.visible = *v;
+                }
+            }
+            inverse.layers = Some(back);
+        }
         Ok(Done {
-            output: UpdateOutput { underlay_id: u.id },
+            output: UpdateOutput { underlay_id: id },
             inverse: Inverse::new(Self::NAME, inverse),
         })
     }
@@ -621,6 +655,16 @@ impl Mutation<Workspace> for UnderlayDelete {
             .any(|o| o.asset_id == u.asset_id);
         if !used {
             p.assets.remove(&u.asset_id);
+        }
+        // Fond vectoriel (S12.4) : recréé par `import.dxf`.
+        if u.vector.is_some() {
+            return Ok(Done {
+                output: Nothing {},
+                inverse: Inverse::new(
+                    crate::dxf::ImportDxf::NAME,
+                    crate::dxf::restore_input(input.doc, level_id, u),
+                ),
+            });
         }
         Ok(Done {
             output: Nothing {},

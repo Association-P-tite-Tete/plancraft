@@ -1506,6 +1506,13 @@ générée par `plancraft-cli docs formats` et contrôlée en CI (`--check`).
 - En bref : entrée `{direction?}` (`read` : formats lus, `write` : formats écrits, `both` : formats lus et écrits) ; sortie `{formats: [{id, name, version, direction, level, missing, extension, library, license, story}]}` ; lecture seule
 - Story : S12.8
 
+## io.dwg.convert
+
+- En bref : entrée `{input, output}` ; sortie `{output, bytes}` ; le sens se lit aux extensions (`.dwg` → `.dxf` ou l'inverse) ; lecture seule du projet
+- Le DWG n'est jamais lu ni écrit par PlanCraft : l'outil choisi par l'utilisateur est appelé en processus séparé `<programme> <entrée> <sortie>` (fichiers temporaires), arrêté après 120 s. Chemin de l'outil : préférence « Convertisseur DWG » de l'application, sinon la variable d'environnement `PLANCRAFT_DWG_CONVERTER`. Aucune bibliothèque DWG n'est liée (INV-4)
+- Erreurs : `dwg_converter_missing` (aucun outil : le message donne la variable et la forme de l'appel), `dwg_conversion_failed` (`reason` : `spawn`, `exit_status`, `no_output`, `timeout`, `io`)
+- Story : S12.4
+
 # Domaine export : Exports
 
 Fichiers écrits pour d'autres logiciels à partir du projet ouvert. Un export ne modifie pas le
@@ -1519,6 +1526,33 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 - Doublages : pas d'équivalent pris en charge, exportés en `IfcBuildingElementProxy` et listés dans `proxies`
 - Validation : la CI valide l'export du projet de référence contre `data/ids/export-ifc.ids` (IDS 1.0) et calcule chaque forme avec un outil libre (`scripts/ci/check_ifc.py`)
 - Story : S12.2
+
+## export.dxf
+
+- En bref : entrée `{doc, view_id? | sheet_id?, level_id?, path, format?: dxf|dwg, version?: "R2013"}` ; sortie `{path, entities, layers, version, units}` ; lecture seule, tâche longue par MCP
+- Vue : `plan` par défaut, vue ouverte ou enregistrée, élévation ou coupe (leur identifiant) en mm réels (`units: mm`) ; feuille (`sheet_id`, ou son identifiant en `view_id`) en mm papier (`units: paper_mm`)
+- DXF ASCII R2013 (`AC1027`, seule version écrite), `$INSUNITS` 4 (millimètre). Un calque DXF par calque de la vue, nommé dans la langue des documents du projet (`Murs`, `Cotes`… ; `Walls`, `Dimensions`… en anglais), couleur et type de ligne du style de la vue
+- Entités : contours en `LINE` et `LWPOLYLINE` ; remplissages en `HATCH` plein ; couches de murs hachurées en `HATCH` à lignes (motif utilisateur : angle, pas à l'échelle de la vue) ; textes posés en `TEXT` (leurs traits de police ne sont pas écrits) ; cotes linéaires en `DIMENSION` alignée dont le dessin (ligne, extrémités, texte) est le bloc anonyme `*Dn`
+- `format: "dwg"` : le DXF est converti par l'outil externe (voir `io.dwg.convert`)
+- Écrivain du projet (pur Rust, compilable pour le navigateur) : la bibliothèque `dxf` envisagée n'écrit pas les hachures. La CI relit l'export du projet de référence avec une bibliothèque DXF indépendante (`scripts/ci/check_dxf.py` : audit, version, calques, mur de 5000, textes, cotes, hachures)
+- Erreurs : `view_not_found`, `sheet_not_found`, `level_not_found`, `unsupported_version`, `dwg_converter_missing`, `dwg_conversion_failed`, `io_error`
+- Story : S12.4
+
+# Domaine import : Imports
+
+Fichiers d'autres logiciels posés dans le projet ouvert.
+
+## import.dxf
+
+- En bref : entrée `{doc, level_id, format?: dxf|dwg, units?, hidden_layers?, name?, opacity?}` et une source : `path` ou `asset_id` ; sortie `{underlay_id, asset_id, layers: [{name, visible, paths}], entities, skipped, mm_per_unit}` ; inverse : `underlay.delete`
+- Le dessin devient un calque de fond vectoriel du niveau (`vector` du calque, format v37) : ses calques gardés dans leur ordre, avec leur couleur ; un calque éteint ou gelé dans le fichier arrive masqué. Le DXF est gardé en ressource du projet (`image/vnd.dxf`)
+- Unités (REQ-07) : `units` (`mm`, `cm`, `dm`, `m`, `in`, `ft`) si donné, sinon `$INSUNITS` du fichier, sinon le millimètre ; tout est converti en mm. Le dessin garde ses coordonnées (son origine sur celle du projet) : un pixel du calque vaut un mm (`mm_per_px` 1), `underlay.calibrate` et `underlay.update` le calent ensuite
+- Entités converties en traits : `LINE`, `LWPOLYLINE` et `POLYLINE` (arcs des renflements compris), `CIRCLE`, `ARC`, `ELLIPSE`, `SPLINE` (par ses points), blocs insérés (`INSERT`, 8 niveaux) et dessin des cotes ; laissées de côté et comptées dans `skipped` : textes, hachures, entités 3D, espace papier. DXF ASCII seulement
+- `format: "dwg"` (ou extension `.dwg`) : converti en DXF par l'outil externe, puis importé ; c'est le DXF qui est gardé
+- Affichage : traits d'un pixel sous les objets du niveau, à l'opacité du calque ; sommets et segments des calques affichés accrochables. `underlay.update {layers: {nom: bool}}` masque ou affiche chaque calque
+- `underlay_id`, `mm_per_unit`, `offset`, `mm_per_px`, `rotation_deg`, `locked`, `visible` : identifiant et placement imposés (annulation de `underlay.delete`, rejeu)
+- Erreurs : `invalid_dxf` (`reason` : `binary_dxf`, `unreadable_group_codes`, `no_entities_section`), `dwg_converter_missing`, `dwg_conversion_failed`, `level_not_found`, `asset_too_large`
+- Story : S12.4
 
 # Domaine underlay : Calques de fond
 
@@ -1549,13 +1583,14 @@ de PDF y est rasterisée à la finesse du zoom.
 
 ## underlay.update
 
-- En bref : entrée `{doc, underlay_id, opacity?, locked?, visible?, offset?, mm_per_px?, rotation_deg?}` ; sortie `{underlay_id}` ; inverse : `underlay.update` avec les valeurs d'avant
+- En bref : entrée `{doc, underlay_id, opacity?, locked?, visible?, offset?, mm_per_px?, rotation_deg?, layers?}` ; sortie `{underlay_id}` ; inverse : `underlay.update` avec les valeurs d'avant
 - Verrouillé, le calque refuse calage et déplacement (`underlay_locked`), sauf s'il est déverrouillé dans le même appel
-- Story : S12.1
+- `layers: {nom: bool}` (fond vectoriel DXF, S12.4) : affiche ou masque chaque calque du dessin ; un nom inconnu refuse tout l'appel (`underlay_layer_not_found`)
+- Story : S12.1, S12.4
 
 ## underlay.delete
 
-- En bref : entrée `{doc, underlay_id}` ; sortie `{}` ; inverse : `underlay.import` avec la ressource et le placement d'avant
+- En bref : entrée `{doc, underlay_id}` ; sortie `{}` ; inverse : `underlay.import` avec la ressource et le placement d'avant (fond vectoriel : `import.dxf`, calques masqués compris)
 - La ressource sort du projet si plus aucun calque ne s'en sert
 - Story : S12.1
 

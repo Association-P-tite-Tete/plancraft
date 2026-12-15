@@ -861,6 +861,44 @@ pub struct Underlay {
     /// `[[u1, v1], [u2, v2]]` accrochables (S12.1/REQ-12).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lines: Vec<[[f64; 2]; 2]>,
+    /// Fond vectoriel importé d'un DXF (S12.4) : ses calques et leurs traits, en pixels de
+    /// l'image (un pixel = un millimètre du dessin). Absent pour une image ou un PDF.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vector: Option<VectorUnderlay>,
+}
+
+/// Contenu d'un fond vectoriel (S12.4/REQ-06).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct VectorUnderlay {
+    /// Millimètres par unité du fichier appliqués à l'import (`$INSUNITS` ou unité imposée).
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub mm_per_unit: f64,
+    /// Calques du fichier, dans leur ordre (REQ-08).
+    pub layers: Vec<VectorLayer>,
+}
+
+/// Calque d'un fond vectoriel.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct VectorLayer {
+    /// Nom du calque dans le fichier.
+    pub name: String,
+    /// Affiché (masquable un à un, REQ-08).
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub visible: bool,
+    /// Couleur `#rrggbb` du calque dans le fichier.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// Traits du calque, en pixels de l'image du fond.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub paths: Vec<VectorPath>,
+}
+
+/// Trait d'un fond vectoriel : polyligne, fermée ou non.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct VectorPath {
+    pub points: Vec<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub closed: bool,
 }
 
 impl Underlay {
