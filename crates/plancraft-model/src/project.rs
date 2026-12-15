@@ -761,6 +761,10 @@ pub struct Level {
     /// spécialisés.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub electrical_devices: Vec<ElecDevice>,
+    /// Objets de bibliothèque posés sur le niveau (S14.4) : meubles, sanitaires, électroménager,
+    /// luminaires, végétation.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub objects: Vec<PlacedObject>,
     /// Calques de fond (décalque, S12.1) : images ou pages de PDF calées à l'échelle, dessinées
     /// sous les objets du niveau, dans l'ordre (le premier tout en dessous).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1151,8 +1155,8 @@ impl ElecKind {
     ];
 }
 
-/// Accroche d'un appareil mural à une face de mur (S08.1/REQ-04) : l'appareil suit le mur
-/// quand il bouge (REQ-09).
+/// Accroche d'un appareil mural (S08.1/REQ-04) ou d'un objet de bibliothèque mural (S14.4) à une
+/// face de mur : il suit le mur quand il bouge (REQ-09).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ElecAnchor {
@@ -1213,6 +1217,36 @@ pub struct ElecDevice {
     #[serde(default, skip_serializing_if = "is_default")]
     pub rotation_deg: f64,
     /// Accroche au mur ; absente : appareil libre (plafond, ou mural loin de tout mur).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall: Option<ElecAnchor>,
+}
+
+/// Objet de bibliothèque posé (S14.4) : un article du catalogue (`item_id`), à sa position, son
+/// orientation et sa taille. Repère local de l'article : origine au centre de son emprise, au
+/// sol ; +y = devant de l'objet (le côté pièce d'un objet mural).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PlacedObject {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Article du catalogue de la bibliothèque (ex. `sofa-3`).
+    #[schemars(length(min = 1))]
+    pub item_id: String,
+    /// Centre de l'emprise en plan, en mm dans le repère du niveau.
+    pub point: [f64; 2],
+    /// Hauteur du dessous de l'objet au-dessus du sol fini, en mm (meuble haut, applique,
+    /// suspension).
+    #[serde(default, skip_serializing_if = "is_default")]
+    #[schemars(range(min = 0.0))]
+    pub elevation: f64,
+    /// Orientation en degrés, sens trigonométrique : à 0°, le devant regarde vers +y. Un objet
+    /// accroché suit la face de son mur.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub rotation_deg: f64,
+    /// Taille de l'objet posé : largeur (x local), profondeur (y local), hauteur, en mm.
+    pub size: [f64; 3],
+    /// Accroche du dos de l'objet à une face de mur (objet mural, REQ-08) : l'objet suit le mur
+    /// quand il bouge.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wall: Option<ElecAnchor>,
 }
@@ -1563,6 +1597,7 @@ impl Project {
                 slab_openings: Vec::new(),
                 stairs: Vec::new(),
                 electrical_devices: Vec::new(),
+                objects: Vec::new(),
                 underlays: Vec::new(),
                 takeoff_shapes: Vec::new(),
             }],

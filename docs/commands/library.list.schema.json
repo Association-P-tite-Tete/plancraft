@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les objets de la bibliothèque, par catégorie, avec leur vignette.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "category": {
+        "description": "Seulement les objets de cette catégorie.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "language": {
+        "description": "Langue des noms (`fr`, `en`) ; français par défaut.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ListedCategory": {
+        "description": "Catégorie du catalogue et ses sous-catégories.",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "count": {
+            "description": "Nombre d'objets de la catégorie.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Nom dans la langue demandée.",
+            "type": "string"
+          },
+          "subcategories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "category",
+          "name",
+          "subcategories",
+          "count"
+        ],
+        "type": "object"
+      },
+      "ListedItem": {
+        "description": "Objet du catalogue rendu par `library.list` et `library.search`.",
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "layer": {
+            "$ref": "#/$defs/ObjectLayer"
+          },
+          "license": {
+            "type": "string"
+          },
+          "mounting": {
+            "$ref": "#/$defs/Mounting"
+          },
+          "name": {
+            "description": "Nom dans la langue demandée.",
+            "type": "string"
+          },
+          "name_key": {
+            "description": "Clé du nom affiché (`library-item-<id>`).",
+            "type": "string"
+          },
+          "size": {
+            "description": "Taille par défaut en mm : largeur, profondeur, hauteur.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "source": {
+            "type": "string"
+          },
+          "subcategory": {
+            "type": "string"
+          },
+          "thumbnail": {
+            "description": "Vignette SVG (vue de trois quarts).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "name_key",
+          "name",
+          "category",
+          "subcategory",
+          "layer",
+          "mounting",
+          "size",
+          "license",
+          "author",
+          "source",
+          "thumbnail"
+        ],
+        "type": "object"
+      },
+      "Mounting": {
+        "description": "Pose d'un objet.",
+        "oneOf": [
+          {
+            "const": "floor",
+            "description": "Posé au sol (ou sur un meuble, à sa hauteur `elevation`).",
+            "type": "string"
+          },
+          {
+            "const": "wall",
+            "description": "Accroché par son dos à la face de mur la plus proche (REQ-08).",
+            "type": "string"
+          },
+          {
+            "const": "ceiling",
+            "description": "Suspendu au plafond : son dessus touche le plafond de la pièce.",
+            "type": "string"
+          }
+        ]
+      },
+      "ObjectLayer": {
+        "description": "Calque d'un objet : mobilier ou plomberie (sanitaires, appareils raccordés à l'eau).",
+        "enum": [
+          "furniture",
+          "plumbing"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "categories": {
+        "description": "Catégories du catalogue, dans l'ordre du catalogue.",
+        "items": {
+          "$ref": "#/$defs/ListedCategory"
+        },
+        "type": "array"
+      },
+      "items": {
+        "items": {
+          "$ref": "#/$defs/ListedItem"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "categories",
+      "items"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "library.list"
+}

@@ -58,6 +58,7 @@ fn house(base: Project) -> Project {
         slab_openings: Vec::new(),
         stairs: Vec::new(),
         electrical_devices: Vec::new(),
+        objects: Vec::new(),
         underlays: Vec::new(),
         takeoff_shapes: Vec::new(),
     };

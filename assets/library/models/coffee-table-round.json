@@ -1,0 +1,1 @@
+{"parts":[{"cylinder":{"center":[0,0],"radius":[400,400],"z":[365,400]},"color":"#d2b48c"},{"cylinder":{"center":[0,0],"radius":[50,50],"z":[40,365]},"color":"#262626","plan":false},{"cylinder":{"center":[0,0],"radius":[240,240],"z":[0,40]},"color":"#262626","plan":false}]}

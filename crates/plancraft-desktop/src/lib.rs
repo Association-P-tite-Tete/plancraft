@@ -43,6 +43,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "tool-",
     "status-",
     "log-",
+    "panel-library-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
@@ -50,6 +51,11 @@ const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit"];
 
 /// Distance d'accrochage et de fermeture de l'outil Mur, en pixels d'écran.
 const SNAP_PX: f64 = 8.0;
+
+/// Pas de déplacement d'un objet aux flèches du clavier, en mm (S14.4/REQ-07).
+pub const NUDGE_MM: f64 = 10.0;
+/// Pas de rotation d'un objet à la touche `r` (S14.4/REQ-07), en degrés.
+pub const ROTATE_STEP_DEG: f64 = 90.0;
 
 /// Erreur rendue à l'interface : code stable et message traduit.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -64,6 +70,8 @@ pub struct UiError {
 pub enum Tool {
     Select,
     Wall(Box<WallTool>),
+    /// Pose d'un objet de la bibliothèque (S14.4/REQ-06) : un clic le pose et le sélectionne.
+    Place(PlaceTool),
 }
 
 impl Tool {
@@ -71,7 +79,41 @@ impl Tool {
         match self {
             Tool::Select => "select",
             Tool::Wall(_) => "wall",
+            Tool::Place(_) => "place",
         }
+    }
+}
+
+/// Outil de pose : objet choisi dans le panneau Bibliothèque, orientation, position du curseur.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlaceTool {
+    pub item_id: String,
+    pub rotation_deg: f64,
+    pub cursor: Option<[f64; 2]>,
+}
+
+impl PlaceTool {
+    /// Emprise de l'objet sous le curseur, contour fermé (aperçu).
+    pub fn preview(&self) -> Vec<[f64; 2]> {
+        let (Some(c), Some(item)) = (
+            self.cursor,
+            plancraft_commands::library::item(&self.item_id),
+        ) else {
+            return Vec::new();
+        };
+        let o = plancraft_model::PlacedObject {
+            id: ProjectId::nil(),
+            item_id: self.item_id.clone(),
+            point: c,
+            elevation: 0.0,
+            rotation_deg: self.rotation_deg,
+            size: item.size,
+            wall: None,
+        };
+        let fp = plancraft_commands::object::footprint(&o);
+        let mut v = fp.to_vec();
+        v.push(fp[0]);
+        v
     }
 }
 
@@ -408,8 +450,20 @@ impl Desktop {
         &self.tool
     }
 
-    /// Choisit l'outil : `select` ou `wall`.
+    /// Choisit l'outil : `select`, `wall` ou `place:<objet>` (objet de la bibliothèque).
     pub fn set_tool(&mut self, name: &str) -> Result<(), UiError> {
+        if let Some(item_id) = name.strip_prefix("place:") {
+            self.doc_or_err()?;
+            if plancraft_commands::library::item(item_id).is_none() {
+                return Err(self.error(&plancraft_commands::library::item_not_found(item_id, "")));
+            }
+            self.tool = Tool::Place(PlaceTool {
+                item_id: item_id.to_owned(),
+                rotation_deg: 0.0,
+                cursor: self.cursor,
+            });
+            return Ok(());
+        }
         self.tool = match name {
             "wall" => {
                 let doc = self.doc_or_err()?;
@@ -477,13 +531,142 @@ impl Desktop {
                 };
                 self.tool_event(ev)?;
             }
+            (Tool::Place(t), Pointer::Move(_)) => t.cursor = Some(world),
+            (Tool::Place(t), Pointer::Click(_)) => {
+                let t = t.clone();
+                self.place(&t, world)?;
+            }
         }
         Ok(())
+    }
+
+    /// Pose l'objet de l'outil au point `world`, le sélectionne et revient à la sélection.
+    fn place(&mut self, t: &PlaceTool, world: [f64; 2]) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        let level = self.active_level().ok_or_else(|| UiError {
+            code: "level_not_found".into(),
+            message: i18n::translate(&self.lang, "app-no-level", &Default::default()),
+            path: None,
+        })?;
+        let out = self.execute(
+            "library.place",
+            json!({
+                "doc": doc,
+                "level_id": level,
+                "item_id": t.item_id,
+                "point": world,
+                "rotation_deg": t.rotation_deg,
+            }),
+        )?;
+        self.execute(
+            "selection.set",
+            json!({ "doc": doc, "object_ids": [out["object_id"]], "mode": "replace" }),
+        )?;
+        self.tool = Tool::Select;
+        Ok(())
+    }
+
+    /// Objets de bibliothèque sélectionnés (les autres objets sélectionnés sont ignorés).
+    fn selected_objects(&self) -> Vec<ProjectId> {
+        let Some(doc) = &self.doc else {
+            return Vec::new();
+        };
+        let ws = self.ws();
+        let Ok(d) = ws.doc(doc) else {
+            return Vec::new();
+        };
+        d.selection
+            .iter()
+            .copied()
+            .filter(|id| {
+                d.project
+                    .levels
+                    .iter()
+                    .any(|l| l.objects.iter().any(|o| o.id == *id))
+            })
+            .collect()
+    }
+
+    /// Manipulation au clavier des objets sélectionnés (S14.4/REQ-07) : `Delete` (ou retour
+    /// arrière) les supprime, `r` les tourne d'un quart de tour, les flèches les déplacent de
+    /// [`NUDGE_MM`]. Rend faux si la touche ne les concerne pas.
+    fn object_key(&mut self, key: &str) -> Result<bool, UiError> {
+        let ids = self.selected_objects();
+        if ids.is_empty() {
+            return Ok(false);
+        }
+        let doc = self.doc_or_err()?;
+        let (dx, dy) = match key {
+            "Delete" | "Backspace" => {
+                self.execute("object.delete", json!({ "doc": doc, "object_ids": ids }))?;
+                return Ok(true);
+            }
+            "r" | "R" => {
+                let angle = if key == "r" {
+                    ROTATE_STEP_DEG
+                } else {
+                    -ROTATE_STEP_DEG
+                };
+                self.execute(
+                    "object.rotate",
+                    json!({ "doc": doc, "object_ids": ids, "angle_deg": angle }),
+                )?;
+                return Ok(true);
+            }
+            "ArrowLeft" => (-NUDGE_MM, 0.0),
+            "ArrowRight" => (NUDGE_MM, 0.0),
+            "ArrowUp" => (0.0, NUDGE_MM),
+            "ArrowDown" => (0.0, -NUDGE_MM),
+            _ => return Ok(false),
+        };
+        self.execute(
+            "object.move",
+            json!({ "doc": doc, "object_ids": ids, "dx": dx, "dy": dy }),
+        )?;
+        Ok(true)
+    }
+
+    /// Catalogue de la bibliothèque dans la langue de l'interface (panneau Bibliothèque) :
+    /// objets de la catégorie `category`, ou ceux qui répondent à `query` s'il n'est pas vide.
+    pub fn library(
+        &mut self,
+        query: Option<&str>,
+        category: Option<&str>,
+    ) -> Result<Value, UiError> {
+        let lang = self.lang.clone();
+        match query.map(str::trim).filter(|q| !q.is_empty()) {
+            Some(q) => {
+                let mut out =
+                    self.execute("library.search", json!({ "query": q, "language": lang }))?;
+                let all = self.execute("library.list", json!({ "language": lang }))?;
+                out["categories"] = all["categories"].clone();
+                Ok(out)
+            }
+            None => {
+                let mut input = json!({ "language": lang });
+                if let Some(c) = category {
+                    input["category"] = json!(c);
+                }
+                self.execute("library.list", input)
+            }
+        }
     }
 
     /// Touche pour l'outil en cours : `Enter`, `Escape`, `Backspace` ou un caractère (longueur
     /// tapée). Échap avec l'outil Sélection vide la sélection.
     pub fn key(&mut self, key: &str) -> Result<(), UiError> {
+        if let Tool::Place(t) = &mut self.tool {
+            match key {
+                "Escape" => self.tool = Tool::Select,
+                "r" => t.rotation_deg = (t.rotation_deg + ROTATE_STEP_DEG) % 360.0,
+                "R" => t.rotation_deg = (t.rotation_deg + 360.0 - ROTATE_STEP_DEG) % 360.0,
+                _ => {}
+            }
+            return Ok(());
+        }
+        if matches!(self.tool, Tool::Select) && self.object_key(key)? {
+            return Ok(());
+        }
         let ev = match key {
             "Enter" => ToolEvent::Enter,
             "Escape" => ToolEvent::Escape,
@@ -499,7 +682,7 @@ impl Desktop {
                 self.execute("selection.set", json!({ "doc": doc, "object_ids": [] }))?;
                 Ok(())
             }
-            Tool::Select => Ok(()),
+            Tool::Select | Tool::Place(_) => Ok(()),
             Tool::Wall(_) => self.tool_event(ev),
         }
     }
@@ -552,6 +735,7 @@ impl Desktop {
         let selection = self.selected_ids();
         let preview = match &self.tool {
             Tool::Wall(t) => t.preview(),
+            Tool::Place(t) => t.preview(),
             Tool::Select => Vec::new(),
         };
         let ws = self.workspace.clone();
@@ -686,7 +870,7 @@ impl Desktop {
             cursor: self.cursor,
             drawing_length: match &self.tool {
                 Tool::Wall(t) => t.current_length(),
-                Tool::Select => None,
+                Tool::Select | Tool::Place(_) => None,
             },
             assistants: self.assistants.load(Ordering::SeqCst),
             log_len: self.log_len(),
@@ -749,7 +933,7 @@ impl Desktop {
 }
 
 /// Textes de l'interface de la langue `lang` : clés `app-*`, `menu-*`, `inspector-*`,
-/// `dialog-unsaved-*`, `tool-*`, `status-*`, `log-*`, repli sur le français.
+/// `dialog-unsaved-*`, `tool-*`, `status-*`, `log-*`, `panel-library-*`, repli sur le français.
 pub fn ui_strings(lang: &str) -> BTreeMap<String, String> {
     let mut out = plancraft_i18n::messages(plancraft_i18n::DEFAULT_LANG).unwrap_or_default();
     if let Some(m) = plancraft_i18n::messages(lang) {

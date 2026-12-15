@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet des objets de la bibliothèque dans un état antérieur (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "ElecAnchor": {
+        "additionalProperties": false,
+        "description": "Accroche d'un appareil mural (S08.1/REQ-04) ou d'un objet de bibliothèque mural (S14.4) à une\nface de mur : il suit le mur quand il bouge (REQ-09).",
+        "properties": {
+          "offset": {
+            "description": "Distance le long du tracé du mur depuis son extrémité de départ, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "side": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face du mur portant l'appareil (gauche ou droite du tracé) ; l'appareil regarde du côté\nde cette face."
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall_id",
+          "offset",
+          "side"
+        ],
+        "type": "object"
+      },
+      "Located": {
+        "additionalProperties": false,
+        "description": "Objet remis à sa place : niveau, rang, état.",
+        "properties": {
+          "index": {
+            "description": "Rang dans les objets du niveau.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "object": {
+            "$ref": "#/$defs/PlacedObject"
+          }
+        },
+        "required": [
+          "level_id",
+          "index",
+          "object"
+        ],
+        "type": "object"
+      },
+      "PlacedObject": {
+        "additionalProperties": false,
+        "description": "Objet de bibliothèque posé (S14.4) : un article du catalogue (`item_id`), à sa position, son\norientation et sa taille. Repère local de l'article : origine au centre de son emprise, au\nsol ; +y = devant de l'objet (le côté pièce d'un objet mural).",
+        "properties": {
+          "elevation": {
+            "description": "Hauteur du dessous de l'objet au-dessus du sol fini, en mm (meuble haut, applique,\nsuspension).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "item_id": {
+            "description": "Article du catalogue de la bibliothèque (ex. `sofa-3`).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "point": {
+            "description": "Centre de l'emprise en plan, en mm dans le repère du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "description": "Orientation en degrés, sens trigonométrique : à 0°, le devant regarde vers +y. Un objet\naccroché suit la face de son mur.",
+            "format": "double",
+            "type": "number"
+          },
+          "size": {
+            "description": "Taille de l'objet posé : largeur (x local), profondeur (y local), hauteur, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "wall": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ElecAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accroche du dos de l'objet à une face de mur (objet mural, REQ-08) : l'objet suit le mur\nquand il bouge."
+          }
+        },
+        "required": [
+          "id",
+          "item_id",
+          "point",
+          "size"
+        ],
+        "type": "object"
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string"
+      },
+      "objects": {
+        "default": [],
+        "description": "Objets remis (remplacés s'ils existent, recréés sinon) à leur rang.",
+        "items": {
+          "$ref": "#/$defs/Located"
+        },
+        "type": "array"
+      },
+      "remove": {
+        "default": [],
+        "description": "Objets retirés.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "count": {
+        "description": "Nombre d'objets changés.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "count"
+    ],
+    "title": "CountOutput",
+    "type": "object"
+  },
+  "title": "object.restore"
+}

@@ -119,3 +119,5 @@ error-dwg-conversion-failed = La conversion DWG a échoué ({ $reason } : { $det
 error-underlay-layer-not-found = Le calque « { $layer } » n'existe pas dans le fond « { $underlay_id } ».
 error-unsupported-version = La version { $version } n'est pas prise en charge ; version écrite : { $supported }.
 error-desktop-not-running = Aucune application PlanCraft ouverte : lancez l'application de bureau, puis relancez « plancraft-cli mcp --connect ».
+error-item-not-found = L'objet « { $item_id } » n'est pas dans la bibliothèque.
+error-object-not-resizable = L'objet « { $item_id } » a une taille fixe.

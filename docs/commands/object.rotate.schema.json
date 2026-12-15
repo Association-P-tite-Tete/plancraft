@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Tourne des objets de la bibliothèque sur eux-mêmes ou autour d'un point.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "object_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "angle_deg": {
+        "description": "Angle en degrés, sens trigonométrique.",
+        "format": "double",
+        "type": "number"
+      },
+      "center": {
+        "description": "Centre de rotation en mm ; par défaut chaque objet tourne sur lui-même. Un objet\naccroché qui tourne se décroche du mur.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "doc": {
+        "type": "string"
+      },
+      "object_ids": {
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "object_ids",
+      "angle_deg"
+    ],
+    "title": "RotateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "count": {
+        "description": "Nombre d'objets changés.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "count"
+    ],
+    "title": "CountOutput",
+    "type": "object"
+  },
+  "title": "object.rotate"
+}

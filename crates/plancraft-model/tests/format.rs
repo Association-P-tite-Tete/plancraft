@@ -38,6 +38,7 @@ fn sample() -> Project {
         underlays: Vec::new(),
         takeoff_shapes: Vec::new(),
         electrical_devices: Vec::new(),
+        objects: Vec::new(),
     });
     p.levels.push(Level {
         id: id(4),
@@ -55,6 +56,7 @@ fn sample() -> Project {
         underlays: Vec::new(),
         takeoff_shapes: Vec::new(),
         electrical_devices: Vec::new(),
+        objects: Vec::new(),
     });
     p
 }
@@ -170,6 +172,7 @@ fn req05_aller_retour_par_proprietes() {
                 underlays: Vec::new(),
                 takeoff_shapes: Vec::new(),
                 electrical_devices: Vec::new(),
+                objects: Vec::new(),
             });
         }
         if next() % 2 == 0 {
@@ -1562,4 +1565,43 @@ fn s12_4_fond_vectoriel_v37() {
     );
     let v36 = json!({"levels": []});
     assert_eq!(plancraft_model::v36_to_v37(v36.clone()).unwrap(), v36);
+}
+
+/// S14.4 : objets de bibliothèque posés (format v38), relus à l'identique ; un fichier v37 n'a
+/// rien à réécrire.
+#[test]
+fn s14_4_objets_v38() {
+    use plancraft_model::{ElecAnchor, PlacedObject, ProjectId, WallSide};
+    let mut p = sample();
+    p.levels[0].objects.push(PlacedObject {
+        id: ProjectId::from_u128(93),
+        item_id: "sofa-3".into(),
+        point: [2000.0, 1500.0],
+        elevation: 0.0,
+        rotation_deg: 90.0,
+        size: [2100.0, 900.0, 850.0],
+        wall: None,
+    });
+    p.levels[0].objects.push(PlacedObject {
+        id: ProjectId::from_u128(94),
+        item_id: "wall-lamp".into(),
+        point: [100.0, 50.0],
+        elevation: 1800.0,
+        rotation_deg: 0.0,
+        size: [150.0, 100.0, 200.0],
+        wall: Some(ElecAnchor {
+            wall_id: ProjectId::from_u128(95),
+            offset: 100.0,
+            side: WallSide::Left,
+        }),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let objects = &v["levels"][0]["objects"];
+    assert_eq!(objects[0]["item_id"], "sofa-3");
+    assert!(objects[0].get("elevation").is_none(), "0 omis");
+    assert_eq!(objects[1]["wall"]["side"], "left");
+    let v37 = json!({"levels": []});
+    assert_eq!(plancraft_model::v37_to_v38(v37.clone()).unwrap(), v37);
 }

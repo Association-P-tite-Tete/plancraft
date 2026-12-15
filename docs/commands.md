@@ -61,10 +61,11 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
+| Bibliothèque d'objets (`library.*`) | [`library.list`](#librarylist), [`library.place`](#libraryplace), [`library.search`](#librarysearch) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
 | Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
 | Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore) |
-| Objets (`object.*`) | [`object.get`](#objectget), [`object.set_layer`](#objectset_layer) |
+| Objets (`object.*`) | [`object.delete`](#objectdelete), [`object.get`](#objectget), [`object.move`](#objectmove), [`object.resize`](#objectresize), [`object.restore`](#objectrestore), [`object.rotate`](#objectrotate), [`object.set_layer`](#objectset_layer), [`object.update`](#objectupdate) |
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
@@ -1605,7 +1606,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `bytes` | entier (min 0) | oui |  |
-| `pages` | entier (min 0) | oui | Nombre de pages (une par feuille). |
+| `pages` | entier (min 0) | oui | Nombre de pages : une par feuille, plus les pages d'attributions des objets sous une licence à attribution (S14.4/REQ-11). |
 | `path` | texte | oui |  |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `sheet_not_found`.
@@ -2230,6 +2231,7 @@ Entrée :
 | `kind` | `cellar`, `basement`, `ground_floor`, `storey`, `attic` | oui | Type : `cellar` (cave), `basement` (sous-sol), `ground_floor` (rez-de-chaussée), `storey` (étage), `attic` (combles). |
 | `level_id` | texte ou `null` | non | Identifiant imposé (annulation d'une suppression, rejeu) ; par défaut un nouveau. |
 | `name` | texte | oui | Nom, unique dans le projet (`R+1`). |
+| `objects` | tableau de PlacedObject ou `null` | non | Objets de bibliothèque (S14.4), pour rétablir un niveau supprimé. |
 | `room_counter` | entier ou `null` (min 0) | non | Compteur de pièces à remettre (annulation de `level.delete`). |
 | `rooms` | tableau de Room ou `null` | non | Pièces à remettre sur le niveau (annulation de `level.delete`). |
 | `slab_openings` | tableau de SlabOpening ou `null` | non | Trémies à remettre (annulation de `level.delete`). |
@@ -2405,6 +2407,121 @@ Sortie :
 Erreurs : `anchor_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
 
 Schéma : [`commands/level_mark.create.schema.json`](commands/level_mark.create.schema.json)
+
+## Bibliothèque d'objets (`library.*`)
+
+Catalogue d'objets prêts à poser (S14.4) : mobilier, sanitaires, cuisine, extérieur, éclairage.
+Chaque objet a une catégorie et une sous-catégorie, un calque (`furniture` : Mobilier, ou
+`plumbing` : Plomberie), une pose (`floor` au sol, `wall` contre un mur, `ceiling` sous le
+plafond), une taille par défaut (largeur × profondeur × hauteur en mm), une licence, un auteur et
+une source. Le catalogue publié est dessiné par le projet (licence du projet, MIT OR Apache-2.0) :
+volumes simples (pavés, cylindres, ellipsoïdes) et traits propres du symbole de plan, dans
+`assets/library/`. Seules les licences CC0-1.0, CC-BY-4.0 et celle du projet sont admises ; un
+objet sous CC-BY est cité dans la page d'attributions des exports PDF.
+
+Repère d'un objet : origine au centre de son emprise, au sol ; +y local = devant, +x local = à
+droite du devant. `rotation_deg` tourne le devant (0 = devant vers +y). Les modèles 3D sont lus à
+la première demande (rendu), jamais pour lister, chercher ou poser.
+
+Accrochage (décision du 2026-12-15) : un objet mural (`mounting: "wall"`) posé à moins de 200 mm
+d'une face de mur (même distance que les appareils électriques), mesurée depuis son dos, ou sur le
+mur imposé par `wall_id`, s'adosse à la face, devant vers la pièce, et suit le mur quand il bouge ;
+plus loin, il reste libre. Un objet au plafond prend la hauteur du plafond moins sa hauteur. Les
+objets au sol ne s'accrochent pas.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `library.list` | read | Liste les objets de la bibliothèque, par catégorie, avec leur vignette. |
+| `library.place` | write | Pose un objet de la bibliothèque sur un niveau ; un objet mural s'adosse au mur proche. |
+| `library.search` | read | Cherche des objets de la bibliothèque par leur nom ou leurs mots-clés. |
+
+### `library.list`
+
+**read** : Liste les objets de la bibliothèque, par catégorie, avec leur vignette.
+
+- En bref : entrée `{category?, language?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, thumbnail}]}` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
+- Erreurs : aucune propre
+- Story : S14.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `category` | texte ou `null` | non | Seulement les objets de cette catégorie. |
+| `language` | texte ou `null` | non | Langue des noms (`fr`, `en`) ; français par défaut. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `categories` | tableau de ListedCategory | oui | Catégories du catalogue, dans l'ordre du catalogue. |
+| `items` | tableau de ListedItem | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/library.list.schema.json`](commands/library.list.schema.json)
+
+### `library.place`
+
+**write** : Pose un objet de la bibliothèque sur un niveau ; un objet mural s'adosse au mur proche.
+
+- En bref : entrée `{doc, item_id, level_id, point: [x, y], rotation_deg?, scale?, elevation?, wall_id?, object_id?}` ; `scale` = facteur uniforme ou `[sx, sy, sz]` ; `elevation` = hauteur du dessous au-dessus du sol fini (par défaut celle du catalogue ; au plafond : plafond moins hauteur) ; sortie `{object_id, point, rotation_deg, size, elevation, wall_id?}` ; l'objet va dans le calque de son type ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `item_not_found`, `wall_not_found`, `object_not_resizable` (`scale` sur un objet à taille fixe), `invalid_input` (`wall_id` pour un objet qui n'est pas mural), `layer_locked`
+- Story : S14.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `elevation` | nombre ou `null` (min 0.0) | non | Hauteur du dessous de l'objet au-dessus du sol, en mm ; par défaut celle du catalogue (au plafond : plafond de la pièce moins la hauteur de l'objet). |
+| `item_id` | texte | oui | Article du catalogue (`library.list`). |
+| `level_id` | texte | oui |  |
+| `object_id` | texte ou `null` | non | Identifiant imposé (rejeu, annulation). |
+| `point` | tableau de nombre | oui | Centre de l'emprise en mm. Un objet mural près d'un mur s'y adosse (REQ-08). |
+| `rotation_deg` | nombre ou `null` | non | Orientation en degrés, sens trigonométrique (0 : le devant regarde vers +y) ; ignorée pour un objet accroché, qui regarde vers la pièce. |
+| `scale` | nombre ou tableau de nombre ou `null` | non | Facteur de taille par rapport au catalogue : un nombre, ou `[largeur, profondeur, hauteur]`. Refusé pour un objet de taille fixe. |
+| `wall_id` | texte ou `null` | non | Mur auquel adosser un objet mural, quelle que soit la distance. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `elevation` | nombre | oui |  |
+| `object_id` | texte | oui |  |
+| `point` | tableau de nombre | oui | Centre posé (sur le mur pour un objet accroché). |
+| `rotation_deg` | nombre | oui |  |
+| `size` | tableau de nombre | oui |  |
+| `wall_id` | texte ou `null` | non | Mur auquel l'objet est adossé. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `item_not_found`, `level_not_found`, `object_not_resizable`, `wall_not_found`.
+
+Schéma : [`commands/library.place.schema.json`](commands/library.place.schema.json)
+
+### `library.search`
+
+**read** : Cherche des objets de la bibliothèque par leur nom ou leurs mots-clés.
+
+- En bref : entrée `{query, language?}` ; objets dont le nom ou les mots-clés contiennent tous les mots de la recherche (sans accents ni majuscules) ; sans `language`, cherche dans toutes les langues ; sortie `{items}` comme `library.list`
+- Erreurs : aucune propre
+- Story : S14.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `language` | texte ou `null` | non | Langue où chercher ; absente : toutes les langues du catalogue (noms rendus en français). |
+| `query` | texte | oui | Texte cherché dans les noms et mots-clés traduits (sans tenir compte des majuscules ni des accents) ; tous les mots doivent y être. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `items` | tableau de ListedItem | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/library.search.schema.json`](commands/library.search.schema.json)
 
 ## Doublages (`lining.*`)
 
@@ -2869,12 +2986,44 @@ Schéma : [`commands/material.restore.schema.json`](commands/material.restore.sc
 
 ## Objets (`object.*`)
 
-Accès à un objet quelconque du projet par son identifiant, quelle que soit sa catégorie.
+Accès à un objet quelconque du projet par son identifiant, quelle que soit sa catégorie ;
+manipulation des objets de bibliothèque posés (S14.4).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `object.delete` | write | Supprime des objets de la bibliothèque posés. |
 | `object.get` | read | Donne toutes les propriétés d'un objet du projet, et ses valeurs calculées. |
+| `object.move` | write | Déplace des objets de la bibliothèque ; un objet mural se ré-adosse au mur le plus proche. |
+| `object.resize` | write | Change la taille d'un objet de la bibliothèque (largeur, profondeur, hauteur). |
+| `object.restore` | write | Remet des objets de la bibliothèque dans un état antérieur (annulation). |
+| `object.rotate` | write | Tourne des objets de la bibliothèque sur eux-mêmes ou autour d'un point. |
 | `object.set_layer` | write | Range des objets dans un calque. |
+| `object.update` | write | Modifie la position, l'orientation, la hauteur ou la taille d'un objet de la bibliothèque. |
+
+### `object.delete`
+
+**write** : Supprime des objets de la bibliothèque posés.
+
+- En bref : entrée `{doc, object_ids}` ; supprime des objets de bibliothèque ; sortie `{count}` ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `object_not_found`, `layer_locked`
+- Story : S14.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `object_ids` | tableau de texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `count` | entier (min 0) | oui | Nombre d'objets changés. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
+
+Schéma : [`commands/object.delete.schema.json`](commands/object.delete.schema.json)
 
 ### `object.get`
 
@@ -2902,6 +3051,113 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_fou
 
 Schéma : [`commands/object.get.schema.json`](commands/object.get.schema.json)
 
+### `object.move`
+
+**write** : Déplace des objets de la bibliothèque ; un objet mural se ré-adosse au mur le plus proche.
+
+- En bref : entrée `{doc, object_ids, dx, dy, dz?}` ; déplace des objets de bibliothèque (S14.4) de `[dx, dy]` en plan et de `dz` en hauteur (mm) ; un objet mural se réaccroche à la face la plus proche de sa nouvelle position (règle de `library.place`) ; sortie `{count}` ; refusé si le calque d'un objet est verrouillé ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `object_not_found`, `layer_locked`
+- Story : S14.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `dx` | nombre | oui | Déplacement en plan, en mm. |
+| `dy` | nombre | oui |  |
+| `dz` | nombre ou `null` | non | Déplacement vertical en mm (hauteur au-dessus du sol, jamais négative). |
+| `object_ids` | tableau de texte | oui | Objets de bibliothèque à déplacer (sur un ou plusieurs niveaux). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `count` | entier (min 0) | oui | Nombre d'objets changés. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
+
+Schéma : [`commands/object.move.schema.json`](commands/object.move.schema.json)
+
+### `object.resize`
+
+**write** : Change la taille d'un objet de la bibliothèque (largeur, profondeur, hauteur).
+
+- En bref : entrée `{doc, object_id, size_mm: [largeur, profondeur, hauteur]}` ; un objet accroché garde son dos contre le mur ; sortie `{object_id}` ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `object_not_found`, `object_not_resizable` (objet du catalogue à taille fixe : véhicules), `layer_locked`
+- Story : S14.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `object_id` | texte | oui |  |
+| `size_mm` | tableau de nombre | oui | Nouvelle taille en mm : largeur, profondeur, hauteur. Un objet adossé garde son dos contre le mur. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `object_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`, `object_not_resizable`.
+
+Schéma : [`commands/object.resize.schema.json`](commands/object.resize.schema.json)
+
+### `object.restore`
+
+**write** : Remet des objets de la bibliothèque dans un état antérieur (annulation).
+
+- En bref : entrée `{doc, objects, remove}` ; retire les objets `remove` puis remet `objects` (niveau, rang, objet) tels quels ; annulation commune des commandes d'objets et du suivi des murs
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S14.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `objects` | tableau de Located | non | Objets remis (remplacés s'ils existent, recréés sinon) à leur rang. |
+| `remove` | tableau de texte | non | Objets retirés. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `count` | entier (min 0) | oui | Nombre d'objets changés. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/object.restore.schema.json`](commands/object.restore.schema.json)
+
+### `object.rotate`
+
+**write** : Tourne des objets de la bibliothèque sur eux-mêmes ou autour d'un point.
+
+- En bref : entrée `{doc, object_ids, angle_deg, center?}` ; tourne des objets de bibliothèque de `angle_deg` (sens trigonométrique) autour de `center`, ou chacun autour de son centre ; un objet accroché à un mur s'en détache ; sortie `{count}` ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `object_not_found`, `layer_locked`
+- Story : S14.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre | oui | Angle en degrés, sens trigonométrique. |
+| `center` | tableau de nombre ou `null` | non | Centre de rotation en mm ; par défaut chaque objet tourne sur lui-même. Un objet accroché qui tourne se décroche du mur. |
+| `doc` | texte | oui |  |
+| `object_ids` | tableau de texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `count` | entier (min 0) | oui | Nombre d'objets changés. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
+
+Schéma : [`commands/object.rotate.schema.json`](commands/object.rotate.schema.json)
+
 ### `object.set_layer`
 
 **write** : Range des objets dans un calque.
@@ -2927,6 +3183,37 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layer_locked`, `layer_not_found`, `object_not_found`.
 
 Schéma : [`commands/object.set_layer.schema.json`](commands/object.set_layer.schema.json)
+
+### `object.update`
+
+**write** : Modifie la position, l'orientation, la hauteur ou la taille d'un objet de la bibliothèque.
+
+- En bref : entrée `{doc, object_id, point?, rotation_deg?, elevation?, width?, depth?, height?}` ; commande de l'inspecteur pour les objets de bibliothèque ; sortie `{object_id}` ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `object_not_found`, `object_not_resizable`, `layer_locked`
+- Story : S14.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `depth` | nombre ou `null` | non | Profondeur en mm. |
+| `doc` | texte | oui |  |
+| `elevation` | nombre ou `null` (min 0.0) | non | Hauteur du dessous de l'objet au-dessus du sol, en mm. |
+| `height` | nombre ou `null` | non | Hauteur en mm. |
+| `object_id` | texte | oui |  |
+| `point` | tableau de nombre ou `null` | non | Centre de l'emprise en mm (un objet mural se ré-adosse au mur le plus proche). |
+| `rotation_deg` | nombre ou `null` | non | Orientation en degrés ; un objet accroché qui tourne se décroche du mur. |
+| `width` | nombre ou `null` | non | Largeur en mm. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `object_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`, `object_not_resizable`.
+
+Schéma : [`commands/object.update.schema.json`](commands/object.update.schema.json)
 
 ## Ouvertures (`opening.*`)
 

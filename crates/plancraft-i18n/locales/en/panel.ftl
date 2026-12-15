@@ -13,3 +13,9 @@ panel-estimate-margin = Margin
 panel-estimate-total-ht = Net total
 panel-estimate-vat = VAT
 panel-estimate-total-ttc = Gross total
+
+# Desktop app Library panel (S14.4)
+panel-library-title = Library
+panel-library-search = Search for an object
+panel-library-category = Category
+panel-library-empty = No object found.

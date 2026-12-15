@@ -97,3 +97,37 @@ describe("journal et barre d'état", () => {
     await waitFor(() => expect(container.textContent).toContain("Saved"));
   });
 });
+
+describe("bibliothèque (S14.4)", () => {
+  it("montre les objets de la catégorie avec leur vignette, cherche, et choisit l'outil de pose", async () => {
+    const { container } = render(App, { panel: "side" });
+    await waitFor(() => expect(container.querySelector("[data-item=sofa-3]")).toBeTruthy());
+    expect(container.querySelector("[data-item=wc]")).toBeNull();
+    const img = container.querySelector("[data-item=sofa-3] img");
+    expect(img.getAttribute("src")).toMatch(/^data:image\/svg\+xml/);
+    const category = container.querySelector("[data-library-category]");
+    expect([...category.options].map((o) => o.textContent)).toEqual(["Séjour (2)", "Salle de bains (1)"]);
+    await fireEvent.change(category, { target: { value: "bathroom" } });
+    await waitFor(() => expect(container.querySelector("[data-item=wc]")).toBeTruthy());
+    expect(backend.calls).toContainEqual(["ui_library", { query: null, category: "bathroom" }]);
+    const search = container.querySelector("[data-library-search]");
+    await fireEvent.input(search, { target: { value: "fauteuil" } });
+    await waitFor(() => expect(container.querySelector("[data-item=armchair]")).toBeTruthy());
+    expect(container.querySelector("[data-item=wc]")).toBeNull();
+    await fireEvent.click(container.querySelector("[data-item=armchair]"));
+    expect(backend.calls).toContainEqual(["ui_set_tool", { name: "place:armchair" }]);
+  });
+
+  it("dit quand rien ne correspond", async () => {
+    const { container } = render(App, { panel: "side" });
+    await waitFor(() => expect(container.querySelector("[data-item=sofa-3]")).toBeTruthy());
+    await fireEvent.input(container.querySelector("[data-library-search]"), { target: { value: "zzz" } });
+    await waitFor(() => expect(screen.getByText("Aucun objet trouvé.")).toBeTruthy());
+  });
+
+  it("affiche l'aide de l'outil de pose", async () => {
+    setBackend(fakeBackend(appState({ status: { ...appState().status, tool: "place" } })));
+    const { container } = render(App, { panel: "toolbar" });
+    await waitFor(() => expect(container.querySelector("[data-hint=place]")).toBeTruthy());
+  });
+});

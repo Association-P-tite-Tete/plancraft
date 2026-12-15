@@ -2,3 +2,9 @@
 
 object-get-summary = Returns every property of a project object, and its computed values.
 object-set-layer-summary = Moves objects to a layer.
+object-move-summary = Moves library objects; a wall-mounted object docks to the nearest wall again.
+object-rotate-summary = Rotates library objects on themselves or around a point.
+object-resize-summary = Changes the size of a library object (width, depth, height).
+object-update-summary = Changes the position, orientation, height or size of a library object.
+object-delete-summary = Deletes placed library objects.
+object-restore-summary = Puts library objects back in an earlier state (undo).

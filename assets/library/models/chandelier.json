@@ -1,0 +1,1 @@
+{"parts":[{"ellipsoid":{"center":[0,0,250],"radius":[350,350,250]},"color":"#f4e6b8"},{"cylinder":{"center":[0,0],"radius":[8,8],"z":[450,600]},"color":"#cdd1d6","plan":false}],"symbol":[{"line":[[-350,0],[350,0]]},{"line":[[0,-350],[0,350]]}]}

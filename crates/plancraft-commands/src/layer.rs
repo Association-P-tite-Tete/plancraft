@@ -28,6 +28,8 @@ pub fn category_of(kind: &str) -> Option<LayerCategory> {
         "slab" | "slab_opening" => LayerCategory::Slab,
         "stair" => LayerCategory::Stair,
         "electrical" => LayerCategory::Electrical,
+        "furniture" => LayerCategory::Furniture,
+        "plumbing" => LayerCategory::Plumbing,
         _ => return None,
     })
 }
@@ -572,6 +574,10 @@ pub fn visible_project<'a>(p: &'a Project, hidden: &[ProjectId]) -> std::borrow:
         level
             .electrical_devices
             .retain(|d| shown(d.id, "electrical"));
+        level.objects.retain(|o| {
+            let kind = crate::object::item_of(o).map_or("furniture", |i| i.layer.kind());
+            shown(o.id, kind)
+        });
     }
     std::borrow::Cow::Owned(v)
 }

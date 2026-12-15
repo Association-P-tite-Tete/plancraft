@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Change la taille d'un objet de la bibliothèque (largeur, profondeur, hauteur).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "object_not_found",
+    "object_not_resizable"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string"
+      },
+      "object_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "size_mm": {
+        "description": "Nouvelle taille en mm : largeur, profondeur, hauteur. Un objet adossé garde son dos\ncontre le mur.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "object_id",
+      "size_mm"
+    ],
+    "title": "ResizeInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "object_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "object_id"
+    ],
+    "title": "ObjectOutput",
+    "type": "object"
+  },
+  "title": "object.resize"
+}

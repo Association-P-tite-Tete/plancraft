@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose un objet de la bibliothèque sur un niveau ; un objet mural s'adosse au mur proche.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "item_not_found",
+    "level_not_found",
+    "object_not_resizable",
+    "wall_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Scale": {
+        "anyOf": [
+          {
+            "format": "double",
+            "type": "number"
+          },
+          {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          }
+        ],
+        "description": "Taille demandée : un facteur pour les trois axes, ou un facteur par axe."
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string"
+      },
+      "elevation": {
+        "description": "Hauteur du dessous de l'objet au-dessus du sol, en mm ; par défaut celle du catalogue\n(au plafond : plafond de la pièce moins la hauteur de l'objet).",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "item_id": {
+        "description": "Article du catalogue (`library.list`).",
+        "type": "string"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "object_id": {
+        "description": "Identifiant imposé (rejeu, annulation).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "point": {
+        "description": "Centre de l'emprise en mm. Un objet mural près d'un mur s'y adosse (REQ-08).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "rotation_deg": {
+        "description": "Orientation en degrés, sens trigonométrique (0 : le devant regarde vers +y) ; ignorée\npour un objet accroché, qui regarde vers la pièce.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "scale": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Scale"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Facteur de taille par rapport au catalogue : un nombre, ou `[largeur, profondeur,\nhauteur]`. Refusé pour un objet de taille fixe."
+      },
+      "wall_id": {
+        "description": "Mur auquel adosser un objet mural, quelle que soit la distance.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "item_id",
+      "level_id",
+      "point"
+    ],
+    "title": "PlaceInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "elevation": {
+        "format": "double",
+        "type": "number"
+      },
+      "object_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "point": {
+        "description": "Centre posé (sur le mur pour un objet accroché).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "rotation_deg": {
+        "format": "double",
+        "type": "number"
+      },
+      "size": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+      },
+      "wall_id": {
+        "description": "Mur auquel l'objet est adossé.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "object_id",
+      "point",
+      "rotation_deg",
+      "size",
+      "elevation"
+    ],
+    "title": "PlaceOutput",
+    "type": "object"
+  },
+  "title": "library.place"
+}

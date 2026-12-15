@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+<path d="M22.6 35.8L6.7 49.9L6.7 19.9L22.6 5.8Z" fill="#aeadaa" stroke="#aeadaa" stroke-width="0.4"/>
+<path d="M21.7 5.5L22.6 5.8L6.7 19.9L5.8 19.6Z" fill="#dad9d6" stroke="#dad9d6" stroke-width="0.4"/>
+<path d="M6.7 49.9L5.8 49.6L5.8 19.6L6.7 19.9Z" fill="#cdccc8" stroke="#cdccc8" stroke-width="0.4"/>
+<path d="M21.7 4.0L90.2 27.4L74.3 41.6L5.8 18.2Z" fill="#dad9d6" stroke="#dad9d6" stroke-width="0.4"/>
+<path d="M74.3 43.1L5.8 19.6L5.8 18.2L74.3 41.6Z" fill="#cdccc8" stroke="#cdccc8" stroke-width="0.4"/>
+<path d="M90.2 28.9L74.3 43.1L74.3 41.6L90.2 27.4Z" fill="#aeadaa" stroke="#aeadaa" stroke-width="0.4"/>
+<path d="M90.2 58.9L53.0 92.0L53.0 62.0L90.2 28.9Z" fill="#aeadaa" stroke="#aeadaa" stroke-width="0.4"/>
+<path d="M89.3 28.6L90.2 28.9L53.0 62.0L52.2 61.7Z" fill="#dad9d6" stroke="#dad9d6" stroke-width="0.4"/>
+<path d="M48.6 32.8L74.3 41.6L53.0 60.5L27.4 51.7Z" fill="#dad9d6" stroke="#dad9d6" stroke-width="0.4"/>
+<path d="M74.3 43.1L53.0 62.0L53.0 60.5L74.3 41.6Z" fill="#aeadaa" stroke="#aeadaa" stroke-width="0.4"/>
+<path d="M53.0 92.0L52.2 91.7L52.2 61.7L53.0 62.0Z" fill="#cdccc8" stroke="#cdccc8" stroke-width="0.4"/>
+<path d="M53.0 62.0L27.4 53.2L27.4 51.7L53.0 60.5Z" fill="#cdccc8" stroke="#cdccc8" stroke-width="0.4"/>
+</svg>

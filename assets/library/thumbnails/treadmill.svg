@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+<path d="M56.4 19.5L92.0 31.7L45.1 73.5L9.5 61.3Z" fill="#222222" stroke="#222222" stroke-width="0.4"/>
+<path d="M92.0 40.4L45.1 82.2L45.1 73.5L92.0 31.7Z" fill="#1b1b1b" stroke="#1b1b1b" stroke-width="0.4"/>
+<path d="M45.1 82.2L9.5 70.0L9.5 61.3L45.1 73.5Z" fill="#202020" stroke="#202020" stroke-width="0.4"/>
+<path d="M12.2 70.9L6.7 75.8L6.7 14.7L12.2 9.8Z" fill="#1b1b1b" stroke="#1b1b1b" stroke-width="0.4"/>
+<path d="M6.7 75.8L4.0 74.9L4.0 13.8L6.7 14.7Z" fill="#202020" stroke="#202020" stroke-width="0.4"/>
+<path d="M45.1 82.2L39.6 87.1L39.6 26.0L45.1 21.1Z" fill="#1b1b1b" stroke="#1b1b1b" stroke-width="0.4"/>
+<path d="M9.5 8.9L12.2 9.8L6.7 14.7L4.0 13.8Z" fill="#222222" stroke="#222222" stroke-width="0.4"/>
+<path d="M39.6 87.1L36.9 86.2L36.9 25.1L39.6 26.0Z" fill="#202020" stroke="#202020" stroke-width="0.4"/>
+<path d="M9.5 8.9L45.1 21.1L39.6 26.0L4.0 13.8Z" fill="#383b3e" stroke="#383b3e" stroke-width="0.4"/>
+<path d="M39.6 32.6L4.0 20.4L4.0 13.8L39.6 26.0Z" fill="#35373a" stroke="#35373a" stroke-width="0.4"/>
+<path d="M45.1 27.6L39.6 32.6L39.6 26.0L45.1 21.1Z" fill="#2d2f31" stroke="#2d2f31" stroke-width="0.4"/>
+<path d="M42.4 20.2L45.1 21.1L39.6 26.0L36.9 25.1Z" fill="#222222" stroke="#222222" stroke-width="0.4"/>
+</svg>

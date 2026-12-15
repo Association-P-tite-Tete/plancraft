@@ -19,3 +19,5 @@ tool-underlay-lock = Verrouiller le fond de plan
 tool-select = Sélection
 tool-wall = Mur
 tool-wall-hint = Cliquez les points du mur ; Entrée ou Échap pour finir, une longueur au clavier pour la fixer.
+tool-place = Poser un objet
+tool-place-hint = Cliquez pour poser l'objet ; r pour le tourner, Échap pour annuler.

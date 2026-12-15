@@ -4,7 +4,8 @@
 //! - Clic gauche (sans glisser) : point de l'outil, ou sélection (REQ-04, REQ-07).
 //! - Glisser avec le bouton du milieu ou le bouton droit : déplace la vue.
 //! - Molette : zoom autour du pointeur.
-//! - Clavier : longueur tapée, Entrée, Échap, Retour arrière pour l'outil en cours.
+//! - Clavier : longueur tapée, Entrée, Échap, Retour arrière pour l'outil en cours ; objets
+//!   sélectionnés : Suppr, `r` (quart de tour) et flèches (S14.4).
 //! - Fichier déposé sur la fenêtre : ouvert (REQ-03).
 
 use std::sync::{Arc, Mutex};
@@ -173,6 +174,11 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                     Key::Enter => Some("Enter".to_owned()),
                     Key::Escape => Some("Escape".to_owned()),
                     Key::Backspace => Some("Backspace".to_owned()),
+                    Key::Delete => Some("Delete".to_owned()),
+                    Key::ArrowLeft => Some("ArrowLeft".to_owned()),
+                    Key::ArrowRight => Some("ArrowRight".to_owned()),
+                    Key::ArrowUp => Some("ArrowUp".to_owned()),
+                    Key::ArrowDown => Some("ArrowDown".to_owned()),
                     other => other.to_text().map(str::to_owned),
                 };
                 if let Some(key) = key {
