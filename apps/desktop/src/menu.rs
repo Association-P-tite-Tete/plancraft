@@ -1,0 +1,74 @@
+//! Menus de l'application (S14.1/REQ-11) : raccourcis natifs, Cmd sous macOS et Ctrl ailleurs
+//! (`CmdOrCtrl`), libellés dans la langue de l'interface.
+
+use tauri::menu::{Menu, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder};
+use tauri::{AppHandle, Runtime};
+
+use crate::Shell;
+
+/// Entrées : identifiant (action), clé du libellé, raccourci.
+pub const FILE: &[(&str, &str, Option<&str>)] = &[
+    ("new", "menu-file-new", Some("CmdOrCtrl+N")),
+    ("open", "menu-file-open", Some("CmdOrCtrl+O")),
+    ("save", "menu-file-save", Some("CmdOrCtrl+S")),
+    ("save_as", "menu-file-save_as", Some("CmdOrCtrl+Shift+S")),
+    ("close", "menu-file-close", Some("CmdOrCtrl+W")),
+];
+pub const EDIT: &[(&str, &str, Option<&str>)] = &[
+    ("undo", "menu-edit-undo", Some("CmdOrCtrl+Z")),
+    ("redo", "menu-edit-redo", Some("CmdOrCtrl+Shift+Z")),
+];
+pub const VIEW: &[(&str, &str, Option<&str>)] = &[
+    ("fit", "menu-view-fit", Some("CmdOrCtrl+0")),
+    ("zoom_in", "menu-view-zoom_in", Some("CmdOrCtrl+=")),
+    ("zoom_out", "menu-view-zoom_out", Some("CmdOrCtrl+-")),
+];
+
+fn submenu<R: Runtime>(
+    app: &AppHandle<R>,
+    shell: &Shell,
+    title: &str,
+    items: &[(&str, &str, Option<&str>)],
+    quit: bool,
+) -> tauri::Result<Submenu<R>> {
+    let mut b = SubmenuBuilder::new(app, shell.t(title));
+    for (id, key, accel) in items {
+        let mut item = MenuItemBuilder::with_id(*id, shell.t(key));
+        if let Some(a) = accel {
+            item = item.accelerator(*a);
+        }
+        b = b.item(&item.build(app)?);
+    }
+    if quit {
+        b = b.separator().item(
+            &MenuItemBuilder::with_id("quit", shell.t("menu-file-quit"))
+                .accelerator("CmdOrCtrl+Q")
+                .build(app)?,
+        );
+    }
+    b.build()
+}
+
+pub fn build<R: Runtime>(app: &AppHandle<R>, shell: &Shell) -> tauri::Result<Menu<R>> {
+    let file = submenu(app, shell, "menu-file", FILE, !cfg!(target_os = "macos"))?;
+    let edit = submenu(app, shell, "menu-edit", EDIT, false)?;
+    let view = submenu(app, shell, "menu-view", VIEW, false)?;
+    let menu = Menu::new(app)?;
+    if cfg!(target_os = "macos") {
+        // Menu de l'application (macOS) : Quitter y vit, avec Cmd+Q.
+        let app_menu = SubmenuBuilder::new(app, shell.t("app-title"))
+            .item(&PredefinedMenuItem::hide(app, None)?)
+            .separator()
+            .item(
+                &MenuItemBuilder::with_id("quit", shell.t("menu-file-quit"))
+                    .accelerator("CmdOrCtrl+Q")
+                    .build(app)?,
+            )
+            .build()?;
+        menu.append(&app_menu)?;
+    }
+    menu.append(&file)?;
+    menu.append(&edit)?;
+    menu.append(&view)?;
+    Ok(menu)
+}

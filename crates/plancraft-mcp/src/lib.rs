@@ -18,6 +18,7 @@ use std::time::Duration;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+pub mod bridge;
 pub mod confirm;
 
 use plancraft_commands::{codes, i18n, CommandError, Env, Origin, Progress, Registry, Workspace};
@@ -71,7 +72,25 @@ pub struct PlanCraftServer {
     task_ttl_ms: u64,
     /// Signature des `requestState` des demandes de validation (S02.7/REQ-05).
     codec: Arc<rmcp::model::RequestStateCodec>,
+    /// Prévenu après chaque appel d'outil (application de bureau, S14.1/REQ-14).
+    observer: Option<Observer>,
 }
+
+/// Issue d'un appel d'outil, pour un observateur (journal des commandes de l'application).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CallOutcome {
+    /// Commande réussie.
+    Ok,
+    /// Commande refusée ou en échec (résultat d'erreur ou erreur de protocole).
+    Error,
+    /// Commande longue lancée en tâche.
+    Task,
+    /// Validation demandée à l'utilisateur (S02.7).
+    InputRequired,
+}
+
+/// Observateur des appels d'outils : nom de l'outil et issue.
+pub type Observer = Arc<dyn Fn(&str, CallOutcome) + Send + Sync>;
 
 impl PlanCraftServer {
     /// Serveur sur le registre complet et un espace de travail neuf.
@@ -80,21 +99,43 @@ impl PlanCraftServer {
     }
 
     /// Serveur sur un espace de travail préparé (réglages de sauvegarde, documents ouverts).
-    pub fn with_workspace(mut workspace: Workspace, lang: &str) -> Self {
+    pub fn with_workspace(workspace: Workspace, lang: &str) -> Self {
+        Self::with_shared(Arc::new(Mutex::new(workspace)), lang)
+    }
+
+    /// Serveur sur un espace de travail partagé avec l'appelant : l'application de bureau et
+    /// l'assistant connecté travaillent sur les mêmes documents (S14.1/REQ-14).
+    pub fn with_shared(workspace: Arc<Mutex<Workspace>>, lang: &str) -> Self {
         let task_ttl_ms = std::env::var(TASK_TTL_ENV)
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(TASK_TTL_MS);
-        // Aperçus des demandes de validation rendus par la vue plan (S02.7/REQ-02).
-        workspace.set_previewer(Some(plancraft_render::command::previewer()));
-        let codec = Arc::new(confirm::codec(workspace.env()));
+        let codec = {
+            let mut ws = workspace.lock().unwrap_or_else(|e| e.into_inner());
+            // Aperçus des demandes de validation rendus par la vue plan (S02.7/REQ-02).
+            ws.set_previewer(Some(plancraft_render::command::previewer()));
+            Arc::new(confirm::codec(ws.env()))
+        };
         Self {
             registry: Arc::new(registry()),
-            workspace: Arc::new(Mutex::new(workspace)),
+            workspace,
             lang: lang.to_owned(),
             tasks: TaskManager::new(),
             task_ttl_ms,
             codec,
+            observer: None,
+        }
+    }
+
+    /// Prévient `observer` après chaque appel d'outil.
+    pub fn with_observer(mut self, observer: Observer) -> Self {
+        self.observer = Some(observer);
+        self
+    }
+
+    fn notify(&self, name: &str, outcome: CallOutcome) {
+        if let Some(o) = &self.observer {
+            o(name, outcome);
         }
     }
 
@@ -468,11 +509,20 @@ impl PlanCraftServer {
                     abandoned,
                 });
                 let worker = server.clone();
+                let tool = name.clone();
                 let result = tokio::task::spawn_blocking(move || {
                     worker.execute_with_progress(&name, input, sink)
                 })
                 .await
                 .map_err(|e| TaskExit::Error(McpError::internal_error(e.to_string(), None)))?;
+                server.notify(
+                    &tool,
+                    if result.is_ok() {
+                        CallOutcome::Ok
+                    } else {
+                        CallOutcome::Error
+                    },
+                );
                 match result {
                     Ok(output) => Ok(success(output)),
                     Err(e) if e.code == codes::CANCELLED => Err(TaskExit::Cancelled),
@@ -498,6 +548,35 @@ impl PlanCraftServer {
     /// Nombre de tâches en cours.
     pub fn running_tasks(&self) -> usize {
         self.tasks.running_task_count()
+    }
+
+    /// Appel d'outil : tâche, demande de validation ou appel direct.
+    fn call_tool_now(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, McpError> {
+        // Le serveur décide seul : une commande longue devient une tâche si le client déclare
+        // l'extension ; sinon l'appel reste direct (S02.6/REQ-03).
+        let tasks = context
+            .client_capabilities()
+            .is_some_and(|c| c.supports_tasks());
+        if tasks && self.registry.is_long_running(&request.name) {
+            let task = self.spawn_task(&request.name, request.arguments);
+            return Ok(CallToolResponse::Task(CreateTaskResult::new(task)));
+        }
+        if !self.registry.confirms(&request.name).is_empty() {
+            return self.call_confirmed(
+                &request.name,
+                request.arguments,
+                request.request_state.as_deref(),
+                request.input_responses.as_ref(),
+                context
+                    .client_capabilities()
+                    .is_some_and(|c| c.elicitation.is_some()),
+            );
+        }
+        self.call(&request.name, request.arguments).map(Into::into)
     }
 }
 
@@ -599,27 +678,16 @@ impl ServerHandler for PlanCraftServer {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
-        // Le serveur décide seul : une commande longue devient une tâche si le client déclare
-        // l'extension ; sinon l'appel reste direct (S02.6/REQ-03).
-        let tasks = context
-            .client_capabilities()
-            .is_some_and(|c| c.supports_tasks());
-        if tasks && self.registry.is_long_running(&request.name) {
-            let task = self.spawn_task(&request.name, request.arguments);
-            return Ok(CallToolResponse::Task(CreateTaskResult::new(task)));
-        }
-        if !self.registry.confirms(&request.name).is_empty() {
-            return self.call_confirmed(
-                &request.name,
-                request.arguments,
-                request.request_state.as_deref(),
-                request.input_responses.as_ref(),
-                context
-                    .client_capabilities()
-                    .is_some_and(|c| c.elicitation.is_some()),
-            );
-        }
-        self.call(&request.name, request.arguments).map(Into::into)
+        let name = request.name.to_string();
+        let response = self.call_tool_now(request, context);
+        let outcome = match &response {
+            Ok(CallToolResponse::Task(_)) => CallOutcome::Task,
+            Ok(CallToolResponse::InputRequired(_)) => CallOutcome::InputRequired,
+            Ok(CallToolResponse::Complete(r)) if r.is_error != Some(true) => CallOutcome::Ok,
+            _ => CallOutcome::Error,
+        };
+        self.notify(&name, outcome);
+        response
     }
 
     async fn get_task(

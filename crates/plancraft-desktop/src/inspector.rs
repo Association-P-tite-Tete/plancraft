@@ -1,0 +1,218 @@
+//! Inspecteur générique (S14.1/REQ-05, REQ-06) : les champs viennent du schéma d'entrée de la
+//! commande `*.update` du type de l'objet, les valeurs de `object.get`. Aucun formulaire n'est
+//! écrit par type : un nouveau champ de `*.update` apparaît seul dans l'inspecteur.
+
+use serde::Serialize;
+use serde_json::{Map, Value};
+
+/// Nature d'un champ, qui choisit le contrôle affiché.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FieldKind {
+    /// Nombre (longueurs en mm, angles en degrés).
+    Number,
+    Integer,
+    Text,
+    Boolean,
+    /// Choix dans une liste fermée.
+    Choice,
+    /// Point `[x, y]` en mm.
+    Point,
+    /// Valeur composée (contour, objet) : montrée, modifiable par commande seulement.
+    Complex,
+}
+
+/// Choix d'une liste fermée.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Choice {
+    pub value: Value,
+    /// Description du schéma (texte de repli si la clé `inspector-value-<valeur>` manque).
+    pub description: String,
+}
+
+/// Champ de l'inspecteur.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Field {
+    /// Nom de la propriété dans l'entrée de `*.update`.
+    pub name: String,
+    pub kind: FieldKind,
+    /// Valeur actuelle de l'objet (`null` si l'objet ne l'enregistre pas).
+    pub value: Value,
+    /// Description du schéma (texte de repli si la clé `inspector-field-<nom>` manque).
+    pub description: String,
+    pub minimum: Option<f64>,
+    pub maximum: Option<f64>,
+    /// La borne basse est exclue (épaisseur > 0).
+    pub exclusive_minimum: bool,
+    pub choices: Vec<Choice>,
+    /// `false` : valeur composée, montrée seulement.
+    pub editable: bool,
+}
+
+/// Formulaire d'un objet.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Form {
+    pub object_id: String,
+    pub category: String,
+    /// Commande appelée à chaque modification.
+    pub command: String,
+    /// Propriété de l'entrée qui désigne l'objet (`wall_id`…).
+    pub id_field: String,
+    pub fields: Vec<Field>,
+}
+
+/// Propriété d'identification : le champ obligatoire autre que `doc`.
+pub fn id_field(schema: &Value) -> Option<String> {
+    schema["required"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .find(|n| *n != "doc")
+        .map(str::to_owned)
+}
+
+/// Champs de l'entrée `schema` d'une commande `*.update`, avec les valeurs de `properties`.
+pub fn fields(schema: &Value, properties: &Value) -> Vec<Field> {
+    let defs = schema.get("$defs").cloned().unwrap_or(Value::Null);
+    let id = id_field(schema);
+    let Some(props) = schema["properties"].as_object() else {
+        return Vec::new();
+    };
+    let mut out: Vec<Field> = props
+        .iter()
+        .filter(|(name, _)| name.as_str() != "doc" && Some(name.as_str()) != id.as_deref())
+        .map(|(name, prop)| field(name, prop, &defs, properties.get(name)))
+        .collect();
+    // Champs simples d'abord, dans l'ordre du schéma (alphabétique) ; composés à la fin.
+    out.sort_by_key(|f| !f.editable);
+    out
+}
+
+fn field(name: &str, prop: &Value, defs: &Value, value: Option<&Value>) -> Field {
+    let prop = resolve(prop, defs);
+    let description = prop["description"].as_str().unwrap_or_default().to_owned();
+    let choices = choices(&prop, defs);
+    let types = types(&prop, defs);
+    let kind = if !choices.is_empty() {
+        FieldKind::Choice
+    } else if types.iter().any(|t| t == "number") {
+        FieldKind::Number
+    } else if types.iter().any(|t| t == "integer") {
+        FieldKind::Integer
+    } else if types.iter().any(|t| t == "boolean") {
+        FieldKind::Boolean
+    } else if types.iter().any(|t| t == "string") {
+        FieldKind::Text
+    } else if is_point(&prop) {
+        FieldKind::Point
+    } else {
+        FieldKind::Complex
+    };
+    let num = |k: &str| prop.get(k).and_then(Value::as_f64);
+    let exclusive = num("exclusiveMinimum");
+    Field {
+        name: name.to_owned(),
+        editable: kind != FieldKind::Complex,
+        kind,
+        value: value.cloned().unwrap_or(Value::Null),
+        description,
+        minimum: num("minimum").or(exclusive),
+        maximum: num("maximum"),
+        exclusive_minimum: exclusive.is_some(),
+        choices,
+    }
+}
+
+/// Suit une référence `#/$defs/...` ; un `anyOf` [X, null] devient X avec la description
+/// d'origine.
+fn resolve(prop: &Value, defs: &Value) -> Value {
+    let deref = |v: &Value| -> Value {
+        match v["$ref"].as_str().and_then(|r| r.strip_prefix("#/$defs/")) {
+            Some(name) => defs[name].clone(),
+            None => v.clone(),
+        }
+    };
+    let mut p = deref(prop);
+    if let Some(alts) = p["anyOf"].as_array().cloned() {
+        let non_null: Vec<&Value> = alts.iter().filter(|a| a["type"] != "null").collect();
+        if non_null.len() == 1 {
+            let mut inner = deref(non_null[0]);
+            if let (Some(obj), Some(d)) = (inner.as_object_mut(), prop.get("description")) {
+                obj.entry("description").or_insert(d.clone());
+            }
+            p = inner;
+        }
+    }
+    p
+}
+
+/// Types JSON d'une propriété (`type` simple ou liste).
+fn types(prop: &Value, _defs: &Value) -> Vec<String> {
+    match &prop["type"] {
+        Value::String(t) => vec![t.clone()],
+        Value::Array(ts) => ts
+            .iter()
+            .filter_map(Value::as_str)
+            .filter(|t| *t != "null")
+            .map(str::to_owned)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn is_point(prop: &Value) -> bool {
+    types(prop, &Value::Null).iter().any(|t| t == "array")
+        && prop["minItems"] == 2
+        && prop["maxItems"] == 2
+        && types(&prop["items"], &Value::Null)
+            .iter()
+            .any(|t| t == "number")
+}
+
+/// Liste fermée : `enum`, ou `oneOf`/`anyOf` de constantes.
+fn choices(prop: &Value, defs: &Value) -> Vec<Choice> {
+    if let Some(values) = prop["enum"].as_array() {
+        return values
+            .iter()
+            .filter(|v| !v.is_null())
+            .map(|v| Choice {
+                value: v.clone(),
+                description: String::new(),
+            })
+            .collect();
+    }
+    let alts = prop["oneOf"]
+        .as_array()
+        .or_else(|| prop["anyOf"].as_array());
+    let Some(alts) = alts else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for alt in alts {
+        let alt = resolve(alt, defs);
+        if let Some(c) = alt.get("const") {
+            out.push(Choice {
+                value: c.clone(),
+                description: alt["description"].as_str().unwrap_or_default().to_owned(),
+            });
+        } else if let Some(values) = alt["enum"].as_array() {
+            out.extend(values.iter().filter(|v| !v.is_null()).map(|v| Choice {
+                value: v.clone(),
+                description: String::new(),
+            }));
+        } else if alt["type"] != "null" {
+            // Alternative non constante : pas une liste fermée.
+            return Vec::new();
+        }
+    }
+    out
+}
+
+/// Entrée de `*.update` pour une nouvelle valeur d'un champ.
+pub fn update_input(doc: &str, form: &Form, field: &str, value: Value) -> Value {
+    let mut input = Map::new();
+    input.insert("doc".into(), doc.into());
+    input.insert(form.id_field.clone(), form.object_id.clone().into());
+    input.insert(field.to_owned(), value);
+    Value::Object(input)
+}

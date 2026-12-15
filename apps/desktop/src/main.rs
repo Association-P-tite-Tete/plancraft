@@ -1,0 +1,413 @@
+//! Application de bureau PlanCraft (S14.1) : fenêtre Tauri 2, vue plan wgpu native au centre,
+//! panneaux HTML (Svelte) autour. Toute la logique est dans `plancraft-desktop` ; cette coquille
+//! relie la fenêtre, les menus, la souris et le clavier aux commandes du registre.
+//!
+//! Mode d'essai : `PLANCRAFT_SMOKE=<rapport.json>` écrit, après la première image, l'état de
+//! l'application et le temps de démarrage, puis quitte (CI, REQ-02, REQ-03, REQ-09).
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod actions;
+mod input;
+mod layout;
+#[cfg(target_os = "linux")]
+mod linux;
+mod menu;
+mod view;
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+use plancraft_commands::SystemEnv;
+use plancraft_desktop::log::LogEntry;
+use plancraft_desktop::{Desktop, UiError};
+use serde::Serialize;
+use serde_json::{json, Value};
+use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WebviewBuilder, WebviewUrl};
+
+use crate::layout::Layout;
+
+/// Évènement envoyé aux panneaux quand l'état change.
+pub const REFRESH: &str = "plancraft://refresh";
+/// Libellé de la fenêtre principale.
+pub const MAIN: &str = "main";
+/// Panneaux (webviews enfants) et leur ancre dans `index.html`.
+pub const PANELS: [&str; 3] = ["toolbar", "side", "status"];
+
+/// État partagé par la boucle d'évènements, le fil de rendu et les panneaux.
+pub struct Shell {
+    desktop: Mutex<Desktop>,
+    /// La vue plan doit être redessinée.
+    pub dirty: AtomicBool,
+    pub started: Instant,
+    pub strings: BTreeMap<String, String>,
+    smoke: Option<std::path::PathBuf>,
+    app: Mutex<Option<tauri::AppHandle>>,
+    /// Hauteur de la barre de menus dans la fenêtre (Linux), en pixels logiques × 100.
+    menu_top: std::sync::atomic::AtomicU32,
+}
+
+impl Shell {
+    pub fn desktop(&self) -> MutexGuard<'_, Desktop> {
+        self.desktop.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Disposition de la fenêtre principale.
+    pub fn layout(&self, window: &tauri::Window) -> Option<Layout> {
+        let (s, k) = (window.inner_size().ok()?, window.scale_factor().ok()?);
+        let top = f64::from(self.menu_top.load(Ordering::SeqCst)) / 100.0;
+        Some(Layout::new(s.width, s.height, k).with_top(top))
+    }
+
+    /// Texte de l'interface.
+    pub fn t(&self, key: &str) -> String {
+        self.strings
+            .get(key)
+            .cloned()
+            .unwrap_or_else(|| key.to_owned())
+    }
+
+    /// Redessine la vue et prévient les panneaux.
+    pub fn refresh(&self) {
+        self.dirty.store(true, Ordering::SeqCst);
+        if let Some(app) = self.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            let _ = app.emit(REFRESH, ());
+        }
+    }
+
+    /// Première image présentée : temps de démarrage ; en mode d'essai, rapport (après un délai
+    /// laissé aux panneaux pour s'afficher) puis sortie.
+    pub fn first_frame(self: &Arc<Self>, frame: Option<[u32; 2]>, at: Instant) {
+        let startup_ms = at.duration_since(self.started).as_millis();
+        eprintln!("plancraft : première image après {startup_ms} ms");
+        let Some(path) = self.smoke.clone() else {
+            return;
+        };
+        let shell = self.clone();
+        std::thread::spawn(move || {
+            let wait = std::env::var("PLANCRAFT_SMOKE_WAIT_MS")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(3000);
+            // Scénario piloté de l'extérieur : `<rapport>.ready` annonce la première image, le
+            // script crée `<rapport>.go` quand il a fini (au plus 120 s), puis le rapport s'écrit.
+            let marker = |ext: &str| {
+                let mut p = path.clone().into_os_string();
+                p.push(ext);
+                std::path::PathBuf::from(p)
+            };
+            let _ = std::fs::write(marker(".ready"), startup_ms.to_string());
+            std::thread::sleep(Duration::from_millis(wait));
+            if std::env::var_os("PLANCRAFT_SMOKE_SCENARIO").is_some() {
+                let go = marker(".go");
+                let limit = Instant::now() + Duration::from_secs(120);
+                while !go.exists() && Instant::now() < limit {
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+            }
+            let report = {
+                let mut d = shell.desktop();
+                let log: Vec<String> = d.log_rows(0, 1000).into_iter().map(|e| e.command).collect();
+                let scenario = std::env::var_os("PLANCRAFT_SMOKE_SCENARIO").is_some();
+                json!({
+                    "scenario": scenario,
+                    "inspector": d.inspector().ok().flatten(),
+                    "startup_ms": startup_ms,
+                    "frame": frame,
+                    "status": d.status(),
+                    "levels": d.levels().ok(),
+                    "log": log,
+                    "lang": d.lang(),
+                    "panels": PANELS,
+                })
+            };
+            let _ = std::fs::write(
+                &path,
+                serde_json::to_vec_pretty(&report).unwrap_or_default(),
+            );
+            // Le temps d'une capture d'écran par le script d'essai.
+            std::thread::sleep(Duration::from_millis(1500));
+            if let Some(app) = shell.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+                app.exit(0);
+            }
+        });
+    }
+}
+
+/// Erreur rendue aux panneaux (message traduit).
+fn err(e: UiError) -> String {
+    e.message
+}
+
+#[derive(Serialize)]
+struct UiState {
+    lang: String,
+    strings: BTreeMap<String, String>,
+    status: plancraft_desktop::Status,
+    levels: Option<Value>,
+    inspector: Option<plancraft_desktop::inspector::Form>,
+    selection_count: usize,
+}
+
+#[tauri::command]
+fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
+    let mut d = shell.desktop();
+    let open = d.doc().is_some();
+    let selection_count = if open {
+        d.selection().map(|s| s.object_ids.len()).unwrap_or(0)
+    } else {
+        0
+    };
+    Ok(UiState {
+        lang: d.lang().to_owned(),
+        strings: shell.strings.clone(),
+        status: d.status(),
+        levels: if open { d.levels().ok() } else { None },
+        inspector: if open {
+            d.inspector().ok().flatten()
+        } else {
+            None
+        },
+        selection_count,
+    })
+}
+
+#[tauri::command]
+fn ui_set_tool(shell: tauri::State<'_, Arc<Shell>>, name: String) -> Result<(), String> {
+    shell.desktop().set_tool(&name).map_err(err)?;
+    shell.refresh();
+    Ok(())
+}
+
+#[tauri::command]
+fn ui_set_level(shell: tauri::State<'_, Arc<Shell>>, level_id: String) -> Result<(), String> {
+    let id = level_id
+        .parse()
+        .map_err(|e: uuid_error::Error| e.to_string())?;
+    shell.desktop().set_level(id).map_err(err)?;
+    shell.refresh();
+    Ok(())
+}
+
+/// Type d'erreur d'analyse d'un identifiant de niveau.
+mod uuid_error {
+    pub type Error = <plancraft_model::ProjectId as std::str::FromStr>::Err;
+}
+
+#[tauri::command]
+fn ui_set_property(
+    shell: tauri::State<'_, Arc<Shell>>,
+    field: String,
+    value: Value,
+) -> Result<(), String> {
+    let r = shell.desktop().set_property(&field, value).map(|_| ());
+    shell.refresh();
+    r.map_err(err)
+}
+
+#[tauri::command]
+fn ui_log_rows(shell: tauri::State<'_, Arc<Shell>>, from: usize, to: usize) -> Vec<LogEntry> {
+    shell.desktop().log_rows(from, to)
+}
+
+#[tauri::command]
+fn ui_action(app: tauri::AppHandle, name: String) {
+    actions::run(&app, &name);
+}
+
+/// Fichier `.plancraft` passé en argument (double-clic, « Ouvrir avec »).
+fn file_argument() -> Option<String> {
+    std::env::args()
+        .skip(1)
+        .find(|a| a.to_lowercase().ends_with(".plancraft"))
+}
+
+/// Place les panneaux autour de la vue.
+fn place_panels(shell: &Shell, window: &tauri::Window) {
+    let Some(l) = shell.layout(window) else {
+        return;
+    };
+    for (label, r) in [
+        ("toolbar", l.toolbar()),
+        ("side", l.side()),
+        ("status", l.status()),
+    ] {
+        if let Some(w) = window.get_webview(label) {
+            let _ = w.set_position(LogicalPosition::new(r[0], r[1]));
+            let _ = w.set_size(LogicalSize::new(r[2], r[3]));
+        }
+    }
+}
+
+fn main() {
+    let started = Instant::now();
+    let env = Arc::new(SystemEnv::new());
+    let lang = plancraft_desktop::lang::ui_language(sys_locale::get_locale().as_deref());
+    let shell = Arc::new(Shell {
+        desktop: Mutex::new(Desktop::new(env, &lang)),
+        dirty: AtomicBool::new(true),
+        started,
+        strings: plancraft_desktop::ui_strings(&lang),
+        smoke: std::env::var_os("PLANCRAFT_SMOKE").map(Into::into),
+        app: Mutex::new(None),
+        menu_top: Default::default(),
+    });
+    // Pont `mcp --connect` (REQ-14) sur son propre moteur tokio.
+    let runtime = tokio::runtime::Runtime::new().expect("moteur tokio");
+    let bridge = match shell.desktop().start_bridge(runtime.handle()) {
+        Ok(b) => Some(b),
+        Err(e) => {
+            eprintln!("pont mcp --connect indisponible : {}", e.message);
+            None
+        }
+    };
+
+    let setup_shell = shell.clone();
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(shell.clone())
+        .invoke_handler(tauri::generate_handler![
+            ui_state,
+            ui_set_tool,
+            ui_set_level,
+            ui_set_property,
+            ui_log_rows,
+            ui_action
+        ])
+        .setup(move |app| {
+            let shell = setup_shell.clone();
+            *shell.app.lock().unwrap_or_else(|e| e.into_inner()) = Some(app.handle().clone());
+            app.wry_plugin(input::Input::new(shell.clone(), app.handle().clone()));
+            let menu = menu::build(app.handle(), &shell)?;
+            app.set_menu(menu)?;
+            app.on_menu_event(|app, event| actions::run(app, event.id().as_ref()));
+
+            let window = tauri::window::WindowBuilder::new(app, MAIN)
+                .title(shell.t("app-title"))
+                .inner_size(1280.0, 800.0)
+                .min_inner_size(720.0, 480.0)
+                .build()?;
+            // Linux : la barre de menus GTK est dans la fenêtre, au-dessus des panneaux.
+            #[cfg(target_os = "linux")]
+            {
+                use gtk::prelude::*;
+                let vbox = window.default_vbox()?;
+                let menu = vbox
+                    .children()
+                    .into_iter()
+                    .find(|c| c.is::<gtk::MenuBar>())
+                    .map(|m| m.preferred_height().1)
+                    .unwrap_or(0);
+                shell
+                    .menu_top
+                    .store((menu.max(0) as u32) * 100, Ordering::SeqCst);
+            }
+            let l = shell.layout(&window).expect("taille de la fenêtre");
+            for (label, r) in [
+                ("toolbar", l.toolbar()),
+                ("side", l.side()),
+                ("status", l.status()),
+            ] {
+                let panel = window.add_child(
+                    WebviewBuilder::new(
+                        label,
+                        WebviewUrl::App(format!("index.html#{label}").into()),
+                    ),
+                    LogicalPosition::new(r[0], r[1]),
+                    LogicalSize::new(r[2], r[3]),
+                )?;
+                // Fichier déposé sur un panneau : ouvert (REQ-03).
+                let app2 = app.handle().clone();
+                panel.on_webview_event(move |ev| {
+                    if let tauri::WebviewEvent::DragDrop(d) = ev {
+                        input::dropped(&app2, d);
+                    }
+                });
+            }
+
+            #[cfg(target_os = "linux")]
+            let target = {
+                let v = l.view_in_window();
+                let rect = |v: [f64; 4]| [v[0] as i32, v[1] as i32, v[2] as i32, v[3] as i32];
+                let child = linux::ChildView::create(&window, rect(v))?;
+                let target = view::Target::X11 {
+                    xid: child.xid,
+                    display: child.display,
+                };
+                let (w, s) = (window.clone(), shell.clone());
+                window.on_window_event(move |ev| {
+                    if let tauri::WindowEvent::Resized(_)
+                    | tauri::WindowEvent::ScaleFactorChanged { .. } = ev
+                    {
+                        if let Some(l) = s.layout(&w) {
+                            child.place(rect(l.view_in_window()));
+                        }
+                    }
+                });
+                target
+            };
+            #[cfg(not(target_os = "linux"))]
+            let target = view::Target::Window;
+
+            let (w, s) = (window.clone(), shell.clone());
+            let app_handle = app.handle().clone();
+            window.on_window_event(move |ev| match ev {
+                tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. } => {
+                    place_panels(&s, &w);
+                    s.dirty.store(true, Ordering::SeqCst);
+                }
+                tauri::WindowEvent::CloseRequested { api, .. } => {
+                    // Projet modifié : Enregistrer, Ne pas enregistrer, Annuler (REQ-12).
+                    api.prevent_close();
+                    actions::run(&app_handle, "quit");
+                }
+                tauri::WindowEvent::DragDrop(ev) => input::dropped(&app_handle, ev),
+                _ => {}
+            });
+            view::start(shell.clone(), window, target);
+
+            // Fichier passé en argument, sinon projet vide pour l'essai.
+            if let Some(path) = file_argument() {
+                actions::open_path(app.handle(), &path);
+            }
+            // Changements faits par l'assistant : vue et panneaux suivent.
+            let (s, counter) = (shell.clone(), shell.desktop().generation_counter());
+            std::thread::spawn(move || {
+                let mut seen = counter.load(Ordering::SeqCst);
+                loop {
+                    std::thread::sleep(Duration::from_millis(150));
+                    let now = counter.load(Ordering::SeqCst);
+                    if now != seen {
+                        seen = now;
+                        s.desktop().sync_doc();
+                        s.refresh();
+                    }
+                }
+            });
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("construction de l'application");
+
+    let mut bridge = bridge;
+    app.run(move |app, event| {
+        if let tauri::RunEvent::Exit = event {
+            // Fichier du pont retiré : `mcp --connect` sait qu'aucune application n'est ouverte.
+            if let Some(b) = bridge.take() {
+                shell.desktop().stop_bridge(b);
+            }
+        }
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Opened { urls } = &event {
+            for url in urls {
+                if let Ok(path) = url.to_file_path() {
+                    actions::open_path(app, &path.to_string_lossy());
+                }
+            }
+        }
+        let _ = app;
+    });
+    drop(runtime);
+}

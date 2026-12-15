@@ -2085,6 +2085,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "plancraft-desktop"
+version = "0.0.1"
+dependencies = [
+ "plancraft-commands",
+ "plancraft-i18n",
+ "plancraft-mcp",
+ "plancraft-model",
+ "plancraft-render",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "plancraft-geom"
 version = "0.0.1"
 dependencies = [

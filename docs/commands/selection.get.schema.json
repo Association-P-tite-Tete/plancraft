@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne la sélection du document : objets, catégorie, niveau et commande qui modifie leurs propriétés.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "GetInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Selected": {
+        "description": "Objet sélectionné.",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "update_command": {
+            "description": "Commande qui modifie ses propriétés (inspecteur) ; absente : rien de modifiable.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "level_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "object_ids": {
+        "description": "Objets sélectionnés, dans l'ordre de sélection.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "selection": {
+        "description": "Les mêmes, avec leur catégorie, leur niveau et leur commande de modification.",
+        "items": {
+          "$ref": "#/$defs/Selected"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "object_ids",
+      "selection"
+    ],
+    "title": "SelectionOutput",
+    "type": "object"
+  },
+  "title": "selection.get"
+}

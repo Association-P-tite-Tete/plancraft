@@ -22,6 +22,8 @@ pub mod gpu;
 pub mod gpu3d;
 pub mod hatch;
 pub mod index;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod interactive;
 pub mod lot;
 pub mod material;
 pub mod mesh;

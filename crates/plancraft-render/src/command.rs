@@ -398,12 +398,34 @@ pub(crate) fn plan_drawing<'w>(
     plan_drawing_scaled(ws, input, viewport, None)
 }
 
+/// Dessin de la vue plan du document tel qu'elle est réglée (centre, zoom), sans recadrage :
+/// vue interactive de l'application de bureau (S14.1).
+pub(crate) fn plan_drawing_as_set<'w>(
+    ws: &'w Workspace,
+    input: &RenderInput,
+    viewport: [u32; 2],
+) -> Result<PlanDrawing<'w>, CommandError> {
+    plan_drawing_framed(ws, input, viewport, None, false)
+}
+
 /// Comme [`plan_drawing`], à l'échelle `scale` si elle est donnée (taille des annotations).
 pub(crate) fn plan_drawing_scaled<'w>(
     ws: &'w Workspace,
     input: &RenderInput,
     viewport: [u32; 2],
     scale: Option<u32>,
+) -> Result<PlanDrawing<'w>, CommandError> {
+    plan_drawing_framed(ws, input, viewport, scale, true)
+}
+
+/// Comme [`plan_drawing_scaled`] ; `fit` : cadrer la zone demandée (sinon la vue garde son
+/// centre et son zoom).
+fn plan_drawing_framed<'w>(
+    ws: &'w Workspace,
+    input: &RenderInput,
+    viewport: [u32; 2],
+    scale: Option<u32>,
+    fit: bool,
 ) -> Result<PlanDrawing<'w>, CommandError> {
     let p = &ws.doc(&input.doc)?.project;
     // Vue enregistrée (S06.6/REQ-06) : ses réglages appliqués à la vue plan du document.
@@ -514,7 +536,7 @@ pub(crate) fn plan_drawing_scaled<'w>(
             .collect();
         (!pts.is_empty()).then(|| bbox(pts.iter()))
     });
-    if let Some(t) = target {
+    if let (Some(t), true) = (target, fit) {
         v.fit(t);
     }
     if input.labels {

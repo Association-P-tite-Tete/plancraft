@@ -1,0 +1,33 @@
+# English catalogue, domain "inspector". Fluent format: key = text, variables { $name }.
+
+# Property inspector (S14.1): fields taken from the *.update command schemas
+inspector-title = Properties
+inspector-empty = No object selected.
+inspector-readonly = This object has no property editable here.
+inspector-selected = { $count } object(s) selected
+inspector-category-wall = Wall
+inspector-category-partition = Partition
+inspector-category-door = Door
+inspector-category-window = Window
+inspector-category-room = Room
+inspector-category-slab = Floor
+inspector-category-slab_opening = Floor opening
+inspector-category-stair = Stair
+inspector-category-electrical = Electrical device
+inspector-field-thickness = Thickness (mm)
+inspector-field-height = Height (mm)
+inspector-field-alignment = Alignment
+inspector-field-start = Start (mm)
+inspector-field-end = End (mm)
+inspector-field-width = Width (mm)
+inspector-field-sill = Sill height (mm)
+inspector-field-offset = Offset (mm)
+inspector-field-name = Name
+inspector-field-usage = Use
+inspector-field-color = Colour
+inspector-field-kind = Type
+inspector-field-quantity = Quantity
+inspector-field-rotation_deg = Rotation (degrees)
+inspector-value-center = Centre line
+inspector-value-left = Left face
+inspector-value-right = Right face

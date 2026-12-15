@@ -14,3 +14,8 @@ tool-underlay-calibrate-hint = Click two image points, then type their real dist
 tool-underlay-distance = Real distance
 tool-underlay-opacity = Opacity
 tool-underlay-lock = Lock underlay
+
+# Desktop application tools (S14.1)
+tool-select = Select
+tool-wall = Wall
+tool-wall-hint = Click the wall points; Enter or Esc to finish, type a length to fix it.

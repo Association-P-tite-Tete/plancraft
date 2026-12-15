@@ -14,3 +14,8 @@ tool-underlay-calibrate-hint = Cliquez deux points de l'image, puis saisissez le
 tool-underlay-distance = Distance réelle
 tool-underlay-opacity = Opacité
 tool-underlay-lock = Verrouiller le fond de plan
+
+# Outils de l'application de bureau (S14.1)
+tool-select = Sélection
+tool-wall = Mur
+tool-wall-hint = Cliquez les points du mur ; Entrée ou Échap pour finir, une longueur au clavier pour la fixer.

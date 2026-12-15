@@ -90,3 +90,4 @@ error-dwg-converter-missing = No DWG converter is configured: set its path in th
 error-dwg-conversion-failed = The DWG conversion failed ({ $reason }: { $detail }).
 error-underlay-layer-not-found = Layer “{ $layer }” does not exist in underlay “{ $underlay_id }”.
 error-unsupported-version = Version { $version } is not supported; version written: { $supported }.
+error-desktop-not-running = No PlanCraft application is open: start the desktop application, then run “plancraft-cli mcp --connect” again.

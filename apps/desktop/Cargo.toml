@@ -1,0 +1,46 @@
+[package]
+name = "plancraft-desktop-app"
+version = "0.0.1"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Association-P-tite-Tete/plancraft"
+publish = false
+description = "Application de bureau PlanCraft (S14.1) : fenêtre Tauri, vue plan wgpu native, panneaux HTML"
+default-run = "plancraft"
+
+# Workspace à part : Tauri demande WebKitGTK sous Linux et l'interface construite (ui/dist) ; le
+# workspace des bibliothèques reste compilable sans eux. La logique vit dans
+# crates/plancraft-desktop (testée par le workspace principal), cette coquille ne fait que la
+# fenêtre, la saisie et l'affichage.
+[workspace]
+
+[[bin]]
+name = "plancraft"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "=2.8.1", features = [] }
+
+[dependencies]
+plancraft-commands = { path = "../../crates/plancraft-commands" }
+plancraft-desktop = { path = "../../crates/plancraft-desktop" }
+plancraft-mcp = { path = "../../crates/plancraft-mcp" }
+plancraft-model = { path = "../../crates/plancraft-model" }
+plancraft-render = { path = "../../crates/plancraft-render" }
+tauri = { version = "=2.13.0", features = ["unstable"] }
+tauri-runtime-wry = "=2.13.0"
+tauri-plugin-dialog = "=2.9.0"
+wgpu = "30.0.2"
+pollster = "1.0.3"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+raw-window-handle = "0.6"
+sys-locale = "0.3.2"
+tokio = { version = "1.54.1", features = ["rt-multi-thread"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+gdkx11 = "0.19"
+
+[profile.release]
+opt-level = 3

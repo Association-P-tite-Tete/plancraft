@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Fixe la sélection du document, partagée par toutes ses vues et par l'assistant : remplace, ajoute ou retire des objets.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "object_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "SelectionMode": {
+        "description": "Façon d'appliquer `selection.set`.",
+        "oneOf": [
+          {
+            "const": "replace",
+            "description": "La sélection devient la liste donnée.",
+            "type": "string"
+          },
+          {
+            "const": "add",
+            "description": "Les objets donnés s'ajoutent.",
+            "type": "string"
+          },
+          {
+            "const": "remove",
+            "description": "Les objets donnés sortent.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "mode": {
+        "$ref": "#/$defs/SelectionMode",
+        "default": "replace",
+        "description": "`replace` (par défaut), `add` ou `remove`."
+      },
+      "object_ids": {
+        "description": "Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "object_ids"
+    ],
+    "title": "SetInput",
+    "type": "object"
+  },
+  "kind": "session",
+  "output": {
+    "$defs": {
+      "Selected": {
+        "description": "Objet sélectionné.",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "update_command": {
+            "description": "Commande qui modifie ses propriétés (inspecteur) ; absente : rien de modifiable.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "level_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "object_ids": {
+        "description": "Objets sélectionnés, dans l'ordre de sélection.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "selection": {
+        "description": "Les mêmes, avec leur catégorie, leur niveau et leur commande de modification.",
+        "items": {
+          "$ref": "#/$defs/Selected"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "object_ids",
+      "selection"
+    ],
+    "title": "SelectionOutput",
+    "type": "object"
+  },
+  "title": "selection.set"
+}

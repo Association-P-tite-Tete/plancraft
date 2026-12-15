@@ -1,0 +1,88 @@
+// État d'application de test : un mur sélectionné, inspecteur de `wall.update`.
+export const strings = {
+  "app-level": "Niveau",
+  "app-assistant-connected": "Assistant connecté",
+  "app-toolbar": "Outils",
+  "app-open-hint": "Ouvrez un projet",
+  "tool-select": "Sélection",
+  "tool-wall": "Mur",
+  "tool-wall-hint": "Cliquez les points du mur",
+  "menu-edit-undo": "Annuler",
+  "menu-edit-redo": "Rétablir",
+  "menu-view-fit": "Tout voir",
+  "inspector-title": "Propriétés",
+  "inspector-empty": "Aucun objet sélectionné.",
+  "inspector-readonly": "Pas de propriété modifiable.",
+  "inspector-category-wall": "Mur",
+  "inspector-field-thickness": "Épaisseur (mm)",
+  "inspector-field-height": "Hauteur (mm)",
+  "inspector-field-alignment": "Alignement",
+  "inspector-value-center": "Axe",
+  "inspector-value-left": "Face gauche",
+  "inspector-value-right": "Face droite",
+  "log-title": "Journal des commandes",
+  "log-origin-ui": "interface",
+  "log-origin-mcp": "assistant",
+  "log-error": "échec : { $code }",
+  "status-modified": "Modifié",
+  "status-saved": "Enregistré",
+  "status-scale": "Échelle { $scale }",
+  "status-zoom": "Zoom { $zoom } %",
+  "status-cursor": "x { $x } · y { $y } mm",
+  "status-commands": "{ $count } commande(s)",
+};
+
+export const wallForm = {
+  object_id: "0193d2a0-0000-7000-8000-000000000010",
+  category: "wall",
+  command: "wall.update",
+  id_field: "wall_id",
+  fields: [
+    { name: "alignment", kind: "choice", value: "center", description: "", minimum: null, maximum: null, exclusive_minimum: false, editable: true,
+      choices: [{ value: "center", description: "" }, { value: "left", description: "" }, { value: "right", description: "" }] },
+    { name: "height", kind: "number", value: 2500, description: "Hauteur en mm.", minimum: 0, maximum: null, exclusive_minimum: true, editable: true, choices: [] },
+    { name: "thickness", kind: "number", value: 200, description: "Épaisseur en mm.", minimum: 0, maximum: null, exclusive_minimum: true, editable: true, choices: [] },
+    { name: "start", kind: "point", value: [0, 0], description: "", minimum: null, maximum: null, exclusive_minimum: false, editable: true, choices: [] },
+  ],
+};
+
+export function appState(over = {}) {
+  return {
+    lang: "fr",
+    strings,
+    status: {
+      project: "Maison", path: null, modified: true, tool: "select", scale: "1:50", zoom: 100,
+      level_id: "L1", cursor: [1234.4, -50], drawing_length: null, assistants: 0, log_len: 3,
+    },
+    levels: { levels: [{ level_id: "L0", name: "Rez-de-chaussée" }, { level_id: "L1", name: "Étage" }], active: "L1" },
+    inspector: wallForm,
+    selection_count: 1,
+    ...over,
+  };
+}
+
+/** Moteur factice : note les appels, rend l'état et des lignes de journal. */
+export function fakeBackend(state, logTotal = 3) {
+  const calls = [];
+  const rowsAsked = [];
+  return {
+    calls,
+    rowsAsked,
+    call: async (cmd, args) => {
+      calls.push([cmd, args]);
+      if (cmd === "ui_state") return state;
+      if (cmd === "ui_log_rows") {
+        rowsAsked.push([args.from, args.to]);
+        const to = Math.min(args.to, logTotal);
+        return Array.from({ length: Math.max(0, to - args.from) }, (_, i) => ({
+          seq: args.from + i + 1,
+          command: (args.from + i) % 2 ? "wall.update" : "wall.create",
+          origin: (args.from + i) % 3 ? "ui" : "mcp",
+          error: null,
+        }));
+      }
+      return null;
+    },
+    listen: async () => () => {},
+  };
+}

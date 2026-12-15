@@ -1,0 +1,55 @@
+<script>
+  // Panneau affiché dans cette webview : barre d'outils, panneau latéral ou barre d'état.
+  import { onMount } from "svelte";
+  import { api } from "./lib/api.js";
+  import { translator } from "./lib/i18n.js";
+  import Toolbar from "./Toolbar.svelte";
+  import Side from "./Side.svelte";
+  import StatusBar from "./StatusBar.svelte";
+  import "./app.css";
+
+  let { panel = "side" } = $props();
+  let state = $state(null);
+  let error = $state(null);
+  let t = $derived(translator(state?.strings));
+
+  async function refresh() {
+    try {
+      state = await api.state();
+    } catch (e) {
+      error = e?.message ?? String(e);
+    }
+  }
+
+  onMount(() => {
+    refresh();
+    let stop;
+    api.onRefresh(refresh).then((u) => (stop = u));
+    return () => stop?.();
+  });
+
+  async function run(promise) {
+    try {
+      error = null;
+      await promise;
+    } catch (e) {
+      error = e?.message ?? String(e);
+    }
+    await refresh();
+  }
+</script>
+
+{#if state}
+  <div class="panel {panel}" data-panel={panel} lang={state.lang}>
+    {#if panel === "toolbar"}
+      <Toolbar {state} {t} {run} />
+    {:else if panel === "status"}
+      <StatusBar {state} {t} />
+    {:else}
+      <Side {state} {t} {run} />
+    {/if}
+    {#if error}
+      <p class="error" role="alert">{error}</p>
+    {/if}
+  </div>
+{/if}

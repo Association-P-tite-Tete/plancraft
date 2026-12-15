@@ -1,0 +1,33 @@
+# Catalogue français (langue source), domaine « inspector ». Format Fluent : clé = texte, variables { $nom }.
+
+# Inspecteur de propriétés (S14.1) : champs tirés du schéma des commandes *.update
+inspector-title = Propriétés
+inspector-empty = Aucun objet sélectionné.
+inspector-readonly = Cet objet n'a pas de propriété modifiable ici.
+inspector-selected = { $count } objet(s) sélectionné(s)
+inspector-category-wall = Mur
+inspector-category-partition = Cloison
+inspector-category-door = Porte
+inspector-category-window = Fenêtre
+inspector-category-room = Pièce
+inspector-category-slab = Plancher
+inspector-category-slab_opening = Trémie
+inspector-category-stair = Escalier
+inspector-category-electrical = Appareil électrique
+inspector-field-thickness = Épaisseur (mm)
+inspector-field-height = Hauteur (mm)
+inspector-field-alignment = Alignement
+inspector-field-start = Début (mm)
+inspector-field-end = Fin (mm)
+inspector-field-width = Largeur (mm)
+inspector-field-sill = Allège (mm)
+inspector-field-offset = Décalage (mm)
+inspector-field-name = Nom
+inspector-field-usage = Usage
+inspector-field-color = Couleur
+inspector-field-kind = Type
+inspector-field-quantity = Quantité
+inspector-field-rotation_deg = Rotation (degrés)
+inspector-value-center = Axe
+inspector-value-left = Face gauche
+inspector-value-right = Face droite
