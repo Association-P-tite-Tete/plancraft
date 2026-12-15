@@ -31,7 +31,7 @@ cat > "$work/creer.json" <<JSON
 JSON
 "$cli" run "$work/creer.json" > "$work/creer.log"
 report="$out/smoke.json"
-rm -f "$report"
+rm -f "$report" "$report.ready" "$report.go"
 export PLANCRAFT_SMOKE="$report"
 xvfb=""
 if [ "$(uname)" = "Linux" ]; then
@@ -44,12 +44,18 @@ fi
 scenario=""
 if [ -n "$xvfb" ] && command -v xdotool >/dev/null; then
   scenario=1
-  export PLANCRAFT_SMOKE_WAIT_MS=9000
+  # Délai laissé aux panneaux après la première image avant le scénario.
+  export PLANCRAFT_SMOKE_WAIT_MS=3000
   export PLANCRAFT_SMOKE_SCENARIO=1
 fi
 "$app" "$project" &
 pid=$!
 if [ -n "$scenario" ]; then
+  # Première image (le démarrage à froid en CI peut prendre une demi-minute), puis panneaux.
+  for _ in $(seq 1 240); do
+    [ -e "$report.ready" ] && break
+    sleep 0.5
+  done
   sleep 4
   # Fenêtre en 0,0 (Xvfb sans gestionnaire de fenêtres) ; coordonnées de la disposition par
   # défaut 1280 × 800 : barre de menus, barre d'outils, vue plan à gauche.
@@ -59,6 +65,7 @@ if [ -n "$scenario" ]; then
   xdotool key Return; sleep 0.5                         # fin du tracé : wall.create
   xdotool mousemove 55 47 click 1; sleep 0.5           # outil Sélection
   xdotool mousemove 400 420 click 1; sleep 1           # clic sur le nouveau mur
+  touch "$report.go"
 fi
 for _ in $(seq 1 240); do
   [ -s "$report" ] && break

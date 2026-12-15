@@ -91,7 +91,22 @@ impl Shell {
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(3000);
+            // Scénario piloté de l'extérieur : `<rapport>.ready` annonce la première image, le
+            // script crée `<rapport>.go` quand il a fini (au plus 120 s), puis le rapport s'écrit.
+            let marker = |ext: &str| {
+                let mut p = path.clone().into_os_string();
+                p.push(ext);
+                std::path::PathBuf::from(p)
+            };
+            let _ = std::fs::write(marker(".ready"), startup_ms.to_string());
             std::thread::sleep(Duration::from_millis(wait));
+            if std::env::var_os("PLANCRAFT_SMOKE_SCENARIO").is_some() {
+                let go = marker(".go");
+                let limit = Instant::now() + Duration::from_secs(120);
+                while !go.exists() && Instant::now() < limit {
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+            }
             let report = {
                 let mut d = shell.desktop();
                 let log: Vec<String> = d.log_rows(0, 1000).into_iter().map(|e| e.command).collect();
