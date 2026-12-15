@@ -280,3 +280,86 @@ fn opening_a_missing_file_gives_a_translated_error() {
     assert!(e.message.contains("absent.plancraft"), "{}", e.message);
     assert!(d.doc().is_none());
 }
+
+fn objects(d: &mut Desktop) -> Vec<Value> {
+    let doc = d.doc().unwrap().to_owned();
+    let out = d
+        .execute(
+            "project.describe",
+            json!({ "doc": doc, "categories": ["furniture"] }),
+        )
+        .expect("project.describe");
+    out["objects"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .map(|o| {
+            d.execute("object.get", json!({ "doc": doc, "object_id": o["id"] }))
+                .expect("object.get")["object"]
+                .clone()
+        })
+        .collect()
+}
+
+/// S14.4/REQ-06, REQ-07 : panneau Bibliothèque, pose d'un objet à la souris, manipulation au
+/// clavier, annulation.
+#[test]
+fn s14_4_pose_et_manipulation_d_un_objet() {
+    let dir = Dir::new("bibliotheque");
+    let mut d = app(&dir);
+    assert!(d.set_tool("place:sofa-3").is_err(), "pas de projet");
+    d.new_project("Séjour").unwrap();
+    // Panneau : catégories, objets d'une catégorie avec vignette, recherche.
+    let living = d.library(None, Some("living")).unwrap();
+    assert!(living["categories"].as_array().unwrap().len() >= 6);
+    let items = living["items"].as_array().unwrap();
+    assert!(items.iter().all(|i| i["category"] == "living"));
+    assert!(items[0]["thumbnail"].as_str().unwrap().starts_with("<svg"));
+    let found = d.library(Some("canapé"), None).unwrap();
+    assert!(found["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|i| i["item_id"] == "sofa-3"));
+    assert!(!found["categories"].as_array().unwrap().is_empty());
+    let e = d.set_tool("place:inconnu").unwrap_err();
+    assert_eq!(e.code, "item_not_found");
+    // Outil de pose : aperçu sous le curseur, `r` tourne, un clic pose et sélectionne.
+    d.set_tool("place:sofa-3").unwrap();
+    assert_eq!(d.status().tool, "place");
+    d.pointer(Pointer::Move([400.0, 300.0])).unwrap();
+    let plancraft_desktop::Tool::Place(t) = d.tool() else {
+        panic!("outil de pose");
+    };
+    assert_eq!(t.preview().len(), 5);
+    d.key("r").unwrap();
+    d.pointer(Pointer::Click([400.0, 300.0])).unwrap();
+    assert_eq!(d.status().tool, "select");
+    let placed = objects(&mut d);
+    assert_eq!(placed.len(), 1);
+    let o = &placed[0]["properties"];
+    assert_eq!(o["item_id"], "sofa-3");
+    assert_eq!(o["rotation_deg"], 90.0);
+    assert_eq!(d.selection().unwrap().object_ids.len(), 1);
+    // Clavier : flèche, rotation, suppression ; puis annulation.
+    let before = o["point"].clone();
+    d.key("ArrowRight").unwrap();
+    let after = objects(&mut d)[0]["properties"]["point"].clone();
+    assert!(
+        (after[0].as_f64().unwrap() - before[0].as_f64().unwrap() - plancraft_desktop::NUDGE_MM)
+            .abs()
+            < 1e-9
+    );
+    d.key("r").unwrap();
+    assert_eq!(objects(&mut d)[0]["properties"]["rotation_deg"], 180.0);
+    d.key("Delete").unwrap();
+    assert!(objects(&mut d).is_empty());
+    d.undo().unwrap();
+    assert_eq!(objects(&mut d).len(), 1);
+    // Échap quitte l'outil de pose sans rien poser.
+    d.set_tool("place:armchair").unwrap();
+    d.key("Escape").unwrap();
+    assert_eq!(d.status().tool, "select");
+    assert_eq!(objects(&mut d).len(), 1);
+}

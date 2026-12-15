@@ -42,7 +42,8 @@ pub struct Part {
     pub object_id: ProjectId,
     pub level_id: ProjectId,
     /// `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`,
-    /// `floor` (sol fini d'une pièce), `finish` (pellicule de finition d'une face), `ground`.
+    /// `floor` (sol fini d'une pièce), `finish` (pellicule de finition d'une face), `furniture`
+    /// (objet de bibliothèque), `ground`.
     pub category: &'static str,
     /// Matériau de `data/materials.json` (couleur, REQ-06) ; absent : couleur de la catégorie.
     pub material: Option<String>,
@@ -264,6 +265,7 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         stairs(p, level, &mut parts);
         ceilings(p, level, &mut parts);
         floors(p, level, &mut parts);
+        objects(level, &mut parts);
     }
     parts.retain(|part| !part.is_empty());
     let boxes: Vec<[P3; 2]> = parts.iter().map(Part::bbox).collect();
@@ -637,6 +639,42 @@ fn floors(p: &Project, level: &Level, parts: &mut Vec<Part>) {
         part.one_sided = true;
         part.surface(&room.polygon, |_| level.elevation + FINISH_GAP, false);
         parts.push(part);
+    }
+}
+
+/// Objets de bibliothèque (S14.4/REQ-04) : faces du modèle à l'échelle de l'objet, tournées et
+/// posées à son altitude ; un morceau par couleur.
+fn objects(level: &Level, parts: &mut Vec<Part>) {
+    for o in &level.objects {
+        let Some(item) = plancraft_commands::object::item_of(o) else {
+            continue;
+        };
+        let Some(model) = plancraft_commands::library::model(&item.id) else {
+            continue;
+        };
+        let k = plancraft_commands::library::scale(item, o.size);
+        let z0 = level.elevation + o.elevation;
+        let mut by_color: Vec<Part> = Vec::new();
+        for f in plancraft_commands::library::faces(&model, k) {
+            let i = match by_color.iter().position(|p| p.rgba == Some(f.rgba)) {
+                Some(i) => i,
+                None => {
+                    let mut part = Part::new(o.id, level.id, "furniture", None);
+                    part.rgba = Some(f.rgba);
+                    by_color.push(part);
+                    by_color.len() - 1
+                }
+            };
+            let world = |q: [f64; 3]| {
+                let xy = plancraft_commands::object::to_level(o, [q[0], q[1]]);
+                [xy[0], xy[1], z0 + q[2]]
+            };
+            let pts: Vec<P3> = f.points.iter().map(|q| world(*q)).collect();
+            for t in 1..pts.len().saturating_sub(1) {
+                by_color[i].push(pts[0], pts[t], pts[t + 1]);
+            }
+        }
+        parts.extend(by_color);
     }
 }
 

@@ -1,0 +1,9 @@
+{
+ "description": "Objet de test sous licence CC-BY-4.0 (S14.4/REQ-11), ajouté au catalogue seulement quand PLANCRAFT_TEST_COMMANDS est posée : il sert à vérifier la page d'attributions des exports. Ce n'est pas un objet publié.",
+ "items": [
+  {"id": "test-cc-by-cube", "category": "living", "subcategory": "decor", "layer": "furniture", "mounting": "floor", "size": [500, 500, 500], "license": "CC-BY-4.0", "author": "Fixture de test", "source": "https://example.org/plancraft-fixture"}
+ ],
+ "models": {
+  "test-cc-by-cube": {"parts": [{"box": [[-250, -250, 0], [250, 250, 500]], "color": "#b03a2e"}]}
+ }
+}

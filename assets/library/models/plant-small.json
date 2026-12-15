@@ -1,0 +1,1 @@
+{"parts":[{"cylinder":{"center":[0,0],"radius":[90,90],"z":[0,180]},"color":"#b7653e","plan":false},{"cylinder":{"center":[0,0],"radius":[15,15],"z":[180,276]},"color":"#6e4f34","plan":false},{"ellipsoid":{"center":[0,0,372],"radius":[150,150,128]},"color":"#5d8a47"}]}

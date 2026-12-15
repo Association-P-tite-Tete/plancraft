@@ -1,0 +1,3049 @@
+{
+ "description": "Catalogue de la bibliothèque d'objets de PlanCraft (S14.4). Chaque objet est dessiné par le projet (licence du projet) ; tout objet ajouté porte sa licence SPDX, son auteur et sa source, contrôlés par la CI (liste admise : CC0-1.0, CC-BY-4.0, licence du projet).",
+ "items": [
+  {
+   "id": "sofa-2",
+   "category": "living",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1600,
+    900,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "sofa-3",
+   "category": "living",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2100,
+    900,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "sofa-4",
+   "category": "living",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2500,
+    950,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "sofa-corner",
+   "category": "living",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2600,
+    1800,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "sofa-leather-3",
+   "category": "living",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2100,
+    950,
+    800
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "sofa-bed",
+   "category": "living",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1900,
+    950,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "armchair",
+   "category": "living",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    850,
+    850,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "armchair-leather",
+   "category": "living",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    900,
+    900,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "armchair-lounge",
+   "category": "living",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    800,
+    1500,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "pouf",
+   "category": "living",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    500,
+    500,
+    420
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "ottoman",
+   "category": "living",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    800,
+    600,
+    420
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "coffee-table",
+   "category": "living",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1200,
+    600,
+    400
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "coffee-table-round",
+   "category": "living",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    800,
+    800,
+    400
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "side-table",
+   "category": "living",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    500,
+    500,
+    550
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "console-table",
+   "category": "living",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1200,
+    350,
+    800
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "tv-stand",
+   "category": "living",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1600,
+    450,
+    500
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "sideboard",
+   "category": "living",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1800,
+    450,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bookcase",
+   "category": "living",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    800,
+    350,
+    2000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bookcase-wide",
+   "category": "living",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1600,
+    350,
+    2000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "display-cabinet",
+   "category": "living",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    900,
+    400,
+    1800
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "shelf-wall",
+   "category": "living",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "wall",
+   "size": [
+    1000,
+    250,
+    30
+   ],
+   "elevation": 1500,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "tv-wall",
+   "category": "living",
+   "subcategory": "electronics",
+   "layer": "furniture",
+   "mounting": "wall",
+   "size": [
+    1450,
+    60,
+    840
+   ],
+   "elevation": 900,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "tv",
+   "category": "living",
+   "subcategory": "electronics",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1230,
+    250,
+    780
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "piano-upright",
+   "category": "living",
+   "subcategory": "music",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1500,
+    600,
+    1250
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "piano-grand",
+   "category": "living",
+   "subcategory": "music",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1500,
+    1900,
+    1000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "fireplace",
+   "category": "living",
+   "subcategory": "heating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1300,
+    560,
+    1100
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "wood-stove",
+   "category": "living",
+   "subcategory": "heating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    500,
+    500,
+    1100
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "rug-rect",
+   "category": "living",
+   "subcategory": "decor",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2000,
+    1400,
+    10
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "rug-round",
+   "category": "living",
+   "subcategory": "decor",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1600,
+    1600,
+    10
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "plant-large",
+   "category": "living",
+   "subcategory": "plants",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    700,
+    700,
+    1600
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "plant-medium",
+   "category": "living",
+   "subcategory": "plants",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    500,
+    500,
+    1000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "plant-small",
+   "category": "living",
+   "subcategory": "plants",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    300,
+    300,
+    500
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "radiator",
+   "category": "living",
+   "subcategory": "heating",
+   "layer": "furniture",
+   "mounting": "wall",
+   "size": [
+    800,
+    100,
+    600
+   ],
+   "elevation": 150,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "radiator-tall",
+   "category": "living",
+   "subcategory": "heating",
+   "layer": "furniture",
+   "mounting": "wall",
+   "size": [
+    500,
+    100,
+    1800
+   ],
+   "elevation": 100,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "aircon-indoor",
+   "category": "living",
+   "subcategory": "heating",
+   "layer": "furniture",
+   "mounting": "wall",
+   "size": [
+    900,
+    250,
+    300
+   ],
+   "elevation": 2100,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "mirror-floor",
+   "category": "living",
+   "subcategory": "decor",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    600,
+    50,
+    1800
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "wall-art",
+   "category": "living",
+   "subcategory": "decor",
+   "layer": "furniture",
+   "mounting": "wall",
+   "size": [
+    900,
+    30,
+    600
+   ],
+   "elevation": 1300,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "speaker",
+   "category": "living",
+   "subcategory": "electronics",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    250,
+    300,
+    1000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "dining-table-4",
+   "category": "dining",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1200,
+    800,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "dining-table-6",
+   "category": "dining",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1800,
+    900,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "dining-table-8",
+   "category": "dining",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2400,
+    1000,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "dining-table-round",
+   "category": "dining",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1200,
+    1200,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "dining-table-oval",
+   "category": "dining",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1800,
+    1100,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "chair",
+   "category": "dining",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    450,
+    520,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "chair-upholstered",
+   "category": "dining",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    480,
+    560,
+    950
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "chair-armchair",
+   "category": "dining",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    580,
+    560,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bench",
+   "category": "dining",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1400,
+    350,
+    450
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bar-stool",
+   "category": "dining",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    400,
+    400,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "stool",
+   "category": "dining",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    350,
+    350,
+    450
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "high-table",
+   "category": "dining",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1200,
+    600,
+    1050
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "buffet-high",
+   "category": "dining",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1000,
+    450,
+    1600
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bed-single",
+   "category": "bedroom",
+   "subcategory": "beds",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    900,
+    2000,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bed-single-wide",
+   "category": "bedroom",
+   "subcategory": "beds",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1200,
+    2000,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bed-double",
+   "category": "bedroom",
+   "subcategory": "beds",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1400,
+    2000,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bed-queen",
+   "category": "bedroom",
+   "subcategory": "beds",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1600,
+    2100,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bed-king",
+   "category": "bedroom",
+   "subcategory": "beds",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1800,
+    2100,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bed-kid",
+   "category": "bedroom",
+   "subcategory": "kids",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    900,
+    2000,
+    700
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bunk-bed",
+   "category": "bedroom",
+   "subcategory": "kids",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1000,
+    2000,
+    1600
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "crib",
+   "category": "bedroom",
+   "subcategory": "kids",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    700,
+    1300,
+    950
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "changing-table",
+   "category": "bedroom",
+   "subcategory": "kids",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    900,
+    550,
+    950
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "toy-chest",
+   "category": "bedroom",
+   "subcategory": "kids",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    800,
+    450,
+    500
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "nightstand",
+   "category": "bedroom",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    450,
+    400,
+    550
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "dresser",
+   "category": "bedroom",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1000,
+    500,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "wardrobe-2",
+   "category": "bedroom",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1000,
+    600,
+    2100
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "wardrobe-3",
+   "category": "bedroom",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1500,
+    600,
+    2200
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "wardrobe-sliding",
+   "category": "bedroom",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2000,
+    650,
+    2300
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "dressing",
+   "category": "bedroom",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2000,
+    600,
+    2300
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "vanity-table",
+   "category": "bedroom",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1000,
+    450,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "mirror-wall",
+   "category": "bedroom",
+   "subcategory": "decor",
+   "layer": "furniture",
+   "mounting": "wall",
+   "size": [
+    600,
+    30,
+    900
+   ],
+   "elevation": 1000,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bench-bed",
+   "category": "bedroom",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1200,
+    400,
+    450
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-base-300",
+   "category": "kitchen",
+   "subcategory": "cabinets",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    300,
+    600,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-base-400",
+   "category": "kitchen",
+   "subcategory": "cabinets",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    400,
+    600,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-base-450",
+   "category": "kitchen",
+   "subcategory": "cabinets",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    450,
+    600,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-base-600",
+   "category": "kitchen",
+   "subcategory": "cabinets",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    600,
+    600,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-base-800",
+   "category": "kitchen",
+   "subcategory": "cabinets",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    800,
+    600,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-base-900",
+   "category": "kitchen",
+   "subcategory": "cabinets",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    900,
+    600,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-base-1200",
+   "category": "kitchen",
+   "subcategory": "cabinets",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1200,
+    600,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-drawers-600",
+   "category": "kitchen",
+   "subcategory": "cabinets",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    600,
+    600,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-corner",
+   "category": "kitchen",
+   "subcategory": "cabinets",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    900,
+    900,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-wall-400",
+   "category": "kitchen",
+   "subcategory": "cabinets",
+   "layer": "furniture",
+   "mounting": "wall",
+   "size": [
+    400,
+    350,
+    700
+   ],
+   "elevation": 1400,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-wall-600",
+   "category": "kitchen",
+   "subcategory": "cabinets",
+   "layer": "furniture",
+   "mounting": "wall",
+   "size": [
+    600,
+    350,
+    700
+   ],
+   "elevation": 1400,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-wall-800",
+   "category": "kitchen",
+   "subcategory": "cabinets",
+   "layer": "furniture",
+   "mounting": "wall",
+   "size": [
+    800,
+    350,
+    700
+   ],
+   "elevation": 1400,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-tall-600",
+   "category": "kitchen",
+   "subcategory": "cabinets",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    600,
+    600,
+    2150
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-oven-column",
+   "category": "kitchen",
+   "subcategory": "appliances",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    600,
+    610,
+    2150
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-sink-cabinet",
+   "category": "kitchen",
+   "subcategory": "sinks",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    1200,
+    600,
+    905
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-island",
+   "category": "kitchen",
+   "subcategory": "cabinets",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1900,
+    950,
+    910
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "worktop",
+   "category": "kitchen",
+   "subcategory": "cabinets",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2000,
+    650,
+    40
+   ],
+   "elevation": 860,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "fridge",
+   "category": "kitchen",
+   "subcategory": "appliances",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    600,
+    650,
+    1850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "fridge-american",
+   "category": "kitchen",
+   "subcategory": "appliances",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    910,
+    725,
+    1780
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "fridge-under",
+   "category": "kitchen",
+   "subcategory": "appliances",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    600,
+    600,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "freezer-chest",
+   "category": "kitchen",
+   "subcategory": "appliances",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1000,
+    650,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "cooker",
+   "category": "kitchen",
+   "subcategory": "appliances",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    600,
+    600,
+    960
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "cooker-range",
+   "category": "kitchen",
+   "subcategory": "appliances",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    900,
+    600,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "hob",
+   "category": "kitchen",
+   "subcategory": "appliances",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    600,
+    520,
+    50
+   ],
+   "elevation": 870,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "hob-2",
+   "category": "kitchen",
+   "subcategory": "appliances",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    300,
+    520,
+    50
+   ],
+   "elevation": 870,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "dishwasher",
+   "category": "kitchen",
+   "subcategory": "appliances",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    600,
+    600,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "microwave",
+   "category": "kitchen",
+   "subcategory": "appliances",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    500,
+    405,
+    300
+   ],
+   "elevation": 900,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "hood",
+   "category": "kitchen",
+   "subcategory": "appliances",
+   "layer": "furniture",
+   "mounting": "wall",
+   "size": [
+    600,
+    500,
+    600
+   ],
+   "elevation": 1550,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "coffee-machine",
+   "category": "kitchen",
+   "subcategory": "appliances",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    300,
+    400,
+    400
+   ],
+   "elevation": 900,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "kitchen-table",
+   "category": "kitchen",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1000,
+    700,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "trash-bin",
+   "category": "kitchen",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    350,
+    350,
+    650
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bathtub-170",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    1700,
+    750,
+    580
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bathtub-180",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    1800,
+    800,
+    580
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bathtub-160",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    1600,
+    700,
+    580
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bathtub-corner",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    1600,
+    1600,
+    580
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bathtub-freestanding",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    1700,
+    800,
+    600
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "shower-80",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    800,
+    800,
+    2000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "shower-90",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    900,
+    900,
+    2000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "shower-120",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    1200,
+    900,
+    2000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "shower-140",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    1400,
+    900,
+    2000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "shower-walkin",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    1400,
+    1000,
+    2000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "washbasin",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "wall",
+   "size": [
+    600,
+    450,
+    200
+   ],
+   "elevation": 650,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "washbasin-pedestal",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    600,
+    480,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "vanity-single",
+   "category": "bathroom",
+   "subcategory": "furniture",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    800,
+    480,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "vanity-double",
+   "category": "bathroom",
+   "subcategory": "furniture",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    1400,
+    480,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "wc",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    380,
+    650,
+    780
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "wc-wall",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "wall",
+   "size": [
+    370,
+    540,
+    400
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bidet",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    380,
+    560,
+    400
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "towel-radiator",
+   "category": "bathroom",
+   "subcategory": "heating",
+   "layer": "furniture",
+   "mounting": "wall",
+   "size": [
+    500,
+    100,
+    1200
+   ],
+   "elevation": 300,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bathroom-cabinet",
+   "category": "bathroom",
+   "subcategory": "furniture",
+   "layer": "furniture",
+   "mounting": "wall",
+   "size": [
+    600,
+    150,
+    700
+   ],
+   "elevation": 1200,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bathroom-column",
+   "category": "bathroom",
+   "subcategory": "furniture",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    350,
+    300,
+    1700
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "water-heater",
+   "category": "bathroom",
+   "subcategory": "heating",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    560,
+    560,
+    1500
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "boiler-wall",
+   "category": "bathroom",
+   "subcategory": "heating",
+   "layer": "plumbing",
+   "mounting": "wall",
+   "size": [
+    450,
+    350,
+    750
+   ],
+   "elevation": 1100,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "washing-machine",
+   "category": "laundry",
+   "subcategory": "appliances",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    600,
+    605,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "dryer",
+   "category": "laundry",
+   "subcategory": "appliances",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    600,
+    600,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "laundry-sink",
+   "category": "laundry",
+   "subcategory": "sinks",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    600,
+    500,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "ironing-board",
+   "category": "laundry",
+   "subcategory": "furniture",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1200,
+    380,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "shoe-cabinet",
+   "category": "entry",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    800,
+    300,
+    1000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "coat-rack",
+   "category": "entry",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    500,
+    500,
+    1800
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "coat-hooks",
+   "category": "entry",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "wall",
+   "size": [
+    800,
+    150,
+    200
+   ],
+   "elevation": 1600,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "entry-bench",
+   "category": "entry",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1000,
+    380,
+    480
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "storage-unit",
+   "category": "entry",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    800,
+    400,
+    800
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "desk",
+   "category": "office",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1200,
+    600,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "desk-large",
+   "category": "office",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1600,
+    800,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "desk-corner",
+   "category": "office",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1600,
+    1400,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "desk-standing",
+   "category": "office",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1400,
+    700,
+    1100
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "office-chair",
+   "category": "office",
+   "subcategory": "seating",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    650,
+    650,
+    1100
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "filing-cabinet",
+   "category": "office",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    400,
+    600,
+    700
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "office-cupboard",
+   "category": "office",
+   "subcategory": "storage",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    800,
+    450,
+    1800
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "meeting-table",
+   "category": "office",
+   "subcategory": "tables",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2400,
+    1200,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "computer-screen",
+   "category": "office",
+   "subcategory": "electronics",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    600,
+    200,
+    450
+   ],
+   "elevation": 750,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "printer",
+   "category": "office",
+   "subcategory": "electronics",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    450,
+    400,
+    300
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "floor-lamp",
+   "category": "lighting",
+   "subcategory": "lamps",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    400,
+    400,
+    1650
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "floor-lamp-arc",
+   "category": "lighting",
+   "subcategory": "lamps",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1600,
+    400,
+    2000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "table-lamp",
+   "category": "lighting",
+   "subcategory": "lamps",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    300,
+    300,
+    500
+   ],
+   "elevation": 550,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "pendant-light",
+   "category": "lighting",
+   "subcategory": "ceiling",
+   "layer": "furniture",
+   "mounting": "ceiling",
+   "size": [
+    400,
+    400,
+    300
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "chandelier",
+   "category": "lighting",
+   "subcategory": "ceiling",
+   "layer": "furniture",
+   "mounting": "ceiling",
+   "size": [
+    700,
+    700,
+    600
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "ceiling-light",
+   "category": "lighting",
+   "subcategory": "ceiling",
+   "layer": "furniture",
+   "mounting": "ceiling",
+   "size": [
+    350,
+    350,
+    100
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "wall-lamp",
+   "category": "lighting",
+   "subcategory": "wall",
+   "layer": "furniture",
+   "mounting": "wall",
+   "size": [
+    200,
+    150,
+    250
+   ],
+   "elevation": 1700,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "desk-lamp",
+   "category": "lighting",
+   "subcategory": "lamps",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    200,
+    400,
+    450
+   ],
+   "elevation": 750,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "treadmill",
+   "category": "leisure",
+   "subcategory": "sport",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    800,
+    1900,
+    1400
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "exercise-bike",
+   "category": "leisure",
+   "subcategory": "sport",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    550,
+    1100,
+    1300
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "table-tennis",
+   "category": "leisure",
+   "subcategory": "games",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1525,
+    2740,
+    912
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "billiard-table",
+   "category": "leisure",
+   "subcategory": "games",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1400,
+    2500,
+    805
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "game-table",
+   "category": "leisure",
+   "subcategory": "games",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    900,
+    900,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "weight-bench",
+   "category": "leisure",
+   "subcategory": "sport",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1100,
+    1400,
+    1100
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "garden-table",
+   "category": "outdoor",
+   "subcategory": "furniture",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1600,
+    900,
+    740
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "garden-table-round",
+   "category": "outdoor",
+   "subcategory": "furniture",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1100,
+    1100,
+    740
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "garden-chair",
+   "category": "outdoor",
+   "subcategory": "furniture",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    550,
+    580,
+    880
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "garden-armchair",
+   "category": "outdoor",
+   "subcategory": "furniture",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    750,
+    800,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "garden-sofa",
+   "category": "outdoor",
+   "subcategory": "furniture",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1800,
+    800,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "sun-lounger",
+   "category": "outdoor",
+   "subcategory": "furniture",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    700,
+    2000,
+    800
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "parasol",
+   "category": "outdoor",
+   "subcategory": "furniture",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    3000,
+    3000,
+    2500
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "parasol-cantilever",
+   "category": "outdoor",
+   "subcategory": "furniture",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    3200,
+    3000,
+    2600
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "barbecue",
+   "category": "outdoor",
+   "subcategory": "kitchen",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1200,
+    550,
+    1100
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "plancha",
+   "category": "outdoor",
+   "subcategory": "kitchen",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    800,
+    500,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "garden-bench",
+   "category": "outdoor",
+   "subcategory": "furniture",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1500,
+    600,
+    850
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "picnic-table",
+   "category": "outdoor",
+   "subcategory": "furniture",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1800,
+    1500,
+    750
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "hammock",
+   "category": "outdoor",
+   "subcategory": "furniture",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1000,
+    3500,
+    1200
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "swing",
+   "category": "outdoor",
+   "subcategory": "play",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2500,
+    1600,
+    2000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "slide",
+   "category": "outdoor",
+   "subcategory": "play",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    600,
+    2800,
+    1700
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "trampoline",
+   "category": "outdoor",
+   "subcategory": "play",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    3050,
+    3050,
+    905
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "sandbox",
+   "category": "outdoor",
+   "subcategory": "play",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1500,
+    1500,
+    300
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "hot-tub",
+   "category": "outdoor",
+   "subcategory": "water",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    2000,
+    2000,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "pool-above-ground",
+   "category": "outdoor",
+   "subcategory": "water",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    4500,
+    4500,
+    1200
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "garden-shed",
+   "category": "outdoor",
+   "subcategory": "buildings",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2600,
+    2000,
+    2200
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "pergola",
+   "category": "outdoor",
+   "subcategory": "buildings",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    3000,
+    3000,
+    2500
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "fire-pit",
+   "category": "outdoor",
+   "subcategory": "furniture",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    900,
+    900,
+    355
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "planter",
+   "category": "outdoor",
+   "subcategory": "plants",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1000,
+    400,
+    700
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "flower-pot",
+   "category": "outdoor",
+   "subcategory": "plants",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    500,
+    500,
+    700
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "tree-small",
+   "category": "outdoor",
+   "subcategory": "plants",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2500,
+    2500,
+    4000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "tree-medium",
+   "category": "outdoor",
+   "subcategory": "plants",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    5000,
+    5000,
+    8000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "tree-large",
+   "category": "outdoor",
+   "subcategory": "plants",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    9000,
+    9000,
+    14000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "conifer",
+   "category": "outdoor",
+   "subcategory": "plants",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    3000,
+    3000,
+    8000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "palm-tree",
+   "category": "outdoor",
+   "subcategory": "plants",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    3000,
+    3000,
+    6100
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "shrub",
+   "category": "outdoor",
+   "subcategory": "plants",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1200,
+    1200,
+    1000
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "shrub-large",
+   "category": "outdoor",
+   "subcategory": "plants",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2000,
+    2000,
+    1800
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "hedge",
+   "category": "outdoor",
+   "subcategory": "plants",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2000,
+    600,
+    1600
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "flower-bed",
+   "category": "outdoor",
+   "subcategory": "plants",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2000,
+    1000,
+    400
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "vegetable-bed",
+   "category": "outdoor",
+   "subcategory": "plants",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2000,
+    1000,
+    400
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "car",
+   "category": "outdoor",
+   "subcategory": "vehicles",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1800,
+    4500,
+    1450
+   ],
+   "resizable": false,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "car-suv",
+   "category": "outdoor",
+   "subcategory": "vehicles",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1920,
+    4700,
+    1700
+   ],
+   "resizable": false,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bicycle",
+   "category": "outdoor",
+   "subcategory": "vehicles",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    600,
+    1780,
+    1050
+   ],
+   "resizable": false,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "motorbike",
+   "category": "outdoor",
+   "subcategory": "vehicles",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    800,
+    2100,
+    1150
+   ],
+   "resizable": false,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "bins",
+   "category": "outdoor",
+   "subcategory": "utility",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1200,
+    750,
+    1100
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "rainwater-tank",
+   "category": "outdoor",
+   "subcategory": "utility",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    900,
+    900,
+    1300
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "heat-pump-outdoor",
+   "category": "outdoor",
+   "subcategory": "utility",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    1000,
+    405,
+    800
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "letterbox",
+   "category": "outdoor",
+   "subcategory": "utility",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    400,
+    300,
+    1300
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "garden-lamp",
+   "category": "outdoor",
+   "subcategory": "lighting",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    250,
+    250,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "compost-bin",
+   "category": "outdoor",
+   "subcategory": "utility",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    800,
+    800,
+    900
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "woodpile",
+   "category": "outdoor",
+   "subcategory": "utility",
+   "layer": "furniture",
+   "mounting": "floor",
+   "size": [
+    2100,
+    600,
+    1500
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  }
+ ]
+}

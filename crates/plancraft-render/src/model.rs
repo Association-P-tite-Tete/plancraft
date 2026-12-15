@@ -172,6 +172,8 @@ pub fn plan_scene(p: &Project) -> Scene {
                 });
             }
         }
+        // Objets de bibliothèque (S14.4/REQ-04), sous les symboles électriques.
+        items.extend(crate::object::items(level));
         // Appareils électriques (S08.1/REQ-07).
         items.extend(crate::elec::items(p, level));
         for upper in p

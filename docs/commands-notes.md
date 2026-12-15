@@ -1027,7 +1027,8 @@ dont un appareil n'existe plus (niveau supprimé) est ignorée.
 
 # Domaine object : Objets
 
-Accès à un objet quelconque du projet par son identifiant, quelle que soit sa catégorie.
+Accès à un objet quelconque du projet par son identifiant, quelle que soit sa catégorie ;
+manipulation des objets de bibliothèque posés (S14.4).
 
 ## object.get
 
@@ -1040,6 +1041,81 @@ Accès à un objet quelconque du projet par son identifiant, quelle que soit sa 
 - En bref : entrée `{doc, object_ids, layer_id}` ; range les objets dans le calque (le calque par défaut de leur catégorie les y remet) ; sortie `{count}` ; refusé si le calque de départ ou d'arrivée est verrouillé
 - Erreurs : `doc_not_found`, `layer_not_found`, `object_not_found`, `layer_locked`
 - Story : S01.5
+
+## object.move
+
+- En bref : entrée `{doc, object_ids, dx, dy, dz?}` ; déplace des objets de bibliothèque (S14.4) de `[dx, dy]` en plan et de `dz` en hauteur (mm) ; un objet mural se réaccroche à la face la plus proche de sa nouvelle position (règle de `library.place`) ; sortie `{count}` ; refusé si le calque d'un objet est verrouillé ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `object_not_found`, `layer_locked`
+- Story : S14.4
+
+## object.rotate
+
+- En bref : entrée `{doc, object_ids, angle_deg, center?}` ; tourne des objets de bibliothèque de `angle_deg` (sens trigonométrique) autour de `center`, ou chacun autour de son centre ; un objet accroché à un mur s'en détache ; sortie `{count}` ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `object_not_found`, `layer_locked`
+- Story : S14.4
+
+## object.resize
+
+- En bref : entrée `{doc, object_id, size_mm: [largeur, profondeur, hauteur]}` ; un objet accroché garde son dos contre le mur ; sortie `{object_id}` ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `object_not_found`, `object_not_resizable` (objet du catalogue à taille fixe : véhicules), `layer_locked`
+- Story : S14.4
+
+## object.update
+
+- En bref : entrée `{doc, object_id, point?, rotation_deg?, elevation?, width?, depth?, height?}` ; commande de l'inspecteur pour les objets de bibliothèque ; sortie `{object_id}` ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `object_not_found`, `object_not_resizable`, `layer_locked`
+- Story : S14.4
+
+## object.delete
+
+- En bref : entrée `{doc, object_ids}` ; supprime des objets de bibliothèque ; sortie `{count}` ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `object_not_found`, `layer_locked`
+- Story : S14.4
+
+## object.restore
+
+- En bref : entrée `{doc, objects, remove}` ; retire les objets `remove` puis remet `objects` (niveau, rang, objet) tels quels ; annulation commune des commandes d'objets et du suivi des murs
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S14.4
+
+# Domaine library : Bibliothèque d'objets
+
+Catalogue d'objets prêts à poser (S14.4) : mobilier, sanitaires, cuisine, extérieur, éclairage.
+Chaque objet a une catégorie et une sous-catégorie, un calque (`furniture` : Mobilier, ou
+`plumbing` : Plomberie), une pose (`floor` au sol, `wall` contre un mur, `ceiling` sous le
+plafond), une taille par défaut (largeur × profondeur × hauteur en mm), une licence, un auteur et
+une source. Le catalogue publié est dessiné par le projet (licence du projet, MIT OR Apache-2.0) :
+volumes simples (pavés, cylindres, ellipsoïdes) et traits propres du symbole de plan, dans
+`assets/library/`. Seules les licences CC0-1.0, CC-BY-4.0 et celle du projet sont admises ; un
+objet sous CC-BY est cité dans la page d'attributions des exports PDF.
+
+Repère d'un objet : origine au centre de son emprise, au sol ; +y local = devant, +x local = à
+droite du devant. `rotation_deg` tourne le devant (0 = devant vers +y). Les modèles 3D sont lus à
+la première demande (rendu), jamais pour lister, chercher ou poser.
+
+Accrochage (décision du 2026-12-15) : un objet mural (`mounting: "wall"`) posé à moins de 200 mm
+d'une face de mur (même distance que les appareils électriques), mesurée depuis son dos, ou sur le
+mur imposé par `wall_id`, s'adosse à la face, devant vers la pièce, et suit le mur quand il bouge ;
+plus loin, il reste libre. Un objet au plafond prend la hauteur du plafond moins sa hauteur. Les
+objets au sol ne s'accrochent pas.
+
+## library.list
+
+- En bref : entrée `{category?, language?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, thumbnail}]}` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
+- Erreurs : aucune propre
+- Story : S14.4
+
+## library.search
+
+- En bref : entrée `{query, language?}` ; objets dont le nom ou les mots-clés contiennent tous les mots de la recherche (sans accents ni majuscules) ; sans `language`, cherche dans toutes les langues ; sortie `{items}` comme `library.list`
+- Erreurs : aucune propre
+- Story : S14.4
+
+## library.place
+
+- En bref : entrée `{doc, item_id, level_id, point: [x, y], rotation_deg?, scale?, elevation?, wall_id?, object_id?}` ; `scale` = facteur uniforme ou `[sx, sy, sz]` ; `elevation` = hauteur du dessous au-dessus du sol fini (par défaut celle du catalogue ; au plafond : plafond moins hauteur) ; sortie `{object_id, point, rotation_deg, size, elevation, wall_id?}` ; l'objet va dans le calque de son type ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `item_not_found`, `wall_not_found`, `object_not_resizable` (`scale` sur un objet à taille fixe), `invalid_input` (`wall_id` pour un objet qui n'est pas mural), `layer_locked`
+- Story : S14.4
 
 # Domaine template : Gabarits
 

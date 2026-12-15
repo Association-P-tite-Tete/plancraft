@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Déplace des objets de la bibliothèque ; un objet mural se ré-adosse au mur le plus proche.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "object_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string"
+      },
+      "dx": {
+        "description": "Déplacement en plan, en mm.",
+        "format": "double",
+        "type": "number"
+      },
+      "dy": {
+        "format": "double",
+        "type": "number"
+      },
+      "dz": {
+        "description": "Déplacement vertical en mm (hauteur au-dessus du sol, jamais négative).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "object_ids": {
+        "description": "Objets de bibliothèque à déplacer (sur un ou plusieurs niveaux).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "object_ids",
+      "dx",
+      "dy"
+    ],
+    "title": "MoveInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "count": {
+        "description": "Nombre d'objets changés.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "count"
+    ],
+    "title": "CountOutput",
+    "type": "object"
+  },
+  "title": "object.move"
+}

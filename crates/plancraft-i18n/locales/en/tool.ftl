@@ -19,3 +19,5 @@ tool-underlay-lock = Lock underlay
 tool-select = Select
 tool-wall = Wall
 tool-wall-hint = Click the wall points; Enter or Esc to finish, type a length to fix it.
+tool-place = Place an object
+tool-place-hint = Click to place the object; r to rotate it, Esc to cancel.

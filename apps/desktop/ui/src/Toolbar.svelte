@@ -59,6 +59,8 @@
 <span class="spacer"></span>
 {#if state.status.tool === "wall"}
   <span class="hint">{t("tool-wall-hint")}</span>
+{:else if state.status.tool === "place"}
+  <span class="hint" data-hint="place">{t("tool-place-hint")}</span>
 {/if}
 {#if state.status.assistants > 0}
   <span class="assistant" data-assistant>● {t("app-assistant-connected")}</span>

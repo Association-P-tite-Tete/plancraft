@@ -20,3 +20,7 @@ pdf-layer-north-arrow = Nord
 pdf-layer-annotation = Annotations
 pdf-layer-takeoff = Métrés
 pdf-layer-schedule = Nomenclatures
+
+# Page d'attributions des objets de bibliothèque (S14.4/REQ-11).
+pdf-attributions-title = Attributions
+pdf-attributions-intro = Objets sous licence Creative Commons Attribution :

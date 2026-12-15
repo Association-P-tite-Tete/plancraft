@@ -212,6 +212,19 @@ fn ui_log_rows(shell: tauri::State<'_, Arc<Shell>>, from: usize, to: usize) -> V
     shell.desktop().log_rows(from, to)
 }
 
+/// Catalogue de la bibliothèque pour le panneau (S14.4) : une catégorie, ou une recherche.
+#[tauri::command]
+fn ui_library(
+    shell: tauri::State<'_, Arc<Shell>>,
+    query: Option<String>,
+    category: Option<String>,
+) -> Result<Value, String> {
+    shell
+        .desktop()
+        .library(query.as_deref(), category.as_deref())
+        .map_err(err)
+}
+
 #[tauri::command]
 fn ui_action(app: tauri::AppHandle, name: String) {
     actions::run(&app, &name);
@@ -274,6 +287,7 @@ fn main() {
             ui_set_level,
             ui_set_property,
             ui_log_rows,
+            ui_library,
             ui_action
         ])
         .setup(move |app| {

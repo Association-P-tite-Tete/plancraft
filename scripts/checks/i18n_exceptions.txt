@@ -9,6 +9,7 @@ crates/plancraft-io/src/registry.rs | \n## Manques des formats partiels\n\n
 
 # Identifiants de licence SPDX : codes, jamais traduits.
 crates/plancraft-io/src/registry.rs | MIT OR Apache-2.0
+crates/plancraft-commands/src/library.rs | MIT OR Apache-2.0
 
 # Étiquettes de débogage des ressources graphiques (wgpu) : visibles seulement dans les outils
 # de profilage du GPU.
@@ -21,3 +22,20 @@ crates/plancraft-render/src/svg.rs | DejaVu Sans, sans-serif
 
 # Erreur de lecture des catalogues eux-mêmes : bogue de développement, couvert par les tests.
 crates/plancraft-i18n/src/lib.rs | langue invalide
+
+# Messages du contrôle du catalogue de la bibliothèque (S14.4) : diagnostics pour les
+# contributeurs qui ajoutent des objets, montrés par les tests, jamais dans l'application.
+crates/plancraft-commands/src/library.rs | catalogue : catégorie « {c} » vide
+crates/plancraft-commands/src/library.rs | catalogue : {published} objets, {MIN_ITEMS} au moins
+crates/plancraft-commands/src/library.rs | {id} : modèle absent
+crates/plancraft-commands/src/library.rs | {id} : modèle hors catalogue
+crates/plancraft-commands/src/library.rs | {id} : modèle illisible ({e})
+crates/plancraft-commands/src/library.rs | {} : auteur absent
+crates/plancraft-commands/src/library.rs | {} : identifiant en double
+crates/plancraft-commands/src/library.rs | {} : licence « {} » non admise (admises : {})
+crates/plancraft-commands/src/library.rs | {} : modèle 3D vide
+crates/plancraft-commands/src/library.rs | {} : source absente
+crates/plancraft-commands/src/library.rs | {} : symbole de plan vide
+crates/plancraft-commands/src/library.rs | {} : taille nulle
+crates/plancraft-commands/src/library.rs | {} : vignette absente
+crates/plancraft-commands/src/library.rs | {} : « {key} » absent en {lang}

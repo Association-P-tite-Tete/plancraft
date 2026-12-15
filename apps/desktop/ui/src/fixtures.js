@@ -30,7 +30,36 @@ export const strings = {
   "status-zoom": "Zoom { $zoom } %",
   "status-cursor": "x { $x } · y { $y } mm",
   "status-commands": "{ $count } commande(s)",
+  "tool-place-hint": "Cliquez pour poser l'objet",
+  "panel-library-title": "Bibliothèque",
+  "panel-library-search": "Rechercher un objet",
+  "panel-library-category": "Catégorie",
+  "panel-library-empty": "Aucun objet trouvé.",
 };
+
+const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"></svg>';
+const libraryItem = (item_id, name, category) => ({
+  item_id, name, category, name_key: `library-item-${item_id}`, subcategory: "seating",
+  layer: "furniture", mounting: "floor", size: [1000, 900, 800], license: "MIT OR Apache-2.0",
+  author: "Contributeurs", source: "https://example.org", thumbnail: svg,
+});
+
+/** Catalogue factice : deux catégories, recherche par nom. */
+export function fakeLibrary(query, category) {
+  const categories = [
+    { category: "living", name: "Séjour", subcategories: [], count: 2 },
+    { category: "bathroom", name: "Salle de bains", subcategories: [], count: 1 },
+  ];
+  const all = [
+    libraryItem("sofa-3", "Canapé 3 places", "living"),
+    libraryItem("armchair", "Fauteuil", "living"),
+    libraryItem("wc", "WC", "bathroom"),
+  ];
+  const items = query
+    ? all.filter((i) => i.name.toLowerCase().includes(query.toLowerCase()))
+    : all.filter((i) => i.category === category);
+  return { categories, items };
+}
 
 export const wallForm = {
   object_id: "0193d2a0-0000-7000-8000-000000000010",
@@ -71,6 +100,7 @@ export function fakeBackend(state, logTotal = 3) {
     call: async (cmd, args) => {
       calls.push([cmd, args]);
       if (cmd === "ui_state") return state;
+      if (cmd === "ui_library") return fakeLibrary(args.query, args.category);
       if (cmd === "ui_log_rows") {
         rowsAsked.push([args.from, args.to]);
         const to = Math.min(args.to, logTotal);

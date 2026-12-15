@@ -551,7 +551,7 @@
     },
     "ElecAnchor": {
       "additionalProperties": false,
-      "description": "Accroche d'un appareil mural à une face de mur (S08.1/REQ-04) : l'appareil suit le mur\nquand il bouge (REQ-09).",
+      "description": "Accroche d'un appareil mural (S08.1/REQ-04) ou d'un objet de bibliothèque mural (S14.4) à une\nface de mur : il suit le mur quand il bouge (REQ-09).",
       "properties": {
         "offset": {
           "description": "Distance le long du tracé du mur depuis son extrémité de départ, en mm.",
@@ -1336,6 +1336,13 @@
           "minLength": 1,
           "type": "string"
         },
+        "objects": {
+          "description": "Objets de bibliothèque posés sur le niveau (S14.4) : meubles, sanitaires, électroménager,\nluminaires, végétation.",
+          "items": {
+            "$ref": "#/$defs/PlacedObject"
+          },
+          "type": "array"
+        },
         "room_counter": {
           "description": "Nombre de pièces créées sur ce niveau : numéro de la prochaine « Pièce N » et graine des\nidentifiants de pièces (déterministes, pour que rétablir et rejouer redonnent les mêmes).",
           "format": "uint32",
@@ -2063,6 +2070,71 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "PlacedObject": {
+      "additionalProperties": false,
+      "description": "Objet de bibliothèque posé (S14.4) : un article du catalogue (`item_id`), à sa position, son\norientation et sa taille. Repère local de l'article : origine au centre de son emprise, au\nsol ; +y = devant de l'objet (le côté pièce d'un objet mural).",
+      "properties": {
+        "elevation": {
+          "description": "Hauteur du dessous de l'objet au-dessus du sol fini, en mm (meuble haut, applique,\nsuspension).",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "item_id": {
+          "description": "Article du catalogue de la bibliothèque (ex. `sofa-3`).",
+          "minLength": 1,
+          "type": "string"
+        },
+        "point": {
+          "description": "Centre de l'emprise en plan, en mm dans le repère du niveau.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "rotation_deg": {
+          "description": "Orientation en degrés, sens trigonométrique : à 0°, le devant regarde vers +y. Un objet\naccroché suit la face de son mur.",
+          "format": "double",
+          "type": "number"
+        },
+        "size": {
+          "description": "Taille de l'objet posé : largeur (x local), profondeur (y local), hauteur, en mm.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "wall": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElecAnchor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Accroche du dos de l'objet à une face de mur (objet mural, REQ-08) : l'objet suit le mur\nquand il bouge."
+        }
+      },
+      "required": [
+        "id",
+        "item_id",
+        "point",
+        "size"
+      ],
       "type": "object"
     },
     "Preferences": {

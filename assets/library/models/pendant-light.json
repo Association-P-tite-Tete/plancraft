@@ -1,0 +1,1 @@
+{"parts":[{"cylinder":{"center":[0,0],"radius":[200,200],"z":[0,250]},"color":"#f4e6b8"},{"cylinder":{"center":[0,0],"radius":[5,5],"z":[250,300]},"color":"#262626","plan":false}],"symbol":[{"line":[[-200,-200],[200,200]]},{"line":[[-200,200],[200,-200]]}]}

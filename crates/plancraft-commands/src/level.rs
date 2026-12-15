@@ -110,6 +110,9 @@ pub struct CreateInput {
     /// Appareils électriques (S08.1), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub electrical_devices: Option<Vec<plancraft_model::ElecDevice>>,
+    /// Objets de bibliothèque (S14.4), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objects: Option<Vec<plancraft_model::PlacedObject>>,
     /// Calques de fond (S12.1), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub underlays: Option<Vec<plancraft_model::Underlay>>,
@@ -177,6 +180,7 @@ impl Mutation<Workspace> for LevelCreate {
             slab_openings: input.slab_openings.unwrap_or_default(),
             stairs: input.stairs.unwrap_or_default(),
             electrical_devices: input.electrical_devices.unwrap_or_default(),
+            objects: input.objects.unwrap_or_default(),
             underlays: input.underlays.unwrap_or_default(),
             takeoff_shapes: input.takeoff_shapes.unwrap_or_default(),
         };
@@ -364,7 +368,8 @@ impl Mutation<Workspace> for LevelDelete {
                 .count()
             + p.levels[i].slab_openings.len()
             + p.levels[i].stairs.len()
-            + p.levels[i].electrical_devices.len();
+            + p.levels[i].electrical_devices.len()
+            + p.levels[i].objects.len();
         if objects > 0 && !input.force.unwrap_or(false) {
             return Err(CommandError::new("level_not_empty")
                 .param("name", p.levels[i].name.clone())
@@ -392,6 +397,7 @@ impl Mutation<Workspace> for LevelDelete {
                     stairs: (!level.stairs.is_empty()).then_some(level.stairs),
                     electrical_devices: (!level.electrical_devices.is_empty())
                         .then_some(level.electrical_devices),
+                    objects: (!level.objects.is_empty()).then_some(level.objects),
                     underlays: (!level.underlays.is_empty()).then_some(level.underlays),
                     takeoff_shapes: (!level.takeoff_shapes.is_empty())
                         .then_some(level.takeoff_shapes),

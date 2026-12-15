@@ -23,5 +23,6 @@ export const api = {
   setProperty: (field, value) => backend.call("ui_set_property", { field, value }),
   logRows: (from, to) => backend.call("ui_log_rows", { from, to }),
   action: (name) => backend.call("ui_action", { name }),
+  library: (query, category) => backend.call("ui_library", { query, category }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };

@@ -251,6 +251,33 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
             full,
         });
     }
+    // Objets de bibliothèque (S14.4) : la taille aussi en largeur, profondeur, hauteur (champs
+    // de `object.update`).
+    for o in &level.objects {
+        let mut full = serde_json::to_value(o).unwrap_or_default();
+        for (k, v) in ["width", "depth", "height"].iter().zip(o.size) {
+            full[*k] = json!(v);
+        }
+        full["elevation"] = json!(o.elevation);
+        full["rotation_deg"] = json!(o.rotation_deg);
+        let item = crate::object::item_of(o);
+        let category = item.map_or("furniture", |i| i.layer.kind());
+        let mut summary = props(&full, &["item_id", "size", "rotation_deg", "elevation"]);
+        if let Some(i) = item {
+            summary.insert(
+                "name".into(),
+                json!(crate::library::name(&crate::notes::language(p), &i.id)),
+            );
+        }
+        out.push(ObjectRef {
+            id: o.id,
+            category,
+            level_id: level.id,
+            bbox: bbox_of(&crate::object::footprint(o), 0.0),
+            summary,
+            full,
+        });
+    }
     out
 }
 

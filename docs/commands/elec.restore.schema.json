@@ -11,7 +11,7 @@
     "$defs": {
       "ElecAnchor": {
         "additionalProperties": false,
-        "description": "Accroche d'un appareil mural à une face de mur (S08.1/REQ-04) : l'appareil suit le mur\nquand il bouge (REQ-09).",
+        "description": "Accroche d'un appareil mural (S08.1/REQ-04) ou d'un objet de bibliothèque mural (S14.4) à une\nface de mur : il suit le mur quand il bouge (REQ-09).",
         "properties": {
           "offset": {
             "description": "Distance le long du tracé du mur depuis son extrémité de départ, en mm.",

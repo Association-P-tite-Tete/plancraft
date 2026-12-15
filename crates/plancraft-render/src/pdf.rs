@@ -388,6 +388,101 @@ fn page(
     Ok(runs.order)
 }
 
+/// Format des pages d'attributions (A4 portrait), en mm.
+const ATTRIBUTION_PAGE: [f64; 2] = [210.0, 297.0];
+/// Marge des pages d'attributions, en mm.
+const ATTRIBUTION_MARGIN: f64 = 20.0;
+/// Hauteur du titre et des lignes des pages d'attributions, en mm.
+const ATTRIBUTION_TITLE_MM: f64 = 6.0;
+const ATTRIBUTION_TEXT_MM: f64 = 3.0;
+/// Crédits par page d'attributions.
+const ATTRIBUTIONS_PER_PAGE: usize = 16;
+
+/// Nombre de pages d'attributions du projet.
+pub fn attribution_page_count(p: &Project, language: &str) -> usize {
+    plancraft_commands::library::attributions(p, language)
+        .len()
+        .div_ceil(ATTRIBUTIONS_PER_PAGE)
+}
+
+/// Lignes d'un crédit : nom et auteur, puis licence et source.
+pub fn attribution_lines(a: &plancraft_commands::library::Attribution) -> [String; 2] {
+    [
+        format!("{} - {}", a.name, a.author),
+        format!("{} - {}", a.license, a.source),
+    ]
+}
+
+/// Pages d'attributions (S14.4/REQ-11) : les objets de bibliothèque du projet sous une licence
+/// qui demande de citer l'auteur. Texte en traits, doublé du texte sélectionnable.
+fn attribution_pages(
+    doc: &mut Document,
+    p: &Project,
+    sh: &Shared<'_>,
+    language: &str,
+) -> Result<usize, PdfError> {
+    let credits = plancraft_commands::library::attributions(p, language);
+    let none = serde_json::Map::new();
+    let title = plancraft_commands::i18n::translate(language, "pdf-attributions-title", &none);
+    let intro = plancraft_commands::i18n::translate(language, "pdf-attributions-intro", &none);
+    let [w, h] = ATTRIBUTION_PAGE;
+    let mut pages = 0;
+    for chunk in credits.chunks(ATTRIBUTIONS_PER_PAGE) {
+        let settings = PageSettings::from_wh((w * PT_PER_MM) as f32, (h * PT_PER_MM) as f32)
+            .ok_or_else(|| PdfError(format!("format de page invalide : {w} × {h} mm")))?;
+        let mut page = doc.start_page_with(settings);
+        let mut surface = page.surface();
+        let k = PT_PER_MM as f32;
+        surface.push_transform(&Transform::from_row(
+            k,
+            0.0,
+            0.0,
+            -k,
+            0.0,
+            (h * PT_PER_MM) as f32,
+        ));
+        let mut lines: Vec<(String, f64, f64, f64)> = Vec::new();
+        let mut y = h - ATTRIBUTION_MARGIN - ATTRIBUTION_TITLE_MM;
+        lines.push((title.clone(), ATTRIBUTION_MARGIN, y, ATTRIBUTION_TITLE_MM));
+        y -= 3.0 * ATTRIBUTION_TEXT_MM;
+        lines.push((intro.clone(), ATTRIBUTION_MARGIN, y, ATTRIBUTION_TEXT_MM));
+        y -= 3.0 * ATTRIBUTION_TEXT_MM;
+        for a in chunk {
+            let [first, second] = attribution_lines(a);
+            lines.push((first, ATTRIBUTION_MARGIN, y, ATTRIBUTION_TEXT_MM));
+            y -= 1.8 * ATTRIBUTION_TEXT_MM;
+            lines.push((second, ATTRIBUTION_MARGIN + 5.0, y, ATTRIBUTION_TEXT_MM));
+            y -= 3.0 * ATTRIBUTION_TEXT_MM;
+        }
+        // Une ligne trop longue (source) rapetisse pour tenir dans la largeur utile.
+        for (text, x, _, size) in &mut lines {
+            let room = w - ATTRIBUTION_MARGIN - *x;
+            let natural = crate::text::width(text, *size);
+            if natural > room {
+                *size *= room / natural;
+            }
+        }
+        let mut painter = PdfPainter {
+            surface: &mut surface,
+        };
+        for (text, x, y, size) in &lines {
+            for stroke in crate::text::strokes(text, [*x, *y], *size, crate::text::Align::Left) {
+                painter.stroke(&stroke, false, 0.18, [0, 0, 0, 255]);
+            }
+        }
+        for (text, x, y, size) in &lines {
+            let anchor =
+                crate::text::anchor_points(text, [*x, *y], *size, crate::text::Align::Left);
+            draw_text(&mut surface, &sh.font, &sh.face, text, &anchor);
+        }
+        surface.pop();
+        surface.finish();
+        page.finish();
+        pages += 1;
+    }
+    Ok(pages)
+}
+
 /// PDF des feuilles `sheets` du projet, une page par feuille ; `logo` : octets de l'image du
 /// logo du concepteur ; `progress` reçoit le nombre de pages écrites.
 pub fn write(
@@ -441,6 +536,9 @@ pub fn write(
         let layers = options.layers.then_some(&mut keys);
         groups.push(page(&mut doc, p, sheet, &shared, layers)?);
         progress(i + 1)?;
+    }
+    for _ in 0..attribution_pages(&mut doc, p, &shared, &options.language)? {
+        groups.push(Vec::new());
     }
     let pdf = doc.finish().map_err(|e| PdfError(format!("{e:?}")))?;
     if !options.layers {
@@ -678,7 +776,8 @@ pub struct ExportPdfInput {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct ExportPdfOutput {
     pub path: String,
-    /// Nombre de pages (une par feuille).
+    /// Nombre de pages : une par feuille, plus les pages d'attributions des objets sous une
+    /// licence à attribution (S14.4/REQ-11).
     pub pages: usize,
     pub bytes: u64,
 }
@@ -792,7 +891,7 @@ impl Query<Workspace> for ExportPdf {
         ws.progress(100, Self::SUMMARY_KEY)?;
         Ok(ExportPdfOutput {
             path: input.path,
-            pages: total,
+            pages: total + attribution_page_count(p, &options.language),
             bytes: bytes.len() as u64,
         })
     }

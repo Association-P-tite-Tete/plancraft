@@ -20,3 +20,7 @@ pdf-layer-north-arrow = North arrow
 pdf-layer-annotation = Annotations
 pdf-layer-takeoff = Takeoff
 pdf-layer-schedule = Schedules
+
+# Attribution page for library objects (S14.4/REQ-11).
+pdf-attributions-title = Attributions
+pdf-attributions-intro = Objects used under a Creative Commons Attribution licence:

@@ -73,7 +73,7 @@
         "type": "integer"
       },
       "pages": {
-        "description": "Nombre de pages (une par feuille).",
+        "description": "Nombre de pages : une par feuille, plus les pages d'attributions des objets sous une\nlicence à attribution (S14.4/REQ-11).",
         "format": "uint",
         "minimum": 0,
         "type": "integer"

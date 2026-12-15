@@ -13,3 +13,9 @@ panel-estimate-margin = Marge
 panel-estimate-total-ht = Total HT
 panel-estimate-vat = TVA
 panel-estimate-total-ttc = Total TTC
+
+# Panneau Bibliothèque de l'application de bureau (S14.4)
+panel-library-title = Bibliothèque
+panel-library-search = Rechercher un objet
+panel-library-category = Catégorie
+panel-library-empty = Aucun objet trouvé.
