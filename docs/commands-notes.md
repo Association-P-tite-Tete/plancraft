@@ -1921,3 +1921,19 @@ de PDF y est rasterisée à la finesse du zoom.
 - Catalogues Fluent `crates/plancraft-i18n/locales/<langue>/<domaine>.ftl`, embarqués ; clé absente : texte français, clé journalisée
 - Erreur : `unknown_language` (langue sans catalogue)
 - Story : S22.1
+
+# Domaine selection : Sélection partagée
+
+## selection.set
+
+- En bref : entrée `{doc, object_ids, mode?}` (`mode` : `replace` par défaut, `add`, `remove`) ; sortie `{object_ids, selection: [{id, category, level_id, update_command?}]}`
+- Sélection du document tenue par la session (hors historique) : l'interface, la CLI et un client MCP connecté voient la même
+- `update_command` : commande `*.update` dont le schéma construit l'inspecteur de l'objet (absente pour une catégorie sans modification)
+- Erreur : `object_not_found` (pointeur `/object_ids/<i>`, rien n'est changé)
+- Story : S14.1
+
+## selection.get
+
+- En bref : entrée `{doc}` ; sortie identique à `selection.set`
+- Les objets supprimés depuis sont retirés de la réponse
+- Story : S14.1

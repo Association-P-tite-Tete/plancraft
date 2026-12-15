@@ -77,6 +77,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist), [`rules.packs.list`](#rulespackslist), [`rules.packs.load`](#rulespacksload) |
 | Schedule (`schedule.*`) | [`schedule.categories`](#schedulecategories), [`schedule.compute`](#schedulecompute), [`schedule.create`](#schedulecreate), [`schedule.delete`](#scheduledelete), [`schedule.place`](#scheduleplace), [`schedule.renumber`](#schedulerenumber), [`schedule.restore`](#schedulerestore), [`schedule.unplace`](#scheduleunplace), [`schedule.update`](#scheduleupdate) |
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
+| Sélection partagée (`selection.*`) | [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
 | Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.update`](#sheetupdate) |
 | Terrain (`site.*`) | [`site.get`](#siteget), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
@@ -4867,6 +4868,67 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_section_line`, `view_not_found`.
 
 Schéma : [`commands/section.update.schema.json`](commands/section.update.schema.json)
+
+## Sélection partagée (`selection.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `selection.get` | read | Donne la sélection du document : objets, catégorie, niveau et commande qui modifie leurs propriétés. |
+| `selection.set` | session | Fixe la sélection du document, partagée par toutes ses vues et par l'assistant : remplace, ajoute ou retire des objets. |
+
+### `selection.get`
+
+**read** : Donne la sélection du document : objets, catégorie, niveau et commande qui modifie leurs propriétés.
+
+- En bref : entrée `{doc}` ; sortie identique à `selection.set`
+- Les objets supprimés depuis sont retirés de la réponse
+- Story : S14.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `object_ids` | tableau de texte | oui | Objets sélectionnés, dans l'ordre de sélection. |
+| `selection` | tableau de Selected | oui | Les mêmes, avec leur catégorie, leur niveau et leur commande de modification. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/selection.get.schema.json`](commands/selection.get.schema.json)
+
+### `selection.set`
+
+**session** : Fixe la sélection du document, partagée par toutes ses vues et par l'assistant : remplace, ajoute ou retire des objets.
+
+- En bref : entrée `{doc, object_ids, mode?}` (`mode` : `replace` par défaut, `add`, `remove`) ; sortie `{object_ids, selection: [{id, category, level_id, update_command?}]}`
+- Sélection du document tenue par la session (hors historique) : l'interface, la CLI et un client MCP connecté voient la même
+- `update_command` : commande `*.update` dont le schéma construit l'inspecteur de l'objet (absente pour une catégorie sans modification)
+- Erreur : `object_not_found` (pointeur `/object_ids/<i>`, rien n'est changé)
+- Story : S14.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `mode` | `replace`, `add`, `remove` | non | `replace` (par défaut), `add` ou `remove`. |
+| `object_ids` | tableau de texte | oui | Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `object_ids` | tableau de texte | oui | Objets sélectionnés, dans l'ordre de sélection. |
+| `selection` | tableau de Selected | oui | Les mêmes, avec leur catégorie, leur niveau et leur commande de modification. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
+
+Schéma : [`commands/selection.set.schema.json`](commands/selection.set.schema.json)
 
 ## Feuilles de mise en page (`sheet.*`)
 

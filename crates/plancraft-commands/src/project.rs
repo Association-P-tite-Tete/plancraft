@@ -356,6 +356,8 @@ pub struct Document {
     pub proposals: BTreeMap<String, Arc<crate::proposal::Proposal>>,
     /// Lignes de métré gardées par objet (S17.1/REQ-10) ; état de session.
     pub takeoff: crate::takeoff::CacheCell,
+    /// Sélection partagée par les vues et l'agent (S14.1/REQ-07) ; état de session.
+    pub selection: Vec<plancraft_model::ProjectId>,
 }
 
 /// État de sauvegarde d'un document : révision courante (chaque modification ou annulation
@@ -390,6 +392,7 @@ impl Document {
             views_3d: crate::view3d::default_views(),
             proposals: BTreeMap::new(),
             takeoff: crate::takeoff::CacheCell::default(),
+            selection: Vec::new(),
         }
     }
 }
@@ -731,6 +734,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::proposal::register(reg)?;
     crate::underlay::register(reg)?;
     crate::dxf::register(reg)?;
+    crate::selection::register(reg)?;
     crate::history::register(reg)
 }
 
