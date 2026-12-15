@@ -7,3 +7,10 @@ dialog-export_dxf-version = Version
 dialog-import_dxf-title = Import a DXF drawing
 dialog-import_dxf-units = Drawing units
 dialog-import_dxf-layers = Layers
+
+# Closing a modified project (S14.1/REQ-12)
+dialog-unsaved-title = Unsaved changes
+dialog-unsaved-message = The project “{ $name }” has unsaved changes. Save them before closing?
+dialog-unsaved-save = Save
+dialog-unsaved-discard = Don't save
+dialog-unsaved-cancel = Cancel

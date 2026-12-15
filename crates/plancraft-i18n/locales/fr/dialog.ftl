@@ -7,3 +7,10 @@ dialog-export_dxf-version = Version
 dialog-import_dxf-title = Importer un plan DXF
 dialog-import_dxf-units = Unités du dessin
 dialog-import_dxf-layers = Calques
+
+# Fermeture d'un projet modifié (S14.1/REQ-12)
+dialog-unsaved-title = Modifications non enregistrées
+dialog-unsaved-message = Le projet « { $name } » a des modifications non enregistrées. Les enregistrer avant de le fermer ?
+dialog-unsaved-save = Enregistrer
+dialog-unsaved-discard = Ne pas enregistrer
+dialog-unsaved-cancel = Annuler

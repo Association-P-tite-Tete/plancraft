@@ -1,0 +1,738 @@
+//! Cœur de l'application de bureau PlanCraft (S14.1), sans dépendance à la fenêtre : la coquille
+//! Tauri (`apps/desktop`) lui passe souris, clavier et menus, affiche ce qu'il rend.
+//!
+//! - Tout passe par le registre (INV-2) : ouvrir, dessiner, sélectionner, modifier dans
+//!   l'inspecteur sont des commandes, notées dans le journal avec leur origine (REQ-04, REQ-06).
+//! - L'espace de travail est partagé avec le pont MCP (`plancraft-cli mcp --connect`) : ce que
+//!   fait l'assistant apparaît dans la vue et le journal (REQ-14).
+//! - Un seul document par fenêtre.
+
+pub mod inspector;
+pub mod lang;
+pub mod log;
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use plancraft_commands::selection::SelectionOutput;
+use plancraft_commands::{i18n, CommandError, Env, Origin, Registry, Workspace};
+use plancraft_mcp::bridge::{self, Bridge};
+use plancraft_mcp::{CallOutcome, PlanCraftServer};
+use plancraft_model::ProjectId;
+use plancraft_render::gpu::Adapter;
+use plancraft_render::interactive::{self, PlanFrame};
+use plancraft_render::tools::{wall_snap_targets, ToolEvent, WallTool};
+use plancraft_render::{Image, PlanRenderer};
+use serde::Serialize;
+use serde_json::{json, Value};
+
+use crate::inspector::Form;
+use crate::log::{CommandLog, LogEntry, LogOrigin};
+
+/// Vue plan du document affichée au centre.
+pub const PLAN_VIEW: &str = "plan";
+
+/// Préfixes des clés de l'interface (catalogues `app`, `menu`, `inspector`, `dialog`, `tool`,
+/// `status`, `log`).
+pub const UI_PREFIXES: &[&str] = &[
+    "app-",
+    "menu-",
+    "inspector-",
+    "dialog-unsaved-",
+    "tool-",
+    "status-",
+    "log-",
+];
+
+/// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
+const QUIET: &[&str] = &["view.pan", "view.zoom", "view.plan.set", "view.fit"];
+
+/// Distance d'accrochage et de fermeture de l'outil Mur, en pixels d'écran.
+const SNAP_PX: f64 = 8.0;
+
+/// Erreur rendue à l'interface : code stable et message traduit.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct UiError {
+    pub code: String,
+    pub message: String,
+    pub path: Option<String>,
+}
+
+/// Outil actif de la vue plan.
+#[derive(Debug, Clone)]
+pub enum Tool {
+    Select,
+    Wall(Box<WallTool>),
+}
+
+impl Tool {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Tool::Select => "select",
+            Tool::Wall(_) => "wall",
+        }
+    }
+}
+
+/// Évènement de pointeur dans la vue plan, en pixels physiques de la vue.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Pointer {
+    Move([f64; 2]),
+    Click([f64; 2]),
+}
+
+/// Barre d'état.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Status {
+    /// Projet ouvert (nom), ou rien.
+    pub project: Option<String>,
+    pub path: Option<String>,
+    pub modified: bool,
+    pub tool: &'static str,
+    /// Échelle `1:50`.
+    pub scale: Option<String>,
+    /// Zoom en pourcentage.
+    pub zoom: Option<f64>,
+    pub level_id: Option<ProjectId>,
+    /// Position du curseur dans le projet, en mm.
+    pub cursor: Option<[f64; 2]>,
+    /// Longueur du segment en cours de l'outil Mur, en mm.
+    pub drawing_length: Option<f64>,
+    /// Nombre d'assistants connectés par `mcp --connect` (indicateur « assistant connecté »).
+    pub assistants: usize,
+    pub log_len: usize,
+}
+
+/// L'application : espace de travail, document affiché, outil, journal, rendu.
+pub struct Desktop {
+    registry: Arc<Registry<Workspace>>,
+    workspace: Arc<Mutex<Workspace>>,
+    lang: String,
+    doc: Option<String>,
+    log: Arc<Mutex<CommandLog>>,
+    /// Incrémenté à chaque changement venu d'ailleurs que l'interface (assistant) : la coquille
+    /// rafraîchit la vue et les panneaux quand il bouge.
+    generation: Arc<AtomicU64>,
+    assistants: Arc<AtomicUsize>,
+    tool: Tool,
+    viewport: [u32; 2],
+    cursor: Option<[f64; 2]>,
+    adapter: Adapter,
+    renderer: Option<PlanRenderer>,
+    frame: Option<PlanFrame>,
+    env: Arc<dyn Env>,
+    /// Nature de chaque commande (`read`, `write`, `session`…), lue une fois au démarrage.
+    kinds: BTreeMap<String, String>,
+}
+
+impl Desktop {
+    /// Application sur un espace de travail neuf, interface dans la langue `lang`.
+    pub fn new(env: Arc<dyn Env>, lang: &str) -> Self {
+        Self::with_adapter(env, lang, Adapter::Auto)
+    }
+
+    /// Comme [`Desktop::new`], avec l'adaptateur graphique choisi (tests : logiciel).
+    pub fn with_adapter(env: Arc<dyn Env>, lang: &str, adapter: Adapter) -> Self {
+        let registry = plancraft_render::command::registry();
+        let mut probe = Workspace::new(env.clone());
+        let kinds = registry
+            .names()
+            .into_iter()
+            .filter_map(|name| {
+                let d = registry
+                    .execute("command.describe", json!({ "name": name }), &mut probe)
+                    .ok()?;
+                Some((name.to_owned(), d.output["kind"].as_str()?.to_owned()))
+            })
+            .collect();
+        Self {
+            registry: Arc::new(registry),
+            workspace: Arc::new(Mutex::new(Workspace::new(env.clone()))),
+            env,
+            kinds,
+            lang: lang.to_owned(),
+            doc: None,
+            log: Arc::default(),
+            generation: Arc::default(),
+            assistants: Arc::default(),
+            tool: Tool::Select,
+            viewport: [800, 600],
+            cursor: None,
+            adapter,
+            renderer: None,
+            frame: None,
+        }
+    }
+
+    fn ws(&self) -> MutexGuard<'_, Workspace> {
+        self.workspace.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn lang(&self) -> &str {
+        &self.lang
+    }
+
+    /// Document affiché.
+    pub fn doc(&self) -> Option<&str> {
+        self.doc.as_deref()
+    }
+
+    /// Compteur des changements venus de l'assistant.
+    pub fn generation(&self) -> u64 {
+        self.generation.load(Ordering::SeqCst)
+    }
+
+    fn error(&self, e: &CommandError) -> UiError {
+        UiError {
+            code: e.code.clone(),
+            message: i18n::translate(&self.lang, &e.message_key, &e.params),
+            path: (!e.path.is_empty()).then(|| e.path.clone()),
+        }
+    }
+
+    /// Exécute une commande du registre avec l'origine `ui` et la note au journal.
+    pub fn execute(&mut self, name: &str, input: Value) -> Result<Value, UiError> {
+        let result = {
+            let mut ws = self.ws();
+            self.registry
+                .execute_from(name, input, &mut ws, Origin::Ui)
+                .map(|o| o.output)
+        };
+        let read = self.kinds.get(name).is_some_and(|k| k == "read");
+        if !read && !QUIET.contains(&name) {
+            let error = result.as_ref().err().map(|e| e.code.clone());
+            self.log
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(name, LogOrigin::Ui, error);
+        }
+        result.map_err(|e| self.error(&e))
+    }
+
+    fn doc_or_err(&self) -> Result<String, UiError> {
+        self.doc.clone().ok_or_else(|| UiError {
+            code: "doc_not_found".into(),
+            message: i18n::translate(&self.lang, "app-no-project", &Default::default()),
+            path: None,
+        })
+    }
+
+    /// Nouveau projet `name`, affiché à la place du précédent (fermé sans question : la coquille
+    /// demande d'abord, REQ-12).
+    pub fn new_project(&mut self, name: &str) -> Result<String, UiError> {
+        let out = self.execute("project.new", json!({ "name": name }))?;
+        self.show(out["doc"].as_str().unwrap_or_default())
+    }
+
+    /// Ouvre un fichier `.plancraft` par `project.open` (REQ-03).
+    pub fn open(&mut self, path: &str) -> Result<String, UiError> {
+        let out = self.execute("project.open", json!({ "path": path }))?;
+        self.show(out["doc"].as_str().unwrap_or_default())
+    }
+
+    fn show(&mut self, doc: &str) -> Result<String, UiError> {
+        if let Some(old) = self.doc.take() {
+            let _ = self.execute("project.close", json!({ "doc": old }));
+        }
+        self.doc = Some(doc.to_owned());
+        self.tool = Tool::Select;
+        self.frame = None;
+        let [w, h] = self.viewport;
+        let _ = self.execute(
+            "view.plan.set",
+            json!({ "doc": doc, "view_id": PLAN_VIEW, "viewport": [w, h] }),
+        );
+        let _ = self.execute("view.fit", json!({ "doc": doc, "view_id": PLAN_VIEW }));
+        Ok(doc.to_owned())
+    }
+
+    /// Enregistre le projet (sous `path` s'il est donné).
+    pub fn save(&mut self, path: Option<&str>) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        let mut input = json!({ "doc": doc });
+        if let Some(p) = path {
+            input["path"] = p.into();
+        }
+        self.execute("project.save", input)
+    }
+
+    /// Projet modifié depuis le dernier enregistrement (REQ-12).
+    pub fn modified(&self) -> bool {
+        let Some(doc) = &self.doc else {
+            return false;
+        };
+        self.ws()
+            .doc(doc)
+            .map(|d| d.save_state.modified())
+            .unwrap_or(false)
+    }
+
+    /// Le projet a-t-il un fichier (sinon « Enregistrer » demande un chemin).
+    pub fn path(&self) -> Option<String> {
+        let doc = self.doc.as_ref()?;
+        self.ws().doc(doc).ok()?.path.clone()
+    }
+
+    /// Ferme le projet affiché, sans question (la coquille a demandé avant, REQ-12).
+    pub fn close(&mut self) -> Result<(), UiError> {
+        if let Some(doc) = self.doc.take() {
+            self.execute("project.close", json!({ "doc": doc }))?;
+        }
+        self.tool = Tool::Select;
+        self.frame = None;
+        Ok(())
+    }
+
+    pub fn undo(&mut self) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute("history.undo", json!({ "doc": doc }))
+    }
+
+    pub fn redo(&mut self) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute("history.redo", json!({ "doc": doc }))
+    }
+
+    /// Niveaux du projet et niveau affiché (sélecteur de niveau).
+    pub fn levels(&mut self) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        let mut list = self.execute("level.list", json!({ "doc": doc }))?;
+        list["active"] = json!(self.active_level());
+        Ok(list)
+    }
+
+    fn active_level(&self) -> Option<ProjectId> {
+        let doc = self.doc.as_ref()?;
+        let ws = self.ws();
+        let p = &ws.doc(doc).ok()?.project;
+        plancraft_commands::view::view(&ws, doc, PLAN_VIEW)
+            .ok()?
+            .active_level(p)
+    }
+
+    /// Change le niveau affiché.
+    pub fn set_level(&mut self, level_id: ProjectId) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute(
+            "view.plan.set",
+            json!({ "doc": doc, "view_id": PLAN_VIEW, "level_id": level_id }),
+        )?;
+        self.restart_tool();
+        Ok(())
+    }
+
+    /// Taille de la vue centrale, en pixels physiques.
+    pub fn resize(&mut self, width: u32, height: u32) {
+        self.viewport = [width.max(1), height.max(1)];
+        if let Some(doc) = self.doc.clone() {
+            let _ = self.execute(
+                "view.plan.set",
+                json!({ "doc": doc, "view_id": PLAN_VIEW, "viewport": self.viewport }),
+            );
+        }
+    }
+
+    /// Cadre tout le niveau.
+    pub fn fit(&mut self) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute("view.fit", json!({ "doc": doc, "view_id": PLAN_VIEW }))
+            .map(|_| ())
+    }
+
+    /// Zoom d'un facteur autour du pixel `px` (molette).
+    pub fn zoom_at(&mut self, factor: f64, px: [f64; 2]) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        let center = self.to_world(px);
+        let mut input = json!({ "doc": doc, "view_id": PLAN_VIEW, "factor": factor });
+        if let Some(c) = center {
+            input["center"] = json!(c);
+        }
+        self.execute("view.zoom", input).map(|_| ())
+    }
+
+    /// Glisse la vue de `(dx, dy)` pixels (le dessin suit le pointeur).
+    pub fn pan_px(&mut self, dx: f64, dy: f64) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        let k = {
+            let ws = self.ws();
+            plancraft_commands::view::view(&ws, &doc, PLAN_VIEW)
+                .map(|v| v.px_per_mm())
+                .unwrap_or(1.0)
+        };
+        self.execute(
+            "view.pan",
+            json!({ "doc": doc, "view_id": PLAN_VIEW, "dx": -dx / k, "dy": dy / k }),
+        )
+        .map(|_| ())
+    }
+
+    fn view(&self) -> Option<plancraft_commands::view::PlanView> {
+        let doc = self.doc.as_ref()?;
+        let ws = self.ws();
+        let mut v = plancraft_commands::view::view(&ws, doc, PLAN_VIEW)
+            .ok()?
+            .clone();
+        v.viewport = self.viewport;
+        Some(v)
+    }
+
+    fn to_world(&self, px: [f64; 2]) -> Option<[f64; 2]> {
+        self.view().map(|v| v.to_world(px))
+    }
+
+    /// Outil actif.
+    pub fn tool(&self) -> &Tool {
+        &self.tool
+    }
+
+    /// Choisit l'outil : `select` ou `wall`.
+    pub fn set_tool(&mut self, name: &str) -> Result<(), UiError> {
+        self.tool = match name {
+            "wall" => {
+                let doc = self.doc_or_err()?;
+                let level = self.active_level().ok_or_else(|| UiError {
+                    code: "level_not_found".into(),
+                    message: i18n::translate(&self.lang, "app-no-level", &Default::default()),
+                    path: None,
+                })?;
+                let unit = {
+                    let ws = self.ws();
+                    ws.doc(&doc)
+                        .map(|d| d.project.display_units.length)
+                        .map_err(|e| self.error(&e))?
+                };
+                let mut t = WallTool::new(doc.clone(), level, unit);
+                self.tune(&mut t);
+                Tool::Wall(Box::new(t))
+            }
+            _ => Tool::Select,
+        };
+        Ok(())
+    }
+
+    /// Accrochage et fermeture à quelques pixels de l'échelle courante.
+    fn tune(&self, t: &mut WallTool) {
+        let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
+        t.snap_tolerance = SNAP_PX / k;
+        t.close_tolerance = SNAP_PX / k;
+        let ws = self.ws();
+        if let Ok(d) = ws.doc(&t.doc) {
+            t.snap_targets = wall_snap_targets(&d.project, t.level_id);
+        }
+    }
+
+    fn restart_tool(&mut self) {
+        if matches!(self.tool, Tool::Wall(_)) {
+            let _ = self.set_tool("wall");
+        }
+    }
+
+    /// Pointeur dans la vue : sélection par clic, ou point de l'outil en cours (REQ-04).
+    pub fn pointer(&mut self, event: Pointer) -> Result<(), UiError> {
+        let px = match event {
+            Pointer::Move(p) | Pointer::Click(p) => p,
+        };
+        let Some(world) = self.to_world(px) else {
+            return Ok(());
+        };
+        self.cursor = Some(world);
+        match (&mut self.tool, event) {
+            (Tool::Select, Pointer::Click(_)) => {
+                let hit = self.pick(px);
+                let doc = self.doc_or_err()?;
+                let ids: Vec<ProjectId> = hit.into_iter().collect();
+                self.execute(
+                    "selection.set",
+                    json!({ "doc": doc, "object_ids": ids, "mode": "replace" }),
+                )?;
+            }
+            (Tool::Select, Pointer::Move(_)) => {}
+            (Tool::Wall(_), _) => {
+                let ev = match event {
+                    Pointer::Move(_) => ToolEvent::Move(world),
+                    Pointer::Click(_) => ToolEvent::Click(world),
+                };
+                self.tool_event(ev)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Touche pour l'outil en cours : `Enter`, `Escape`, `Backspace` ou un caractère (longueur
+    /// tapée). Échap avec l'outil Sélection vide la sélection.
+    pub fn key(&mut self, key: &str) -> Result<(), UiError> {
+        let ev = match key {
+            "Enter" => ToolEvent::Enter,
+            "Escape" => ToolEvent::Escape,
+            "Backspace" => ToolEvent::Backspace,
+            k => match (k.chars().next(), k.chars().count()) {
+                (Some(c), 1) => ToolEvent::Char(c),
+                _ => return Ok(()),
+            },
+        };
+        match &self.tool {
+            Tool::Select if ev == ToolEvent::Escape => {
+                let doc = self.doc_or_err()?;
+                self.execute("selection.set", json!({ "doc": doc, "object_ids": [] }))?;
+                Ok(())
+            }
+            Tool::Select => Ok(()),
+            Tool::Wall(_) => self.tool_event(ev),
+        }
+    }
+
+    fn tool_event(&mut self, ev: ToolEvent) -> Result<(), UiError> {
+        let Tool::Wall(t) = &mut self.tool else {
+            return Ok(());
+        };
+        let call = t.handle(ev);
+        if let Some(call) = call {
+            self.execute(call.command, call.input)?;
+            // Nouveaux murs : nouvelles cibles d'accrochage.
+            if let Tool::Wall(mut t) = std::mem::replace(&mut self.tool, Tool::Select) {
+                self.tune(&mut t);
+                self.tool = Tool::Wall(t);
+            }
+        }
+        Ok(())
+    }
+
+    fn renderer(&mut self) -> Result<&mut PlanRenderer, UiError> {
+        if self.renderer.is_none() {
+            let r = PlanRenderer::new(self.adapter).map_err(|e| UiError {
+                code: "render_unavailable".into(),
+                message: e.to_string(),
+                path: None,
+            })?;
+            self.renderer = Some(r);
+        }
+        Ok(self.renderer.as_mut().expect("rendu créé"))
+    }
+
+    fn pick(&mut self, px: [f64; 2]) -> Option<ProjectId> {
+        let frame = self.frame.take()?;
+        let hit = self
+            .renderer()
+            .ok()
+            .and_then(|r| interactive::pick(r, &frame, px));
+        self.frame = Some(frame);
+        hit
+    }
+
+    /// Image de la vue plan, sélection et aperçu de l'outil tracés par-dessus ; `None` sans
+    /// projet.
+    pub fn frame(&mut self) -> Result<Option<&Image>, UiError> {
+        let Some(doc) = self.doc.clone() else {
+            return Ok(None);
+        };
+        let viewport = self.viewport;
+        let selection = self.selected_ids();
+        let preview = match &self.tool {
+            Tool::Wall(t) => t.preview(),
+            Tool::Select => Vec::new(),
+        };
+        let ws = self.workspace.clone();
+        let ws = ws.lock().unwrap_or_else(|e| e.into_inner());
+        let renderer = self.renderer()?;
+        let mut frame =
+            interactive::plan_frame(renderer, &ws, &doc, PLAN_VIEW, viewport).map_err(|e| {
+                UiError {
+                    code: e.code.clone(),
+                    message: e.code.clone(),
+                    path: (!e.path.is_empty()).then(|| e.path.clone()),
+                }
+            })?;
+        drop(ws);
+        frame.draw_selection(&selection);
+        if preview.len() >= 2 {
+            frame.draw_preview(&preview);
+        }
+        self.frame = Some(frame);
+        Ok(self.frame.as_ref().map(|f| &f.image))
+    }
+
+    fn selected_ids(&self) -> Vec<ProjectId> {
+        let Some(doc) = &self.doc else {
+            return Vec::new();
+        };
+        self.ws()
+            .doc(doc)
+            .map(|d| d.selection.clone())
+            .unwrap_or_default()
+    }
+
+    /// Sélection partagée (REQ-07).
+    pub fn selection(&mut self) -> Result<SelectionOutput, UiError> {
+        let doc = self.doc_or_err()?;
+        let out = {
+            let mut ws = self.ws();
+            self.registry
+                .execute("selection.get", json!({ "doc": doc }), &mut ws)
+                .map_err(|e| self.error(&e))?
+        };
+        serde_json::from_value(out.output).map_err(|e| UiError {
+            code: "invalid_output".into(),
+            message: e.to_string(),
+            path: None,
+        })
+    }
+
+    /// Formulaire de l'inspecteur pour le premier objet sélectionné (REQ-05).
+    pub fn inspector(&mut self) -> Result<Option<Form>, UiError> {
+        let doc = self.doc_or_err()?;
+        let sel = self.selection()?;
+        let Some(first) = sel.selection.first() else {
+            return Ok(None);
+        };
+        let Some(command) = &first.update_command else {
+            return Ok(None);
+        };
+        let (schema, object) = {
+            let mut ws = self.ws();
+            let describe = self
+                .registry
+                .execute("command.describe", json!({ "name": command }), &mut ws)
+                .map_err(|e| self.error(&e))?;
+            let object = self
+                .registry
+                .execute(
+                    "object.get",
+                    json!({ "doc": doc, "object_id": first.id }),
+                    &mut ws,
+                )
+                .map_err(|e| self.error(&e))?;
+            (
+                describe.output["input_schema"].clone(),
+                object.output["object"].clone(),
+            )
+        };
+        Ok(Some(Form {
+            object_id: first.id.to_string(),
+            category: first.category.clone(),
+            command: command.clone(),
+            id_field: inspector::id_field(&schema).unwrap_or_default(),
+            fields: inspector::fields(&schema, &object["properties"]),
+        }))
+    }
+
+    /// Modifie une propriété de l'objet inspecté par sa commande `*.update` (REQ-06).
+    pub fn set_property(&mut self, field: &str, value: Value) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        let form = self.inspector()?.ok_or_else(|| UiError {
+            code: "object_not_found".into(),
+            message: i18n::translate(&self.lang, "inspector-empty", &Default::default()),
+            path: None,
+        })?;
+        let input = inspector::update_input(&doc, &form, field, value);
+        self.execute(&form.command, input)
+    }
+
+    /// Lignes `from..to` du journal (liste virtualisée, REQ-13).
+    pub fn log_rows(&self, from: usize, to: usize) -> Vec<LogEntry> {
+        self.log
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .rows(from, to)
+    }
+
+    pub fn log_len(&self) -> usize {
+        self.log.lock().unwrap_or_else(|e| e.into_inner()).len()
+    }
+
+    /// Barre d'état.
+    pub fn status(&self) -> Status {
+        let v = self.view();
+        let (project, path) = match &self.doc {
+            Some(doc) => {
+                let ws = self.ws();
+                match ws.doc(doc) {
+                    Ok(d) => (Some(d.project.name.clone()), d.path.clone()),
+                    Err(_) => (None, None),
+                }
+            }
+            None => (None, None),
+        };
+        Status {
+            project,
+            path,
+            modified: self.modified(),
+            tool: self.tool.name(),
+            scale: v.as_ref().map(|v| format!("1:{}", v.scale)),
+            zoom: v.as_ref().map(|v| (v.zoom * 100.0).round()),
+            level_id: self.active_level(),
+            cursor: self.cursor,
+            drawing_length: match &self.tool {
+                Tool::Wall(t) => t.current_length(),
+                Tool::Select => None,
+            },
+            assistants: self.assistants.load(Ordering::SeqCst),
+            log_len: self.log_len(),
+        }
+    }
+
+    /// Textes de l'interface dans la langue de l'application (REQ-10).
+    pub fn strings(&self) -> BTreeMap<String, String> {
+        ui_strings(&self.lang)
+    }
+
+    /// Ouvre le pont `mcp --connect` sur le moteur `runtime` (REQ-14).
+    pub fn start_bridge(&self, runtime: &tokio::runtime::Handle) -> Result<Bridge, UiError> {
+        let log = self.log.clone();
+        let generation = self.generation.clone();
+        let observer = Arc::new(move |name: &str, outcome: CallOutcome| {
+            let error = match outcome {
+                CallOutcome::Error => Some("error".to_owned()),
+                CallOutcome::InputRequired => Some("input_required".to_owned()),
+                CallOutcome::Ok | CallOutcome::Task => None,
+            };
+            log.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(name, LogOrigin::Mcp, error);
+            generation.fetch_add(1, Ordering::SeqCst);
+        });
+        let server = PlanCraftServer::with_shared(self.workspace.clone(), &self.lang)
+            .with_observer(observer);
+        let assistants = self.assistants.clone();
+        let generation = self.generation.clone();
+        let on_change = Arc::new(move |n: usize| {
+            assistants.store(n, Ordering::SeqCst);
+            generation.fetch_add(1, Ordering::SeqCst);
+        });
+        let env = self.env.clone();
+        runtime
+            .block_on(bridge::start(server, env.as_ref(), on_change))
+            .map_err(|e| UiError {
+                code: "bridge_unavailable".into(),
+                message: e.to_string(),
+                path: None,
+            })
+    }
+
+    /// Ferme le pont et retire son fichier.
+    pub fn stop_bridge(&self, bridge: Bridge) {
+        bridge.close(self.env.as_ref());
+    }
+
+    /// Le document affiché a-t-il été fermé par l'assistant ?
+    pub fn sync_doc(&mut self) {
+        if let Some(doc) = &self.doc {
+            if self.ws().doc(doc).is_err() {
+                self.doc = None;
+                self.frame = None;
+                self.tool = Tool::Select;
+            }
+        }
+    }
+}
+
+/// Textes de l'interface de la langue `lang` : clés `app-*`, `menu-*`, `inspector-*`,
+/// `dialog-unsaved-*`, `tool-*`, `status-*`, `log-*`, repli sur le français.
+pub fn ui_strings(lang: &str) -> BTreeMap<String, String> {
+    let mut out = plancraft_i18n::messages(plancraft_i18n::DEFAULT_LANG).unwrap_or_default();
+    if let Some(m) = plancraft_i18n::messages(lang) {
+        out.extend(m);
+    }
+    out.retain(|k, _| UI_PREFIXES.iter().any(|p| k.starts_with(p)));
+    out
+}

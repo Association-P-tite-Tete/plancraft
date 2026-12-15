@@ -1,0 +1,145 @@
+//! Vue plan interactive de l'application de bureau (S14.1) : image de la vue telle qu'elle est
+//! réglée (centre, zoom, niveau), sélection par clic et surimpressions (objets sélectionnés,
+//! aperçu de l'outil en cours) tracées sur l'image sans refaire le pavage.
+
+use plancraft_commands::{CommandError, Workspace};
+use plancraft_model::ProjectId;
+
+use crate::command::{plan_drawing_as_set, RenderInput};
+use crate::scene::{Point, Scene};
+use crate::{Image, PlanRenderer};
+use plancraft_commands::view::PlanView;
+
+/// Couleur des objets sélectionnés (bleu), RGBA.
+pub const SELECTION_RGBA: [u8; 4] = [37, 99, 235, 255];
+/// Couleur de l'aperçu d'outil (orange), RGBA.
+pub const PREVIEW_RGBA: [u8; 4] = [234, 88, 12, 255];
+
+/// Image d'une vue plan et ce qu'il faut pour y retrouver les objets.
+pub struct PlanFrame {
+    pub image: Image,
+    /// Vue rendue (centre, zoom, taille).
+    pub view: PlanView,
+    /// Niveau montré.
+    pub level: Option<ProjectId>,
+    scene: Scene,
+}
+
+impl PlanFrame {
+    /// Point du projet (mm) sous un pixel de l'image.
+    pub fn to_world(&self, px: [f64; 2]) -> Point {
+        self.view.to_world(px)
+    }
+
+    /// Pixel de l'image d'un point du projet (mm).
+    pub fn to_screen(&self, p: Point) -> [f64; 2] {
+        self.view.to_screen(p)
+    }
+
+    /// Contours dessinés des objets `ids`, en mm.
+    pub fn outlines(&self, ids: &[ProjectId]) -> Vec<Vec<Point>> {
+        self.scene
+            .items
+            .iter()
+            .filter(|it| ids.contains(&it.object_id) && Some(it.level_id) == self.level)
+            .map(|it| {
+                let mut pts = it.shape.points().to_vec();
+                if matches!(it.shape, crate::scene::Shape::Polygon(_)) {
+                    if let Some(first) = pts.first().copied() {
+                        pts.push(first);
+                    }
+                }
+                pts
+            })
+            .collect()
+    }
+
+    /// Trace les objets sélectionnés par-dessus l'image.
+    pub fn draw_selection(&mut self, ids: &[ProjectId]) {
+        for line in self.outlines(ids) {
+            let px: Vec<[f64; 2]> = line.iter().map(|p| self.view.to_screen(*p)).collect();
+            draw_polyline(&mut self.image, &px, 3.0, SELECTION_RGBA);
+        }
+    }
+
+    /// Trace l'aperçu d'un outil (points en mm) par-dessus l'image.
+    pub fn draw_preview(&mut self, points: &[Point]) {
+        let px: Vec<[f64; 2]> = points.iter().map(|p| self.view.to_screen(*p)).collect();
+        draw_polyline(&mut self.image, &px, 2.0, PREVIEW_RGBA);
+        for p in &px {
+            draw_disc(&mut self.image, *p, 3.0, PREVIEW_RGBA);
+        }
+    }
+}
+
+/// Image de la vue plan `view_id` du document, à la taille `viewport` (pixels physiques), sans
+/// recadrage : la vue garde son centre et son zoom.
+pub fn plan_frame(
+    renderer: &mut PlanRenderer,
+    ws: &Workspace,
+    doc: &str,
+    view_id: &str,
+    viewport: [u32; 2],
+) -> Result<PlanFrame, CommandError> {
+    let input = RenderInput {
+        doc: doc.to_owned(),
+        view: view_id.to_owned(),
+        level_id: None,
+        bbox: None,
+        object_ids: None,
+        width: Some(viewport[0]),
+        height: Some(viewport[1]),
+        labels: false,
+    };
+    let viewport = [viewport[0].max(1), viewport[1].max(1)];
+    let d = plan_drawing_as_set(ws, &input, viewport)?;
+    let image = renderer.render_full(&d.scene, &d.view, d.level, d.ghost, &d.underlays);
+    Ok(PlanFrame {
+        image,
+        view: d.view,
+        level: d.level,
+        scene: d.scene,
+    })
+}
+
+/// Objet sous le pixel `px` de l'image, à 4 pixels près.
+pub fn pick(renderer: &mut PlanRenderer, frame: &PlanFrame, px: [f64; 2]) -> Option<ProjectId> {
+    renderer
+        .pick(&frame.scene, &frame.view, frame.level, px)
+        .map(|i| frame.scene.items[i].object_id)
+        .filter(|id| !id.is_nil())
+}
+
+/// Ligne brisée d'épaisseur `width` pixels.
+pub fn draw_polyline(img: &mut Image, points: &[[f64; 2]], width: f64, rgba: [u8; 4]) {
+    for w in points.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let len = (b[0] - a[0]).hypot(b[1] - a[1]);
+        // Pas d'un demi-pixel ; segment borné pour une vue très zoomée.
+        let steps = ((len * 2.0).ceil() as usize).clamp(1, 20_000);
+        for i in 0..=steps {
+            let t = i as f64 / steps as f64;
+            let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            draw_disc(img, p, width / 2.0, rgba);
+        }
+    }
+}
+
+/// Disque plein de rayon `r` pixels.
+pub fn draw_disc(img: &mut Image, c: [f64; 2], r: f64, rgba: [u8; 4]) {
+    let (w, h) = (img.width as i64, img.height as i64);
+    let (x0, x1) = ((c[0] - r).floor() as i64, (c[0] + r).ceil() as i64);
+    let (y0, y1) = ((c[1] - r).floor() as i64, (c[1] + r).ceil() as i64);
+    if x1 < 0 || y1 < 0 || x0 >= w || y0 >= h {
+        return;
+    }
+    for y in y0.max(0)..=y1.min(h - 1) {
+        for x in x0.max(0)..=x1.min(w - 1) {
+            let (dx, dy) = (x as f64 + 0.5 - c[0], y as f64 + 0.5 - c[1]);
+            if dx * dx + dy * dy <= r * r {
+                let i = ((y * w + x) * 4) as usize;
+                img.rgba[i..i + 4].copy_from_slice(&rgba);
+            }
+        }
+    }
+}
