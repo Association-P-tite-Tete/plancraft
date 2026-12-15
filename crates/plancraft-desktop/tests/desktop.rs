@@ -40,6 +40,22 @@ fn app(dir: &Dir) -> Desktop {
     d
 }
 
+/// Rendu de la vue, ou `None` quand la machine n'a aucun adaptateur (runner macOS virtualisé
+/// sans Metal). En CI Linux, `PLANCRAFT_REQUIRE_GPU=1` rend l'adaptateur obligatoire.
+fn render(d: &mut Desktop) -> Option<plancraft_render::Image> {
+    match d.frame() {
+        Ok(img) => Some(img.expect("image").clone()),
+        Err(e)
+            if e.code == "render_unavailable"
+                && std::env::var_os("PLANCRAFT_REQUIRE_GPU").is_none() =>
+        {
+            eprintln!("rendu ignoré, aucun adaptateur : {e:?}");
+            None
+        }
+        Err(e) => panic!("rendu : {e:?}"),
+    }
+}
+
 fn walls(d: &mut Desktop) -> Vec<Value> {
     let doc = d.doc().unwrap().to_owned();
     let out = d
@@ -79,8 +95,9 @@ fn req03_opens_a_file_with_project_open() {
         "{commands:?}"
     );
     // REQ-02 : une image de la vue centrale est rendue pour le projet ouvert.
-    let img = d.frame().unwrap().expect("image");
-    assert_eq!((img.width, img.height), (800, 600));
+    if let Some(img) = render(&mut d) {
+        assert_eq!((img.width, img.height), (800, 600));
+    }
 }
 
 #[test]
@@ -110,7 +127,9 @@ fn req05_req06_inspector_edits_through_update_command() {
     draw_wall(&mut d);
     d.set_tool("select").unwrap();
     // Le rendu sert au clic : le mur est sous le milieu du tracé.
-    d.frame().unwrap();
+    if render(&mut d).is_none() {
+        return;
+    }
     d.pointer(Pointer::Click([400.0, 300.0])).unwrap();
     let sel = d.selection().unwrap();
     assert_eq!(sel.object_ids.len(), 1, "mur sélectionné par clic");
@@ -156,11 +175,14 @@ fn req07_selection_is_drawn_in_the_view() {
             .filter(|&(x, y)| img.pixel(x, y) == plancraft_render::interactive::SELECTION_RGBA)
             .count()
     };
-    let none = blue(d.frame().unwrap().unwrap());
+    let Some(before) = render(&mut d) else {
+        return;
+    };
+    let none = blue(&before);
     let doc = d.doc().unwrap().to_owned();
     d.execute("selection.set", json!({ "doc": doc, "object_ids": [id] }))
         .unwrap();
-    let some = blue(d.frame().unwrap().unwrap());
+    let some = blue(&render(&mut d).expect("image"));
     assert_eq!(none, 0);
     assert!(some > 100, "{some} pixels de sélection");
     // Échap vide la sélection.
