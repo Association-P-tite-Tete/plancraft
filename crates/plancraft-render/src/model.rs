@@ -4,7 +4,8 @@
 
 use plancraft_geom::WallFrame;
 use plancraft_model::{
-    HingeSide, Opening, OpeningKind, Project, ProjectId, RoomState, ShutterBox, WallSide,
+    HingeSide, Opening, OpeningKind, PipeNetwork, Project, ProjectId, RoomState, ShutterBox,
+    WallSide,
 };
 
 use crate::scene::{Item, Layer, Point, Scene, Shape};
@@ -174,6 +175,26 @@ pub fn plan_scene(p: &Project) -> Scene {
         }
         // Objets de bibliothèque (S14.4/REQ-04), sous les symboles électriques.
         items.extend(crate::object::items(level));
+        // Réseaux de plomberie (S09.2/REQ-09) : un trait par réseau (eau froide, eau chaude,
+        // évacuation), au-dessus des appareils sanitaires.
+        for x in &level.pipes {
+            let line: Vec<Point> = x.points.iter().map(|q| [q[0], q[1]]).collect();
+            let category = match x.network {
+                PipeNetwork::Cold => "pipe_cold",
+                PipeNetwork::Hot => "pipe_hot",
+                PipeNetwork::Waste => "pipe_waste",
+            };
+            items.push(Item {
+                text: None,
+                object_id: x.id,
+                level_id: level.id,
+                category: category.into(),
+                version: fingerprint(&line),
+                shape: Shape::Polyline(line),
+                layers: Vec::new(),
+                stroke: true,
+            });
+        }
         // Appareils électriques (S08.1/REQ-07).
         items.extend(crate::elec::items(p, level));
         for upper in p

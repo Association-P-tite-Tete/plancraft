@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie un tronçon de réseau : tracé, diamètre, matériau.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "pipe_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "diameter_mm": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "doc": {
+        "type": "string"
+      },
+      "material": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "pipe_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "points": {
+        "description": "Nouveau tracé (raccordé comme à la création).",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "pipe_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Crossing": {
+        "description": "Traversée d'un mur ou d'un plancher par un tronçon (REQ-10).",
+        "properties": {
+          "element_id": {
+            "description": "Mur ou plancher traversé ; absent pour un plancher que le modèle ne décrit pas.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/CrossingKind"
+          },
+          "point": {
+            "description": "Point de la traversée `[x, y, z]`, en mm du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "segment": {
+            "description": "Rang du segment (entre les points `segment` et `segment + 1`).",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "segment",
+          "kind",
+          "point"
+        ],
+        "type": "object"
+      },
+      "CrossingKind": {
+        "description": "Élément traversé par un tronçon (REQ-10).",
+        "enum": [
+          "wall",
+          "floor"
+        ],
+        "type": "string"
+      },
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Retour commun de `plumb.pipe.create` et `plumb.pipe.update`.",
+    "properties": {
+      "connected_to": {
+        "description": "Appareils raccordés au tronçon (REQ-02).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "crossings": {
+        "description": "Traversées de murs et de planchers (REQ-10).",
+        "items": {
+          "$ref": "#/$defs/Crossing"
+        },
+        "type": "array"
+      },
+      "diameter_mm": {
+        "description": "Diamètre du tronçon ; pour une évacuation sans diamètre saisi, le minimum du référentiel\npour les appareils en amont (REQ-05).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "pipe_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "points": {
+        "description": "Points enregistrés, raccordements faits (REQ-02, REQ-03).",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "type": "array"
+      },
+      "slope_pct": {
+        "description": "Pente de chaque segment d'une évacuation en %, dans le sens d'écoulement (REQ-04) ;\n`null` pour une descente verticale.",
+        "items": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "warnings": {
+        "description": "Règles non vérifiées utilisées.",
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "pipe_id",
+      "points",
+      "connected_to",
+      "crossings",
+      "warnings"
+    ],
+    "title": "PipeOutput",
+    "type": "object"
+  },
+  "title": "plumb.pipe.update"
+}

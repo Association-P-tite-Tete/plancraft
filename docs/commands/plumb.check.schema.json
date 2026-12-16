@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Contrôle les évacuations : pentes hors de la plage du référentiel, contre-pentes, diamètres trop petits.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string"
+      },
+      "level_id": {
+        "default": null,
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "CheckInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Issue": {
+        "properties": {
+          "expected": {
+            "description": "Valeur attendue (borne de la plage, diamètre minimal) ; absente pour une contre-pente\nsans règle de pente.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/IssueKind"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "pipe_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "rule_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "segment": {
+            "description": "Rang du segment en défaut ; absent pour un défaut du tronçon entier (diamètre).",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "severity": {
+            "$ref": "#/$defs/Severity",
+            "description": "`error` pour une contre-pente, `warning` sinon."
+          },
+          "value": {
+            "description": "Valeur relevée : pente en %, diamètre en mm.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "pipe_id",
+          "level_id",
+          "kind",
+          "severity",
+          "value"
+        ],
+        "type": "object"
+      },
+      "IssueKind": {
+        "description": "Défaut d'un tronçon d'évacuation.",
+        "oneOf": [
+          {
+            "const": "slope_low",
+            "description": "Pente sous le minimum du référentiel (REQ-06).",
+            "type": "string"
+          },
+          {
+            "const": "slope_high",
+            "description": "Pente au-dessus du maximum du référentiel (REQ-06).",
+            "type": "string"
+          },
+          {
+            "const": "counter_slope",
+            "description": "Segment qui remonte dans le sens d'écoulement (REQ-08), toujours en erreur.",
+            "type": "string"
+          },
+          {
+            "const": "diameter_small",
+            "description": "Diamètre sous le minimum de l'appareil le plus exigeant en amont (REQ-07).",
+            "type": "string"
+          }
+        ]
+      },
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "Severity": {
+        "enum": [
+          "warning",
+          "error"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "issues": {
+        "items": {
+          "$ref": "#/$defs/Issue"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "description": "Règles non vérifiées utilisées, ou absentes pour le pays du projet\n(`rule_missing_for_country` : le contrôle correspondant n'est pas fait).",
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "issues",
+      "warnings"
+    ],
+    "title": "CheckOutput",
+    "type": "object"
+  },
+  "title": "plumb.check"
+}

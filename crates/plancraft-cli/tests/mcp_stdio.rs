@@ -349,7 +349,7 @@ fn s23_1_packs_de_regles() {
         .expect("pack FR listé")
         .clone();
     assert!(fr["version"].as_str().is_some_and(|v| !v.is_empty()));
-    assert_eq!(fr["rules"], 11);
+    assert_eq!(fr["rules"], 13);
     assert!(fr["verified"].as_u64().unwrap() >= 1);
     let xx = concat!(
         env!("CARGO_MANIFEST_DIR"),

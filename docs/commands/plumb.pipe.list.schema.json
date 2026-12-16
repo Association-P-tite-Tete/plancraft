@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les tronçons de réseau avec leurs raccordements, leurs pentes et leurs traversées de murs et de planchers.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "PipeNetwork": {
+        "description": "Réseau d'un tronçon de plomberie (S09.2).",
+        "oneOf": [
+          {
+            "const": "cold",
+            "description": "Eau froide.",
+            "type": "string"
+          },
+          {
+            "const": "hot",
+            "description": "Eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "waste",
+            "description": "Évacuation des eaux usées et des eaux vannes.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string"
+      },
+      "level_id": {
+        "default": null,
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "network": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PipeNetwork"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Crossing": {
+        "description": "Traversée d'un mur ou d'un plancher par un tronçon (REQ-10).",
+        "properties": {
+          "element_id": {
+            "description": "Mur ou plancher traversé ; absent pour un plancher que le modèle ne décrit pas.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/CrossingKind"
+          },
+          "point": {
+            "description": "Point de la traversée `[x, y, z]`, en mm du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "segment": {
+            "description": "Rang du segment (entre les points `segment` et `segment + 1`).",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "segment",
+          "kind",
+          "point"
+        ],
+        "type": "object"
+      },
+      "CrossingKind": {
+        "description": "Élément traversé par un tronçon (REQ-10).",
+        "enum": [
+          "wall",
+          "floor"
+        ],
+        "type": "string"
+      },
+      "ListedPipe": {
+        "properties": {
+          "connected_to": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "crossings": {
+            "items": {
+              "$ref": "#/$defs/Crossing"
+            },
+            "type": "array"
+          },
+          "diameter_mm": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "length_mm": {
+            "description": "Longueur développée en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "material": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "network": {
+            "$ref": "#/$defs/PipeNetwork"
+          },
+          "pipe_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "slope_pct": {
+            "items": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "upstream": {
+            "description": "Appareils en amont (évacuation).",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "pipe_id",
+          "level_id",
+          "network",
+          "points",
+          "length_mm",
+          "connected_to",
+          "upstream",
+          "crossings"
+        ],
+        "type": "object"
+      },
+      "PipeNetwork": {
+        "description": "Réseau d'un tronçon de plomberie (S09.2).",
+        "oneOf": [
+          {
+            "const": "cold",
+            "description": "Eau froide.",
+            "type": "string"
+          },
+          {
+            "const": "hot",
+            "description": "Eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "waste",
+            "description": "Évacuation des eaux usées et des eaux vannes.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "pipes": {
+        "items": {
+          "$ref": "#/$defs/ListedPipe"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "pipes"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "plumb.pipe.list"
+}

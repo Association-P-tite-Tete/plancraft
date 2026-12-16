@@ -121,4 +121,5 @@ error-unsupported-version = La version { $version } n'est pas prise en charge ; 
 error-desktop-not-running = Aucune application PlanCraft ouverte : lancez l'application de bureau, puis relancez « plancraft-cli mcp --connect ».
 error-item-not-found = L'objet « { $item_id } » n'est pas dans la bibliothèque.
 error-fixture-not-found = L'appareil sanitaire « { $fixture_id } » n'existe pas.
+error-pipe-not-found = Le tronçon de réseau « { $pipe_id } » n'existe pas.
 error-object-not-resizable = L'objet « { $item_id } » a une taille fixe.

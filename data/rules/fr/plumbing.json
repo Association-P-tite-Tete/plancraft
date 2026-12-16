@@ -1,0 +1,73 @@
+{
+  "comment": "Pack France, domaine plomberie (S09.2). Diamètres minimaux d'évacuation par appareil et plage de pente des évacuations : valeurs usuelles publiées par les guides publics de plomberie qui reprennent la NF DTU 60.11 (texte payant, non consulté, aucun extrait recopié). Non vérifiées : vérification humaine par S18.6.",
+  "rules": [
+    {
+      "id": "fr.plumbing.waste_slope",
+      "country": "FR",
+      "domain": "plumbing",
+      "summary": {
+        "fr": "Pente des canalisations d'évacuation : plage à respecter, en centimètres de dénivelé par mètre de longueur (pourcentage).",
+        "en": "Slope of drain pipes: range to respect, in centimetres of drop per metre of length (percentage)."
+      },
+      "nature": "practice",
+      "versions": [
+        {
+          "valid_from": "1900-01-01",
+          "parameters": {
+            "min_slope": {"value": 1, "unit": "%"},
+            "max_slope": {"value": 3, "unit": "%"}
+          },
+          "source": {
+            "text": "NF DTU 60.11 (évacuations d'eaux usées et d'eaux vannes), valeurs usuelles reprises par les guides publics de plomberie",
+            "article": "pente des collecteurs",
+            "version": "usage courant (à confirmer)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {"name": "pente des évacuations", "date": "2026-12-16", "parameters": {"min_slope": 1, "max_slope": 3}}
+      ]
+    },
+    {
+      "id": "fr.plumbing.waste_diameter",
+      "country": "FR",
+      "domain": "plumbing",
+      "summary": {
+        "fr": "Diamètre extérieur minimal de l'évacuation de chaque type d'appareil sanitaire.",
+        "en": "Minimum outside diameter of the drain of each type of sanitary fixture."
+      },
+      "nature": "practice",
+      "versions": [
+        {
+          "valid_from": "1900-01-01",
+          "parameters": {
+            "washbasin": {"value": 32, "unit": "mm"},
+            "basin": {"value": 32, "unit": "mm"},
+            "bidet": {"value": 32, "unit": "mm"},
+            "shower": {"value": 40, "unit": "mm"},
+            "shower_tray": {"value": 40, "unit": "mm"},
+            "bathtub": {"value": 40, "unit": "mm"},
+            "sink": {"value": 40, "unit": "mm"},
+            "washing_machine": {"value": 40, "unit": "mm"},
+            "dishwasher": {"value": 40, "unit": "mm"},
+            "water_heater": {"value": 32, "unit": "mm"},
+            "wc": {"value": 100, "unit": "mm"},
+            "wall_hung_wc": {"value": 100, "unit": "mm"}
+          },
+          "source": {
+            "text": "NF DTU 60.11 (évacuations d'eaux usées et d'eaux vannes), valeurs usuelles reprises par les guides publics de plomberie",
+            "article": "diamètres des branchements d'appareils",
+            "version": "usage courant (à confirmer)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {"name": "lavabo", "date": "2026-12-16", "parameters": {"washbasin": 32}},
+        {"name": "douche", "date": "2026-12-16", "parameters": {"shower": 40}},
+        {"name": "WC", "date": "2026-12-16", "parameters": {"wc": 100}}
+      ]
+    }
+  ]
+}

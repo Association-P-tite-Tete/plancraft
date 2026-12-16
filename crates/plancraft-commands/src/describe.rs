@@ -251,6 +251,21 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
             full,
         });
     }
+    // Tronçons de plomberie (S09.2) : réseau, diamètre, longueur (raccordements, pentes et
+    // traversées : `plumb.pipe.list`).
+    for x in &level.pipes {
+        let full = serde_json::to_value(x).unwrap_or_default();
+        let summary = props(&full, &["network", "diameter_mm"]);
+        let plan: Vec<[f64; 2]> = x.points.iter().map(|q| [q[0], q[1]]).collect();
+        out.push(ObjectRef {
+            id: x.id,
+            category: "pipe",
+            level_id: level.id,
+            bbox: bbox_of(&plan, 20.0),
+            summary,
+            full,
+        });
+    }
     // Objets de bibliothèque (S14.4) : la taille aussi en largeur, profondeur, hauteur (champs
     // de `object.update`).
     for o in &level.objects {

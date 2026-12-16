@@ -21,3 +21,11 @@ plumb-fixture-kind-outdoor_tap = Outdoor tap
 plumb-connection-cold = Cold water
 plumb-connection-hot = Hot water
 plumb-connection-waste = Waste
+
+# Water supply and drain networks (S09.2)
+plumb-pipe-create-summary = Draws a network run (cold water, hot water, drain); its ends connect to nearby fixtures and runs, and a drain gets the minimum diameter of its fixtures.
+plumb-pipe-update-summary = Changes a network run: path, diameter, material.
+plumb-pipe-delete-summary = Deletes a network run.
+plumb-pipe-restore-summary = Restores the network runs of a level (undo).
+plumb-pipe-list-summary = Lists network runs with their connections, slopes and wall and floor crossings.
+plumb-check-summary = Checks drains: slopes outside the referential range, back-falls, diameters too small.

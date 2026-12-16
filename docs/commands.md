@@ -70,7 +70,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
-| Plomberie (`plumb.*`) | [`plumb.fixture.delete`](#plumbfixturedelete), [`plumb.fixture.list`](#plumbfixturelist), [`plumb.fixture.place`](#plumbfixtureplace), [`plumb.fixture.update`](#plumbfixtureupdate) |
+| Plomberie (`plumb.*`) | [`plumb.check`](#plumbcheck), [`plumb.fixture.delete`](#plumbfixturedelete), [`plumb.fixture.list`](#plumbfixturelist), [`plumb.fixture.place`](#plumbfixtureplace), [`plumb.fixture.update`](#plumbfixtureupdate), [`plumb.pipe.create`](#plumbpipecreate), [`plumb.pipe.delete`](#plumbpipedelete), [`plumb.pipe.list`](#plumbpipelist), [`plumb.pipe.restore`](#plumbpiperestore), [`plumb.pipe.update`](#plumbpipeupdate) |
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
@@ -2233,6 +2233,7 @@ Entrée :
 | `level_id` | texte ou `null` | non | Identifiant imposé (annulation d'une suppression, rejeu) ; par défaut un nouveau. |
 | `name` | texte | oui | Nom, unique dans le projet (`R+1`). |
 | `objects` | tableau de PlacedObject ou `null` | non | Objets de bibliothèque (S14.4), pour rétablir un niveau supprimé. |
+| `pipes` | tableau de Pipe ou `null` | non | Tronçons de plomberie (S09.2), pour rétablir un niveau supprimé. |
 | `room_counter` | entier ou `null` (min 0) | non | Compteur de pièces à remettre (annulation de `level.delete`). |
 | `rooms` | tableau de Room ou `null` | non | Pièces à remettre sur le niveau (annulation de `level.delete`). |
 | `slab_openings` | tableau de SlabOpening ou `null` | non | Trémies à remettre (annulation de `level.delete`). |
@@ -3691,10 +3692,41 @@ entre de plus de 1 mm dans un mur est posé quand même, avec l'avertissement
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `plumb.check` | read | Contrôle les évacuations : pentes hors de la plage du référentiel, contre-pentes, diamètres trop petits. |
 | `plumb.fixture.delete` | write | Supprime un appareil sanitaire. |
 | `plumb.fixture.list` | read | Liste les appareils sanitaires avec leur type, leur pièce et leurs raccordements. |
 | `plumb.fixture.place` | write | Pose un appareil sanitaire avec ses points de raccordement ; près d'un mur, il s'y adosse. |
 | `plumb.fixture.update` | write | Modifie un appareil sanitaire : type, position, orientation, dimensions, mur d'adossement. |
+| `plumb.pipe.create` | write | Trace un tronçon de réseau (eau froide, eau chaude, évacuation) ; ses extrémités se raccordent aux appareils et aux tronçons proches, et une évacuation reçoit le diamètre minimal de ses appareils. |
+| `plumb.pipe.delete` | write | Supprime un tronçon de réseau. |
+| `plumb.pipe.list` | read | Liste les tronçons de réseau avec leurs raccordements, leurs pentes et leurs traversées de murs et de planchers. |
+| `plumb.pipe.restore` | write | Rétablit les tronçons de réseau d'un niveau (annulation). |
+| `plumb.pipe.update` | write | Modifie un tronçon de réseau : tracé, diamètre, matériau. |
+
+### `plumb.check`
+
+**read** : Contrôle les évacuations : pentes hors de la plage du référentiel, contre-pentes, diamètres trop petits.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`)
+- Story : S09.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `level_id` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `issues` | tableau de Issue | oui |  |
+| `warnings` | tableau de RuleWarning | oui | Règles non vérifiées utilisées, ou absentes pour le pays du projet (`rule_missing_for_country` : le contrôle correspondant n'est pas fait). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/plumb.check.schema.json`](commands/plumb.check.schema.json)
 
 ### `plumb.fixture.delete`
 
@@ -3726,6 +3758,32 @@ Schéma : [`commands/plumb.fixture.delete.schema.json`](commands/plumb.fixture.d
 - En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{fixtures: [{fixture_id, level_id, kind, item_id, room_id?, point, rotation_deg, size, elevation, wall_id?, connections, warnings?}]}` ; par niveau, dans l'ordre de pose
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S09.1
+
+Réseaux d'eau et d'évacuation (S09.2). Un tronçon est une polyligne en 3D d'un réseau (`cold`
+eau froide, `hot` eau chaude, `waste` évacuation) posée sur un niveau : points `[x, y, z]` en mm,
+`z` altitude de l'axe au-dessus du dessus du plancher du niveau (négative en dessous), diamètre
+extérieur et matériau facultatifs. Format v39 (`Level.pipes`).
+
+Raccordement : à la création ou à la mise à jour, une extrémité à moins de 50 mm (en plan) d'un
+point de raccordement d'appareil du même réseau y est portée, son altitude gardée ; sinon, une
+extrémité à moins de 50 mm (en 3D) d'un autre tronçon du même réseau est portée sur lui. Les
+raccordements, le sens d'écoulement, les pentes et les traversées sont recalculés à la lecture : un
+tronçon ne suit pas un appareil déplacé.
+
+Sens d'écoulement d'une évacuation : déduit du graphe, jamais de l'ordre de saisie. Un tronçon
+raccordé à un appareil s'en éloigne ; un tronçon qui part du bout aval d'un tronçon orienté le
+prolonge ; un tronçon qui aboutit ailleurs sur un tronçon orienté s'y déverse. Sans appareil en
+amont, l'eau va de l'extrémité la plus haute vers la plus basse. Pente d'un segment : dénivelé sur
+longueur en plan, en %, positive quand il descend ; `null` pour une descente plus raide que 45°
+(chute).
+
+Référentiel (INV-7) : `<pays>.plumbing.waste_diameter` (diamètre extérieur minimal par type
+d'appareil) et `<pays>.plumbing.waste_slope` (`min_slope`, `max_slope` en %). Pack FR : valeurs
+usuelles publiques de la NF DTU 60.11, non vérifiées (avertissement `rule_unverified`).
+
+Traversées (pour les métrés) : un mur est traversé quand un segment entre dans son emprise entre
+le sol et le haut du mur ; un plancher quand un segment passe le milieu de son épaisseur (plancher
+du niveau, ou du niveau au-dessus).
 
 Entrée :
 
@@ -3819,6 +3877,149 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `fixture_not_found`, `invalid_input`, `wall_not_found`.
 
 Schéma : [`commands/plumb.fixture.update.schema.json`](commands/plumb.fixture.update.schema.json)
+
+### `plumb.pipe.create`
+
+**write** : Trace un tronçon de réseau (eau froide, eau chaude, évacuation) ; ses extrémités se raccordent aux appareils et aux tronçons proches, et une évacuation reçoit le diamètre minimal de ses appareils.
+
+- En bref : entrée `{doc, level_id, network, points: [[x, y, z]…], diameter_mm?, material?, pipe_id?}` ; au moins deux points distincts ; une évacuation sans diamètre reçoit le minimum du référentiel pour les appareils en amont ; sortie `{pipe_id, points, connected_to: [fixture_id], diameter_mm?, slope_pct?: [pente|null], crossings?: [{segment, kind: "wall"|"floor", element_id?, point}], warnings?}` ; inverse : `plumb.pipe.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
+- Story : S09.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `diameter_mm` | nombre ou `null` | non | Diamètre extérieur en mm ; absent sur une évacuation raccordée : minimum du référentiel (REQ-05). |
+| `doc` | texte | oui |  |
+| `level_id` | texte | oui |  |
+| `material` | texte ou `null` | non |  |
+| `network` | `cold`, `hot`, `waste` | oui |  |
+| `pipe_id` | texte ou `null` | non | Identifiant imposé (rejeu de l'historique) ; absent : nouvel identifiant. |
+| `points` | tableau de tableau de nombre | oui | Points `[x, y, z]` en mm : `z` altitude de l'axe au-dessus du dessus du plancher du niveau (REQ-03). Au moins deux points. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `connected_to` | tableau de texte | oui | Appareils raccordés au tronçon (REQ-02). |
+| `crossings` | tableau de Crossing | oui | Traversées de murs et de planchers (REQ-10). |
+| `diameter_mm` | nombre ou `null` | non | Diamètre du tronçon ; pour une évacuation sans diamètre saisi, le minimum du référentiel pour les appareils en amont (REQ-05). |
+| `pipe_id` | texte | oui |  |
+| `points` | tableau de tableau de nombre | oui | Points enregistrés, raccordements faits (REQ-02, REQ-03). |
+| `slope_pct` | tableau de nombre ou `null` ou `null` | non | Pente de chaque segment d'une évacuation en %, dans le sens d'écoulement (REQ-04) ; `null` pour une descente verticale. |
+| `warnings` | tableau de RuleWarning | oui | Règles non vérifiées utilisées. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/plumb.pipe.create.schema.json`](commands/plumb.pipe.create.schema.json)
+
+### `plumb.pipe.delete`
+
+**write** : Supprime un tronçon de réseau.
+
+- En bref : entrée `{doc, pipe_id}` ; sortie `{}` ; inverse : `plumb.pipe.restore`
+- Erreurs : `doc_not_found`, `pipe_not_found`
+- Story : S09.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `pipe_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `pipe_not_found`.
+
+Schéma : [`commands/plumb.pipe.delete.schema.json`](commands/plumb.pipe.delete.schema.json)
+
+### `plumb.pipe.list`
+
+**read** : Liste les tronçons de réseau avec leurs raccordements, leurs pentes et leurs traversées de murs et de planchers.
+
+- En bref : entrée `{doc, level_id?, network?}` ; sortie `{pipes: [{pipe_id, level_id, network, points, diameter_mm?, material?, length_mm, connected_to, upstream?, slope_pct?, crossings?}]}` ; `upstream` : appareils en amont d'une évacuation
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S09.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `level_id` | texte ou `null` | non |  |
+| `network` | `cold`, `hot`, `waste` ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `pipes` | tableau de ListedPipe | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/plumb.pipe.list.schema.json`](commands/plumb.pipe.list.schema.json)
+
+### `plumb.pipe.restore`
+
+**write** : Rétablit les tronçons de réseau d'un niveau (annulation).
+
+- En bref : entrée `{doc, level_id, pipes}` ; remplace les tronçons du niveau (annulation de `plumb.pipe.*`) ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S09.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `level_id` | texte | oui |  |
+| `pipes` | tableau de Pipe | oui | Tronçons du niveau, tels quels. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/plumb.pipe.restore.schema.json`](commands/plumb.pipe.restore.schema.json)
+
+### `plumb.pipe.update`
+
+**write** : Modifie un tronçon de réseau : tracé, diamètre, matériau.
+
+- En bref : entrée `{doc, pipe_id, points?, diameter_mm?, material?}` ; un nouveau tracé est raccordé comme à la création ; sortie comme `plumb.pipe.create` ; inverse : `plumb.pipe.restore`
+- Erreurs : `doc_not_found`, `pipe_not_found`, `invalid_input`
+- Story : S09.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `diameter_mm` | nombre ou `null` | non |  |
+| `doc` | texte | oui |  |
+| `material` | texte ou `null` | non |  |
+| `pipe_id` | texte | oui |  |
+| `points` | tableau de tableau de nombre ou `null` | non | Nouveau tracé (raccordé comme à la création). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `connected_to` | tableau de texte | oui | Appareils raccordés au tronçon (REQ-02). |
+| `crossings` | tableau de Crossing | oui | Traversées de murs et de planchers (REQ-10). |
+| `diameter_mm` | nombre ou `null` | non | Diamètre du tronçon ; pour une évacuation sans diamètre saisi, le minimum du référentiel pour les appareils en amont (REQ-05). |
+| `pipe_id` | texte | oui |  |
+| `points` | tableau de tableau de nombre | oui | Points enregistrés, raccordements faits (REQ-02, REQ-03). |
+| `slope_pct` | tableau de nombre ou `null` ou `null` | non | Pente de chaque segment d'une évacuation en %, dans le sens d'écoulement (REQ-04) ; `null` pour une descente verticale. |
+| `warnings` | tableau de RuleWarning | oui | Règles non vérifiées utilisées. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `pipe_not_found`.
+
+Schéma : [`commands/plumb.pipe.update.schema.json`](commands/plumb.pipe.update.schema.json)
 
 ## Pricebook (`pricebook.*`)
 
