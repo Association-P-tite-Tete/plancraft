@@ -263,6 +263,10 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
         let item = crate::object::item_of(o);
         let category = item.map_or("furniture", |i| i.layer.kind());
         let mut summary = props(&full, &["item_id", "size", "rotation_deg", "elevation"]);
+        if let Some(f) = crate::plumbing::fixture_of(o) {
+            // Appareil sanitaire (S09.1) : son type (raccordements : `plumb.fixture.list`).
+            summary.insert("fixture_kind".into(), json!(f.kind));
+        }
         if let Some(i) = item {
             summary.insert(
                 "name".into(),

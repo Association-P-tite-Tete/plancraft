@@ -1714,6 +1714,37 @@
    "source": "https://github.com/Association-P-tite-Tete/plancraft"
   },
   {
+   "id": "basin-countertop",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    500,
+    380,
+    150
+   ],
+   "elevation": 850,
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "shower-tray-90",
+   "category": "bathroom",
+   "subcategory": "sanitary",
+   "layer": "plumbing",
+   "mounting": "floor",
+   "size": [
+    900,
+    900,
+    40
+   ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
    "id": "vanity-single",
    "category": "bathroom",
    "subcategory": "furniture",
@@ -3041,6 +3072,22 @@
     600,
     1500
    ],
+   "license": "MIT OR Apache-2.0",
+   "author": "Contributeurs PlanCraft",
+   "source": "https://github.com/Association-P-tite-Tete/plancraft"
+  },
+  {
+   "id": "outdoor-tap",
+   "category": "outdoor",
+   "subcategory": "water",
+   "layer": "plumbing",
+   "mounting": "wall",
+   "size": [
+    80,
+    160,
+    140
+   ],
+   "elevation": 500,
    "license": "MIT OR Apache-2.0",
    "author": "Contributeurs PlanCraft",
    "source": "https://github.com/Association-P-tite-Tete/plancraft"

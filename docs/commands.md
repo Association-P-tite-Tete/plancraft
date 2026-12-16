@@ -70,6 +70,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
+| Plomberie (`plumb.*`) | [`plumb.fixture.delete`](#plumbfixturedelete), [`plumb.fixture.list`](#plumbfixturelist), [`plumb.fixture.place`](#plumbfixtureplace), [`plumb.fixture.update`](#plumbfixtureupdate) |
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
@@ -3661,6 +3662,163 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/planning_area.report.schema.json`](commands/planning_area.report.schema.json)
+
+## Plomberie (`plumb.*`)
+
+Appareils sanitaires et points d'eau (S09.1). Un appareil sanitaire est un objet de la
+bibliothèque (S14.4) dont l'article appartient à un type du catalogue `data/plumbing/fixtures.json` :
+`washbasin` (lavabo), `basin` (vasque à poser), `shower` (douche), `shower_tray` (receveur),
+`bathtub` (baignoire), `wc` (WC posé), `wall_hung_wc` (WC suspendu), `bidet`, `sink` (évier),
+`washing_machine` (lave-linge), `dishwasher` (lave-vaisselle), `water_heater` (ballon d'eau
+chaude), `outdoor_tap` (robinet extérieur) ; libellés `plumb-fixture-kind-<type>`. Le type donne
+l'article posé par défaut (ses dimensions sont les dimensions par défaut), d'autres articles du
+même type (douche 80, 120…), l'adossement au mur et les points de raccordement. Un article d'un
+type sanitaire posé par `library.place` est aussi un appareil : `plumb.fixture.list` le liste.
+Les appareils se manipulent aussi avec les commandes `object.*`.
+
+Adossement : comme un objet mural de la bibliothèque, un appareil posé à moins de 200 mm d'une
+face de mur (mesurés depuis son dos), ou sur le mur imposé par `wall_id`, s'adosse à la face,
+devant vers la pièce, et suit le mur quand il bouge.
+
+Raccordements (`cold` eau froide, `hot` eau chaude, `waste` évacuation) : calculés à la lecture
+d'après la position, l'orientation et la taille de l'appareil ; position en plan (mm du niveau)
+et hauteur au-dessus du sol fini. Valeurs courantes de pose, sans portée réglementaire. Le plan
+les marque d'un cercle (eau froide), d'un cercle barré (eau chaude) ou d'un carré (évacuation).
+
+Pièce : celle qui contient le centre de l'appareil. Chevauchement : un appareil dont l'emprise
+entre de plus de 1 mm dans un mur est posé quand même, avec l'avertissement
+`fixture_overlaps_wall` (un par mur).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `plumb.fixture.delete` | write | Supprime un appareil sanitaire. |
+| `plumb.fixture.list` | read | Liste les appareils sanitaires avec leur type, leur pièce et leurs raccordements. |
+| `plumb.fixture.place` | write | Pose un appareil sanitaire avec ses points de raccordement ; près d'un mur, il s'y adosse. |
+| `plumb.fixture.update` | write | Modifie un appareil sanitaire : type, position, orientation, dimensions, mur d'adossement. |
+
+### `plumb.fixture.delete`
+
+**write** : Supprime un appareil sanitaire.
+
+- En bref : entrée `{doc, fixture_id}` ; sortie `{}` ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `fixture_not_found`
+- Story : S09.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `fixture_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `fixture_not_found`, `invalid_input`.
+
+Schéma : [`commands/plumb.fixture.delete.schema.json`](commands/plumb.fixture.delete.schema.json)
+
+### `plumb.fixture.list`
+
+**read** : Liste les appareils sanitaires avec leur type, leur pièce et leurs raccordements.
+
+- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{fixtures: [{fixture_id, level_id, kind, item_id, room_id?, point, rotation_deg, size, elevation, wall_id?, connections, warnings?}]}` ; par niveau, dans l'ordre de pose
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S09.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `level_id` | texte ou `null` | non |  |
+| `room_id` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `fixtures` | tableau de ListedFixture | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/plumb.fixture.list.schema.json`](commands/plumb.fixture.list.schema.json)
+
+### `plumb.fixture.place`
+
+**write** : Pose un appareil sanitaire avec ses points de raccordement ; près d'un mur, il s'y adosse.
+
+- En bref : entrée `{doc, level_id, kind, point: [x, y], rotation_deg?, width?, depth?, height?, wall_id?, fixture_id?}` ; dimensions en mm, par défaut celles du type ; sortie `{fixture_id, item_id, point, rotation_deg, size, room_id?, wall_id?, connections: [{kind, point, height}], warnings}` ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found`, `invalid_input` (type inconnu, dimension nulle)
+- Story : S09.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `depth` | nombre ou `null` | non | Profondeur en mm. |
+| `doc` | texte | oui |  |
+| `fixture_id` | texte ou `null` | non | Identifiant imposé (rejeu, annulation). |
+| `height` | nombre ou `null` | non | Hauteur en mm. |
+| `kind` | `bidet`, `washbasin`, `basin`, `shower`, `shower_tray`, `bathtub`, `wc`, `wall_hung_wc`, `sink`, `washing_machine`, `dishwasher`, `water_heater`, `outdoor_tap` | oui |  |
+| `level_id` | texte | oui |  |
+| `point` | tableau de nombre | oui | Centre de l'emprise en mm ; un appareil près d'un mur s'y adosse (REQ-04). |
+| `rotation_deg` | nombre ou `null` | non | Orientation en degrés (0 : le devant regarde vers +y) ; un appareil adossé regarde vers la pièce. |
+| `wall_id` | texte ou `null` | non | Mur auquel adosser l'appareil, quelle que soit la distance. |
+| `width` | nombre ou `null` | non | Largeur en mm ; par défaut celle du type. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `connections` | tableau de Connection | oui |  |
+| `fixture_id` | texte | oui |  |
+| `item_id` | texte | oui | Article de la bibliothèque posé. |
+| `point` | tableau de nombre | oui |  |
+| `room_id` | texte ou `null` | non |  |
+| `rotation_deg` | nombre | oui |  |
+| `size` | tableau de nombre | oui |  |
+| `wall_id` | texte ou `null` | non |  |
+| `warnings` | tableau de Warning | oui | `fixture_overlaps_wall` pour chaque mur chevauché : l'appareil est posé quand même. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `wall_not_found`.
+
+Schéma : [`commands/plumb.fixture.place.schema.json`](commands/plumb.fixture.place.schema.json)
+
+### `plumb.fixture.update`
+
+**write** : Modifie un appareil sanitaire : type, position, orientation, dimensions, mur d'adossement.
+
+- En bref : entrée `{doc, fixture_id, kind?, point?, rotation_deg?, width?, depth?, height?, wall_id?}` ; un nouveau type prend l'article et les dimensions par défaut de ce type, sauf dimensions données ; un nouveau point ou mur réadosse l'appareil ; une rotation le détache du mur ; sortie `{fixture_id, connections, warnings}` ; inverse : `object.restore`
+- Erreurs : `doc_not_found`, `fixture_not_found` (objet absent ou qui n'est pas un appareil sanitaire), `wall_not_found`, `invalid_input`
+- Story : S09.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `depth` | nombre ou `null` | non |  |
+| `doc` | texte | oui |  |
+| `fixture_id` | texte | oui |  |
+| `height` | nombre ou `null` | non |  |
+| `kind` | `bidet`, `washbasin`, `basin`, `shower`, `shower_tray`, `bathtub`, `wc`, `wall_hung_wc`, `sink`, `washing_machine`, `dishwasher`, `water_heater`, `outdoor_tap` ou `null` | non | Nouveau type : l'appareil prend l'article et la taille par défaut du type, sauf tailles données. |
+| `point` | tableau de nombre ou `null` | non | Centre de l'emprise en mm ; l'appareil se ré-adosse au mur le plus proche. |
+| `rotation_deg` | nombre ou `null` | non | Orientation en degrés ; un appareil adossé qui tourne se détache du mur. |
+| `wall_id` | texte ou `null` | non | Mur auquel adosser l'appareil. |
+| `width` | nombre ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `connections` | tableau de Connection | oui |  |
+| `fixture_id` | texte | oui |  |
+| `warnings` | tableau de Warning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `fixture_not_found`, `invalid_input`, `wall_not_found`.
+
+Schéma : [`commands/plumb.fixture.update.schema.json`](commands/plumb.fixture.update.schema.json)
 
 ## Pricebook (`pricebook.*`)
 

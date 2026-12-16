@@ -1,0 +1,284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les appareils sanitaires avec leur type, leur pièce et leurs raccordements.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string"
+      },
+      "level_id": {
+        "default": null,
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "room_id": {
+        "default": null,
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Connection": {
+        "description": "Point de raccordement d'un appareil posé (REQ-03).",
+        "properties": {
+          "height": {
+            "description": "Hauteur au-dessus du sol fini, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "kind": {
+            "$ref": "#/$defs/ConnectionKind"
+          },
+          "point": {
+            "description": "Position en plan, en mm du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "point",
+          "height"
+        ],
+        "type": "object"
+      },
+      "ConnectionKind": {
+        "description": "Réseau d'un raccordement (REQ-03).",
+        "oneOf": [
+          {
+            "const": "cold",
+            "description": "Eau froide.",
+            "type": "string"
+          },
+          {
+            "const": "hot",
+            "description": "Eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "waste",
+            "description": "Évacuation.",
+            "type": "string"
+          }
+        ]
+      },
+      "FixtureKind": {
+        "description": "Type d'appareil sanitaire (REQ-02).",
+        "oneOf": [
+          {
+            "enum": [
+              "bidet"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "washbasin",
+            "description": "Lavabo.",
+            "type": "string"
+          },
+          {
+            "const": "basin",
+            "description": "Vasque à poser.",
+            "type": "string"
+          },
+          {
+            "const": "shower",
+            "description": "Douche (receveur et paroi).",
+            "type": "string"
+          },
+          {
+            "const": "shower_tray",
+            "description": "Receveur de douche seul.",
+            "type": "string"
+          },
+          {
+            "const": "bathtub",
+            "description": "Baignoire.",
+            "type": "string"
+          },
+          {
+            "const": "wc",
+            "description": "WC posé.",
+            "type": "string"
+          },
+          {
+            "const": "wall_hung_wc",
+            "description": "WC suspendu.",
+            "type": "string"
+          },
+          {
+            "const": "sink",
+            "description": "Évier.",
+            "type": "string"
+          },
+          {
+            "const": "washing_machine",
+            "description": "Lave-linge.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "water_heater",
+            "description": "Ballon d'eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "outdoor_tap",
+            "description": "Robinet extérieur.",
+            "type": "string"
+          }
+        ]
+      },
+      "ListedFixture": {
+        "properties": {
+          "connections": {
+            "items": {
+              "$ref": "#/$defs/Connection"
+            },
+            "type": "array"
+          },
+          "elevation": {
+            "format": "double",
+            "type": "number"
+          },
+          "fixture_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/FixtureKind"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "point": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rotation_deg": {
+            "format": "double",
+            "type": "number"
+          },
+          "size": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/$defs/Warning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fixture_id",
+          "level_id",
+          "kind",
+          "item_id",
+          "point",
+          "rotation_deg",
+          "size",
+          "elevation",
+          "connections",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "fixtures": {
+        "items": {
+          "$ref": "#/$defs/ListedFixture"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "fixtures"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "plumb.fixture.list"
+}

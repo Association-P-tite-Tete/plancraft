@@ -267,6 +267,10 @@ library-item-washbasin = Wall-hung washbasin
 library-item-washbasin-keywords = washbasin, sink, basin
 library-item-washbasin-pedestal = Pedestal washbasin
 library-item-washbasin-pedestal-keywords = washbasin, pedestal sink
+library-item-basin-countertop = Countertop basin
+library-item-basin-countertop-keywords = basin, countertop basin, washbasin, bathroom
+library-item-shower-tray-90 = Shower tray 90 × 90
+library-item-shower-tray-90-keywords = shower tray, shower, bathroom
 library-item-vanity-single = Vanity unit
 library-item-vanity-single-keywords = vanity unit, washbasin, bathroom
 library-item-vanity-double = Double vanity unit
@@ -443,6 +447,8 @@ library-item-compost-bin = Compost bin
 library-item-compost-bin-keywords = compost bin, composter
 library-item-woodpile = Log store
 library-item-woodpile-keywords = log store, firewood, woodpile
+library-item-outdoor-tap = Outdoor tap
+library-item-outdoor-tap-keywords = tap, faucet, garden, water, outdoor
 
 # Library commands (S14.4)
 library-list-summary = Lists the library objects, by category, with their thumbnail.

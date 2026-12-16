@@ -1,0 +1,31 @@
+{
+  "description": "Types d'appareils sanitaires (S09.1) : objet de la bibliothèque posé par défaut, autres objets du même type, adossement au mur, points de raccordement. Position d'un raccordement en mm dans le repère de l'appareil : x depuis l'axe (vers la droite du devant), y depuis le dos (from: back) ou depuis le centre (from: center) ; height au-dessus du sol fini. Valeurs courantes de pose, sans portée réglementaire.",
+  "fixtures": [
+    {"kind": "washbasin", "item": "washbasin", "items": ["washbasin-pedestal"], "against_wall": true,
+     "connections": [{"kind": "cold", "x": -100, "y": 0, "height": 550}, {"kind": "hot", "x": 100, "y": 0, "height": 550}, {"kind": "waste", "x": 0, "y": 0, "height": 450}]},
+    {"kind": "basin", "item": "basin-countertop", "items": [], "against_wall": true,
+     "connections": [{"kind": "cold", "x": -100, "y": 0, "height": 550}, {"kind": "hot", "x": 100, "y": 0, "height": 550}, {"kind": "waste", "x": 0, "y": 0, "height": 450}]},
+    {"kind": "shower", "item": "shower-90", "items": ["shower-80", "shower-120", "shower-140", "shower-walkin"], "against_wall": true,
+     "connections": [{"kind": "cold", "x": -75, "y": 0, "height": 1050}, {"kind": "hot", "x": 75, "y": 0, "height": 1050}, {"kind": "waste", "x": 0, "y": 0, "from": "center", "height": 0}]},
+    {"kind": "shower_tray", "item": "shower-tray-90", "items": [], "against_wall": true,
+     "connections": [{"kind": "waste", "x": 0, "y": 0, "from": "center", "height": 0}]},
+    {"kind": "bathtub", "item": "bathtub-170", "items": ["bathtub-160", "bathtub-180", "bathtub-corner", "bathtub-freestanding"], "against_wall": true,
+     "connections": [{"kind": "cold", "x": -75, "y": 0, "height": 750}, {"kind": "hot", "x": 75, "y": 0, "height": 750}, {"kind": "waste", "x": 0, "y": 150, "height": 50}]},
+    {"kind": "wc", "item": "wc", "items": [], "against_wall": true,
+     "connections": [{"kind": "cold", "x": -150, "y": 0, "height": 150}, {"kind": "waste", "x": 0, "y": 0, "height": 180}]},
+    {"kind": "wall_hung_wc", "item": "wc-wall", "items": [], "against_wall": true,
+     "connections": [{"kind": "cold", "x": -100, "y": 0, "height": 1000}, {"kind": "waste", "x": 0, "y": 0, "height": 230}]},
+    {"kind": "bidet", "item": "bidet", "items": [], "against_wall": true,
+     "connections": [{"kind": "cold", "x": -75, "y": 0, "height": 150}, {"kind": "hot", "x": 75, "y": 0, "height": 150}, {"kind": "waste", "x": 0, "y": 0, "height": 100}]},
+    {"kind": "sink", "item": "kitchen-sink-cabinet", "items": ["laundry-sink"], "against_wall": true,
+     "connections": [{"kind": "cold", "x": -100, "y": 0, "height": 500}, {"kind": "hot", "x": 100, "y": 0, "height": 500}, {"kind": "waste", "x": 0, "y": 0, "height": 450}]},
+    {"kind": "washing_machine", "item": "washing-machine", "items": [], "against_wall": true,
+     "connections": [{"kind": "cold", "x": -150, "y": 0, "height": 900}, {"kind": "waste", "x": 150, "y": 0, "height": 700}]},
+    {"kind": "dishwasher", "item": "dishwasher", "items": [], "against_wall": true,
+     "connections": [{"kind": "cold", "x": -150, "y": 0, "height": 300}, {"kind": "waste", "x": 150, "y": 0, "height": 500}]},
+    {"kind": "water_heater", "item": "water-heater", "items": [], "against_wall": true,
+     "connections": [{"kind": "cold", "x": -100, "y": 0, "height": 150}, {"kind": "hot", "x": 100, "y": 0, "height": 150}, {"kind": "waste", "x": 0, "y": 0, "height": 100}]},
+    {"kind": "outdoor_tap", "item": "outdoor-tap", "items": [], "against_wall": true,
+     "connections": [{"kind": "cold", "x": 0, "y": 0, "height": 600}]}
+  ]
+}
