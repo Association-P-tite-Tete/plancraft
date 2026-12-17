@@ -96,3 +96,6 @@ error-item-not-found = Object "{ $item_id }" is not in the library.
 error-fixture-not-found = Plumbing fixture "{ $fixture_id }" does not exist.
 error-pipe-not-found = Network run "{ $pipe_id }" does not exist.
 error-object-not-resizable = Object "{ $item_id }" has a fixed size.
+error-panel-not-found = Electrical panel "{ $panel_id }" does not exist.
+error-circuit-not-found = Circuit "{ $circuit_id }" does not exist.
+error-equipment-not-found = Panel equipment "{ $equipment_id }" does not exist.

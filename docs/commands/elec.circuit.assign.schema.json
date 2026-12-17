@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Rattache des appareils à un circuit ; un appareil déjà rattaché quitte son circuit.",
+  "errors": [
+    "circuit_not_found",
+    "command_not_found",
+    "device_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "circuit_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "device_ids": {
+        "description": "Appareils électriques à rattacher (S08.1).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "doc": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "circuit_id",
+      "device_ids"
+    ],
+    "title": "AssignInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Moved": {
+        "properties": {
+          "circuit_id": {
+            "description": "Circuit dont l'appareil a été retiré (REQ-04).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "device_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "circuit_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "assigned": {
+        "description": "Appareils rattachés au circuit par cet appel.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "moved_from": {
+        "items": {
+          "$ref": "#/$defs/Moved"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "assigned",
+      "moved_from"
+    ],
+    "title": "AssignOutput",
+    "type": "object"
+  },
+  "title": "elec.circuit.assign"
+}

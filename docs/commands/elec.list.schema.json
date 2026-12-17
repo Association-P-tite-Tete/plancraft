@@ -241,7 +241,7 @@
       "ListedDevice": {
         "properties": {
           "circuit_id": {
-            "description": "Circuit d'alimentation (S08.3) ; absent tant qu'aucun circuit n'existe.",
+            "description": "Circuit d'alimentation (S08.3) ; absent si l'appareil n'est rattaché à aucun circuit.",
             "format": "uuid",
             "type": [
               "string",

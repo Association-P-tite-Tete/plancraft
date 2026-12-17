@@ -278,6 +278,11 @@
             "type": "string"
           },
           {
+            "const": "diagram",
+            "description": "Schéma unifilaire d'un tableau électrique (S08.3).",
+            "type": "string"
+          },
+          {
             "const": "missing",
             "description": "La vue posée n'existe plus (élévation ou coupe supprimée) : cadre vide.",
             "type": "string"

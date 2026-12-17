@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ajoute un équipement au tableau : interrupteur différentiel, parafoudre, protection de recharge de véhicule, contacteur jour/nuit, coffret de communication.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "panel_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "PanelEquipmentKind": {
+        "description": "Sorte d'équipement d'un tableau (S08.3/REQ-05, REQ-06).",
+        "oneOf": [
+          {
+            "const": "rcd",
+            "description": "Interrupteur différentiel : les circuits s'y rattachent.",
+            "type": "string"
+          },
+          {
+            "const": "surge",
+            "description": "Parafoudre.",
+            "type": "string"
+          },
+          {
+            "const": "ev",
+            "description": "Protection d'un point de recharge de véhicule électrique.",
+            "type": "string"
+          },
+          {
+            "const": "contactor",
+            "description": "Contacteur jour/nuit (heures creuses).",
+            "type": "string"
+          },
+          {
+            "const": "comm",
+            "description": "Coffret de communication.",
+            "type": "string"
+          }
+        ]
+      },
+      "RcdType": {
+        "description": "Type d'un interrupteur différentiel.",
+        "enum": [
+          "AC",
+          "A",
+          "F"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string"
+      },
+      "equipment_id": {
+        "description": "Identifiant imposé (rejeu) ; absent : nouvel identifiant.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "kind": {
+        "$ref": "#/$defs/PanelEquipmentKind"
+      },
+      "label": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "panel_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "rating_a": {
+        "description": "Calibre en A (défaut 40 pour un différentiel).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "rcd_type": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RcdType"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Type d'un différentiel (défaut `AC`)."
+      },
+      "sensitivity_ma": {
+        "description": "Sensibilité d'un différentiel en mA (défaut 30).",
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "panel_id",
+      "kind"
+    ],
+    "title": "AddDeviceInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "equipment_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "equipment_id"
+    ],
+    "title": "AddDeviceOutput",
+    "type": "object"
+  },
+  "title": "elec.panel.add_device"
+}

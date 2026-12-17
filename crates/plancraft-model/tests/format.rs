@@ -1639,3 +1639,51 @@ fn s09_2_troncons_v39() {
     let v38 = json!({"levels": []});
     assert_eq!(plancraft_model::v38_to_v39(v38.clone()).unwrap(), v38);
 }
+
+/// S08.3 : tableaux électriques, équipements et circuits (format v40), relus à l'identique ; un
+/// fichier v39 n'a rien à réécrire.
+#[test]
+fn s08_3_tableaux_v40() {
+    use plancraft_model::{
+        CircuitUsage, ElecCircuit, ElecPanel, PanelEquipment, PanelEquipmentKind, ProjectId,
+        RcdType,
+    };
+    let mut p = sample();
+    let level_id = p.levels[0].id;
+    p.electrical_panels.push(ElecPanel {
+        id: ProjectId::from_u128(98),
+        name: "Tableau 1".into(),
+        level_id,
+        point: [5800.0, 600.0],
+        rows: 3,
+        gtl: true,
+        equipment: vec![PanelEquipment {
+            id: ProjectId::from_u128(99),
+            kind: PanelEquipmentKind::Rcd,
+            rcd_type: Some(RcdType::A),
+            sensitivity_ma: Some(30),
+            rating_a: Some(40.0),
+            label: None,
+        }],
+        circuits: vec![ElecCircuit {
+            id: ProjectId::from_u128(100),
+            number: 1,
+            usage: CircuitUsage::Cooking,
+            section_mm2: 6.0,
+            breaker_a: 32.0,
+            rcd_id: Some(ProjectId::from_u128(99)),
+            devices: vec![],
+            label: Some("Plaque".into()),
+        }],
+        circuit_counter: 1,
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let panel = &v["electrical_panels"][0];
+    assert_eq!(panel["equipment"][0]["rcd_type"], "A");
+    assert_eq!(panel["circuits"][0]["usage"], "cooking");
+    assert!(panel["circuits"][0].get("devices").is_none(), "vide omis");
+    let v39 = json!({"levels": []});
+    assert_eq!(plancraft_model::v39_to_v40(v39.clone()).unwrap(), v39);
+}

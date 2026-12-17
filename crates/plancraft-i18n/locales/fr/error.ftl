@@ -123,3 +123,6 @@ error-item-not-found = L'objet « { $item_id } » n'est pas dans la bibliothèqu
 error-fixture-not-found = L'appareil sanitaire « { $fixture_id } » n'existe pas.
 error-pipe-not-found = Le tronçon de réseau « { $pipe_id } » n'existe pas.
 error-object-not-resizable = L'objet « { $item_id } » a une taille fixe.
+error-panel-not-found = Le tableau électrique « { $panel_id } » n'existe pas.
+error-circuit-not-found = Le circuit « { $circuit_id } » n'existe pas.
+error-equipment-not-found = L'équipement de tableau « { $equipment_id } » n'existe pas.

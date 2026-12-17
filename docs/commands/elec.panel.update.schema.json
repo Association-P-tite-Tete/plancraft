@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie un tableau électrique : nom, niveau, position, rangées, gaine technique.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "panel_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string"
+      },
+      "gtl": {
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "panel_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "point": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "rows": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "panel_id"
+    ],
+    "title": "PanelUpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "panel_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "panel_id"
+    ],
+    "title": "PanelIdOutput",
+    "type": "object"
+  },
+  "title": "elec.panel.update"
+}

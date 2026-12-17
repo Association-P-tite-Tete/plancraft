@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Détache des appareils de leur circuit.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "device_ids": {
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "doc": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "device_ids"
+    ],
+    "title": "UnassignInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Moved": {
+        "properties": {
+          "circuit_id": {
+            "description": "Circuit dont l'appareil a été retiré (REQ-04).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "device_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "circuit_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "assigned": {
+        "description": "Appareils rattachés au circuit par cet appel.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "moved_from": {
+        "items": {
+          "$ref": "#/$defs/Moved"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "assigned",
+      "moved_from"
+    ],
+    "title": "AssignOutput",
+    "type": "object"
+  },
+  "title": "elec.circuit.unassign"
+}

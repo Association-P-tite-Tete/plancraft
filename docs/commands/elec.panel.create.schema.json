@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée un tableau électrique sur un niveau : position, rangées, gaine technique logement.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string"
+      },
+      "gtl": {
+        "description": "Tableau en gaine technique logement.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "name": {
+        "description": "Nom ; défaut : nom traduit « Tableau » suivi de son rang.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "panel_id": {
+        "description": "Identifiant imposé (rejeu) ; absent : nouvel identifiant.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "point": {
+        "description": "Position en plan, en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "rows": {
+        "description": "Rangées de modules (défaut 1).",
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "point"
+    ],
+    "title": "PanelCreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "panel_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "panel_id",
+      "name"
+    ],
+    "title": "PanelCreateOutput",
+    "type": "object"
+  },
+  "title": "elec.panel.create"
+}

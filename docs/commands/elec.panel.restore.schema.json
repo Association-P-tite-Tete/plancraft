@@ -1,0 +1,304 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les tableaux électriques tels qu'ils étaient (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "CircuitUsage": {
+        "description": "Usage d'un circuit (S08.3/REQ-02) : il choisit la section et le calibre proposés.",
+        "oneOf": [
+          {
+            "enum": [
+              "lighting",
+              "sockets",
+              "oven",
+              "washing_machine",
+              "dishwasher",
+              "dryer",
+              "freezer",
+              "water_heater",
+              "heating",
+              "shutters",
+              "ventilation",
+              "other"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "worktop_sockets",
+            "description": "Prises du plan de travail de la cuisine.",
+            "type": "string"
+          },
+          {
+            "const": "cooking",
+            "description": "Plaque de cuisson ou cuisinière.",
+            "type": "string"
+          },
+          {
+            "const": "ev_charging",
+            "description": "Recharge de véhicule électrique.",
+            "type": "string"
+          }
+        ]
+      },
+      "ElecCircuit": {
+        "additionalProperties": false,
+        "description": "Circuit d'un tableau (S08.3).",
+        "properties": {
+          "breaker_a": {
+            "description": "Calibre du disjoncteur en A.",
+            "format": "double",
+            "minimum": 0.1,
+            "type": "number"
+          },
+          "devices": {
+            "description": "Appareils électriques rattachés (S08.1), sur n'importe quel niveau.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "label": {
+            "description": "Repère libre (ex. `Chambres`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "description": "Numéro du circuit dans son tableau, à partir de 1, jamais redonné (REQ-08).",
+            "format": "uint32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "rcd_id": {
+            "description": "Interrupteur différentiel du tableau qui protège le circuit.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "section_mm2": {
+            "description": "Section des conducteurs en mm².",
+            "format": "double",
+            "minimum": 0.1,
+            "type": "number"
+          },
+          "usage": {
+            "$ref": "#/$defs/CircuitUsage"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "usage",
+          "section_mm2",
+          "breaker_a"
+        ],
+        "type": "object"
+      },
+      "ElecPanel": {
+        "additionalProperties": false,
+        "description": "Tableau électrique (S08.3) : position en plan, gaine technique, rangées, équipements et\ncircuits.",
+        "properties": {
+          "circuit_counter": {
+            "description": "Numéros de circuit déjà donnés : le prochain circuit prend le suivant, et un numéro n'est\njamais redonné après une suppression.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "circuits": {
+            "description": "Circuits, dans l'ordre de création.",
+            "items": {
+              "$ref": "#/$defs/ElecCircuit"
+            },
+            "type": "array"
+          },
+          "equipment": {
+            "description": "Équipements du tableau : interrupteurs différentiels, parafoudre, protection de recharge,\ncontacteur jour/nuit, coffret de communication.",
+            "items": {
+              "$ref": "#/$defs/PanelEquipment"
+            },
+            "type": "array"
+          },
+          "gtl": {
+            "description": "Tableau dans une gaine technique logement (GTL).",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7) ; il sert aussi d'identifiant de vue au schéma unifilaire.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "level_id": {
+            "description": "Niveau où le tableau est posé.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Nom affiché (ex. `Tableau principal`).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "point": {
+            "description": "Position en plan, en mm dans le repère du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rows": {
+            "description": "Nombre de rangées de modules.",
+            "format": "uint32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "level_id",
+          "point",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "PanelEquipment": {
+        "additionalProperties": false,
+        "description": "Équipement d'un tableau.",
+        "properties": {
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/PanelEquipmentKind"
+          },
+          "label": {
+            "description": "Repère libre.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rating_a": {
+            "description": "Calibre en A.",
+            "format": "double",
+            "minimum": 0.1,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rcd_type": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RcdType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Type d'un différentiel."
+          },
+          "sensitivity_ma": {
+            "description": "Sensibilité d'un différentiel, en mA.",
+            "format": "uint32",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "PanelEquipmentKind": {
+        "description": "Sorte d'équipement d'un tableau (S08.3/REQ-05, REQ-06).",
+        "oneOf": [
+          {
+            "const": "rcd",
+            "description": "Interrupteur différentiel : les circuits s'y rattachent.",
+            "type": "string"
+          },
+          {
+            "const": "surge",
+            "description": "Parafoudre.",
+            "type": "string"
+          },
+          {
+            "const": "ev",
+            "description": "Protection d'un point de recharge de véhicule électrique.",
+            "type": "string"
+          },
+          {
+            "const": "contactor",
+            "description": "Contacteur jour/nuit (heures creuses).",
+            "type": "string"
+          },
+          {
+            "const": "comm",
+            "description": "Coffret de communication.",
+            "type": "string"
+          }
+        ]
+      },
+      "RcdType": {
+        "description": "Type d'un interrupteur différentiel.",
+        "enum": [
+          "AC",
+          "A",
+          "F"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string"
+      },
+      "panels": {
+        "description": "Tableaux du projet, tels quels.",
+        "items": {
+          "$ref": "#/$defs/ElecPanel"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "panels"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "elec.panel.restore"
+}

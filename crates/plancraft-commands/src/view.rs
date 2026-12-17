@@ -346,6 +346,8 @@ const LEVEL_MARK: CategoryStyle = CategoryStyle {
     fill: None,
 };
 
+/// Numéros de circuit près des appareils (S08.3/REQ-08).
+const CIRCUIT_BLUE: [u8; 4] = [20, 70, 170, 255];
 /// Couleur des cotes temporaires (S07.4), distincte des cotes du dessin.
 const TEMPORARY_BLUE: [u8; 4] = [0, 122, 204, 255];
 /// Réseaux de plomberie (S09.2/REQ-09) : eau froide en bleu continu, eau chaude en rouge
@@ -403,6 +405,8 @@ pub fn styles() -> Vec<Style> {
             ),
             ("opening", solid(0.25, BLACK, None)),
             ("electrical", solid(0.25, BLACK, None)),
+            ("circuit_mark", solid(0.18, CIRCUIT_BLUE, None)),
+            ("diagram", solid(0.25, BLACK, None)),
             ("furniture", solid(0.18, [90, 90, 90, 255], None)),
             ("slab_opening", solid(0.25, BLACK, None)),
             ("guardrail", solid(0.8, BLACK, None)),
@@ -488,6 +492,8 @@ pub fn styles() -> Vec<Style> {
             ),
             ("opening", solid(0.18, LIGHT_GREY, None)),
             ("electrical", solid(0.35, BLACK, None)),
+            ("circuit_mark", solid(0.25, CIRCUIT_BLUE, None)),
+            ("diagram", solid(0.25, BLACK, None)),
             ("furniture", solid(0.18, LIGHT_GREY, None)),
             ("slab_opening", solid(0.18, LIGHT_GREY, None)),
             ("guardrail", solid(0.25, LIGHT_GREY, None)),
@@ -544,6 +550,9 @@ pub fn styles() -> Vec<Style> {
     plomberie
         .categories
         .insert("electrical", solid(0.18, LIGHT_GREY, None));
+    plomberie
+        .categories
+        .insert("circuit_mark", solid(0.18, LIGHT_GREY, None));
     plomberie.categories.extend(pipe_styles(None));
     // Lots (S05.5/REQ-10) : le style standard ; le rendu teinte chaque pièce de la couleur de son
     // lot, les pièces sans lot gardent le fond standard.

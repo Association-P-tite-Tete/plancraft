@@ -904,7 +904,7 @@ pub struct ListedDevice {
     pub quantity: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wall_id: Option<ProjectId>,
-    /// Circuit d'alimentation (S08.3) ; absent tant qu'aucun circuit n'existe.
+    /// Circuit d'alimentation (S08.3) ; absent si l'appareil n'est rattaché à aucun circuit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub circuit_id: Option<ProjectId>,
 }
@@ -984,7 +984,7 @@ impl Query<Workspace> for ElecList {
                             suspension: d.suspension,
                             quantity: d.quantity,
                             wall_id: d.wall.as_ref().map(|a| a.wall_id),
-                            circuit_id: None,
+                            circuit_id: crate::elec_circuit::circuit_of(p, d.id).map(|(_, c)| c.id),
                         },
                     )
                 })
