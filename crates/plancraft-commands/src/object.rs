@@ -54,7 +54,7 @@ pub fn footprint(o: &PlacedObject) -> [[f64; 2]; 4] {
     [[-w, -d], [w, -d], [w, d], [-w, d]].map(|q| to_level(o, q))
 }
 
-fn facing(f: &WallFrame, side: plancraft_model::WallSide) -> [f64; 2] {
+pub(crate) fn facing(f: &WallFrame, side: plancraft_model::WallSide) -> [f64; 2] {
     match side {
         plancraft_model::WallSide::Left => f.n,
         plancraft_model::WallSide::Right => [-f.n[0], -f.n[1]],
@@ -63,7 +63,7 @@ fn facing(f: &WallFrame, side: plancraft_model::WallSide) -> [f64; 2] {
 
 /// Centre et orientation d'un objet de profondeur `depth` adossé à la face `a`, d'après la
 /// position actuelle du mur ; `None` si le mur a disparu.
-fn on_face(
+pub(crate) fn on_face(
     level: &Level,
     types: &[WallType],
     a: &ElecAnchor,

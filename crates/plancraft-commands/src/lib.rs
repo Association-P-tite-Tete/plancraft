@@ -56,6 +56,7 @@ pub mod history;
 pub mod i18n;
 pub mod i18n_catalog;
 pub mod io;
+pub mod kitchen;
 pub mod layer;
 pub mod level;
 pub mod library;

@@ -1,0 +1,21 @@
+{
+  "comment": "Meubles de cuisine modulaires (S10.1) : largeurs standard, fileurs et styles (hauteurs, profondeurs, hauteur de pose des meubles hauts). Dimensions courantes en France, décrites par le projet ; aucune règle réglementaire. Toutes les mesures en mm.",
+  "widths": [150, 200, 300, 400, 450, 500, 600, 800, 900, 1200],
+  "run_widths": [300, 400, 450, 500, 600, 800, 900],
+  "filler": {"min": 30, "max": 100},
+  "snap": 100,
+  "styles": [
+    {
+      "id": "standard",
+      "base": {"height": 870, "depth": 600, "plinth": 150},
+      "wall": {"elevation": 1450, "height": 720, "depth": 350},
+      "tall": {"height": 2170, "depth": 600, "plinth": 150}
+    },
+    {
+      "id": "haute",
+      "base": {"height": 920, "depth": 600, "plinth": 150},
+      "wall": {"elevation": 1500, "height": 900, "depth": 350},
+      "tall": {"height": 2400, "depth": 600, "plinth": 150}
+    }
+  ]
+}

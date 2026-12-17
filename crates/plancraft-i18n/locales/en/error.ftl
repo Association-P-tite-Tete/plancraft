@@ -99,3 +99,5 @@ error-object-not-resizable = Object "{ $item_id }" has a fixed size.
 error-panel-not-found = Electrical panel "{ $panel_id }" does not exist.
 error-circuit-not-found = Circuit "{ $circuit_id }" does not exist.
 error-equipment-not-found = Panel equipment "{ $equipment_id }" does not exist.
+error-cabinet-not-found = Kitchen cabinet "{ $cabinet_id }" does not exist.
+error-run-too-short = The { $length } mm run is too short: no module (the narrowest is { $min } mm) or filler fits.

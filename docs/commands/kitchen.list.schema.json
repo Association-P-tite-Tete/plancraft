@@ -1,0 +1,352 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les meubles de cuisine avec leur type, leurs dimensions, leurs façades et leurs conflits, ainsi que les largeurs standard et les styles.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string"
+      },
+      "level_id": {
+        "default": null,
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "CabinetFront": {
+        "additionalProperties": false,
+        "description": "Façade d'un meuble (S10.1), de bas en haut puis de gauche à droite.",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/FrontKind"
+          },
+          "opening": {
+            "$ref": "#/$defs/FrontOpening"
+          }
+        },
+        "required": [
+          "kind",
+          "opening"
+        ],
+        "type": "object"
+      },
+      "CabinetKind": {
+        "description": "Type d'un meuble de cuisine (S10.1).",
+        "oneOf": [
+          {
+            "const": "base",
+            "description": "Meuble bas à portes.",
+            "type": "string"
+          },
+          {
+            "const": "wall",
+            "description": "Meuble haut, fixé au mur.",
+            "type": "string"
+          },
+          {
+            "const": "tall",
+            "description": "Colonne, du sol jusqu'en haut des meubles hauts.",
+            "type": "string"
+          },
+          {
+            "const": "corner",
+            "description": "Meuble bas d'angle.",
+            "type": "string"
+          },
+          {
+            "const": "sink",
+            "description": "Meuble bas sous évier.",
+            "type": "string"
+          },
+          {
+            "const": "drawers",
+            "description": "Meuble bas à tiroirs.",
+            "type": "string"
+          },
+          {
+            "const": "filler",
+            "description": "Fileur : bande de façade qui comble le reste d'un linéaire.",
+            "type": "string"
+          }
+        ]
+      },
+      "Conflict": {
+        "description": "Conflit d'un meuble : ce qu'il chevauche.",
+        "properties": {
+          "cabinet_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "code": {
+            "description": "`cabinet_conflict`.",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/ConflictKind"
+          },
+          "object_id": {
+            "description": "Ouverture, meuble ou mur chevauché.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "cabinet_id",
+          "kind",
+          "object_id"
+        ],
+        "type": "object"
+      },
+      "ConflictKind": {
+        "description": "Ce que chevauche un meuble (REQ-09).",
+        "enum": [
+          "opening",
+          "cabinet",
+          "wall"
+        ],
+        "type": "string"
+      },
+      "FrontKind": {
+        "description": "Type d'une façade de meuble (S10.1).",
+        "enum": [
+          "door",
+          "drawer"
+        ],
+        "type": "string"
+      },
+      "FrontOpening": {
+        "description": "Sens d'ouverture d'une façade, vu de face (S10.1) : porte à charnières à gauche ou à droite,\nporte relevable, tiroir tiré.",
+        "enum": [
+          "left",
+          "right",
+          "up",
+          "pull"
+        ],
+        "type": "string"
+      },
+      "ListedCabinet": {
+        "properties": {
+          "cabinet_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/$defs/Conflict"
+            },
+            "type": "array"
+          },
+          "depth": {
+            "format": "double",
+            "type": "number"
+          },
+          "elevation": {
+            "format": "double",
+            "type": "number"
+          },
+          "fronts": {
+            "items": {
+              "$ref": "#/$defs/CabinetFront"
+            },
+            "type": "array"
+          },
+          "height": {
+            "format": "double",
+            "type": "number"
+          },
+          "kind": {
+            "$ref": "#/$defs/CabinetKind"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Nom du type dans la langue du projet.",
+            "type": "string"
+          },
+          "offset": {
+            "description": "Bord du meuble le plus proche du départ du mur, en mm le long du tracé.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "point": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "format": "double",
+            "type": "number"
+          },
+          "run_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "side": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WallSide"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "width": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "cabinet_id",
+          "level_id",
+          "kind",
+          "name",
+          "width",
+          "height",
+          "depth",
+          "elevation",
+          "point",
+          "rotation_deg",
+          "fronts",
+          "conflicts"
+        ],
+        "type": "object"
+      },
+      "Row": {
+        "additionalProperties": false,
+        "description": "Rangée de meubles d'un style : hauteur, profondeur, hauteur de pose, socle.",
+        "properties": {
+          "depth": {
+            "format": "double",
+            "type": "number"
+          },
+          "elevation": {
+            "default": 0.0,
+            "description": "Hauteur du dessous au-dessus du sol fini, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "height": {
+            "format": "double",
+            "type": "number"
+          },
+          "plinth": {
+            "default": 0.0,
+            "description": "Hauteur du socle (plinthe), comprise dans la hauteur.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "height",
+          "depth"
+        ],
+        "type": "object"
+      },
+      "Style": {
+        "additionalProperties": false,
+        "description": "Style de cuisine : dimensions par défaut des meubles bas, hauts et colonnes.",
+        "properties": {
+          "base": {
+            "$ref": "#/$defs/Row"
+          },
+          "id": {
+            "type": "string"
+          },
+          "tall": {
+            "$ref": "#/$defs/Row"
+          },
+          "wall": {
+            "$ref": "#/$defs/Row"
+          }
+        },
+        "required": [
+          "id",
+          "base",
+          "wall",
+          "tall"
+        ],
+        "type": "object"
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "cabinets": {
+        "items": {
+          "$ref": "#/$defs/ListedCabinet"
+        },
+        "type": "array"
+      },
+      "standard_widths": {
+        "description": "Largeurs standard (REQ-03).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "styles": {
+        "description": "Styles de cuisine.",
+        "items": {
+          "$ref": "#/$defs/Style"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "cabinets",
+      "standard_widths",
+      "styles"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "kitchen.list"
+}

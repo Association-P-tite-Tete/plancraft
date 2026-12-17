@@ -126,3 +126,5 @@ error-object-not-resizable = L'objet « { $item_id } » a une taille fixe.
 error-panel-not-found = Le tableau électrique « { $panel_id } » n'existe pas.
 error-circuit-not-found = Le circuit « { $circuit_id } » n'existe pas.
 error-equipment-not-found = L'équipement de tableau « { $equipment_id } » n'existe pas.
+error-cabinet-not-found = Le meuble de cuisine « { $cabinet_id } » n'existe pas.
+error-run-too-short = Le linéaire de { $length } mm est trop court : aucun module (le plus étroit fait { $min } mm) ni fileur ne tombe juste.

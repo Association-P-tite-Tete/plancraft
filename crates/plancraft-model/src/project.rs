@@ -781,6 +781,9 @@ pub struct Level {
     /// Tronçons des réseaux de plomberie du niveau (S09.2) : eau froide, eau chaude, évacuation.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pipes: Vec<Pipe>,
+    /// Meubles de cuisine du niveau (S10.1) : caissons paramétriques et fileurs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cabinets: Vec<Cabinet>,
 }
 
 /// Forme de métré (S17.2) : polygone fermé (surface en m²) ou polyligne ouverte (longueur en ml,
@@ -1398,6 +1401,95 @@ pub struct Pipe {
     pub material: Option<String>,
 }
 
+/// Type d'un meuble de cuisine (S10.1).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum CabinetKind {
+    /// Meuble bas à portes.
+    Base,
+    /// Meuble haut, fixé au mur.
+    Wall,
+    /// Colonne, du sol jusqu'en haut des meubles hauts.
+    Tall,
+    /// Meuble bas d'angle.
+    Corner,
+    /// Meuble bas sous évier.
+    Sink,
+    /// Meuble bas à tiroirs.
+    Drawers,
+    /// Fileur : bande de façade qui comble le reste d'un linéaire.
+    Filler,
+}
+
+/// Type d'une façade de meuble (S10.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FrontKind {
+    Door,
+    Drawer,
+}
+
+/// Sens d'ouverture d'une façade, vu de face (S10.1) : porte à charnières à gauche ou à droite,
+/// porte relevable, tiroir tiré.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FrontOpening {
+    Left,
+    Right,
+    Up,
+    Pull,
+}
+
+/// Façade d'un meuble (S10.1), de bas en haut puis de gauche à droite.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CabinetFront {
+    pub kind: FrontKind,
+    pub opening: FrontOpening,
+}
+
+/// Meuble de cuisine (S10.1) : caisson paramétrique. Repère local : origine au centre de
+/// l'emprise, au sol ; +y = devant (façades).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Cabinet {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub kind: CabinetKind,
+    /// Centre de l'emprise en plan, en mm dans le repère du niveau.
+    pub point: [f64; 2],
+    /// Orientation en degrés, sens trigonométrique : à 0°, le devant regarde vers +y.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub rotation_deg: f64,
+    /// Largeur en mm.
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    /// Profondeur en mm.
+    #[schemars(range(min = 1.0))]
+    pub depth: f64,
+    /// Hauteur en mm (socle compris pour un meuble posé au sol).
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
+    /// Hauteur du dessous du meuble au-dessus du sol fini, en mm (meuble haut).
+    #[serde(default, skip_serializing_if = "is_default")]
+    #[schemars(range(min = 0.0))]
+    pub elevation: f64,
+    /// Accroche du dos à une face de mur ; `offset` = milieu du meuble le long du tracé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall: Option<ElecAnchor>,
+    /// Façades.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fronts: Vec<CabinetFront>,
+    /// Linéaire qui a posé le meuble (`kitchen.run.create`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_id: Option<ProjectId>,
+    /// Style de cuisine (hauteurs et profondeurs par défaut).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<String>,
+}
+
 /// Objet de bibliothèque posé (S14.4) : un article du catalogue (`item_id`), à sa position, son
 /// orientation et sa taille. Repère local de l'article : origine au centre de son emprise, au
 /// sol ; +y = devant de l'objet (le côté pièce d'un objet mural).
@@ -1778,6 +1870,7 @@ impl Project {
                 underlays: Vec::new(),
                 takeoff_shapes: Vec::new(),
                 pipes: Vec::new(),
+                cabinets: Vec::new(),
             }],
             info: ProjectInfo::default(),
             site: Site::default(),
