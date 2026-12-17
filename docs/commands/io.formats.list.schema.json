@@ -40,11 +40,13 @@
             "type": "null"
           }
         ],
-        "description": "`read`, `write` ou `both` (formats lus et écrits) ; absent : tous."
+        "description": "`read`, `write` ou `both` (formats lus et écrits) ; absent : tous.",
+        "x-plancraft-mode": "simple"
       }
     },
     "title": "FormatsInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

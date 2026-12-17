@@ -11,14 +11,16 @@
     "additionalProperties": false,
     "properties": {
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "PanelListInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "read",
   "output": {

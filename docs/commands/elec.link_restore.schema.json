@@ -41,14 +41,16 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "links": {
         "description": "Liaisons du projet, telles quelles.",
         "items": {
           "$ref": "#/$defs/ElecLink"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -56,7 +58,8 @@
       "links"
     ],
     "title": "LinkRestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

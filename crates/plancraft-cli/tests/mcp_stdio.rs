@@ -439,3 +439,29 @@ fn s22_1_req08_catalogue_de_messages() {
         .as_str()
         .is_some_and(|m| m.contains("xx")));
 }
+
+/// S14.3/REQ-08 : en mode simple, le serveur MCP expose toujours toutes les commandes, avec
+/// leurs marques de mode.
+#[test]
+fn s14_3_req08_toutes_les_commandes_en_mode_simple() {
+    let mut c = Client::start("s14_3");
+    assert_eq!(
+        c.ok("mode.set", json!({"mode": "simple"}))["mode"],
+        "simple"
+    );
+    assert_eq!(c.ok("mode.get", json!({}))["mode"], "simple");
+    let tools = c.call("tools/list", json!({}))["result"]["tools"].clone();
+    let tools = tools.as_array().unwrap();
+    let commands = c.ok("command.list", json!({}))["commands"].clone();
+    assert_eq!(tools.len(), commands.as_array().unwrap().len());
+    let section = tools
+        .iter()
+        .find(|t| t["name"] == "section.create")
+        .unwrap();
+    assert_eq!(section["inputSchema"]["x-plancraft-mode"], "advanced");
+    let wall = tools.iter().find(|t| t["name"] == "wall.update").unwrap();
+    assert_eq!(
+        wall["inputSchema"]["properties"]["alignment"]["x-plancraft-mode"],
+        "advanced"
+    );
+}

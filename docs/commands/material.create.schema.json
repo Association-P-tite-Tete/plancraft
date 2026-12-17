@@ -39,22 +39,26 @@
     "properties": {
       "color": {
         "description": "Couleur de base, `#rrggbb`.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "family": {
         "description": "Famille (`paint`, `tile`, `flooring`, `wood`…).",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "hatch": {
         "description": "Hachure en coupe : `masonry`, `concrete`, `insulation` ou `wood`.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "license": {
         "anyOf": [
@@ -65,17 +69,20 @@
             "type": "null"
           }
         ],
-        "description": "Licence de la texture : obligatoire avec une texture (REQ-08)."
+        "description": "Licence de la texture : obligatoire avec une texture (REQ-08).",
+        "x-plancraft-mode": "simple"
       },
       "material_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "name": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "roughness": {
         "description": "Rugosité, de 0 (brillant) à 1 (mat) ; 0,9 par défaut.",
@@ -83,14 +90,16 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "texture_asset": {
         "description": "Texture : identifiant d'une ressource du projet (`asset.add`).",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "texture_scale_mm": {
         "description": "Côté d'un motif de la texture, en mm.",
@@ -98,7 +107,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -108,7 +118,8 @@
       "color"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

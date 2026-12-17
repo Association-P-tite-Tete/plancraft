@@ -13,7 +13,8 @@
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "interval_s": {
         "description": "Intervalle en secondes (1 à 86 400).",
@@ -23,7 +24,8 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "keep_archives": {
         "description": "Archives gardées par projet (0 à 1 000).",
@@ -33,11 +35,13 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "title": "ConfigureInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

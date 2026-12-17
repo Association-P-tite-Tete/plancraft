@@ -12,14 +12,16 @@
     "properties": {
       "name": {
         "description": "Nom de la commande à décrire.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "name"
     ],
     "title": "DescribeInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

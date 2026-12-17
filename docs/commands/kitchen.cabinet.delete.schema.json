@@ -13,10 +13,12 @@
     "properties": {
       "cabinet_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -24,7 +26,8 @@
       "cabinet_id"
     ],
     "title": "DeleteInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

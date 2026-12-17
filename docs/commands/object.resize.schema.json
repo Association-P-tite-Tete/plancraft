@@ -13,11 +13,13 @@
     "additionalProperties": false,
     "properties": {
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "object_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "size_mm": {
         "description": "Nouvelle taille en mm : largeur, profondeur, hauteur. Un objet adossé garde son dos\ncontre le mur.",
@@ -27,7 +29,8 @@
         },
         "maxItems": 3,
         "minItems": 3,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -36,7 +39,8 @@
       "size_mm"
     ],
     "title": "ResizeInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

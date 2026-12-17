@@ -15,10 +15,13 @@
     { name: "wall", icon: wallIcon },
   ];
   let open = $derived(Boolean(state.status.project));
+  // S14.3/REQ-03 : seuls les outils du profil du mode sont montrés.
+  let shown = $derived(tools.filter((tool) => !state.status.tools || state.status.tools.includes(tool.name)));
+  let other = $derived(state.status.mode === "simple" ? "advanced" : "simple");
 </script>
 
 <div class="group" role="toolbar" aria-label={t("app-toolbar")}>
-  {#each tools as tool (tool.name)}
+  {#each shown as tool (tool.name)}
     <button
       type="button"
       data-tool={tool.name}
@@ -61,6 +64,16 @@
   <span class="hint">{t("tool-wall-hint")}</span>
 {:else if state.status.tool === "place"}
   <span class="hint" data-hint="place">{t("tool-place-hint")}</span>
+{/if}
+{#if state.status.mode}
+  <button
+    type="button"
+    data-mode={state.status.mode}
+    title={t("mode-label")}
+    onclick={() => run(api.setMode(other))}
+  >
+    {t("mode-toggle", { mode: t(`mode-${other}`) })}
+  </button>
 {/if}
 {#if state.status.assistants > 0}
   <span class="assistant" data-assistant>● {t("app-assistant-connected")}</span>

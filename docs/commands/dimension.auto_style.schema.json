@@ -51,11 +51,13 @@
             "type": "null"
           }
         ],
-        "description": "Extrémités des lignes de cote : `tick` (trait oblique), `arrow`, `dot`."
+        "description": "Extrémités des lignes de cote : `tick` (trait oblique), `arrow`, `dot`.",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "offset_mm": {
         "description": "Distance entre le bâtiment et la première chaîne, puis entre chaînes, en mm papier.",
@@ -64,7 +66,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "precision": {
         "description": "Pas d'arrondi dans l'unité (1 : au centimètre près en `cm`).",
@@ -73,7 +76,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "text_mm": {
         "description": "Hauteur des textes en mm sur le papier.",
@@ -82,7 +86,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "unit": {
         "anyOf": [
@@ -93,11 +98,13 @@
             "type": "null"
           }
         ],
-        "description": "Unité des valeurs : `cm`, `mm` ou `m`."
+        "description": "Unité des valeurs : `cm`, `mm` ou `m`.",
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Vue : vue plan (son niveau actif) ou identifiant d'élévation.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -105,7 +112,8 @@
       "view_id"
     ],
     "title": "StyleInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

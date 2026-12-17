@@ -29,7 +29,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "format": {
         "anyOf": [
@@ -40,7 +41,8 @@
             "type": "null"
           }
         ],
-        "description": "`dxf` (par défaut) ou `dwg`, converti par l'outil externe (REQ-09)."
+        "description": "`dxf` (par défaut) ou `dwg`, converti par l'outil externe (REQ-09).",
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "description": "Niveau exporté (vue plan) ; par défaut celui de la vue.",
@@ -48,11 +50,13 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "path": {
         "description": "Fichier écrit.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "sheet_id": {
         "description": "Feuille exportée, en mm papier (REQ-03).",
@@ -60,21 +64,24 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "version": {
         "description": "Version du DXF : seule `R2013` (AC1027) est écrite (REQ-11).",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Vue exportée : `plan` (par défaut), vue ouverte ou enregistrée, élévation ou coupe (son\nidentifiant), ou feuille. Exclusif avec `sheet_id`.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -82,7 +89,8 @@
       "path"
     ],
     "title": "ExportDxfInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "read",
   "output": {

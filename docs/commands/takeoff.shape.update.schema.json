@@ -29,17 +29,20 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "closed": {
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "height": {
         "description": "Hauteur d'une longueur en mm ; `null` : sans surface verticale.",
@@ -47,7 +50,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "lot_id": {
         "description": "Lot du projet ; `null` : celui de la pièce.",
@@ -55,14 +59,16 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "minLength": 1,
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "phase": {
         "anyOf": [
@@ -73,7 +79,8 @@
             "type": "null"
           }
         ],
-        "description": "Phase ; `null` : sans phase."
+        "description": "Phase ; `null` : sans phase.",
+        "x-plancraft-mode": "simple"
       },
       "points": {
         "items": {
@@ -89,18 +96,21 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "shape_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "trade": {
         "description": "Lot de travaux ; `null` : celui de la règle de la catégorie.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -108,7 +118,8 @@
       "shape_id"
     ],
     "title": "UpdateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

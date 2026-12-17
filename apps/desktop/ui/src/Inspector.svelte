@@ -41,6 +41,9 @@
     {label(t, `inspector-category-${form.category}`, form.category)}
     {#if selected > 1}<span>({t("inspector-selected", { count: selected })})</span>{/if}
   </p>
+  {#if form.advanced_hint}
+    <p class="hint" data-advanced-hint>{t("inspector-advanced-hint")}</p>
+  {/if}
   <form data-command={form.command} onsubmit={(e) => e.preventDefault()}>
     {#each form.fields as field (field.name)}
       <label class="field" data-field={field.name} title={field.description}>
@@ -82,6 +85,7 @@
 <style>
   .empty, .what { margin: 4px 10px; color: var(--muted); }
   .what { color: var(--ink); font-weight: 600; }
+  .hint { margin: 4px 10px; color: var(--muted); font-size: 12px; font-style: italic; }
   form { display: grid; gap: 6px; padding: 4px 10px 10px; }
   .field { display: grid; grid-template-columns: 1fr 1.2fr; align-items: center; gap: 8px; }
   .name { color: var(--muted); }

@@ -62,7 +62,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "guard": {
         "anyOf": [
@@ -73,11 +74,13 @@
             "type": "null"
           }
         ],
-        "description": "Garde-corps ; `{sides: []}` le retire."
+        "description": "Garde-corps ; `{sides: []}` le retire.",
+        "x-plancraft-mode": "simple"
       },
       "opening_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "polygon": {
         "items": {
@@ -93,7 +96,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "usage": {
         "anyOf": [
@@ -103,7 +107,8 @@
           {
             "type": "null"
           }
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -111,7 +116,8 @@
       "opening_id"
     ],
     "title": "UpdateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

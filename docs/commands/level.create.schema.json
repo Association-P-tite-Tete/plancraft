@@ -1869,11 +1869,13 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "electrical_devices": {
         "description": "Appareils électriques (S08.1), pour rétablir un niveau supprimé.",
@@ -1883,7 +1885,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "elevation": {
         "description": "Altitude du dessus du plancher en mm ; par défaut, au-dessus du plus haut niveau.",
@@ -1891,17 +1894,20 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "floor_thickness": {
         "description": "Épaisseur du plancher en mm.",
         "format": "double",
         "minimum": 0.0,
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "kind": {
         "$ref": "#/$defs/LevelKind",
-        "description": "Type : `cellar` (cave), `basement` (sous-sol), `ground_floor` (rez-de-chaussée),\n`storey` (étage), `attic` (combles)."
+        "description": "Type : `cellar` (cave), `basement` (sous-sol), `ground_floor` (rez-de-chaussée),\n`storey` (étage), `attic` (combles).",
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "description": "Identifiant imposé (annulation d'une suppression, rejeu) ; par défaut un nouveau.",
@@ -1909,12 +1915,14 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "description": "Nom, unique dans le projet (`R+1`).",
         "minLength": 1,
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "objects": {
         "description": "Objets de bibliothèque (S14.4), pour rétablir un niveau supprimé.",
@@ -1924,7 +1932,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "pipes": {
         "description": "Tronçons de plomberie (S09.2), pour rétablir un niveau supprimé.",
@@ -1934,7 +1943,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "room_counter": {
         "description": "Compteur de pièces à remettre (annulation de `level.delete`).",
@@ -1943,7 +1953,8 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "rooms": {
         "description": "Pièces à remettre sur le niveau (annulation de `level.delete`).",
@@ -1953,7 +1964,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "slab_openings": {
         "description": "Trémies à remettre (annulation de `level.delete`).",
@@ -1963,7 +1975,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "slabs": {
         "description": "Planchers à remettre (annulation de `level.delete`) ; par défaut le plancher du niveau\n(S04.1/REQ-01).",
@@ -1973,7 +1986,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "stairs": {
         "description": "Escaliers (S04.3), pour rétablir un niveau supprimé.",
@@ -1983,13 +1997,15 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "storey_height": {
         "description": "Hauteur d'étage en mm.",
         "format": "double",
         "minimum": 1.0,
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "takeoff_shapes": {
         "description": "Formes de métré (S17.2), pour rétablir un niveau supprimé.",
@@ -1999,7 +2015,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "underlays": {
         "description": "Calques de fond (S12.1), pour rétablir un niveau supprimé.",
@@ -2009,7 +2026,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "walls": {
         "description": "Murs à remettre sur le niveau (annulation de `level.delete`).",
@@ -2019,7 +2037,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -2030,7 +2049,8 @@
       "floor_thickness"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

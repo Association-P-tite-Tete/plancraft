@@ -14,19 +14,22 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "fields": {
         "additionalProperties": {
           "type": "string"
         },
         "description": "Valeurs des champs libres, par nom ; une valeur vide efface le champ.",
-        "type": "object"
+        "type": "object",
+        "x-plancraft-mode": "simple"
       },
       "sheet_id": {
         "description": "Feuille visée (elle doit porter un cartouche).",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -35,7 +38,8 @@
       "fields"
     ],
     "title": "SetFieldsInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

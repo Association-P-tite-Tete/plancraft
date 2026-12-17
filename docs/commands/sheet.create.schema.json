@@ -67,11 +67,13 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "format": {
         "$ref": "#/$defs/PaperFormat",
-        "description": "Format : `A4` à `A0` (ISO 216) ou `custom` (avec `width_mm` et `height_mm`)."
+        "description": "Format : `A4` à `A0` (ISO 216) ou `custom` (avec `width_mm` et `height_mm`).",
+        "x-plancraft-mode": "simple"
       },
       "height_mm": {
         "description": "Hauteur d'un format personnalisé, en mm.",
@@ -79,7 +81,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "margins_mm": {
         "anyOf": [
@@ -90,16 +93,19 @@
             "type": "null"
           }
         ],
-        "description": "Marges en mm : une valeur ou `[haut, droite, bas, gauche]` ; 10 mm par défaut."
+        "description": "Marges en mm : une valeur ou `[haut, droite, bas, gauche]` ; 10 mm par défaut.",
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "description": "Nom de la feuille.",
         "minLength": 1,
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "orientation": {
         "$ref": "#/$defs/Orientation",
-        "description": "Orientation : `portrait` (grand côté vertical) ou `landscape`."
+        "description": "Orientation : `portrait` (grand côté vertical) ou `landscape`.",
+        "x-plancraft-mode": "simple"
       },
       "sheet_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -107,7 +113,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "width_mm": {
         "description": "Largeur d'un format personnalisé, en mm.",
@@ -115,7 +122,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -125,7 +133,8 @@
       "orientation"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

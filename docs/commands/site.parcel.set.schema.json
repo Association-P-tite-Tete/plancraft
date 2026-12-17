@@ -40,7 +40,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "legs": {
         "description": "Saisie par cotes : longueurs et déviations successives, tous les côtés compris ; le\ncontour doit se refermer à 10 mm près. Exclusif de `points`.",
@@ -50,7 +51,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "origin": {
         "description": "Point de départ de la saisie par cotes, en mm (`[0, 0]` par défaut).",
@@ -63,7 +65,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "parcel_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -71,7 +74,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "points": {
         "description": "Contour dessiné `[[x, y]…]` en mm, fermé implicitement (le premier point n'est pas à\nrépéter) ; exclusif de `legs`.",
@@ -87,14 +91,16 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "ParcelSetInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

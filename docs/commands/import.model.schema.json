@@ -49,22 +49,26 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "category": {
         "description": "Catégorie de la bibliothèque (`living`, `kitchen`, `bathroom`…).",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "library_item_id": {
         "description": "Identifiant imposé (rejeu, annulation) ; par défaut un nouveau.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "license": {
         "anyOf": [
@@ -75,18 +79,21 @@
             "type": "null"
           }
         ],
-        "description": "Licence du modèle : obligatoire (`license_required` sinon, REQ-09)."
+        "description": "Licence du modèle : obligatoire (`license_required` sinon, REQ-09).",
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "description": "Nom affiché dans la bibliothèque.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "path": {
         "description": "Fichier de l'hôte : `.glb`, `.gltf` (tampons et textures voisins ou embarqués) ou `.obj`\n(fichier `.mtl` et textures voisins). Exactement une source parmi `path` et `asset_id`.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -95,7 +102,8 @@
       "category"
     ],
     "title": "ImportInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

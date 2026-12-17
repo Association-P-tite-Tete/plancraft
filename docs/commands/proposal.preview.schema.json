@@ -18,11 +18,13 @@
       "compare": {
         "default": false,
         "description": "Avant/après : l'état actuel à gauche, l'état proposé à droite, au même cadrage.",
-        "type": "boolean"
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "height": {
         "default": null,
@@ -32,7 +34,8 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "default": null,
@@ -41,16 +44,19 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "proposal_id": {
         "description": "Proposition à montrer.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "view": {
         "default": "plan",
         "description": "Vue, comme pour `view.render` (`plan` par défaut).",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "width": {
         "default": null,
@@ -60,7 +66,8 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -68,7 +75,8 @@
       "proposal_id"
     ],
     "title": "PreviewInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

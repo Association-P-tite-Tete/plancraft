@@ -14,7 +14,8 @@
     "properties": {
       "circuit_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "device_ids": {
         "description": "Appareils électriques à rattacher (S08.1).",
@@ -22,10 +23,12 @@
           "format": "uuid",
           "type": "string"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -34,7 +37,8 @@
       "device_ids"
     ],
     "title": "AssignInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

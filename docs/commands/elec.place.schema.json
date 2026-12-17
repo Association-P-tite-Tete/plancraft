@@ -200,11 +200,13 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "height": {
         "description": "Hauteur de pose en mm (appareil mural) ; par défaut celle du type. Refusée au plafond :\nla hauteur y suit le plafond au point de l'appareil (voir `suspension`).",
@@ -213,14 +215,17 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "kind": {
-        "$ref": "#/$defs/ElecKind"
+        "$ref": "#/$defs/ElecKind",
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "point": {
         "description": "Point visé `[x, y]` en mm ; un appareil mural s'accroche à la face de mur la plus proche.",
@@ -230,7 +235,8 @@
         },
         "maxItems": 2,
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "quantity": {
         "description": "Nombre de postes du bloc (prises multiples sous un seul symbole).",
@@ -239,7 +245,8 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "rotation_deg": {
         "description": "Orientation d'un appareil libre, en degrés.",
@@ -247,7 +254,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "suspension": {
         "description": "Suspension d'un appareil au plafond (luminaire suspendu, tige), en mm sous le plafond ;\n0 par défaut. Refusée pour un appareil mural.",
@@ -256,7 +264,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "wall_id": {
         "description": "Mur imposé pour l'accroche (appareil mural seulement).",
@@ -264,7 +273,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -274,7 +284,8 @@
       "point"
     ],
     "title": "PlaceInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

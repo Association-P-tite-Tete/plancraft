@@ -38,7 +38,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "ghost_level_id": {
         "anyOf": [
@@ -49,11 +50,13 @@
             "type": "null"
           }
         ],
-        "description": "Niveau fantôme : identifiant d'un niveau, `below` (niveau immédiatement inférieur),\n`above` (immédiatement supérieur), ou `null` pour ne plus afficher de fantôme."
+        "description": "Niveau fantôme : identifiant d'un niveau, `below` (niveau immédiatement inférieur),\n`above` (immédiatement supérieur), ou `null` pour ne plus afficher de fantôme.",
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Vue visée.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -61,7 +64,8 @@
       "view_id"
     ],
     "title": "GhostInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

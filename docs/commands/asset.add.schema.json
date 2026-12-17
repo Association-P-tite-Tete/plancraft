@@ -20,36 +20,42 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "blob": {
         "description": "Ressource déjà chargée dans le document (son empreinte) : sert à l'annulation de\n`asset.remove`.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "media_type": {
         "description": "Type de média : `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`,\n`application/pdf` ou `model/gltf-binary`.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "description": "Nom d'origine, pour l'affichage.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "path": {
         "description": "Fichier de l'hôte à importer.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -57,7 +63,8 @@
       "media_type"
     ],
     "title": "AddInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

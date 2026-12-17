@@ -39,19 +39,23 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "from": {
         "description": "Bornes du linéaire, en mm le long du tracé du mur depuis son départ.",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "kind": {
         "$ref": "#/$defs/RowKind",
-        "description": "Rangée : `base`, `wall` ou `tall`."
+        "description": "Rangée : `base`, `wall` ou `tall`.",
+        "x-plancraft-mode": "simple"
       },
       "preferred_widths": {
         "description": "Largeurs de module à utiliser ; par défaut 30, 40, 45, 50, 60, 80 et 90 cm.",
@@ -62,7 +66,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "run_id": {
         "description": "Identifiants imposés (rejeu) : linéaire, puis meubles dans l'ordre de pose.",
@@ -70,25 +75,30 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "side": {
         "$ref": "#/$defs/WallSide",
-        "description": "Face du mur garnie."
+        "description": "Face du mur garnie.",
+        "x-plancraft-mode": "simple"
       },
       "style": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "to": {
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "wall_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -100,7 +110,8 @@
       "kind"
     ],
     "title": "RunInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

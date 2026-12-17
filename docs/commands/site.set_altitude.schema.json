@@ -12,7 +12,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "ground_ngf_m": {
         "description": "Altitude du terrain naturel en mètres NGF ; `null` l'efface, absente : inchangée.",
@@ -20,7 +21,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "level0_ngf_m": {
         "description": "Altitude NGF du niveau 0 de la maison, en mètres ; `null` l'efface, absente : inchangée.",
@@ -28,14 +30,16 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "AltitudeInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

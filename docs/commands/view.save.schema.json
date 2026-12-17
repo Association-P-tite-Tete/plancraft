@@ -39,18 +39,21 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "from_view_id": {
         "description": "Vue ouverte dont les réglages sont repris (par défaut `plan`) ; les champs donnés\nci-dessous les remplacent.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "layers": {
         "description": "Calques visibles.",
@@ -61,19 +64,22 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "format": "uuid",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "description": "Nom, unique dans le projet.",
         "minLength": 1,
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "phase": {
         "anyOf": [
@@ -83,21 +89,24 @@
           {
             "type": "null"
           }
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "scale": {
         "description": "Échelle `1:50`.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "style_id": {
         "description": "Style : `standard`, `electricite`, `plomberie`.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -105,7 +114,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -113,7 +123,8 @@
       "name"
     ],
     "title": "SaveInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

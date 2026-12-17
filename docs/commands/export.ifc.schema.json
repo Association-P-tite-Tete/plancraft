@@ -38,7 +38,8 @@
     "additionalProperties": false,
     "properties": {
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "include": {
         "description": "Catégories exportées ; absent : toutes.",
@@ -48,11 +49,13 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "path": {
         "description": "Fichier `.ifc` écrit.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "phase": {
         "anyOf": [
@@ -63,14 +66,16 @@
             "type": "null"
           }
         ],
-        "description": "Phase exportée (S16.2) ; absente : tout le projet."
+        "description": "Phase exportée (S16.2) ; absente : tout le projet.",
+        "x-plancraft-mode": "simple"
       },
       "schema": {
         "description": "Schéma IFC : seul `IFC4` est écrit.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -78,7 +83,8 @@
       "path"
     ],
     "title": "ExportIfcInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "read",
   "output": {

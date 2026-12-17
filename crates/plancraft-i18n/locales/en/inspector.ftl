@@ -31,3 +31,4 @@ inspector-field-rotation_deg = Rotation (degrees)
 inspector-value-center = Centre line
 inspector-value-left = Left face
 inspector-value-right = Right face
+inspector-advanced-hint = Advanced parameters changed: shown in advanced mode.

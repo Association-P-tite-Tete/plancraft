@@ -80,24 +80,28 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "format": {
-        "$ref": "#/$defs/TableFormat"
+        "$ref": "#/$defs/TableFormat",
+        "x-plancraft-mode": "simple"
       },
       "group_by": {
         "description": "Une feuille par groupe (classeurs) ; absents : une seule feuille de lignes.",
         "items": {
           "$ref": "#/$defs/EstimateGroupBy"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "locale": {
         "description": "Langue des libellés et des nombres (`fr`, `en`…) ; absente : celle du projet.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "margin_pct": {
         "description": "Marge globale, comme `estimate.build`.",
@@ -105,18 +109,21 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "overrides": {
         "description": "Réglages par ligne ou lot de travaux, comme `estimate.build`.",
         "items": {
           "$ref": "#/$defs/Override"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "path": {
         "description": "Fichier à écrire.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -125,7 +132,8 @@
       "format"
     ],
     "title": "EstimateExportInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

@@ -14,11 +14,13 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "lot_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "room_ids": {
         "description": "Pièces à rattacher, de n'importe quels niveaux ; une pièce d'un autre lot en est retirée.",
@@ -27,7 +29,8 @@
           "type": "string"
         },
         "minItems": 1,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -36,7 +39,8 @@
       "room_ids"
     ],
     "title": "AssignInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

@@ -496,7 +496,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "walls": {
         "description": "Murs à remettre, par niveau et rang croissants.",
@@ -504,7 +505,8 @@
           "$ref": "#/$defs/RestoredWall"
         },
         "minItems": 1,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -512,7 +514,8 @@
       "walls"
     ],
     "title": "RestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

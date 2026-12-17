@@ -35,6 +35,11 @@ export const strings = {
   "panel-library-search": "Rechercher un objet",
   "panel-library-category": "Catégorie",
   "panel-library-empty": "Aucun objet trouvé.",
+  "mode-label": "Mode",
+  "mode-simple": "Simple",
+  "mode-advanced": "Avancé",
+  "mode-toggle": "Passer en mode { $mode }",
+  "inspector-advanced-hint": "Paramètres avancés modifiés : visibles en mode avancé.",
 };
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"></svg>';
@@ -66,6 +71,7 @@ export const wallForm = {
   category: "wall",
   command: "wall.update",
   id_field: "wall_id",
+  advanced_hint: false,
   fields: [
     { name: "alignment", kind: "choice", value: "center", description: "", minimum: null, maximum: null, exclusive_minimum: false, editable: true,
       choices: [{ value: "center", description: "" }, { value: "left", description: "" }, { value: "right", description: "" }] },
@@ -82,6 +88,7 @@ export function appState(over = {}) {
     status: {
       project: "Maison", path: null, modified: true, tool: "select", scale: "1:50", zoom: 100,
       level_id: "L1", cursor: [1234.4, -50], drawing_length: null, assistants: 0, log_len: 3,
+      mode: "advanced", tools: ["select", "wall", "place", "dimension", "section", "layer"],
     },
     levels: { levels: [{ level_id: "L0", name: "Rez-de-chaussée" }, { level_id: "L1", name: "Étage" }], active: "L1" },
     inspector: wallForm,

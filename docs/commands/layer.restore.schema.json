@@ -103,7 +103,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "hidden": {
         "additionalProperties": {
@@ -115,13 +116,15 @@
         },
         "default": {},
         "description": "Calques masqués, par vue.",
-        "type": "object"
+        "type": "object",
+        "x-plancraft-mode": "simple"
       },
       "layers": {
         "items": {
           "$ref": "#/$defs/DrawingLayer"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "object_layers": {
         "additionalProperties": {
@@ -130,7 +133,8 @@
         },
         "default": {},
         "description": "Calque des objets rangés hors de leur calque par défaut.",
-        "type": "object"
+        "type": "object",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -138,7 +142,8 @@
       "layers"
     ],
     "title": "RestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

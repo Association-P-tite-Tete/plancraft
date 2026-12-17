@@ -13,37 +13,43 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "forward": {
         "default": 0.0,
         "description": "Pas en avant (négatif : en arrière), en mm, dans la direction du regard.",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "right": {
         "default": 0.0,
         "description": "Pas de côté vers la droite (négatif : vers la gauche), en mm.",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "turn_deg": {
         "default": 0.0,
         "description": "Rotation du regard en degrés (positif : vers la gauche), appliquée avant le pas.",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "default": "3d",
         "description": "Vue 3D visée.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "WalkInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

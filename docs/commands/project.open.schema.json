@@ -17,14 +17,16 @@
       "path": {
         "description": "Chemin du fichier `.plancraft`.",
         "minLength": 1,
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "path"
     ],
     "title": "OpenInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

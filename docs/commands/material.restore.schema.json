@@ -155,16 +155,19 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "finishes": {
-        "$ref": "#/$defs/Finishes"
+        "$ref": "#/$defs/Finishes",
+        "x-plancraft-mode": "simple"
       },
       "materials": {
         "items": {
           "$ref": "#/$defs/ProjectMaterial"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -173,7 +176,8 @@
       "finishes"
     ],
     "title": "RestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

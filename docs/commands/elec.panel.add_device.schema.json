@@ -53,7 +53,8 @@
     "additionalProperties": false,
     "properties": {
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "equipment_id": {
         "description": "Identifiant imposé (rejeu) ; absent : nouvel identifiant.",
@@ -61,20 +62,24 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "kind": {
-        "$ref": "#/$defs/PanelEquipmentKind"
+        "$ref": "#/$defs/PanelEquipmentKind",
+        "x-plancraft-mode": "simple"
       },
       "label": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "panel_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "rating_a": {
         "description": "Calibre en A (défaut 40 pour un différentiel).",
@@ -82,7 +87,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "rcd_type": {
         "anyOf": [
@@ -93,7 +99,8 @@
             "type": "null"
           }
         ],
-        "description": "Type d'un différentiel (défaut `AC`)."
+        "description": "Type d'un différentiel (défaut `AC`).",
+        "x-plancraft-mode": "simple"
       },
       "sensitivity_ma": {
         "description": "Sensibilité d'un différentiel en mA (défaut 30).",
@@ -102,7 +109,8 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -111,7 +119,8 @@
       "kind"
     ],
     "title": "AddDeviceInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

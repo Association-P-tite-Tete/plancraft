@@ -55,7 +55,8 @@
             "type": "null"
           }
         ],
-        "description": "Point de l'image à poser à une position du projet ; absent : p1 reste où il était."
+        "description": "Point de l'image à poser à une position du projet ; absent : p1 reste où il était.",
+        "x-plancraft-mode": "simple"
       },
       "angle_deg": {
         "description": "Angle voulu du segment p1 → p2 dans le projet, en degrés (sens trigonométrique, 0 :\nvers +x) ; absent : rotation inchangée.",
@@ -63,17 +64,20 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "distance_mm": {
         "description": "Distance réelle entre les deux points, en mm.",
         "exclusiveMinimum": 0,
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "p1_px": {
         "description": "Premier point de l'image `[u, v]`, en pixels.",
@@ -83,7 +87,8 @@
         },
         "maxItems": 2,
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "p2_px": {
         "description": "Second point de l'image, en pixels.",
@@ -93,11 +98,13 @@
         },
         "maxItems": 2,
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "underlay_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -108,7 +115,8 @@
       "distance_mm"
     ],
     "title": "CalibrateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

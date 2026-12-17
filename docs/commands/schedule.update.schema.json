@@ -78,17 +78,20 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "group": {
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "level_ids": {
         "description": "Niveaux retenus ; `null` : tous.",
@@ -99,13 +102,15 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "numbering": {
         "anyOf": [
@@ -116,11 +121,13 @@
             "type": "null"
           }
         ],
-        "description": "Numérotation ; `null` : sans numérotation (les repères posés restent)."
+        "description": "Numérotation ; `null` : sans numérotation (les repères posés restent).",
+        "x-plancraft-mode": "simple"
       },
       "schedule_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "sort": {
         "items": {
@@ -129,7 +136,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -137,7 +145,8 @@
       "schedule_id"
     ],
     "title": "UpdateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

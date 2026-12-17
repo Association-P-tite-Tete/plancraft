@@ -14,7 +14,8 @@
     "properties": {
       "doc": {
         "description": "Document à enregistrer.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "path": {
         "description": "Fichier cible ; par défaut celui du document (ouvert ou déjà enregistré).",
@@ -22,14 +23,16 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "SaveInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

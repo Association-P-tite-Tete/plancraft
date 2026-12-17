@@ -59,6 +59,8 @@ pub struct Form {
     /// Propriété de l'entrée qui désigne l'objet (`wall_id`…).
     pub id_field: String,
     pub fields: Vec<Field>,
+    /// Une propriété avancée, masquée en mode simple, a une valeur particulière (S14.3/REQ-09).
+    pub advanced_hint: bool,
 }
 
 /// Propriété d'identification : le champ obligatoire autre que `doc`.

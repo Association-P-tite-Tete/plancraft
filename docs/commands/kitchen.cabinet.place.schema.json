@@ -112,7 +112,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "depth": {
         "description": "Profondeur en mm ; par défaut celle du style.",
@@ -120,10 +121,12 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "elevation": {
         "description": "Hauteur du dessous au-dessus du sol en mm ; par défaut celle du style (meubles hauts).",
@@ -131,7 +134,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "fronts": {
         "description": "Façades ; par défaut celles du type (REQ-10).",
@@ -141,7 +145,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "height": {
         "description": "Hauteur en mm ; par défaut celle de la rangée dans le style (REQ-04).",
@@ -149,14 +154,17 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "kind": {
-        "$ref": "#/$defs/CabinetKind"
+        "$ref": "#/$defs/CabinetKind",
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "offset": {
         "description": "Distance en mm entre le départ du tracé du mur et le bord du meuble le plus proche du\ndépart (avec `wall_id`).",
@@ -164,7 +172,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "point": {
         "description": "Centre voulu de l'emprise en mm ; près d'un mur, le meuble s'y adosse.",
@@ -177,7 +186,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "rotation_deg": {
         "description": "Orientation d'un meuble libre (0 : le devant regarde vers +y).",
@@ -185,7 +195,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "row": {
         "anyOf": [
@@ -196,7 +207,8 @@
             "type": "null"
           }
         ],
-        "description": "Rangée d'un fileur (`base` par défaut)."
+        "description": "Rangée d'un fileur (`base` par défaut).",
+        "x-plancraft-mode": "simple"
       },
       "side": {
         "anyOf": [
@@ -207,14 +219,16 @@
             "type": "null"
           }
         ],
-        "description": "Face du mur (avec `wall_id` et `offset`)."
+        "description": "Face du mur (avec `wall_id` et `offset`).",
+        "x-plancraft-mode": "simple"
       },
       "style": {
         "description": "Style de cuisine (`standard` par défaut).",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "wall_id": {
         "description": "Mur auquel adosser le meuble. Avec `offset`, le meuble se pose sur la face `side` ; sinon\nsur la face de ce mur la plus proche de `point`.",
@@ -222,12 +236,14 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "width_mm": {
         "description": "Largeur en mm : standard (`kitchen.list` en donne la liste) ou libre (REQ-03).",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -237,7 +253,8 @@
       "width_mm"
     ],
     "title": "PlaceInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

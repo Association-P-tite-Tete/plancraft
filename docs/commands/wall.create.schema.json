@@ -43,18 +43,21 @@
             "type": "null"
           }
         ],
-        "description": "`center` (défaut) : la ligne est l'axe ; `left` : la ligne est la face gauche (corps à\ndroite dans le sens du tracé) ; `right` : l'inverse."
+        "description": "`center` (défaut) : la ligne est l'axe ; `left` : la ligne est la face gauche (corps à\ndroite dans le sens du tracé) ; `right` : l'inverse.",
+        "x-plancraft-mode": "advanced"
       },
       "closed": {
         "description": "Relier aussi le dernier point au premier (au moins 3 points).",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "height": {
         "description": "Hauteur en mm ; par défaut la hauteur d'étage du niveau.",
@@ -63,12 +66,14 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "description": "Niveau qui reçoit les murs.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "points": {
         "description": "Points de la ligne tracée `[x, y]` en mm : N points donnent N−1 murs raccordés.",
@@ -82,7 +87,8 @@
           "type": "array"
         },
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "thickness": {
         "description": "Épaisseur en mm ; par défaut celle des préférences du projet.",
@@ -91,7 +97,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "wall_ids": {
         "description": "Identifiants imposés, un par mur créé (rejeu) ; par défaut de nouveaux.",
@@ -102,7 +109,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -111,7 +119,8 @@
       "points"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

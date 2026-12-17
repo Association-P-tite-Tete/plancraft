@@ -60,7 +60,8 @@
     "properties": {
       "all_facades": {
         "description": "Façade : les quatre façades, selon les axes principaux du bâtiment (REQ-02).",
-        "type": "boolean"
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
       },
       "depth": {
         "description": "Profondeur de vue en mm ; absente : sans limite (façade) ou jusqu'au mur (intérieure).",
@@ -69,7 +70,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "direction": {
         "anyOf": [
@@ -80,11 +82,13 @@
             "type": "null"
           }
         ],
-        "description": "Façade : point cardinal (`north`, `east`, `south`, `west`) ou azimut en degrés depuis le\nnord, sens horaire."
+        "description": "Façade : point cardinal (`north`, `east`, `south`, `west`) ou azimut en degrés depuis le\nnord, sens horaire.",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "ids": {
         "description": "Identifiants imposés (rejeu) ; par défaut de nouveaux.",
@@ -95,10 +99,12 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "kind": {
-        "$ref": "#/$defs/ElevationKind"
+        "$ref": "#/$defs/ElevationKind",
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "description": "Nom ; par défaut « Façade sud », « Élévation 1 »…",
@@ -106,7 +112,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "scale": {
         "description": "Dénominateur de l'échelle (50 par défaut).",
@@ -116,7 +123,8 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "side": {
         "anyOf": [
@@ -127,7 +135,8 @@
             "type": "null"
           }
         ],
-        "description": "Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens\ndu tracé)."
+        "description": "Élévation intérieure : côté du mur d'où il est regardé (`left`, `right`, dans le sens\ndu tracé).",
+        "x-plancraft-mode": "simple"
       },
       "wall_id": {
         "description": "Élévation intérieure : mur regardé.",
@@ -135,7 +144,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -143,7 +153,8 @@
       "kind"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

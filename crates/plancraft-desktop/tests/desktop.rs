@@ -363,3 +363,80 @@ fn s14_4_pose_et_manipulation_d_un_objet() {
     assert_eq!(d.status().tool, "select");
     assert_eq!(objects(&mut d).len(), 1);
 }
+
+/// S14.3 : bascule simple / avancé dans l'interface, sans rechargement ni perte (REQ-01 à REQ-05,
+/// REQ-07, REQ-09).
+#[test]
+fn s14_3_mode_simple_dans_l_interface() {
+    let _g = gpu();
+    let dir = Dir::new("modes");
+    let mut d = app(&dir);
+    d.new_project("Modes").unwrap();
+    assert_eq!(d.status().mode, "advanced");
+    assert!(d.status().tools.contains(&"section".to_owned()));
+
+    // Un mur aligné à gauche, tracé en mode avancé.
+    let doc = d.doc().unwrap().to_owned();
+    let level = d.status().level_id.unwrap();
+    let out = d
+        .execute(
+            "wall.create",
+            json!({ "doc": doc, "level_id": level, "points": [[0.0, 0.0], [4000.0, 0.0]],
+                    "alignment": "left" }),
+        )
+        .unwrap();
+    let wall_id = out["wall_ids"][0].clone();
+    d.execute(
+        "selection.set",
+        json!({ "doc": doc, "object_ids": [wall_id], "mode": "replace" }),
+    )
+    .unwrap();
+    let form = d.inspector().unwrap().unwrap();
+    assert!(form.fields.iter().any(|f| f.name == "alignment"));
+    assert!(!form.advanced_hint);
+
+    // REQ-01 / REQ-03 : bascule sans rechargement, outils avancés retirés.
+    d.set_tool("wall").unwrap();
+    d.set_mode("simple").unwrap();
+    assert_eq!(d.doc(), Some(doc.as_str()));
+    let st = d.status();
+    assert_eq!(st.mode, "simple");
+    assert_eq!(st.tools, vec!["select", "wall", "place"]);
+    assert_eq!(st.tool, "wall", "outil visible gardé");
+    assert!(d.strings().contains_key("mode-toggle"));
+
+    // REQ-04 / REQ-09 : l'alignement est masqué, le repère signale sa valeur particulière.
+    let form = d.inspector().unwrap().unwrap();
+    assert!(!form.fields.iter().any(|f| f.name == "alignment"));
+    assert!(form.fields.iter().any(|f| f.name == "thickness"));
+    assert!(form.advanced_hint);
+    // REQ-02 : rien n'a changé dans le projet.
+    assert_eq!(walls(&mut d)[0]["alignment"], json!("left"));
+
+    // REQ-05 : l'outil Mur envoie la valeur du profil pour le paramètre masqué.
+    d.set_tool("select").unwrap();
+    d.set_tool("wall").unwrap();
+    d.pointer(Pointer::Click([200.0, 400.0])).unwrap();
+    d.pointer(Pointer::Click([600.0, 400.0])).unwrap();
+    d.key("Enter").unwrap();
+    let w = walls(&mut d);
+    assert_eq!(w.len(), 2, "{w:?}");
+    assert!(w.iter().any(|w| w["alignment"] == json!("center")), "{w:?}");
+
+    // Outil avancé refusé en mode simple, message traduit.
+    let err = d.set_tool("dimension").unwrap_err();
+    assert_eq!(err.code, "tool_hidden");
+    assert!(err.message.contains("dimension"), "{}", err.message);
+
+    // REQ-07 : préférence gardée pour une nouvelle session, hors du projet.
+    let d2 = app(&dir);
+    assert_eq!(d2.status().mode, "simple");
+
+    // Retour en avancé : l'alignement revient, avec sa valeur.
+    d.set_mode("advanced").unwrap();
+    let form = d.inspector().unwrap().unwrap();
+    let align = form.fields.iter().find(|f| f.name == "alignment").unwrap();
+    assert_eq!(align.value, json!("left"));
+    assert!(!form.advanced_hint);
+    assert!(d.set_mode("expert").is_err());
+}

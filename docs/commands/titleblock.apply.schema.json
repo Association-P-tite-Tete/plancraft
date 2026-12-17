@@ -14,7 +14,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "sheet_ids": {
         "description": "Feuilles qui reçoivent le cartouche.",
@@ -23,11 +24,13 @@
           "type": "string"
         },
         "minItems": 1,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "titleblock_id": {
         "description": "Modèle de cartouche (`titleblock.list`).",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -36,7 +39,8 @@
       "sheet_ids"
     ],
     "title": "ApplyInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

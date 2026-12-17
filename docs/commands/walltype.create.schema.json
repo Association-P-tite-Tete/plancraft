@@ -70,7 +70,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "index": {
         "description": "Rang dans la liste des types (annulation) ; par défaut à la fin.",
@@ -79,7 +80,8 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "layers": {
         "description": "Couches de l'extérieur vers l'intérieur.",
@@ -87,18 +89,21 @@
           "$ref": "#/$defs/Layer"
         },
         "minItems": 1,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "minLength": 1,
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "name_key": {
         "description": "Clé de traduction du nom (annulation de la suppression d'un type de la bibliothèque).",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "walltype_id": {
         "description": "Identifiant imposé (rejeu, annulation) ; par défaut un nouveau.",
@@ -106,7 +111,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -115,7 +121,8 @@
       "layers"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

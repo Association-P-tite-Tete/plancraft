@@ -63,7 +63,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "guard": {
         "anyOf": [
@@ -73,14 +74,16 @@
           {
             "type": "null"
           }
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "format": "uuid",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "opening_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -88,7 +91,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "polygon": {
         "description": "Contour `[[x, y]…]` en mm.",
@@ -102,7 +106,8 @@
           "type": "array"
         },
         "minItems": 3,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "slab_id": {
         "description": "Plancher à percer ; exclusif de `level_id` (tous les planchers du niveau).",
@@ -110,11 +115,13 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "usage": {
         "$ref": "#/$defs/SlabOpeningUsage",
-        "description": "`stairs`, `shaft`, `flue` ou `void`."
+        "description": "`stairs`, `shaft`, `flue` ou `void`.",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -123,7 +130,8 @@
       "usage"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

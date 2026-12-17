@@ -54,15 +54,18 @@
             "type": "null"
           }
         ],
-        "description": "Fond : `white` ou `transparent` ; par défaut blanc (ciel en 3D)."
+        "description": "Fond : `white` ou `transparent` ; par défaut blanc (ciel en 3D).",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "format": {
         "$ref": "#/$defs/ExportFormat",
-        "description": "Format du fichier : `svg` (vues 2D) ou `png`."
+        "description": "Format du fichier : `svg` (vues 2D) ou `png`.",
+        "x-plancraft-mode": "simple"
       },
       "height_px": {
         "description": "Hauteur du PNG en pixels (16 384 au plus) ; seule : largeur aux proportions du dessin.\nSans taille : grand côté de 2048 pixels.",
@@ -71,7 +74,8 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "description": "Niveau montré (plan, 3D) ; par défaut celui de la vue.",
@@ -79,29 +83,34 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "path": {
         "description": "Fichier écrit.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "scale": {
         "description": "Échelle `1:50` ; par défaut celle de la vue. Fixe la taille physique du SVG et la taille\ndes annotations.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "view": {
         "$ref": "#/$defs/ExportView",
-        "description": "Sorte de vue : `plan`, `elevation`, `section` ou `3d`."
+        "description": "Sorte de vue : `plan`, `elevation`, `section` ou `3d`.",
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Vue : plan → vue ouverte ou enregistrée (`plan` par défaut) ; élévation, coupe → son\nidentifiant (obligatoire) ; 3D → vue 3D ouverte (`3d` par défaut).",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "width_px": {
         "description": "Largeur du PNG en pixels (16 384 au plus) ; seule : hauteur aux proportions du dessin.",
@@ -110,7 +119,8 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -120,7 +130,8 @@
       "path"
     ],
     "title": "ViewExportInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

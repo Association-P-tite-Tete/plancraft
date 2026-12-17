@@ -42,16 +42,19 @@
       "direction_deg": {
         "description": "Direction de montée, en degrés.",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "from_level_id": {
         "description": "Niveau de départ.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "going": {
         "description": "Giron imposé en mm.",
@@ -59,7 +62,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "max_run": {
         "description": "Reculement disponible en mm.",
@@ -67,7 +71,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "origin": {
         "description": "Milieu de la première contremarche, en mm.",
@@ -77,7 +82,8 @@
         },
         "maxItems": 2,
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "risers": {
         "description": "Nombre de hauteurs imposé.",
@@ -86,11 +92,13 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "shape": {
         "$ref": "#/$defs/StairShape",
-        "description": "`straight`, `quarter_left`, `quarter_right` ou `half`."
+        "description": "`straight`, `quarter_left`, `quarter_right` ou `half`.",
+        "x-plancraft-mode": "simple"
       },
       "stair_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -98,7 +106,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "stringer": {
         "description": "Épaisseur des limons en mm (0 par défaut).",
@@ -106,17 +115,20 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "to_level_id": {
         "description": "Niveau d'arrivée.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "width": {
         "description": "Largeur en mm, limons compris.",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -129,7 +141,8 @@
       "width"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

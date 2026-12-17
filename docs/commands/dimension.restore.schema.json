@@ -351,11 +351,13 @@
           "$ref": "#/$defs/ViewDimensions"
         },
         "description": "Cotation des vues du projet à remettre.",
-        "type": "object"
+        "type": "object",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -363,7 +365,8 @@
       "dimensions"
     ],
     "title": "RestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

@@ -13,21 +13,25 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "dx": {
         "description": "Déplacement du centre de la vue vers la droite, en mm du projet.",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "dy": {
         "description": "Déplacement du centre de la vue vers le haut, en mm du projet.",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Vue visée.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -37,7 +41,8 @@
       "dy"
     ],
     "title": "PanInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

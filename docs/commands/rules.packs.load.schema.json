@@ -16,14 +16,16 @@
       "path": {
         "description": "Dossier du pack (`…/<juridiction>/`, avec `pack.json` et un `<domaine>.json` par domaine).",
         "minLength": 1,
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "path"
     ],
     "title": "PacksLoadInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

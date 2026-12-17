@@ -27,15 +27,18 @@
       "category": {
         "description": "Catégorie d'ouvrage (ex. `floor_covering`, ou une catégorie libre).",
         "minLength": 1,
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "closed": {
         "description": "`true` : surface (polygone fermé) ; `false` : longueur (polyligne ouverte).",
-        "type": "boolean"
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "height": {
         "description": "Hauteur d'une longueur en mm (surface verticale) ; refusée pour une surface.",
@@ -44,11 +47,13 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "lot_id": {
         "description": "Lot du projet ; absent : celui de la pièce qui contient la forme.",
@@ -56,12 +61,14 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "description": "Nom de l'ouvrage (ex. `Ragréage`).",
         "minLength": 1,
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "phase": {
         "anyOf": [
@@ -72,7 +79,8 @@
             "type": "null"
           }
         ],
-        "description": "Phase de l'ouvrage."
+        "description": "Phase de l'ouvrage.",
+        "x-plancraft-mode": "simple"
       },
       "points": {
         "description": "Sommets `[x, y]` en mm : au moins 3 pour une surface, 2 pour une longueur.",
@@ -86,7 +94,8 @@
           "type": "array"
         },
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "shape_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -94,14 +103,16 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "trade": {
         "description": "Lot de travaux ; absent : celui de la règle de la catégorie, sinon `other`.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -113,7 +124,8 @@
       "category"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

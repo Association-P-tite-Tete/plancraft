@@ -13,24 +13,28 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "pitch_deg": {
         "default": 0.0,
         "description": "Rotation en élévation, en degrés (positif : la caméra monte), bornée à ±85°.",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "default": "3d",
         "description": "Vue 3D visée.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "yaw_deg": {
         "default": 0.0,
         "description": "Rotation autour de la verticale du point visé, en degrés (positif : sens trigonométrique\nvu de dessus).",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "zoom": {
         "default": null,
@@ -41,14 +45,16 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "OrbitInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

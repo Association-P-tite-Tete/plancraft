@@ -135,19 +135,23 @@
     "properties": {
       "country": {
         "description": "Pays du projet.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "language": {
         "description": "Langue des documents du projet.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "locale": {
         "$ref": "#/$defs/LocaleProfile",
-        "description": "Profil complet."
+        "description": "Profil complet.",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -157,7 +161,8 @@
       "language"
     ],
     "title": "Restore",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

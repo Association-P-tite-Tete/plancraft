@@ -165,7 +165,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "frame": {
         "description": "Dormant en mm de chaque côté du tableau (défaut 0).",
@@ -174,13 +175,15 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "height": {
         "description": "Hauteur de baie en mm.",
         "exclusiveMinimum": 0,
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "hinge_side": {
         "anyOf": [
@@ -191,16 +194,19 @@
             "type": "null"
           }
         ],
-        "description": "Côté des paumelles d'une fenêtre à un vantail : `start` (défaut) ou `end`."
+        "description": "Côté des paumelles d'une fenêtre à un vantail : `start` (défaut) ou `end`.",
+        "x-plancraft-mode": "simple"
       },
       "kind": {
         "$ref": "#/$defs/OpeningKind",
-        "description": "`single`, `double`, `tilt_turn`, `sliding`, `fixed` ou `french_door`."
+        "description": "`single`, `double`, `tilt_turn`, `sliding`, `fixed` ou `french_door`.",
+        "x-plancraft-mode": "simple"
       },
       "offset": {
         "description": "Distance en mm entre le départ du mur et le bord du tableau.",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "opening_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -208,7 +214,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "opens_to": {
         "anyOf": [
@@ -219,7 +226,8 @@
             "type": "null"
           }
         ],
-        "description": "Face vers laquelle les vantaux s'ouvrent : `left` (défaut, l'intérieur) ou `right`."
+        "description": "Face vers laquelle les vantaux s'ouvrent : `left` (défaut, l'intérieur) ou `right`.",
+        "x-plancraft-mode": "simple"
       },
       "setting": {
         "anyOf": [
@@ -230,7 +238,8 @@
             "type": "null"
           }
         ],
-        "description": "Menuiserie au nu intérieur (`inner`), extérieur (`outer`) ou en tableau (`middle`, défaut)."
+        "description": "Menuiserie au nu intérieur (`inner`), extérieur (`outer`) ou en tableau (`middle`, défaut).",
+        "x-plancraft-mode": "simple"
       },
       "shutter": {
         "anyOf": [
@@ -241,7 +250,8 @@
             "type": "null"
           }
         ],
-        "description": "Volet roulant : `{kind: \"roller\", box: \"inside\" | \"outside\", box_height}`."
+        "description": "Volet roulant : `{kind: \"roller\", box: \"inside\" | \"outside\", box_height}`.",
+        "x-plancraft-mode": "simple"
       },
       "sill": {
         "description": "Allège en mm depuis le plancher fini (défaut 950 ; forcée à 0 pour une porte-fenêtre).",
@@ -250,18 +260,21 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "wall_id": {
         "description": "Mur hôte.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "width": {
         "description": "Largeur de tableau en mm.",
         "exclusiveMinimum": 0,
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -273,7 +286,8 @@
       "kind"
     ],
     "title": "WindowInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

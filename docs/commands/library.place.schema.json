@@ -35,7 +35,8 @@
     "additionalProperties": false,
     "properties": {
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "elevation": {
         "description": "Hauteur du dessous de l'objet au-dessus du sol, en mm ; par défaut celle du catalogue\n(au plafond : plafond de la pièce moins la hauteur de l'objet).",
@@ -44,15 +45,18 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "item_id": {
         "description": "Article du catalogue (`library.list`).",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "object_id": {
         "description": "Identifiant imposé (rejeu, annulation).",
@@ -60,7 +64,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "point": {
         "description": "Centre de l'emprise en mm. Un objet mural près d'un mur s'y adosse (REQ-08).",
@@ -70,7 +75,8 @@
         },
         "maxItems": 2,
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "rotation_deg": {
         "description": "Orientation en degrés, sens trigonométrique (0 : le devant regarde vers +y) ; ignorée\npour un objet accroché, qui regarde vers la pièce.",
@@ -78,7 +84,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "scale": {
         "anyOf": [
@@ -89,7 +96,8 @@
             "type": "null"
           }
         ],
-        "description": "Facteur de taille par rapport au catalogue : un nombre, ou `[largeur, profondeur,\nhauteur]`. Refusé pour un objet de taille fixe."
+        "description": "Facteur de taille par rapport au catalogue : un nombre, ou `[largeur, profondeur,\nhauteur]`. Refusé pour un objet de taille fixe.",
+        "x-plancraft-mode": "simple"
       },
       "wall_id": {
         "description": "Mur auquel adosser un objet mural, quelle que soit la distance.",
@@ -97,7 +105,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -107,7 +116,8 @@
       "point"
     ],
     "title": "PlaceInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

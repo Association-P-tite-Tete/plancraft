@@ -45,11 +45,13 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "format": {
         "anyOf": [
@@ -60,7 +62,8 @@
             "type": "null"
           }
         ],
-        "description": "Format de la source ; par défaut d'après l'extension, sinon le contenu. Un DWG passe par\nle convertisseur externe (REQ-09)."
+        "description": "Format de la source ; par défaut d'après l'extension, sinon le contenu. Un DWG passe par\nle convertisseur externe (REQ-09).",
+        "x-plancraft-mode": "simple"
       },
       "hidden_layers": {
         "description": "Calques à masquer dès l'import ; par défaut ceux éteints ou gelés dans le fichier.",
@@ -70,19 +73,22 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "description": "Niveau sous lequel poser le fond.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "locked": {
         "description": "Verrouillé dès l'import.",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "mm_per_px": {
         "description": "Échelle, mm du projet par mm du dessin (1 par défaut ; rétablir un calage).",
@@ -91,7 +97,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "mm_per_unit": {
         "description": "Millimètres par unité du dessin, prioritaire sur `units` (rejeu, annulation).",
@@ -100,14 +107,16 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "description": "Nom affiché ; par défaut le nom du fichier.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "offset": {
         "description": "Coin haut gauche du dessin dans le projet, en mm ; par défaut le dessin garde ses\ncoordonnées (son origine sur celle du projet).",
@@ -120,7 +129,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "opacity": {
         "description": "Opacité de 0 à 1 (1 par défaut).",
@@ -130,14 +140,16 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "path": {
         "description": "Fichier de l'hôte, DXF ou DWG (exactement une source parmi `path` et `asset_id`).",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "rotation_deg": {
         "description": "Rotation en degrés (0 par défaut).",
@@ -145,7 +157,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "underlay_id": {
         "description": "Identifiant imposé (rejeu, annulation d'une suppression) ; par défaut un nouveau.",
@@ -153,7 +166,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "units": {
         "anyOf": [
@@ -164,14 +178,16 @@
             "type": "null"
           }
         ],
-        "description": "Unité du dessin, prioritaire sur `$INSUNITS` ; sans l'une ni l'autre : le millimètre."
+        "description": "Unité du dessin, prioritaire sur `$INSUNITS` ; sans l'une ni l'autre : le millimètre.",
+        "x-plancraft-mode": "simple"
       },
       "visible": {
         "description": "Affiché (vrai par défaut).",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -179,7 +195,8 @@
       "level_id"
     ],
     "title": "ImportInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

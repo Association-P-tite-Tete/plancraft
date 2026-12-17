@@ -25,7 +25,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "description": "Seulement les pièces de ce niveau.",
@@ -33,7 +34,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "phase": {
         "anyOf": [
@@ -44,14 +46,16 @@
             "type": "null"
           }
         ],
-        "description": "Pièces selon l'état d'une phase (S16.1/REQ-09) : `existing`, `demolition`, `project` ou\n`overlay` ; absente : pièces du modèle."
+        "description": "Pièces selon l'état d'une phase (S16.1/REQ-09) : `existing`, `demolition`, `project` ou\n`overlay` ; absente : pièces du modèle.",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "ListInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

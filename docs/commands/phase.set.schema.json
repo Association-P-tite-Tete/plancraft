@@ -31,11 +31,13 @@
     "properties": {
       "created": {
         "$ref": "#/$defs/CreatedPhase",
-        "description": "Phase de création : `existing` ou `new`."
+        "description": "Phase de création : `existing` ou `new`.",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "object_ids": {
         "items": {
@@ -43,14 +45,16 @@
           "type": "string"
         },
         "minItems": 1,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "temporary": {
         "description": "Provisoire (étaiement, protection) ; absent : inchangé.",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -59,7 +63,8 @@
       "created"
     ],
     "title": "SetInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

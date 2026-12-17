@@ -28,7 +28,8 @@
     "properties": {
       "doc": {
         "description": "Document visé ; remplace le document de chaque étape.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "steps": {
         "description": "Commandes à exécuter dans l'ordre, chacune `{command, input}`.",
@@ -36,7 +37,8 @@
           "$ref": "#/$defs/Inverse"
         },
         "minItems": 1,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -44,7 +46,8 @@
       "steps"
     ],
     "title": "SequenceInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

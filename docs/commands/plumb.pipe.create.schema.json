@@ -39,23 +39,28 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "material": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "network": {
-        "$ref": "#/$defs/PipeNetwork"
+        "$ref": "#/$defs/PipeNetwork",
+        "x-plancraft-mode": "simple"
       },
       "pipe_id": {
         "description": "Identifiant imposé (rejeu de l'historique) ; absent : nouvel identifiant.",
@@ -63,7 +68,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "points": {
         "description": "Points `[x, y, z]` en mm : `z` altitude de l'axe au-dessus du dessus du plancher du niveau\n(REQ-03). Au moins deux points.",
@@ -76,7 +82,8 @@
           "minItems": 3,
           "type": "array"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -86,7 +93,8 @@
       "points"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

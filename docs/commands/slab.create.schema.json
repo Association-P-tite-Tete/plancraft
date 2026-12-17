@@ -16,7 +16,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "floortype_id": {
         "description": "Type de plancher ; absent : dalle de l'épaisseur de plancher du niveau.",
@@ -24,11 +25,13 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "offset": {
         "description": "Décalage du dessus par rapport à l'altitude du niveau, en mm (négatif : décaissé).",
@@ -36,7 +39,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "polygon": {
         "description": "Contour libre `[[x, y]…]` en mm (REQ-03) ; exclusif de `room_id`.",
@@ -53,7 +57,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "room_id": {
         "description": "Pièce dont le plancher suit le contour (REQ-02) ; exclusif de `polygon`.",
@@ -61,7 +66,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "slab_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -69,7 +75,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -77,7 +84,8 @@
       "level_id"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

@@ -60,12 +60,14 @@
             "type": "null"
           }
         ],
-        "description": "Texte."
+        "description": "Texte.",
+        "x-plancraft-mode": "simple"
       },
       "annotation_id": {
         "description": "Texte, repère ou légende.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "categories": {
         "description": "Légende ; liste vide : toutes les catégories.",
@@ -75,18 +77,21 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "count": {
         "description": "Légende.",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "point": {
         "description": "Point du texte ou coin de la légende.",
@@ -99,7 +104,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "rotation_deg": {
         "description": "Texte.",
@@ -107,14 +113,16 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "size_mm": {
         "format": "double",
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "target": {
         "anyOf": [
@@ -125,14 +133,16 @@
             "type": "null"
           }
         ],
-        "description": "Repère : nouveau point visé."
+        "description": "Repère : nouveau point visé.",
+        "x-plancraft-mode": "simple"
       },
       "text": {
         "description": "Texte ou repère.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "text_point": {
         "description": "Repère : point du texte.",
@@ -145,7 +155,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -153,7 +164,8 @@
       "annotation_id"
     ],
     "title": "UpdateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

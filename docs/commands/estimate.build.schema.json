@@ -70,14 +70,16 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "group_by": {
         "description": "Regroupements des totaux (`groups`) ; absents : totaux du projet seuls.",
         "items": {
           "$ref": "#/$defs/EstimateGroupBy"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "margin_pct": {
         "description": "Marge globale en pour cent ; absente : 0.",
@@ -85,21 +87,24 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "overrides": {
         "description": "Marges et prix par ligne ou par lot de travaux ; la ligne l'emporte sur le lot.",
         "items": {
           "$ref": "#/$defs/Override"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "BuildInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

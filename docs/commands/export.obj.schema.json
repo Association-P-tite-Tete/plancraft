@@ -26,7 +26,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "levels": {
         "description": "Niveaux exportés ; par défaut tous.",
@@ -37,11 +38,13 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "path": {
         "description": "Fichier écrit (`.glb` pour `export.gltf`, `.obj` pour `export.obj`).",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "phase": {
         "anyOf": [
@@ -52,7 +55,8 @@
             "type": "null"
           }
         ],
-        "description": "Phase exportée (`existing`, `demolition`, `project`, `overlay`) ; par défaut tout le\nmodèle."
+        "description": "Phase exportée (`existing`, `demolition`, `project`, `overlay`) ; par défaut tout le\nmodèle.",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -60,7 +64,8 @@
       "path"
     ],
     "title": "Export3dInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

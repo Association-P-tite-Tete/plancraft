@@ -10,7 +10,8 @@
     "additionalProperties": false,
     "description": "Entrée de `project.describe_schema` : aucun paramètre.",
     "title": "DescribeSchemaInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

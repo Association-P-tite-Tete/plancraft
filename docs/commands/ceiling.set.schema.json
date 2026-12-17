@@ -70,7 +70,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "max_height": {
         "description": "Hauteur maximale en mm (partie plate, REQ-05).",
@@ -78,18 +79,21 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "planes": {
         "description": "Pans du plafond ; vide : plafond plat à la hauteur sous plafond du niveau.",
         "items": {
           "$ref": "#/$defs/PlaneInput"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "room_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -98,7 +102,8 @@
       "planes"
     ],
     "title": "SetInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

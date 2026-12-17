@@ -14,18 +14,21 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "query": {
         "description": "Texte cherché dans les noms et mots-clés traduits (sans tenir compte des majuscules ni\ndes accents) ; tous les mots doivent y être.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "query"
     ],
     "title": "SearchInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

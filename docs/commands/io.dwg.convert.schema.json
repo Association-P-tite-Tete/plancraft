@@ -15,11 +15,13 @@
     "properties": {
       "input": {
         "description": "Fichier lu (DWG ou DXF).",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "output": {
         "description": "Fichier écrit (DXF ou DWG, l'autre format que l'entrée).",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -27,7 +29,8 @@
       "output"
     ],
     "title": "ConvertInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

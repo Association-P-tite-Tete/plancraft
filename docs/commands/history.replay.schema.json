@@ -14,21 +14,24 @@
     "properties": {
       "doc": {
         "description": "Document dont l'historique est rejoué.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "until": {
         "description": "Dernière opération à rejouer (incluse) ; par défaut toutes les opérations appliquées.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "ReplayInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

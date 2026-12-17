@@ -15,7 +15,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "layers": {
         "additionalProperties": {
@@ -25,14 +26,16 @@
         "type": [
           "object",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "locked": {
         "description": "Verrou : un calque verrouillé ne se cale ni ne se déplace.",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "mm_per_px": {
         "description": "Échelle, mm par pixel (rétablir un calage).",
@@ -41,7 +44,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "offset": {
         "description": "Nouvelle position du coin haut gauche de l'image, en mm.",
@@ -54,7 +58,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "opacity": {
         "description": "Opacité de 0 à 1.",
@@ -64,7 +69,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "rotation_deg": {
         "description": "Rotation en degrés (rétablir un calage).",
@@ -72,18 +78,21 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "underlay_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "visible": {
         "description": "Affiché dans les vues.",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -91,7 +100,8 @@
       "underlay_id"
     ],
     "title": "UpdateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

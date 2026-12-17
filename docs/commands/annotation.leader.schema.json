@@ -48,11 +48,13 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "size_mm": {
         "description": "Hauteur des capitales en mm papier (2,5 par défaut).",
@@ -60,13 +62,16 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "target": {
-        "$ref": "#/$defs/TargetInput"
+        "$ref": "#/$defs/TargetInput",
+        "x-plancraft-mode": "simple"
       },
       "text": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "text_point": {
         "description": "Point du texte, en mm de la vue.",
@@ -76,11 +81,13 @@
         },
         "maxItems": 2,
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -91,7 +98,8 @@
       "text"
     ],
     "title": "LeaderInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

@@ -65,6 +65,7 @@ pub mod lining;
 pub mod locale;
 pub mod lot;
 pub mod material;
+pub mod mode;
 pub mod notes;
 pub mod object;
 pub mod opening;

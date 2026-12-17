@@ -15,11 +15,13 @@
       "control_id": {
         "description": "Commande (interrupteur, va-et-vient, permutateur, bouton-poussoir, variateur…).",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "link_ids": {
         "description": "Identifiants imposés des liaisons créées, dans l'ordre de `target_ids` (rejeu).",
@@ -30,7 +32,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "target_ids": {
         "description": "Points commandés (points lumineux, prises commandées).",
@@ -39,7 +42,8 @@
           "type": "string"
         },
         "minItems": 1,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -48,7 +52,8 @@
       "target_ids"
     ],
     "title": "LinkInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

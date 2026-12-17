@@ -19,16 +19,19 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "count": {
         "default": false,
         "description": "Nombre d'occurrences de chaque symbole.",
-        "type": "boolean"
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "legend_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -36,7 +39,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "point": {
         "description": "Coin haut gauche de la légende, en mm de la vue.",
@@ -46,7 +50,8 @@
         },
         "maxItems": 2,
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "size_mm": {
         "description": "Hauteur des capitales en mm papier (2,5 par défaut).",
@@ -54,11 +59,13 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -67,7 +74,8 @@
       "point"
     ],
     "title": "LegendInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

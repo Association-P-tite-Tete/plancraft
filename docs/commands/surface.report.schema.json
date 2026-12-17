@@ -30,7 +30,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "description": "Seulement ce niveau.",
@@ -38,19 +39,22 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "phase": {
         "$ref": "#/$defs/ReportPhase",
         "default": "projected",
-        "description": "`existing` ou `projected` (par défaut)."
+        "description": "`existing` ou `projected` (par défaut).",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "ReportInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

@@ -17,25 +17,29 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "id": {
         "description": "Identifiant `pays.domaine.nom`.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "jurisdiction": {
         "description": "Juridiction (ISO 3166-1 alpha-2 ou ISO 3166-2) ; par défaut le pays du préfixe de\nl'identifiant. Une région hérite des règles de son parent (S23.1).",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "id"
     ],
     "title": "GetInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {
