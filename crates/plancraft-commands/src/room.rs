@@ -207,6 +207,11 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
         steps.push(step);
         target_doc = Some(doc);
     }
+    // Meubles de cuisine adossés aux murs qui ont bougé (S10.1/REQ-08).
+    for (doc, step) in crate::kitchen::follow_walls(before, after) {
+        steps.push(step);
+        target_doc = Some(doc);
+    }
     // Phase active donnée aux objets créés (S16.2/REQ-02).
     for (doc, step) in crate::phase::assign(before, after) {
         steps.push(step);

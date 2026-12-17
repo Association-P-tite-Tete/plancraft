@@ -356,6 +356,21 @@ const PIPE_COLD: [u8; 4] = [0, 90, 200, 255];
 const PIPE_HOT: [u8; 4] = [200, 30, 30, 255];
 const PIPE_WASTE: [u8; 4] = [120, 80, 40, 255];
 
+/// Meubles de cuisine (S10.1) : meubles posés au sol en trait continu, meubles hauts en tireté.
+const CABINET_GREY: [u8; 4] = [60, 60, 60, 255];
+
+fn cabinet_wall(color: [u8; 4]) -> CategoryStyle {
+    CategoryStyle {
+        stroke_mm: 0.18,
+        color,
+        dash: Dash::Dashed {
+            on_mm: 3.0,
+            off_mm: 1.5,
+        },
+        fill: None,
+    }
+}
+
 /// Styles des trois réseaux de plomberie, dans une couleur donnée ou dans les leurs.
 fn pipe_styles(grey: Option<[u8; 4]>) -> [(&'static str, CategoryStyle); 3] {
     [
@@ -408,6 +423,8 @@ pub fn styles() -> Vec<Style> {
             ("circuit_mark", solid(0.18, CIRCUIT_BLUE, None)),
             ("diagram", solid(0.25, BLACK, None)),
             ("furniture", solid(0.18, [90, 90, 90, 255], None)),
+            ("cabinet", solid(0.25, CABINET_GREY, None)),
+            ("cabinet_wall", cabinet_wall(CABINET_GREY)),
             ("slab_opening", solid(0.25, BLACK, None)),
             ("guardrail", solid(0.8, BLACK, None)),
             ("stair", solid(0.25, BLACK, None)),
@@ -495,6 +512,8 @@ pub fn styles() -> Vec<Style> {
             ("circuit_mark", solid(0.25, CIRCUIT_BLUE, None)),
             ("diagram", solid(0.25, BLACK, None)),
             ("furniture", solid(0.18, LIGHT_GREY, None)),
+            ("cabinet", solid(0.18, LIGHT_GREY, None)),
+            ("cabinet_wall", cabinet_wall(LIGHT_GREY)),
             ("slab_opening", solid(0.18, LIGHT_GREY, None)),
             ("guardrail", solid(0.25, LIGHT_GREY, None)),
             ("stair", solid(0.18, LIGHT_GREY, None)),

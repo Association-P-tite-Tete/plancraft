@@ -1,0 +1,328 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose un meuble de cuisine (bas, haut, colonne, angle, sous évier, à tiroirs, fileur) d'une largeur standard ou libre ; près d'un mur, il s'y adosse et se colle au meuble voisin.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "wall_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "CabinetFront": {
+        "additionalProperties": false,
+        "description": "Façade d'un meuble (S10.1), de bas en haut puis de gauche à droite.",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/FrontKind"
+          },
+          "opening": {
+            "$ref": "#/$defs/FrontOpening"
+          }
+        },
+        "required": [
+          "kind",
+          "opening"
+        ],
+        "type": "object"
+      },
+      "CabinetKind": {
+        "description": "Type d'un meuble de cuisine (S10.1).",
+        "oneOf": [
+          {
+            "const": "base",
+            "description": "Meuble bas à portes.",
+            "type": "string"
+          },
+          {
+            "const": "wall",
+            "description": "Meuble haut, fixé au mur.",
+            "type": "string"
+          },
+          {
+            "const": "tall",
+            "description": "Colonne, du sol jusqu'en haut des meubles hauts.",
+            "type": "string"
+          },
+          {
+            "const": "corner",
+            "description": "Meuble bas d'angle.",
+            "type": "string"
+          },
+          {
+            "const": "sink",
+            "description": "Meuble bas sous évier.",
+            "type": "string"
+          },
+          {
+            "const": "drawers",
+            "description": "Meuble bas à tiroirs.",
+            "type": "string"
+          },
+          {
+            "const": "filler",
+            "description": "Fileur : bande de façade qui comble le reste d'un linéaire.",
+            "type": "string"
+          }
+        ]
+      },
+      "FrontKind": {
+        "description": "Type d'une façade de meuble (S10.1).",
+        "enum": [
+          "door",
+          "drawer"
+        ],
+        "type": "string"
+      },
+      "FrontOpening": {
+        "description": "Sens d'ouverture d'une façade, vu de face (S10.1) : porte à charnières à gauche ou à droite,\nporte relevable, tiroir tiré.",
+        "enum": [
+          "left",
+          "right",
+          "up",
+          "pull"
+        ],
+        "type": "string"
+      },
+      "RowKind": {
+        "description": "Rangée de meubles.",
+        "enum": [
+          "base",
+          "wall",
+          "tall"
+        ],
+        "type": "string"
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "cabinet_id": {
+        "description": "Identifiant imposé (rejeu de l'historique).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "depth": {
+        "description": "Profondeur en mm ; par défaut celle du style.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "doc": {
+        "type": "string"
+      },
+      "elevation": {
+        "description": "Hauteur du dessous au-dessus du sol en mm ; par défaut celle du style (meubles hauts).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "fronts": {
+        "description": "Façades ; par défaut celles du type (REQ-10).",
+        "items": {
+          "$ref": "#/$defs/CabinetFront"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "height": {
+        "description": "Hauteur en mm ; par défaut celle de la rangée dans le style (REQ-04).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "kind": {
+        "$ref": "#/$defs/CabinetKind"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "offset": {
+        "description": "Distance en mm entre le départ du tracé du mur et le bord du meuble le plus proche du\ndépart (avec `wall_id`).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "point": {
+        "description": "Centre voulu de l'emprise en mm ; près d'un mur, le meuble s'y adosse.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "rotation_deg": {
+        "description": "Orientation d'un meuble libre (0 : le devant regarde vers +y).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "row": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RowKind"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Rangée d'un fileur (`base` par défaut)."
+      },
+      "side": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/WallSide"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Face du mur (avec `wall_id` et `offset`)."
+      },
+      "style": {
+        "description": "Style de cuisine (`standard` par défaut).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "wall_id": {
+        "description": "Mur auquel adosser le meuble. Avec `offset`, le meuble se pose sur la face `side` ; sinon\nsur la face de ce mur la plus proche de `point`.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "width_mm": {
+        "description": "Largeur en mm : standard (`kitchen.list` en donne la liste) ou libre (REQ-03).",
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "kind",
+      "width_mm"
+    ],
+    "title": "PlaceInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Conflict": {
+        "description": "Conflit d'un meuble : ce qu'il chevauche.",
+        "properties": {
+          "cabinet_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "code": {
+            "description": "`cabinet_conflict`.",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/ConflictKind"
+          },
+          "object_id": {
+            "description": "Ouverture, meuble ou mur chevauché.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "cabinet_id",
+          "kind",
+          "object_id"
+        ],
+        "type": "object"
+      },
+      "ConflictKind": {
+        "description": "Ce que chevauche un meuble (REQ-09).",
+        "enum": [
+          "opening",
+          "cabinet",
+          "wall"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "cabinet_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "point": {
+        "description": "Centre posé.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "rotation_deg": {
+        "format": "double",
+        "type": "number"
+      },
+      "wall_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "warnings": {
+        "description": "Conflits du meuble (REQ-09) ; le meuble est posé quand même.",
+        "items": {
+          "$ref": "#/$defs/Conflict"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "cabinet_id",
+      "point",
+      "rotation_deg",
+      "warnings"
+    ],
+    "title": "CabinetOutput",
+    "type": "object"
+  },
+  "title": "kitchen.cabinet.place"
+}

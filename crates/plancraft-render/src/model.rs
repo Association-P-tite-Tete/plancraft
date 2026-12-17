@@ -175,6 +175,8 @@ pub fn plan_scene(p: &Project) -> Scene {
         }
         // Objets de bibliothèque (S14.4/REQ-04), sous les symboles électriques.
         items.extend(crate::object::items(level));
+        // Meubles de cuisine (S10.1).
+        items.extend(crate::kitchen::items(level));
         // Réseaux de plomberie (S09.2/REQ-09) : un trait par réseau (eau froide, eau chaude,
         // évacuation), au-dessus des appareils sanitaires.
         for x in &level.pipes {

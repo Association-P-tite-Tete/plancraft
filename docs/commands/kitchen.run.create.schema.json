@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remplit une face de mur de modules standard entre deux bornes, avec un fileur pour le reste.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "run_too_short",
+    "wall_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "RowKind": {
+        "description": "Rangée de meubles.",
+        "enum": [
+          "base",
+          "wall",
+          "tall"
+        ],
+        "type": "string"
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "cabinet_ids": {
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "doc": {
+        "type": "string"
+      },
+      "from": {
+        "description": "Bornes du linéaire, en mm le long du tracé du mur depuis son départ.",
+        "format": "double",
+        "type": "number"
+      },
+      "kind": {
+        "$ref": "#/$defs/RowKind",
+        "description": "Rangée : `base`, `wall` ou `tall`."
+      },
+      "preferred_widths": {
+        "description": "Largeurs de module à utiliser ; par défaut 30, 40, 45, 50, 60, 80 et 90 cm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "run_id": {
+        "description": "Identifiants imposés (rejeu) : linéaire, puis meubles dans l'ordre de pose.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "side": {
+        "$ref": "#/$defs/WallSide",
+        "description": "Face du mur garnie."
+      },
+      "style": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "to": {
+        "format": "double",
+        "type": "number"
+      },
+      "wall_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "wall_id",
+      "side",
+      "from",
+      "to",
+      "kind"
+    ],
+    "title": "RunInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Conflict": {
+        "description": "Conflit d'un meuble : ce qu'il chevauche.",
+        "properties": {
+          "cabinet_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "code": {
+            "description": "`cabinet_conflict`.",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/ConflictKind"
+          },
+          "object_id": {
+            "description": "Ouverture, meuble ou mur chevauché.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "cabinet_id",
+          "kind",
+          "object_id"
+        ],
+        "type": "object"
+      },
+      "ConflictKind": {
+        "description": "Ce que chevauche un meuble (REQ-09).",
+        "enum": [
+          "opening",
+          "cabinet",
+          "wall"
+        ],
+        "type": "string"
+      },
+      "Filler": {
+        "properties": {
+          "cabinet_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "width": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "cabinet_id",
+          "width"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "cabinet_ids": {
+        "description": "Modules posés, du départ vers la fin, fileur compris (en dernier).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "fillers": {
+        "items": {
+          "$ref": "#/$defs/Filler"
+        },
+        "type": "array"
+      },
+      "run_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/Conflict"
+        },
+        "type": "array"
+      },
+      "widths": {
+        "description": "Largeur de chaque module (hors fileur).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "run_id",
+      "cabinet_ids",
+      "widths",
+      "fillers",
+      "warnings"
+    ],
+    "title": "RunOutput",
+    "type": "object"
+  },
+  "title": "kitchen.run.create"
+}

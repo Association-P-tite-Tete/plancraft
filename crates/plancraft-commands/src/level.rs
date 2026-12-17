@@ -122,6 +122,9 @@ pub struct CreateInput {
     /// Tronçons de plomberie (S09.2), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pipes: Option<Vec<plancraft_model::Pipe>>,
+    /// Meubles de cuisine (S10.1), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cabinets: Option<Vec<plancraft_model::Cabinet>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -187,6 +190,7 @@ impl Mutation<Workspace> for LevelCreate {
             underlays: input.underlays.unwrap_or_default(),
             takeoff_shapes: input.takeoff_shapes.unwrap_or_default(),
             pipes: input.pipes.unwrap_or_default(),
+            cabinets: input.cabinets.unwrap_or_default(),
         };
         check_overlap(p, &level)?;
         p.levels.push(level);
@@ -374,7 +378,8 @@ impl Mutation<Workspace> for LevelDelete {
             + p.levels[i].stairs.len()
             + p.levels[i].electrical_devices.len()
             + p.levels[i].objects.len()
-            + p.levels[i].pipes.len();
+            + p.levels[i].pipes.len()
+            + p.levels[i].cabinets.len();
         if objects > 0 && !input.force.unwrap_or(false) {
             return Err(CommandError::new("level_not_empty")
                 .param("name", p.levels[i].name.clone())
@@ -407,6 +412,7 @@ impl Mutation<Workspace> for LevelDelete {
                     takeoff_shapes: (!level.takeoff_shapes.is_empty())
                         .then_some(level.takeoff_shapes),
                     pipes: (!level.pipes.is_empty()).then_some(level.pipes),
+                    cabinets: (!level.cabinets.is_empty()).then_some(level.cabinets),
                 },
             ),
         })

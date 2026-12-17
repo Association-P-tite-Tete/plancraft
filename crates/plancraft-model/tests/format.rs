@@ -38,6 +38,7 @@ fn sample() -> Project {
         underlays: Vec::new(),
         takeoff_shapes: Vec::new(),
         pipes: Vec::new(),
+        cabinets: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -57,6 +58,7 @@ fn sample() -> Project {
         underlays: Vec::new(),
         takeoff_shapes: Vec::new(),
         pipes: Vec::new(),
+        cabinets: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -174,6 +176,7 @@ fn req05_aller_retour_par_proprietes() {
                 underlays: Vec::new(),
                 takeoff_shapes: Vec::new(),
                 pipes: Vec::new(),
+                cabinets: Vec::new(),
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
             });
@@ -1686,4 +1689,62 @@ fn s08_3_tableaux_v40() {
     assert!(panel["circuits"][0].get("devices").is_none(), "vide omis");
     let v39 = json!({"levels": []});
     assert_eq!(plancraft_model::v39_to_v40(v39.clone()).unwrap(), v39);
+}
+
+/// S10.1 : meubles de cuisine (format v41), relus à l'identique ; un fichier v40 n'a rien à
+/// réécrire.
+#[test]
+fn s10_1_meubles_v41() {
+    use plancraft_model::{
+        Cabinet, CabinetFront, CabinetKind, ElecAnchor, FrontKind, FrontOpening, ProjectId,
+        WallSide,
+    };
+    let mut p = sample();
+    p.levels[0].cabinets.push(Cabinet {
+        id: ProjectId::from_u128(101),
+        kind: CabinetKind::Drawers,
+        point: [400.0, 300.0],
+        rotation_deg: 0.0,
+        width: 600.0,
+        depth: 600.0,
+        height: 870.0,
+        elevation: 0.0,
+        wall: Some(ElecAnchor {
+            wall_id: ProjectId::from_u128(102),
+            offset: 400.0,
+            side: WallSide::Left,
+        }),
+        fronts: vec![
+            CabinetFront {
+                kind: FrontKind::Drawer,
+                opening: FrontOpening::Pull,
+            };
+            3
+        ],
+        run_id: Some(ProjectId::from_u128(103)),
+        style: None,
+    });
+    p.levels[0].cabinets.push(Cabinet {
+        id: ProjectId::from_u128(104),
+        kind: CabinetKind::Filler,
+        point: [735.0, 175.0],
+        rotation_deg: 0.0,
+        width: 70.0,
+        depth: 350.0,
+        height: 720.0,
+        elevation: 1450.0,
+        wall: None,
+        fronts: vec![],
+        run_id: None,
+        style: Some("standard".into()),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let c = &v["levels"][0]["cabinets"];
+    assert_eq!(c[0]["kind"], "drawers");
+    assert_eq!(c[0]["fronts"][0]["opening"], "pull");
+    assert!(c[1].get("fronts").is_none(), "vide omis");
+    let v40 = json!({"levels": []});
+    assert_eq!(plancraft_model::v40_to_v41(v40.clone()).unwrap(), v40);
 }

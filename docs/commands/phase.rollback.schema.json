@@ -9,6 +9,158 @@
   ],
   "input": {
     "$defs": {
+      "Cabinet": {
+        "additionalProperties": false,
+        "description": "Meuble de cuisine (S10.1) : caisson paramétrique. Repère local : origine au centre de\nl'emprise, au sol ; +y = devant (façades).",
+        "properties": {
+          "depth": {
+            "description": "Profondeur en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "elevation": {
+            "description": "Hauteur du dessous du meuble au-dessus du sol fini, en mm (meuble haut).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "fronts": {
+            "description": "Façades.",
+            "items": {
+              "$ref": "#/$defs/CabinetFront"
+            },
+            "type": "array"
+          },
+          "height": {
+            "description": "Hauteur en mm (socle compris pour un meuble posé au sol).",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/CabinetKind"
+          },
+          "point": {
+            "description": "Centre de l'emprise en plan, en mm dans le repère du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "description": "Orientation en degrés, sens trigonométrique : à 0°, le devant regarde vers +y.",
+            "format": "double",
+            "type": "number"
+          },
+          "run_id": {
+            "description": "Linéaire qui a posé le meuble (`kitchen.run.create`).",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "style": {
+            "description": "Style de cuisine (hauteurs et profondeurs par défaut).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wall": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ElecAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accroche du dos à une face de mur ; `offset` = milieu du meuble le long du tracé."
+          },
+          "width": {
+            "description": "Largeur en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "point",
+          "width",
+          "depth",
+          "height"
+        ],
+        "type": "object"
+      },
+      "CabinetFront": {
+        "additionalProperties": false,
+        "description": "Façade d'un meuble (S10.1), de bas en haut puis de gauche à droite.",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/FrontKind"
+          },
+          "opening": {
+            "$ref": "#/$defs/FrontOpening"
+          }
+        },
+        "required": [
+          "kind",
+          "opening"
+        ],
+        "type": "object"
+      },
+      "CabinetKind": {
+        "description": "Type d'un meuble de cuisine (S10.1).",
+        "oneOf": [
+          {
+            "const": "base",
+            "description": "Meuble bas à portes.",
+            "type": "string"
+          },
+          {
+            "const": "wall",
+            "description": "Meuble haut, fixé au mur.",
+            "type": "string"
+          },
+          {
+            "const": "tall",
+            "description": "Colonne, du sol jusqu'en haut des meubles hauts.",
+            "type": "string"
+          },
+          {
+            "const": "corner",
+            "description": "Meuble bas d'angle.",
+            "type": "string"
+          },
+          {
+            "const": "sink",
+            "description": "Meuble bas sous évier.",
+            "type": "string"
+          },
+          {
+            "const": "drawers",
+            "description": "Meuble bas à tiroirs.",
+            "type": "string"
+          },
+          {
+            "const": "filler",
+            "description": "Fileur : bande de façade qui comble le reste d'un linéaire.",
+            "type": "string"
+          }
+        ]
+      },
       "Ceiling": {
         "additionalProperties": false,
         "description": "Plafond d'une pièce (S04.4) : un ou plusieurs pans ; en chaque point la hauteur est celle du\npan le plus bas, plafonnée à `max_height` (faux plafond plat).",
@@ -380,6 +532,24 @@
           }
         ]
       },
+      "FrontKind": {
+        "description": "Type d'une façade de meuble (S10.1).",
+        "enum": [
+          "door",
+          "drawer"
+        ],
+        "type": "string"
+      },
+      "FrontOpening": {
+        "description": "Sens d'ouverture d'une façade, vu de face (S10.1) : porte à charnières à gauche ou à droite,\nporte relevable, tiroir tiré.",
+        "enum": [
+          "left",
+          "right",
+          "up",
+          "pull"
+        ],
+        "type": "string"
+      },
       "Guard": {
         "additionalProperties": false,
         "description": "Garde-corps simple le long de côtés d'une trémie (S04.2/REQ-06), en attendant S03.8.",
@@ -426,6 +596,13 @@
         "additionalProperties": false,
         "description": "Niveau du projet. Un demi-niveau est un niveau ordinaire à altitude intermédiaire.",
         "properties": {
+          "cabinets": {
+            "description": "Meubles de cuisine du niveau (S10.1) : caissons paramétriques et fileurs.",
+            "items": {
+              "$ref": "#/$defs/Cabinet"
+            },
+            "type": "array"
+          },
           "electrical_devices": {
             "description": "Appareils électriques du niveau (S08.1) : prises, commandes, points lumineux, points\nspécialisés.",
             "items": {

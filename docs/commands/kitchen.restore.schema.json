@@ -1,0 +1,250 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Rétablit les meubles de cuisine d'un niveau (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Cabinet": {
+        "additionalProperties": false,
+        "description": "Meuble de cuisine (S10.1) : caisson paramétrique. Repère local : origine au centre de\nl'emprise, au sol ; +y = devant (façades).",
+        "properties": {
+          "depth": {
+            "description": "Profondeur en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "elevation": {
+            "description": "Hauteur du dessous du meuble au-dessus du sol fini, en mm (meuble haut).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "fronts": {
+            "description": "Façades.",
+            "items": {
+              "$ref": "#/$defs/CabinetFront"
+            },
+            "type": "array"
+          },
+          "height": {
+            "description": "Hauteur en mm (socle compris pour un meuble posé au sol).",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/CabinetKind"
+          },
+          "point": {
+            "description": "Centre de l'emprise en plan, en mm dans le repère du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "description": "Orientation en degrés, sens trigonométrique : à 0°, le devant regarde vers +y.",
+            "format": "double",
+            "type": "number"
+          },
+          "run_id": {
+            "description": "Linéaire qui a posé le meuble (`kitchen.run.create`).",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "style": {
+            "description": "Style de cuisine (hauteurs et profondeurs par défaut).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wall": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ElecAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accroche du dos à une face de mur ; `offset` = milieu du meuble le long du tracé."
+          },
+          "width": {
+            "description": "Largeur en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "point",
+          "width",
+          "depth",
+          "height"
+        ],
+        "type": "object"
+      },
+      "CabinetFront": {
+        "additionalProperties": false,
+        "description": "Façade d'un meuble (S10.1), de bas en haut puis de gauche à droite.",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/FrontKind"
+          },
+          "opening": {
+            "$ref": "#/$defs/FrontOpening"
+          }
+        },
+        "required": [
+          "kind",
+          "opening"
+        ],
+        "type": "object"
+      },
+      "CabinetKind": {
+        "description": "Type d'un meuble de cuisine (S10.1).",
+        "oneOf": [
+          {
+            "const": "base",
+            "description": "Meuble bas à portes.",
+            "type": "string"
+          },
+          {
+            "const": "wall",
+            "description": "Meuble haut, fixé au mur.",
+            "type": "string"
+          },
+          {
+            "const": "tall",
+            "description": "Colonne, du sol jusqu'en haut des meubles hauts.",
+            "type": "string"
+          },
+          {
+            "const": "corner",
+            "description": "Meuble bas d'angle.",
+            "type": "string"
+          },
+          {
+            "const": "sink",
+            "description": "Meuble bas sous évier.",
+            "type": "string"
+          },
+          {
+            "const": "drawers",
+            "description": "Meuble bas à tiroirs.",
+            "type": "string"
+          },
+          {
+            "const": "filler",
+            "description": "Fileur : bande de façade qui comble le reste d'un linéaire.",
+            "type": "string"
+          }
+        ]
+      },
+      "ElecAnchor": {
+        "additionalProperties": false,
+        "description": "Accroche d'un appareil mural (S08.1/REQ-04) ou d'un objet de bibliothèque mural (S14.4) à une\nface de mur : il suit le mur quand il bouge (REQ-09).",
+        "properties": {
+          "offset": {
+            "description": "Distance le long du tracé du mur depuis son extrémité de départ, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "side": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face du mur portant l'appareil (gauche ou droite du tracé) ; l'appareil regarde du côté\nde cette face."
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall_id",
+          "offset",
+          "side"
+        ],
+        "type": "object"
+      },
+      "FrontKind": {
+        "description": "Type d'une façade de meuble (S10.1).",
+        "enum": [
+          "door",
+          "drawer"
+        ],
+        "type": "string"
+      },
+      "FrontOpening": {
+        "description": "Sens d'ouverture d'une façade, vu de face (S10.1) : porte à charnières à gauche ou à droite,\nporte relevable, tiroir tiré.",
+        "enum": [
+          "left",
+          "right",
+          "up",
+          "pull"
+        ],
+        "type": "string"
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "cabinets": {
+        "description": "Meubles du niveau, tels quels.",
+        "items": {
+          "$ref": "#/$defs/Cabinet"
+        },
+        "type": "array"
+      },
+      "doc": {
+        "type": "string"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "cabinets"
+    ],
+    "title": "RestoreInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "kitchen.restore"
+}

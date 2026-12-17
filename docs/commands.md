@@ -57,6 +57,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Imports (`import.*`) | [`import.dxf`](#importdxf) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
+| Cuisine (`kitchen.*`) | [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
@@ -2424,6 +2425,228 @@ Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/io.formats.list.schema.json`](commands/io.formats.list.schema.json)
 
+## Cuisine (`kitchen.*`)
+
+Meubles de cuisine modulaires (S10.1). Un meuble est un caisson paramétrique d'un niveau (format
+v41, `levels[].cabinets`) : type (`base`, `wall`, `tall`, `corner`, `sink`, `drawers`,
+`filler`), largeur, hauteur, profondeur, hauteur de pose, façades (porte à charnières `left` ou
+`right`, porte relevable `up`, tiroir `pull`). Largeurs standard, fileurs et styles sont dans
+`data/kitchen/styles.json` : largeurs 15, 20, 30, 40, 45, 50, 60, 80, 90 et 120 cm (toute autre
+largeur est acceptée), fileur de 30 à 100 mm ; style `standard` : meubles bas 870 mm socle compris
+et 600 mm de profondeur, meubles hauts de 720 mm posés à 1450 mm et 350 mm de profondeur,
+colonnes de 2170 mm (haut des meubles hauts) ; style `haute` plus grand. Dimensions courantes en
+France, décrites par le projet ; aucune règle réglementaire.
+
+Un meuble posé près d'un mur s'y adosse (dos à moins de 200 mm de la face) et se colle au meuble
+voisin de la même face et de la même rangée s'il en est à moins de 100 mm ; il suit son mur quand
+le mur bouge. Un meuble qui chevauche une ouverture de son mur à la même hauteur, un autre meuble
+ou un mur est posé quand même et signalé (`cabinet_conflict`). Plan : contour de l'emprise, en
+tireté pour un meuble haut, diagonales pour une colonne ; 3D : socle en retrait, caisson et
+façades générés.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `kitchen.cabinet.delete` | write | Supprime un meuble de cuisine. |
+| `kitchen.cabinet.place` | write | Pose un meuble de cuisine (bas, haut, colonne, angle, sous évier, à tiroirs, fileur) d'une largeur standard ou libre ; près d'un mur, il s'y adosse et se colle au meuble voisin. |
+| `kitchen.cabinet.update` | write | Modifie un meuble de cuisine : type, dimensions, façades, position. |
+| `kitchen.list` | read | Liste les meubles de cuisine avec leur type, leurs dimensions, leurs façades et leurs conflits, ainsi que les largeurs standard et les styles. |
+| `kitchen.restore` | write | Rétablit les meubles de cuisine d'un niveau (annulation). |
+| `kitchen.run.create` | write | Remplit une face de mur de modules standard entre deux bornes, avec un fileur pour le reste. |
+
+### `kitchen.cabinet.delete`
+
+**write** : Supprime un meuble de cuisine.
+
+- En bref : entrée `{doc, cabinet_id}` ; sortie `{}` ; inverse : `kitchen.restore`
+- Erreurs : `doc_not_found`, `cabinet_not_found`
+- Story : S10.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cabinet_id` | texte | oui |  |
+| `doc` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `cabinet_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/kitchen.cabinet.delete.schema.json`](commands/kitchen.cabinet.delete.schema.json)
+
+### `kitchen.cabinet.place`
+
+**write** : Pose un meuble de cuisine (bas, haut, colonne, angle, sous évier, à tiroirs, fileur) d'une largeur standard ou libre ; près d'un mur, il s'y adosse et se colle au meuble voisin.
+
+- En bref : entrée `{doc, level_id, kind, width_mm, wall_id?, side?, offset?, point?, rotation_deg?, fronts?, height?, depth?, elevation?, row?, style?, cabinet_id?}` ; `wall_id` + `side` + `offset` : posé sur cette face, bord à `offset` du départ du tracé ; `wall_id` + `point` : sur la face de ce mur la plus proche ; `point` seul : adossé à la face la plus proche s'il en est assez près, sinon libre ; dimensions par défaut de la rangée dans le style (`row` : rangée d'un fileur) ; façades par défaut : une porte jusqu'à 60 cm, deux au-delà, deux étages pour une colonne, trois tiroirs pour un meuble à tiroirs ; sortie `{cabinet_id, point, rotation_deg, wall_id?, warnings}` ; `warnings` = conflits `{code: "cabinet_conflict", cabinet_id, kind: "opening"|"cabinet"|"wall", object_id}` ; inverse : `kitchen.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found`, `invalid_input` (largeur ou dimension non positive, `offset` sans `side` ou hors du mur, ni `point` ni `wall_id`, porte `pull` ou tiroir qui n'est pas `pull`, façades d'un fileur, style inconnu)
+- Story : S10.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cabinet_id` | texte ou `null` | non | Identifiant imposé (rejeu de l'historique). |
+| `depth` | nombre ou `null` | non | Profondeur en mm ; par défaut celle du style. |
+| `doc` | texte | oui |  |
+| `elevation` | nombre ou `null` | non | Hauteur du dessous au-dessus du sol en mm ; par défaut celle du style (meubles hauts). |
+| `fronts` | tableau de CabinetFront ou `null` | non | Façades ; par défaut celles du type (REQ-10). |
+| `height` | nombre ou `null` | non | Hauteur en mm ; par défaut celle de la rangée dans le style (REQ-04). |
+| `kind` | `base`, `wall`, `tall`, `corner`, `sink`, `drawers`, `filler` | oui |  |
+| `level_id` | texte | oui |  |
+| `offset` | nombre ou `null` | non | Distance en mm entre le départ du tracé du mur et le bord du meuble le plus proche du départ (avec `wall_id`). |
+| `point` | tableau de nombre ou `null` | non | Centre voulu de l'emprise en mm ; près d'un mur, le meuble s'y adosse. |
+| `rotation_deg` | nombre ou `null` | non | Orientation d'un meuble libre (0 : le devant regarde vers +y). |
+| `row` | `base`, `wall`, `tall` ou `null` | non | Rangée d'un fileur (`base` par défaut). |
+| `side` | `left`, `right` ou `null` | non | Face du mur (avec `wall_id` et `offset`). |
+| `style` | texte ou `null` | non | Style de cuisine (`standard` par défaut). |
+| `wall_id` | texte ou `null` | non | Mur auquel adosser le meuble. Avec `offset`, le meuble se pose sur la face `side` ; sinon sur la face de ce mur la plus proche de `point`. |
+| `width_mm` | nombre | oui | Largeur en mm : standard (`kitchen.list` en donne la liste) ou libre (REQ-03). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cabinet_id` | texte | oui |  |
+| `point` | tableau de nombre | oui | Centre posé. |
+| `rotation_deg` | nombre | oui |  |
+| `wall_id` | texte ou `null` | non |  |
+| `warnings` | tableau de Conflict | oui | Conflits du meuble (REQ-09) ; le meuble est posé quand même. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `wall_not_found`.
+
+Schéma : [`commands/kitchen.cabinet.place.schema.json`](commands/kitchen.cabinet.place.schema.json)
+
+### `kitchen.cabinet.update`
+
+**write** : Modifie un meuble de cuisine : type, dimensions, façades, position.
+
+- En bref : entrée `{doc, cabinet_id, kind?, width_mm?, height?, depth?, elevation?, fronts?, wall_id?, side?, offset?, point?, rotation_deg?}` ; un nouveau type sans `fronts` prend les façades du type ; une nouvelle position se pose comme avec `kitchen.cabinet.place` ; sortie comme `kitchen.cabinet.place` ; inverse : `kitchen.restore`
+- Erreurs : `doc_not_found`, `cabinet_not_found`, `wall_not_found`, `invalid_input`
+- Story : S10.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cabinet_id` | texte | oui |  |
+| `depth` | nombre ou `null` | non |  |
+| `doc` | texte | oui |  |
+| `elevation` | nombre ou `null` | non |  |
+| `fronts` | tableau de CabinetFront ou `null` | non | Nouvelles façades ; un nouveau type sans façades prend celles du type. |
+| `height` | nombre ou `null` | non |  |
+| `kind` | `base`, `wall`, `tall`, `corner`, `sink`, `drawers`, `filler` ou `null` | non |  |
+| `offset` | nombre ou `null` | non |  |
+| `point` | tableau de nombre ou `null` | non | Nouveau centre voulu. |
+| `rotation_deg` | nombre ou `null` | non |  |
+| `side` | `left`, `right` ou `null` | non |  |
+| `wall_id` | texte ou `null` | non | Nouvelle accroche (comme `kitchen.cabinet.place`). |
+| `width_mm` | nombre ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cabinet_id` | texte | oui |  |
+| `point` | tableau de nombre | oui | Centre posé. |
+| `rotation_deg` | nombre | oui |  |
+| `wall_id` | texte ou `null` | non |  |
+| `warnings` | tableau de Conflict | oui | Conflits du meuble (REQ-09) ; le meuble est posé quand même. |
+
+Erreurs : `cabinet_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `wall_not_found`.
+
+Schéma : [`commands/kitchen.cabinet.update.schema.json`](commands/kitchen.cabinet.update.schema.json)
+
+### `kitchen.list`
+
+**read** : Liste les meubles de cuisine avec leur type, leurs dimensions, leurs façades et leurs conflits, ainsi que les largeurs standard et les styles.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{cabinets: [{cabinet_id, level_id, kind, name, width, height, depth, elevation, point, rotation_deg, wall_id?, side?, offset?, fronts, run_id?, conflicts?}], standard_widths, styles}` ; `name` = nom du type dans la langue du projet ; `offset` = bord du meuble le plus proche du départ de son mur
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S10.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `level_id` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cabinets` | tableau de ListedCabinet | oui |  |
+| `standard_widths` | tableau de nombre | oui | Largeurs standard (REQ-03). |
+| `styles` | tableau de Style | oui | Styles de cuisine. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/kitchen.list.schema.json`](commands/kitchen.list.schema.json)
+
+### `kitchen.restore`
+
+**write** : Rétablit les meubles de cuisine d'un niveau (annulation).
+
+- En bref : entrée `{doc, level_id, cabinets}` ; remet les meubles du niveau tels quels ; annulation commune des commandes `kitchen.*` et du suivi des murs ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S10.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cabinets` | tableau de Cabinet | oui | Meubles du niveau, tels quels. |
+| `doc` | texte | oui |  |
+| `level_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/kitchen.restore.schema.json`](commands/kitchen.restore.schema.json)
+
+### `kitchen.run.create`
+
+**write** : Remplit une face de mur de modules standard entre deux bornes, avec un fileur pour le reste.
+
+- En bref : entrée `{doc, wall_id, side, from, to, kind: "base"|"wall"|"tall", preferred_widths?, style?, run_id?, cabinet_ids?}` ; remplit la face entre `from` et `to` (mm le long du tracé) avec le moins de modules possible parmi `preferred_widths` (par défaut 30 à 90 cm), puis le plus petit reste ; un reste devient un fileur de 30 à 100 mm, en dernier ; si aucune combinaison ne tombe juste, le module voisin du fileur prend une largeur standard inférieure ; sortie `{run_id, cabinet_ids, widths, fillers: [{cabinet_id, width}], warnings}` ; inverse : `kitchen.restore` (retire tout le linéaire)
+- Erreurs : `doc_not_found`, `wall_not_found`, `run_too_short` (aucun module ni fileur ne tombe juste), `invalid_input` (bornes hors du mur ou inversées, largeurs non positives)
+- Story : S10.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cabinet_ids` | tableau de texte ou `null` | non |  |
+| `doc` | texte | oui |  |
+| `from` | nombre | oui | Bornes du linéaire, en mm le long du tracé du mur depuis son départ. |
+| `kind` | `base`, `wall`, `tall` | oui | Rangée : `base`, `wall` ou `tall`. |
+| `preferred_widths` | tableau de nombre ou `null` | non | Largeurs de module à utiliser ; par défaut 30, 40, 45, 50, 60, 80 et 90 cm. |
+| `run_id` | texte ou `null` | non | Identifiants imposés (rejeu) : linéaire, puis meubles dans l'ordre de pose. |
+| `side` | `left`, `right` | oui | Face du mur garnie. |
+| `style` | texte ou `null` | non |  |
+| `to` | nombre | oui |  |
+| `wall_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cabinet_ids` | tableau de texte | oui | Modules posés, du départ vers la fin, fileur compris (en dernier). |
+| `fillers` | tableau de Filler | oui |  |
+| `run_id` | texte | oui |  |
+| `warnings` | tableau de Conflict | oui |  |
+| `widths` | tableau de nombre | oui | Largeur de chaque module (hors fileur). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `run_too_short`, `wall_not_found`.
+
+Schéma : [`commands/kitchen.run.create.schema.json`](commands/kitchen.run.create.schema.json)
+
 ## Calques (`layer.*`)
 
 Chaque objet a une catégorie fixe, dérivée de son type (`wall` : murs, cloisons, doublages ;
@@ -2635,6 +2858,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `cabinets` | tableau de Cabinet ou `null` | non | Meubles de cuisine (S10.1), pour rétablir un niveau supprimé. |
 | `doc` | texte | oui | Document visé. |
 | `electrical_devices` | tableau de ElecDevice ou `null` | non | Appareils électriques (S08.1), pour rétablir un niveau supprimé. |
 | `elevation` | nombre ou `null` | non | Altitude du dessus du plancher en mm ; par défaut, au-dessus du plus haut niveau. |

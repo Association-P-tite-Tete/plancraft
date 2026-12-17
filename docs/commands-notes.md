@@ -1326,6 +1326,61 @@ du niveau, ou du niveau au-dessus).
 - En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`)
 - Story : S09.2
 
+# Domaine kitchen : Cuisine
+
+Meubles de cuisine modulaires (S10.1). Un meuble est un caisson paramétrique d'un niveau (format
+v41, `levels[].cabinets`) : type (`base`, `wall`, `tall`, `corner`, `sink`, `drawers`,
+`filler`), largeur, hauteur, profondeur, hauteur de pose, façades (porte à charnières `left` ou
+`right`, porte relevable `up`, tiroir `pull`). Largeurs standard, fileurs et styles sont dans
+`data/kitchen/styles.json` : largeurs 15, 20, 30, 40, 45, 50, 60, 80, 90 et 120 cm (toute autre
+largeur est acceptée), fileur de 30 à 100 mm ; style `standard` : meubles bas 870 mm socle compris
+et 600 mm de profondeur, meubles hauts de 720 mm posés à 1450 mm et 350 mm de profondeur,
+colonnes de 2170 mm (haut des meubles hauts) ; style `haute` plus grand. Dimensions courantes en
+France, décrites par le projet ; aucune règle réglementaire.
+
+Un meuble posé près d'un mur s'y adosse (dos à moins de 200 mm de la face) et se colle au meuble
+voisin de la même face et de la même rangée s'il en est à moins de 100 mm ; il suit son mur quand
+le mur bouge. Un meuble qui chevauche une ouverture de son mur à la même hauteur, un autre meuble
+ou un mur est posé quand même et signalé (`cabinet_conflict`). Plan : contour de l'emprise, en
+tireté pour un meuble haut, diagonales pour une colonne ; 3D : socle en retrait, caisson et
+façades générés.
+
+## kitchen.cabinet.place
+
+- En bref : entrée `{doc, level_id, kind, width_mm, wall_id?, side?, offset?, point?, rotation_deg?, fronts?, height?, depth?, elevation?, row?, style?, cabinet_id?}` ; `wall_id` + `side` + `offset` : posé sur cette face, bord à `offset` du départ du tracé ; `wall_id` + `point` : sur la face de ce mur la plus proche ; `point` seul : adossé à la face la plus proche s'il en est assez près, sinon libre ; dimensions par défaut de la rangée dans le style (`row` : rangée d'un fileur) ; façades par défaut : une porte jusqu'à 60 cm, deux au-delà, deux étages pour une colonne, trois tiroirs pour un meuble à tiroirs ; sortie `{cabinet_id, point, rotation_deg, wall_id?, warnings}` ; `warnings` = conflits `{code: "cabinet_conflict", cabinet_id, kind: "opening"|"cabinet"|"wall", object_id}` ; inverse : `kitchen.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found`, `invalid_input` (largeur ou dimension non positive, `offset` sans `side` ou hors du mur, ni `point` ni `wall_id`, porte `pull` ou tiroir qui n'est pas `pull`, façades d'un fileur, style inconnu)
+- Story : S10.1
+
+## kitchen.cabinet.update
+
+- En bref : entrée `{doc, cabinet_id, kind?, width_mm?, height?, depth?, elevation?, fronts?, wall_id?, side?, offset?, point?, rotation_deg?}` ; un nouveau type sans `fronts` prend les façades du type ; une nouvelle position se pose comme avec `kitchen.cabinet.place` ; sortie comme `kitchen.cabinet.place` ; inverse : `kitchen.restore`
+- Erreurs : `doc_not_found`, `cabinet_not_found`, `wall_not_found`, `invalid_input`
+- Story : S10.1
+
+## kitchen.cabinet.delete
+
+- En bref : entrée `{doc, cabinet_id}` ; sortie `{}` ; inverse : `kitchen.restore`
+- Erreurs : `doc_not_found`, `cabinet_not_found`
+- Story : S10.1
+
+## kitchen.restore
+
+- En bref : entrée `{doc, level_id, cabinets}` ; remet les meubles du niveau tels quels ; annulation commune des commandes `kitchen.*` et du suivi des murs ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S10.1
+
+## kitchen.run.create
+
+- En bref : entrée `{doc, wall_id, side, from, to, kind: "base"|"wall"|"tall", preferred_widths?, style?, run_id?, cabinet_ids?}` ; remplit la face entre `from` et `to` (mm le long du tracé) avec le moins de modules possible parmi `preferred_widths` (par défaut 30 à 90 cm), puis le plus petit reste ; un reste devient un fileur de 30 à 100 mm, en dernier ; si aucune combinaison ne tombe juste, le module voisin du fileur prend une largeur standard inférieure ; sortie `{run_id, cabinet_ids, widths, fillers: [{cabinet_id, width}], warnings}` ; inverse : `kitchen.restore` (retire tout le linéaire)
+- Erreurs : `doc_not_found`, `wall_not_found`, `run_too_short` (aucun module ni fileur ne tombe juste), `invalid_input` (bornes hors du mur ou inversées, largeurs non positives)
+- Story : S10.1
+
+## kitchen.list
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{cabinets: [{cabinet_id, level_id, kind, name, width, height, depth, elevation, point, rotation_deg, wall_id?, side?, offset?, fronts, run_id?, conflicts?}], standard_widths, styles}` ; `name` = nom du type dans la langue du projet ; `offset` = bord du meuble le plus proche du départ de son mur
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S10.1
+
 # Domaine template : Gabarits
 
 Un gabarit est un point de départ de projet. Gabarit fourni : `maison-individuelle` (RDC et R+1,

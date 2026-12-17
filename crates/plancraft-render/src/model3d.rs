@@ -266,6 +266,7 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         ceilings(p, level, &mut parts);
         floors(p, level, &mut parts);
         objects(level, &mut parts);
+        cabinets(level, &mut parts);
     }
     parts.retain(|part| !part.is_empty());
     let boxes: Vec<[P3; 2]> = parts.iter().map(Part::bbox).collect();
@@ -675,6 +676,109 @@ fn objects(level: &Level, parts: &mut Vec<Part>) {
             }
         }
         parts.extend(by_color);
+    }
+}
+
+/// Épaisseur d'une façade de meuble de cuisine, jeu entre façades et retrait du socle, en mm.
+const FRONT: f64 = 19.0;
+const FRONT_GAP: f64 = 3.0;
+const PLINTH_SETBACK: f64 = 60.0;
+const CABINET_BODY: [u8; 4] = [236, 234, 228, 255];
+const CABINET_FRONT: [u8; 4] = [214, 206, 192, 255];
+const CABINET_PLINTH: [u8; 4] = [90, 90, 92, 255];
+
+/// Pavé `[lo, hi]` (repère local du meuble, z depuis `z0`) ajouté au morceau.
+fn cuboid(part: &mut Part, c: &plancraft_model::Cabinet, z0: f64, lo: [f64; 3], hi: [f64; 3]) {
+    let at = |x: f64, y: f64, z: f64| {
+        let q = plancraft_commands::kitchen::to_level(c, [x, y]);
+        [q[0], q[1], z0 + z]
+    };
+    let v = [
+        at(lo[0], lo[1], lo[2]),
+        at(hi[0], lo[1], lo[2]),
+        at(hi[0], hi[1], lo[2]),
+        at(lo[0], hi[1], lo[2]),
+        at(lo[0], lo[1], hi[2]),
+        at(hi[0], lo[1], hi[2]),
+        at(hi[0], hi[1], hi[2]),
+        at(lo[0], hi[1], hi[2]),
+    ];
+    for [a, b, cc, d] in [
+        [0, 3, 2, 1],
+        [4, 5, 6, 7],
+        [0, 1, 5, 4],
+        [1, 2, 6, 5],
+        [2, 3, 7, 6],
+        [3, 0, 4, 7],
+    ] {
+        part.quad(v[a], v[b], v[cc], v[d]);
+    }
+}
+
+/// Meubles de cuisine (S10.1) : socle en retrait, caisson et façades générés (pas de modèle
+/// importé). Portes côte à côte (deux étages pour une colonne), tiroirs empilés.
+fn cabinets(level: &Level, parts: &mut Vec<Part>) {
+    use plancraft_model::{CabinetKind, FrontKind};
+    for c in &level.cabinets {
+        let colored = |rgba: [u8; 4]| {
+            let mut part = Part::new(c.id, level.id, "furniture", None);
+            part.rgba = Some(rgba);
+            part
+        };
+        let (mut body, mut front, mut plinth) = (
+            colored(CABINET_BODY),
+            colored(CABINET_FRONT),
+            colored(CABINET_PLINTH),
+        );
+        let z0 = level.elevation + c.elevation;
+        let (w, d, h) = (c.width / 2.0, c.depth / 2.0, c.height);
+        let base = plancraft_commands::kitchen::plinth(c);
+        if base > 0.0 {
+            cuboid(
+                &mut plinth,
+                c,
+                z0,
+                [-w, -d, 0.0],
+                [w, d - PLINTH_SETBACK, base],
+            );
+        }
+        let face = d - FRONT;
+        if c.kind == CabinetKind::Filler {
+            cuboid(&mut front, c, z0, [-w, face, base], [w, d, h]);
+        } else {
+            cuboid(&mut body, c, z0, [-w, -d, base], [w, face, h]);
+            let doors = c
+                .fronts
+                .iter()
+                .filter(|f| f.kind == FrontKind::Door)
+                .count();
+            let drawers = c.fronts.len() - doors;
+            // Grille des façades : colonnes × étages.
+            let (cols, rows) = if drawers > 0 && doors == 0 {
+                (1, drawers)
+            } else if c.kind == CabinetKind::Tall && c.fronts.len() >= 2 {
+                (c.fronts.len().div_ceil(2), 2)
+            } else {
+                (c.fronts.len().max(1), 1)
+            };
+            if !c.fronts.is_empty() {
+                let (cw, rh) = (c.width / cols as f64, (h - base) / rows as f64);
+                for r in 0..rows {
+                    for k in 0..cols {
+                        let x0 = -w + cw * k as f64 + FRONT_GAP / 2.0;
+                        let z = base + rh * r as f64 + FRONT_GAP / 2.0;
+                        cuboid(
+                            &mut front,
+                            c,
+                            z0,
+                            [x0, face, z],
+                            [x0 + cw - FRONT_GAP, d, z + rh - FRONT_GAP],
+                        );
+                    }
+                }
+            }
+        }
+        parts.extend([plinth, body, front].into_iter().filter(|p| !p.is_empty()));
     }
 }
 

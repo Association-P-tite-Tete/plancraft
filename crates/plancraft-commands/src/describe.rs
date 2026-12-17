@@ -266,6 +266,19 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
             full,
         });
     }
+    // Meubles de cuisine (S10.1) : type, largeur, hauteur, profondeur.
+    for c in &level.cabinets {
+        let full = serde_json::to_value(c).unwrap_or_default();
+        let summary = props(&full, &["kind", "width", "height", "depth", "elevation"]);
+        out.push(ObjectRef {
+            id: c.id,
+            category: "cabinet",
+            level_id: level.id,
+            bbox: bbox_of(&crate::kitchen::footprint(c), 0.0),
+            summary,
+            full,
+        });
+    }
     // Objets de bibliothèque (S14.4) : la taille aussi en largeur, profondeur, hauteur (champs
     // de `object.update`).
     for o in &level.objects {
