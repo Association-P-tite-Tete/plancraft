@@ -31,20 +31,23 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "domain": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "jurisdiction": {
         "description": "Seulement les règles du pack de cette juridiction (S23.1).",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "status": {
         "anyOf": [
@@ -55,11 +58,13 @@
             "type": "null"
           }
         ],
-        "description": "Statut de la version en vigueur aujourd'hui."
+        "description": "Statut de la version en vigueur aujourd'hui.",
+        "x-plancraft-mode": "simple"
       }
     },
     "title": "ListInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

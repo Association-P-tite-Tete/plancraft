@@ -197,11 +197,13 @@
     "properties": {
       "device_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "height": {
         "description": "Hauteur de pose en mm (appareil mural seulement).",
@@ -210,7 +212,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "kind": {
         "anyOf": [
@@ -221,7 +224,8 @@
             "type": "null"
           }
         ],
-        "description": "Nouveau type ; sans `height`, la hauteur devient celle du nouveau type (au plafond : celle\ndu plafond au point)."
+        "description": "Nouveau type ; sans `height`, la hauteur devient celle du nouveau type (au plafond : celle\ndu plafond au point).",
+        "x-plancraft-mode": "simple"
       },
       "point": {
         "description": "Nouveau point visé ; l'appareil est réaccroché (au plafond : sa hauteur suit le plafond\nau nouveau point).",
@@ -234,7 +238,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "quantity": {
         "format": "uint32",
@@ -242,14 +247,16 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "rotation_deg": {
         "format": "double",
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "suspension": {
         "description": "Suspension sous le plafond en mm (appareil au plafond seulement).",
@@ -258,7 +265,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "wall_id": {
         "description": "Mur imposé pour l'accroche.",
@@ -266,7 +274,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -274,7 +283,8 @@
       "device_id"
     ],
     "title": "UpdateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

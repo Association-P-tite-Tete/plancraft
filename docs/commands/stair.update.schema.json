@@ -54,25 +54,29 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "going": {
         "format": "double",
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "max_run": {
         "format": "double",
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "origin": {
         "items": {
@@ -84,14 +88,16 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "reset": {
         "description": "Paramètres imposés à rendre automatiques : `risers`, `going`, `max_run`.",
         "items": {
           "$ref": "#/$defs/Reset"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "risers": {
         "format": "uint32",
@@ -99,7 +105,8 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "shape": {
         "anyOf": [
@@ -109,32 +116,37 @@
           {
             "type": "null"
           }
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "stair_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "stringer": {
         "format": "double",
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "to_level_id": {
         "format": "uuid",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "width": {
         "format": "double",
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -142,7 +154,8 @@
       "stair_id"
     ],
     "title": "UpdateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

@@ -30,7 +30,8 @@
           {
             "type": "null"
           }
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "annotation_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -38,11 +39,13 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "point": {
         "description": "Point d'accroche (ligne de base de la première ligne), en mm de la vue.",
@@ -52,7 +55,8 @@
         },
         "maxItems": 2,
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "rotation_deg": {
         "description": "Rotation en degrés, sens trigonométrique.",
@@ -60,7 +64,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "size_mm": {
         "description": "Hauteur des capitales en mm papier (2,5 par défaut).",
@@ -68,15 +73,18 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "text": {
         "description": "Texte, plusieurs lignes séparées par `\\n` ; champs `{project.name}`, `{level.name}`,\n`{date}`.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -86,7 +94,8 @@
       "text"
     ],
     "title": "TextInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

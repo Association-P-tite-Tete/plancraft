@@ -13,10 +13,12 @@
     "properties": {
       "circuit_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -24,7 +26,8 @@
       "circuit_id"
     ],
     "title": "CircuitDeleteInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

@@ -14,39 +14,45 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "exterior": {
         "description": "Chaînes extérieures (défaut : oui).",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "interior": {
         "description": "Deux dimensions intérieures par pièce (défaut : oui).",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "opening_heights": {
         "description": "Largeur × hauteur et allège près des fenêtres (défaut : oui).",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "openings": {
         "description": "Largeur et position des ouvertures (défaut : oui).",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Vue cotée : vue plan (son niveau actif) ou identifiant d'élévation.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -54,7 +60,8 @@
       "view_id"
     ],
     "title": "AutoInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

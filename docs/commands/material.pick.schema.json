@@ -13,18 +13,21 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "face": {
         "description": "Face nommée ; absente : l'objet entier.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "object_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -32,7 +35,8 @@
       "object_id"
     ],
     "title": "PickInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

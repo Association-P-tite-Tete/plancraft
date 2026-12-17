@@ -35,12 +35,14 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "mode": {
         "$ref": "#/$defs/SelectionMode",
         "default": "replace",
-        "description": "`replace` (par défaut), `add` ou `remove`."
+        "description": "`replace` (par défaut), `add` ou `remove`.",
+        "x-plancraft-mode": "simple"
       },
       "object_ids": {
         "description": "Objets du projet (murs, ouvertures, pièces, planchers, trémies, escaliers, appareils).",
@@ -48,7 +50,8 @@
           "format": "uuid",
           "type": "string"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -56,7 +59,8 @@
       "object_ids"
     ],
     "title": "SetInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

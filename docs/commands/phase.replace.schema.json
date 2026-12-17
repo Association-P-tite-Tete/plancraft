@@ -50,14 +50,16 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "phases": {
         "additionalProperties": {
           "$ref": "#/$defs/ObjectPhase"
         },
         "description": "Phases des objets à remettre.",
-        "type": "object"
+        "type": "object",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -65,7 +67,8 @@
       "phases"
     ],
     "title": "ReplaceInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

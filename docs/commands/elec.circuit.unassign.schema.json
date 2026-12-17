@@ -15,10 +15,12 @@
           "format": "uuid",
           "type": "string"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -26,7 +28,8 @@
       "device_ids"
     ],
     "title": "UnassignInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

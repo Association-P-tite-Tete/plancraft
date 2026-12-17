@@ -134,14 +134,16 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "views": {
         "description": "Vues enregistrées à remettre.",
         "items": {
           "$ref": "#/$defs/SavedView"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -149,7 +151,8 @@
       "views"
     ],
     "title": "RestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

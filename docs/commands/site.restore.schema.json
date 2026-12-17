@@ -88,11 +88,13 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "site": {
         "$ref": "#/$defs/Site",
-        "description": "Terrain à remettre."
+        "description": "Terrain à remettre.",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -100,7 +102,8 @@
       "site"
     ],
     "title": "RestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

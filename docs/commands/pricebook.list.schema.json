@@ -32,24 +32,28 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé, requis en portée `project`.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "scope": {
-        "$ref": "#/$defs/Scope"
+        "$ref": "#/$defs/Scope",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "scope"
     ],
     "title": "ListInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

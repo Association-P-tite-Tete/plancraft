@@ -86,14 +86,16 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "sections": {
         "description": "Coupes du projet à remettre.",
         "items": {
           "$ref": "#/$defs/Section"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -101,7 +103,8 @@
       "sections"
     ],
     "title": "RestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

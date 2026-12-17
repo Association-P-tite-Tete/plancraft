@@ -12,11 +12,13 @@
     "additionalProperties": false,
     "properties": {
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "pipe_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -24,7 +26,8 @@
       "pipe_id"
     ],
     "title": "DeleteInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

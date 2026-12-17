@@ -66,6 +66,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
 | Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
 | Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore) |
+| Modes simple et avancé (`mode.*`) | [`mode.get`](#modeget), [`mode.set`](#modeset) |
 | Objets (`object.*`) | [`object.delete`](#objectdelete), [`object.get`](#objectget), [`object.move`](#objectmove), [`object.resize`](#objectresize), [`object.restore`](#objectrestore), [`object.rotate`](#objectrotate), [`object.set_layer`](#objectset_layer), [`object.update`](#objectupdate) |
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
@@ -3757,6 +3758,77 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/material.restore.schema.json`](commands/material.restore.schema.json)
+
+## Modes simple et avancé (`mode.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `mode.get` | read | Donne le mode de l'interface et son profil : outils visibles, paramètres masqués, valeurs par défaut. |
+| `mode.set` | session | Choisit le mode de l'interface, simple ou avancé ; préférence de l'utilisateur, hors du projet. |
+
+### `mode.get`
+
+**read** : Donne le mode de l'interface et son profil : outils visibles, paramètres masqués, valeurs par défaut.
+
+- En bref : entrée `{}` ; sortie `{mode, profile: {mode, marks, tools, hidden_tools, hidden_commands, hidden_properties, defaults}}`
+- Le profil vient des données `data/modes/profiles.json` ; les marques de `data/modes/marks.json` sont posées sur chaque schéma d'entrée (`x-plancraft-mode` sur la commande et sur chaque propriété)
+- `defaults` : valeurs que l'interface envoie pour les propriétés masquées (alignement des murs au centre en mode simple)
+- Story : S14.3
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `mode` | `simple`, `advanced` | oui |  |
+| `profile` | Profile | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/mode.get.schema.json`](commands/mode.get.schema.json)
+
+### `mode.set`
+
+**session** : Choisit le mode de l'interface, simple ou avancé ; préférence de l'utilisateur, hors du projet.
+
+- En bref : entrée `{mode}` (`simple` ou `advanced`) ; sortie `{mode}` ; hors historique (préférence de l'utilisateur, rien n'est écrit dans le projet)
+- La préférence est gardée dans les données de l'utilisateur (`preferences/mode.json`) et reprise à la session suivante ; sans préférence, le mode est `advanced`
+- Le mode ne change que l'interface : les commandes, la CLI et le serveur MCP restent complets dans les deux modes
+- Erreur : `invalid_input` (mode inconnu)
+- Story : S14.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `mode` | `simple`, `advanced` | oui | `simple` ou `advanced`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `mode` | `simple`, `advanced` | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command mode.set '{"mode":"simple"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "mode": "simple"
+}
+```
+
+Schéma : [`commands/mode.set.schema.json`](commands/mode.set.schema.json)
 
 ## Objets (`object.*`)
 

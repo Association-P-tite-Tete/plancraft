@@ -2317,3 +2317,19 @@ de PDF y est rasterisée à la finesse du zoom.
 - En bref : entrée `{doc}` ; sortie identique à `selection.set`
 - Les objets supprimés depuis sont retirés de la réponse
 - Story : S14.1
+# Domaine mode : Modes simple et avancé
+
+## mode.set
+
+- En bref : entrée `{mode}` (`simple` ou `advanced`) ; sortie `{mode}` ; hors historique (préférence de l'utilisateur, rien n'est écrit dans le projet)
+- La préférence est gardée dans les données de l'utilisateur (`preferences/mode.json`) et reprise à la session suivante ; sans préférence, le mode est `advanced`
+- Le mode ne change que l'interface : les commandes, la CLI et le serveur MCP restent complets dans les deux modes
+- Erreur : `invalid_input` (mode inconnu)
+- Story : S14.3
+
+## mode.get
+
+- En bref : entrée `{}` ; sortie `{mode, profile: {mode, marks, tools, hidden_tools, hidden_commands, hidden_properties, defaults}}`
+- Le profil vient des données `data/modes/profiles.json` ; les marques de `data/modes/marks.json` sont posées sur chaque schéma d'entrée (`x-plancraft-mode` sur la commande et sur chaque propriété)
+- `defaults` : valeurs que l'interface envoie pour les propriétés masquées (alignement des murs au centre en mode simple)
+- Story : S14.3

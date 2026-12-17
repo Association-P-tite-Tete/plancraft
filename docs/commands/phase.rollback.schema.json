@@ -2027,20 +2027,23 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "levels": {
         "description": "Niveaux à remettre tels quels (par identifiant).",
         "items": {
           "$ref": "#/$defs/Level"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "phases": {
         "additionalProperties": {
           "$ref": "#/$defs/ObjectPhase"
         },
-        "type": "object"
+        "type": "object",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -2049,7 +2052,8 @@
       "phases"
     ],
     "title": "RollbackInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

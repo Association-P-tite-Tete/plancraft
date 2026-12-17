@@ -12,12 +12,14 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "label": {
         "description": "Libellé du groupe, affiché dans « Annuler : … ».",
         "minLength": 1,
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -25,7 +27,8 @@
       "label"
     ],
     "title": "BeginGroupInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

@@ -16,11 +16,13 @@
     "properties": {
       "archive_id": {
         "description": "Archive (`archive.list`) ou `recovery` pour la sauvegarde de récupération.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document dont on ouvre une archive.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -28,7 +30,8 @@
       "archive_id"
     ],
     "title": "RestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

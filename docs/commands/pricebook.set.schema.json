@@ -59,40 +59,47 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "code": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé, requis en portée `project`.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "kind": {
         "description": "Sorte des lignes visées ; `null` l'efface.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "label": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "material_id": {
         "description": "Matériau des lignes visées ; `null` l'efface.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "scope": {
-        "$ref": "#/$defs/Scope"
+        "$ref": "#/$defs/Scope",
+        "x-plancraft-mode": "simple"
       },
       "unit": {
         "anyOf": [
@@ -102,7 +109,8 @@
           {
             "type": "null"
           }
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "unit_price_cents": {
         "description": "Prix unitaire hors taxes, en centimes.",
@@ -111,7 +119,8 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "vat_rate": {
         "description": "Taux de TVA en pour cent (`20`, `10`, `5.5`).",
@@ -119,7 +128,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -127,7 +137,8 @@
       "code"
     ],
     "title": "SetInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

@@ -14,7 +14,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "image_dpi": {
         "description": "Résolution des images intégrées (logo), en points par pouce ; 300 par défaut.",
@@ -24,25 +25,29 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "layers": {
         "description": "Catégories d'objets en calques PDF masquables.",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "path": {
         "description": "Fichier `.pdf` écrit.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "pdfa": {
         "description": "PDF/A-2b (archivage).",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "sheet_ids": {
         "description": "Feuilles exportées, une page chacune, dans cet ordre ; absent : toutes, dans l'ordre de\nleur numéro.",
@@ -53,7 +58,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -61,7 +67,8 @@
       "path"
     ],
     "title": "ExportPdfInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

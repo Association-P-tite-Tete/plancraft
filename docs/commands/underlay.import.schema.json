@@ -23,30 +23,35 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "description": "Niveau sous lequel poser le calque.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "lines": {
         "description": "Page de PDF vectorielle : importer aussi ses traits comme segments accrochables\n(REQ-12).",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "locked": {
         "description": "Verrouillé dès l'import.",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "mm_per_px": {
         "description": "Échelle initiale, mm par pixel (10 par défaut).",
@@ -55,14 +60,16 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "description": "Nom affiché ; par défaut le nom du fichier.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "offset": {
         "description": "Position initiale du coin haut gauche, en mm ; par défaut l'image occupe le quart\n`x ≥ 0, y ≥ 0` à partir de l'origine.",
@@ -75,7 +82,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "opacity": {
         "description": "Opacité de 0 à 1 (0,5 par défaut).",
@@ -85,7 +93,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "page": {
         "description": "Page du PDF, à partir de 1 (1 par défaut).",
@@ -94,14 +103,16 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "path": {
         "description": "Fichier de l'hôte : PNG, JPEG, TIFF, WebP ou PDF (exactement une source parmi `path`\net `asset_id`).",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "rotation_deg": {
         "description": "Rotation initiale en degrés (0 par défaut).",
@@ -109,7 +120,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "underlay_id": {
         "description": "Identifiant imposé (rejeu, annulation d'une suppression) ; par défaut un nouveau.",
@@ -117,14 +129,16 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "visible": {
         "description": "Affiché (vrai par défaut).",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -132,7 +146,8 @@
       "level_id"
     ],
     "title": "ImportInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

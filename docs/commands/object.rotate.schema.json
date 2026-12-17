@@ -14,7 +14,8 @@
       "angle_deg": {
         "description": "Angle en degrés, sens trigonométrique.",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "center": {
         "description": "Centre de rotation en mm ; par défaut chaque objet tourne sur lui-même. Un objet\naccroché qui tourne se décroche du mur.",
@@ -27,17 +28,20 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "object_ids": {
         "items": {
           "format": "uuid",
           "type": "string"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -46,7 +50,8 @@
       "angle_deg"
     ],
     "title": "RotateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

@@ -44,18 +44,21 @@
             "type": "null"
           }
         ],
-        "description": "`center` (défaut), `left` ou `right`, comme pour `wall.create`."
+        "description": "`center` (défaut), `left` ou `right`, comme pour `wall.create`.",
+        "x-plancraft-mode": "simple"
       },
       "closed": {
         "description": "Relier aussi le dernier point au premier (au moins 3 points).",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "height": {
         "description": "Hauteur en mm ; par défaut la hauteur d'étage du niveau.",
@@ -64,12 +67,14 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "description": "Niveau qui reçoit les cloisons.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "partitiontype_id": {
         "description": "Type de cloison (un type de mur du projet) ; par défaut la cloison 72/48.",
@@ -77,7 +82,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "points": {
         "description": "Points de la ligne tracée `[x, y]` en mm : N points donnent N−1 cloisons raccordées.",
@@ -91,7 +97,8 @@
           "type": "array"
         },
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "snap": {
         "description": "Distance en mm sous laquelle une extrémité se pose sur la face d'un mur (défaut 50 ;\n0 : pas d'accrochage).",
@@ -100,7 +107,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "wall_ids": {
         "description": "Identifiants imposés, un par cloison créée (rejeu) ; par défaut de nouveaux.",
@@ -111,7 +119,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -120,7 +129,8 @@
       "points"
     ],
     "title": "PartitionInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

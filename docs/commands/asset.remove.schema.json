@@ -14,11 +14,13 @@
     "properties": {
       "asset_id": {
         "description": "Ressource à retirer.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -26,7 +28,8 @@
       "asset_id"
     ],
     "title": "RemoveInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

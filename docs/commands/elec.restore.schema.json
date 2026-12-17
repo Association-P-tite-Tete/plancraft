@@ -323,15 +323,18 @@
         "items": {
           "$ref": "#/$defs/ElecDevice"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "links": {
         "description": "Liaisons de commande du projet, telles quelles (S08.2) ; absent : inchangées.",
@@ -341,7 +344,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -350,7 +354,8 @@
       "devices"
     ],
     "title": "RestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

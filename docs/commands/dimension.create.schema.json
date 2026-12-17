@@ -154,7 +154,8 @@
         },
         "maxItems": 3,
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "dimension_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -162,14 +163,17 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "kind": {
-        "$ref": "#/$defs/ManualDimensionKind"
+        "$ref": "#/$defs/ManualDimensionKind",
+        "x-plancraft-mode": "simple"
       },
       "offset_mm": {
         "description": "Décalage de la ligne de cote en mm papier (défaut 8 ; signé) ; rayon de l'arc d'une\ncote angulaire.",
@@ -177,7 +181,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "orientation": {
         "anyOf": [
@@ -188,7 +193,8 @@
             "type": "null"
           }
         ],
-        "description": "Cote linéaire : `aligned` (défaut), `horizontal`, `vertical`."
+        "description": "Cote linéaire : `aligned` (défaut), `horizontal`, `vertical`.",
+        "x-plancraft-mode": "simple"
       },
       "override_text": {
         "description": "Texte affiché à la place de la valeur (REQ-09).",
@@ -196,11 +202,13 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Vue : vue plan (son niveau actif) ou identifiant d'élévation.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -210,7 +218,8 @@
       "anchors"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

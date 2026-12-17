@@ -26,11 +26,13 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "height": {
         "description": "Hauteur en pixels (768 par défaut, 4096 au plus).",
@@ -39,12 +41,14 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "labels": {
         "default": false,
         "description": "Superpose l'identifiant court de chaque objet visible (vue plan).",
-        "type": "boolean"
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "description": "Niveau ; par défaut celui de la vue (ou celui des objets cadrés). En 3D : seul ce niveau\nest montré.",
@@ -52,7 +56,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "object_ids": {
         "description": "Objets à cadrer.",
@@ -63,12 +68,14 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "view": {
         "default": "plan",
         "description": "Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une\nélévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1) ou\nd'une autre vue ouverte.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "width": {
         "description": "Largeur en pixels (1024 par défaut, 4096 au plus ; feuille : proportions du papier,\ngrand côté de 2048 par défaut).",
@@ -77,14 +84,16 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "RenderInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

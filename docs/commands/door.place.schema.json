@@ -96,7 +96,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "frame": {
         "description": "Huisserie en mm de chaque côté du tableau (défaut 0).",
@@ -105,13 +106,15 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "height": {
         "description": "Hauteur de tableau en mm.",
         "exclusiveMinimum": 0,
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "hinge_side": {
         "anyOf": [
@@ -122,7 +125,8 @@
             "type": "null"
           }
         ],
-        "description": "Côté des paumelles ou du logement : `start` (défaut) ou `end`."
+        "description": "Côté des paumelles ou du logement : `start` (défaut) ou `end`.",
+        "x-plancraft-mode": "simple"
       },
       "index": {
         "description": "Rang parmi les ouvertures du mur (annulation) ; par défaut à la fin.",
@@ -131,16 +135,19 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "kind": {
         "$ref": "#/$defs/OpeningKind",
-        "description": "`swing`, `double_swing`, `sliding_surface` ou `pocket` (types de portes)."
+        "description": "`swing`, `double_swing`, `sliding_surface` ou `pocket` (types de portes).",
+        "x-plancraft-mode": "simple"
       },
       "offset": {
         "description": "Distance en mm entre le départ du mur et le bord du tableau.",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "opening_id": {
         "description": "Identifiant imposé (rejeu, annulation) ; par défaut un nouveau.",
@@ -148,7 +155,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "opens_to": {
         "anyOf": [
@@ -159,18 +167,21 @@
             "type": "null"
           }
         ],
-        "description": "Face vers laquelle la porte s'ouvre ou coulisse : `left` (défaut) ou `right`."
+        "description": "Face vers laquelle la porte s'ouvre ou coulisse : `left` (défaut) ou `right`.",
+        "x-plancraft-mode": "simple"
       },
       "wall_id": {
         "description": "Mur hôte.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "width": {
         "description": "Largeur de tableau en mm.",
         "exclusiveMinimum": 0,
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -182,7 +193,8 @@
       "kind"
     ],
     "title": "PlaceInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

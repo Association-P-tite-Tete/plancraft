@@ -14,7 +14,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "point": {
         "description": "Nouvelle position du sommet, en mm.",
@@ -24,13 +25,15 @@
         },
         "maxItems": 2,
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "vertex_index": {
         "description": "Sommet déplacé, à partir de 0.",
         "format": "uint",
         "minimum": 0,
-        "type": "integer"
+        "type": "integer",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -39,7 +42,8 @@
       "point"
     ],
     "title": "ParcelUpdateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

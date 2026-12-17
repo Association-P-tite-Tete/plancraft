@@ -14,17 +14,20 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "include_objects": {
         "default": false,
         "description": "Garder aussi les objets dessinés (REQ-04) ; par défaut : niveaux, calques, préférences\net fiche concepteur seulement.",
-        "type": "boolean"
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "description": "Nom du gabarit, unique.",
         "minLength": 1,
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -32,7 +35,8 @@
       "name"
     ],
     "title": "SaveInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

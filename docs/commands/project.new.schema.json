@@ -17,7 +17,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "language": {
         "description": "Langue des documents, BCP 47 (défaut : celle du pays).",
@@ -25,26 +26,30 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "description": "Nom du projet.",
         "minLength": 1,
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "template_id": {
         "description": "Gabarit de départ (S01.6) : `maison-individuelle` ou identifiant d'un gabarit de\nl'utilisateur (`template.list`).",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "name"
     ],
     "title": "NewInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

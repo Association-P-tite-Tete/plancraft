@@ -68,7 +68,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "format": {
         "anyOf": [
@@ -78,7 +79,8 @@
           {
             "type": "null"
           }
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "height_mm": {
         "description": "Hauteur d'un format personnalisé, en mm.",
@@ -86,7 +88,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "margins_mm": {
         "anyOf": [
@@ -97,14 +100,16 @@
             "type": "null"
           }
         ],
-        "description": "Marges en mm : une valeur ou `[haut, droite, bas, gauche]`."
+        "description": "Marges en mm : une valeur ou `[haut, droite, bas, gauche]`.",
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "minLength": 1,
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "order": {
         "description": "Nouveau numéro (place dans le projet, à partir de 1) ; les autres feuilles suivent.",
@@ -113,7 +118,8 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "orientation": {
         "anyOf": [
@@ -123,12 +129,14 @@
           {
             "type": "null"
           }
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "sheet_id": {
         "description": "Feuille visée.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "width_mm": {
         "description": "Largeur d'un format personnalisé, en mm.",
@@ -136,7 +144,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -144,7 +153,8 @@
       "sheet_id"
     ],
     "title": "UpdateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

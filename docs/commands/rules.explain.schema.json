@@ -12,28 +12,32 @@
     "additionalProperties": false,
     "properties": {
       "id": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "jurisdiction": {
         "description": "Juridiction ; par défaut le pays du préfixe de l'identifiant (S23.1).",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "language": {
         "description": "Langue du résumé (BCP 47) ; par défaut celle du pays de la règle.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "id"
     ],
     "title": "ExplainInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

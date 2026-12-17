@@ -107,10 +107,12 @@
     "description": "Remet un type tel quel (annulation de `walltype.update`, clé de traduction comprise).",
     "properties": {
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "walltype": {
-        "$ref": "#/$defs/WallType"
+        "$ref": "#/$defs/WallType",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -118,7 +120,8 @@
       "walltype"
     ],
     "title": "RestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

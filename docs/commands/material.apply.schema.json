@@ -54,17 +54,20 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "material_id": {
         "description": "Matériau (bibliothèque ou projet) ; `null` retire l'affectation de la cible.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "target": {
-        "$ref": "#/$defs/Target"
+        "$ref": "#/$defs/Target",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -72,7 +75,8 @@
       "target"
     ],
     "title": "ApplyInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

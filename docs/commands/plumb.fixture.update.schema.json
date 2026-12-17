@@ -91,14 +91,17 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "fixture_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "height": {
         "exclusiveMinimum": 0,
@@ -106,7 +109,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "kind": {
         "anyOf": [
@@ -117,7 +121,8 @@
             "type": "null"
           }
         ],
-        "description": "Nouveau type : l'appareil prend l'article et la taille par défaut du type, sauf tailles\ndonnées."
+        "description": "Nouveau type : l'appareil prend l'article et la taille par défaut du type, sauf tailles\ndonnées.",
+        "x-plancraft-mode": "simple"
       },
       "point": {
         "description": "Centre de l'emprise en mm ; l'appareil se ré-adosse au mur le plus proche.",
@@ -130,7 +135,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "rotation_deg": {
         "description": "Orientation en degrés ; un appareil adossé qui tourne se détache du mur.",
@@ -138,7 +144,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "wall_id": {
         "description": "Mur auquel adosser l'appareil.",
@@ -146,7 +153,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "width": {
         "exclusiveMinimum": 0,
@@ -154,7 +162,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -162,7 +171,8 @@
       "fixture_id"
     ],
     "title": "UpdateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

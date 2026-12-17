@@ -12,14 +12,16 @@
     "properties": {
       "lang": {
         "description": "Langue du catalogue (`fr`, `en`).",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "lang"
     ],
     "title": "CatalogInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

@@ -13,7 +13,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "fov_deg": {
         "default": null,
@@ -24,7 +25,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "position": {
         "description": "Position de la caméra `[x, y, z]` en mm (z : altitude absolue).",
@@ -34,7 +36,8 @@
         },
         "maxItems": 3,
         "minItems": 3,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "target": {
         "description": "Point visé `[x, y, z]` en mm.",
@@ -44,12 +47,14 @@
         },
         "maxItems": 3,
         "minItems": 3,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "default": "3d",
         "description": "Vue 3D visée (`3d` : vue créée avec le document).",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -58,7 +63,8 @@
       "target"
     ],
     "title": "SetCameraInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

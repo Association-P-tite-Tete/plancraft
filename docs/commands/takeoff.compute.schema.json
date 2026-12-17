@@ -80,18 +80,21 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "group_by": {
         "description": "Regroupements des totaux ; absents : totaux du projet.",
         "items": {
           "$ref": "#/$defs/GroupBy"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "level_ids": {
         "description": "Niveaux retenus ; absents : tous.",
@@ -102,7 +105,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "phase_filter": {
         "description": "États de phase retenus (S16.3) ; absents : toutes les lignes. Une ligne sans phase\n(pièce, finition) est écartée dès qu'un filtre est donné.",
@@ -112,21 +116,24 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "rules": {
         "description": "Règles modifiées pour ce calcul, catégorie par catégorie.",
         "items": {
           "$ref": "#/$defs/RuleOverride"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "ComputeInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

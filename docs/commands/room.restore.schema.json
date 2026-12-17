@@ -211,24 +211,28 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "room_counter": {
         "description": "Compteur de pièces du niveau.",
         "format": "uint32",
         "minimum": 0,
-        "type": "integer"
+        "type": "integer",
+        "x-plancraft-mode": "simple"
       },
       "rooms": {
         "description": "Pièces du niveau, telles quelles.",
         "items": {
           "$ref": "#/$defs/Room"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -238,7 +242,8 @@
       "room_counter"
     ],
     "title": "RestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

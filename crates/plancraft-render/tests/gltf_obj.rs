@@ -161,8 +161,12 @@ const CC0: &str = r#"{"spdx": "CC0-1.0", "author": "Projet PlanCraft (test)", "s
 impl T {
     fn empty() -> Self {
         let reg = plancraft_render::command::registry();
+        // Une plage d'identifiants par test : la table des objets importés est commune au
+        // processus, deux tests parallèles ne doivent pas y produire le même identifiant.
+        static RUNS: AtomicU64 = AtomicU64::new(0);
+        let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let env = Arc::new(TestEnv {
-            ids: AtomicU64::new(1),
+            ids: AtomicU64::new((run << 32) + 1),
             files: Default::default(),
         });
         let mut ws = Workspace::new(env.clone());

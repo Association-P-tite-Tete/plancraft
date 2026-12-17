@@ -1,0 +1,25 @@
+{
+  "tools": {
+    "select": null,
+    "wall": "wall.create",
+    "place": "library.place",
+    "dimension": "dimension.create",
+    "section": "section.create",
+    "layer": "layer.create"
+  },
+  "profiles": {
+    "simple": {
+      "marks": ["simple"],
+      "tools": ["select", "wall", "place"],
+      "defaults": {
+        "wall.create": { "alignment": "center" },
+        "wall.update": { "alignment": "center" }
+      }
+    },
+    "advanced": {
+      "marks": ["simple", "advanced"],
+      "tools": ["select", "wall", "place", "dimension", "section", "layer"],
+      "defaults": {}
+    }
+  }
+}

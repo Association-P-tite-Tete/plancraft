@@ -14,28 +14,32 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "profile": {
         "description": "Profil : `new_sale` (neuf vendu), `new_own` (neuf pour soi), `renovation`, `rental`\n(location) ; `null` : retire le profil ; absent : inchangé.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "reference_date": {
         "description": "Date de référence `AAAA-MM-JJ` (ISO 8601), date de dépôt du dossier ; `null` : revient au\njour de création du projet ; absente : inchangée.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "SetInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

@@ -12,25 +12,29 @@
     "additionalProperties": false,
     "properties": {
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "gtl": {
         "description": "Tableau en gaine technique logement.",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "description": "Nom ; défaut : nom traduit « Tableau » suivi de son rang.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "panel_id": {
         "description": "Identifiant imposé (rejeu) ; absent : nouvel identifiant.",
@@ -38,7 +42,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "point": {
         "description": "Position en plan, en mm.",
@@ -48,7 +53,8 @@
         },
         "maxItems": 2,
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "rows": {
         "description": "Rangées de modules (défaut 1).",
@@ -57,7 +63,8 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -66,7 +73,8 @@
       "point"
     ],
     "title": "PanelCreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

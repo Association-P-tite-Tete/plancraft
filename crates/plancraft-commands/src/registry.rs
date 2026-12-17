@@ -190,7 +190,9 @@ impl<C: Clone + 'static> Registry<C> {
         if self.entries.contains_key(name) {
             return Err(CommandError::new(codes::COMMAND_DUPLICATE).param("name", name));
         }
-        let input_schema = schema::<I::Input>();
+        let mut input_schema = schema::<I::Input>();
+        // Marques de mode (S14.3) : la commande et chacune de ses propriétés.
+        crate::mode::mark_schema(name, &mut input_schema);
         let output_schema = schema::<I::Output>();
         let validator = jsonschema::draft202012::new(&input_schema)
             .unwrap_or_else(|e| panic!("schéma d'entrée de {name} invalide : {e}"));

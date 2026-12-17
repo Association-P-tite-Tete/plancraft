@@ -123,17 +123,20 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "prices": {
         "description": "Bordereau complet, tel quel.",
         "items": {
           "$ref": "#/$defs/Price"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "scope": {
-        "$ref": "#/$defs/Scope"
+        "$ref": "#/$defs/Scope",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -141,7 +144,8 @@
       "prices"
     ],
     "title": "RestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

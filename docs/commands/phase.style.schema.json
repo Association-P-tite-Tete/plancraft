@@ -45,11 +45,13 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "hatch": {
         "anyOf": [
@@ -60,7 +62,8 @@
             "type": "null"
           }
         ],
-        "description": "Hachure : `none`, `solid`, `diagonal` ou `cross` ; `null` : celle du pays ; absente :\ninchangée."
+        "description": "Hachure : `none`, `solid`, `diagonal` ou `cross` ; `null` : celle du pays ; absente :\ninchangée.",
+        "x-plancraft-mode": "simple"
       },
       "line": {
         "anyOf": [
@@ -71,11 +74,13 @@
             "type": "null"
           }
         ],
-        "description": "Trait : `solid`, `dashed` ou `dotted` ; `null` : celui du pays ; absent : inchangé."
+        "description": "Trait : `solid`, `dashed` ou `dotted` ; `null` : celui du pays ; absent : inchangé.",
+        "x-plancraft-mode": "simple"
       },
       "state": {
         "$ref": "#/$defs/PhaseState",
-        "description": "État : `kept` (existant conservé), `demolished` ou `new`."
+        "description": "État : `kept` (existant conservé), `demolished` ou `new`.",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -83,7 +88,8 @@
       "state"
     ],
     "title": "StyleInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

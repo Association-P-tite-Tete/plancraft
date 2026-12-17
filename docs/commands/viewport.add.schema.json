@@ -41,11 +41,13 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "rect_mm": {
         "description": "Cadre `[x, y, largeur, hauteur]` en mm sur la feuille, coin bas gauche en `x, y`.",
@@ -55,7 +57,8 @@
         },
         "maxItems": 4,
         "minItems": 4,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "scale": {
         "anyOf": [
@@ -66,17 +69,20 @@
             "type": "null"
           }
         ],
-        "description": "Échelle `\"1:50\"` ou dénominateur ; par défaut celle de la vue. Proposées : 1:5, 1:10,\n1:20, 1:50, 1:100, 1:200, 1:500 ; toute autre échelle entière est acceptée."
+        "description": "Échelle `\"1:50\"` ou dénominateur ; par défaut celle de la vue. Proposées : 1:5, 1:10,\n1:20, 1:50, 1:100, 1:200, 1:500 ; toute autre échelle entière est acceptée.",
+        "x-plancraft-mode": "simple"
       },
       "sheet_id": {
         "description": "Feuille visée.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Vue posée : vue enregistrée (S06.6), élévation (S06.3) ou coupe (S06.4).",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "viewport_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -84,7 +90,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -94,7 +101,8 @@
       "rect_mm"
     ],
     "title": "AddInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

@@ -131,3 +131,36 @@ describe("bibliothèque (S14.4)", () => {
     await waitFor(() => expect(container.querySelector("[data-hint=place]")).toBeTruthy());
   });
 });
+
+describe("modes simple et avancé (S14.3)", () => {
+  it("montre seulement les outils du profil et bascule de mode (REQ-01, REQ-03)", async () => {
+    const s = appState();
+    s.status.mode = "simple";
+    s.status.tools = ["select", "place"];
+    const b = fakeBackend(s);
+    setBackend(b);
+    const { container } = render(App, { panel: "toolbar" });
+    await waitFor(() => expect(container.querySelector("[data-tool=select]")).toBeTruthy());
+    expect(container.querySelector("[data-tool=wall]")).toBeNull();
+    const toggle = container.querySelector("[data-mode=simple]");
+    expect(toggle.textContent).toContain("Passer en mode Avancé");
+    await fireEvent.click(toggle);
+    expect(b.calls).toContainEqual(["ui_set_mode", { mode: "advanced" }]);
+  });
+
+  it("affiche le repère des paramètres avancés modifiés (REQ-09)", async () => {
+    const s = appState();
+    s.inspector = { ...s.inspector, advanced_hint: true, fields: s.inspector.fields.filter((f) => f.name !== "alignment") };
+    setBackend(fakeBackend(s));
+    const { container } = render(App, { panel: "side" });
+    await waitFor(() => expect(container.querySelector("[data-advanced-hint]")).toBeTruthy());
+    expect(container.querySelector("[data-field=alignment]")).toBeNull();
+    expect(container.querySelector("[data-advanced-hint]").textContent).toContain("Paramètres avancés");
+  });
+
+  it("pas de repère quand rien n'est masqué", async () => {
+    const { container } = render(App, { panel: "side" });
+    await waitFor(() => expect(container.querySelector("form[data-command='wall.update']")).toBeTruthy());
+    expect(container.querySelector("[data-advanced-hint]")).toBeNull();
+  });
+});

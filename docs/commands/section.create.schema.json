@@ -29,16 +29,19 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "description": "Niveau sur lequel la ligne est tracée ; la coupe traverse tous les niveaux.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "line": {
         "description": "Ligne de coupe `[[x, y]…]` en mm, au moins deux points distincts ; plus de deux :\ncoupe brisée, les segments parallèles au premier coupent, les autres sont des\ndécrochements (REQ-02).",
@@ -51,11 +54,13 @@
           "minItems": 2,
           "type": "array"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "look": {
         "$ref": "#/$defs/WallSide",
-        "description": "Sens de vue : côté de la ligne regardé (`left`, `right`, dans le sens du premier\nsegment)."
+        "description": "Sens de vue : côté de la ligne regardé (`left`, `right`, dans le sens du premier\nsegment).",
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "description": "Nom ; par défaut la première lettre libre (`A`, `B`, `C`…).",
@@ -63,7 +68,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "scale": {
         "description": "Dénominateur de l'échelle (50 par défaut).",
@@ -73,7 +79,8 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -81,7 +88,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -91,7 +99,8 @@
       "look"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

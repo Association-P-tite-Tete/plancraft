@@ -64,39 +64,45 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "doc_language": {
         "description": "Langue des documents (`fr`, `en`) ; `null` : celle du pack ; absente : inchangée.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "graphic_conventions": {
         "description": "Conventions graphiques ; `null` : celles du pack.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "jurisdiction": {
         "description": "Juridiction : ISO 3166-1 alpha-2 (`FR`) ou ISO 3166-2 (`CA-QC`) ; ses valeurs par défaut\nremplacent les champs non fixés. Absente : inchangée.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "locale": {
         "description": "Locale des nombres et des dates, BCP 47 (`fr-CA`) ; `null` : celle du pack.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "paper": {
         "anyOf": [
@@ -107,7 +113,8 @@
             "type": "null"
           }
         ],
-        "description": "Papier : `a4`, `a3`, `letter`, `legal`, `tabloid` ; `null` : celui du pack."
+        "description": "Papier : `a4`, `a3`, `letter`, `legal`, `tabloid` ; `null` : celui du pack.",
+        "x-plancraft-mode": "simple"
       },
       "units": {
         "anyOf": [
@@ -118,21 +125,24 @@
             "type": "null"
           }
         ],
-        "description": "Unités : `metric`, `imperial` ; `null` : celles du pack."
+        "description": "Unités : `metric`, `imperial` ; `null` : celles du pack.",
+        "x-plancraft-mode": "simple"
       },
       "vat_profile": {
         "description": "Profil de TVA ; `null` : celui du pack.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "SetInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

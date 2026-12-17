@@ -35,11 +35,13 @@
     "properties": {
       "dimension_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "offset_mm": {
         "description": "Décalage de la ligne de cote en mm papier.",
@@ -47,7 +49,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "orientation": {
         "anyOf": [
@@ -58,14 +61,16 @@
             "type": "null"
           }
         ],
-        "description": "Cote linéaire : `aligned`, `horizontal`, `vertical`."
+        "description": "Cote linéaire : `aligned`, `horizontal`, `vertical`.",
+        "x-plancraft-mode": "simple"
       },
       "override_text": {
         "description": "Texte forcé ; `null` : la valeur revient.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -73,7 +78,8 @@
       "dimension_id"
     ],
     "title": "UpdateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

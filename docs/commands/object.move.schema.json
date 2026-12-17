@@ -12,16 +12,19 @@
     "additionalProperties": false,
     "properties": {
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "dx": {
         "description": "Déplacement en plan, en mm.",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "dy": {
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "dz": {
         "description": "Déplacement vertical en mm (hauteur au-dessus du sol, jamais négative).",
@@ -29,7 +32,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "object_ids": {
         "description": "Objets de bibliothèque à déplacer (sur un ou plusieurs niveaux).",
@@ -37,7 +41,8 @@
           "format": "uuid",
           "type": "string"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -47,7 +52,8 @@
       "dy"
     ],
     "title": "MoveInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

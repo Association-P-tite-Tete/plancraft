@@ -92,10 +92,12 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "fixture_id": {
         "description": "Identifiant imposé (rejeu, annulation).",
@@ -103,7 +105,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "height": {
         "description": "Hauteur en mm.",
@@ -112,14 +115,17 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "kind": {
-        "$ref": "#/$defs/FixtureKind"
+        "$ref": "#/$defs/FixtureKind",
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "point": {
         "description": "Centre de l'emprise en mm ; un appareil près d'un mur s'y adosse (REQ-04).",
@@ -129,7 +135,8 @@
         },
         "maxItems": 2,
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "rotation_deg": {
         "description": "Orientation en degrés (0 : le devant regarde vers +y) ; un appareil adossé regarde vers la\npièce.",
@@ -137,7 +144,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "wall_id": {
         "description": "Mur auquel adosser l'appareil, quelle que soit la distance.",
@@ -145,7 +153,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "width": {
         "description": "Largeur en mm ; par défaut celle du type.",
@@ -154,7 +163,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -164,7 +174,8 @@
       "point"
     ],
     "title": "PlaceInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

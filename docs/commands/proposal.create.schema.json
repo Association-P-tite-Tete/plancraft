@@ -33,7 +33,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "steps": {
         "description": "Commandes modifiantes à exécuter dans l'ordre sur la copie.",
@@ -41,12 +42,14 @@
           "$ref": "#/$defs/ProposalStep"
         },
         "minItems": 1,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "title": {
         "description": "Titre montré à l'utilisateur (« Ouvrir la cuisine sur le séjour »).",
         "minLength": 1,
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -55,7 +58,8 @@
       "steps"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

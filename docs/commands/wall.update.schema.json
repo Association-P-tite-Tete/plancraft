@@ -45,11 +45,13 @@
           {
             "type": "null"
           }
-        ]
+        ],
+        "x-plancraft-mode": "advanced"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "end": {
         "description": "Nouvelle fin `[x, y]` en mm.",
@@ -62,7 +64,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "height": {
         "description": "Hauteur en mm.",
@@ -71,7 +74,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "start": {
         "description": "Nouveau début `[x, y]` en mm.",
@@ -84,7 +88,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "thickness": {
         "description": "Épaisseur en mm.",
@@ -93,12 +98,14 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "wall_id": {
         "description": "Mur à modifier.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -106,7 +113,8 @@
       "wall_id"
     ],
     "title": "UpdateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

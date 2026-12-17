@@ -156,7 +156,8 @@
             "type": "null"
           }
         ],
-        "description": "Phase donnée aux objets créés (S16.2/REQ-02) : `existing` ou `new` ; `null` : neuf."
+        "description": "Phase donnée aux objets créés (S16.2/REQ-02) : `existing` ou `new` ; `null` : neuf.",
+        "x-plancraft-mode": "simple"
       },
       "client": {
         "anyOf": [
@@ -167,7 +168,8 @@
             "type": "null"
           }
         ],
-        "description": "Fiche client (REQ-05) ; `null` l'efface ; absente : inchangée."
+        "description": "Fiche client (REQ-05) ; `null` l'efface ; absente : inchangée.",
+        "x-plancraft-mode": "simple"
       },
       "designer": {
         "anyOf": [
@@ -178,11 +180,13 @@
             "type": "null"
           }
         ],
-        "description": "Fiche concepteur (REQ-06) ; `null` l'efface ; absente : inchangée."
+        "description": "Fiche concepteur (REQ-06) ; `null` l'efface ; absente : inchangée.",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "site_address": {
         "anyOf": [
@@ -193,14 +197,16 @@
             "type": "null"
           }
         ],
-        "description": "Adresse du chantier (REQ-07) ; `null` l'efface ; absente : inchangée."
+        "description": "Adresse du chantier (REQ-07) ; `null` l'efface ; absente : inchangée.",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "SetInfoInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

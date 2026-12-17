@@ -79,14 +79,16 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "room_labels": {
         "additionalProperties": {
           "$ref": "#/$defs/RoomLabelStyle"
         },
         "description": "Styles d'étiquettes des vues plan, par niveau, à remettre.",
-        "type": "object"
+        "type": "object",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -94,7 +96,8 @@
       "room_labels"
     ],
     "title": "RestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

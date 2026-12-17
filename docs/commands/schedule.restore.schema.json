@@ -410,7 +410,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "marks": {
         "additionalProperties": {
@@ -418,14 +419,16 @@
         },
         "default": {},
         "description": "Repères des objets, tels quels.",
-        "type": "object"
+        "type": "object",
+        "x-plancraft-mode": "simple"
       },
       "schedules": {
         "description": "Nomenclatures du projet, telles quelles.",
         "items": {
           "$ref": "#/$defs/Schedule"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "sheets": {
         "description": "Feuilles du projet (tableaux posés) ; absentes : inchangées.",
@@ -435,7 +438,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -443,7 +447,8 @@
       "schedules"
     ],
     "title": "RestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

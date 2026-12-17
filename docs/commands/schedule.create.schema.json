@@ -72,7 +72,8 @@
     "properties": {
       "category": {
         "description": "`rooms`, `doors`, `windows`, `electrical`, `plumbing` ou `furniture`.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "columns": {
         "description": "Colonnes, dans l'ordre ; par défaut celles de la catégorie.",
@@ -82,18 +83,21 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "group": {
         "description": "Fusionner les objets identiques.",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "level_ids": {
         "description": "Niveaux retenus ; par défaut tous.",
@@ -104,14 +108,16 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "description": "Titre ; par défaut le nom de la catégorie.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "numbering": {
         "anyOf": [
@@ -122,7 +128,8 @@
             "type": "null"
           }
         ],
-        "description": "Numérotation des objets (`{level}`, `{n}`, `{n:02}`)."
+        "description": "Numérotation des objets (`{level}`, `{n}`, `{n:02}`).",
+        "x-plancraft-mode": "simple"
       },
       "schedule_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -130,7 +137,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "sort": {
         "items": {
@@ -139,7 +147,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -147,7 +156,8 @@
       "category"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

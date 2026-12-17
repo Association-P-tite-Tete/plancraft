@@ -10,7 +10,8 @@
     "additionalProperties": false,
     "description": "Entrée de `command.list` : aucun paramètre.",
     "title": "ListInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

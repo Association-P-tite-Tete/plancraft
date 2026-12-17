@@ -39,7 +39,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "categories": {
         "description": "Catégories retenues : types (`wall`, `partition`, `lining`, `door`, `window`, `room`,\n`slab`, `slab_opening`, `stair`) ou catégories de calque (`wall`, `opening`, `room`,\n`slab`, `stair`…).",
@@ -49,22 +50,26 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "cursor": {
         "description": "Curseur rendu par la page précédente.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "detail": {
         "$ref": "#/$defs/Detail",
-        "default": "full"
+        "default": "full",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "level_ids": {
         "description": "Niveaux retenus (identifiants) ; par défaut tous.",
@@ -75,7 +80,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "limit": {
         "description": "Objets par page (500 par défaut).",
@@ -84,14 +90,16 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "DescribeInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

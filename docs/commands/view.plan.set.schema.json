@@ -21,18 +21,21 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "grid": {
         "description": "Grille affichée.",
         "type": [
           "boolean",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "description": "Niveau affiché.",
@@ -40,25 +43,29 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "scale": {
         "description": "Échelle `1:50`.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "style_id": {
         "description": "Style d'affichage : `standard`, `electricite` ou `plomberie`.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Vue visée (`plan` : vue créée avec le document).",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "viewport": {
         "description": "Taille de la fenêtre en pixels `[largeur, hauteur]`.",
@@ -72,7 +79,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -80,7 +88,8 @@
       "view_id"
     ],
     "title": "PlanSetInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

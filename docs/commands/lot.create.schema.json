@@ -32,15 +32,18 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "kind": {
         "$ref": "#/$defs/LotKind",
-        "description": "Nature : `dwelling` (logement), `professional` (local professionnel), `cellar`, `garage`,\n`parking` (stationnement), `annex`, `common_part` (partie commune)."
+        "description": "Nature : `dwelling` (logement), `professional` (local professionnel), `cellar`, `garage`,\n`parking` (stationnement), `annex`, `common_part` (partie commune).",
+        "x-plancraft-mode": "simple"
       },
       "lot_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -48,18 +51,21 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "number": {
         "description": "Numéro, unique dans le projet (« 3 », « A12 »).",
         "minLength": 1,
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -68,7 +74,8 @@
       "kind"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

@@ -44,6 +44,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "status-",
     "log-",
     "panel-library-",
+    "mode-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
@@ -144,6 +145,10 @@ pub struct Status {
     /// Nombre d'assistants connectés par `mcp --connect` (indicateur « assistant connecté »).
     pub assistants: usize,
     pub log_len: usize,
+    /// Mode d'interface : `simple` ou `advanced` (S14.3).
+    pub mode: &'static str,
+    /// Outils visibles dans ce mode, dans l'ordre de la barre (S14.3/REQ-03).
+    pub tools: Vec<String>,
 }
 
 /// L'application : espace de travail, document affiché, outil, journal, rendu.
@@ -452,6 +457,23 @@ impl Desktop {
 
     /// Choisit l'outil : `select`, `wall` ou `place:<objet>` (objet de la bibliothèque).
     pub fn set_tool(&mut self, name: &str) -> Result<(), UiError> {
+        let key = if name.starts_with("place:") {
+            "place"
+        } else {
+            name
+        };
+        if plancraft_commands::mode::tool_command(key).is_some() || key == "select" {
+            let profile = plancraft_commands::mode::profile(self.mode());
+            if !profile.tools.iter().any(|t| t == key) {
+                let mut params = serde_json::Map::new();
+                params.insert("tool".to_owned(), json!(key));
+                return Err(UiError {
+                    code: "tool_hidden".into(),
+                    message: i18n::translate(&self.lang, "mode-tool-hidden", &params),
+                    path: None,
+                });
+            }
+        }
         if let Some(item_id) = name.strip_prefix("place:") {
             self.doc_or_err()?;
             if plancraft_commands::library::item(item_id).is_none() {
@@ -548,16 +570,15 @@ impl Desktop {
             message: i18n::translate(&self.lang, "app-no-level", &Default::default()),
             path: None,
         })?;
-        let out = self.execute(
-            "library.place",
-            json!({
-                "doc": doc,
-                "level_id": level,
-                "item_id": t.item_id,
-                "point": world,
-                "rotation_deg": t.rotation_deg,
-            }),
-        )?;
+        let mut input = json!({
+            "doc": doc,
+            "level_id": level,
+            "item_id": t.item_id,
+            "point": world,
+            "rotation_deg": t.rotation_deg,
+        });
+        self.apply_defaults("library.place", &mut input);
+        let out = self.execute("library.place", input)?;
         self.execute(
             "selection.set",
             json!({ "doc": doc, "object_ids": [out["object_id"]], "mode": "replace" }),
@@ -692,7 +713,8 @@ impl Desktop {
             return Ok(());
         };
         let call = t.handle(ev);
-        if let Some(call) = call {
+        if let Some(mut call) = call {
+            self.apply_defaults(call.command, &mut call.input);
             self.execute(call.command, call.input)?;
             // Nouveaux murs : nouvelles cibles d'accrochage.
             if let Tool::Wall(mut t) = std::mem::replace(&mut self.tool, Tool::Select) {
@@ -813,12 +835,28 @@ impl Desktop {
                 object.output["object"].clone(),
             )
         };
+        let mode = self.mode();
+        let profile = plancraft_commands::mode::profile(mode);
+        let defaults = profile.defaults.get(command.as_str());
+        let (fields, hidden): (Vec<_>, Vec<_>) = inspector::fields(&schema, &object["properties"])
+            .into_iter()
+            .partition(|f| {
+                plancraft_commands::mode::shows(
+                    mode,
+                    plancraft_commands::mode::property_mark(command, &f.name),
+                )
+            });
+        // Repère (REQ-09) : une propriété masquée a une valeur autre que celle du profil.
+        let advanced_hint = hidden
+            .iter()
+            .any(|f| !f.value.is_null() && defaults.and_then(|d| d.get(&f.name)) != Some(&f.value));
         Ok(Some(Form {
             object_id: first.id.to_string(),
             category: first.category.clone(),
             command: command.clone(),
             id_field: inspector::id_field(&schema).unwrap_or_default(),
-            fields: inspector::fields(&schema, &object["properties"]),
+            fields,
+            advanced_hint,
         }))
     }
 
@@ -874,6 +912,43 @@ impl Desktop {
             },
             assistants: self.assistants.load(Ordering::SeqCst),
             log_len: self.log_len(),
+            mode: self.mode().name(),
+            tools: plancraft_commands::mode::profile(self.mode()).tools,
+        }
+    }
+
+    /// Mode d'interface en cours (S14.3) : celui de la session, sinon la préférence gardée.
+    pub fn mode(&self) -> plancraft_commands::mode::Mode {
+        plancraft_commands::mode::current(&self.ws())
+    }
+
+    /// Change de mode par `mode.set`, sans recharger (S14.3/REQ-01). Un outil masqué par le
+    /// nouveau mode laisse la place à la sélection.
+    pub fn set_mode(&mut self, mode: &str) -> Result<(), UiError> {
+        self.execute("mode.set", json!({ "mode": mode }))?;
+        let profile = plancraft_commands::mode::profile(self.mode());
+        if !profile.tools.iter().any(|t| t == self.tool.name()) {
+            self.tool = Tool::Select;
+        }
+        Ok(())
+    }
+
+    /// Valeurs du profil pour les propriétés masquées (S14.3/REQ-05) : l'interface les envoie
+    /// à la place de l'utilisateur, qui ne peut pas les choisir.
+    fn apply_defaults(&self, command: &str, input: &mut Value) {
+        let mode = self.mode();
+        let profile = plancraft_commands::mode::profile(mode);
+        let (Some(defaults), Some(obj)) = (profile.defaults.get(command), input.as_object_mut())
+        else {
+            return;
+        };
+        for (k, v) in defaults {
+            if !plancraft_commands::mode::shows(
+                mode,
+                plancraft_commands::mode::property_mark(command, k),
+            ) {
+                obj.insert(k.clone(), v.clone());
+            }
         }
     }
 

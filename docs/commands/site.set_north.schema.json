@@ -13,11 +13,13 @@
       "angle_deg": {
         "description": "Direction du nord en plan, en degrés dans le sens horaire depuis le haut de la feuille\n(axe +Y) : 0 = nord en haut, 90 = nord à droite ; de -360 à 360, ramené dans `[0, 360)`.",
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -25,7 +27,8 @@
       "angle_deg"
     ],
     "title": "NorthInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

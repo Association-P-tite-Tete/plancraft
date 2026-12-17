@@ -19,6 +19,7 @@ export const REFRESH = "plancraft://refresh";
 export const api = {
   state: () => backend.call("ui_state"),
   setTool: (name) => backend.call("ui_set_tool", { name }),
+  setMode: (mode) => backend.call("ui_set_mode", { mode }),
   setLevel: (levelId) => backend.call("ui_set_level", { levelId }),
   setProperty: (field, value) => backend.call("ui_set_property", { field, value }),
   logRows: (from, to) => backend.call("ui_log_rows", { from, to }),

@@ -43,17 +43,20 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "board": {
         "description": "Épaisseur de plaque en mm (12,5 courant).",
         "exclusiveMinimum": 0,
         "format": "double",
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "from": {
         "description": "Début en mm le long de la ligne tracée depuis le début du mur (défaut 0).",
@@ -61,7 +64,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "index": {
         "description": "Rang parmi les doublages du mur (annulation) ; par défaut à la fin.",
@@ -70,13 +74,15 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "insulation": {
         "description": "Épaisseur d'isolant en mm (0 : sans isolant).",
         "format": "double",
         "minimum": 0.0,
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "lining_id": {
         "description": "Identifiant imposé (rejeu, annulation) ; par défaut un nouveau.",
@@ -84,15 +90,18 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "mode": {
         "$ref": "#/$defs/LiningMode",
-        "description": "`glued` (complexe collé) ou `framed` (sur ossature, avec lame d'air)."
+        "description": "`glued` (complexe collé) ou `framed` (sur ossature, avec lame d'air).",
+        "x-plancraft-mode": "simple"
       },
       "side": {
         "$ref": "#/$defs/WallSide",
-        "description": "Face du mur dans le sens du tracé ; un mur typé a son extérieur à droite."
+        "description": "Face du mur dans le sens du tracé ; un mur typé a son extérieur à droite.",
+        "x-plancraft-mode": "simple"
       },
       "to": {
         "description": "Fin en mm le long de la ligne tracée (défaut : longueur du mur).",
@@ -100,12 +109,14 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "wall_id": {
         "description": "Mur hôte.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -117,7 +128,8 @@
       "board"
     ],
     "title": "CreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

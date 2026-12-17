@@ -13,7 +13,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "pixel": {
         "description": "Pixel cliqué `[x, y]`, origine en haut à gauche.",
@@ -23,12 +24,14 @@
         },
         "maxItems": 2,
         "minItems": 2,
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "default": "3d",
         "description": "Vue 3D visée (`3d` par défaut).",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "viewport": {
         "default": null,
@@ -43,7 +46,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -51,7 +55,8 @@
       "pixel"
     ],
     "title": "PickInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "read",
   "output": {

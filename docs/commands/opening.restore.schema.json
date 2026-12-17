@@ -249,7 +249,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "index": {
         "description": "Rang parmi les ouvertures du mur ; par défaut à la fin.",
@@ -258,16 +259,19 @@
         "type": [
           "integer",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "opening": {
         "$ref": "#/$defs/Opening",
-        "description": "Ouverture complète : remplace celle de même identifiant, ou est remise au rang donné."
+        "description": "Ouverture complète : remplace celle de même identifiant, ou est remise au rang donné.",
+        "x-plancraft-mode": "simple"
       },
       "wall_id": {
         "description": "Mur hôte.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -276,7 +280,8 @@
       "opening"
     ],
     "title": "RestoreInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

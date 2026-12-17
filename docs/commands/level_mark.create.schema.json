@@ -96,7 +96,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "mark_id": {
         "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
@@ -104,7 +105,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "object_ref": {
         "anyOf": [
@@ -115,7 +117,8 @@
             "type": "null"
           }
         ],
-        "description": "Objet visé en plan : mur, ouverture, plancher, pièce."
+        "description": "Objet visé en plan : mur, ouverture, plancher, pièce.",
+        "x-plancraft-mode": "simple"
       },
       "point": {
         "description": "Point visé `[x, y]` en plan (dessus du plancher du niveau) ou `[u, z]` en élévation.",
@@ -128,11 +131,13 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Vue : vue plan (son niveau actif) ou identifiant d'élévation.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -140,7 +145,8 @@
       "view_id"
     ],
     "title": "MarkInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

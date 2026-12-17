@@ -181,6 +181,14 @@ fn ui_set_tool(shell: tauri::State<'_, Arc<Shell>>, name: String) -> Result<(), 
     Ok(())
 }
 
+/// Bascule simple / avancé (S14.3/REQ-01), sans recharger la fenêtre.
+#[tauri::command]
+fn ui_set_mode(shell: tauri::State<'_, Arc<Shell>>, mode: String) -> Result<(), String> {
+    shell.desktop().set_mode(&mode).map_err(err)?;
+    shell.refresh();
+    Ok(())
+}
+
 #[tauri::command]
 fn ui_set_level(shell: tauri::State<'_, Arc<Shell>>, level_id: String) -> Result<(), String> {
     let id = level_id
@@ -284,6 +292,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             ui_state,
             ui_set_tool,
+            ui_set_mode,
             ui_set_level,
             ui_set_property,
             ui_log_rows,

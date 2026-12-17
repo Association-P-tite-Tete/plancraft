@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne le mode de l'interface et son profil : outils visibles, paramètres masqués, valeurs par défaut.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "GetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Mode": {
+        "description": "Mode de l'interface.",
+        "oneOf": [
+          {
+            "const": "simple",
+            "description": "Peu d'outils, paramètres avancés masqués et remplis par les valeurs du profil.",
+            "type": "string"
+          },
+          {
+            "const": "advanced",
+            "description": "Tous les outils et tous les paramètres.",
+            "type": "string"
+          }
+        ]
+      },
+      "Profile": {
+        "description": "Profil complet d'un mode, tel que `mode.get` le rend (REQ-06).",
+        "properties": {
+          "defaults": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "description": "Valeurs transmises pour les paramètres masqués, par commande.",
+            "type": "object"
+          },
+          "hidden_commands": {
+            "description": "Commandes masquées dans l'interface (toutes restent exposées par MCP et la CLI).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "hidden_properties": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "Propriétés masquées par l'inspecteur, par commande.",
+            "type": "object"
+          },
+          "hidden_tools": {
+            "description": "Outils masqués.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "marks": {
+            "description": "Marques montrées.",
+            "items": {
+              "$ref": "#/$defs/Mode"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "$ref": "#/$defs/Mode"
+          },
+          "tools": {
+            "description": "Outils visibles, dans l'ordre de la barre d'outils.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "marks",
+          "tools",
+          "hidden_tools",
+          "hidden_commands",
+          "hidden_properties",
+          "defaults"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "mode": {
+        "$ref": "#/$defs/Mode"
+      },
+      "profile": {
+        "$ref": "#/$defs/Profile"
+      }
+    },
+    "required": [
+      "mode",
+      "profile"
+    ],
+    "title": "GetOutput",
+    "type": "object"
+  },
+  "title": "mode.get"
+}

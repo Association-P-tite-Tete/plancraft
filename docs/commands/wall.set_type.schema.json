@@ -96,7 +96,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "reference": {
         "anyOf": [
@@ -107,7 +108,8 @@
             "type": "null"
           }
         ],
-        "description": "Ligne de référence sur la partie porteuse du type ; sans elle, l'alignement du mur."
+        "description": "Ligne de référence sur la partie porteuse du type ; sans elle, l'alignement du mur.",
+        "x-plancraft-mode": "simple"
       },
       "restore": {
         "description": "États à remettre tels quels (annulation) ; remplace les autres champs.",
@@ -117,7 +119,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "wall_ids": {
         "default": [],
@@ -126,7 +129,8 @@
           "format": "uuid",
           "type": "string"
         },
-        "type": "array"
+        "type": "array",
+        "x-plancraft-mode": "simple"
       },
       "walltype_id": {
         "default": null,
@@ -135,14 +139,16 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "SetTypeInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

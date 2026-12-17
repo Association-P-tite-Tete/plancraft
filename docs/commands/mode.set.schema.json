@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Choisit le mode de l'interface, simple ou avancé ; préférence de l'utilisateur, hors du projet.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Mode": {
+        "description": "Mode de l'interface.",
+        "oneOf": [
+          {
+            "const": "simple",
+            "description": "Peu d'outils, paramètres avancés masqués et remplis par les valeurs du profil.",
+            "type": "string"
+          },
+          {
+            "const": "advanced",
+            "description": "Tous les outils et tous les paramètres.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "mode": {
+        "$ref": "#/$defs/Mode",
+        "description": "`simple` ou `advanced`.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "mode"
+    ],
+    "title": "SetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$defs": {
+      "Mode": {
+        "description": "Mode de l'interface.",
+        "oneOf": [
+          {
+            "const": "simple",
+            "description": "Peu d'outils, paramètres avancés masqués et remplis par les valeurs du profil.",
+            "type": "string"
+          },
+          {
+            "const": "advanced",
+            "description": "Tous les outils et tous les paramètres.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "mode": {
+        "$ref": "#/$defs/Mode"
+      }
+    },
+    "required": [
+      "mode"
+    ],
+    "title": "SetOutput",
+    "type": "object"
+  },
+  "title": "mode.set"
+}

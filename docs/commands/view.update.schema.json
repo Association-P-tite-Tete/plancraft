@@ -39,11 +39,13 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "layers": {
         "description": "Calques visibles ; `null` : tous.",
@@ -54,7 +56,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "level_id": {
         "description": "Niveau ; `null` : celui de la vue où elle est appliquée.",
@@ -62,14 +65,16 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "name": {
         "minLength": 1,
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "phase": {
         "anyOf": [
@@ -80,25 +85,29 @@
             "type": "null"
           }
         ],
-        "description": "Phase ; `null` : tous les objets."
+        "description": "Phase ; `null` : tous les objets.",
+        "x-plancraft-mode": "simple"
       },
       "scale": {
         "description": "Échelle `1:50`.",
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "style_id": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Vue enregistrée.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -106,7 +115,8 @@
       "view_id"
     ],
     "title": "UpdateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

@@ -56,7 +56,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "circuit_id": {
         "description": "Identifiant imposé (rejeu) ; absent : nouvel identifiant.",
@@ -64,20 +65,24 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "label": {
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "panel_id": {
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "rcd_id": {
         "description": "Différentiel du tableau qui protège le circuit (REQ-05).",
@@ -85,7 +90,8 @@
         "type": [
           "string",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "section_mm2": {
         "description": "Section en mm² ; absente : celle du référentiel pour l'usage (REQ-09).",
@@ -93,10 +99,12 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "usage": {
-        "$ref": "#/$defs/CircuitUsage"
+        "$ref": "#/$defs/CircuitUsage",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -105,7 +113,8 @@
       "usage"
     ],
     "title": "CircuitCreateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {

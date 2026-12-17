@@ -31,7 +31,8 @@
     "properties": {
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "eye_height": {
         "default": null,
@@ -42,7 +43,8 @@
         "type": [
           "number",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "mode": {
         "anyOf": [
@@ -54,12 +56,14 @@
           }
         ],
         "default": null,
-        "description": "`orbit` (rotation autour du point visé) ou `walk` (visite à hauteur d'œil)."
+        "description": "`orbit` (rotation autour du point visé) ou `walk` (visite à hauteur d'œil).",
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "default": "3d",
         "description": "Vue 3D visée.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "visible_levels": {
         "description": "Niveaux affichés ; `null` : tous.",
@@ -70,14 +74,16 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
     "title": "ModeInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {

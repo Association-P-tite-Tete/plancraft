@@ -40,11 +40,13 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "rect_mm": {
         "description": "Cadre `[x, y, largeur, hauteur]` en mm sur la feuille.",
@@ -57,7 +59,8 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "scale": {
         "anyOf": [
@@ -68,12 +71,14 @@
             "type": "null"
           }
         ],
-        "description": "Échelle `\"1:50\"` ou dénominateur ; `null` : celle de la vue."
+        "description": "Échelle `\"1:50\"` ou dénominateur ; `null` : celle de la vue.",
+        "x-plancraft-mode": "simple"
       },
       "viewport_id": {
         "description": "Fenêtre visée.",
         "format": "uuid",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -81,7 +86,8 @@
       "viewport_id"
     ],
     "title": "ViewportUpdateInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

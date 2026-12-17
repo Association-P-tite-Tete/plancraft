@@ -23,22 +23,26 @@
         "type": [
           "array",
           "null"
-        ]
+        ],
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       },
       "factor": {
         "description": "Facteur multiplicatif (2 : deux fois plus grand).",
         "format": "double",
         "maximum": 10000.0,
         "minimum": 0.0001,
-        "type": "number"
+        "type": "number",
+        "x-plancraft-mode": "simple"
       },
       "view_id": {
         "description": "Vue visée.",
-        "type": "string"
+        "type": "string",
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
@@ -47,7 +51,8 @@
       "factor"
     ],
     "title": "ZoomInput",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "simple"
   },
   "kind": "session",
   "output": {
