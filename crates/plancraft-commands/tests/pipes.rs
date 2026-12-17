@@ -1,0 +1,503 @@
+//! Tests de la story S09.2 : réseaux d'eau froide, d'eau chaude et d'évacuation (tableau
+//! « Vérification »).
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use plancraft_commands::{registry, CommandError, Env, Registry, Workspace};
+use serde_json::{json, Value};
+
+struct TestEnv(AtomicU64);
+impl Env for TestEnv {
+    fn now_millis(&self) -> i64 {
+        1_796_651_100_000
+    }
+    fn random_bytes(&self) -> [u8; 10] {
+        let mut b = [0u8; 10];
+        b[2..].copy_from_slice(&self.0.fetch_add(1, Ordering::SeqCst).to_be_bytes());
+        b
+    }
+}
+
+struct T {
+    reg: Registry<Workspace>,
+    ws: Workspace,
+    doc: String,
+    l0: String,
+    /// Murs (bas, droite, haut, gauche) de la pièce intérieure 3000 × 2500 : faces intérieures
+    /// en y = 0, x = 3000, y = 2500, x = 0.
+    walls: Vec<String>,
+}
+
+impl T {
+    fn new() -> Self {
+        let reg = registry();
+        let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+        let doc = reg
+            .execute("project.new", json!({"name": "Salle d'eau"}), &mut ws)
+            .unwrap()
+            .output["doc"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let l0 = ws.docs[&doc].project.levels[0].id.to_string();
+        let mut t = Self {
+            reg,
+            ws,
+            doc,
+            l0: l0.clone(),
+            walls: Vec::new(),
+        };
+        let out = t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[-100, -100], [3100, -100], [3100, 2600], [-100, 2600]], "closed": true, "thickness": 200}),
+        );
+        t.walls = out["wall_ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_owned())
+            .collect();
+        t
+    }
+    fn exec(&mut self, name: &str, mut input: Value) -> Result<Value, CommandError> {
+        input["doc"] = self.doc.clone().into();
+        self.reg
+            .execute(name, input, &mut self.ws)
+            .map(|o| o.output)
+    }
+    fn run(&mut self, name: &str, input: Value) -> Value {
+        self.exec(name, input)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+    }
+    fn place(&mut self, kind: &str, point: [f64; 2], extra: Value) -> Value {
+        let mut input = json!({"level_id": self.l0, "kind": kind, "point": point});
+        if let Some(m) = extra.as_object() {
+            for (k, v) in m {
+                input[k] = v.clone();
+            }
+        }
+        self.run("plumb.fixture.place", input)
+    }
+    /// Raccordement `kind` de l'appareil `fixture_id` : point en plan et hauteur.
+    fn connection(&mut self, fixture: &Value, kind: &str) -> ([f64; 2], f64) {
+        let id = fixture["fixture_id"].clone();
+        let listed = self.run("plumb.fixture.list", json!({}))["fixtures"].clone();
+        let f = listed
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["fixture_id"] == id)
+            .unwrap()
+            .clone();
+        let c = f["connections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["kind"] == kind)
+            .unwrap()
+            .clone();
+        (
+            [
+                c["point"][0].as_f64().unwrap(),
+                c["point"][1].as_f64().unwrap(),
+            ],
+            c["height"].as_f64().unwrap(),
+        )
+    }
+    fn pipe(&mut self, network: &str, points: Value, extra: Value) -> Value {
+        let mut input = json!({"level_id": self.l0, "network": network, "points": points});
+        if let Some(m) = extra.as_object() {
+            for (k, v) in m {
+                input[k] = v.clone();
+            }
+        }
+        self.run("plumb.pipe.create", input)
+    }
+    fn pipes(&mut self) -> Vec<Value> {
+        self.run("plumb.pipe.list", json!({}))["pipes"]
+            .as_array()
+            .unwrap()
+            .clone()
+    }
+    fn issues(&mut self) -> Vec<Value> {
+        self.run("plumb.check", json!({}))["issues"]
+            .as_array()
+            .unwrap()
+            .clone()
+    }
+}
+
+/// Évacuation de l'appareil `fixture` jusqu'au point `to` (en plan), à la pente `pct` %.
+fn drain(t: &mut T, fixture: &Value, to: [f64; 2], pct: f64) -> Value {
+    let (c, h) = t.connection(fixture, "waste");
+    let d = (to[0] - c[0]).hypot(to[1] - c[1]);
+    t.pipe(
+        "waste",
+        json!([[c[0], c[1], h], [to[0], to[1], h - d * pct / 100.0]]),
+        json!({}),
+    )
+}
+
+/// REQ-01 : tracé d'eau froide de 3 points.
+#[test]
+fn req01_trace() {
+    let mut t = T::new();
+    let out = t.pipe(
+        "cold",
+        json!([[500, 500, 300], [1500, 500, 300], [1500, 1500, 300]]),
+        json!({"material": "PER", "diameter_mm": 16}),
+    );
+    let listed = t.pipes();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0]["pipe_id"], out["pipe_id"]);
+    assert_eq!(listed[0]["network"], "cold");
+    assert_eq!(listed[0]["material"], "PER");
+    assert_eq!(listed[0]["length_mm"], 2000.0);
+    assert!(
+        listed[0].get("slope_pct").is_none(),
+        "pas de pente hors évacuation"
+    );
+    // Annuler le tracé le retire, rétablir le remet.
+    t.run("history.undo", json!({}));
+    assert!(t.pipes().is_empty());
+    t.run("history.redo", json!({}));
+    assert_eq!(t.pipes()[0]["pipe_id"], out["pipe_id"]);
+    // Moins de deux points, point répété, diamètre nul, niveau inconnu.
+    for (points, d) in [
+        (json!([[0, 0, 0]]), json!(null)),
+        (json!([[0, 0, 0], [0, 0, 0]]), json!(null)),
+        (json!([[0, 0, 0], [100, 0, 0]]), json!(0)),
+    ] {
+        let mut input = json!({"level_id": t.l0, "network": "hot", "points": points});
+        if !d.is_null() {
+            input["diameter_mm"] = d;
+        }
+        let e = t.exec("plumb.pipe.create", input).unwrap_err();
+        assert_eq!(e.code, "invalid_input");
+    }
+    let e = t
+        .exec(
+            "plumb.pipe.create",
+            json!({"level_id": "01900000-0000-7000-8000-0000000000ff", "network": "hot", "points": [[0, 0, 0], [100, 0, 0]]}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "level_not_found");
+    // Mise à jour et suppression.
+    let id = out["pipe_id"].clone();
+    t.run(
+        "plumb.pipe.update",
+        json!({"pipe_id": id, "points": [[500, 500, 300], [2500, 500, 300]]}),
+    );
+    assert_eq!(t.pipes()[0]["length_mm"], 2000.0);
+    t.run("plumb.pipe.delete", json!({"pipe_id": id}));
+    assert!(t.pipes().is_empty());
+    t.run("history.undo", json!({}));
+    assert_eq!(t.pipes().len(), 1);
+    let e = t
+        .exec(
+            "plumb.pipe.delete",
+            json!({"pipe_id": "01900000-0000-7000-8000-0000000000ff"}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "pipe_not_found");
+}
+
+/// REQ-02 : extrémité à 20 mm du raccord d'eau froide du lavabo : reliée au lavabo, et portée
+/// sur le raccord.
+#[test]
+fn req02_raccordement() {
+    let mut t = T::new();
+    let basin = t.place("washbasin", [1000.0, 1200.0], json!({"rotation_deg": 0}));
+    let (c, h) = t.connection(&basin, "cold");
+    let out = t.pipe(
+        "cold",
+        json!([[c[0] + 20.0, c[1], h], [c[0] + 20.0, 300, h]]),
+        json!({}),
+    );
+    assert_eq!(out["connected_to"], json!([basin["fixture_id"]]), "{out}");
+    assert!((out["points"][0][0].as_f64().unwrap() - c[0]).abs() < 1e-6);
+    // Un tronçon d'eau chaude au même endroit ne se raccorde pas au raccord d'eau froide.
+    let (hc, _) = t.connection(&basin, "hot");
+    let far = t.pipe(
+        "hot",
+        json!([[c[0] + 20.0, c[1], h], [c[0] + 20.0, 300, h]]),
+        json!({}),
+    );
+    if (hc[0] - c[0] - 20.0).hypot(hc[1] - c[1]) > 50.0 {
+        assert_eq!(far["connected_to"], json!([]));
+    }
+    // Loin de tout raccord : rien.
+    let free = t.pipe("cold", json!([[2500, 300, 0], [2500, 900, 0]]), json!({}));
+    assert_eq!(free["connected_to"], json!([]));
+}
+
+/// REQ-03 : les altitudes des points sont enregistrées.
+#[test]
+fn req03_altitudes() {
+    let mut t = T::new();
+    t.pipe(
+        "hot",
+        json!([[500, 500, 1050], [500, 1500, 300], [1500, 1500, -50]]),
+        json!({}),
+    );
+    let p = &t.pipes()[0];
+    let z: Vec<f64> = p["points"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|q| q[2].as_f64().unwrap())
+        .collect();
+    assert_eq!(z, vec![1050.0, 300.0, -50.0]);
+}
+
+/// REQ-04 : 2000 mm de long, 40 mm de dénivelé : pente 2 %.
+#[test]
+fn req04_pente() {
+    let mut t = T::new();
+    let out = t.pipe(
+        "waste",
+        json!([[500, 500, 100], [2500, 500, 60]]),
+        json!({}),
+    );
+    assert_eq!(out["slope_pct"], json!([2.0]));
+    // Saisi dans l'autre sens, sans appareil : l'eau descend toujours du point le plus haut.
+    let out = t.pipe(
+        "waste",
+        json!([[2500, 900, 60], [500, 900, 100]]),
+        json!({}),
+    );
+    assert_eq!(out["slope_pct"], json!([2.0]));
+    // Descente verticale : pas de pente.
+    let out = t.pipe(
+        "waste",
+        json!([[500, 2000, 100], [500, 2000, -300]]),
+        json!({}),
+    );
+    assert_eq!(out["slope_pct"], json!([null]));
+}
+
+/// REQ-05 : évacuation de douche raccordée sans diamètre : diamètre minimal de la règle FR.
+#[test]
+fn req05_diametre_propose() {
+    let mut t = T::new();
+    let shower = t.place("shower", [1500.0, 1250.0], json!({}));
+    let out = drain(&mut t, &shower, [2700.0, 1250.0], 2.0);
+    let r = plancraft_rules::Referential::builtin()
+        .get("fr.plumbing.waste_diameter", "2026-12-16")
+        .unwrap();
+    assert_eq!(out["diameter_mm"].as_f64(), r.number("shower"));
+    assert_eq!(out["diameter_mm"], 40.0);
+    assert_eq!(out["warnings"][0]["code"], "rule_unverified");
+    assert_eq!(out["warnings"][0]["rule_id"], "fr.plumbing.waste_diameter");
+    assert_eq!(t.pipes()[0]["diameter_mm"], 40.0, "enregistré");
+    // Un diamètre saisi est gardé.
+    let wc = t.place("wc", [800.0, 2150.0], json!({}));
+    let (c, h) = t.connection(&wc, "waste");
+    let out = t.pipe(
+        "waste",
+        json!([[c[0], c[1], h], [c[0], 300, h - 30.0]]),
+        json!({"diameter_mm": 110}),
+    );
+    assert_eq!(out["diameter_mm"], 110.0);
+}
+
+/// REQ-06 : pente de 0,5 % pour une plage de 1 à 3 % : `slope_low` ; 4 % : `slope_high`.
+#[test]
+fn req06_controle_pente() {
+    let mut t = T::new();
+    let low = t.pipe(
+        "waste",
+        json!([[500, 500, 100], [2500, 500, 90]]),
+        json!({}),
+    );
+    let issues = t.issues();
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert_eq!(issues[0]["pipe_id"], low["pipe_id"]);
+    assert_eq!(issues[0]["kind"], "slope_low");
+    assert_eq!(issues[0]["segment"], 0);
+    assert_eq!(issues[0]["value"], 0.5);
+    assert_eq!(issues[0]["expected"], 1.0);
+    assert_eq!(issues[0]["rule_id"], "fr.plumbing.waste_slope");
+    assert_eq!(issues[0]["severity"], "warning");
+    t.run("plumb.pipe.delete", json!({"pipe_id": low["pipe_id"]}));
+    t.pipe(
+        "waste",
+        json!([[500, 500, 100], [1500, 500, 60]]),
+        json!({}),
+    );
+    let issues = t.issues();
+    assert_eq!(issues[0]["kind"], "slope_high");
+    assert_eq!(issues[0]["expected"], 3.0);
+    // Les réseaux d'eau ne sont pas contrôlés en pente.
+    t.run("history.undo", json!({}));
+    t.pipe(
+        "cold",
+        json!([[500, 500, 100], [2500, 500, 100]]),
+        json!({}),
+    );
+    assert!(t.issues().is_empty());
+    let out = t.run("plumb.check", json!({}));
+    assert_eq!(out["warnings"][0]["code"], "rule_unverified");
+}
+
+/// REQ-07 : WC sur un tronçon de 40 : `diameter_small`, attendu le minimum du WC.
+#[test]
+fn req07_controle_diametre() {
+    let mut t = T::new();
+    let wc = t.place("wc", [1500.0, 1250.0], json!({}));
+    let (c, h) = t.connection(&wc, "waste");
+    let branch = t.pipe(
+        "waste",
+        json!([[c[0], c[1], h], [2700, c[1], h - 0.02 * (2700.0 - c[0])]]),
+        json!({"diameter_mm": 40}),
+    );
+    let issues = t.issues();
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert_eq!(issues[0]["pipe_id"], branch["pipe_id"]);
+    assert_eq!(issues[0]["kind"], "diameter_small");
+    assert_eq!(issues[0]["value"], 40.0);
+    assert_eq!(issues[0]["expected"], 100.0);
+    assert!(issues[0].get("segment").is_none());
+    // Le collecteur en aval hérite de l'exigence du WC.
+    t.run(
+        "plumb.pipe.update",
+        json!({"pipe_id": branch["pipe_id"], "diameter_mm": 100}),
+    );
+    let end = t.pipes()[0]["points"][1].clone();
+    let z = end[2].as_f64().unwrap();
+    t.pipe(
+        "waste",
+        json!([
+            [end[0], end[1], z],
+            [end[0], 300, z - 0.02 * (end[1].as_f64().unwrap() - 300.0)]
+        ]),
+        json!({"diameter_mm": 40}),
+    );
+    let issues = t.issues();
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert_eq!(issues[0]["kind"], "diameter_small");
+    assert_eq!(issues[0]["expected"], 100.0);
+    assert_eq!(t.pipes()[1]["upstream"], json!([wc["fixture_id"]]));
+}
+
+/// REQ-08 : un segment qui remonte dans le sens d'écoulement est une erreur, quel que soit le
+/// sens de saisie des points (le sens vient de l'appareil).
+#[test]
+fn req08_contre_pente() {
+    let mut t = T::new();
+    let shower = t.place("shower", [1500.0, 1250.0], json!({}));
+    let (c, h) = t.connection(&shower, "waste");
+    // Saisi de la douche vers l'aval, en remontant.
+    let a = t.pipe(
+        "waste",
+        json!([[c[0], c[1], h - 50.0], [2700, c[1], h + 20.0]]),
+        json!({}),
+    );
+    let issues = t.issues();
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert_eq!(issues[0]["kind"], "counter_slope");
+    assert_eq!(issues[0]["severity"], "error");
+    assert!(issues[0]["value"].as_f64().unwrap() < 0.0);
+    t.run("plumb.pipe.delete", json!({"pipe_id": a["pipe_id"]}));
+    // Saisi de l'aval vers la douche : même tracé, même erreur.
+    t.pipe(
+        "waste",
+        json!([[2700, c[1], h + 20.0], [c[0], c[1], h - 50.0]]),
+        json!({}),
+    );
+    let issues = t.issues();
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert_eq!(issues[0]["kind"], "counter_slope");
+    // Une bonne pente saisie de l'aval vers la douche ne remonte pas.
+    t.run("history.undo", json!({}));
+    t.pipe(
+        "waste",
+        json!([[2700, c[1], h - 30.0], [c[0], c[1], h]]),
+        json!({}),
+    );
+    assert!(t.issues().is_empty(), "{:?}", t.issues());
+}
+
+/// REQ-10 : un tronçon qui traverse une cloison et un plancher enregistre ses traversées.
+#[test]
+fn req10_traversees() {
+    let mut t = T::new();
+    let p = t.run(
+        "partition.create",
+        json!({"level_id": t.l0, "points": [[1500, 0], [1500, 2500]]}),
+    );
+    let partition = p["wall_ids"][0].clone();
+    let out = t.pipe(
+        "cold",
+        json!([[500, 1000, 300], [2500, 1000, 300], [2500, 1000, -500]]),
+        json!({}),
+    );
+    let crossings = out["crossings"].as_array().unwrap();
+    let wall: Vec<&Value> = crossings.iter().filter(|c| c["kind"] == "wall").collect();
+    assert_eq!(wall.len(), 1, "{crossings:?}");
+    assert_eq!(wall[0]["element_id"], partition);
+    assert_eq!(wall[0]["segment"], 0);
+    assert!((wall[0]["point"][0].as_f64().unwrap() - 1500.0).abs() < 1.0);
+    let floor: Vec<&Value> = crossings.iter().filter(|c| c["kind"] == "floor").collect();
+    assert_eq!(floor.len(), 1, "{crossings:?}");
+    assert_eq!(floor[0]["segment"], 1);
+    // Au-dessus du haut de la cloison : pas de traversée de mur.
+    let high = t.pipe(
+        "cold",
+        json!([[500, 1200, 5000], [2500, 1200, 5000]]),
+        json!({}),
+    );
+    assert!(high.get("crossings").is_none_or(|c| c
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|c| c["kind"] != "wall")));
+    // Les traversées sont aussi dans la liste des tronçons (métrés).
+    assert_eq!(t.pipes()[0]["crossings"], out["crossings"]);
+}
+
+/// Vérification de la story : douche, vasque et WC d'une salle d'eau reliés à une chute :
+/// `plumb.check` ne signale rien ; baisser le départ de la douche fait une contre-pente.
+#[test]
+fn s09_2_salle_d_eau() {
+    let mut t = T::new();
+    let shower = t.place("shower", [500.0, 500.0], json!({}));
+    let basin = t.place("basin", [1500.0, 400.0], json!({}));
+    let wc = t.place("wc", [1500.0, 2150.0], json!({}));
+    let stack = [2700.0, 1250.0];
+    t.pipe(
+        "waste",
+        json!([[stack[0], stack[1], 1000], [stack[0], stack[1], -400]]),
+        json!({"diameter_mm": 100}),
+    );
+    let s = drain(&mut t, &shower, stack, 2.0);
+    let b = drain(&mut t, &basin, stack, 2.0);
+    let w = drain(&mut t, &wc, stack, 2.0);
+    assert_eq!(s["diameter_mm"], 40.0);
+    assert_eq!(b["diameter_mm"], 32.0);
+    assert_eq!(w["diameter_mm"], 100.0);
+    assert!(t.issues().is_empty(), "{:?}", t.issues());
+    let listed = t.pipes();
+    let mut upstream: Vec<Value> = listed[0]["upstream"].as_array().unwrap().clone();
+    upstream.sort_by_key(|v| v.to_string());
+    let mut all = vec![
+        shower["fixture_id"].clone(),
+        basin["fixture_id"].clone(),
+        wc["fixture_id"].clone(),
+    ];
+    all.sort_by_key(|v| v.to_string());
+    assert_eq!(upstream, all, "la chute reçoit les trois appareils");
+    // Baisser le départ de la douche sous l'arrivée à la chute.
+    let mut points = s["points"].clone();
+    let end_z = points[1][2].as_f64().unwrap();
+    points[0][2] = json!(end_z - 50.0);
+    t.run(
+        "plumb.pipe.update",
+        json!({"pipe_id": s["pipe_id"], "points": points}),
+    );
+    let issues = t.issues();
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert_eq!(issues[0]["pipe_id"], s["pipe_id"]);
+    assert_eq!(issues[0]["kind"], "counter_slope");
+}

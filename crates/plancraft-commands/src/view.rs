@@ -348,6 +348,32 @@ const LEVEL_MARK: CategoryStyle = CategoryStyle {
 
 /// Couleur des cotes temporaires (S07.4), distincte des cotes du dessin.
 const TEMPORARY_BLUE: [u8; 4] = [0, 122, 204, 255];
+/// Réseaux de plomberie (S09.2/REQ-09) : eau froide en bleu continu, eau chaude en rouge
+/// tireté, évacuation en brun épais.
+const PIPE_COLD: [u8; 4] = [0, 90, 200, 255];
+const PIPE_HOT: [u8; 4] = [200, 30, 30, 255];
+const PIPE_WASTE: [u8; 4] = [120, 80, 40, 255];
+
+/// Styles des trois réseaux de plomberie, dans une couleur donnée ou dans les leurs.
+fn pipe_styles(grey: Option<[u8; 4]>) -> [(&'static str, CategoryStyle); 3] {
+    [
+        ("pipe_cold", solid(0.35, grey.unwrap_or(PIPE_COLD), None)),
+        (
+            "pipe_hot",
+            CategoryStyle {
+                stroke_mm: 0.35,
+                color: grey.unwrap_or(PIPE_HOT),
+                dash: Dash::Dashed {
+                    on_mm: 3.0,
+                    off_mm: 1.0,
+                },
+                fill: None,
+            },
+        ),
+        ("pipe_waste", solid(0.6, grey.unwrap_or(PIPE_WASTE), None)),
+    ]
+}
+
 /// Formes de métré (S17.2) : trait orange, aplat orange clair.
 const TAKEOFF: [u8; 4] = [214, 104, 0, 255];
 const TAKEOFF_FILL: [u8; 4] = [255, 222, 186, 255];
@@ -447,6 +473,8 @@ pub fn styles() -> Vec<Style> {
         ]),
         fallback: solid(0.25, BLACK, None),
     };
+    let mut standard = standard;
+    standard.categories.extend(pipe_styles(None));
     let electricite = Style {
         id: "electricite",
         name: "Électricité",
@@ -503,6 +531,8 @@ pub fn styles() -> Vec<Style> {
         ]),
         fallback: solid(0.18, LIGHT_GREY, None),
     };
+    let mut electricite = electricite;
+    electricite.categories.extend(pipe_styles(Some(LIGHT_GREY)));
     // Plomberie (S06.6/REQ-04) : comme le style électricité, appareils sanitaires et réseaux en
     // noir, symboles électriques grisés.
     let mut plomberie = electricite.clone();
@@ -514,6 +544,7 @@ pub fn styles() -> Vec<Style> {
     plomberie
         .categories
         .insert("electrical", solid(0.18, LIGHT_GREY, None));
+    plomberie.categories.extend(pipe_styles(None));
     // Lots (S05.5/REQ-10) : le style standard ; le rendu teinte chaque pièce de la couleur de son
     // lot, les pièces sans lot gardent le fond standard.
     let mut lots = standard.clone();

@@ -1167,6 +1167,67 @@ entre de plus de 1 mm dans un mur est posé quand même, avec l'avertissement
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S09.1
 
+Réseaux d'eau et d'évacuation (S09.2). Un tronçon est une polyligne en 3D d'un réseau (`cold`
+eau froide, `hot` eau chaude, `waste` évacuation) posée sur un niveau : points `[x, y, z]` en mm,
+`z` altitude de l'axe au-dessus du dessus du plancher du niveau (négative en dessous), diamètre
+extérieur et matériau facultatifs. Format v39 (`Level.pipes`).
+
+Raccordement : à la création ou à la mise à jour, une extrémité à moins de 50 mm (en plan) d'un
+point de raccordement d'appareil du même réseau y est portée, son altitude gardée ; sinon, une
+extrémité à moins de 50 mm (en 3D) d'un autre tronçon du même réseau est portée sur lui. Les
+raccordements, le sens d'écoulement, les pentes et les traversées sont recalculés à la lecture : un
+tronçon ne suit pas un appareil déplacé.
+
+Sens d'écoulement d'une évacuation : déduit du graphe, jamais de l'ordre de saisie. Un tronçon
+raccordé à un appareil s'en éloigne ; un tronçon qui part du bout aval d'un tronçon orienté le
+prolonge ; un tronçon qui aboutit ailleurs sur un tronçon orienté s'y déverse. Sans appareil en
+amont, l'eau va de l'extrémité la plus haute vers la plus basse. Pente d'un segment : dénivelé sur
+longueur en plan, en %, positive quand il descend ; `null` pour une descente plus raide que 45°
+(chute).
+
+Référentiel (INV-7) : `<pays>.plumbing.waste_diameter` (diamètre extérieur minimal par type
+d'appareil) et `<pays>.plumbing.waste_slope` (`min_slope`, `max_slope` en %). Pack FR : valeurs
+usuelles publiques de la NF DTU 60.11, non vérifiées (avertissement `rule_unverified`).
+
+Traversées (pour les métrés) : un mur est traversé quand un segment entre dans son emprise entre
+le sol et le haut du mur ; un plancher quand un segment passe le milieu de son épaisseur (plancher
+du niveau, ou du niveau au-dessus).
+
+## plumb.pipe.create
+
+- En bref : entrée `{doc, level_id, network, points: [[x, y, z]…], diameter_mm?, material?, pipe_id?}` ; au moins deux points distincts ; une évacuation sans diamètre reçoit le minimum du référentiel pour les appareils en amont ; sortie `{pipe_id, points, connected_to: [fixture_id], diameter_mm?, slope_pct?: [pente|null], crossings?: [{segment, kind: "wall"|"floor", element_id?, point}], warnings?}` ; inverse : `plumb.pipe.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
+- Story : S09.2
+
+## plumb.pipe.update
+
+- En bref : entrée `{doc, pipe_id, points?, diameter_mm?, material?}` ; un nouveau tracé est raccordé comme à la création ; sortie comme `plumb.pipe.create` ; inverse : `plumb.pipe.restore`
+- Erreurs : `doc_not_found`, `pipe_not_found`, `invalid_input`
+- Story : S09.2
+
+## plumb.pipe.delete
+
+- En bref : entrée `{doc, pipe_id}` ; sortie `{}` ; inverse : `plumb.pipe.restore`
+- Erreurs : `doc_not_found`, `pipe_not_found`
+- Story : S09.2
+
+## plumb.pipe.restore
+
+- En bref : entrée `{doc, level_id, pipes}` ; remplace les tronçons du niveau (annulation de `plumb.pipe.*`) ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S09.2
+
+## plumb.pipe.list
+
+- En bref : entrée `{doc, level_id?, network?}` ; sortie `{pipes: [{pipe_id, level_id, network, points, diameter_mm?, material?, length_mm, connected_to, upstream?, slope_pct?, crossings?}]}` ; `upstream` : appareils en amont d'une évacuation
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S09.2
+
+## plumb.check
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`)
+- Story : S09.2
+
 # Domaine template : Gabarits
 
 Un gabarit est un point de départ de projet. Gabarit fourni : `maison-individuelle` (RDC et R+1,

@@ -264,6 +264,7 @@ fn aller_retour_par_proprietes() {
                 objects: Vec::new(),
                 underlays: Vec::new(),
                 takeoff_shapes: Vec::new(),
+                pipes: Vec::new(),
             });
         }
         let opened =
@@ -293,6 +294,7 @@ fn req13_cache_par_contenu() {
             objects: Vec::new(),
             underlays: Vec::new(),
             takeoff_shapes: Vec::new(),
+            pipes: Vec::new(),
         });
     }
     // Résultat dérivé fictif par niveau (en attendant les maillages des murs).

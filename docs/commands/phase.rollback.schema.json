@@ -465,6 +465,13 @@
             },
             "type": "array"
           },
+          "pipes": {
+            "description": "Tronçons des réseaux de plomberie du niveau (S09.2) : eau froide, eau chaude, évacuation.",
+            "items": {
+              "$ref": "#/$defs/Pipe"
+            },
+            "type": "array"
+          },
           "room_counter": {
             "description": "Nombre de pièces créées sur ce niveau : numéro de la prochaine « Pièce N » et graine des\nidentifiants de pièces (déterministes, pour que rétablir et rejouer redonnent les mêmes).",
             "format": "uint32",
@@ -811,6 +818,76 @@
           "new"
         ],
         "type": "string"
+      },
+      "Pipe": {
+        "additionalProperties": false,
+        "description": "Tronçon d'un réseau de plomberie (S09.2) : polyligne en 3D. Les raccordements aux appareils et\naux autres tronçons, le sens d'écoulement, les pentes et les traversées sont recalculés à la\nlecture.",
+        "properties": {
+          "diameter_mm": {
+            "description": "Diamètre extérieur en mm ; absent : non précisé.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "material": {
+            "description": "Matériau (texte libre : `PVC`, `PER`, `multicouche`, `cuivre`…).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "network": {
+            "$ref": "#/$defs/PipeNetwork"
+          },
+          "points": {
+            "description": "Points du tracé `[x, y, z]` en mm : `x`, `y` dans le repère du niveau, `z` altitude de\nl'axe du tube au-dessus du dessus du plancher du niveau (négative en dessous).",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "network",
+          "points"
+        ],
+        "type": "object"
+      },
+      "PipeNetwork": {
+        "description": "Réseau d'un tronçon de plomberie (S09.2).",
+        "oneOf": [
+          {
+            "const": "cold",
+            "description": "Eau froide.",
+            "type": "string"
+          },
+          {
+            "const": "hot",
+            "description": "Eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "waste",
+            "description": "Évacuation des eaux usées et des eaux vannes.",
+            "type": "string"
+          }
+        ]
       },
       "PlacedObject": {
         "additionalProperties": false,

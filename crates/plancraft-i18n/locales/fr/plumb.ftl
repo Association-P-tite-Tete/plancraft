@@ -21,3 +21,11 @@ plumb-fixture-kind-outdoor_tap = Robinet extérieur
 plumb-connection-cold = Eau froide
 plumb-connection-hot = Eau chaude
 plumb-connection-waste = Évacuation
+
+# Réseaux d'eau et d'évacuation (S09.2)
+plumb-pipe-create-summary = Trace un tronçon de réseau (eau froide, eau chaude, évacuation) ; ses extrémités se raccordent aux appareils et aux tronçons proches, et une évacuation reçoit le diamètre minimal de ses appareils.
+plumb-pipe-update-summary = Modifie un tronçon de réseau : tracé, diamètre, matériau.
+plumb-pipe-delete-summary = Supprime un tronçon de réseau.
+plumb-pipe-restore-summary = Rétablit les tronçons de réseau d'un niveau (annulation).
+plumb-pipe-list-summary = Liste les tronçons de réseau avec leurs raccordements, leurs pentes et leurs traversées de murs et de planchers.
+plumb-check-summary = Contrôle les évacuations : pentes hors de la plage du référentiel, contre-pentes, diamètres trop petits.

@@ -37,6 +37,7 @@ fn sample() -> Project {
         stairs: Vec::new(),
         underlays: Vec::new(),
         takeoff_shapes: Vec::new(),
+        pipes: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -55,6 +56,7 @@ fn sample() -> Project {
         stairs: Vec::new(),
         underlays: Vec::new(),
         takeoff_shapes: Vec::new(),
+        pipes: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -171,6 +173,7 @@ fn req05_aller_retour_par_proprietes() {
                 stairs: Vec::new(),
                 underlays: Vec::new(),
                 takeoff_shapes: Vec::new(),
+                pipes: Vec::new(),
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
             });
@@ -1604,4 +1607,35 @@ fn s14_4_objets_v38() {
     assert_eq!(objects[1]["wall"]["side"], "left");
     let v37 = json!({"levels": []});
     assert_eq!(plancraft_model::v37_to_v38(v37.clone()).unwrap(), v37);
+}
+
+/// S09.2 : tronçons de plomberie (format v39), relus à l'identique ; un fichier v38 n'a rien à
+/// réécrire.
+#[test]
+fn s09_2_troncons_v39() {
+    use plancraft_model::{Pipe, PipeNetwork, ProjectId};
+    let mut p = sample();
+    p.levels[0].pipes.push(Pipe {
+        id: ProjectId::from_u128(96),
+        network: PipeNetwork::Waste,
+        points: vec![[100.0, 200.0, 450.0], [2100.0, 200.0, 410.0]],
+        diameter_mm: Some(40.0),
+        material: Some("PVC".into()),
+    });
+    p.levels[0].pipes.push(Pipe {
+        id: ProjectId::from_u128(97),
+        network: PipeNetwork::Cold,
+        points: vec![[0.0, 0.0, 300.0], [0.0, 1000.0, 300.0]],
+        diameter_mm: None,
+        material: None,
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let pipes = &v["levels"][0]["pipes"];
+    assert_eq!(pipes[0]["network"], "waste");
+    assert_eq!(pipes[0]["points"][1][2], 410.0);
+    assert!(pipes[1].get("diameter_mm").is_none(), "absent omis");
+    let v38 = json!({"levels": []});
+    assert_eq!(plancraft_model::v38_to_v39(v38.clone()).unwrap(), v38);
 }

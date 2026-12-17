@@ -662,6 +662,76 @@
         ],
         "type": "string"
       },
+      "Pipe": {
+        "additionalProperties": false,
+        "description": "Tronçon d'un réseau de plomberie (S09.2) : polyligne en 3D. Les raccordements aux appareils et\naux autres tronçons, le sens d'écoulement, les pentes et les traversées sont recalculés à la\nlecture.",
+        "properties": {
+          "diameter_mm": {
+            "description": "Diamètre extérieur en mm ; absent : non précisé.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "material": {
+            "description": "Matériau (texte libre : `PVC`, `PER`, `multicouche`, `cuivre`…).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "network": {
+            "$ref": "#/$defs/PipeNetwork"
+          },
+          "points": {
+            "description": "Points du tracé `[x, y, z]` en mm : `x`, `y` dans le repère du niveau, `z` altitude de\nl'axe du tube au-dessus du dessus du plancher du niveau (négative en dessous).",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "network",
+          "points"
+        ],
+        "type": "object"
+      },
+      "PipeNetwork": {
+        "description": "Réseau d'un tronçon de plomberie (S09.2).",
+        "oneOf": [
+          {
+            "const": "cold",
+            "description": "Eau froide.",
+            "type": "string"
+          },
+          {
+            "const": "hot",
+            "description": "Eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "waste",
+            "description": "Évacuation des eaux usées et des eaux vannes.",
+            "type": "string"
+          }
+        ]
+      },
       "PlacedObject": {
         "additionalProperties": false,
         "description": "Objet de bibliothèque posé (S14.4) : un article du catalogue (`item_id`), à sa position, son\norientation et sa taille. Repère local de l'article : origine au centre de son emprise, au\nsol ; +y = devant de l'objet (le côté pièce d'un objet mural).",
@@ -1670,6 +1740,16 @@
         "description": "Objets de bibliothèque (S14.4), pour rétablir un niveau supprimé.",
         "items": {
           "$ref": "#/$defs/PlacedObject"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "pipes": {
+        "description": "Tronçons de plomberie (S09.2), pour rétablir un niveau supprimé.",
+        "items": {
+          "$ref": "#/$defs/Pipe"
         },
         "type": [
           "array",

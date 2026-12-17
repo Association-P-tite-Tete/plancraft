@@ -774,6 +774,9 @@ pub struct Level {
     /// bâtiment : seuls les métrés et la vue Métrés les montrent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub takeoff_shapes: Vec<TakeoffShape>,
+    /// Tronçons des réseaux de plomberie du niveau (S09.2) : eau froide, eau chaude, évacuation.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pipes: Vec<Pipe>,
 }
 
 /// Forme de métré (S17.2) : polygone fermé (surface en m²) ou polyligne ouverte (longueur en ml,
@@ -1221,6 +1224,42 @@ pub struct ElecDevice {
     pub wall: Option<ElecAnchor>,
 }
 
+/// Réseau d'un tronçon de plomberie (S09.2).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum PipeNetwork {
+    /// Eau froide.
+    Cold,
+    /// Eau chaude.
+    Hot,
+    /// Évacuation des eaux usées et des eaux vannes.
+    Waste,
+}
+
+/// Tronçon d'un réseau de plomberie (S09.2) : polyligne en 3D. Les raccordements aux appareils et
+/// aux autres tronçons, le sens d'écoulement, les pentes et les traversées sont recalculés à la
+/// lecture.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Pipe {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub network: PipeNetwork,
+    /// Points du tracé `[x, y, z]` en mm : `x`, `y` dans le repère du niveau, `z` altitude de
+    /// l'axe du tube au-dessus du dessus du plancher du niveau (négative en dessous).
+    #[schemars(length(min = 2))]
+    pub points: Vec<[f64; 3]>,
+    /// Diamètre extérieur en mm ; absent : non précisé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1.0))]
+    pub diameter_mm: Option<f64>,
+    /// Matériau (texte libre : `PVC`, `PER`, `multicouche`, `cuivre`…).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<String>,
+}
+
 /// Objet de bibliothèque posé (S14.4) : un article du catalogue (`item_id`), à sa position, son
 /// orientation et sa taille. Repère local de l'article : origine au centre de son emprise, au
 /// sol ; +y = devant de l'objet (le côté pièce d'un objet mural).
@@ -1600,6 +1639,7 @@ impl Project {
                 objects: Vec::new(),
                 underlays: Vec::new(),
                 takeoff_shapes: Vec::new(),
+                pipes: Vec::new(),
             }],
             info: ProjectInfo::default(),
             site: Site::default(),
