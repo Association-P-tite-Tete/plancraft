@@ -164,3 +164,30 @@ describe("modes simple et avancé (S14.3)", () => {
     expect(container.querySelector("[data-advanced-hint]")).toBeNull();
   });
 });
+
+describe("mes blocs (S14.5)", () => {
+  it("liste les blocs, pose un bloc et enregistre la sélection", async () => {
+    const { container } = render(App, { panel: "side" });
+    await waitFor(() => expect(container.querySelector("[data-library-tab=blocks]")).toBeTruthy());
+    await fireEvent.click(container.querySelector("[data-library-tab=blocks]"));
+    await waitFor(() => expect(container.querySelector("[data-block=B1]")).toBeTruthy());
+    expect(container.querySelector("[data-block=B1]").textContent).toContain("Salle d'eau type");
+    await fireEvent.click(container.querySelector("[data-block=B1]"));
+    expect(backend.calls).toContainEqual(["ui_set_tool", { name: "block:B1" }]);
+    const name = container.querySelector("[data-block-name]");
+    await fireEvent.input(name, { target: { value: "Cuisine type" } });
+    await fireEvent.submit(container.querySelector("[data-block-save]"));
+    await waitFor(() => expect(backend.calls).toContainEqual(["ui_save_block", { name: "Cuisine type" }]));
+  });
+
+  it("n'enregistre rien sans sélection", async () => {
+    const s = appState();
+    s.selection_count = 0;
+    setBackend(fakeBackend(s));
+    const { container } = render(App, { panel: "side" });
+    await waitFor(() => expect(container.querySelector("[data-library-tab=blocks]")).toBeTruthy());
+    await fireEvent.click(container.querySelector("[data-library-tab=blocks]"));
+    await waitFor(() => expect(container.querySelector("[data-block-name]")).toBeTruthy());
+    expect(container.querySelector("[data-block-name]").disabled).toBe(true);
+  });
+});

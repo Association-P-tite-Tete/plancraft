@@ -122,6 +122,7 @@ crates/plancraft-commands/src/view.rs | Électricité
 crates/plancraft-io/src/ifc/mod.rs | Fenêtre
 crates/plancraft-io/src/ifc/mod.rs | Trémie
 crates/plancraft-io/src/registry.rs | Annotations BCF
+crates/plancraft-io/src/registry.rs | Bloc de la bibliothèque utilisateur
 crates/plancraft-io/src/registry.rs | DWG (par conversion DXF)
 crates/plancraft-io/src/registry.rs | Exigences d'information IDS
 crates/plancraft-io/src/registry.rs | GPL-3.0 (outil externe, hors produit)

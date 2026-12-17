@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Écrit un bloc dans un fichier .plancraft-block.",
+  "errors": [
+    "block_not_found",
+    "command_not_found",
+    "invalid_block",
+    "invalid_input",
+    "io_error"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "block_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier écrit (`.plancraft-block`).",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "block_id",
+      "path"
+    ],
+    "title": "ExportInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "bytes": {
+        "description": "Taille du fichier, en octets.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "path": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "path",
+      "bytes"
+    ],
+    "title": "ExportOutput",
+    "type": "object"
+  },
+  "title": "block.export"
+}

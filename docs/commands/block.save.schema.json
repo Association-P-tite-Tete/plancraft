@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Enregistre des objets, appareils et meubles du projet comme bloc de la bibliothèque de l'utilisateur, réutilisable dans tous ses projets.",
+  "errors": [
+    "asset_not_found",
+    "block_name_taken",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "io_error",
+    "object_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document d'où viennent les éléments.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "insertion_point": {
+        "description": "Point d'insertion `[x, y]` en mm, dans le repère du niveau : il devient l'origine du bloc.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "name": {
+        "description": "Nom du bloc, unique dans la bibliothèque (casse ignorée).",
+        "minLength": 1,
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "object_ids": {
+        "description": "Objets de bibliothèque, appareils électriques et meubles de cuisine d'un même niveau.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "minItems": 1,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "overwrite": {
+        "description": "Remplace le bloc qui porte déjà ce nom (il garde son identifiant).",
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "object_ids",
+      "name",
+      "insertion_point"
+    ],
+    "title": "SaveInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "block_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "count": {
+        "description": "Éléments enregistrés.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "block_id",
+      "count"
+    ],
+    "title": "SaveOutput",
+    "type": "object"
+  },
+  "title": "block.save"
+}

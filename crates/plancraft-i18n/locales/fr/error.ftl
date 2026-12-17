@@ -131,3 +131,6 @@ error-run-too-short = Le linéaire de { $length } mm est trop court : aucun modu
 error-model-too-complex = Le modèle compte { $triangles } triangles, plus que le maximum réglé ({ $max }).
 error-invalid-model = Le modèle 3D est illisible : { $detail }.
 error-item-in-use = L'objet « { $item_id } » est posé { $count } fois dans le projet.
+error-block-name-taken = Un bloc « { $name } » existe déjà dans la bibliothèque.
+error-block-not-found = Bloc introuvable : { $block_id }.
+error-invalid-block = Fichier de bloc invalide ({ $detail }).

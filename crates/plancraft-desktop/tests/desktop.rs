@@ -440,3 +440,38 @@ fn s14_3_mode_simple_dans_l_interface() {
     assert!(!form.advanced_hint);
     assert!(d.set_mode("expert").is_err());
 }
+
+/// S14.5 : « Enregistrer la sélection » puis pose du bloc depuis Mes blocs.
+#[test]
+fn s14_5_bloc_enregistre_et_pose() {
+    let _g = gpu();
+    let dir = Dir::new("blocs");
+    let mut d = app(&dir);
+    d.new_project("Blocs").unwrap();
+    d.set_tool("place:sofa-3").unwrap();
+    d.pointer(Pointer::Click([300.0, 300.0])).unwrap();
+    assert_eq!(d.selection().unwrap().object_ids.len(), 1);
+    let out = d.save_block("Canapé").unwrap();
+    let block_id = out["block_id"].as_str().unwrap().to_owned();
+    let blocks = d.blocks().unwrap();
+    assert_eq!(blocks["blocks"][0]["name"], "Canapé");
+
+    // Un autre projet, même bibliothèque : pose par l'outil, éléments sélectionnés.
+    let mut d2 = app(&dir);
+    d2.new_project("Autre").unwrap();
+    d2.set_tool(&format!("block:{block_id}")).unwrap();
+    assert_eq!(d2.status().tool, "place");
+    d2.pointer(Pointer::Click([500.0, 300.0])).unwrap();
+    assert_eq!(d2.status().tool, "select");
+    assert_eq!(d2.selection().unwrap().object_ids.len(), 1);
+    let last = d2
+        .log_rows(0, 100)
+        .into_iter()
+        .map(|e| e.command)
+        .collect::<Vec<_>>();
+    assert!(last.contains(&"block.place".to_owned()), "{last:?}");
+    assert_eq!(
+        d2.set_tool("block:pas-un-id").unwrap_err().code,
+        "block_not_found"
+    );
+}

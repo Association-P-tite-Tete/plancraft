@@ -25,5 +25,7 @@ export const api = {
   logRows: (from, to) => backend.call("ui_log_rows", { from, to }),
   action: (name) => backend.call("ui_action", { name }),
   library: (query, category) => backend.call("ui_library", { query, category }),
+  blocks: () => backend.call("ui_blocks"),
+  saveBlock: (name) => backend.call("ui_save_block", { name }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };
