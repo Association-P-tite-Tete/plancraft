@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ajoute un modèle 3D glTF ou OBJ à la bibliothèque du projet comme objet posable, avec sa licence et son contour vu de dessus.",
+  "errors": [
+    "asset_not_found",
+    "asset_too_large",
+    "command_not_found",
+    "doc_not_found",
+    "file_not_found",
+    "invalid_input",
+    "invalid_model",
+    "io_error",
+    "license_required",
+    "model_too_complex",
+    "unsupported_media_type"
+  ],
+  "input": {
+    "$defs": {
+      "LicenseInput": {
+        "additionalProperties": false,
+        "description": "Licence déclarée d'un modèle importé (INV-4).",
+        "properties": {
+          "author": {
+            "default": "",
+            "description": "Auteur (obligatoire).",
+            "type": "string"
+          },
+          "source_url": {
+            "default": "",
+            "description": "Adresse d'origine du modèle.",
+            "type": "string"
+          },
+          "spdx": {
+            "description": "Identifiant SPDX d'une licence libre : `CC0-1.0` ou `CC-BY-*` (sans NC ni ND).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spdx"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "asset_id": {
+        "description": "Ressource `.glb` déjà chargée dans le document (rejeu, annulation d'une suppression).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "category": {
+        "description": "Catégorie de la bibliothèque (`living`, `kitchen`, `bathroom`…).",
+        "type": "string"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "library_item_id": {
+        "description": "Identifiant imposé (rejeu, annulation) ; par défaut un nouveau.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "license": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/LicenseInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Licence du modèle : obligatoire (`license_required` sinon, REQ-09)."
+      },
+      "name": {
+        "description": "Nom affiché dans la bibliothèque.",
+        "type": "string"
+      },
+      "path": {
+        "description": "Fichier de l'hôte : `.glb`, `.gltf` (tampons et textures voisins ou embarqués) ou `.obj`\n(fichier `.mtl` et textures voisins). Exactement une source parmi `path` et `asset_id`.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "name",
+      "category"
+    ],
+    "title": "ImportInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "asset_id": {
+        "description": "Ressource `.glb` normalisée du projet.",
+        "type": "string"
+      },
+      "library_item_id": {
+        "description": "Identifiant de l'objet de bibliothèque, à passer à `library.place`.",
+        "type": "string"
+      },
+      "size_mm": {
+        "description": "Taille naturelle : largeur, profondeur, hauteur, en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+      },
+      "triangles": {
+        "description": "Nombre de triangles.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "library_item_id",
+      "size_mm",
+      "triangles",
+      "asset_id"
+    ],
+    "title": "ImportOutput",
+    "type": "object"
+  },
+  "title": "import.model"
+}

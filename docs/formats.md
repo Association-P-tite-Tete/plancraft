@@ -6,8 +6,8 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 
 | Format | Version | Sens | Niveau | Extension | Bibliothèque ou outil | Licence | Story |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Projet PlanCraft (`plancraft`) | conteneur 1, project.json 41 | lecture et écriture | complet | .plancraft | zip (archive ZIP) | MIT | S01.2 |
-| Modèle du projet (JSON) (`project_json`) | 41 | lecture et écriture | complet | .json | serde_json | MIT OR Apache-2.0 | S01.1 |
+| Projet PlanCraft (`plancraft`) | conteneur 1, project.json 42 | lecture et écriture | complet | .plancraft | zip (archive ZIP) | MIT | S01.2 |
+| Modèle du projet (JSON) (`project_json`) | 42 | lecture et écriture | complet | .json | serde_json | MIT OR Apache-2.0 | S01.1 |
 | Image PNG d'une vue (`png_view`) | PNG 1.2 | écriture | complet | .png | png | MIT OR Apache-2.0 | S02.4 |
 | SVG des vues (`svg`) | SVG 1.1 | écriture | complet | .svg | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.10 |
 | PDF vectoriel des planches (`pdf`) | PDF 1.7, PDF/A-2b | écriture | complet | .pdf | krilla | MIT OR Apache-2.0 | S11.3 |
@@ -16,8 +16,8 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 | IFC (import) (`ifc4_import`) | IFC 4, IFC 4.3 | lecture | prévu | .ifc | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.3 |
 | DXF (`dxf`) | R2013 (AC1027) | lecture et écriture | partiel | .dxf | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.4 |
 | DWG (par conversion DXF) (`dwg`) | selon l'outil de conversion | lecture et écriture | partiel | .dwg | outil externe appelé en processus séparé, jamais lié : dwg2dxf et dxf2dwg de LibreDWG ou convertisseur déjà installé | GPL-3.0 (outil externe, hors produit) | S12.4 |
-| glTF (`gltf`) | glTF 2.0 | lecture et écriture | prévu | .gltf .glb | gltf (lecture) ; écrivain du projet | MIT OR Apache-2.0 | S12.5 |
-| OBJ (`obj`) | Wavefront OBJ | lecture et écriture | prévu | .obj | tobj | MIT | S12.5 |
+| glTF (`gltf`) | glTF 2.0 | lecture et écriture | partiel | .gltf .glb | gltf (lecture) ; écrivain du projet | MIT OR Apache-2.0 | S12.5 |
+| OBJ (`obj`) | Wavefront OBJ et MTL | lecture et écriture | partiel | .obj .mtl | tobj (lecture) ; écrivain du projet | MIT | S12.5 |
 | Projet au format ouvert SH3D (`sh3d`) | format ouvert (archive ZIP et Home.xml) | lecture | prévu | .sh3d | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.6 |
 | Nuage de points E57 (`e57`) | ASTM E2807 | lecture | prévu | .e57 | e57 | MIT | S12.7 |
 | Annotations BCF (`bcf`) | BCF 3.0 | lecture et écriture | prévu | .bcf | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.11 |
@@ -30,3 +30,5 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 - **IFC (export)** : classification par pays : aucun pack n'en fournit encore ; doublages exportés en objets génériques ; escaliers sans forme
 - **DXF** : import: TEXT, MTEXT, HATCH, 3D ; import: binaire
 - **DWG (par conversion DXF)** : import: TEXT, MTEXT, HATCH, 3D
+- **glTF** : export : binaire .glb seulement ; import : objets de bibliothèque (pas de scène), maillages triangulés ; import : ni animations, ni peaux, ni extensions KHR ; texture de couleur seule
+- **OBJ** : import : objets de bibliothèque (pas de scène) ; unités en mètres et axe vertical +y supposés ; MTL : couleur, transparence, rugosité (Pr), métal (Pm), texture de couleur (map_Kd)

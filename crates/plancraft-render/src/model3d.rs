@@ -53,8 +53,21 @@ pub struct Part {
     pub rgba: Option<[u8; 4]>,
     /// Face nommée que porte tout le morceau (finition, plafond, sol d'une pièce, S06.7).
     pub face: Option<&'static str>,
+    /// Matériau d'origine, pour l'export 3D (S12.5) : finition ou matériau d'un objet importé.
+    pub look: Option<Look>,
     pub positions: Vec<P3>,
     pub triangles: Vec<[u32; 3]>,
+    /// Coordonnées de texture par sommet (objet importé texturé) ; vide : aucune.
+    pub uvs: Vec<[f32; 2]>,
+}
+
+/// Matériau d'origine d'un morceau (S12.5/REQ-11).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Look {
+    /// Matériau de finition (S06.7), du projet ou de la bibliothèque, par son identifiant.
+    Finish(String),
+    /// Matériau `material` du maillage importé de la ressource `asset_id`.
+    Imported { asset_id: String, material: usize },
 }
 
 impl Part {
@@ -72,8 +85,10 @@ impl Part {
             one_sided: false,
             rgba: None,
             face: None,
+            look: None,
             positions: Vec::new(),
             triangles: Vec::new(),
+            uvs: Vec::new(),
         }
     }
 
@@ -339,7 +354,7 @@ fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
         // Finitions des deux faces (S06.7) : pellicule devant la face (doublages compris),
         // percée des baies.
         for (side, face) in [(WallSide::Left, "left"), (WallSide::Right, "right")] {
-            let Some(rgba) = finish_rgba(p, Holder::Wall(level, w), face) else {
+            let Some((rgba, look)) = finish_rgba(p, Holder::Wall(level, w), face) else {
                 continue;
             };
             let sgn = match side {
@@ -351,6 +366,7 @@ fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             let region = ring_region(&f.rect(0.0, w.length(), o1.min(o2), o1.max(o2)));
             let mut part = Part::new(w.id, level.id, "finish", None);
             part.rgba = Some(rgba);
+            part.look = Some(look);
             part.face = Some(face);
             pierced(&mut part, &region, &cuts, base, w.height);
             parts.push(part);
@@ -479,9 +495,10 @@ fn slabs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             ("top", top + FINISH_GAP, false),
             ("bottom", bottom - FINISH_GAP, true),
         ] {
-            if let Some(rgba) = finish_rgba(p, Holder::Slab(level, s.id), face) {
+            if let Some((rgba, look)) = finish_rgba(p, Holder::Slab(level, s.id), face) {
                 let mut f = Part::new(s.id, level.id, "finish", None);
                 f.rgba = Some(rgba);
+                f.look = Some(look);
                 f.face = Some(face);
                 f.surface(&region, |_| z, down);
                 parts.push(f);
@@ -573,7 +590,10 @@ fn ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
         let mut part = Part::new(room.id, level.id, "ceiling", None);
         part.one_sided = true;
         part.face = Some("ceiling");
-        part.rgba = finish_rgba(p, Holder::Room(level, room.id), "ceiling");
+        if let Some((rgba, look)) = finish_rgba(p, Holder::Room(level, room.id), "ceiling") {
+            part.rgba = Some(rgba);
+            part.look = Some(look);
+        }
         let z = |q: Point| {
             level.elevation + plancraft_geom::ceiling::height_at(room.ceiling.as_ref(), flat, q)
         };
@@ -631,11 +651,12 @@ fn ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
 /// Sols des pièces qui ont une finition (S06.7) : surface juste au-dessus du plancher.
 fn floors(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     for room in &level.rooms {
-        let Some(rgba) = finish_rgba(p, Holder::Room(level, room.id), "floor") else {
+        let Some((rgba, look)) = finish_rgba(p, Holder::Room(level, room.id), "floor") else {
             continue;
         };
         let mut part = Part::new(room.id, level.id, "floor", None);
         part.rgba = Some(rgba);
+        part.look = Some(look);
         part.face = Some("floor");
         part.one_sided = true;
         part.surface(&room.polygon, |_| level.elevation + FINISH_GAP, false);
@@ -650,6 +671,10 @@ fn objects(level: &Level, parts: &mut Vec<Part>) {
         let Some(item) = plancraft_commands::object::item_of(o) else {
             continue;
         };
+        if let Some(e) = plancraft_commands::imported::entry(&item.id) {
+            imported(level, o, item, &e.asset_id, parts);
+            continue;
+        }
         let Some(model) = plancraft_commands::library::model(&item.id) else {
             continue;
         };
@@ -676,6 +701,52 @@ fn objects(level: &Level, parts: &mut Vec<Part>) {
             }
         }
         parts.extend(by_color);
+    }
+}
+
+/// Objet importé (S12.5) : triangles de son maillage normalisé à l'échelle de l'objet posé,
+/// tournés et posés ; un morceau par primitive, à la couleur de base de son matériau, avec ses
+/// coordonnées de texture.
+fn imported(
+    level: &Level,
+    o: &plancraft_model::PlacedObject,
+    item: &plancraft_commands::library::Item,
+    asset_id: &str,
+    parts: &mut Vec<Part>,
+) {
+    let Some(mesh) = plancraft_commands::imported::mesh(asset_id) else {
+        return;
+    };
+    let k = plancraft_commands::library::scale(item, o.size);
+    let z0 = level.elevation + o.elevation;
+    for n in mesh.all_nodes() {
+        for prim in &n.primitives {
+            let mut part = Part::new(o.id, level.id, "furniture", None);
+            let m = mesh.materials.get(prim.material);
+            let c = m.map_or([0.8, 0.8, 0.8, 1.0], |m| m.base_color);
+            part.rgba = Some(c.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8));
+            part.look = Some(Look::Imported {
+                asset_id: asset_id.to_owned(),
+                material: prim.material,
+            });
+            part.positions = prim
+                .positions
+                .iter()
+                .map(|q| {
+                    let r = plancraft_commands::imported::to_project(*q);
+                    let xy = plancraft_commands::object::to_level(o, [r[0] * k[0], r[1] * k[1]]);
+                    [xy[0], xy[1], z0 + r[2] * k[2]]
+                })
+                .collect();
+            // Une échelle négative ou un miroir n'existe pas : l'ordre des sommets est gardé.
+            part.triangles = prim
+                .indices
+                .chunks_exact(3)
+                .map(|t| [t[0], t[1], t[2]])
+                .collect();
+            part.uvs = prim.uvs.clone();
+            parts.push(part);
+        }
     }
 }
 
@@ -783,11 +854,12 @@ fn cabinets(level: &Level, parts: &mut Vec<Part>) {
 }
 
 /// Couleur de la finition d'une face, si elle en a une (S06.7).
-fn finish_rgba(p: &Project, h: Holder<'_>, face: &str) -> Option<[u8; 4]> {
+fn finish_rgba(p: &Project, h: Holder<'_>, face: &str) -> Option<([u8; 4], Look)> {
     let m = plancraft_commands::material::finish(p, h, face)?;
     plancraft_commands::material::color(p, &m)
         .as_deref()
         .and_then(plancraft_commands::phase::parse_color)
+        .map(|c| (c, Look::Finish(m)))
 }
 
 /// Couleur de base d'un morceau (REQ-06) : celle de sa finition, sinon de son matériau, sinon

@@ -28,3 +28,4 @@ hayro-syntax = "0.10.0"
 pollster = "1.0.3"
 
 [dev-dependencies]
+gltf = { version = "1.4.1", default-features = false, features = ["utils", "names"] }

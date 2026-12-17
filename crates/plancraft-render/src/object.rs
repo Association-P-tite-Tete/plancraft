@@ -16,6 +16,19 @@ pub fn strokes(o: &PlacedObject) -> Vec<Vec<Point>> {
     let Some(item) = object::item_of(o) else {
         return Vec::new();
     };
+    // Objet importé (S12.5/REQ-08) : son contour vu de dessus, à l'échelle de l'objet posé.
+    if let Some(e) = plancraft_commands::imported::entry(&item.id) {
+        let k = library::scale(item, o.size);
+        let mut line: Vec<Point> = e
+            .outline
+            .iter()
+            .map(|q| object::to_level(o, [q[0] * k[0], q[1] * k[1]]))
+            .collect();
+        if let Some(first) = line.first().copied() {
+            line.push(first);
+        }
+        return vec![line];
+    }
     let Some(model) = library::model(&item.id) else {
         return Vec::new();
     };

@@ -18,6 +18,7 @@ pub mod elec;
 pub mod elevation;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod export;
+pub mod export3d;
 pub mod gpu;
 pub mod gpu3d;
 pub mod hatch;

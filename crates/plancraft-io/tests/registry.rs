@@ -105,7 +105,7 @@ fn req03_table_markdown() {
             .unwrap()
             .to_string()
     };
-    assert!(line("gltf").contains("glTF 2.0") && line("gltf").contains("prévu"));
+    assert!(line("gltf").contains("glTF 2.0") && line("gltf").contains("partiel"));
     assert!(line("ifc4").contains("IFC 4") && line("ifc4").contains("partiel"));
     assert!(line("ifc4_import").contains("prévu"));
     assert!(line("dxf").contains("R2013") && line("dxf").contains("partiel"));

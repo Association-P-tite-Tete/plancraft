@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Retire un objet importé de la bibliothèque du projet (refusé tant qu'il est posé).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "item_in_use",
+    "item_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string"
+      },
+      "library_item_id": {
+        "description": "Objet importé retiré de la bibliothèque du projet.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "library_item_id"
+    ],
+    "title": "DeleteInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "library_item_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "library_item_id"
+    ],
+    "title": "DeleteOutput",
+    "type": "object"
+  },
+  "title": "library.imported.delete"
+}

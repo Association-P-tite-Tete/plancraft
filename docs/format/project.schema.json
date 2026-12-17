@@ -1395,6 +1395,76 @@
         }
       ]
     },
+    "ImportedItem": {
+      "additionalProperties": false,
+      "description": "Objet 3D importé dans la bibliothèque du projet (S12.5) : modèle glTF ou OBJ normalisé\n(origine au centre de son emprise, au sol ; mètres, axe vertical +y dans la ressource), sa\ntaille naturelle, son contour vu de dessus et sa licence (INV-4).",
+      "properties": {
+        "asset_id": {
+          "description": "Maillage normalisé : ressource `.glb` du projet (`assets`), par son identifiant.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "category": {
+          "description": "Catégorie de la bibliothèque (`living`, `kitchen`…).",
+          "minLength": 1,
+          "type": "string"
+        },
+        "id": {
+          "description": "Identifiant d'article (`imported-<uuid>`), désigné par `PlacedObject::item_id`.",
+          "pattern": "^imported-[0-9a-f-]{36}$",
+          "type": "string"
+        },
+        "license": {
+          "$ref": "#/$defs/MaterialLicense",
+          "description": "Licence déclarée à l'import (obligatoire)."
+        },
+        "name": {
+          "description": "Nom affiché.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "outline": {
+          "description": "Contour vu de dessus (REQ-08) : enveloppe convexe des sommets, en mm dans le repère de\nl'objet à sa taille naturelle, sens trigonométrique.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "size": {
+          "description": "Taille naturelle du modèle : largeur (x), profondeur (y), hauteur, en mm.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "triangles": {
+          "description": "Nombre de triangles du maillage.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "size",
+        "asset_id",
+        "triangles",
+        "outline",
+        "license"
+      ],
+      "type": "object"
+    },
     "Layer": {
       "additionalProperties": false,
       "description": "Couche d'un type de mur ou de plancher (modèle commun, S03.2 et S04.1).",
@@ -4723,6 +4793,13 @@
       "description": "Identifiant stable du projet (UUID v7).",
       "format": "uuid",
       "type": "string"
+    },
+    "imported_items": {
+      "description": "Objets 3D importés (S12.5) : modèles glTF ou OBJ ajoutés à la bibliothèque du projet,\nposables comme les objets du catalogue ; le maillage est une ressource `.glb` normalisée.",
+      "items": {
+        "$ref": "#/$defs/ImportedItem"
+      },
+      "type": "array"
     },
     "info": {
       "$ref": "#/$defs/ProjectInfo",

@@ -406,6 +406,8 @@ pub struct Workspace {
     pub docs: BTreeMap<String, Document>,
     /// Taille maximale d'une ressource ajoutée par `asset.add`, en octets.
     pub max_asset_bytes: u64,
+    /// Nombre maximal de triangles d'un modèle importé par `import.model` (S12.5/REQ-10).
+    pub max_model_triangles: u64,
     /// Opérations d'historique gardées en mémoire par document (S01.3/REQ-12).
     pub history_limit: usize,
     /// Réglages de la sauvegarde automatique (S01.7).
@@ -428,6 +430,7 @@ impl Workspace {
         Self {
             docs: BTreeMap::new(),
             max_asset_bytes: DEFAULT_MAX_ASSET_BYTES,
+            max_model_triangles: crate::imported::DEFAULT_MAX_MODEL_TRIANGLES,
             history_limit: DEFAULT_HISTORY_LIMIT,
             autosave: AutosaveSettings::default(),
             next_doc: 1,
@@ -718,6 +721,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::plumbing::register(reg)?;
     crate::pipe::register(reg)?;
     crate::kitchen::register(reg)?;
+    crate::imported::register_commands(reg)?;
     crate::describe::register(reg)?;
     crate::layer::register(reg)?;
     crate::template::register(reg)?;

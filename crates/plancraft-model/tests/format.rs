@@ -1748,3 +1748,40 @@ fn s10_1_meubles_v41() {
     let v40 = json!({"levels": []});
     assert_eq!(plancraft_model::v40_to_v41(v40.clone()).unwrap(), v40);
 }
+
+/// S12.5 : objets 3D importés dans la bibliothèque du projet (format v42).
+#[test]
+fn s12_5_objets_importes_v42() {
+    use plancraft_model::{ImportedItem, MaterialLicense};
+    let mut p = sample();
+    assert!(serde_json::to_value(&p)
+        .unwrap()
+        .get("imported_items")
+        .is_none());
+    p.imported_items.push(ImportedItem {
+        id: "imported-0196a8f2-0000-7000-8000-000000000001".into(),
+        name: "Chaise".into(),
+        category: "dining".into(),
+        size: [450.0, 500.0, 900.0],
+        asset_id: "ab".repeat(32),
+        triangles: 120,
+        outline: vec![
+            [-225.0, -250.0],
+            [225.0, -250.0],
+            [225.0, 250.0],
+            [-225.0, 250.0],
+        ],
+        license: MaterialLicense {
+            spdx: "CC0-1.0".into(),
+            author: "Projet PlanCraft".into(),
+            source_url: String::new(),
+        },
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["imported_items"][0]["size"][2], 900.0);
+    assert_eq!(v["imported_items"][0]["license"]["spdx"], "CC0-1.0");
+    let v41 = json!({"levels": []});
+    assert_eq!(plancraft_model::v41_to_v42(v41.clone()).unwrap(), v41);
+}

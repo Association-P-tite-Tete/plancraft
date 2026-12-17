@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Exporte la maison en 3D au format OBJ, avec son fichier de matériaux MTL et ses textures, en mètres.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "io_error",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "ViewPhase": {
+        "description": "Phase montrée par une vue (E16) : état des lieux, démolition, projet, superposé.",
+        "enum": [
+          "existing",
+          "demolition",
+          "project",
+          "overlay"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string"
+      },
+      "levels": {
+        "description": "Niveaux exportés ; par défaut tous.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "path": {
+        "description": "Fichier écrit (`.glb` pour `export.gltf`, `.obj` pour `export.obj`).",
+        "type": "string"
+      },
+      "phase": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ViewPhase"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Phase exportée (`existing`, `demolition`, `project`, `overlay`) ; par défaut tout le\nmodèle."
+      }
+    },
+    "required": [
+      "doc",
+      "path"
+    ],
+    "title": "Export3dInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "mtl_path": {
+        "description": "Fichier de matériaux écrit à côté.",
+        "type": "string"
+      },
+      "path": {
+        "type": "string"
+      },
+      "textures": {
+        "description": "Textures écrites à côté.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "path",
+      "mtl_path"
+    ],
+    "title": "ExportObjOutput",
+    "type": "object"
+  },
+  "title": "export.obj"
+}
