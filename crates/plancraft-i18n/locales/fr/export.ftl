@@ -31,3 +31,6 @@ export-unit-m3 = m³
 export-unit-u = u
 # Export DXF (S12.4)
 export-dxf-summary = Exporte une vue (en mm réels) ou une feuille (en mm papier) en DXF R2013 : calques nommés, textes, cotes et hachures ; DWG par l'outil externe.
+# Export 3D (S12.5)
+export-gltf-summary = Exporte la maison en 3D au format glTF 2.0 binaire (.glb) : nœuds par niveau et par catégorie, en mètres, matériaux PBR et textures.
+export-obj-summary = Exporte la maison en 3D au format OBJ, avec son fichier de matériaux MTL et ses textures, en mètres.

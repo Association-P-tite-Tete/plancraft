@@ -454,3 +454,5 @@ library-item-outdoor-tap-keywords = tap, faucet, garden, water, outdoor
 library-list-summary = Lists the library objects, by category, with their thumbnail.
 library-search-summary = Searches library objects by name or keywords.
 library-place-summary = Places a library object on a level; a wall object backs onto the nearby wall.
+library-imported-delete-summary = Removes an imported object from the project library (refused while it is placed).
+library-subcategory-imported = Imported objects

@@ -136,6 +136,7 @@ pub(crate) fn load_document(
     let mut document = Document::new(opened.project);
     document.assets = assets;
     document.history = Arc::new(history);
+    crate::imported::cache(&document);
     Ok((document, warnings, opened.manifest.saved_at))
 }
 

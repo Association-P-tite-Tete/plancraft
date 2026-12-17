@@ -142,6 +142,10 @@ fn boundaries(walls: &[Wall]) -> Vec<Wall> {
 /// Suite de toute commande modifiante : détecte les pièces des niveaux dont les limites ont
 /// changé et complète l'inverse pour remettre les pièces d'avant.
 pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Inverse) -> Inverse {
+    // Objets importés (S12.5) : fiches et maillages à jour après annulation ou rejeu.
+    for doc in after.docs.values() {
+        crate::imported::cache(doc);
+    }
     let mut steps = Vec::new();
     let mut target_doc = None;
     for (name, doc) in after.docs.iter_mut() {

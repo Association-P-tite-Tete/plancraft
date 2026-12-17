@@ -169,7 +169,10 @@ pub fn catalog() -> &'static [Item] {
 
 /// Fiche de l'objet `id`.
 pub fn item(id: &str) -> Option<&'static Item> {
-    catalog().iter().find(|i| i.id == id)
+    catalog()
+        .iter()
+        .find(|i| i.id == id)
+        .or_else(|| crate::imported::entry(id).map(|e| e.item))
 }
 
 /// Erreur `item_not_found`.
@@ -209,6 +212,20 @@ pub fn attributions(p: &plancraft_model::Project, language: &str) -> Vec<Attribu
             license: i.license.clone(),
             source: i.source.clone(),
         })
+        .chain(
+            // Objets importés (S12.5) : licence déclarée à l'import.
+            p.imported_items
+                .iter()
+                .filter(|i| used.contains(i.id.as_str()))
+                .filter(|i| ATTRIBUTION_LICENSES.contains(&i.license.spdx.as_str()))
+                .map(|i| Attribution {
+                    item_id: i.id.clone(),
+                    name: i.name.clone(),
+                    author: i.license.author.clone(),
+                    license: i.license.spdx.clone(),
+                    source: i.license.source_url.clone(),
+                }),
+        )
         .collect()
 }
 
@@ -638,6 +655,9 @@ pub fn keywords_key(id: &str) -> String {
 
 /// Nom de l'objet `id` dans `lang` (français à défaut).
 pub fn name(lang: &str, id: &str) -> String {
+    if let Some(e) = crate::imported::entry(id) {
+        return e.name.clone();
+    }
     let key = name_key(id);
     if !plancraft_i18n::has_key(lang, &key) && !plancraft_i18n::has_key("fr", &key) {
         // Objet sans traduction (objet de test) : son identifiant.
@@ -715,7 +735,14 @@ fn listed(i: &Item, lang: &str) -> ListedItem {
         license: i.license.clone(),
         author: i.author.clone(),
         source: i.source.clone(),
-        thumbnail: thumbnail(&i.id).unwrap_or_default().to_owned(),
+        thumbnail: thumbnail(&i.id).map_or_else(
+            || {
+                crate::imported::entry(&i.id)
+                    .map(|e| crate::imported::thumbnail_svg(&e.outline, i.size))
+                    .unwrap_or_default()
+            },
+            str::to_owned,
+        ),
     }
 }
 
@@ -739,6 +766,9 @@ pub struct ListInput {
     /// Langue des noms (`fr`, `en`) ; français par défaut.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    /// Document dont les objets importés (S12.5) sont ajoutés à la liste.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -767,10 +797,22 @@ impl CommandInfo for LibraryList {
 }
 
 impl Query<Workspace> for LibraryList {
-    fn run(&self, input: ListInput, _: &Workspace) -> Result<ListOutput, CommandError> {
+    fn run(&self, input: ListInput, ws: &Workspace) -> Result<ListOutput, CommandError> {
         let lang = language(input.language.as_deref());
         let mut categories: Vec<ListedCategory> = Vec::new();
-        for i in catalog() {
+        let imported: Vec<&'static Item> = match &input.doc {
+            Some(doc) => {
+                let p = &ws.doc(doc)?.project;
+                crate::imported::register(p);
+                p.imported_items
+                    .iter()
+                    .filter_map(|i| item(&i.id))
+                    .collect()
+            }
+            None => Vec::new(),
+        };
+        let all: Vec<&'static Item> = catalog().iter().chain(imported).collect();
+        for i in all.iter().copied() {
             match categories.iter_mut().find(|c| c.category == i.category) {
                 Some(c) => {
                     c.count += 1;
@@ -790,8 +832,9 @@ impl Query<Workspace> for LibraryList {
                 }),
             }
         }
-        let items = catalog()
+        let items = all
             .iter()
+            .copied()
             .filter(|i| input.category.as_ref().is_none_or(|c| *c == i.category))
             .map(|i| listed(i, &lang))
             .collect();

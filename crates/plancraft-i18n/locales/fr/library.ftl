@@ -454,3 +454,5 @@ library-item-outdoor-tap-keywords = robinet, puisage, jardin, eau, extérieur
 library-list-summary = Liste les objets de la bibliothèque, par catégorie, avec leur vignette.
 library-search-summary = Cherche des objets de la bibliothèque par leur nom ou leurs mots-clés.
 library-place-summary = Pose un objet de la bibliothèque sur un niveau ; un objet mural s'adosse au mur proche.
+library-imported-delete-summary = Retire un objet importé de la bibliothèque du projet (refusé tant qu'il est posé).
+library-subcategory-imported = Objets importés

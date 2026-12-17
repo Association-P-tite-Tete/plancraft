@@ -147,6 +147,10 @@ pub struct Project {
     /// Prix copiés dans le projet (S17.4/REQ-03), triés par code, avec leur date de copie.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub prices: Vec<crate::Price>,
+    /// Objets 3D importés (S12.5) : modèles glTF ou OBJ ajoutés à la bibliothèque du projet,
+    /// posables comme les objets du catalogue ; le maillage est une ressource `.glb` normalisée.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub imported_items: Vec<ImportedItem>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1520,6 +1524,35 @@ pub struct PlacedObject {
     pub wall: Option<ElecAnchor>,
 }
 
+/// Objet 3D importé dans la bibliothèque du projet (S12.5) : modèle glTF ou OBJ normalisé
+/// (origine au centre de son emprise, au sol ; mètres, axe vertical +y dans la ressource), sa
+/// taille naturelle, son contour vu de dessus et sa licence (INV-4).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ImportedItem {
+    /// Identifiant d'article (`imported-<uuid>`), désigné par `PlacedObject::item_id`.
+    #[schemars(regex(pattern = r"^imported-[0-9a-f-]{36}$"))]
+    pub id: String,
+    /// Nom affiché.
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Catégorie de la bibliothèque (`living`, `kitchen`…).
+    #[schemars(length(min = 1))]
+    pub category: String,
+    /// Taille naturelle du modèle : largeur (x), profondeur (y), hauteur, en mm.
+    pub size: [f64; 3],
+    /// Maillage normalisé : ressource `.glb` du projet (`assets`), par son identifiant.
+    #[schemars(length(min = 1))]
+    pub asset_id: String,
+    /// Nombre de triangles du maillage.
+    pub triangles: u64,
+    /// Contour vu de dessus (REQ-08) : enveloppe convexe des sommets, en mm dans le repère de
+    /// l'objet à sa taille naturelle, sens trigonométrique.
+    pub outline: Vec<[f64; 2]>,
+    /// Licence déclarée à l'import (obligatoire).
+    pub license: MaterialLicense,
+}
+
 /// Type de plancher : couches du haut vers le bas (S04.1), revêtement en premier.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -1893,6 +1926,7 @@ impl Project {
             schedules: Vec::new(),
             marks: BTreeMap::new(),
             prices: Vec::new(),
+            imported_items: Vec::new(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }

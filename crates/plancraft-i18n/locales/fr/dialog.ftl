@@ -14,3 +14,15 @@ dialog-unsaved-message = Le projet « { $name } » a des modifications non enreg
 dialog-unsaved-save = Enregistrer
 dialog-unsaved-discard = Ne pas enregistrer
 dialog-unsaved-cancel = Annuler
+
+# Export 3D et import d'objet 3D (S12.5)
+dialog-export_3d-title = Exporter en 3D
+dialog-export_3d-format = Format
+dialog-export_3d-levels = Niveaux
+dialog-export_3d-phase = Phase
+dialog-import_model-title = Importer un objet 3D
+dialog-import_model-name = Nom
+dialog-import_model-category = Catégorie
+dialog-import_model-license = Licence (identifiant SPDX)
+dialog-import_model-author = Auteur
+dialog-import_model-source = Adresse d'origine

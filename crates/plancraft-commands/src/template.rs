@@ -177,6 +177,7 @@ pub(crate) fn instantiate(
         marks: t.marks,
         // Prix copiés dans le gabarit (S17.4) : bordereau du bureau.
         prices: t.prices,
+        imported_items: t.imported_items,
         assets: t.assets,
         extensions: t.extensions,
     };
@@ -512,6 +513,7 @@ impl Mutation<Workspace> for ProjectSetInfo {
 pub(crate) fn document(project: Project, assets: BTreeMap<String, Arc<Vec<u8>>>) -> Document {
     let mut d = Document::new(project);
     d.assets = assets;
+    crate::imported::cache(&d);
     d
 }
 

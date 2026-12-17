@@ -1199,9 +1199,10 @@ objets au sol ne s'accrochent pas.
 
 ## library.list
 
-- En bref : entrée `{category?, language?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, thumbnail}]}` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
-- Erreurs : aucune propre
-- Story : S14.4
+- En bref : entrée `{category?, language?, doc?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, thumbnail}]}` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
+- `doc` (S12.5) : les objets importés de ce document (`import.model`) sont ajoutés, sous-catégorie `imported`, nom saisi à l'import, vignette = contour vu de dessus
+- Erreurs : `doc_not_found` (avec `doc`)
+- Story : S14.4, S12.5
 
 ## library.search
 
@@ -1878,6 +1879,26 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 - Erreurs : `view_not_found`, `sheet_not_found`, `level_not_found`, `unsupported_version`, `dwg_converter_missing`, `dwg_conversion_failed`, `io_error`
 - Story : S12.4
 
+## export.gltf
+
+- En bref : entrée `{doc, path, levels?, phase?}` ; sortie `{path, nodes, bytes}` ; lecture seule, tâche longue par MCP
+- glTF 2.0 binaire (`.glb`) de la scène 3D sans le sol : murs, doublages, menuiseries (cadre, vitrage, vantail), planchers, garde-corps, escaliers, plafonds, sols finis, pellicules de finition, mobilier et meubles de cuisine
+- Hiérarchie (REQ-04) : un nœud racine par niveau (nom du niveau), un nœud enfant par catégorie (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`, `floor`, `finish`, `furniture`) portant une primitive par matériau
+- Unités (REQ-05) : mètres, axe vertical +y, repère direct (x du projet → x, y du projet → −z)
+- Matériaux PBR métal/rugosité (REQ-11) : couleur de base, rugosité, métal ; texture de couleur d'un matériau du projet (ressource PNG ou JPEG, plaquée à `texture_scale_mm`) et matériaux d'origine des objets importés (textures comprises), images dans le tampon binaire
+- `levels` : niveaux exportés (tous par défaut) ; `phase` : `existing`, `demolition`, `project` ou `overlay` (tout le modèle par défaut)
+- La CI valide l'export du projet de référence avec le validateur glTF officiel de Khronos (`scripts/ci/check_gltf.cjs` : aucune erreur, triangles et textures présents)
+- Erreurs : `level_not_found` (pointeur `/levels/<i>`), `io_error`
+- Story : S12.5
+
+## export.obj
+
+- En bref : entrée `{doc, path, levels?, phase?}` ; sortie `{path, mtl_path, textures?}` ; lecture seule, tâche longue par MCP
+- Même scène, mêmes unités et même repère que `export.gltf` ; groupes `g <niveau>/<catégorie>`, un `usemtl` par matériau ; normales par sommet
+- Matériaux dans le `.mtl` de même nom à côté (`Kd`, `d`, `Ns` approché de la rugosité, `Pr` rugosité, `Pm` métal, `map_Kd`) ; textures écrites à côté (`texture-<n>.png|jpg`)
+- Erreurs : `level_not_found`, `io_error`
+- Story : S12.5
+
 # Domaine import : Imports
 
 Fichiers d'autres logiciels posés dans le projet ouvert.
@@ -2262,6 +2283,25 @@ de PDF y est rasterisée à la finesse du zoom.
 - Erreur : `unknown_language` (langue sans catalogue)
 - Story : S22.1
 
+## import.model
+
+- En bref : entrée `{doc, name, category, license: {spdx, author, source_url?}}` et une source : `path` ou `asset_id` ; sortie `{library_item_id, size_mm: [x, y, z], triangles, asset_id}` ; inverse : `library.imported.delete` ; tâche longue par MCP
+- Formats : glTF 2.0 (`.glb`, ou `.gltf` avec tampons et images embarqués ou voisins) et OBJ (`.mtl` et textures voisins), reconnus par leur contenu. Les noms de fichiers voisins sont relatifs au fichier, sans remontée (`..`) ni chemin absolu
+- Unités : mètres, axe vertical +y (convention glTF, supposée pour l'OBJ). Transformations des nœuds appliquées, primitives non triangulaires ignorées
+- Normalisation : origine au centre de l'emprise en plan, au sol ; le maillage normalisé est gardé en ressource `.glb` du projet (`model/gltf-binary`), matériaux PBR et textures de couleur compris
+- L'objet entre dans la bibliothèque du projet (`imported_items`, format v42) : identifiant `imported-<uuid>`, sous-catégorie `imported`, posé au sol, redimensionnable. Il se pose par `library.place` (`scale` uniforme ou par axe, REQ-07), se modifie par `object.*` et se dessine en plan par son contour vu de dessus (enveloppe convexe, REQ-08), en 3D par son maillage
+- Licence (REQ-09) : identifiant SPDX libre (`CC0-1.0`, `CC-BY-*` sans NC ni ND) et auteur obligatoires, sinon `license_required` ; les objets sous CC-BY posés apparaissent dans les crédits des documents
+- Taille (REQ-10) : au-delà de `max_model_triangles` triangles (réglage de la session, 200 000 par défaut), `model_too_complex` (`triangles`, `max`)
+- `asset_id`, `library_item_id` : source et identifiant imposés (rejeu, annulation de `library.imported.delete`)
+- Erreurs : `license_required`, `model_too_complex`, `unsupported_media_type`, `invalid_model` (`detail`), `file_not_found` (fichier ou voisin absent), `asset_not_found`, `asset_too_large`, `invalid_input` (`category` inconnue, nom vide)
+- Story : S12.5
+
+## library.imported.delete
+
+- En bref : entrée `{doc, library_item_id}` ; sortie `{library_item_id}` ; inverse : `import.model` depuis la ressource gardée
+- Retire un objet importé de la bibliothèque du projet ; la ressource reste dans le projet
+- Erreurs : `item_not_found`, `item_in_use` (`count` objets posés)
+- Story : S12.5
 # Domaine selection : Sélection partagée
 
 ## selection.set

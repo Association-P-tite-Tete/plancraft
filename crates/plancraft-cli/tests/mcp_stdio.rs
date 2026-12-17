@@ -403,7 +403,7 @@ fn s12_8_req06_liste_des_formats() {
     assert_eq!(all.len(), plancraft_io::formats().len());
     let gltf = all.iter().find(|f| f["id"] == "gltf").unwrap();
     assert_eq!(gltf["version"], "glTF 2.0");
-    assert_eq!(gltf["level"], "planned");
+    assert_eq!(gltf["level"], "partial");
     for key in [
         "name",
         "direction",

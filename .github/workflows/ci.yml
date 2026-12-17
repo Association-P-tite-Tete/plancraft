@@ -93,6 +93,21 @@ jobs:
       - run: pip install ezdxf==1.4.5
       - run: python3 scripts/ci/check_dxf.py target/tmp/plancraft-reference.dxf | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # Export glTF du projet de référence validé par le validateur officiel de Khronos (S12.5/REQ-01) :
+  # aucune erreur, glTF 2.0, triangles et textures présents. gltf-validator (Apache-2.0) est un
+  # outil de CI installé par npm, jamais lié au produit.
+  gltf:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p plancraft-render --test gltf_obj
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm install --no-save --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+      - run: node scripts/ci/check_gltf.cjs target/tmp/plancraft-reference.glb | tee -a "$GITHUB_STEP_SUMMARY"
+
   # Export PDF du projet de référence (S11.3) : contrôles poppler (page A0, aucune image, polices
   # intégrées, texte extractible, taille) et validation PDF/A-2b par veraPDF (REQ-11). poppler et
   # veraPDF sont des outils de CI, jamais liés au produit.
@@ -218,13 +233,13 @@ jobs:
   # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.
   rust:
     if: always()
-    needs: [build, wasm32, ifc, dxf, pdf, desktop]
+    needs: [build, wasm32, ifc, dxf, gltf, pdf, desktop]
     runs-on: ubuntu-latest
     steps:
       - name: Résultat des jobs Rust
         run: |
-          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, dxf: ${{ needs.dxf.result }}, pdf: ${{ needs.pdf.result }}, desktop: ${{ needs.desktop.result }}"
-          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.dxf.result }}" = "success" && test "${{ needs.pdf.result }}" = "success" && test "${{ needs.desktop.result }}" = "success"
+          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, dxf: ${{ needs.dxf.result }}, gltf: ${{ needs.gltf.result }}, pdf: ${{ needs.pdf.result }}, desktop: ${{ needs.desktop.result }}"
+          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.dxf.result }}" = "success" && test "${{ needs.gltf.result }}" = "success" && test "${{ needs.pdf.result }}" = "success" && test "${{ needs.desktop.result }}" = "success"
 
   stories:
     runs-on: ubuntu-latest

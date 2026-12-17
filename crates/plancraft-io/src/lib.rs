@@ -8,6 +8,7 @@
 
 pub mod dxf;
 pub mod ifc;
+pub mod mesh;
 pub mod registry;
 pub mod underlay;
 

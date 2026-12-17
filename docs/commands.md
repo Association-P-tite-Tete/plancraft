@@ -51,18 +51,18 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Électricité (`elec.*`) | [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
-| Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.ifc`](#exportifc), [`export.pdf`](#exportpdf) |
+| Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
-| Imports (`import.*`) | [`import.dxf`](#importdxf) |
+| Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.model`](#importmodel) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
 | Cuisine (`kitchen.*`) | [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
-| Bibliothèque d'objets (`library.*`) | [`library.list`](#librarylist), [`library.place`](#libraryplace), [`library.search`](#librarysearch) |
+| Bibliothèque d'objets (`library.*`) | [`library.imported.delete`](#libraryimporteddelete), [`library.list`](#librarylist), [`library.place`](#libraryplace), [`library.search`](#librarysearch) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
 | Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
 | Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore) |
@@ -1911,7 +1911,9 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `export.dxf` | read | Exporte une vue (en mm réels) ou une feuille (en mm papier) en DXF R2013 : calques nommés, textes, cotes et hachures ; DWG par l'outil externe. |
+| `export.gltf` | read | Exporte la maison en 3D au format glTF 2.0 binaire (.glb) : nœuds par niveau et par catégorie, en mètres, matériaux PBR et textures. |
 | `export.ifc` | read | Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces). |
+| `export.obj` | read | Exporte la maison en 3D au format OBJ, avec son fichier de matériaux MTL et ses textures, en mètres. |
 | `export.pdf` | read | Exporte des feuilles en PDF vectoriel, une page par feuille, à l'échelle exacte (polices intégrées, PDF/A-2b en option). |
 
 ### `export.dxf`
@@ -1953,6 +1955,41 @@ Erreurs : `command_not_found`, `doc_not_found`, `dwg_conversion_failed`, `dwg_co
 
 Schéma : [`commands/export.dxf.schema.json`](commands/export.dxf.schema.json)
 
+### `export.gltf`
+
+**read** : Exporte la maison en 3D au format glTF 2.0 binaire (.glb) : nœuds par niveau et par catégorie, en mètres, matériaux PBR et textures.
+
+- En bref : entrée `{doc, path, levels?, phase?}` ; sortie `{path, nodes, bytes}` ; lecture seule, tâche longue par MCP
+- glTF 2.0 binaire (`.glb`) de la scène 3D sans le sol : murs, doublages, menuiseries (cadre, vitrage, vantail), planchers, garde-corps, escaliers, plafonds, sols finis, pellicules de finition, mobilier et meubles de cuisine
+- Hiérarchie (REQ-04) : un nœud racine par niveau (nom du niveau), un nœud enfant par catégorie (`wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`, `floor`, `finish`, `furniture`) portant une primitive par matériau
+- Unités (REQ-05) : mètres, axe vertical +y, repère direct (x du projet → x, y du projet → −z)
+- Matériaux PBR métal/rugosité (REQ-11) : couleur de base, rugosité, métal ; texture de couleur d'un matériau du projet (ressource PNG ou JPEG, plaquée à `texture_scale_mm`) et matériaux d'origine des objets importés (textures comprises), images dans le tampon binaire
+- `levels` : niveaux exportés (tous par défaut) ; `phase` : `existing`, `demolition`, `project` ou `overlay` (tout le modèle par défaut)
+- La CI valide l'export du projet de référence avec le validateur glTF officiel de Khronos (`scripts/ci/check_gltf.cjs` : aucune erreur, triangles et textures présents)
+- Erreurs : `level_not_found` (pointeur `/levels/<i>`), `io_error`
+- Story : S12.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `levels` | tableau de texte ou `null` | non | Niveaux exportés ; par défaut tous. |
+| `path` | texte | oui | Fichier écrit (`.glb` pour `export.gltf`, `.obj` pour `export.obj`). |
+| `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non | Phase exportée (`existing`, `demolition`, `project`, `overlay`) ; par défaut tout le modèle. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bytes` | entier (min 0) | oui | Taille du fichier, en octets. |
+| `nodes` | entier (min 0) | oui | Nœuds écrits (niveaux et catégories). |
+| `path` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `level_not_found`.
+
+Schéma : [`commands/export.gltf.schema.json`](commands/export.gltf.schema.json)
+
 ### `export.ifc`
 
 **read** : Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces).
@@ -1986,6 +2023,37 @@ Sortie :
 Erreurs : `command_not_found`, `document_not_found`, `invalid_input`, `io_error`, `unsupported_schema`.
 
 Schéma : [`commands/export.ifc.schema.json`](commands/export.ifc.schema.json)
+
+### `export.obj`
+
+**read** : Exporte la maison en 3D au format OBJ, avec son fichier de matériaux MTL et ses textures, en mètres.
+
+- En bref : entrée `{doc, path, levels?, phase?}` ; sortie `{path, mtl_path, textures?}` ; lecture seule, tâche longue par MCP
+- Même scène, mêmes unités et même repère que `export.gltf` ; groupes `g <niveau>/<catégorie>`, un `usemtl` par matériau ; normales par sommet
+- Matériaux dans le `.mtl` de même nom à côté (`Kd`, `d`, `Ns` approché de la rugosité, `Pr` rugosité, `Pm` métal, `map_Kd`) ; textures écrites à côté (`texture-<n>.png|jpg`)
+- Erreurs : `level_not_found`, `io_error`
+- Story : S12.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `levels` | tableau de texte ou `null` | non | Niveaux exportés ; par défaut tous. |
+| `path` | texte | oui | Fichier écrit (`.glb` pour `export.gltf`, `.obj` pour `export.obj`). |
+| `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non | Phase exportée (`existing`, `demolition`, `project`, `overlay`) ; par défaut tout le modèle. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `mtl_path` | texte | oui | Fichier de matériaux écrit à côté. |
+| `path` | texte | oui |  |
+| `textures` | tableau de texte | non | Textures écrites à côté. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `level_not_found`.
+
+Schéma : [`commands/export.obj.schema.json`](commands/export.obj.schema.json)
 
 ### `export.pdf`
 
@@ -2312,6 +2380,7 @@ Fichiers d'autres logiciels posés dans le projet ouvert.
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `import.dxf` | write | Pose un plan DXF (ou DWG converti par l'outil externe) comme calque de fond vectoriel d'un niveau, unités converties en millimètres et calques conservés. |
+| `import.model` | write | Ajoute un modèle 3D glTF ou OBJ à la bibliothèque du projet comme objet posable, avec sa licence et son contour vu de dessus. |
 
 ### `import.dxf`
 
@@ -2362,6 +2431,46 @@ Sortie :
 Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `dwg_conversion_failed`, `dwg_converter_missing`, `file_not_found`, `invalid_dxf`, `invalid_input`, `io_error`, `level_not_found`.
 
 Schéma : [`commands/import.dxf.schema.json`](commands/import.dxf.schema.json)
+
+### `import.model`
+
+**write** : Ajoute un modèle 3D glTF ou OBJ à la bibliothèque du projet comme objet posable, avec sa licence et son contour vu de dessus.
+
+- En bref : entrée `{doc, name, category, license: {spdx, author, source_url?}}` et une source : `path` ou `asset_id` ; sortie `{library_item_id, size_mm: [x, y, z], triangles, asset_id}` ; inverse : `library.imported.delete` ; tâche longue par MCP
+- Formats : glTF 2.0 (`.glb`, ou `.gltf` avec tampons et images embarqués ou voisins) et OBJ (`.mtl` et textures voisins), reconnus par leur contenu. Les noms de fichiers voisins sont relatifs au fichier, sans remontée (`..`) ni chemin absolu
+- Unités : mètres, axe vertical +y (convention glTF, supposée pour l'OBJ). Transformations des nœuds appliquées, primitives non triangulaires ignorées
+- Normalisation : origine au centre de l'emprise en plan, au sol ; le maillage normalisé est gardé en ressource `.glb` du projet (`model/gltf-binary`), matériaux PBR et textures de couleur compris
+- L'objet entre dans la bibliothèque du projet (`imported_items`, format v42) : identifiant `imported-<uuid>`, sous-catégorie `imported`, posé au sol, redimensionnable. Il se pose par `library.place` (`scale` uniforme ou par axe, REQ-07), se modifie par `object.*` et se dessine en plan par son contour vu de dessus (enveloppe convexe, REQ-08), en 3D par son maillage
+- Licence (REQ-09) : identifiant SPDX libre (`CC0-1.0`, `CC-BY-*` sans NC ni ND) et auteur obligatoires, sinon `license_required` ; les objets sous CC-BY posés apparaissent dans les crédits des documents
+- Taille (REQ-10) : au-delà de `max_model_triangles` triangles (réglage de la session, 200 000 par défaut), `model_too_complex` (`triangles`, `max`)
+- `asset_id`, `library_item_id` : source et identifiant imposés (rejeu, annulation de `library.imported.delete`)
+- Erreurs : `license_required`, `model_too_complex`, `unsupported_media_type`, `invalid_model` (`detail`), `file_not_found` (fichier ou voisin absent), `asset_not_found`, `asset_too_large`, `invalid_input` (`category` inconnue, nom vide)
+- Story : S12.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte ou `null` | non | Ressource `.glb` déjà chargée dans le document (rejeu, annulation d'une suppression). |
+| `category` | texte | oui | Catégorie de la bibliothèque (`living`, `kitchen`, `bathroom`…). |
+| `doc` | texte | oui | Document visé. |
+| `library_item_id` | texte ou `null` | non | Identifiant imposé (rejeu, annulation) ; par défaut un nouveau. |
+| `license` | LicenseInput ou `null` | non | Licence du modèle : obligatoire (`license_required` sinon, REQ-09). |
+| `name` | texte | oui | Nom affiché dans la bibliothèque. |
+| `path` | texte ou `null` | non | Fichier de l'hôte : `.glb`, `.gltf` (tampons et textures voisins ou embarqués) ou `.obj` (fichier `.mtl` et textures voisins). Exactement une source parmi `path` et `asset_id`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte | oui | Ressource `.glb` normalisée du projet. |
+| `library_item_id` | texte | oui | Identifiant de l'objet de bibliothèque, à passer à `library.place`. |
+| `size_mm` | tableau de nombre | oui | Taille naturelle : largeur, profondeur, hauteur, en mm. |
+| `triangles` | entier (min 0) | oui | Nombre de triangles. |
+
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `invalid_model`, `io_error`, `license_required`, `model_too_complex`, `unsupported_media_type`.
+
+Schéma : [`commands/import.model.schema.json`](commands/import.model.schema.json)
 
 ## Échanges (`io.*`)
 
@@ -3067,23 +3176,52 @@ objets au sol ne s'accrochent pas.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `library.imported.delete` | write | Retire un objet importé de la bibliothèque du projet (refusé tant qu'il est posé). |
 | `library.list` | read | Liste les objets de la bibliothèque, par catégorie, avec leur vignette. |
 | `library.place` | write | Pose un objet de la bibliothèque sur un niveau ; un objet mural s'adosse au mur proche. |
 | `library.search` | read | Cherche des objets de la bibliothèque par leur nom ou leurs mots-clés. |
+
+### `library.imported.delete`
+
+**write** : Retire un objet importé de la bibliothèque du projet (refusé tant qu'il est posé).
+
+- En bref : entrée `{doc, library_item_id}` ; sortie `{library_item_id}` ; inverse : `import.model` depuis la ressource gardée
+- Retire un objet importé de la bibliothèque du projet ; la ressource reste dans le projet
+- Erreurs : `item_not_found`, `item_in_use` (`count` objets posés)
+- Story : S12.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `library_item_id` | texte | oui | Objet importé retiré de la bibliothèque du projet. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `library_item_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `item_in_use`, `item_not_found`.
+
+Schéma : [`commands/library.imported.delete.schema.json`](commands/library.imported.delete.schema.json)
 
 ### `library.list`
 
 **read** : Liste les objets de la bibliothèque, par catégorie, avec leur vignette.
 
-- En bref : entrée `{category?, language?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, thumbnail}]}` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
-- Erreurs : aucune propre
-- Story : S14.4
+- En bref : entrée `{category?, language?, doc?}` ; sortie `{categories: [{category, name, subcategories, count}], items: [{item_id, name_key, name, category, subcategory, layer, mounting, size, license, author, source, thumbnail}]}` ; `thumbnail` = vignette SVG (96 px) ; noms dans `language` (`fr` par défaut, région ignorée) ; sans `category`, tout le catalogue
+- `doc` (S12.5) : les objets importés de ce document (`import.model`) sont ajoutés, sous-catégorie `imported`, nom saisi à l'import, vignette = contour vu de dessus
+- Erreurs : `doc_not_found` (avec `doc`)
+- Story : S14.4, S12.5
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `category` | texte ou `null` | non | Seulement les objets de cette catégorie. |
+| `doc` | texte ou `null` | non | Document dont les objets importés (S12.5) sont ajoutés à la liste. |
 | `language` | texte ou `null` | non | Langue des noms (`fr`, `en`) ; français par défaut. |
 
 Sortie :

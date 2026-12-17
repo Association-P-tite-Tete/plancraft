@@ -31,3 +31,6 @@ export-unit-m3 = m³
 export-unit-u = pcs
 # DXF export (S12.4)
 export-dxf-summary = Exports a view (in real mm) or a sheet (in paper mm) to DXF R2013: named layers, texts, dimensions and hatches; DWG through the external tool.
+# 3D export (S12.5)
+export-gltf-summary = Exports the house in 3D as binary glTF 2.0 (.glb): nodes per level and category, in metres, PBR materials and textures.
+export-obj-summary = Exports the house in 3D as OBJ, with its MTL material file and its textures, in metres.

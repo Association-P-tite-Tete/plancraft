@@ -372,6 +372,12 @@ impl Mutation<Workspace> for LibraryPlace {
         let item = library::item(&input.item_id)
             .ok_or_else(|| item_not_found(&input.item_id, "/item_id"))?;
         let p = &mut ws.doc_mut(&input.doc)?.project;
+        // Objet importé (S12.5) : seulement ceux de ce projet.
+        if input.item_id.starts_with(crate::imported::PREFIX)
+            && !p.imported_items.iter().any(|i| i.id == input.item_id)
+        {
+            return Err(item_not_found(&input.item_id, "/item_id"));
+        }
         let li = p
             .levels
             .iter()
