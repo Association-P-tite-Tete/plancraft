@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose une copie indépendante d'un bloc au point et à l'orientation donnés ; les éléments muraux s'accrochent au mur le plus proche.",
+  "errors": [
+    "block_not_found",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_block",
+    "invalid_input",
+    "item_not_found",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "block_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "item_ids": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Identifiants imposés des objets importés ajoutés au projet (rejeu), par identifiant\nd'origine.",
+        "type": [
+          "object",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau qui reçoit les éléments.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "object_ids": {
+        "description": "Identifiants imposés des éléments posés, dans l'ordre de la sortie (rejeu).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "point": {
+        "description": "Point `[x, y]` en mm où va le point d'insertion du bloc.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "rotation_deg": {
+        "description": "Rotation du bloc autour de son point d'insertion, en degrés (sens trigonométrique).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "block_id",
+      "level_id",
+      "point"
+    ],
+    "title": "PlaceInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "item_ids": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Objets importés ajoutés à la bibliothèque du projet : identifiant d'origine → identifiant\ndans le projet.",
+        "type": "object"
+      },
+      "object_ids": {
+        "description": "Éléments posés : objets, puis appareils électriques, puis meubles.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "description": "`block_no_host` (élément mural sans mur proche), et les avertissements des poses\n(`elec_outside_room`, `cabinet_conflict`).",
+        "items": true,
+        "type": "array"
+      }
+    },
+    "required": [
+      "object_ids",
+      "warnings"
+    ],
+    "title": "PlaceOutput",
+    "type": "object"
+  },
+  "title": "block.place"
+}

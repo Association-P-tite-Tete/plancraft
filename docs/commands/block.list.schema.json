@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les blocs de la bibliothèque de l'utilisateur : nom, vignette, date.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "io_error"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Listed": {
+        "properties": {
+          "block_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "count": {
+            "description": "Nombre d'éléments du bloc.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "created_at": {
+            "$ref": "#/$defs/Timestamp"
+          },
+          "name": {
+            "type": "string"
+          },
+          "thumbnail": {
+            "description": "Vignette SVG.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "block_id",
+          "name",
+          "thumbnail",
+          "created_at",
+          "count"
+        ],
+        "type": "object"
+      },
+      "Timestamp": {
+        "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "blocks": {
+        "items": {
+          "$ref": "#/$defs/Listed"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "blocks"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "block.list"
+}

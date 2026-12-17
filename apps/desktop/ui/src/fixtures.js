@@ -35,6 +35,11 @@ export const strings = {
   "panel-library-search": "Rechercher un objet",
   "panel-library-category": "Catégorie",
   "panel-library-empty": "Aucun objet trouvé.",
+  "panel-library-catalog": "Catalogue",
+  "panel-library-blocks-title": "Mes blocs",
+  "panel-library-blocks-name": "Nom du bloc",
+  "panel-library-blocks-save": "Enregistrer la sélection",
+  "panel-library-blocks-empty": "Aucun bloc enregistré.",
   "mode-label": "Mode",
   "mode-simple": "Simple",
   "mode-advanced": "Avancé",
@@ -108,6 +113,9 @@ export function fakeBackend(state, logTotal = 3) {
       calls.push([cmd, args]);
       if (cmd === "ui_state") return state;
       if (cmd === "ui_library") return fakeLibrary(args.query, args.category);
+      if (cmd === "ui_blocks") {
+        return { blocks: [{ block_id: "B1", name: "Salle d'eau type", thumbnail: svg, created_at: "2026-12-17T10:00:00Z", count: 4 }] };
+      }
       if (cmd === "ui_log_rows") {
         rowsAsked.push([args.from, args.to]);
         const to = Math.min(args.to, logTotal);

@@ -88,7 +88,10 @@ impl Tool {
 /// Outil de pose : objet choisi dans le panneau Bibliothèque, orientation, position du curseur.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlaceTool {
+    /// Article posé ; vide pour un bloc.
     pub item_id: String,
+    /// Bloc de la bibliothèque de l'utilisateur posé (S14.5), à la place d'un article.
+    pub block_id: Option<ProjectId>,
     pub rotation_deg: f64,
     pub cursor: Option<[f64; 2]>,
 }
@@ -474,6 +477,28 @@ impl Desktop {
                 });
             }
         }
+        if let Some(id) = name.strip_prefix("block:") {
+            self.doc_or_err()?;
+            let block_id: ProjectId = id.parse().map_err(|_| UiError {
+                code: "block_not_found".into(),
+                message: i18n::translate(
+                    &self.lang,
+                    "error-block-not-found",
+                    &json!({ "block_id": id })
+                        .as_object()
+                        .cloned()
+                        .unwrap_or_default(),
+                ),
+                path: None,
+            })?;
+            self.tool = Tool::Place(PlaceTool {
+                item_id: String::new(),
+                block_id: Some(block_id),
+                rotation_deg: 0.0,
+                cursor: self.cursor,
+            });
+            return Ok(());
+        }
         if let Some(item_id) = name.strip_prefix("place:") {
             self.doc_or_err()?;
             if plancraft_commands::library::item(item_id).is_none() {
@@ -481,6 +506,7 @@ impl Desktop {
             }
             self.tool = Tool::Place(PlaceTool {
                 item_id: item_id.to_owned(),
+                block_id: None,
                 rotation_deg: 0.0,
                 cursor: self.cursor,
             });
@@ -570,6 +596,19 @@ impl Desktop {
             message: i18n::translate(&self.lang, "app-no-level", &Default::default()),
             path: None,
         })?;
+        if let Some(block_id) = t.block_id {
+            let out = self.execute(
+                "block.place",
+                json!({ "doc": doc, "block_id": block_id, "level_id": level, "point": world,
+                        "rotation_deg": t.rotation_deg }),
+            )?;
+            self.execute(
+                "selection.set",
+                json!({ "doc": doc, "object_ids": out["object_ids"], "mode": "replace" }),
+            )?;
+            self.tool = Tool::Select;
+            return Ok(());
+        }
         let mut input = json!({
             "doc": doc,
             "level_id": level,
@@ -671,6 +710,48 @@ impl Desktop {
                 self.execute("library.list", input)
             }
         }
+    }
+
+    /// Blocs de la bibliothèque de l'utilisateur (S14.5) : panneau Bibliothèque > Mes blocs.
+    pub fn blocks(&mut self) -> Result<Value, UiError> {
+        self.execute("block.list", json!({}))
+    }
+
+    /// Enregistre la sélection comme bloc (S14.5) ; point d'insertion : centre des éléments.
+    pub fn save_block(&mut self, name: &str) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        let sel = self.selection()?;
+        let points: Vec<[f64; 2]> = {
+            let ws = self.ws();
+            let p = &ws.doc(&doc).map_err(|e| self.error(&e))?.project;
+            sel.object_ids
+                .iter()
+                .filter_map(|id| {
+                    p.levels.iter().find_map(|l| {
+                        l.objects
+                            .iter()
+                            .find(|o| o.id == *id)
+                            .map(|o| o.point)
+                            .or_else(|| {
+                                l.electrical_devices
+                                    .iter()
+                                    .find(|e| e.id == *id)
+                                    .map(|e| e.point)
+                            })
+                            .or_else(|| l.cabinets.iter().find(|c| c.id == *id).map(|c| c.point))
+                    })
+                })
+                .collect()
+        };
+        let n = points.len().max(1) as f64;
+        let center = points
+            .iter()
+            .fold([0.0, 0.0], |a, p| [a[0] + p[0] / n, a[1] + p[1] / n]);
+        self.execute(
+            "block.save",
+            json!({ "doc": doc, "object_ids": sel.object_ids, "name": name,
+                    "insertion_point": center }),
+        )
     }
 
     /// Touche pour l'outil en cours : `Enter`, `Escape`, `Backspace` ou un caractère (longueur

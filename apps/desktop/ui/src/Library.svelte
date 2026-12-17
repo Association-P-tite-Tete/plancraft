@@ -1,10 +1,31 @@
 <script>
   // Panneau Bibliothèque (S14.4/REQ-04 à REQ-06) : catégories, recherche, vignettes. Cliquer un
   // objet choisit l'outil de pose ; la pose, la recherche et le catalogue sont des commandes
-  // de l'application (`library.list`, `library.search`, `library.place`).
+  // de l'application (`library.list`, `library.search`, `library.place`). Onglet Mes blocs
+  // (S14.5) : blocs de l'utilisateur (`block.list`, `block.place`) et enregistrement de la
+  // sélection (`block.save`).
   import { api } from "./lib/api.js";
 
-  let { open = true, t, run } = $props();
+  let { open = true, selected = 0, t, run } = $props();
+  let tab = $state("catalog");
+  let blocks = $state([]);
+  let blockName = $state("");
+
+  async function loadBlocks() {
+    blocks = (await api.blocks())?.blocks ?? [];
+  }
+
+  $effect(() => {
+    if (tab === "blocks" && open) loadBlocks();
+  });
+
+  async function saveBlock() {
+    const name = blockName.trim();
+    if (name === "") return;
+    await run(api.saveBlock(name));
+    blockName = "";
+    await loadBlocks();
+  }
   let category = $state("living");
   let query = $state("");
   let data = $state({ categories: [], items: [] });
@@ -29,6 +50,49 @@
   }
 </script>
 
+<div class="tabs" role="tablist">
+  <button type="button" role="tab" data-library-tab="catalog" aria-selected={tab === "catalog"} onclick={() => (tab = "catalog")}>
+    {t("panel-library-catalog")}
+  </button>
+  <button type="button" role="tab" data-library-tab="blocks" aria-selected={tab === "blocks"} onclick={() => (tab = "blocks")}>
+    {t("panel-library-blocks-title")}
+  </button>
+</div>
+{#if tab === "blocks"}
+  <form class="bar" data-block-save onsubmit={(e) => { e.preventDefault(); saveBlock(); }}>
+    <input
+      type="text"
+      data-block-name
+      placeholder={t("panel-library-blocks-name")}
+      aria-label={t("panel-library-blocks-name")}
+      bind:value={blockName}
+      disabled={!open || selected === 0}
+    />
+    <button type="submit" disabled={!open || selected === 0 || blockName.trim() === ""}>
+      {t("panel-library-blocks-save")}
+    </button>
+  </form>
+  {#if blocks.length === 0}
+    <p class="empty">{t("panel-library-blocks-empty")}</p>
+  {:else}
+    <ul class="grid">
+      {#each blocks as block (block.block_id)}
+        <li>
+          <button
+            type="button"
+            data-block={block.block_id}
+            title={block.name}
+            disabled={!open}
+            onclick={() => run(api.setTool(`block:${block.block_id}`))}
+          >
+            <img src={thumb(block.thumbnail)} alt="" width="64" height="64" />
+            <span>{block.name}</span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+{:else}
 <div class="bar">
   <input
     type="search"
@@ -69,8 +133,11 @@
     {/each}
   </ul>
 {/if}
+{/if}
 
 <style>
+  .tabs { display: flex; gap: 2px; padding: 4px 8px 0; }
+  .tabs button[aria-selected="true"] { font-weight: 600; }
   .bar { display: flex; gap: 4px; padding: 4px 8px; }
   .bar input { flex: 1 1 auto; min-width: 0; }
   .bar select { flex: 0 1 45%; min-width: 0; }

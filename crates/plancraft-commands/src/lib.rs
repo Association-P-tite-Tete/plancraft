@@ -36,6 +36,7 @@
 
 pub mod annotation;
 pub mod autosave;
+pub mod block;
 mod builtin;
 pub mod ceiling;
 mod command;

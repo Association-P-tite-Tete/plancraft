@@ -17,3 +17,4 @@ warning-price-not-found = Prix demandé introuvable dans le bordereau.
 warning-unit-mismatch = Le prix n'a pas l'unité de la ligne : ligne comptée à zéro.
 warning-price-from-library = Prix pris dans la bibliothèque, pas encore copié dans le projet.
 warning-fixture-overlaps-wall = L'appareil sanitaire { $fixture_id } chevauche le mur { $wall_id }.
+warning-block-no-host = L'élément mural { $object_id } du bloc n'a pas de mur proche : il est posé sans accroche.

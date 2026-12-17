@@ -13,3 +13,4 @@ warning-price-not-found = Requested price not found in the price book.
 warning-unit-mismatch = The price unit differs from the line unit: line counted as zero.
 warning-price-from-library = Price taken from the library, not yet copied into the project.
 warning-fixture-overlaps-wall = Plumbing fixture { $fixture_id } overlaps wall { $wall_id }.
+warning-block-no-host = Wall-mounted element { $object_id } of the block has no wall nearby: it is placed unattached.

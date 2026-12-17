@@ -104,3 +104,6 @@ error-run-too-short = The { $length } mm run is too short: no module (the narrow
 error-model-too-complex = The model has { $triangles } triangles, more than the configured maximum ({ $max }).
 error-invalid-model = The 3D model cannot be read: { $detail }.
 error-item-in-use = Object "{ $item_id }" is placed { $count } times in the project.
+error-block-name-taken = A block named "{ $name }" already exists in the library.
+error-block-not-found = Block not found: { $block_id }.
+error-invalid-block = Invalid block file ({ $detail }).

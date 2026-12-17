@@ -127,6 +127,18 @@ pub fn formats() -> Vec<Format> {
             story: "S01.2",
         },
         Format {
+            id: "plancraft_block",
+            name: "Bloc de la bibliothèque utilisateur",
+            version: "bloc 1".into(),
+            direction: Both,
+            level: Level::Complete,
+            missing: Vec::new(),
+            extension: ".plancraft-block",
+            library: "zip (archive ZIP)",
+            license: "MIT",
+            story: "S14.5",
+        },
+        Format {
             id: "project_json",
             name: "Modèle du projet (JSON)",
             version: plancraft_model::SCHEMA_VERSION.to_string(),

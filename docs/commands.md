@@ -44,6 +44,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Archives (`archive.*`) | [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
+| Bibliothèque de l'utilisateur (`block.*`) | [`block.delete`](#blockdelete), [`block.export`](#blockexport), [`block.import`](#blockimport), [`block.list`](#blocklist), [`block.place`](#blockplace), [`block.save`](#blocksave) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
@@ -465,6 +466,187 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/autosave.tick.schema.json`](commands/autosave.tick.schema.json)
+
+## Bibliothèque de l'utilisateur (`block.*`)
+
+Un bloc est un mini-projet rangé hors de tout projet, dans le stockage de l'application
+(`blocks/<block_id>.plancraft-block`) : objets de bibliothèque, appareils électriques et meubles de
+cuisine d'une sélection, à leurs positions relatives au point d'insertion, avec les objets importés
+(S12.5) qu'ils utilisent et leurs maillages. Le fichier est une archive ZIP : `block.json` (format
+`plancraft-block`, version 1) et `assets/<asset_id>` ; c'est aussi le fichier d'export.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `block.delete` | session | Retire un bloc de la bibliothèque de l'utilisateur, sans toucher les projets où il a été posé. |
+| `block.export` | read | Écrit un bloc dans un fichier .plancraft-block. |
+| `block.import` | session | Ajoute à la bibliothèque de l'utilisateur le bloc d'un fichier .plancraft-block. |
+| `block.list` | read | Liste les blocs de la bibliothèque de l'utilisateur : nom, vignette, date. |
+| `block.place` | write | Pose une copie indépendante d'un bloc au point et à l'orientation donnés ; les éléments muraux s'accrochent au mur le plus proche. |
+| `block.save` | session | Enregistre des objets, appareils et meubles du projet comme bloc de la bibliothèque de l'utilisateur, réutilisable dans tous ses projets. |
+
+### `block.delete`
+
+**session** : Retire un bloc de la bibliothèque de l'utilisateur, sans toucher les projets où il a été posé.
+
+- En bref : entrée `{block_id}` ; sortie `{}` ; hors historique ; les projets où le bloc est posé ne changent pas
+- Erreurs : `block_not_found`, `io_error`
+- Story : S14.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `block_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `block_not_found`, `command_not_found`, `invalid_input`, `io_error`.
+
+Schéma : [`commands/block.delete.schema.json`](commands/block.delete.schema.json)
+
+### `block.export`
+
+**read** : Écrit un bloc dans un fichier .plancraft-block.
+
+- En bref : entrée `{block_id, path}` ; sortie `{path, bytes}` ; écrit le fichier `.plancraft-block`
+- Erreurs : `block_not_found`, `invalid_block`, `io_error`
+- Story : S14.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `block_id` | texte | oui |  |
+| `path` | texte | oui | Fichier écrit (`.plancraft-block`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bytes` | entier (min 0) | oui | Taille du fichier, en octets. |
+| `path` | texte | oui |  |
+
+Erreurs : `block_not_found`, `command_not_found`, `invalid_block`, `invalid_input`, `io_error`.
+
+Schéma : [`commands/block.export.schema.json`](commands/block.export.schema.json)
+
+### `block.import`
+
+**session** : Ajoute à la bibliothèque de l'utilisateur le bloc d'un fichier .plancraft-block.
+
+- En bref : entrée `{path, overwrite?}` ; sortie `{block_id, name, count}` ; hors historique
+- Le bloc garde son identifiant : réimporter le même fichier le remplace. Un autre bloc du même nom : `block_name_taken`, sauf `overwrite` (l'autre bloc est retiré)
+- Erreurs : `file_not_found`, `invalid_block` (`detail` : pas une archive, `block.json` absent ou invalide, version plus récente, ressource absente), `block_name_taken`, `io_error`
+- Story : S14.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `overwrite` | booléen ou `null` | non | Remplace le bloc de la bibliothèque qui porte déjà ce nom. |
+| `path` | texte | oui | Fichier `.plancraft-block` lu. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `block_id` | texte | oui |  |
+| `count` | entier (min 0) | oui |  |
+| `name` | texte | oui |  |
+
+Erreurs : `block_name_taken`, `command_not_found`, `file_not_found`, `invalid_block`, `invalid_input`, `io_error`.
+
+Schéma : [`commands/block.import.schema.json`](commands/block.import.schema.json)
+
+### `block.list`
+
+**read** : Liste les blocs de la bibliothèque de l'utilisateur : nom, vignette, date.
+
+- En bref : entrée `{}` ; sortie `{blocks: [{block_id, name, thumbnail, created_at, count}]}`, triés par nom ; `thumbnail` = SVG des emprises vues de dessus ; un fichier illisible est ignoré
+- Story : S14.5
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `blocks` | tableau de Listed | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`, `io_error`.
+
+Schéma : [`commands/block.list.schema.json`](commands/block.list.schema.json)
+
+### `block.place`
+
+**write** : Pose une copie indépendante d'un bloc au point et à l'orientation donnés ; les éléments muraux s'accrochent au mur le plus proche.
+
+- En bref : entrée `{doc, block_id, level_id, point: [x, y], rotation_deg?, object_ids?, item_ids?}` ; sortie `{object_ids, item_ids?, warnings}` ; inverse : `command.sequence` qui retire les éléments posés puis les objets importés ajoutés
+- Chaque élément est posé par sa commande (`library.place`, `elec.place`, `kitchen.cabinet.place`) avec un nouvel identifiant : les éléments posés sont des copies indépendantes du bloc. `point` reçoit le point d'insertion ; `rotation_deg` tourne le bloc autour de lui
+- Éléments muraux (REQ-05) : ils s'accrochent au mur le plus proche comme une pose à la main ; sans mur assez proche, avertissement `block_no_host` (`object_id`, `kind` : `object`, `elec` ou `cabinet`) et élément posé libre. Les avertissements des poses (`elec_outside_room`, `cabinet_conflict`) suivent
+- Objets importés (REQ-06) : un objet du projet au même maillage est repris, sinon l'objet entre dans la bibliothèque du projet avec sa ressource ; `item_ids` donne l'identifiant d'origine et celui du projet
+- `object_ids`, `item_ids` : identifiants imposés (rejeu) ; le rejeu relit le bloc dans la bibliothèque de l'utilisateur
+- Erreurs : `doc_not_found`, `level_not_found`, `block_not_found`, `invalid_block`, `item_not_found` (article du catalogue absent de cette version), `invalid_input`
+- Story : S14.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `block_id` | texte | oui |  |
+| `doc` | texte | oui |  |
+| `item_ids` | objet ou `null` | non | Identifiants imposés des objets importés ajoutés au projet (rejeu), par identifiant d'origine. |
+| `level_id` | texte | oui | Niveau qui reçoit les éléments. |
+| `object_ids` | tableau de texte ou `null` | non | Identifiants imposés des éléments posés, dans l'ordre de la sortie (rejeu). |
+| `point` | tableau de nombre | oui | Point `[x, y]` en mm où va le point d'insertion du bloc. |
+| `rotation_deg` | nombre ou `null` | non | Rotation du bloc autour de son point d'insertion, en degrés (sens trigonométrique). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `item_ids` | objet | non | Objets importés ajoutés à la bibliothèque du projet : identifiant d'origine → identifiant dans le projet. |
+| `object_ids` | tableau de texte | oui | Éléments posés : objets, puis appareils électriques, puis meubles. |
+| `warnings` | tableau de valeur JSON | oui | `block_no_host` (élément mural sans mur proche), et les avertissements des poses (`elec_outside_room`, `cabinet_conflict`). |
+
+Erreurs : `block_not_found`, `command_not_found`, `doc_not_found`, `invalid_block`, `invalid_input`, `item_not_found`, `level_not_found`.
+
+Schéma : [`commands/block.place.schema.json`](commands/block.place.schema.json)
+
+### `block.save`
+
+**session** : Enregistre des objets, appareils et meubles du projet comme bloc de la bibliothèque de l'utilisateur, réutilisable dans tous ses projets.
+
+- En bref : entrée `{doc, object_ids, name, insertion_point: [x, y], overwrite?}` ; sortie `{block_id, count}` ; hors historique : le projet ne change pas
+- Éléments acceptés : objets posés (`library.place`), appareils électriques, meubles de cuisine, d'un même niveau ; les accroches aux murs sont retirées et notées (`hosted`) pour la pose
+- Nom unique dans la bibliothèque, casse et espaces autour ignorés : `block_name_taken` (`name`), sauf `overwrite`, qui remplace le bloc en gardant son identifiant
+- Erreurs : `doc_not_found`, `object_not_found` (`object_id`, pointeur `/object_ids/<i>` : identifiant inconnu ou élément d'une autre nature, mur par exemple), `block_name_taken`, `asset_not_found`, `invalid_input` (nom vide, éléments de plusieurs niveaux), `io_error`
+- Story : S14.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document d'où viennent les éléments. |
+| `insertion_point` | tableau de nombre | oui | Point d'insertion `[x, y]` en mm, dans le repère du niveau : il devient l'origine du bloc. |
+| `name` | texte | oui | Nom du bloc, unique dans la bibliothèque (casse ignorée). |
+| `object_ids` | tableau de texte | oui | Objets de bibliothèque, appareils électriques et meubles de cuisine d'un même niveau. |
+| `overwrite` | booléen ou `null` | non | Remplace le bloc qui porte déjà ce nom (il garde son identifiant). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `block_id` | texte | oui |  |
+| `count` | entier (min 0) | oui | Éléments enregistrés. |
+
+Erreurs : `asset_not_found`, `block_name_taken`, `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `object_not_found`.
+
+Schéma : [`commands/block.save.schema.json`](commands/block.save.schema.json)
 
 ## Plafonds (`ceiling.*`)
 

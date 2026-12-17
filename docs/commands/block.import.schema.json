@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ajoute à la bibliothèque de l'utilisateur le bloc d'un fichier .plancraft-block.",
+  "errors": [
+    "block_name_taken",
+    "command_not_found",
+    "file_not_found",
+    "invalid_block",
+    "invalid_input",
+    "io_error"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "overwrite": {
+        "description": "Remplace le bloc de la bibliothèque qui porte déjà ce nom.",
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier `.plancraft-block` lu.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "path"
+    ],
+    "title": "ImportInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "block_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "count": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "block_id",
+      "name",
+      "count"
+    ],
+    "title": "ImportOutput",
+    "type": "object"
+  },
+  "title": "block.import"
+}

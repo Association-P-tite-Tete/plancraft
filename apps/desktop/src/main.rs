@@ -233,6 +233,20 @@ fn ui_library(
         .map_err(err)
 }
 
+/// Blocs de la bibliothèque de l'utilisateur (S14.5).
+#[tauri::command]
+fn ui_blocks(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
+    shell.desktop().blocks().map_err(err)
+}
+
+/// Enregistre la sélection comme bloc (S14.5).
+#[tauri::command]
+fn ui_save_block(shell: tauri::State<'_, Arc<Shell>>, name: String) -> Result<Value, String> {
+    let r = shell.desktop().save_block(&name);
+    shell.refresh();
+    r.map_err(err)
+}
+
 #[tauri::command]
 fn ui_action(app: tauri::AppHandle, name: String) {
     actions::run(&app, &name);
@@ -297,6 +311,8 @@ fn main() {
             ui_set_property,
             ui_log_rows,
             ui_library,
+            ui_blocks,
+            ui_save_block,
             ui_action
         ])
         .setup(move |app| {

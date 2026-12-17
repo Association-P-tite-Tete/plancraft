@@ -13,7 +13,7 @@
 </section>
 <section class="library" aria-label={t("panel-library-title")}>
   <h2>{t("panel-library-title")}</h2>
-  <Library open={Boolean(state.status.project)} {t} {run} />
+  <Library open={Boolean(state.status.project)} selected={state.selection_count} {t} {run} />
 </section>
 <section class="log" aria-label={t("log-title")}>
   <h2>{t("log-title")}</h2>

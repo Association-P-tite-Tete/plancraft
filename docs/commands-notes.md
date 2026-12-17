@@ -2333,3 +2333,52 @@ de PDF y est rasterisée à la finesse du zoom.
 - Le profil vient des données `data/modes/profiles.json` ; les marques de `data/modes/marks.json` sont posées sur chaque schéma d'entrée (`x-plancraft-mode` sur la commande et sur chaque propriété)
 - `defaults` : valeurs que l'interface envoie pour les propriétés masquées (alignement des murs au centre en mode simple)
 - Story : S14.3
+# Domaine block : Bibliothèque de l'utilisateur
+
+Un bloc est un mini-projet rangé hors de tout projet, dans le stockage de l'application
+(`blocks/<block_id>.plancraft-block`) : objets de bibliothèque, appareils électriques et meubles de
+cuisine d'une sélection, à leurs positions relatives au point d'insertion, avec les objets importés
+(S12.5) qu'ils utilisent et leurs maillages. Le fichier est une archive ZIP : `block.json` (format
+`plancraft-block`, version 1) et `assets/<asset_id>` ; c'est aussi le fichier d'export.
+
+## block.save
+
+- En bref : entrée `{doc, object_ids, name, insertion_point: [x, y], overwrite?}` ; sortie `{block_id, count}` ; hors historique : le projet ne change pas
+- Éléments acceptés : objets posés (`library.place`), appareils électriques, meubles de cuisine, d'un même niveau ; les accroches aux murs sont retirées et notées (`hosted`) pour la pose
+- Nom unique dans la bibliothèque, casse et espaces autour ignorés : `block_name_taken` (`name`), sauf `overwrite`, qui remplace le bloc en gardant son identifiant
+- Erreurs : `doc_not_found`, `object_not_found` (`object_id`, pointeur `/object_ids/<i>` : identifiant inconnu ou élément d'une autre nature, mur par exemple), `block_name_taken`, `asset_not_found`, `invalid_input` (nom vide, éléments de plusieurs niveaux), `io_error`
+- Story : S14.5
+
+## block.list
+
+- En bref : entrée `{}` ; sortie `{blocks: [{block_id, name, thumbnail, created_at, count}]}`, triés par nom ; `thumbnail` = SVG des emprises vues de dessus ; un fichier illisible est ignoré
+- Story : S14.5
+
+## block.place
+
+- En bref : entrée `{doc, block_id, level_id, point: [x, y], rotation_deg?, object_ids?, item_ids?}` ; sortie `{object_ids, item_ids?, warnings}` ; inverse : `command.sequence` qui retire les éléments posés puis les objets importés ajoutés
+- Chaque élément est posé par sa commande (`library.place`, `elec.place`, `kitchen.cabinet.place`) avec un nouvel identifiant : les éléments posés sont des copies indépendantes du bloc. `point` reçoit le point d'insertion ; `rotation_deg` tourne le bloc autour de lui
+- Éléments muraux (REQ-05) : ils s'accrochent au mur le plus proche comme une pose à la main ; sans mur assez proche, avertissement `block_no_host` (`object_id`, `kind` : `object`, `elec` ou `cabinet`) et élément posé libre. Les avertissements des poses (`elec_outside_room`, `cabinet_conflict`) suivent
+- Objets importés (REQ-06) : un objet du projet au même maillage est repris, sinon l'objet entre dans la bibliothèque du projet avec sa ressource ; `item_ids` donne l'identifiant d'origine et celui du projet
+- `object_ids`, `item_ids` : identifiants imposés (rejeu) ; le rejeu relit le bloc dans la bibliothèque de l'utilisateur
+- Erreurs : `doc_not_found`, `level_not_found`, `block_not_found`, `invalid_block`, `item_not_found` (article du catalogue absent de cette version), `invalid_input`
+- Story : S14.5
+
+## block.delete
+
+- En bref : entrée `{block_id}` ; sortie `{}` ; hors historique ; les projets où le bloc est posé ne changent pas
+- Erreurs : `block_not_found`, `io_error`
+- Story : S14.5
+
+## block.export
+
+- En bref : entrée `{block_id, path}` ; sortie `{path, bytes}` ; écrit le fichier `.plancraft-block`
+- Erreurs : `block_not_found`, `invalid_block`, `io_error`
+- Story : S14.5
+
+## block.import
+
+- En bref : entrée `{path, overwrite?}` ; sortie `{block_id, name, count}` ; hors historique
+- Le bloc garde son identifiant : réimporter le même fichier le remplace. Un autre bloc du même nom : `block_name_taken`, sauf `overwrite` (l'autre bloc est retiré)
+- Erreurs : `file_not_found`, `invalid_block` (`detail` : pas une archive, `block.json` absent ou invalide, version plus récente, ressource absente), `block_name_taken`, `io_error`
+- Story : S14.5
