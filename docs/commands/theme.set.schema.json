@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Choisit le thème de l'interface : clair, sombre ou celui du système ; préférence de l'utilisateur, hors du projet.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "Theme": {
+        "description": "Thème choisi.",
+        "oneOf": [
+          {
+            "enum": [
+              "light",
+              "dark"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "system",
+            "description": "Celui du système.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "theme": {
+        "$ref": "#/$defs/Theme",
+        "description": "`light`, `dark` ou `system`.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "theme"
+    ],
+    "title": "SetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$defs": {
+      "Theme": {
+        "description": "Thème choisi.",
+        "oneOf": [
+          {
+            "enum": [
+              "light",
+              "dark"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "system",
+            "description": "Celui du système.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "theme": {
+        "$ref": "#/$defs/Theme"
+      }
+    },
+    "required": [
+      "theme"
+    ],
+    "title": "SetOutput",
+    "type": "object"
+  },
+  "title": "theme.set"
+}

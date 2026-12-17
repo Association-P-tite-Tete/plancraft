@@ -172,7 +172,7 @@ fn req07_selection_is_drawn_in_the_view() {
     let blue = |img: &plancraft_render::Image| {
         (0..img.height)
             .flat_map(|y| (0..img.width).map(move |x| (x, y)))
-            .filter(|&(x, y)| img.pixel(x, y) == plancraft_render::interactive::SELECTION_RGBA)
+            .filter(|&(x, y)| img.pixel(x, y) == plancraft_render::interactive::selection_rgba())
             .count()
     };
     let Some(before) = render(&mut d) else {
@@ -474,4 +474,24 @@ fn s14_5_bloc_enregistre_et_pose() {
         d2.set_tool("block:pas-un-id").unwrap_err().code,
         "block_not_found"
     );
+}
+
+/// S14.7 : thème choisi depuis le menu Affichage, sans fermer le projet, gardé hors du projet.
+#[test]
+fn s14_7_theme_sans_recharger() {
+    let _g = gpu();
+    let dir = Dir::new("theme");
+    let mut d = app(&dir);
+    d.new_project("Thème").unwrap();
+    assert_eq!(d.status().theme, "system");
+    d.set_theme("dark").unwrap();
+    assert_eq!(d.status().theme, "dark");
+    assert_eq!(d.status().project.as_deref(), Some("Thème"));
+    assert!(!d.modified());
+    assert_eq!(d.set_theme("blue").unwrap_err().code, "invalid_input");
+    assert_eq!(d.status().theme, "dark");
+    let s = d.strings();
+    assert!(s.contains_key("theme-dark") && s.contains_key("menu-view-theme"));
+    // Nouvelle session : thème conservé.
+    assert_eq!(app(&dir).status().theme, "dark");
 }

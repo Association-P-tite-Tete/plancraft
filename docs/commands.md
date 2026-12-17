@@ -91,6 +91,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Surfaces (`surface.*`) | [`surface.report`](#surfacereport) |
 | Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
+| Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.import`](#underlayimport), [`underlay.update`](#underlayupdate) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
@@ -7875,6 +7876,80 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `template_name_taken`.
 
 Schéma : [`commands/template.save.schema.json`](commands/template.save.schema.json)
+
+## Thème et jetons de design (`theme.*`)
+
+Jetons de design : fichier unique `design/tokens.json` (couleurs claires et sombres des métiers, des
+phases, de l'encre, de la sélection et des surfaces ; polices ; rayons ; espacements). Les variables
+de style des interfaces en sont générées à la construction (`apps/shared/tokens`), et le contrôle
+`scripts/checks/tokens_check.py` vérifie les couleurs des icônes, les contrastes et les polices.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `theme.get` | read | Donne le thème choisi, le thème appliqué et les jetons de design : couleurs des métiers et des phases, encre, sélection, polices, rayons, espacements. |
+| `theme.set` | session | Choisit le thème de l'interface : clair, sombre ou celui du système ; préférence de l'utilisateur, hors du projet. |
+
+### `theme.get`
+
+**read** : Donne le thème choisi, le thème appliqué et les jetons de design : couleurs des métiers et des phases, encre, sélection, polices, rayons, espacements.
+
+- En bref : entrée `{}` ; sortie `{theme, resolved, tokens}` ; `resolved` = `light` ou `dark` (pour `system`, celui que l'hôte a lu du système, clair par défaut) ; `tokens` = arbre de `design/tokens.json` avec la valeur du thème appliqué pour chaque couleur et la famille pour chaque police (`tokens.trade.electricity` = `#C2410C` en clair)
+- Story : S14.7
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `resolved` | `light`, `dark` | oui |  |
+| `theme` | `light`, `dark` ou `system` | oui |  |
+| `tokens` | valeur JSON | oui | Jetons du thème appliqué : `trade.*`, `phase.*`, `ink`, `selection`, `surface.*`, `font.*` (familles), `radius.*`, `space.*`. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/theme.get.schema.json`](commands/theme.get.schema.json)
+
+### `theme.set`
+
+**session** : Choisit le thème de l'interface : clair, sombre ou celui du système ; préférence de l'utilisateur, hors du projet.
+
+- En bref : entrée `{theme}` (`light`, `dark` ou `system`) ; sortie `{theme}` ; hors historique (préférence de l'utilisateur, rien n'est écrit dans le projet)
+- La préférence est gardée dans les données de l'utilisateur (`preferences/theme.json`) et reprise à la session suivante ; sans préférence, le thème est `system`
+- Erreur : `invalid_input` (thème inconnu, le thème ne change pas)
+- Story : S14.7
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `theme` | `light`, `dark` ou `system` | oui | `light`, `dark` ou `system`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `theme` | `light`, `dark` ou `system` | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command theme.set '{"theme":"dark"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "theme": "dark"
+}
+```
+
+Schéma : [`commands/theme.set.schema.json`](commands/theme.set.schema.json)
 
 ## Titleblock (`titleblock.*`)
 

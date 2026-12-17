@@ -45,6 +45,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "log-",
     "panel-library-",
     "mode-",
+    "theme-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
@@ -152,6 +153,8 @@ pub struct Status {
     pub mode: &'static str,
     /// Outils visibles dans ce mode, dans l'ordre de la barre (S14.3/REQ-03).
     pub tools: Vec<String>,
+    /// Thème choisi : `light`, `dark` ou `system` (S14.7) ; posé sur la racine des panneaux.
+    pub theme: &'static str,
 }
 
 /// L'application : espace de travail, document affiché, outil, journal, rendu.
@@ -995,7 +998,19 @@ impl Desktop {
             log_len: self.log_len(),
             mode: self.mode().name(),
             tools: plancraft_commands::mode::profile(self.mode()).tools,
+            theme: plancraft_commands::theme::current(&self.ws()).name(),
         }
+    }
+
+    /// Change de thème par `theme.set`, sans recharger le projet (S14.7/REQ-06).
+    pub fn set_theme(&mut self, theme: &str) -> Result<(), UiError> {
+        self.execute("theme.set", json!({ "theme": theme }))
+            .map(|_| ())
+    }
+
+    /// Thème du système (sombre ou non), lu par la coquille : résout le thème `system`.
+    pub fn set_system_dark(&mut self, dark: bool) {
+        self.ws().system_dark = dark;
     }
 
     /// Mode d'interface en cours (S14.3) : celui de la session, sinon la préférence gardée.

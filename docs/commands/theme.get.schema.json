@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne le thème choisi, le thème appliqué et les jetons de design : couleurs des métiers et des phases, encre, sélection, polices, rayons, espacements.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "GetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Resolved": {
+        "description": "Thème appliqué : clair ou sombre.",
+        "enum": [
+          "light",
+          "dark"
+        ],
+        "type": "string"
+      },
+      "Theme": {
+        "description": "Thème choisi.",
+        "oneOf": [
+          {
+            "enum": [
+              "light",
+              "dark"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "system",
+            "description": "Celui du système.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "resolved": {
+        "$ref": "#/$defs/Resolved"
+      },
+      "theme": {
+        "$ref": "#/$defs/Theme"
+      },
+      "tokens": {
+        "description": "Jetons du thème appliqué : `trade.*`, `phase.*`, `ink`, `selection`, `surface.*`,\n`font.*` (familles), `radius.*`, `space.*`."
+      }
+    },
+    "required": [
+      "theme",
+      "resolved",
+      "tokens"
+    ],
+    "title": "GetOutput",
+    "type": "object"
+  },
+  "title": "theme.get"
+}

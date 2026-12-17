@@ -10,10 +10,18 @@ use crate::scene::{Point, Scene};
 use crate::{Image, PlanRenderer};
 use plancraft_commands::view::PlanView;
 
-/// Couleur des objets sélectionnés (bleu), RGBA.
-pub const SELECTION_RGBA: [u8; 4] = [37, 99, 235, 255];
-/// Couleur de l'aperçu d'outil (orange), RGBA.
-pub const PREVIEW_RGBA: [u8; 4] = [234, 88, 12, 255];
+/// Couleur des objets sélectionnés, RGBA : jeton `selection` (S14.7). Le plan garde son fond
+/// clair dans les deux thèmes, d'où la valeur claire.
+pub fn selection_rgba() -> [u8; 4] {
+    plancraft_commands::theme::rgba("selection", plancraft_commands::theme::Resolved::Light)
+        .expect("jeton selection")
+}
+
+/// Couleur de l'aperçu d'outil, RGBA : jeton `accent` (S14.7).
+pub fn preview_rgba() -> [u8; 4] {
+    plancraft_commands::theme::rgba("accent", plancraft_commands::theme::Resolved::Light)
+        .expect("jeton accent")
+}
 
 /// Image d'une vue plan et ce qu'il faut pour y retrouver les objets.
 pub struct PlanFrame {
@@ -58,16 +66,16 @@ impl PlanFrame {
     pub fn draw_selection(&mut self, ids: &[ProjectId]) {
         for line in self.outlines(ids) {
             let px: Vec<[f64; 2]> = line.iter().map(|p| self.view.to_screen(*p)).collect();
-            draw_polyline(&mut self.image, &px, 3.0, SELECTION_RGBA);
+            draw_polyline(&mut self.image, &px, 3.0, selection_rgba());
         }
     }
 
     /// Trace l'aperçu d'un outil (points en mm) par-dessus l'image.
     pub fn draw_preview(&mut self, points: &[Point]) {
         let px: Vec<[f64; 2]> = points.iter().map(|p| self.view.to_screen(*p)).collect();
-        draw_polyline(&mut self.image, &px, 2.0, PREVIEW_RGBA);
+        draw_polyline(&mut self.image, &px, 2.0, preview_rgba());
         for p in &px {
-            draw_disc(&mut self.image, *p, 3.0, PREVIEW_RGBA);
+            draw_disc(&mut self.image, *p, 3.0, preview_rgba());
         }
     }
 }

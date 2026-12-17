@@ -20,6 +20,6 @@
   .seq { color: var(--muted); width: 3.5em; flex: none; font-variant-numeric: tabular-nums; }
   code { font-size: 12px; }
   .origin { margin-left: 8px; font-size: 11px; color: var(--muted); }
-  .origin.mcp { color: #067647; }
+  .origin.mcp { color: var(--ok); }
   .err { margin-left: 8px; color: var(--warn); font-size: 11px; }
 </style>
