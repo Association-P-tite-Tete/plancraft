@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne le schéma unifilaire d'un tableau, en vue vectorielle à poser sur une feuille.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "panel_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string"
+      },
+      "panel_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "doc",
+      "panel_id"
+    ],
+    "title": "DiagramInput",
+    "type": "object"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Diagram": {
+        "description": "Schéma unifilaire d'un tableau (REQ-07).",
+        "properties": {
+          "bbox": {
+            "description": "Emprise `[xmin, ymin, xmax, ymax]` en mm papier.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/$defs/DiagramLine"
+            },
+            "type": "array"
+          },
+          "texts": {
+            "items": {
+              "$ref": "#/$defs/DiagramText"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines",
+          "texts",
+          "bbox"
+        ],
+        "type": "object"
+      },
+      "DiagramLine": {
+        "description": "Trait du schéma unifilaire, en mm papier (y vers le haut).",
+        "properties": {
+          "a": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "b": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "object_id": {
+            "description": "Protection ou circuit dessiné ; absent pour un trait d'ensemble.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ],
+        "type": "object"
+      },
+      "DiagramText": {
+        "description": "Texte du schéma : coin bas gauche, en mm papier.",
+        "properties": {
+          "at": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "height_mm": {
+            "format": "double",
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "text",
+          "height_mm"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "diagram": {
+        "$ref": "#/$defs/Diagram"
+      },
+      "paper_mm": {
+        "description": "Taille du schéma sur le papier `[largeur, hauteur]` en mm (échelle 1:1).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "view_id": {
+        "description": "Identifiant de vue du schéma (celui du tableau) : à poser sur une feuille ou à rendre par\n`view.render`.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id",
+      "paper_mm",
+      "diagram"
+    ],
+    "title": "DiagramOutput",
+    "type": "object"
+  },
+  "title": "elec.panel.diagram"
+}

@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie un circuit : usage, section, calibre, différentiel, repère.",
+  "errors": [
+    "circuit_not_found",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "CircuitUsage": {
+        "description": "Usage d'un circuit (S08.3/REQ-02) : il choisit la section et le calibre proposés.",
+        "oneOf": [
+          {
+            "enum": [
+              "lighting",
+              "sockets",
+              "oven",
+              "washing_machine",
+              "dishwasher",
+              "dryer",
+              "freezer",
+              "water_heater",
+              "heating",
+              "shutters",
+              "ventilation",
+              "other"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "worktop_sockets",
+            "description": "Prises du plan de travail de la cuisine.",
+            "type": "string"
+          },
+          {
+            "const": "cooking",
+            "description": "Plaque de cuisson ou cuisinière.",
+            "type": "string"
+          },
+          {
+            "const": "ev_charging",
+            "description": "Recharge de véhicule électrique.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "breaker_a": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "circuit_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "doc": {
+        "type": "string"
+      },
+      "label": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "no_rcd": {
+        "description": "Retire le circuit de son différentiel.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "rcd_id": {
+        "description": "Nouveau différentiel du tableau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "section_mm2": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "usage": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/CircuitUsage"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "doc",
+      "circuit_id"
+    ],
+    "title": "CircuitUpdateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "circuit_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "circuit_id"
+    ],
+    "title": "CircuitIdOutput",
+    "type": "object"
+  },
+  "title": "elec.circuit.update"
+}

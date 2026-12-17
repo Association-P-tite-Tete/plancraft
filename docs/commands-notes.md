@@ -977,6 +977,20 @@ niveaux) ; le plan dessine un trait courbe de la commande vers chaque point quan
 le niveau affiché. Supprimer un appareil retire ses liaisons dans la même opération ; une liaison
 dont un appareil n'existe plus (niveau supprimé) est ignorée.
 
+Circuits et tableau (S08.3) : un tableau (`elec.panel.*`) est au niveau du projet, posé en un point
+d'un niveau, avec son nombre de rangées et sa gaine technique (GTL). Il porte ses équipements
+(différentiels, parafoudre, recharge de véhicule, contacteur, coffret de communication) et ses
+circuits. Un circuit a un usage, une section, un calibre, un différentiel éventuel et les appareils
+qu'il alimente ; ses numéros (`C1`, `C2`…) viennent d'un compteur du tableau et ne sont jamais
+redonnés. Section, calibre et nombre de points maximal proposés viennent de la règle
+`fr.electrical.circuits` du référentiel (édition 2002/A3 avant le 2025-09-01, série 2024 ensuite),
+NON vérifiée (avertissement `rule_unverified`) ; sans valeur pour l'usage, il faut les donner. Seuls
+les points d'utilisation comptent (points lumineux, prises, sorties spécialisées), selon leur
+quantité ; une commande ne se rattache pas à un circuit pour être comptée. Le schéma unifilaire se
+calcule à la lecture ; l'identifiant du tableau sert de vue (`view.render`, planches). Le plan
+écrit le numéro du circuit près de chaque appareil rattaché, précédé du rang du tableau quand le
+projet en a plusieurs (`2.C3`).
+
 ## elec.place
 
 - En bref : entrée `{doc, level_id, kind, point: [x, y], height?, suspension?, quantity?, wall_id?, rotation_deg?, device_id?}` ; `height` (appareil mural) en mm au-dessus du sol fini, par défaut celle du type ; `suspension` (appareil au plafond) en mm sous le plafond, 0 par défaut ; sortie `{device_id, room_id?, wall_id?, snap, suggested_wall_id?, suggested_point?, point, height, warnings}` ; `snap` = `attached` (collé, à moins de 200 mm ou mur imposé), `suggested` (libre, face proposée entre 200 et 500 mm) ou `free` ; `point` = point posé (sur la face du mur si accroché) ; `height` = hauteur posée (au plafond : plafond au point moins la suspension) ; `warnings` porte `elec_outside_room` si l'appareil n'est dans aucune pièce (il est posé quand même) ; inverse : `elec.restore`
@@ -1003,9 +1017,9 @@ dont un appareil n'existe plus (niveau supprimé) est ignorée.
 
 ## elec.list
 
-- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}], links?: [{link_id, control_id, target_id, assembly}], warnings?}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` absent tant que les circuits (S08.3) n'existent pas ; `symbol_set` = jeu de symboles du pays du projet ; `links` = liaisons de commande dont un appareil est listé, avec le montage du point (S08.2) ; `warnings` porte `elec_light_without_control` pour chaque point lumineux listé sans commande ; un filtre inconnu donne une liste vide
+- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}], links?: [{link_id, control_id, target_id, assembly}], warnings?}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` = circuit qui alimente l'appareil (S08.3) ; `symbol_set` = jeu de symboles du pays du projet ; `links` = liaisons de commande dont un appareil est listé, avec le montage du point (S08.2) ; `warnings` porte `elec_light_without_control` pour chaque point lumineux listé sans commande ; un filtre inconnu donne une liste vide
 - Erreurs : `doc_not_found`
-- Story : S08.1, S08.2
+- Story : S08.1, S08.2, S08.3
 
 ## elec.link
 
@@ -1024,6 +1038,90 @@ dont un appareil n'existe plus (niveau supprimé) est ignorée.
 - En bref : entrée `{doc, links}` ; remet les liaisons de commande du projet telles quelles ; annulation de `elec.link` et `elec.unlink`
 - Erreurs : `doc_not_found`
 - Story : S08.2
+
+## elec.panel.create
+
+- En bref : entrée `{doc, level_id, point: [x, y], name?, rows?, gtl?, panel_id?}` ; `rows` = rangées (1 par défaut, au moins 1) ; `gtl` = tableau en gaine technique ; nom par défaut « Tableau N » ; sortie `{panel_id, name}` ; inverse : `elec.panel.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
+- Story : S08.3
+
+## elec.panel.update
+
+- En bref : entrée `{doc, panel_id, name?, level_id?, point?, rows?, gtl?}` ; sortie `{}` ; inverse : `elec.panel.restore`
+- Erreurs : `doc_not_found`, `panel_not_found`, `level_not_found`, `invalid_input`
+- Story : S08.3
+
+## elec.panel.delete
+
+- En bref : entrée `{doc, panel_id}` ; retire le tableau, ses équipements et ses circuits (les appareils restent, sans circuit) ; sortie `{}` ; inverse : `elec.panel.restore`
+- Erreurs : `doc_not_found`, `panel_not_found`
+- Story : S08.3
+
+## elec.panel.restore
+
+- En bref : entrée `{doc, panels}` ; remet tous les tableaux du projet tels quels ; annulation commune de `elec.panel.*` et `elec.circuit.*` ; sortie `{}`
+- Erreurs : `doc_not_found`
+- Story : S08.3
+
+## elec.panel.add_device
+
+- En bref : entrée `{doc, panel_id, kind: "rcd"|"surge"|"ev"|"contactor"|"comm", rcd_type?: "AC"|"A"|"F", sensitivity_ma?, rating_a?, label?, equipment_id?}` ; un différentiel reçoit par défaut 30 mA, 40 A, type AC ; `rcd_type` et `sensitivity_ma` sont refusés pour un autre équipement ; sortie `{equipment_id}` ; inverse : `elec.panel.restore`
+- Erreurs : `doc_not_found`, `panel_not_found`, `invalid_input`
+- Story : S08.3
+
+## elec.panel.remove_device
+
+- En bref : entrée `{doc, equipment_id}` ; les circuits d'un différentiel retiré restent, sans différentiel ; sortie `{}` ; inverse : `elec.panel.restore`
+- Erreurs : `doc_not_found`, `equipment_not_found`
+- Story : S08.3
+
+## elec.panel.list
+
+- En bref : entrée `{doc}` ; sortie `{panels: [{id, name, level_id, point, rows, gtl, equipment, circuits}]}` ; tableaux tels qu'enregistrés
+- Erreurs : `doc_not_found`
+- Story : S08.3
+
+## elec.panel.diagram
+
+- En bref : entrée `{doc, panel_id}` ; sortie `{view_id, paper_mm: [largeur, hauteur], diagram: {lines: [{a, b, object_id?}], texts: [{at, text, height_mm}], bbox}}` ; schéma unifilaire en mm papier (y vers le haut) : arrivée, rail, un groupe par différentiel puis les circuits sans différentiel, puis les autres équipements ; par circuit : disjoncteur, numéro, calibre, section, usage (ou libellé), points sur maximum ; `object_id` = équipement ou circuit dessiné ; `view_id` = identifiant du tableau, à passer à `view.render` ou à une planche
+- Erreurs : `doc_not_found`, `panel_not_found`
+- Story : S08.3
+
+## elec.circuit.create
+
+- En bref : entrée `{doc, panel_id, usage, section_mm2?, breaker_a?, rcd_id?, label?, circuit_id?}` ; `usage` parmi `lighting`, `sockets`, `worktop_sockets`, `cooking`, `oven`, `washing_machine`, `dishwasher`, `dryer`, `freezer`, `water_heater`, `heating`, `ev_charging`, `shutters`, `ventilation`, `other` ; section et calibre absents : valeurs du référentiel pour l'usage (prises en 1,5 mm² : 16 A) ; sortie `{circuit_id, number, section_mm2, breaker_a, max_points?, warnings}` ; inverse : `elec.panel.restore`
+- Erreurs : `doc_not_found`, `panel_not_found`, `invalid_input` (`/section_mm2` ou `/breaker_a` sans valeur proposée pour l'usage, `/rcd_id` qui n'est pas un différentiel du tableau)
+- Story : S08.3
+
+## elec.circuit.update
+
+- En bref : entrée `{doc, circuit_id, usage?, section_mm2?, breaker_a?, rcd_id?, no_rcd?, label?}` ; `no_rcd: true` détache le circuit de son différentiel ; sortie `{}` ; inverse : `elec.panel.restore`
+- Erreurs : `doc_not_found`, `circuit_not_found`, `invalid_input`
+- Story : S08.3
+
+## elec.circuit.delete
+
+- En bref : entrée `{doc, circuit_id}` ; ses appareils restent, sans circuit ; son numéro n'est pas redonné ; sortie `{}` ; inverse : `elec.panel.restore`
+- Erreurs : `doc_not_found`, `circuit_not_found`
+- Story : S08.3
+
+## elec.circuit.assign
+
+- En bref : entrée `{doc, circuit_id, device_ids}` ; rattache les appareils au circuit ; un appareil déjà sur un autre circuit le quitte ; sortie `{assigned, moved_from: [{device_id, circuit_id}]}` ; inverse : `elec.panel.restore`
+- Erreurs : `doc_not_found`, `circuit_not_found`, `device_not_found` (`/device_ids/i`)
+- Story : S08.3
+
+## elec.circuit.unassign
+
+- En bref : entrée `{doc, device_ids}` ; détache les appareils de leur circuit ; sortie `{}` ; inverse : `elec.panel.restore`
+- Erreurs : `doc_not_found`
+- Story : S08.3
+
+## elec.circuit.list
+
+- En bref : entrée `{doc, panel_id?}` ; sortie `{circuits: [{circuit_id, panel_id, number, usage, section_mm2, breaker_a, rcd_id?, label?, devices, points, max_points?, overloaded}], unassigned, warnings}` ; `points` = points d'utilisation rattachés (quantité comprise) ; `overloaded` = plus de points que le maximum de la règle pour l'usage et la section ; `unassigned` = points d'utilisation sans circuit ; `warnings` porte `rule_unverified`, ou `rule_missing_for_country` sans règle pour le pays
+- Erreurs : `doc_not_found`, `panel_not_found`
+- Story : S08.3
 
 # Domaine object : Objets
 

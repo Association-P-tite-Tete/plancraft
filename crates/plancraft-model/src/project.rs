@@ -120,6 +120,10 @@ pub struct Project {
     /// plus (niveau supprimé) est ignorée.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub electrical_links: Vec<ElecLink>,
+    /// Tableaux électriques (S08.3) : équipements (différentiels, parafoudre…) et circuits. Au
+    /// niveau du projet, car un tableau dessert tous les niveaux.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub electrical_panels: Vec<ElecPanel>,
     /// Annotations des vues (S07.3) : textes, repères fléchés et légendes, par niveau (vue plan),
     /// élévation ou coupe. Tailles en mm papier ; champs, pointes accrochées et entrées de
     /// légende recalculés à chaque lecture.
@@ -1179,6 +1183,140 @@ fn one() -> u32 {
     1
 }
 
+/// Tableau électrique (S08.3) : position en plan, gaine technique, rangées, équipements et
+/// circuits.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ElecPanel {
+    /// Identifiant stable (UUID v7) ; il sert aussi d'identifiant de vue au schéma unifilaire.
+    pub id: ProjectId,
+    /// Nom affiché (ex. `Tableau principal`).
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Niveau où le tableau est posé.
+    pub level_id: ProjectId,
+    /// Position en plan, en mm dans le repère du niveau.
+    pub point: [f64; 2],
+    /// Nombre de rangées de modules.
+    #[schemars(range(min = 1))]
+    pub rows: u32,
+    /// Tableau dans une gaine technique logement (GTL).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub gtl: bool,
+    /// Équipements du tableau : interrupteurs différentiels, parafoudre, protection de recharge,
+    /// contacteur jour/nuit, coffret de communication.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub equipment: Vec<PanelEquipment>,
+    /// Circuits, dans l'ordre de création.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub circuits: Vec<ElecCircuit>,
+    /// Numéros de circuit déjà donnés : le prochain circuit prend le suivant, et un numéro n'est
+    /// jamais redonné après une suppression.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub circuit_counter: u32,
+}
+
+/// Sorte d'équipement d'un tableau (S08.3/REQ-05, REQ-06).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PanelEquipmentKind {
+    /// Interrupteur différentiel : les circuits s'y rattachent.
+    Rcd,
+    /// Parafoudre.
+    Surge,
+    /// Protection d'un point de recharge de véhicule électrique.
+    Ev,
+    /// Contacteur jour/nuit (heures creuses).
+    Contactor,
+    /// Coffret de communication.
+    Comm,
+}
+
+/// Type d'un interrupteur différentiel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum RcdType {
+    #[serde(rename = "AC")]
+    Ac,
+    A,
+    F,
+}
+
+/// Équipement d'un tableau.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PanelEquipment {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub kind: PanelEquipmentKind,
+    /// Type d'un différentiel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rcd_type: Option<RcdType>,
+    /// Sensibilité d'un différentiel, en mA.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1))]
+    pub sensitivity_ma: Option<u32>,
+    /// Calibre en A.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.1))]
+    pub rating_a: Option<f64>,
+    /// Repère libre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
+/// Usage d'un circuit (S08.3/REQ-02) : il choisit la section et le calibre proposés.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum CircuitUsage {
+    Lighting,
+    Sockets,
+    /// Prises du plan de travail de la cuisine.
+    WorktopSockets,
+    /// Plaque de cuisson ou cuisinière.
+    Cooking,
+    Oven,
+    WashingMachine,
+    Dishwasher,
+    Dryer,
+    Freezer,
+    WaterHeater,
+    Heating,
+    /// Recharge de véhicule électrique.
+    EvCharging,
+    Shutters,
+    Ventilation,
+    Other,
+}
+
+/// Circuit d'un tableau (S08.3).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ElecCircuit {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Numéro du circuit dans son tableau, à partir de 1, jamais redonné (REQ-08).
+    #[schemars(range(min = 1))]
+    pub number: u32,
+    pub usage: CircuitUsage,
+    /// Section des conducteurs en mm².
+    #[schemars(range(min = 0.1))]
+    pub section_mm2: f64,
+    /// Calibre du disjoncteur en A.
+    #[schemars(range(min = 0.1))]
+    pub breaker_a: f64,
+    /// Interrupteur différentiel du tableau qui protège le circuit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rcd_id: Option<ProjectId>,
+    /// Appareils électriques rattachés (S08.1), sur n'importe quel niveau.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub devices: Vec<ProjectId>,
+    /// Repère libre (ex. `Chambres`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
 /// Liaison de commande (S08.2) : la commande `control_id` pilote l'appareil `target_id`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -1655,6 +1793,7 @@ impl Project {
             phase_styles: BTreeMap::new(),
             lots: Vec::new(),
             electrical_links: Vec::new(),
+            electrical_panels: Vec::new(),
             annotations: BTreeMap::new(),
             materials: Vec::new(),
             finishes: Finishes::default(),

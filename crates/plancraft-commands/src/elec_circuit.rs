@@ -1,0 +1,1499 @@
+//! Tableaux et circuits électriques (S08.3) : `elec.panel.*`, `elec.circuit.*`.
+//!
+//! Un tableau est posé sur un niveau ; il porte ses équipements (interrupteurs différentiels,
+//! parafoudre, protection de recharge de véhicule, contacteur jour/nuit, coffret de
+//! communication) et ses circuits. Un circuit a un usage, une section et un calibre, au plus un
+//! différentiel du même tableau, et ses appareils (S08.1, sur n'importe quel niveau) : un appareil
+//! n'appartient qu'à un circuit (REQ-04). Les numéros de circuit sont donnés dans l'ordre de
+//! création et jamais redonnés (REQ-08).
+//!
+//! Section, calibre et nombre maximal de points par usage viennent du référentiel de règles
+//! (`<pays>.electrical.circuits`, INV-7). Le schéma unifilaire (REQ-07) est calculé à la lecture :
+//! l'identifiant du tableau sert d'identifiant de vue (feuilles, `view.render`).
+
+use std::collections::BTreeMap;
+
+use plancraft_model::{
+    CircuitUsage, ElecCircuit, ElecKind, ElecPanel, PanelEquipment, PanelEquipmentKind, Project,
+    ProjectId, RcdType,
+};
+use plancraft_rules::{Referential, Resolved, RuleWarning};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::file::Nothing;
+use crate::project::Workspace;
+use crate::wall::{invalid, level_not_found};
+use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
+
+/// Rangées d'un tableau sans précision.
+pub const DEFAULT_ROWS: u32 = 1;
+/// Sensibilité d'un différentiel sans précision, en mA.
+pub const DEFAULT_RCD_SENSITIVITY_MA: u32 = 30;
+/// Calibre d'un différentiel sans précision, en A.
+pub const DEFAULT_RCD_RATING_A: f64 = 40.0;
+
+fn panel_not_found(id: ProjectId) -> CommandError {
+    CommandError::new("panel_not_found")
+        .param("panel_id", id.to_string())
+        .at("/panel_id")
+}
+
+fn circuit_not_found(id: ProjectId) -> CommandError {
+    CommandError::new("circuit_not_found")
+        .param("circuit_id", id.to_string())
+        .at("/circuit_id")
+}
+
+fn equipment_not_found(id: ProjectId) -> CommandError {
+    CommandError::new("equipment_not_found")
+        .param("equipment_id", id.to_string())
+        .at("/equipment_id")
+}
+
+fn device_not_found(id: ProjectId, i: usize) -> CommandError {
+    CommandError::new("device_not_found")
+        .param("device_id", id.to_string())
+        .at(format!("/device_ids/{i}"))
+}
+
+fn name_of<T: Serialize>(v: T) -> String {
+    serde_json::to_value(v)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+/// L'appareil est-il un point d'utilisation compté sur son circuit (REQ-11) : point lumineux,
+/// prise, sortie spécialisée ? Les commandes, prises de communication, coffrets et détecteurs ne
+/// le sont pas.
+pub fn is_point(kind: ElecKind) -> bool {
+    use ElecKind::*;
+    matches!(
+        kind,
+        CeilingLight
+            | WallLight
+            | Spotlight
+            | BattenLight
+            | WaterproofLight
+            | Socket
+            | SwitchedSocket
+            | WaterproofSocket
+            | UsbSocket
+            | Socket32a
+            | CableOutlet
+            | Hob
+            | Oven
+            | WashingMachine
+            | Dishwasher
+            | Dryer
+            | WaterHeater
+            | HeatingOutlet
+            | EvCharger
+            | Ventilation
+    )
+}
+
+/// Appareil électrique `id` du projet : (niveau, appareil).
+fn device(p: &Project, id: ProjectId) -> Option<&plancraft_model::ElecDevice> {
+    p.levels
+        .iter()
+        .flat_map(|l| l.electrical_devices.iter())
+        .find(|d| d.id == id)
+}
+
+/// Circuit d'un appareil, et son tableau.
+pub fn circuit_of(p: &Project, device: ProjectId) -> Option<(&ElecPanel, &ElecCircuit)> {
+    p.electrical_panels.iter().find_map(|panel| {
+        panel
+            .circuits
+            .iter()
+            .find(|c| c.devices.contains(&device))
+            .map(|c| (panel, c))
+    })
+}
+
+/// Rang du tableau `id`.
+fn find_panel(p: &Project, id: ProjectId) -> Result<usize, CommandError> {
+    p.electrical_panels
+        .iter()
+        .position(|x| x.id == id)
+        .ok_or_else(|| panel_not_found(id))
+}
+
+/// Tableau et rang du circuit `id`.
+fn find_circuit(p: &Project, id: ProjectId) -> Result<(usize, usize), CommandError> {
+    p.electrical_panels
+        .iter()
+        .enumerate()
+        .find_map(|(pi, x)| {
+            x.circuits
+                .iter()
+                .position(|c| c.id == id)
+                .map(|ci| (pi, ci))
+        })
+        .ok_or_else(|| circuit_not_found(id))
+}
+
+/// Le différentiel `rcd` existe-t-il dans le tableau (REQ-05) ?
+fn check_rcd(panel: &ElecPanel, rcd: Option<ProjectId>, command: &str) -> Result<(), CommandError> {
+    match rcd {
+        Some(id)
+            if !panel
+                .equipment
+                .iter()
+                .any(|e| e.id == id && e.kind == PanelEquipmentKind::Rcd) =>
+        {
+            Err(invalid(command, "/rcd_id"))
+        }
+        _ => Ok(()),
+    }
+}
+
+fn positive(command: &str, field: &str, v: Option<f64>) -> Result<(), CommandError> {
+    match v {
+        Some(x) if !x.is_finite() || x <= 0.0 => Err(invalid(command, field)),
+        _ => Ok(()),
+    }
+}
+
+// --- Référentiel -----------------------------------------------------------------------------
+
+fn rule<'a>(p: &Project) -> Option<Resolved<'a>> {
+    Referential::builtin()
+        .find(
+            &p.locale.jurisdiction,
+            "electrical",
+            "circuits",
+            p.reference_date(),
+        )
+        .ok()
+}
+
+/// Les prises en petite section ont leur propre maximum (paramètres `sockets_small_*`).
+fn small_sockets(r: &Resolved<'_>, usage: CircuitUsage, section: f64) -> bool {
+    usage == CircuitUsage::Sockets
+        && r.number("sockets_small_section")
+            .is_some_and(|s| section <= s + 1e-9)
+}
+
+/// Section et calibre proposés pour un usage (REQ-09), la section donnée choisissant le calibre
+/// des prises en petite section.
+fn proposed(
+    r: &Resolved<'_>,
+    usage: CircuitUsage,
+    section: Option<f64>,
+) -> (Option<f64>, Option<f64>) {
+    let u = name_of(usage);
+    let section = section.or_else(|| r.number(&format!("{u}_section")));
+    let breaker = match section {
+        Some(s) if small_sockets(r, usage, s) => r.number("sockets_small_breaker"),
+        _ => r.number(&format!("{u}_breaker")),
+    };
+    (section, breaker)
+}
+
+/// Nombre maximal de points du circuit (REQ-11).
+fn max_points(r: &Resolved<'_>, c: &ElecCircuit) -> Option<u32> {
+    let key = if small_sockets(r, c.usage, c.section_mm2) {
+        "sockets_small_max_points".to_owned()
+    } else {
+        format!("{}_max_points", name_of(c.usage))
+    };
+    r.number(&key).map(|v| v as u32)
+}
+
+/// Points du circuit : un par socle ou par point (un bloc de N prises compte N).
+pub fn points(p: &Project, c: &ElecCircuit) -> u32 {
+    c.devices
+        .iter()
+        .filter_map(|id| device(p, *id))
+        .filter(|d| is_point(d.kind))
+        .map(|d| d.quantity)
+        .sum()
+}
+
+// --- Annulation ------------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RestoreInput {
+    pub doc: String,
+    /// Tableaux du projet, tels quels.
+    pub panels: Vec<ElecPanel>,
+}
+
+fn restore(doc: String, panels: Vec<ElecPanel>) -> Inverse {
+    Inverse::new(ElecPanelRestore::NAME, RestoreInput { doc, panels })
+}
+
+pub struct ElecPanelRestore;
+impl CommandInfo for ElecPanelRestore {
+    type Input = RestoreInput;
+    type Output = Nothing;
+    const NAME: &'static str = "elec.panel.restore";
+    const SUMMARY_KEY: &'static str = "elec-panel-restore-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+}
+
+impl Mutation<Workspace> for ElecPanelRestore {
+    fn run(&self, input: RestoreInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let before = std::mem::replace(&mut p.electrical_panels, input.panels);
+        Ok(Done {
+            output: Nothing {},
+            inverse: restore(input.doc, before),
+        })
+    }
+}
+
+// --- elec.panel.create -----------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PanelCreateInput {
+    pub doc: String,
+    pub level_id: ProjectId,
+    /// Position en plan, en mm.
+    pub point: [f64; 2],
+    /// Nom ; défaut : nom traduit « Tableau » suivi de son rang.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Rangées de modules (défaut 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rows: Option<u32>,
+    /// Tableau en gaine technique logement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gtl: Option<bool>,
+    /// Identifiant imposé (rejeu) ; absent : nouvel identifiant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub panel_id: Option<ProjectId>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct PanelCreateOutput {
+    pub panel_id: ProjectId,
+    pub name: String,
+}
+
+pub struct ElecPanelCreate;
+impl CommandInfo for ElecPanelCreate {
+    type Input = PanelCreateInput;
+    type Output = PanelCreateOutput;
+    const NAME: &'static str = "elec.panel.create";
+    const SUMMARY_KEY: &'static str = "elec-panel-create-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found", "invalid_input"];
+}
+
+impl Mutation<Workspace> for ElecPanelCreate {
+    fn run(
+        &self,
+        input: PanelCreateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<PanelCreateOutput>, CommandError> {
+        if input.point.iter().any(|v| !v.is_finite()) {
+            return Err(invalid(Self::NAME, "/point"));
+        }
+        if input.rows == Some(0) {
+            return Err(invalid(Self::NAME, "/rows"));
+        }
+        if input.name.as_deref().is_some_and(|n| n.trim().is_empty()) {
+            return Err(invalid(Self::NAME, "/name"));
+        }
+        let fresh = ws.new_id();
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        if !p.levels.iter().any(|l| l.id == input.level_id) {
+            return Err(level_not_found(input.level_id));
+        }
+        let id = input.panel_id.unwrap_or(fresh);
+        if p.electrical_panels.iter().any(|x| x.id == id) {
+            return Err(invalid(Self::NAME, "/panel_id"));
+        }
+        let name = input.name.unwrap_or_else(|| {
+            let mut params = Map::new();
+            params.insert("n".into(), (p.electrical_panels.len() + 1).into());
+            crate::i18n::translate(
+                &crate::notes::language(p),
+                "elec-panel-default-name",
+                &params,
+            )
+        });
+        let before = p.electrical_panels.clone();
+        p.electrical_panels.push(ElecPanel {
+            id,
+            name: name.clone(),
+            level_id: input.level_id,
+            point: input.point,
+            rows: input.rows.unwrap_or(DEFAULT_ROWS),
+            gtl: input.gtl.unwrap_or(false),
+            equipment: Vec::new(),
+            circuits: Vec::new(),
+            circuit_counter: 0,
+        });
+        Ok(Done {
+            output: PanelCreateOutput { panel_id: id, name },
+            inverse: restore(input.doc, before),
+        })
+    }
+
+    fn recorded_input(&self, input: &Value, output: &PanelCreateOutput) -> Value {
+        let mut v = input.clone();
+        v["panel_id"] = Value::String(output.panel_id.to_string());
+        v["name"] = Value::String(output.name.clone());
+        v
+    }
+}
+
+// --- elec.panel.update -----------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PanelUpdateInput {
+    pub doc: String,
+    pub panel_id: ProjectId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_id: Option<ProjectId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub point: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rows: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gtl: Option<bool>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct PanelIdOutput {
+    pub panel_id: ProjectId,
+}
+
+pub struct ElecPanelUpdate;
+impl CommandInfo for ElecPanelUpdate {
+    type Input = PanelUpdateInput;
+    type Output = PanelIdOutput;
+    const NAME: &'static str = "elec.panel.update";
+    const SUMMARY_KEY: &'static str = "elec-panel-update-summary";
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "panel_not_found",
+        "level_not_found",
+        "invalid_input",
+    ];
+}
+
+impl Mutation<Workspace> for ElecPanelUpdate {
+    fn run(
+        &self,
+        input: PanelUpdateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<PanelIdOutput>, CommandError> {
+        if input.rows == Some(0) {
+            return Err(invalid(Self::NAME, "/rows"));
+        }
+        if input.name.as_deref().is_some_and(|n| n.trim().is_empty()) {
+            return Err(invalid(Self::NAME, "/name"));
+        }
+        if input
+            .point
+            .is_some_and(|q| q.iter().any(|v| !v.is_finite()))
+        {
+            return Err(invalid(Self::NAME, "/point"));
+        }
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let pi = find_panel(p, input.panel_id)?;
+        if let Some(l) = input.level_id {
+            if !p.levels.iter().any(|x| x.id == l) {
+                return Err(level_not_found(l));
+            }
+        }
+        let before = p.electrical_panels.clone();
+        let x = &mut p.electrical_panels[pi];
+        if let Some(n) = input.name {
+            x.name = n;
+        }
+        if let Some(l) = input.level_id {
+            x.level_id = l;
+        }
+        if let Some(q) = input.point {
+            x.point = q;
+        }
+        if let Some(r) = input.rows {
+            x.rows = r;
+        }
+        if let Some(g) = input.gtl {
+            x.gtl = g;
+        }
+        Ok(Done {
+            output: PanelIdOutput {
+                panel_id: input.panel_id,
+            },
+            inverse: restore(input.doc, before),
+        })
+    }
+}
+
+// --- elec.panel.delete -----------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PanelDeleteInput {
+    pub doc: String,
+    pub panel_id: ProjectId,
+}
+
+pub struct ElecPanelDelete;
+impl CommandInfo for ElecPanelDelete {
+    type Input = PanelDeleteInput;
+    type Output = Nothing;
+    const NAME: &'static str = "elec.panel.delete";
+    const SUMMARY_KEY: &'static str = "elec-panel-delete-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "panel_not_found"];
+}
+
+impl Mutation<Workspace> for ElecPanelDelete {
+    fn run(
+        &self,
+        input: PanelDeleteInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<Nothing>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let pi = find_panel(p, input.panel_id)?;
+        let before = p.electrical_panels.clone();
+        p.electrical_panels.remove(pi);
+        Ok(Done {
+            output: Nothing {},
+            inverse: restore(input.doc, before),
+        })
+    }
+}
+
+// --- elec.panel.add_device -------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AddDeviceInput {
+    pub doc: String,
+    pub panel_id: ProjectId,
+    pub kind: PanelEquipmentKind,
+    /// Type d'un différentiel (défaut `AC`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rcd_type: Option<RcdType>,
+    /// Sensibilité d'un différentiel en mA (défaut 30).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sensitivity_ma: Option<u32>,
+    /// Calibre en A (défaut 40 pour un différentiel).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rating_a: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// Identifiant imposé (rejeu) ; absent : nouvel identifiant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equipment_id: Option<ProjectId>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct AddDeviceOutput {
+    pub equipment_id: ProjectId,
+}
+
+pub struct ElecPanelAddDevice;
+impl CommandInfo for ElecPanelAddDevice {
+    type Input = AddDeviceInput;
+    type Output = AddDeviceOutput;
+    const NAME: &'static str = "elec.panel.add_device";
+    const SUMMARY_KEY: &'static str = "elec-panel-add-device-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "panel_not_found", "invalid_input"];
+}
+
+impl Mutation<Workspace> for ElecPanelAddDevice {
+    fn run(
+        &self,
+        input: AddDeviceInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<AddDeviceOutput>, CommandError> {
+        positive(Self::NAME, "/rating_a", input.rating_a)?;
+        if input.sensitivity_ma == Some(0) {
+            return Err(invalid(Self::NAME, "/sensitivity_ma"));
+        }
+        let rcd = input.kind == PanelEquipmentKind::Rcd;
+        if !rcd && (input.rcd_type.is_some() || input.sensitivity_ma.is_some()) {
+            return Err(invalid(Self::NAME, "/kind"));
+        }
+        let fresh = ws.new_id();
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let pi = find_panel(p, input.panel_id)?;
+        let id = input.equipment_id.unwrap_or(fresh);
+        if p.electrical_panels
+            .iter()
+            .any(|x| x.equipment.iter().any(|e| e.id == id))
+        {
+            return Err(invalid(Self::NAME, "/equipment_id"));
+        }
+        let before = p.electrical_panels.clone();
+        p.electrical_panels[pi].equipment.push(PanelEquipment {
+            id,
+            kind: input.kind,
+            rcd_type: rcd.then(|| input.rcd_type.unwrap_or(RcdType::Ac)),
+            sensitivity_ma: rcd.then(|| input.sensitivity_ma.unwrap_or(DEFAULT_RCD_SENSITIVITY_MA)),
+            rating_a: input.rating_a.or(rcd.then_some(DEFAULT_RCD_RATING_A)),
+            label: input.label,
+        });
+        Ok(Done {
+            output: AddDeviceOutput { equipment_id: id },
+            inverse: restore(input.doc, before),
+        })
+    }
+
+    fn recorded_input(&self, input: &Value, output: &AddDeviceOutput) -> Value {
+        let mut v = input.clone();
+        v["equipment_id"] = Value::String(output.equipment_id.to_string());
+        v
+    }
+}
+
+// --- elec.panel.remove_device ----------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RemoveDeviceInput {
+    pub doc: String,
+    pub equipment_id: ProjectId,
+}
+
+pub struct ElecPanelRemoveDevice;
+impl CommandInfo for ElecPanelRemoveDevice {
+    type Input = RemoveDeviceInput;
+    type Output = Nothing;
+    const NAME: &'static str = "elec.panel.remove_device";
+    const SUMMARY_KEY: &'static str = "elec-panel-remove-device-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "equipment_not_found"];
+}
+
+impl Mutation<Workspace> for ElecPanelRemoveDevice {
+    fn run(
+        &self,
+        input: RemoveDeviceInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<Nothing>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (pi, ei) = p
+            .electrical_panels
+            .iter()
+            .enumerate()
+            .find_map(|(pi, x)| {
+                x.equipment
+                    .iter()
+                    .position(|e| e.id == input.equipment_id)
+                    .map(|ei| (pi, ei))
+            })
+            .ok_or_else(|| equipment_not_found(input.equipment_id))?;
+        let before = p.electrical_panels.clone();
+        let panel = &mut p.electrical_panels[pi];
+        panel.equipment.remove(ei);
+        // Les circuits du différentiel retiré n'en ont plus.
+        for c in &mut panel.circuits {
+            if c.rcd_id == Some(input.equipment_id) {
+                c.rcd_id = None;
+            }
+        }
+        Ok(Done {
+            output: Nothing {},
+            inverse: restore(input.doc, before),
+        })
+    }
+}
+
+// --- elec.circuit.create ---------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CircuitCreateInput {
+    pub doc: String,
+    pub panel_id: ProjectId,
+    pub usage: CircuitUsage,
+    /// Section en mm² ; absente : celle du référentiel pour l'usage (REQ-09).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section_mm2: Option<f64>,
+    /// Calibre en A ; absent : celui du référentiel pour l'usage et la section (REQ-09).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub breaker_a: Option<f64>,
+    /// Différentiel du tableau qui protège le circuit (REQ-05).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rcd_id: Option<ProjectId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// Identifiant imposé (rejeu) ; absent : nouvel identifiant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub circuit_id: Option<ProjectId>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct CircuitCreateOutput {
+    pub circuit_id: ProjectId,
+    pub number: u32,
+    pub section_mm2: f64,
+    pub breaker_a: f64,
+    /// Nombre maximal de points du référentiel pour ce circuit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_points: Option<u32>,
+    /// Règles non vérifiées utilisées pour les valeurs proposées.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<RuleWarning>,
+}
+
+pub struct ElecCircuitCreate;
+impl CommandInfo for ElecCircuitCreate {
+    type Input = CircuitCreateInput;
+    type Output = CircuitCreateOutput;
+    const NAME: &'static str = "elec.circuit.create";
+    const SUMMARY_KEY: &'static str = "elec-circuit-create-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "panel_not_found", "invalid_input"];
+}
+
+impl Mutation<Workspace> for ElecCircuitCreate {
+    fn run(
+        &self,
+        input: CircuitCreateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<CircuitCreateOutput>, CommandError> {
+        positive(Self::NAME, "/section_mm2", input.section_mm2)?;
+        positive(Self::NAME, "/breaker_a", input.breaker_a)?;
+        let fresh = ws.new_id();
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let pi = find_panel(p, input.panel_id)?;
+        check_rcd(&p.electrical_panels[pi], input.rcd_id, Self::NAME)?;
+        let id = input.circuit_id.unwrap_or(fresh);
+        if find_circuit(p, id).is_ok() {
+            return Err(invalid(Self::NAME, "/circuit_id"));
+        }
+        let r = rule(p);
+        let mut warnings = Vec::new();
+        let (mut section, mut breaker) = (input.section_mm2, input.breaker_a);
+        if section.is_none() || breaker.is_none() {
+            if let Some(r) = &r {
+                let (s, b) = proposed(r, input.usage, section);
+                section = section.or(s);
+                breaker = breaker.or(b);
+                if let Some(w) = r.warning() {
+                    warnings.push(w);
+                }
+            }
+        }
+        let section = section.ok_or_else(|| invalid(Self::NAME, "/section_mm2"))?;
+        let breaker = breaker.ok_or_else(|| invalid(Self::NAME, "/breaker_a"))?;
+        let before = p.electrical_panels.clone();
+        let panel = &mut p.electrical_panels[pi];
+        panel.circuit_counter += 1;
+        let circuit = ElecCircuit {
+            id,
+            number: panel.circuit_counter,
+            usage: input.usage,
+            section_mm2: section,
+            breaker_a: breaker,
+            rcd_id: input.rcd_id,
+            devices: Vec::new(),
+            label: input.label,
+        };
+        let output = CircuitCreateOutput {
+            circuit_id: id,
+            number: circuit.number,
+            section_mm2: section,
+            breaker_a: breaker,
+            max_points: r.as_ref().and_then(|r| max_points(r, &circuit)),
+            warnings,
+        };
+        panel.circuits.push(circuit);
+        Ok(Done {
+            output,
+            inverse: restore(input.doc, before),
+        })
+    }
+
+    fn recorded_input(&self, input: &Value, output: &CircuitCreateOutput) -> Value {
+        let mut v = input.clone();
+        v["circuit_id"] = Value::String(output.circuit_id.to_string());
+        v["section_mm2"] = output.section_mm2.into();
+        v["breaker_a"] = output.breaker_a.into();
+        v
+    }
+}
+
+// --- elec.circuit.update ---------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CircuitUpdateInput {
+    pub doc: String,
+    pub circuit_id: ProjectId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<CircuitUsage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section_mm2: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub breaker_a: Option<f64>,
+    /// Nouveau différentiel du tableau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rcd_id: Option<ProjectId>,
+    /// Retire le circuit de son différentiel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_rcd: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct CircuitIdOutput {
+    pub circuit_id: ProjectId,
+}
+
+pub struct ElecCircuitUpdate;
+impl CommandInfo for ElecCircuitUpdate {
+    type Input = CircuitUpdateInput;
+    type Output = CircuitIdOutput;
+    const NAME: &'static str = "elec.circuit.update";
+    const SUMMARY_KEY: &'static str = "elec-circuit-update-summary";
+    const ERRORS: &'static [&'static str] =
+        &["doc_not_found", "circuit_not_found", "invalid_input"];
+}
+
+impl Mutation<Workspace> for ElecCircuitUpdate {
+    fn run(
+        &self,
+        input: CircuitUpdateInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<CircuitIdOutput>, CommandError> {
+        positive(Self::NAME, "/section_mm2", input.section_mm2)?;
+        positive(Self::NAME, "/breaker_a", input.breaker_a)?;
+        if input.rcd_id.is_some() && input.no_rcd == Some(true) {
+            return Err(invalid(Self::NAME, "/no_rcd"));
+        }
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (pi, ci) = find_circuit(p, input.circuit_id)?;
+        check_rcd(&p.electrical_panels[pi], input.rcd_id, Self::NAME)?;
+        let before = p.electrical_panels.clone();
+        let c = &mut p.electrical_panels[pi].circuits[ci];
+        if let Some(u) = input.usage {
+            c.usage = u;
+        }
+        if let Some(s) = input.section_mm2 {
+            c.section_mm2 = s;
+        }
+        if let Some(b) = input.breaker_a {
+            c.breaker_a = b;
+        }
+        if input.rcd_id.is_some() {
+            c.rcd_id = input.rcd_id;
+        }
+        if input.no_rcd == Some(true) {
+            c.rcd_id = None;
+        }
+        if let Some(l) = input.label {
+            c.label = Some(l);
+        }
+        Ok(Done {
+            output: CircuitIdOutput {
+                circuit_id: input.circuit_id,
+            },
+            inverse: restore(input.doc, before),
+        })
+    }
+}
+
+// --- elec.circuit.delete ---------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CircuitDeleteInput {
+    pub doc: String,
+    pub circuit_id: ProjectId,
+}
+
+pub struct ElecCircuitDelete;
+impl CommandInfo for ElecCircuitDelete {
+    type Input = CircuitDeleteInput;
+    type Output = Nothing;
+    const NAME: &'static str = "elec.circuit.delete";
+    const SUMMARY_KEY: &'static str = "elec-circuit-delete-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "circuit_not_found"];
+}
+
+impl Mutation<Workspace> for ElecCircuitDelete {
+    fn run(
+        &self,
+        input: CircuitDeleteInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<Nothing>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (pi, ci) = find_circuit(p, input.circuit_id)?;
+        let before = p.electrical_panels.clone();
+        p.electrical_panels[pi].circuits.remove(ci);
+        Ok(Done {
+            output: Nothing {},
+            inverse: restore(input.doc, before),
+        })
+    }
+}
+
+// --- elec.circuit.assign / unassign ----------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AssignInput {
+    pub doc: String,
+    pub circuit_id: ProjectId,
+    /// Appareils électriques à rattacher (S08.1).
+    pub device_ids: Vec<ProjectId>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct Moved {
+    pub device_id: ProjectId,
+    /// Circuit dont l'appareil a été retiré (REQ-04).
+    pub circuit_id: ProjectId,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct AssignOutput {
+    /// Appareils rattachés au circuit par cet appel.
+    pub assigned: Vec<ProjectId>,
+    pub moved_from: Vec<Moved>,
+}
+
+pub struct ElecCircuitAssign;
+impl CommandInfo for ElecCircuitAssign {
+    type Input = AssignInput;
+    type Output = AssignOutput;
+    const NAME: &'static str = "elec.circuit.assign";
+    const SUMMARY_KEY: &'static str = "elec-circuit-assign-summary";
+    const ERRORS: &'static [&'static str] =
+        &["doc_not_found", "circuit_not_found", "device_not_found"];
+}
+
+/// Retire `id` de tous les circuits sauf `keep` ; circuit quitté.
+fn detach(p: &mut Project, id: ProjectId, keep: Option<ProjectId>) -> Option<ProjectId> {
+    let mut from = None;
+    for c in p
+        .electrical_panels
+        .iter_mut()
+        .flat_map(|x| x.circuits.iter_mut())
+        .filter(|c| Some(c.id) != keep)
+    {
+        if let Some(i) = c.devices.iter().position(|d| *d == id) {
+            c.devices.remove(i);
+            from = Some(c.id);
+        }
+    }
+    from
+}
+
+impl Mutation<Workspace> for ElecCircuitAssign {
+    fn run(
+        &self,
+        input: AssignInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<AssignOutput>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let (pi, ci) = find_circuit(p, input.circuit_id)?;
+        for (i, id) in input.device_ids.iter().enumerate() {
+            if device(p, *id).is_none() {
+                return Err(device_not_found(*id, i));
+            }
+        }
+        let before = p.electrical_panels.clone();
+        let mut assigned = Vec::new();
+        let mut moved_from = Vec::new();
+        for id in input.device_ids {
+            if let Some(from) = detach(p, id, Some(input.circuit_id)) {
+                moved_from.push(Moved {
+                    device_id: id,
+                    circuit_id: from,
+                });
+            }
+            let c = &mut p.electrical_panels[pi].circuits[ci];
+            if !c.devices.contains(&id) {
+                c.devices.push(id);
+                assigned.push(id);
+            }
+        }
+        Ok(Done {
+            output: AssignOutput {
+                assigned,
+                moved_from,
+            },
+            inverse: restore(input.doc, before),
+        })
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UnassignInput {
+    pub doc: String,
+    pub device_ids: Vec<ProjectId>,
+}
+
+pub struct ElecCircuitUnassign;
+impl CommandInfo for ElecCircuitUnassign {
+    type Input = UnassignInput;
+    type Output = AssignOutput;
+    const NAME: &'static str = "elec.circuit.unassign";
+    const SUMMARY_KEY: &'static str = "elec-circuit-unassign-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+}
+
+impl Mutation<Workspace> for ElecCircuitUnassign {
+    fn run(
+        &self,
+        input: UnassignInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<AssignOutput>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let before = p.electrical_panels.clone();
+        let mut moved_from = Vec::new();
+        for id in input.device_ids {
+            if let Some(from) = detach(p, id, None) {
+                moved_from.push(Moved {
+                    device_id: id,
+                    circuit_id: from,
+                });
+            }
+        }
+        Ok(Done {
+            output: AssignOutput {
+                assigned: Vec::new(),
+                moved_from,
+            },
+            inverse: restore(input.doc, before),
+        })
+    }
+}
+
+// --- elec.circuit.list -----------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListInput {
+    pub doc: String,
+    #[serde(default)]
+    pub panel_id: Option<ProjectId>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedCircuit {
+    pub circuit_id: ProjectId,
+    pub panel_id: ProjectId,
+    pub number: u32,
+    pub usage: CircuitUsage,
+    pub section_mm2: f64,
+    pub breaker_a: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rcd_id: Option<ProjectId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// Appareils rattachés qui existent encore.
+    pub devices: Vec<ProjectId>,
+    /// Points d'utilisation (un par socle ou par point, REQ-11).
+    pub points: u32,
+    /// Maximum du référentiel pour ce circuit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_points: Option<u32>,
+    /// Plus de points que le maximum (REQ-11).
+    pub overloaded: bool,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListOutput {
+    pub circuits: Vec<ListedCircuit>,
+    /// Points d'utilisation rattachés à aucun circuit (REQ-10), par niveau puis ordre de pose.
+    pub unassigned: Vec<ProjectId>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<RuleWarning>,
+}
+
+pub struct ElecCircuitList;
+impl CommandInfo for ElecCircuitList {
+    type Input = ListInput;
+    type Output = ListOutput;
+    const NAME: &'static str = "elec.circuit.list";
+    const SUMMARY_KEY: &'static str = "elec-circuit-list-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "panel_not_found"];
+}
+
+/// Circuits listés d'un tableau.
+pub fn listed(p: &Project, panel: &ElecPanel, r: Option<&Resolved<'_>>) -> Vec<ListedCircuit> {
+    panel
+        .circuits
+        .iter()
+        .map(|c| {
+            let points = points(p, c);
+            let max = r.and_then(|r| max_points(r, c));
+            ListedCircuit {
+                circuit_id: c.id,
+                panel_id: panel.id,
+                number: c.number,
+                usage: c.usage,
+                section_mm2: c.section_mm2,
+                breaker_a: c.breaker_a,
+                rcd_id: c.rcd_id,
+                label: c.label.clone(),
+                devices: c
+                    .devices
+                    .iter()
+                    .copied()
+                    .filter(|id| device(p, *id).is_some())
+                    .collect(),
+                points,
+                max_points: max,
+                overloaded: max.is_some_and(|m| points > m),
+            }
+        })
+        .collect()
+}
+
+impl Query<Workspace> for ElecCircuitList {
+    fn run(&self, input: ListInput, ws: &Workspace) -> Result<ListOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        if let Some(id) = input.panel_id {
+            find_panel(p, id)?;
+        }
+        let r = rule(p);
+        let mut warnings = Vec::new();
+        match &r {
+            Some(r) => warnings.extend(r.warning()),
+            None => warnings.push(RuleWarning {
+                code: "rule_missing_for_country".into(),
+                rule_id: format!(
+                    "{}.electrical.circuits",
+                    p.locale.jurisdiction.to_lowercase()
+                ),
+            }),
+        }
+        let circuits = p
+            .electrical_panels
+            .iter()
+            .filter(|x| input.panel_id.is_none_or(|id| id == x.id))
+            .flat_map(|x| listed(p, x, r.as_ref()))
+            .collect();
+        let unassigned = p
+            .levels
+            .iter()
+            .flat_map(|l| l.electrical_devices.iter())
+            .filter(|d| is_point(d.kind) && circuit_of(p, d.id).is_none())
+            .map(|d| d.id)
+            .collect();
+        Ok(ListOutput {
+            circuits,
+            unassigned,
+            warnings,
+        })
+    }
+}
+
+// --- elec.panel.list -------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PanelListInput {
+    pub doc: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct PanelListOutput {
+    pub panels: Vec<ElecPanel>,
+}
+
+pub struct ElecPanelList;
+impl CommandInfo for ElecPanelList {
+    type Input = PanelListInput;
+    type Output = PanelListOutput;
+    const NAME: &'static str = "elec.panel.list";
+    const SUMMARY_KEY: &'static str = "elec-panel-list-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found"];
+}
+
+impl Query<Workspace> for ElecPanelList {
+    fn run(&self, input: PanelListInput, ws: &Workspace) -> Result<PanelListOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        Ok(PanelListOutput {
+            panels: p.electrical_panels.clone(),
+        })
+    }
+}
+
+// --- Schéma unifilaire -----------------------------------------------------------------------
+
+/// Hauteur des textes du schéma, en mm papier.
+pub const DIAGRAM_TEXT_MM: f64 = 2.5;
+/// Largeur d'une colonne (circuit, équipement), en mm papier.
+pub const DIAGRAM_COLUMN_MM: f64 = 22.0;
+
+/// Trait du schéma unifilaire, en mm papier (y vers le haut).
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct DiagramLine {
+    pub a: [f64; 2],
+    pub b: [f64; 2],
+    /// Protection ou circuit dessiné ; absent pour un trait d'ensemble.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub object_id: Option<ProjectId>,
+}
+
+/// Texte du schéma : coin bas gauche, en mm papier.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct DiagramText {
+    pub at: [f64; 2],
+    pub text: String,
+    pub height_mm: f64,
+}
+
+/// Schéma unifilaire d'un tableau (REQ-07).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, JsonSchema)]
+pub struct Diagram {
+    pub lines: Vec<DiagramLine>,
+    pub texts: Vec<DiagramText>,
+    /// Emprise `[xmin, ymin, xmax, ymax]` en mm papier.
+    pub bbox: [f64; 4],
+}
+
+/// Nombre sans zéro inutile, virgule décimale sauf en anglais.
+fn num(v: f64, lang: &str) -> String {
+    let s = format!("{}", (v * 100.0).round() / 100.0);
+    if lang == "en" {
+        s
+    } else {
+        s.replace('.', ",")
+    }
+}
+
+fn t(lang: &str, key: &str, params: &[(&str, String)]) -> String {
+    let mut m = Map::new();
+    for (k, v) in params {
+        m.insert((*k).into(), Value::String(v.clone()));
+    }
+    crate::i18n::translate(lang, key, &m)
+}
+
+/// Libellé d'un usage de circuit, coupé en lignes de 12 caractères au plus.
+fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for w in text.split_whitespace() {
+        match out.last_mut() {
+            Some(l) if l.chars().count() + 1 + w.chars().count() <= width => {
+                l.push(' ');
+                l.push_str(w);
+            }
+            _ => out.push(w.to_owned()),
+        }
+    }
+    out
+}
+
+struct Pen {
+    d: Diagram,
+}
+
+impl Pen {
+    fn line(&mut self, a: [f64; 2], b: [f64; 2], object_id: Option<ProjectId>) {
+        self.d.lines.push(DiagramLine { a, b, object_id });
+    }
+    fn rect(&mut self, x0: f64, y0: f64, x1: f64, y1: f64, id: Option<ProjectId>) {
+        self.line([x0, y0], [x1, y0], id);
+        self.line([x1, y0], [x1, y1], id);
+        self.line([x1, y1], [x0, y1], id);
+        self.line([x0, y1], [x0, y0], id);
+    }
+    fn text(&mut self, at: [f64; 2], text: String) {
+        self.d.texts.push(DiagramText {
+            at,
+            text,
+            height_mm: DIAGRAM_TEXT_MM,
+        });
+    }
+    /// Lignes de texte empilées vers le bas depuis `top`.
+    fn lines(&mut self, x: f64, top: f64, texts: Vec<String>) -> f64 {
+        let mut y = top;
+        for s in texts {
+            y -= DIAGRAM_TEXT_MM * 1.6;
+            self.text([x, y], s);
+        }
+        y
+    }
+}
+
+/// Schéma unifilaire d'un tableau (REQ-07) : arrivée, barre principale, puis un groupe par
+/// différentiel (son symbole, sa barre et ses circuits), les circuits sans différentiel, et les
+/// autres équipements. Chaque circuit : disjoncteur, numéro, calibre, section, usage, points.
+pub fn diagram(p: &Project, panel: &ElecPanel) -> Diagram {
+    let lang = crate::notes::language(p);
+    let r = rule(p);
+    let listed: BTreeMap<ProjectId, ListedCircuit> = listed(p, panel, r.as_ref())
+        .into_iter()
+        .map(|c| (c.circuit_id, c))
+        .collect();
+    let col = DIAGRAM_COLUMN_MM;
+    let mut pen = Pen {
+        d: Diagram::default(),
+    };
+    // Groupes : différentiels dans l'ordre du tableau, puis circuits sans différentiel.
+    let rcds: Vec<&PanelEquipment> = panel
+        .equipment
+        .iter()
+        .filter(|e| e.kind == PanelEquipmentKind::Rcd)
+        .collect();
+    let mut groups: Vec<(Option<&PanelEquipment>, Vec<&ElecCircuit>)> = rcds
+        .iter()
+        .map(|e| {
+            let cs = panel
+                .circuits
+                .iter()
+                .filter(|c| c.rcd_id == Some(e.id))
+                .collect();
+            (Some(*e), cs)
+        })
+        .collect();
+    let free: Vec<&ElecCircuit> = panel
+        .circuits
+        .iter()
+        .filter(|c| c.rcd_id.is_none_or(|id| !rcds.iter().any(|e| e.id == id)))
+        .collect();
+    if !free.is_empty() {
+        groups.push((None, free));
+    }
+    let others: Vec<&PanelEquipment> = panel
+        .equipment
+        .iter()
+        .filter(|e| e.kind != PanelEquipmentKind::Rcd)
+        .collect();
+    // Colonnes de chaque groupe, puis des autres équipements.
+    let widths: Vec<f64> = groups
+        .iter()
+        .map(|(_, cs)| col * cs.len().max(1) as f64)
+        .collect();
+    // Demi-colonne d'écart avant les autres équipements, pour le libellé du dernier groupe.
+    let gap = if others.is_empty() { 0.0 } else { col / 2.0 };
+    let total = widths.iter().sum::<f64>() + gap + col * others.len() as f64;
+    let total = total.max(col);
+    // Titre et arrivée.
+    let (bus_y, feed_top) = (-20.0, 0.0);
+    pen.text([0.0, 6.0], panel.name.clone());
+    pen.line([col / 2.0, feed_top], [col / 2.0, bus_y], None);
+    pen.text(
+        [col / 2.0 + 2.0, -8.0],
+        t(&lang, "elec-diagram-supply", &[]),
+    );
+    pen.line(
+        [col / 2.0, bus_y],
+        [total - col / 2.0, bus_y],
+        Some(panel.id),
+    );
+    let mut x = 0.0;
+    let mut bottom: f64 = bus_y;
+    for ((rcd, circuits), w) in groups.iter().zip(&widths) {
+        let x_mid0 = x + col / 2.0;
+        let sub_y = match rcd {
+            Some(e) => {
+                // Différentiel : boîte sur la descente, libellé à droite.
+                let id = Some(e.id);
+                pen.line([x_mid0, bus_y], [x_mid0, bus_y - 6.0], id);
+                pen.rect(x_mid0 - 3.0, bus_y - 6.0, x_mid0 + 3.0, bus_y - 14.0, id);
+                pen.line(
+                    [x_mid0 - 3.0, bus_y - 14.0],
+                    [x_mid0 + 3.0, bus_y - 6.0],
+                    id,
+                );
+                pen.line([x_mid0, bus_y - 14.0], [x_mid0, bus_y - 20.0], id);
+                let rcd_type = e.rcd_type.map(name_of).unwrap_or_default();
+                pen.lines(
+                    x_mid0 + 4.5,
+                    bus_y - 4.0,
+                    vec![
+                        t(
+                            &lang,
+                            "elec-diagram-rcd",
+                            &[("rating", num(e.rating_a.unwrap_or(0.0), &lang))],
+                        ),
+                        t(
+                            &lang,
+                            "elec-diagram-rcd-detail",
+                            &[
+                                ("sensitivity", e.sensitivity_ma.unwrap_or(0).to_string()),
+                                ("type", rcd_type),
+                            ],
+                        ),
+                    ],
+                );
+                bus_y - 20.0
+            }
+            None => {
+                pen.line([x_mid0, bus_y], [x_mid0, bus_y - 20.0], None);
+                pen.lines(
+                    x_mid0 + 2.0,
+                    bus_y - 6.0,
+                    wrap(&t(&lang, "elec-diagram-no-rcd", &[]), 11),
+                );
+                bus_y - 20.0
+            }
+        };
+        if circuits.len() > 1 {
+            pen.line(
+                [x_mid0, sub_y],
+                [x + w - col / 2.0, sub_y],
+                rcd.map(|e| e.id),
+            );
+        }
+        for (k, c) in circuits.iter().enumerate() {
+            let cx = x + col * k as f64 + col / 2.0;
+            let id = Some(c.id);
+            // Disjoncteur : trait interrompu par un contact incliné et une croix.
+            pen.line([cx, sub_y], [cx, sub_y - 6.0], id);
+            pen.line([cx, sub_y - 6.0], [cx + 3.0, sub_y - 12.0], id);
+            pen.line([cx - 1.2, sub_y - 7.2], [cx + 1.2, sub_y - 4.8], id);
+            pen.line([cx - 1.2, sub_y - 4.8], [cx + 1.2, sub_y - 7.2], id);
+            pen.line([cx, sub_y - 12.0], [cx, sub_y - 22.0], id);
+            let l = &listed[&c.id];
+            let mut texts = vec![
+                t(
+                    &lang,
+                    "elec-diagram-circuit",
+                    &[("number", c.number.to_string())],
+                ),
+                t(
+                    &lang,
+                    "elec-diagram-breaker",
+                    &[("rating", num(c.breaker_a, &lang))],
+                ),
+                t(
+                    &lang,
+                    "elec-diagram-section",
+                    &[("section", num(c.section_mm2, &lang))],
+                ),
+            ];
+            let usage = c.label.clone().unwrap_or_else(|| {
+                t(
+                    &lang,
+                    &format!("elec-circuit-usage-{}", name_of(c.usage)),
+                    &[],
+                )
+            });
+            texts.extend(wrap(&usage, 11));
+            texts.push(match l.max_points {
+                Some(m) => t(
+                    &lang,
+                    "elec-diagram-points-max",
+                    &[("points", l.points.to_string()), ("max", m.to_string())],
+                ),
+                None => t(
+                    &lang,
+                    "elec-diagram-points",
+                    &[("points", l.points.to_string())],
+                ),
+            });
+            let y = pen.lines(cx - col / 2.0 + 1.0, sub_y - 22.0, texts);
+            bottom = bottom.min(y);
+        }
+        if circuits.is_empty() {
+            bottom = bottom.min(sub_y);
+        }
+        x += w;
+    }
+    x += gap;
+    for e in others {
+        let cx = x + col / 2.0;
+        let id = Some(e.id);
+        pen.line([cx, bus_y], [cx, bus_y - 6.0], id);
+        pen.rect(cx - 4.0, bus_y - 6.0, cx + 4.0, bus_y - 14.0, id);
+        let mut texts = wrap(
+            &t(
+                &lang,
+                &format!("elec-panel-equipment-{}", name_of(e.kind)),
+                &[],
+            ),
+            11,
+        );
+        if let Some(a) = e.rating_a {
+            texts.push(t(
+                &lang,
+                "elec-diagram-breaker",
+                &[("rating", num(a, &lang))],
+            ));
+        }
+        if let Some(l) = &e.label {
+            texts.push(l.clone());
+        }
+        let y = pen.lines(cx - col / 2.0 + 1.0, bus_y - 16.0, texts);
+        bottom = bottom.min(y);
+        x += col;
+    }
+    let mut d = pen.d;
+    d.bbox = [
+        -2.0,
+        bottom - 2.0,
+        total.max(x) + 30.0,
+        6.0 + DIAGRAM_TEXT_MM + 2.0,
+    ];
+    d
+}
+
+/// Tableau dont l'identifiant sert de vue (schéma unifilaire).
+pub fn by_view<'a>(p: &'a Project, id: &str) -> Option<&'a ElecPanel> {
+    let id: ProjectId = id.parse().ok()?;
+    p.electrical_panels.iter().find(|x| x.id == id)
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DiagramInput {
+    pub doc: String,
+    pub panel_id: ProjectId,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct DiagramOutput {
+    /// Identifiant de vue du schéma (celui du tableau) : à poser sur une feuille ou à rendre par
+    /// `view.render`.
+    pub view_id: ProjectId,
+    /// Taille du schéma sur le papier `[largeur, hauteur]` en mm (échelle 1:1).
+    pub paper_mm: [f64; 2],
+    pub diagram: Diagram,
+}
+
+pub struct ElecPanelDiagram;
+impl CommandInfo for ElecPanelDiagram {
+    type Input = DiagramInput;
+    type Output = DiagramOutput;
+    const NAME: &'static str = "elec.panel.diagram";
+    const SUMMARY_KEY: &'static str = "elec-panel-diagram-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "panel_not_found"];
+}
+
+impl Query<Workspace> for ElecPanelDiagram {
+    fn run(&self, input: DiagramInput, ws: &Workspace) -> Result<DiagramOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        let pi = find_panel(p, input.panel_id)?;
+        let d = diagram(p, &p.electrical_panels[pi]);
+        Ok(DiagramOutput {
+            view_id: input.panel_id,
+            paper_mm: [d.bbox[2] - d.bbox[0], d.bbox[3] - d.bbox[1]],
+            diagram: d,
+        })
+    }
+}
+
+pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_mutation(ElecPanelCreate)?;
+    reg.register_mutation(ElecPanelUpdate)?;
+    reg.register_mutation(ElecPanelDelete)?;
+    reg.register_mutation(ElecPanelRestore)?;
+    reg.register_mutation(ElecPanelAddDevice)?;
+    reg.register_mutation(ElecPanelRemoveDevice)?;
+    reg.register_query(ElecPanelList)?;
+    reg.register_query(ElecPanelDiagram)?;
+    reg.register_mutation(ElecCircuitCreate)?;
+    reg.register_mutation(ElecCircuitUpdate)?;
+    reg.register_mutation(ElecCircuitDelete)?;
+    reg.register_mutation(ElecCircuitAssign)?;
+    reg.register_mutation(ElecCircuitUnassign)?;
+    reg.register_query(ElecCircuitList)?;
+    Ok(())
+}

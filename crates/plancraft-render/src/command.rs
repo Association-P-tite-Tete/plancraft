@@ -357,6 +357,11 @@ impl Query<Workspace> for ViewRender {
             let (scene, bbox) = crate::section::section_scene(p, s)?;
             return self.render_drawing(scene, bbox, s.id, s.scale, [w.max(1), h.max(1)]);
         }
+        // Schéma unifilaire d'un tableau (S08.3/REQ-07) : l'identifiant du tableau sert de vue.
+        if let Some(x) = plancraft_commands::elec_circuit::by_view(p, &input.view) {
+            let (scene, bbox) = crate::elec::diagram_scene(p, x);
+            return self.render_drawing(scene, bbox, x.id, 1, [w.max(1), h.max(1)]);
+        }
         let d = plan_drawing(ws, &input, [w.max(1), h.max(1)])?;
         let mut guard = self.renderer()?;
         let img = guard.as_mut().expect("rendu créé").render_full(

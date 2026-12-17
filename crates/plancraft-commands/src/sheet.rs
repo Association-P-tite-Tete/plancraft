@@ -87,6 +87,8 @@ pub enum PlacedView<'a> {
     Plan(&'a SavedView),
     Elevation(&'a Elevation),
     Section(&'a Section),
+    /// Schéma unifilaire d'un tableau électrique (S08.3), dessiné à l'échelle 1:1.
+    Diagram(&'a plancraft_model::ElecPanel),
 }
 
 impl PlacedView<'_> {
@@ -96,6 +98,7 @@ impl PlacedView<'_> {
             Self::Plan(v) => v.scale,
             Self::Elevation(e) => e.scale,
             Self::Section(s) => s.scale,
+            Self::Diagram(_) => 1,
         }
     }
 
@@ -104,6 +107,7 @@ impl PlacedView<'_> {
             Self::Plan(v) => &v.name,
             Self::Elevation(e) => &e.name,
             Self::Section(s) => &s.name,
+            Self::Diagram(d) => &d.name,
         }
     }
 
@@ -112,6 +116,7 @@ impl PlacedView<'_> {
             Self::Plan(_) => PlacedKind::Plan,
             Self::Elevation(_) => PlacedKind::Elevation,
             Self::Section(_) => PlacedKind::Section,
+            Self::Diagram(_) => PlacedKind::Diagram,
         }
     }
 }
@@ -123,11 +128,13 @@ pub enum PlacedKind {
     Plan,
     Elevation,
     Section,
+    /// Schéma unifilaire d'un tableau électrique (S08.3).
+    Diagram,
     /// La vue posée n'existe plus (élévation ou coupe supprimée) : cadre vide.
     Missing,
 }
 
-/// Vue enregistrée, élévation ou coupe d'identifiant `id`.
+/// Vue enregistrée, élévation, coupe ou schéma unifilaire d'identifiant `id`.
 pub fn placed_view(p: &Project, id: ProjectId) -> Option<PlacedView<'_>> {
     if let Some(v) = p.views.iter().find(|v| v.id == id) {
         return Some(PlacedView::Plan(v));
@@ -135,10 +142,13 @@ pub fn placed_view(p: &Project, id: ProjectId) -> Option<PlacedView<'_>> {
     if let Some(e) = p.elevations.iter().find(|e| e.id == id) {
         return Some(PlacedView::Elevation(e));
     }
-    p.sections
+    if let Some(s) = p.sections.iter().find(|s| s.id == id) {
+        return Some(PlacedView::Section(s));
+    }
+    p.electrical_panels
         .iter()
-        .find(|s| s.id == id)
-        .map(PlacedView::Section)
+        .find(|x| x.id == id)
+        .map(PlacedView::Diagram)
 }
 
 /// Niveau dessiné par une vue enregistrée posée sur une feuille : le sien, sinon le niveau le
@@ -195,6 +205,7 @@ pub fn view_extent(p: &Project, v: PlacedView<'_>) -> Option<[f64; 4]> {
         PlacedView::Section(s) => crate::section::drawing(p, s)
             .ok()
             .and_then(|d| union(None, d.bbox)),
+        PlacedView::Diagram(x) => union(None, crate::elec_circuit::diagram(p, x).bbox),
     }
 }
 

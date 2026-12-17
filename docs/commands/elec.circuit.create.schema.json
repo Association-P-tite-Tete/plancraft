@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée un circuit dans un tableau ; sans section ni calibre, ceux du référentiel pour l'usage du circuit.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "panel_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "CircuitUsage": {
+        "description": "Usage d'un circuit (S08.3/REQ-02) : il choisit la section et le calibre proposés.",
+        "oneOf": [
+          {
+            "enum": [
+              "lighting",
+              "sockets",
+              "oven",
+              "washing_machine",
+              "dishwasher",
+              "dryer",
+              "freezer",
+              "water_heater",
+              "heating",
+              "shutters",
+              "ventilation",
+              "other"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "worktop_sockets",
+            "description": "Prises du plan de travail de la cuisine.",
+            "type": "string"
+          },
+          {
+            "const": "cooking",
+            "description": "Plaque de cuisson ou cuisinière.",
+            "type": "string"
+          },
+          {
+            "const": "ev_charging",
+            "description": "Recharge de véhicule électrique.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "breaker_a": {
+        "description": "Calibre en A ; absent : celui du référentiel pour l'usage et la section (REQ-09).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "circuit_id": {
+        "description": "Identifiant imposé (rejeu) ; absent : nouvel identifiant.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "doc": {
+        "type": "string"
+      },
+      "label": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "panel_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "rcd_id": {
+        "description": "Différentiel du tableau qui protège le circuit (REQ-05).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "section_mm2": {
+        "description": "Section en mm² ; absente : celle du référentiel pour l'usage (REQ-09).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "usage": {
+        "$ref": "#/$defs/CircuitUsage"
+      }
+    },
+    "required": [
+      "doc",
+      "panel_id",
+      "usage"
+    ],
+    "title": "CircuitCreateInput",
+    "type": "object"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "breaker_a": {
+        "format": "double",
+        "type": "number"
+      },
+      "circuit_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "max_points": {
+        "description": "Nombre maximal de points du référentiel pour ce circuit.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "number": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "section_mm2": {
+        "format": "double",
+        "type": "number"
+      },
+      "warnings": {
+        "description": "Règles non vérifiées utilisées pour les valeurs proposées.",
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "circuit_id",
+      "number",
+      "section_mm2",
+      "breaker_a",
+      "warnings"
+    ],
+    "title": "CircuitCreateOutput",
+    "type": "object"
+  },
+  "title": "elec.circuit.create"
+}

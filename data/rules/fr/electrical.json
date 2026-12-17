@@ -1,0 +1,303 @@
+{
+  "comment": "Pack France, domaine électricité (S08.3). Sections, calibres et nombre maximal de points par circuit, selon l'usage du circuit, pour le logement. Valeurs tirées des guides techniques publics de fabricants et d'organismes rassemblés dans docs/research/electricite-logement-sources-publiques.md (série 2024 relevée par Cédric, édition 2002/A3) ; norme NF C 15-100 non consultée (payante), aucun extrait recopié. Non vérifiées : contrôle sur le texte par S18.5. L'amendement A5 (2015 à 2025) n'est pas saisi : un projet de cette période reçoit les valeurs de l'A3.",
+  "rules": [
+    {
+      "id": "fr.electrical.circuits",
+      "country": "FR",
+      "domain": "electrical",
+      "summary": {
+        "fr": "Circuits du logement : section des conducteurs, calibre du disjoncteur et nombre maximal de points d'utilisation (1 socle = 1 point) selon l'usage du circuit. Les prises en 1,5 mm² ont leur propre maximum (sockets_small).",
+        "en": "Dwelling circuits: conductor cross-section, breaker rating and maximum number of outlets (1 socket = 1 outlet) by circuit use. Sockets wired in 1.5 mm² have their own maximum (sockets_small)."
+      },
+      "nature": "regulation",
+      "versions": [
+        {
+          "valid_from": "1900-01-01",
+          "valid_until": "2025-09-01",
+          "parameters": {
+            "lighting_section": {
+              "value": 1.5,
+              "unit": "mm2"
+            },
+            "lighting_breaker": {
+              "value": 16,
+              "unit": "A"
+            },
+            "lighting_max_points": {
+              "value": 8
+            },
+            "sockets_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "sockets_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "sockets_max_points": {
+              "value": 8
+            },
+            "worktop_sockets_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "worktop_sockets_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "worktop_sockets_max_points": {
+              "value": 8
+            },
+            "cooking_section": {
+              "value": 6,
+              "unit": "mm2"
+            },
+            "cooking_breaker": {
+              "value": 32,
+              "unit": "A"
+            },
+            "cooking_max_points": {
+              "value": 1
+            },
+            "oven_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "oven_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "oven_max_points": {
+              "value": 1
+            },
+            "washing_machine_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "washing_machine_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "washing_machine_max_points": {
+              "value": 1
+            },
+            "dishwasher_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "dishwasher_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "dishwasher_max_points": {
+              "value": 1
+            },
+            "dryer_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "dryer_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "dryer_max_points": {
+              "value": 1
+            },
+            "freezer_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "freezer_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "freezer_max_points": {
+              "value": 1
+            },
+            "water_heater_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "water_heater_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "water_heater_max_points": {
+              "value": 1
+            },
+            "sockets_small_max_points": {
+              "value": 5
+            },
+            "sockets_small_section": {
+              "value": 1.5,
+              "unit": "mm2"
+            },
+            "sockets_small_breaker": {
+              "value": 16,
+              "unit": "A"
+            }
+          },
+          "source": {
+            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics (docs/research/electricite-logement-sources-publiques.md)",
+            "article": "circuits terminaux du logement",
+            "version": "2002/A3 (à confirmer)"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2025-09-01",
+          "parameters": {
+            "lighting_section": {
+              "value": 1.5,
+              "unit": "mm2"
+            },
+            "lighting_breaker": {
+              "value": 16,
+              "unit": "A"
+            },
+            "lighting_max_points": {
+              "value": 8
+            },
+            "sockets_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "sockets_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "sockets_max_points": {
+              "value": 12
+            },
+            "worktop_sockets_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "worktop_sockets_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "worktop_sockets_max_points": {
+              "value": 6
+            },
+            "cooking_section": {
+              "value": 6,
+              "unit": "mm2"
+            },
+            "cooking_breaker": {
+              "value": 32,
+              "unit": "A"
+            },
+            "cooking_max_points": {
+              "value": 1
+            },
+            "oven_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "oven_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "oven_max_points": {
+              "value": 1
+            },
+            "washing_machine_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "washing_machine_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "washing_machine_max_points": {
+              "value": 1
+            },
+            "dishwasher_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "dishwasher_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "dishwasher_max_points": {
+              "value": 1
+            },
+            "dryer_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "dryer_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "dryer_max_points": {
+              "value": 1
+            },
+            "freezer_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "freezer_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "freezer_max_points": {
+              "value": 1
+            },
+            "water_heater_section": {
+              "value": 2.5,
+              "unit": "mm2"
+            },
+            "water_heater_breaker": {
+              "value": 20,
+              "unit": "A"
+            },
+            "water_heater_max_points": {
+              "value": 1
+            },
+            "sockets_small_max_points": {
+              "value": 8
+            },
+            "sockets_small_section": {
+              "value": 1.5,
+              "unit": "mm2"
+            },
+            "sockets_small_breaker": {
+              "value": 16,
+              "unit": "A"
+            }
+          },
+          "source": {
+            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé Cédric)",
+            "article": "circuits terminaux du logement",
+            "version": "série 2024 (à confirmer)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "prises en 2,5 mm², série 2024",
+          "date": "2026-12-17",
+          "parameters": {
+            "sockets_section": 2.5,
+            "sockets_breaker": 20,
+            "sockets_max_points": 12,
+            "cooking_section": 6,
+            "cooking_breaker": 32
+          }
+        },
+        {
+          "name": "prises en 2,5 mm², édition 2002/A3",
+          "date": "2014-06-01",
+          "parameters": {
+            "sockets_max_points": 8,
+            "sockets_small_max_points": 5
+          }
+        }
+      ]
+    }
+  ]
+}

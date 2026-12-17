@@ -4,10 +4,10 @@
 //! (S08.2/REQ-02) sont des traits courbes de la commande vers chaque point commandé.
 
 use plancraft_commands::elec::{placement, symbol, Primitive};
-use plancraft_model::{ElecDevice, Level, Project};
+use plancraft_model::{ElecDevice, Level, Project, ProjectId};
 
 use crate::model::fingerprint;
-use crate::scene::{Item, Point, Shape};
+use crate::scene::{Item, Point, Scene, Shape};
 use crate::text::{self, Align};
 
 /// Pas angulaire des cercles et arcs dessinés, en degrés.
@@ -152,4 +152,100 @@ pub fn primitive_strokes(
         }
     }
     (out, top)
+}
+
+/// Scène du schéma unifilaire d'un tableau (S08.3/REQ-07), en mm papier, au « niveau » de
+/// l'identifiant du tableau ; et l'emprise à cadrer.
+pub fn diagram_scene(p: &Project, panel: &plancraft_model::ElecPanel) -> (Scene, [f64; 4]) {
+    let d = plancraft_commands::elec_circuit::diagram(p, panel);
+    let mut items = Vec::new();
+    for l in &d.lines {
+        let line = vec![l.a, l.b];
+        items.push(Item {
+            text: None,
+            object_id: l.object_id.unwrap_or(panel.id),
+            level_id: panel.id,
+            category: "diagram".into(),
+            version: fingerprint(&line),
+            shape: Shape::Polyline(line),
+            layers: Vec::new(),
+            stroke: true,
+        });
+    }
+    for t in &d.texts {
+        for s in text::strokes(&t.text, t.at, t.height_mm, Align::Left) {
+            items.push(Item {
+                text: None,
+                object_id: ProjectId::nil(),
+                level_id: panel.id,
+                category: "text".into(),
+                version: fingerprint(&s),
+                shape: Shape::Polyline(s),
+                layers: Vec::new(),
+                stroke: true,
+            });
+        }
+        items.push(text::anchor_item(
+            panel.id,
+            ProjectId::nil(),
+            &t.text,
+            text::anchor_points(&t.text, t.at, t.height_mm, Align::Left),
+        ));
+    }
+    (
+        Scene {
+            items,
+            ..Default::default()
+        },
+        d.bbox,
+    )
+}
+
+/// Hauteur du numéro de circuit près d'un appareil, en mm (S08.3/REQ-08).
+pub const CIRCUIT_TEXT_MM: f64 = 110.0;
+/// Décalage du numéro de circuit depuis le point de l'appareil, en mm.
+const CIRCUIT_TEXT_OFFSET: f64 = 140.0;
+
+/// Numéros de circuit près des appareils rattachés d'un niveau (S08.3/REQ-08) : `C<n>`, préfixé
+/// du rang du tableau quand le projet en a plusieurs.
+pub fn circuit_marks(p: &Project, level: &Level) -> Vec<Item> {
+    let mut out = Vec::new();
+    let many = p.electrical_panels.len() > 1;
+    for d in &level.electrical_devices {
+        let Some((panel, c)) = plancraft_commands::elec_circuit::circuit_of(p, d.id) else {
+            continue;
+        };
+        let label = if many {
+            let rank = p
+                .electrical_panels
+                .iter()
+                .position(|x| x.id == panel.id)
+                .unwrap_or(0)
+                + 1;
+            format!("{rank}.C{}", c.number)
+        } else {
+            format!("C{}", c.number)
+        };
+        let (at, _) = placement(level, &p.wall_types, d);
+        let at = [at[0] + CIRCUIT_TEXT_OFFSET, at[1] + CIRCUIT_TEXT_OFFSET];
+        for s in text::strokes(&label, at, CIRCUIT_TEXT_MM, Align::Left) {
+            out.push(Item {
+                text: None,
+                object_id: c.id,
+                level_id: level.id,
+                category: "circuit_mark".into(),
+                version: fingerprint(&s),
+                shape: Shape::Polyline(s),
+                layers: Vec::new(),
+                stroke: true,
+            });
+        }
+        out.push(text::anchor_item(
+            level.id,
+            c.id,
+            &label,
+            text::anchor_points(&label, at, CIRCUIT_TEXT_MM, Align::Left),
+        ));
+    }
+    out
 }
