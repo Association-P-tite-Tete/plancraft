@@ -42,7 +42,7 @@ pub struct Part {
     pub object_id: ProjectId,
     pub level_id: ProjectId,
     /// `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`,
-    /// `floor` (sol fini d'une pièce), `finish` (pellicule de finition d'une face), `furniture`
+    /// `floor` (sol fini d'une pièce), `roof` (pan de toiture), `finish` (pellicule de finition d'une face), `furniture`
     /// (objet de bibliothèque), `ground`.
     pub category: &'static str,
     /// Matériau de `data/materials.json` (couleur, REQ-06) ; absent : couleur de la catégorie.
@@ -282,6 +282,7 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         floors(p, level, &mut parts);
         objects(level, &mut parts);
         cabinets(level, &mut parts);
+        roofs(p, level, &mut parts);
         worktops(p, level, &mut parts);
         appliances(p, level, &mut parts);
     }
@@ -1006,6 +1007,32 @@ fn finish_rgba(p: &Project, h: Holder<'_>, face: &str) -> Option<([u8; 4], Look)
         .map(|c| (c, Look::Finish(m)))
 }
 
+/// Toitures (S15.4/REQ-09) : chaque pan en dalle inclinée de l'épaisseur du complexe ; murs
+/// pignons prolongés jusqu'au rampant (morceaux du mur, REQ-07).
+fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    for g in plancraft_geom::roof::level_roofs(p, level) {
+        let mut part = Part::new(g.roof_id, level.id, "roof", None);
+        for (_, face) in g.faces() {
+            polygon(&mut part, &face);
+        }
+        parts.push(part);
+        for gable in &g.gables {
+            let mut part = Part::new(gable.wall_id, level.id, "wall", None);
+            for face in gable.faces() {
+                polygon(&mut part, &face);
+            }
+            parts.push(part);
+        }
+    }
+}
+
+/// Polygone plan convexe en éventail, dans l'ordre de ses sommets.
+fn polygon(part: &mut Part, pts: &[P3]) {
+    for k in 1..pts.len().saturating_sub(1) {
+        part.push(pts[0], pts[k], pts[k + 1]);
+    }
+}
+
 /// Couleur de base d'un morceau (REQ-06) : celle de sa finition, sinon de son matériau, sinon
 /// celle de sa catégorie.
 pub fn color(part: &Part) -> [f32; 4] {
@@ -1030,6 +1057,7 @@ pub fn color(part: &Part) -> [f32; 4] {
         "glass" => [0.60, 0.76, 0.88],
         "door" => [0.78, 0.66, 0.50],
         "guardrail" => [0.40, 0.40, 0.42],
+        "roof" => [0.62, 0.33, 0.24],
         "ground" => [0.69, 0.76, 0.60],
         _ => [0.8, 0.8, 0.8],
     };

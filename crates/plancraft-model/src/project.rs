@@ -788,12 +788,56 @@ pub struct Level {
     /// Meubles de cuisine du niveau (S10.1) : caissons paramétriques et fileurs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cabinets: Vec<Cabinet>,
+    /// Toitures posées sur les murs extérieurs du niveau (S15.4) : paramètres seuls ; pans,
+    /// débords et pignons sont recalculés depuis les murs à chaque lecture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roofs: Vec<Roof>,
     /// Plans de travail du niveau (S10.2), avec leurs découpes et leur crédence.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub worktops: Vec<Worktop>,
     /// Électroménager du niveau (S10.3) : dans un meuble, sur un plan de travail ou en pose libre.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub appliances: Vec<Appliance>,
+}
+
+/// Forme d'une toiture simple (S15.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoofShape {
+    /// Deux pans, faîtage dans la longueur, murs pignons aux deux bouts.
+    Gable,
+    /// Quatre pans (croupes aux deux bouts), sans pignon.
+    Hip,
+}
+
+/// Toiture simple d'un niveau (S15.4) : elle couvre le contour extérieur des murs du niveau
+/// (ou son rectangle englobant orienté s'il n'est pas rectangulaire). Longueurs en mm.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Roof {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub shape: RoofShape,
+    /// Pente de chaque pan, en degrés.
+    #[schemars(range(min = 1.0, max = 80.0))]
+    pub pitch_deg: f64,
+    /// Direction du faîtage en degrés (trigonométrique depuis +x) ; absente : parallèle au plus
+    /// grand côté.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ridge_direction_deg: Option<f64>,
+    /// Débord d'égout : avancée des pans au-delà de la face extérieure des murs, à l'horizontale.
+    #[schemars(range(min = 0.0))]
+    pub eave_overhang: f64,
+    /// Débord de rive : avancée des pans au-delà des pignons (deux pans seulement).
+    #[schemars(range(min = 0.0))]
+    pub verge_overhang: f64,
+    /// Épaisseur du complexe de toiture, perpendiculaire au pan.
+    #[schemars(range(min = 1.0))]
+    pub thickness: f64,
+    /// Hauteur de la sous-face des pans au droit de la face extérieure des murs, depuis le dessus
+    /// du plancher du niveau ; absente : hauteur du plus haut mur extérieur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_height: Option<f64>,
 }
 
 /// Forme de métré (S17.2) : polygone fermé (surface en m²) ou polyligne ouverte (longueur en ml,
@@ -2049,6 +2093,7 @@ impl Project {
                 takeoff_shapes: Vec::new(),
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
+                roofs: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
             }],

@@ -39,6 +39,7 @@ fn sample() -> Project {
         takeoff_shapes: Vec::new(),
         pipes: Vec::new(),
         cabinets: Vec::new(),
+        roofs: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
         electrical_devices: Vec::new(),
@@ -61,6 +62,7 @@ fn sample() -> Project {
         takeoff_shapes: Vec::new(),
         pipes: Vec::new(),
         cabinets: Vec::new(),
+        roofs: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
         electrical_devices: Vec::new(),
@@ -181,6 +183,7 @@ fn req05_aller_retour_par_proprietes() {
                 takeoff_shapes: Vec::new(),
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
+                roofs: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
                 electrical_devices: Vec::new(),
@@ -1836,9 +1839,35 @@ fn s10_2_plans_de_travail_v43() {
     assert_eq!(plancraft_model::v42_to_v43(v42.clone()).unwrap(), v42);
 }
 
-/// S10.3 : électroménager (format v44), relu à l'identique ; un fichier v43 n'a rien à réécrire.
+/// S15.4 : toitures simples (format v44), relues à l'identique ; un fichier v43 n'a rien à
+/// réécrire.
 #[test]
-fn s10_3_electromenager_v44() {
+fn s15_4_toitures_v44() {
+    use plancraft_model::{ProjectId, Roof, RoofShape};
+    let mut p = sample();
+    p.levels[0].roofs.push(Roof {
+        id: ProjectId::from_u128(201),
+        shape: RoofShape::Gable,
+        pitch_deg: 35.0,
+        ridge_direction_deg: Some(90.0),
+        eave_overhang: 400.0,
+        verge_overhang: 200.0,
+        thickness: 250.0,
+        base_height: None,
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let r = &v["levels"][0]["roofs"][0];
+    assert_eq!(r["shape"], "gable");
+    assert!(r.get("base_height").is_none(), "absent omis");
+    let v43 = json!({"levels": []});
+    assert_eq!(plancraft_model::v43_to_v44(v43.clone()).unwrap(), v43);
+}
+
+/// S10.3 : électroménager (format v45), relu à l'identique ; un fichier v44 n'a rien à réécrire.
+#[test]
+fn s10_3_electromenager_v45() {
     use plancraft_model::{Appliance, ApplianceKind, ProjectId};
     let mut p = sample();
     p.levels[0].appliances.push(Appliance {
@@ -1860,6 +1889,6 @@ fn s10_3_electromenager_v44() {
     let a = &v["levels"][0]["appliances"][0];
     assert_eq!(a["kind"], "dishwasher");
     assert!(a.get("elevation").is_none(), "nul omis");
-    let v43 = json!({"levels": []});
-    assert_eq!(plancraft_model::v43_to_v44(v43.clone()).unwrap(), v43);
+    let v44 = json!({"levels": []});
+    assert_eq!(plancraft_model::v44_to_v45(v44.clone()).unwrap(), v44);
 }
