@@ -137,3 +137,5 @@ error-invalid-block = Fichier de bloc invalide ({ $detail }).
 error-worktop-not-found = Le plan de travail « { $worktop_id } » n'existe pas.
 error-cutout-not-found = La découpe « { $cutout_id } » n'existe pas.
 error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop_id } ».
+error-unknown-locale = La locale « { $locale } » n'est pas disponible (langues : { $allowed }).
+error-invalid-value = La valeur « { $value } » est illisible : nombre, date ISO 8601 (AAAA-MM-JJ) ou code de devise ISO 4217 attendu.

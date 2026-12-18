@@ -110,3 +110,5 @@ error-invalid-block = Invalid block file ({ $detail }).
 error-worktop-not-found = Worktop "{ $worktop_id }" does not exist.
 error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
 error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
+error-unknown-locale = Locale "{ $locale }" is not available (languages: { $allowed }).
+error-invalid-value = Value "{ $value }" cannot be read: expected a number, an ISO 8601 date (YYYY-MM-DD) or an ISO 4217 currency code.
