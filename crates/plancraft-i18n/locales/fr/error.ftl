@@ -142,3 +142,6 @@ error-dormer-not-found = La lucarne « { $dormer_id } » n'existe pas.
 error-dormer-out-of-plane = La lucarne « { $dormer_id } » sort de son pan de toiture.
 error-opening-out-of-plane = La fenêtre de toit « { $opening_id } » sort de son pan de toiture.
 error-framing-not-found = La charpente « { $framing_id } » n'existe pas.
+error-worktop-not-found = Le plan de travail « { $worktop_id } » n'existe pas.
+error-cutout-not-found = La découpe « { $cutout_id } » n'existe pas.
+error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop_id } ».

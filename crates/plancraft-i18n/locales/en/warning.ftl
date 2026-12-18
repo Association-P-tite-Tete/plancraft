@@ -19,3 +19,6 @@ warning-dormer-out-of-plane = A dormer goes beyond its plane since the last chan
 warning-opening-out-of-plane = A roof window goes beyond its plane since the last change: it is not drawn.
 warning-framing-not-sized = Framing sections are not sized: they must be checked by a professional.
 warning-framing-partial = Some bays received no truss (return wing or gable): partial framing.
+warning-cutout-too-close-to-edge = Cutout { $distance } mm from the worktop edge, below the { $min } mm minimum.
+warning-cutout-outside-worktop = A cutout extends beyond the worktop: its cabinets have changed.
+warning-worktop-too-long = Worktop piece of { $length } mm, longer than the material's { $max_length } mm: joint proposed.

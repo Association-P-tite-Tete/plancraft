@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose une crédence le long des bords du plan de travail contre les murs, jusqu'aux meubles hauts ou à la hauteur donnée.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "material_not_found",
+    "worktop_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "backsplash_id": {
+        "description": "Identifiant imposé (rejeu de l'historique).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "height_mm": {
+        "description": "Hauteur au-dessus du plan en mm ; par défaut jusqu'au dessous des meubles hauts, ou 600.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "material_id": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "thickness_mm": {
+        "description": "Épaisseur en mm (10 par défaut).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "worktop_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "worktop_id"
+    ],
+    "title": "BacksplashInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "backsplash_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "height": {
+        "description": "Hauteur retenue en mm.",
+        "format": "double",
+        "type": "number"
+      },
+      "segments": {
+        "description": "Bords du plan garnis (pied de la crédence contre les murs), en mm du niveau.",
+        "items": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "backsplash_id",
+      "height",
+      "segments"
+    ],
+    "title": "BacksplashOutput",
+    "type": "object"
+  },
+  "title": "kitchen.backsplash.create"
+}

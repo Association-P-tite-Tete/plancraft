@@ -23,3 +23,6 @@ warning-dormer-out-of-plane = Une lucarne sort de son pan depuis le dernier chan
 warning-opening-out-of-plane = Une fenêtre de toit sort de son pan depuis le dernier changement : elle n'est pas dessinée.
 warning-framing-not-sized = Sections de charpente non dimensionnées : elles doivent être validées par un professionnel.
 warning-framing-partial = Des travées n'ont pas reçu de fermette (aile en retour ou pignon) : charpente partielle.
+warning-cutout-too-close-to-edge = Découpe à { $distance } mm du bord du plan de travail, sous le minimum de { $min } mm.
+warning-cutout-outside-worktop = Une découpe sort du plan de travail : ses meubles ont changé.
+warning-worktop-too-long = Morceau de plan de travail de { $length } mm, plus long que les { $max_length } mm du matériau : joint proposé.

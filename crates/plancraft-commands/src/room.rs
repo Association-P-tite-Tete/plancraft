@@ -216,6 +216,11 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
         steps.push(step);
         target_doc = Some(doc);
     }
+    // Plans de travail qui suivent leurs meubles (S10.2/REQ-04).
+    for (doc, step) in crate::worktop::sync(before, after) {
+        steps.push(step);
+        target_doc = Some(doc);
+    }
     // Phase active donnée aux objets créés (S16.2/REQ-02).
     for (doc, step) in crate::phase::assign(before, after) {
         steps.push(step);

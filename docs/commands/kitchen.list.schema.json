@@ -129,6 +129,15 @@
         ],
         "type": "string"
       },
+      "CutoutKind": {
+        "description": "Type d'une découpe de plan de travail (S10.2).",
+        "enum": [
+          "sink",
+          "hob",
+          "other"
+        ],
+        "type": "string"
+      },
       "FrontKind": {
         "description": "Type d'une façade de meuble (S10.1).",
         "enum": [
@@ -146,6 +155,108 @@
           "pull"
         ],
         "type": "string"
+      },
+      "Joint": {
+        "description": "Joint : segment qui coupe le plan, en mm du niveau.",
+        "properties": {
+          "from": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/$defs/JointKind"
+          },
+          "to": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "JointKind": {
+        "description": "Joint d'un plan de travail.",
+        "oneOf": [
+          {
+            "const": "corner",
+            "description": "Contact de deux branches d'un L ou d'un U (REQ-03).",
+            "type": "string"
+          },
+          {
+            "const": "length",
+            "description": "Joint proposé dans un morceau trop long pour le matériau (REQ-09).",
+            "type": "string"
+          }
+        ]
+      },
+      "ListedBacksplash": {
+        "properties": {
+          "backsplash_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "height": {
+            "description": "Hauteur retenue en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "height_set": {
+            "description": "Hauteur réglée ; absente : jusqu'aux meubles hauts.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "material_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "segments": {
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "thickness": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "backsplash_id",
+          "height",
+          "thickness",
+          "segments"
+        ],
+        "type": "object"
       },
       "ListedCabinet": {
         "properties": {
@@ -254,6 +365,202 @@
         ],
         "type": "object"
       },
+      "ListedCutout": {
+        "properties": {
+          "center": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "cutout_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "depth": {
+            "format": "double",
+            "type": "number"
+          },
+          "kind": {
+            "$ref": "#/$defs/CutoutKind"
+          },
+          "polygon": {
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "rotation_deg": {
+            "format": "double",
+            "type": "number"
+          },
+          "width": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "cutout_id",
+          "kind",
+          "center",
+          "width",
+          "depth",
+          "rotation_deg",
+          "polygon"
+        ],
+        "type": "object"
+      },
+      "ListedMaterial": {
+        "description": "Matériau du catalogue des plans, nommé dans la langue du projet.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "max_length": {
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "thickness": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "thickness",
+          "max_length"
+        ],
+        "type": "object"
+      },
+      "ListedWorktop": {
+        "properties": {
+          "backsplash": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ListedBacksplash"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cabinet_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cutouts": {
+            "items": {
+              "$ref": "#/$defs/ListedCutout"
+            },
+            "type": "array"
+          },
+          "front_overhang": {
+            "format": "double",
+            "type": "number"
+          },
+          "joints": {
+            "items": {
+              "$ref": "#/$defs/Joint"
+            },
+            "type": "array"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "material_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_length": {
+            "description": "Longueur maximale d'un morceau retenue, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "min_cutout_edge": {
+            "description": "Distance minimale d'une découpe au bord retenue, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "polygons": {
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "side_overhangs": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "thickness": {
+            "format": "double",
+            "type": "number"
+          },
+          "top": {
+            "description": "Dessus du plan au-dessus du sol fini, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/$defs/WorktopWarning"
+            },
+            "type": "array"
+          },
+          "worktop_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "worktop_id",
+          "level_id",
+          "cabinet_ids",
+          "thickness",
+          "front_overhang",
+          "side_overhangs",
+          "max_length",
+          "min_cutout_edge",
+          "top",
+          "polygons",
+          "joints",
+          "cutouts",
+          "warnings"
+        ],
+        "type": "object"
+      },
       "Row": {
         "additionalProperties": false,
         "description": "Rangée de meubles d'un style : hauteur, profondeur, hauteur de pose, socle.",
@@ -317,6 +624,63 @@
           "right"
         ],
         "type": "string"
+      },
+      "WorktopWarning": {
+        "description": "Avertissement d'un plan de travail.",
+        "properties": {
+          "code": {
+            "description": "`worktop_too_long`, `cutout_too_close_to_edge` ou `cutout_outside_worktop`.",
+            "type": "string"
+          },
+          "cutout_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "distance": {
+            "description": "Distance de la découpe au bord, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "length": {
+            "description": "Longueur du morceau, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max_length": {
+            "description": "Longueur maximale du matériau, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min": {
+            "description": "Distance minimale réglée, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "worktop_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "worktop_id"
+        ],
+        "type": "object"
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -341,10 +705,26 @@
           "$ref": "#/$defs/Style"
         },
         "type": "array"
+      },
+      "worktop_materials": {
+        "description": "Matériaux du catalogue des plans de travail (S10.2).",
+        "items": {
+          "$ref": "#/$defs/ListedMaterial"
+        },
+        "type": "array"
+      },
+      "worktops": {
+        "description": "Plans de travail (S10.2), avec contour, joints, découpes et crédence calculés.",
+        "items": {
+          "$ref": "#/$defs/ListedWorktop"
+        },
+        "type": "array"
       }
     },
     "required": [
       "cabinets",
+      "worktops",
+      "worktop_materials",
       "standard_widths",
       "styles"
     ],

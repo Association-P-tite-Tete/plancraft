@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Perce un plan de travail pour un évier, une plaque ou un autre encastré ; signale une découpe trop près du bord.",
+  "errors": [
+    "command_not_found",
+    "cutout_outside_worktop",
+    "doc_not_found",
+    "invalid_input",
+    "worktop_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "CutoutKind": {
+        "description": "Type d'une découpe de plan de travail (S10.2).",
+        "enum": [
+          "sink",
+          "hob",
+          "other"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "center": {
+        "description": "Centre de la découpe en mm du niveau.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "cutout_id": {
+        "description": "Identifiant imposé (rejeu de l'historique).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "depth": {
+        "description": "Profondeur en travers du plan, en mm.",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "kind": {
+        "$ref": "#/$defs/CutoutKind",
+        "description": "`sink` (évier), `hob` (plaque) ou `other`.",
+        "x-plancraft-mode": "simple"
+      },
+      "rotation_deg": {
+        "description": "Orientation ; par défaut celle du meuble sous le centre.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "width": {
+        "description": "Largeur le long du plan, en mm.",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "worktop_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "worktop_id",
+      "kind",
+      "center",
+      "width",
+      "depth"
+    ],
+    "title": "CutoutInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "WorktopWarning": {
+        "description": "Avertissement d'un plan de travail.",
+        "properties": {
+          "code": {
+            "description": "`worktop_too_long`, `cutout_too_close_to_edge` ou `cutout_outside_worktop`.",
+            "type": "string"
+          },
+          "cutout_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "distance": {
+            "description": "Distance de la découpe au bord, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "length": {
+            "description": "Longueur du morceau, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max_length": {
+            "description": "Longueur maximale du matériau, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min": {
+            "description": "Distance minimale réglée, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "worktop_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "worktop_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "cutout_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "polygon": {
+        "description": "Coins de la découpe en mm du niveau.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "description": "`cutout_too_close_to_edge` si la découpe est plus près du bord que le minimum réglé.",
+        "items": {
+          "$ref": "#/$defs/WorktopWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "cutout_id",
+      "polygon",
+      "warnings"
+    ],
+    "title": "CutoutOutput",
+    "type": "object"
+  },
+  "title": "kitchen.cutout.add"
+}
