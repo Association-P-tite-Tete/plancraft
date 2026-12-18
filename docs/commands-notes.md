@@ -1378,9 +1378,9 @@ façades générés.
 
 ## kitchen.list
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{cabinets: [{cabinet_id, level_id, kind, name, width, height, depth, elevation, point, rotation_deg, wall_id?, side?, offset?, fronts, run_id?, conflicts?}], worktops: [{worktop_id, level_id, cabinet_ids, thickness, front_overhang, side_overhangs, material_id?, max_length, min_cutout_edge, top, polygons, joints, cutouts: [{cutout_id, kind, center, width, depth, rotation_deg, polygon}], backsplash?: {backsplash_id, height, height_set?, thickness, material_id?, segments}, warnings?}], worktop_materials: [{id, name, thickness, max_length}], standard_widths, styles}` ; `name` = nom du type dans la langue du projet ; `offset` = bord du meuble le plus proche du départ de son mur ; contour, joints, découpes et crédence des plans de travail calculés à la lecture
+- En bref : entrée `{doc, level_id?}` ; sortie `{cabinets: [{cabinet_id, level_id, kind, name, width, height, depth, elevation, point, rotation_deg, wall_id?, side?, offset?, fronts, run_id?, conflicts?}], worktops: [{worktop_id, level_id, cabinet_ids, thickness, front_overhang, side_overhangs, material_id?, max_length, min_cutout_edge, top, polygons, joints, cutouts: [{cutout_id, kind, center, width, depth, rotation_deg, polygon}], backsplash?: {backsplash_id, height, height_set?, thickness, material_id?, segments}, warnings?}], worktop_materials: [{id, name, thickness, max_length}], appliances: [{appliance_id, level_id, kind, name, point, rotation_deg, width, depth, height, elevation, host_cabinet_id?, worktop_id?, cutout_id?, needs: {electrical?: {device, circuit, height}, water?: {fixture}}}], standard_widths, styles}` ; `name` = nom du type dans la langue du projet ; `offset` = bord du meuble le plus proche du départ de son mur ; contour, joints, découpes et crédence des plans de travail calculés à la lecture
 - Erreurs : `doc_not_found`, `level_not_found`
-- Story : S10.1, S10.2
+- Story : S10.1, S10.2, S10.3
 
 Plans de travail (S10.2). Un plan de travail (format v43, `levels[].worktops`) garde ses réglages
 et la liste des meubles bas qu'il couvre ; son contour se calcule à la lecture : union des emprises
@@ -1449,6 +1449,40 @@ minimum) ou `cutout_outside_worktop` (découpe sortie du plan après un changeme
 - En bref : entrée `{doc, worktop_id}` ; retire la crédence du plan ; sortie `{}` ; inverse : `kitchen.worktop.restore`
 - Erreurs : `doc_not_found`, `worktop_not_found`
 - Story : S10.2
+
+Électroménager (S10.3). Un appareil (format v45, `levels[].appliances`) est une boîte
+paramétrique : `hob` (plaque), `oven`, `microwave`, `hood` (hotte), `fridge`, `freezer`,
+`dishwasher`, `sink` (évier). Il est encastré dans un meuble (il en suit la position ; posé au
+nu des façades, sur le socle d'un meuble bas, à 900 mm dans une colonne pour un four ; un
+lave-vaisselle est posé au sol), posé sur un plan de travail (plaque et évier y percent leur
+découpe liée) ou posé librement. Dimensions, pose, découpe, porte (battante ou abattante, avec
+son débattement) et besoins électriques (`device`, `circuit`, `height`) et en eau (`fixture`)
+dans `data/kitchen/appliances.json` : valeurs courantes décrites par le projet. Plan : contour et
+repère du type (hotte en tireté) ; 3D : pavé, façade seule pour un appareil encastré.
+
+## kitchen.appliance.place
+
+- En bref : entrée `{doc, kind, host_cabinet_id? | worktop_id? | level_id?, point?, rotation_deg?, width?, depth?, height?, elevation?, appliance_id?, cutout_id?}` ; un seul hôte : meuble (encastrement), plan de travail (`point` = centre, sinon au-dessus du meuble sous évier ou du premier meuble où la découpe tient) ou niveau (pose libre, `point` obligatoire) ; sortie `{appliance_id, cutout_id?, point, rotation_deg, elevation, warnings}` ; `warnings` = avertissements de la découpe ; inverse : `kitchen.appliance.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `cabinet_not_found`, `worktop_not_found`, `host_too_small` (meuble plus étroit que l'appareil, ou fileur), `cutout_outside_worktop`, `invalid_input`
+- Story : S10.3
+
+## kitchen.appliance.delete
+
+- En bref : entrée `{doc, appliance_id}` ; retire l'appareil et sa découpe liée ; sortie `{}` ; inverse : `kitchen.appliance.restore`
+- Erreurs : `doc_not_found`, `appliance_not_found`
+- Story : S10.3
+
+## kitchen.appliance.restore
+
+- En bref : entrée `{doc, level_id, appliances, worktops?}` ; remet l'électroménager du niveau (et ses plans de travail si donnés) tel quel ; annulation commune ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S10.3
+
+## kitchen.check
+
+- En bref : entrée `{doc, level_id?, clearance_mm?, triangle_range_mm?: [min, max]}` ; recommandations d'ergonomie, pas des règles : passage devant chaque meuble posé au sol ou appareil debout jusqu'à l'obstacle le plus proche (meuble, appareil, mur) inférieur à `clearance_mm` (900 par défaut, mesuré entre façades) ; périmètre évier–plaque–réfrigérateur hors de `triangle_range_mm` (3600 à 6600 par défaut) ; débattements de portes de meubles ou d'appareils qui se recouvrent en plan et en hauteur (la porte d'un meuble qui encastre un appareil ne compte pas) ; sortie `{issues: [{kind: "clearance"|"triangle"|"door_clash", value, expected, objects, level_id, severity: "recommendation"}], category: "ergonomics"}`
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
+- Story : S10.3
 
 # Domaine template : Gabarits
 

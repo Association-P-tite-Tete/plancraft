@@ -180,6 +180,8 @@ pub fn plan_scene(p: &Project) -> Scene {
         items.extend(crate::kitchen::items(level));
         // Plans de travail, découpes et crédences (S10.2), par-dessus les meubles bas.
         items.extend(crate::kitchen::worktop_items(level, &p.wall_types));
+        // Électroménager (S10.3).
+        items.extend(crate::kitchen::appliance_items(level));
         // Réseaux de plomberie (S09.2/REQ-09) : un trait par réseau (eau froide, eau chaude,
         // évacuation), au-dessus des appareils sanitaires.
         for x in &level.pipes {

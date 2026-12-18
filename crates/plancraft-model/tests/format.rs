@@ -41,6 +41,7 @@ fn sample() -> Project {
         cabinets: Vec::new(),
         roofs: Vec::new(),
         worktops: Vec::new(),
+        appliances: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -63,6 +64,7 @@ fn sample() -> Project {
         cabinets: Vec::new(),
         roofs: Vec::new(),
         worktops: Vec::new(),
+        appliances: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -183,6 +185,7 @@ fn req05_aller_retour_par_proprietes() {
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
                 worktops: Vec::new(),
+                appliances: Vec::new(),
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
             });
@@ -1865,10 +1868,38 @@ fn s15_4_toitures_v44() {
     assert_eq!(plancraft_model::v43_to_v44(v43.clone()).unwrap(), v43);
 }
 
-/// S15.1 : réglages par côté, lucarnes et fenêtres de toit (format v45), relus à l'identique ;
-/// une toiture simple n'écrit aucun de ces champs ; un fichier v44 n'a rien à réécrire.
+/// S10.3 : électroménager (format v45), relu à l'identique ; un fichier v44 n'a rien à réécrire.
 #[test]
-fn s15_1_toitures_par_pans_v45() {
+fn s10_3_electromenager_v45() {
+    use plancraft_model::{Appliance, ApplianceKind, ProjectId};
+    let mut p = sample();
+    p.levels[0].appliances.push(Appliance {
+        id: ProjectId::from_u128(301),
+        kind: ApplianceKind::Dishwasher,
+        point: [300.0, 285.0],
+        rotation_deg: 0.0,
+        width: 600.0,
+        depth: 570.0,
+        height: 820.0,
+        elevation: 0.0,
+        host_cabinet_id: Some(ProjectId::from_u128(302)),
+        worktop_id: None,
+        cutout_id: None,
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let a = &v["levels"][0]["appliances"][0];
+    assert_eq!(a["kind"], "dishwasher");
+    assert!(a.get("elevation").is_none(), "nul omis");
+    let v44 = json!({"levels": []});
+    assert_eq!(plancraft_model::v44_to_v45(v44.clone()).unwrap(), v44);
+}
+
+/// S15.1 : réglages par côté, lucarnes et fenêtres de toit (format v46), relus à l'identique ;
+/// une toiture simple n'écrit aucun de ces champs ; un fichier v45 n'a rien à réécrire.
+#[test]
+fn s15_1_toitures_par_pans_v46() {
     use plancraft_model::{
         Dormer, DormerKind, ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow,
     };
@@ -1930,6 +1961,6 @@ fn s15_1_toitures_par_pans_v45() {
     assert_eq!(r["edges"][1]["kind"], "gable");
     assert_eq!(r["dormers"][0]["kind"], "shed");
     assert!(r["edges"][0].get("verge_overhang").is_none(), "absent omis");
-    let v44 = json!({"levels": []});
-    assert_eq!(plancraft_model::v44_to_v45(v44.clone()).unwrap(), v44);
+    let v45 = json!({"levels": []});
+    assert_eq!(plancraft_model::v45_to_v46(v45.clone()).unwrap(), v45);
 }
