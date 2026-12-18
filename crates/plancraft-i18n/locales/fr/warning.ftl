@@ -19,3 +19,5 @@ warning-price-from-library = Prix pris dans la bibliothèque, pas encore copié 
 warning-fixture-overlaps-wall = L'appareil sanitaire { $fixture_id } chevauche le mur { $wall_id }.
 warning-block-no-host = L'élément mural { $object_id } du bloc n'a pas de mur proche : il est posé sans accroche.
 warning-roof-simplified = Le contour des murs n'est pas un rectangle : la toiture couvre son rectangle englobant.
+warning-dormer-out-of-plane = Une lucarne sort de son pan depuis le dernier changement : elle n'est pas dessinée.
+warning-opening-out-of-plane = Une fenêtre de toit sort de son pan depuis le dernier changement : elle n'est pas dessinée.

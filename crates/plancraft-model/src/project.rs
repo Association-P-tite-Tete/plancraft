@@ -832,6 +832,96 @@ pub struct Roof {
     /// du plancher du niveau ; absente : hauteur du plus haut mur extérieur.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_height: Option<f64>,
+    /// Réglages par côté (S15.1) : présents, la toiture suit le vrai contour des murs (plan en L,
+    /// en T…) au lieu de son rectangle englobant, un côté par entrée, dans l'ordre du contour
+    /// (sens trigonométrique, depuis le sommet le plus bas puis le plus à gauche).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edges: Vec<RoofEdge>,
+    /// Lucarnes (S15.1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dormers: Vec<Dormer>,
+    /// Fenêtres de toit (S15.1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub windows: Vec<RoofWindow>,
+}
+
+/// Type d'un côté de toiture (S15.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoofEdgeKind {
+    /// Égout : le pan monte depuis ce côté.
+    Eave,
+    /// Pignon : le mur monte jusqu'au rampant, pas de pan.
+    Gable,
+    /// Croupe : pan d'about, comme un égout sur un petit côté.
+    Hip,
+}
+
+/// Réglages d'un côté de toiture et de son pan (S15.1) ; absent : valeur de la toiture.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofEdge {
+    pub kind: RoofEdgeKind,
+    /// Pente du pan, en degrés.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_deg: Option<f64>,
+    /// Débord d'égout du pan, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eave_overhang: Option<f64>,
+    /// Débord de rive du pan au-delà des pignons voisins, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verge_overhang: Option<f64>,
+}
+
+/// Forme d'une lucarne (S15.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DormerKind {
+    /// Jacobine : toit à deux pans, faîtage perpendiculaire à l'égout, pignon en façade.
+    Gable,
+    /// Rampante : toit à un pan dans le sens du pan, moins pentu.
+    Shed,
+    /// Chien-assis : toit à un pan en pente inverse de celle du toit.
+    Reverse,
+}
+
+/// Lucarne (S15.1) : façade verticale parallèle à l'égout du pan, posée sur le pan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Dormer {
+    pub id: ProjectId,
+    /// Pan percé : rang du côté de la toiture qui le porte.
+    pub plane: u32,
+    pub kind: DormerKind,
+    /// Milieu du pied de la façade, en plan `[x, y]` (mm).
+    pub position: [f64; 2],
+    /// Largeur de la façade, en mm.
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    /// Hauteur de la façade au-dessus du pan, en mm.
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
+    /// Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine), un tiers de celle du
+    /// pan (rampante), 15° (chien-assis).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_deg: Option<f64>,
+}
+
+/// Fenêtre de toit (S15.1) : châssis dans le plan du pan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofWindow {
+    pub id: ProjectId,
+    /// Pan percé : rang du côté de la toiture qui le porte.
+    pub plane: u32,
+    /// Centre de la fenêtre, en plan `[x, y]` (mm).
+    pub position: [f64; 2],
+    /// Largeur le long de l'égout, en mm.
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    /// Hauteur dans la pente, en mm.
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
 }
 
 /// Forme de métré (S17.2) : polygone fermé (surface en m²) ou polyligne ouverte (longueur en ml,

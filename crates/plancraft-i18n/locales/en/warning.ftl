@@ -15,3 +15,5 @@ warning-price-from-library = Price taken from the library, not yet copied into t
 warning-fixture-overlaps-wall = Plumbing fixture { $fixture_id } overlaps wall { $wall_id }.
 warning-block-no-host = Wall-mounted element { $object_id } of the block has no wall nearby: it is placed unattached.
 warning-roof-simplified = The wall outline is not a rectangle: the roof covers its bounding rectangle.
+warning-dormer-out-of-plane = A dormer goes beyond its plane since the last change: it is not drawn.
+warning-opening-out-of-plane = A roof window goes beyond its plane since the last change: it is not drawn.

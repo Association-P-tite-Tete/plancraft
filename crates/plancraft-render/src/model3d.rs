@@ -14,6 +14,7 @@ use lyon::tessellation::{
 };
 use plancraft_commands::material::{lining_depth, Holder};
 use plancraft_commands::view3d::View3d;
+use plancraft_geom::roof::DormerPart;
 use plancraft_geom::rooms::Region;
 use plancraft_geom::slabs::{difference, ring_region, union};
 use plancraft_geom::view3d::{self as v3, P3};
@@ -872,6 +873,38 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             polygon(&mut part, &face);
         }
         parts.push(part);
+        // Lucarnes (S15.1/REQ-05) : façade et jouées comme des murs, toit comme la toiture,
+        // vitrage vu des deux côtés.
+        for d in &g.dormers {
+            let mut walls = Part::new(d.id, level.id, "wall", None);
+            let mut roof = Part::new(d.id, level.id, "roof", None);
+            let mut glass = Part::new(d.id, level.id, "glass", None);
+            for (kind, face) in &d.faces {
+                match kind {
+                    DormerPart::Wall => polygon(&mut walls, face),
+                    DormerPart::Roof => polygon(&mut roof, face),
+                    DormerPart::Glass => {
+                        polygon(&mut glass, face);
+                        let back: Vec<P3> = face.iter().rev().copied().collect();
+                        polygon(&mut glass, &back);
+                    }
+                }
+            }
+            parts.extend([walls, roof, glass]);
+        }
+        // Fenêtres de toit (S15.1/REQ-06) : vitrage un peu sous le dessus du pan.
+        for w in &g.windows {
+            let mut glass = Part::new(w.id, level.id, "glass", None);
+            let face: Vec<P3> = w
+                .outline
+                .iter()
+                .map(|q| [q[0], q[1], q[2] - 20.0])
+                .collect();
+            polygon(&mut glass, &face);
+            let back: Vec<P3> = face.iter().rev().copied().collect();
+            polygon(&mut glass, &back);
+            parts.push(glass);
+        }
         for gable in &g.gables {
             let mut part = Part::new(gable.wall_id, level.id, "wall", None);
             for face in gable.faces() {
