@@ -45,3 +45,6 @@ kitchen-appliance-kind-fridge = Fridge
 kitchen-appliance-kind-freezer = Freezer
 kitchen-appliance-kind-dishwasher = Dishwasher
 kitchen-appliance-kind-sink = Sink
+kitchen-elevations-summary = Creates one dimensioned interior elevation per wall carrying kitchen cabinets (existing elevations are kept).
+kitchen-services-sync-summary = Lists the electrical and water needs of kitchen appliances with no matching point, optionally creates the missing points and worktop sockets, and reports points hidden by a wall cabinet or inside a cutout.
+kitchen-elevation-name = Kitchen elevation { $n }

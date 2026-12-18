@@ -187,23 +187,195 @@ pub fn cardinal(az: f64) -> usize {
 
 /// Dessin d'une élévation du projet (`lang` : format des altitudes).
 pub fn drawing(p: &Project, e: &Elevation, lang: &str) -> Result<Drawing, ElevationError> {
+    drawing_with(p, e, lang, &[])
+}
+
+/// Volume vertical posé dans le projet, fourni par l'appelant (meubles, appareils, points de
+/// service) : prisme d'un contour en plan entre deux altitudes absolues. Il cache ce qui est
+/// derrière lui et se dessine comme les murs.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Solid {
+    /// Objet dessiné (porté par ses traits).
+    pub object_id: Option<ProjectId>,
+    /// Contour en plan, en mm du niveau (au moins 3 sommets, sens indifférent).
+    pub ring: Vec<Point>,
+    /// Altitudes absolues du dessous et du dessus, en mm.
+    pub z0: f64,
+    pub z1: f64,
+}
+
+/// Dessin d'une élévation avec des volumes en plus des murs.
+pub fn drawing_with(
+    p: &Project,
+    e: &Elevation,
+    lang: &str,
+    solids: &[Solid],
+) -> Result<Drawing, ElevationError> {
     match e.kind {
         ElevationKind::Facade => {
             let az = e.azimuth.ok_or(ElevationError::Incomplete)?;
-            Ok(facade(p, az, e.depth, lang))
+            Ok(facade(p, az, e.depth, lang, solids))
         }
         ElevationKind::Interior => {
-            let (wall_id, side) = match (e.wall_id, e.side) {
-                (Some(w), Some(s)) => (w, s),
-                _ => return Err(ElevationError::Incomplete),
-            };
-            interior(p, wall_id, side, e.depth)
+            let view = interior_view(p, e)?;
+            Ok(interior(p, &view, e.depth, solids))
+        }
+    }
+}
+
+/// Repère d'une élévation intérieure : `u` du dessin et profondeur devant la face regardée.
+#[derive(Debug, Clone, PartialEq)]
+pub struct InteriorView {
+    /// Niveau du mur regardé.
+    pub level_id: ProjectId,
+    pub wall_id: ProjectId,
+    /// Droite de l'observateur (unitaire, horizontale).
+    pub right: Point,
+    /// Direction du regard, vers le mur (unitaire, horizontale).
+    pub look: Point,
+    /// `u` du bord gauche du dessin le long de `right` (avant le recalage à 0).
+    pub u0: f64,
+    /// Largeur dessinée `[u0, u1]` le long de `right`.
+    pub u_range: [f64; 2],
+    /// `look · p` de la face regardée.
+    pub face: f64,
+    /// `look · p` du plan de vue.
+    pub front: f64,
+    /// Sol et plafond dessinés, altitudes absolues en mm.
+    pub z: [f64; 2],
+    /// Épaisseur du mur regardé.
+    pub thickness: f64,
+}
+
+impl InteriorView {
+    /// Abscisse dans le dessin d'un point du niveau.
+    pub fn u(&self, q: Point) -> f64 {
+        dot(q, self.right) - self.u0
+    }
+
+    /// Distance d'un point du niveau devant la face regardée (positive côté observateur).
+    pub fn depth(&self, q: Point) -> f64 {
+        self.face - dot(q, self.look)
+    }
+}
+
+/// Repère de l'élévation intérieure `e` (erreur pour une façade).
+pub fn interior_view(p: &Project, e: &Elevation) -> Result<InteriorView, ElevationError> {
+    let (wall_id, side) = match (e.kind, e.wall_id, e.side) {
+        (ElevationKind::Interior, Some(w), Some(s)) => (w, s),
+        _ => return Err(ElevationError::Incomplete),
+    };
+    let (level, w) = p
+        .levels
+        .iter()
+        .find_map(|l| l.walls.iter().find(|w| w.id == wall_id).map(|w| (l, w)))
+        .ok_or(ElevationError::WallNotFound(wall_id))?;
+    let len = w.length().max(f64::MIN_POSITIVE);
+    let dir = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
+    let left = [-dir[1], dir[0]];
+    let bands = w.bands(&p.wall_types);
+    let (lo, hi) = (bands[0].lo, bands[bands.len() - 1].hi);
+    // Côté regardé : normale vers l'observateur, face du mur de ce côté.
+    let (n, face_off) = match side {
+        WallSide::Left => (left, hi),
+        WallSide::Right => ([-left[0], -left[1]], lo),
+    };
+    let frame = Frame::of([-n[0], -n[1]]);
+    let mid = [(w.start[0] + w.end[0]) / 2.0, (w.start[1] + w.end[1]) / 2.0];
+    let face_mid = [mid[0] + left[0] * face_off, mid[1] + left[1] * face_off];
+    let face_depth = dot(face_mid, frame.d);
+    // Pièce du côté regardé : elle borne le dessin en largeur et place le plan de vue.
+    let probe = [face_mid[0] + n[0] * 100.0, face_mid[1] + n[1] * 100.0];
+    let room = level
+        .rooms
+        .iter()
+        .find(|r| r.polygon.first().is_some_and(|ring| contains(ring, probe)));
+    let (u_range, front) = match room.and_then(|r| r.polygon.first()) {
+        Some(ring) => {
+            let us = ring.iter().map(|q| dot(*q, frame.r));
+            let (u0, u1) = us.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), u| {
+                (a.min(u), b.max(u))
+            });
+            let near = ring
+                .iter()
+                .map(|q| dot(*q, frame.d))
+                .fold(f64::INFINITY, f64::min);
+            ([u0, u1], near)
+        }
+        None => {
+            let a = dot(w.start, frame.r);
+            let b = dot(w.end, frame.r);
+            ([a.min(b), a.max(b)], face_depth - INTERIOR_FALLBACK_DEPTH)
+        }
+    };
+    let z0 = level.elevation;
+    let above = p
+        .levels
+        .iter()
+        .filter(|l| l.elevation > level.elevation)
+        .min_by(|a, b| a.elevation.total_cmp(&b.elevation));
+    let ceiling = match above {
+        Some(a) => (a.elevation - a.floor_thickness - z0).min(w.height),
+        None => w.height,
+    };
+    Ok(InteriorView {
+        level_id: level.id,
+        wall_id,
+        right: frame.r,
+        look: frame.d,
+        u0: u_range[0],
+        u_range,
+        face: face_depth,
+        front,
+        z: [z0, z0 + ceiling.max(1.0)],
+        thickness: w.thickness,
+    })
+}
+
+/// Faces et arêtes des volumes fournis.
+pub(crate) fn solids_into(
+    solids: &[Solid],
+    frame: &Frame,
+    faces: &mut Vec<Face>,
+    edges: &mut Vec<Edge>,
+) {
+    for s in solids {
+        let n = s.ring.len();
+        if n < 3 || s.z1 <= s.z0 {
+            continue;
+        }
+        let mut ring = s.ring.clone();
+        if signed_area(&ring) < 0.0 {
+            ring.reverse();
+        }
+        let (z0, z1) = (s.z0, s.z1);
+        for k in 0..n {
+            let (a, b) = (ring[k], ring[(k + 1) % n]);
+            edges.push(edge(frame, a, z0, a, z1, LineKind::Visible, s.object_id));
+            edges.push(edge(frame, a, z0, b, z0, LineKind::Visible, s.object_id));
+            edges.push(edge(frame, a, z1, b, z1, LineKind::Visible, s.object_id));
+            let e = [b[0] - a[0], b[1] - a[1]];
+            if e[0].hypot(e[1]) < 1e-9 {
+                continue;
+            }
+            // Sens trigonométrique : normale extérieure à droite du côté.
+            if dot([e[1], -e[0]], frame.d) >= -1e-9 {
+                continue;
+            }
+            faces.push(Face {
+                pts: vec![
+                    frame.p3(a, z0),
+                    frame.p3(b, z0),
+                    frame.p3(b, z1),
+                    frame.p3(a, z1),
+                ],
+            });
         }
     }
 }
 
 /// Façade tournée vers l'azimut `az` (REQ-01).
-fn facade(p: &Project, az: f64, depth: Option<f64>, lang: &str) -> Drawing {
+fn facade(p: &Project, az: f64, depth: Option<f64>, lang: &str, solids: &[Solid]) -> Drawing {
     let n = azimuth_normal(az);
     let mut frame = Frame::of([-n[0], -n[1]]);
     // Plan de vue contre le point le plus proche du bâtiment.
@@ -228,6 +400,7 @@ fn facade(p: &Project, az: f64, depth: Option<f64>, lang: &str) -> Drawing {
         walls(p, level, &frame, &mut faces, &mut edges);
         roofs(p, level, &frame, &mut faces, &mut edges);
     }
+    solids_into(solids, &frame, &mut faces, &mut edges);
     let clip = Clip {
         u: None,
         z: None,
@@ -286,73 +459,25 @@ fn nearest_depth(faces: &[Face]) -> f64 {
     }
 }
 
-/// Élévation intérieure du mur `wall_id` vue depuis son côté `side` (REQ-03).
-fn interior(
-    p: &Project,
-    wall_id: ProjectId,
-    side: WallSide,
-    depth: Option<f64>,
-) -> Result<Drawing, ElevationError> {
-    let (level, w) = p
+/// Élévation intérieure dans le repère `v` (REQ-03).
+fn interior(p: &Project, v: &InteriorView, depth: Option<f64>, solids: &[Solid]) -> Drawing {
+    let level = p
         .levels
         .iter()
-        .find_map(|l| l.walls.iter().find(|w| w.id == wall_id).map(|w| (l, w)))
-        .ok_or(ElevationError::WallNotFound(wall_id))?;
-    let len = w.length().max(f64::MIN_POSITIVE);
-    let dir = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
-    let left = [-dir[1], dir[0]];
-    let bands = w.bands(&p.wall_types);
-    let (lo, hi) = (bands[0].lo, bands[bands.len() - 1].hi);
-    // Côté regardé : normale vers l'observateur, face du mur de ce côté.
-    let (n, face_off) = match side {
-        WallSide::Left => (left, hi),
-        WallSide::Right => ([-left[0], -left[1]], lo),
-    };
-    let mut frame = Frame::of([-n[0], -n[1]]);
-    let mid = [(w.start[0] + w.end[0]) / 2.0, (w.start[1] + w.end[1]) / 2.0];
-    let face_mid = [mid[0] + left[0] * face_off, mid[1] + left[1] * face_off];
-    let face_depth = dot(face_mid, frame.d);
-    // Pièce du côté regardé : elle borne le dessin en largeur et place le plan de vue.
-    let probe = [face_mid[0] + n[0] * 100.0, face_mid[1] + n[1] * 100.0];
-    let room = level
-        .rooms
-        .iter()
-        .find(|r| r.polygon.first().is_some_and(|ring| contains(ring, probe)));
-    let (u_range, front) = match room.and_then(|r| r.polygon.first()) {
-        Some(ring) => {
-            let us = ring.iter().map(|q| dot(*q, frame.r));
-            let (u0, u1) = us.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), u| {
-                (a.min(u), b.max(u))
-            });
-            let near = ring
-                .iter()
-                .map(|q| dot(*q, frame.d))
-                .fold(f64::INFINITY, f64::min);
-            ([u0, u1], near)
-        }
-        None => {
-            let a = dot(w.start, frame.r);
-            let b = dot(w.end, frame.r);
-            ([a.min(b), a.max(b)], face_depth - INTERIOR_FALLBACK_DEPTH)
-        }
-    };
-    frame.front = front;
-    let z0 = level.elevation;
-    let above = p
-        .levels
-        .iter()
-        .filter(|l| l.elevation > level.elevation)
-        .min_by(|a, b| a.elevation.total_cmp(&b.elevation));
-    let ceiling = match above {
-        Some(a) => (a.elevation - a.floor_thickness - z0).min(w.height),
-        None => w.height,
-    };
-    let z1 = z0 + ceiling.max(1.0);
+        .find(|l| l.id == v.level_id)
+        .expect("niveau du repère");
+    let mut frame = Frame::of(v.look);
+    frame.front = v.front;
+    let u_range = v.u_range;
+    let [z0, z1] = v.z;
+    let face_depth = v.face;
+    let front = v.front;
     let mut faces = Vec::new();
     let mut edges = Vec::new();
     walls(p, level, &frame, &mut faces, &mut edges);
+    solids_into(solids, &frame, &mut faces, &mut edges);
     // Sans profondeur donnée : jusqu'au dos du mur regardé (ce qui est derrière est caché).
-    let limit = depth.unwrap_or(face_depth - front + w.thickness + 1.0);
+    let limit = depth.unwrap_or(face_depth - front + v.thickness + 1.0);
     let clip = Clip {
         u: Some(u_range),
         z: Some([z0, z1]),
@@ -377,7 +502,7 @@ fn interior(
     // Repère du dessin : u depuis le bord gauche de la pièce.
     shift_u(&mut d, -u0);
     d.bbox = bbox(&d.lines);
-    Ok(d)
+    d
 }
 
 /// Faces et arêtes des murs d'un niveau, ouvertures comprises.
