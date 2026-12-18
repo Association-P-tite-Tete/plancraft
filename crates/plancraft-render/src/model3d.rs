@@ -284,6 +284,7 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         cabinets(level, &mut parts);
         roofs(p, level, &mut parts);
         worktops(p, level, &mut parts);
+        appliances(p, level, &mut parts);
     }
     parts.retain(|part| !part.is_empty());
     let boxes: Vec<[P3; 2]> = parts.iter().map(Part::bbox).collect();
@@ -915,6 +916,85 @@ fn worktops(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             }
             parts.push(panel);
         }
+    }
+}
+
+const APPLIANCE_STEEL: [u8; 4] = [178, 182, 186, 255];
+const APPLIANCE_DARK: [u8; 4] = [40, 40, 44, 255];
+
+/// Pavé `[lo, hi]` dans le repère local d'un appareil (z depuis `z0`).
+fn appliance_box(
+    part: &mut Part,
+    a: &plancraft_model::Appliance,
+    z0: f64,
+    lo: [f64; 3],
+    hi: [f64; 3],
+) {
+    let at = |x: f64, y: f64, z: f64| {
+        let q = plancraft_commands::appliance::to_level_a(a, [x, y]);
+        [q[0], q[1], z0 + z]
+    };
+    let v = [
+        at(lo[0], lo[1], lo[2]),
+        at(hi[0], lo[1], lo[2]),
+        at(hi[0], hi[1], lo[2]),
+        at(lo[0], hi[1], lo[2]),
+        at(lo[0], lo[1], hi[2]),
+        at(hi[0], lo[1], hi[2]),
+        at(hi[0], hi[1], hi[2]),
+        at(lo[0], hi[1], hi[2]),
+    ];
+    for [i, j, k, l] in [
+        [0, 3, 2, 1],
+        [4, 5, 6, 7],
+        [0, 1, 5, 4],
+        [1, 2, 6, 5],
+        [2, 3, 7, 6],
+        [3, 0, 4, 7],
+    ] {
+        part.quad(v[i], v[j], v[k], v[l]);
+    }
+}
+
+/// Électroménager (S10.3) : appareil debout ou en hauteur en pavé ; encastré, sa façade seule
+/// devant celle du meuble ; plaque en plaque sombre sur le plan ; évier en cuve sous le plan.
+fn appliances(_p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    use plancraft_model::ApplianceKind;
+    for a in &level.appliances {
+        let mut part = Part::new(a.id, level.id, "furniture", None);
+        let z0 = level.elevation + a.elevation;
+        let (w, d, h) = (a.width / 2.0, a.depth / 2.0, a.height);
+        match (a.kind, a.worktop_id.is_some(), a.host_cabinet_id.is_some()) {
+            (ApplianceKind::Hob, true, _) => {
+                part.rgba = Some(APPLIANCE_DARK);
+                appliance_box(&mut part, a, z0, [-w, -d, 0.0], [w, d, 6.0]);
+            }
+            (ApplianceKind::Sink, true, _) => {
+                part.rgba = Some(APPLIANCE_STEEL);
+                appliance_box(
+                    &mut part,
+                    a,
+                    z0,
+                    [-w + 40.0, -d + 40.0, 0.0],
+                    [w - 40.0, d - 40.0, 2.0],
+                );
+            }
+            (_, _, true) => {
+                part.rgba = Some(APPLIANCE_STEEL);
+                appliance_box(
+                    &mut part,
+                    a,
+                    z0,
+                    [-w + 2.0, d - FRONT, 0.0],
+                    [w - 2.0, d + 2.0, h],
+                );
+            }
+            _ => {
+                part.rgba = Some(APPLIANCE_STEEL);
+                appliance_box(&mut part, a, z0, [-w, -d, 0.0], [w, d, h]);
+            }
+        }
+        parts.push(part);
     }
 }
 

@@ -1,0 +1,291 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose un appareil électroménager dans un meuble, sur le plan de travail (avec sa découpe) ou librement.",
+  "errors": [
+    "cabinet_not_found",
+    "command_not_found",
+    "cutout_outside_worktop",
+    "doc_not_found",
+    "host_too_small",
+    "invalid_input",
+    "level_not_found",
+    "worktop_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "ApplianceKind": {
+        "description": "Type d'appareil électroménager (S10.3).",
+        "oneOf": [
+          {
+            "enum": [
+              "oven",
+              "microwave"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "hob",
+            "description": "Plaque de cuisson.",
+            "type": "string"
+          },
+          {
+            "const": "hood",
+            "description": "Hotte.",
+            "type": "string"
+          },
+          {
+            "const": "fridge",
+            "description": "Réfrigérateur.",
+            "type": "string"
+          },
+          {
+            "const": "freezer",
+            "description": "Congélateur.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "sink",
+            "description": "Évier.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "appliance_id": {
+        "description": "Identifiants imposés (rejeu de l'historique).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "cutout_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "depth": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "elevation": {
+        "description": "Hauteur du dessous en pose libre ; par défaut celle du type (hotte : 1650).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "height": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "host_cabinet_id": {
+        "description": "Meuble hôte (encastrement).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "kind": {
+        "$ref": "#/$defs/ApplianceKind",
+        "description": "`hob`, `oven`, `microwave`, `hood`, `fridge`, `freezer`, `dishwasher` ou `sink`.",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau d'un appareil posé librement.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "point": {
+        "description": "Centre de l'emprise en mm du niveau (pose libre, ou sur le plan de travail).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "rotation_deg": {
+        "description": "Orientation en pose libre (0 : le devant regarde vers +y).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "width": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "worktop_id": {
+        "description": "Plan de travail qui porte l'appareil (plaque, évier) ; `point` en donne le centre, sinon\nau-dessus d'un meuble couvert libre (le meuble sous évier pour un évier).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "kind"
+    ],
+    "title": "PlaceInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "WorktopWarning": {
+        "description": "Avertissement d'un plan de travail.",
+        "properties": {
+          "code": {
+            "description": "`worktop_too_long`, `cutout_too_close_to_edge` ou `cutout_outside_worktop`.",
+            "type": "string"
+          },
+          "cutout_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "distance": {
+            "description": "Distance de la découpe au bord, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "length": {
+            "description": "Longueur du morceau, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max_length": {
+            "description": "Longueur maximale du matériau, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min": {
+            "description": "Distance minimale réglée, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "worktop_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "worktop_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "appliance_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "cutout_id": {
+        "description": "Découpe créée dans le plan de travail (plaque, évier).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "elevation": {
+        "format": "double",
+        "type": "number"
+      },
+      "point": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "rotation_deg": {
+        "format": "double",
+        "type": "number"
+      },
+      "warnings": {
+        "description": "Avertissements de la découpe (`cutout_too_close_to_edge`).",
+        "items": {
+          "$ref": "#/$defs/WorktopWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "appliance_id",
+      "point",
+      "rotation_deg",
+      "elevation",
+      "warnings"
+    ],
+    "title": "PlaceOutput",
+    "type": "object"
+  },
+  "title": "kitchen.appliance.place"
+}
