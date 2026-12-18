@@ -45,6 +45,14 @@ pub struct Rule {
     /// Plinthes : largeur des portes retirée.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deduct_door_widths: Option<bool>,
+    /// Zinguerie (S15.3) : une descente d'eaux pluviales par tranche commencée de cette longueur
+    /// d'égout, en m.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub downpipe_every_m: Option<f64>,
+    /// Couverture (S15.3) : éléments (tuiles, ardoises) par m² du produit choisi ; absent : pas
+    /// de conversion en nombre d'éléments.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub units_per_m2: Option<f64>,
 }
 
 /// Modification d'une règle : seuls les champs donnés changent.
@@ -60,6 +68,10 @@ pub struct RuleOverride {
     pub deduct_openings_over_m2: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deduct_door_widths: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub downpipe_every_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub units_per_m2: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -89,6 +101,8 @@ fn apply_overrides(rules: &mut Vec<Rule>, overrides: &[RuleOverride]) {
                     trade: "other".into(),
                     deduct_openings_over_m2: None,
                     deduct_door_widths: None,
+                    downpipe_every_m: None,
+                    units_per_m2: None,
                 });
                 rules.last_mut().expect("règle ajoutée")
             }
@@ -104,6 +118,12 @@ fn apply_overrides(rules: &mut Vec<Rule>, overrides: &[RuleOverride]) {
         }
         if o.deduct_door_widths.is_some() {
             r.deduct_door_widths = o.deduct_door_widths;
+        }
+        if o.downpipe_every_m.is_some() {
+            r.downpipe_every_m = o.downpipe_every_m;
+        }
+        if o.units_per_m2.is_some() {
+            r.units_per_m2 = o.units_per_m2;
         }
     }
 }
@@ -135,6 +155,18 @@ fn check_overrides(command: &str, overrides: &[RuleOverride]) -> Result<(), Comm
                 &format!("/rules/{i}/deduct_openings_over_m2"),
                 "seuil positif attendu",
             ));
+        }
+        for (v, name) in [
+            (o.downpipe_every_m, "downpipe_every_m"),
+            (o.units_per_m2, "units_per_m2"),
+        ] {
+            if v.is_some_and(|v| v <= 0.0 || !v.is_finite()) {
+                return Err(invalid(
+                    command,
+                    &format!("/rules/{i}/{name}"),
+                    "seuil positif attendu",
+                ));
+            }
         }
     }
     Ok(())
@@ -286,6 +318,216 @@ fn snake<T: Serialize>(v: &T) -> Option<String> {
     serde_json::to_value(v)
         .ok()
         .and_then(|v| v.as_str().map(str::to_owned))
+}
+
+/// Ligne d'une toiture dans l'unité donnée (une catégorie de toiture mêle surfaces, longueurs,
+/// volumes et nombres) ; `None` sans règle pour la catégorie.
+#[allow(clippy::too_many_arguments)]
+fn roof_line(
+    c: &Ctx<'_>,
+    level: &Level,
+    category: &str,
+    part: &str,
+    kind: String,
+    quantity: f64,
+    unit: &str,
+    object: ProjectId,
+) -> Option<Line> {
+    let rule = c.rule(category)?;
+    Some(Line {
+        line_id: format!("{category}:{object}:{part}"),
+        category: category.to_owned(),
+        trade: rule.trade.clone(),
+        description_key: format!("takeoff-category-{category}"),
+        label: None,
+        kind: Some(kind),
+        material_id: None,
+        quantity: round(quantity, unit),
+        unit: unit.to_owned(),
+        room_id: None,
+        lot_id: None,
+        level_id: level.id,
+        phase: c.phase(object),
+        object_ids: vec![object],
+    })
+}
+
+fn ring_area(r: &[[f64; 2]]) -> f64 {
+    plancraft_geom::signed_area(r).abs()
+}
+
+fn fmt_mm(v: f64) -> String {
+    if (v - v.round()).abs() < 1e-9 {
+        format!("{}", v.round() as i64)
+    } else {
+        format!("{v}")
+    }
+}
+
+/// Lignes d'une toiture (S15.3) : surface rampante de chaque pan, ouvertures déduites, et
+/// nombre d'éléments de couverture (`roofing`) ; longueurs de faîtage, arêtiers, noues, rives et
+/// égouts (`roofing`, ml) ; gouttières et descentes (`flashing`) ; bois de charpente en ml par
+/// section et en m³ (`framing`).
+fn roof_lines(c: &Ctx<'_>, level: &Level, r: &plancraft_model::Roof) -> Vec<Line> {
+    let Ok(g) = plancraft_geom::roof::compute(c.p, level, r) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let id = r.id;
+    // Couverture : surface rampante nette de chaque pan.
+    let threshold = c.rule("roofing").and_then(|x| x.deduct_openings_over_m2);
+    let mut net_total = 0.0;
+    for pan in &g.pans {
+        let cos = pan.slope_deg.to_radians().cos();
+        let gross: f64 = pan.pieces.iter().map(|x| ring_area(x)).sum::<f64>() / cos / 1e6;
+        let openings: f64 = g
+            .dormers
+            .iter()
+            .filter(|d| d.plane == pan.edge)
+            .map(|d| &d.footprint)
+            .chain(
+                g.windows
+                    .iter()
+                    .filter(|w| w.plane == pan.edge)
+                    .map(|w| &w.footprint),
+            )
+            .map(|fp| ring_area(fp) / cos / 1e6)
+            .filter(|a| threshold.is_none_or(|t| *a > t))
+            .sum();
+        let net = gross - openings;
+        net_total += net;
+        out.extend(roof_line(
+            c,
+            level,
+            "roofing",
+            &format!("pan{}", pan.edge),
+            "pan".into(),
+            net,
+            "m2",
+            id,
+        ));
+    }
+    // Éléments de couverture : surface nette × éléments par m², arrondi à l'unité supérieure.
+    if let Some(per) = c.rule("roofing").and_then(|x| x.units_per_m2) {
+        let n = (net_total * per - 1e-9).ceil();
+        out.extend(roof_line(
+            c,
+            level,
+            "roofing",
+            "elements",
+            "element".into(),
+            n,
+            "u",
+            id,
+        ));
+    }
+    // Linéaires, sur la pente.
+    let len3 = |a: &plancraft_geom::roof_skeleton::Arc| {
+        let d = [a.b[0] - a.a[0], a.b[1] - a.a[1], a.b[2] - a.a[2]];
+        (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+    };
+    use plancraft_geom::roof_skeleton::ArcKind;
+    for (kind, name) in [
+        (ArcKind::Ridge, "ridge"),
+        (ArcKind::Hip, "hip"),
+        (ArcKind::Valley, "valley"),
+        (ArcKind::Rake, "rake"),
+        (ArcKind::Eave, "eave"),
+    ] {
+        let l: f64 = g
+            .lines
+            .iter()
+            .filter(|a| a.kind == kind)
+            .map(len3)
+            .sum::<f64>()
+            / 1000.0;
+        if l > 0.0 {
+            out.extend(roof_line(
+                c,
+                level,
+                "roofing",
+                name,
+                name.into(),
+                l,
+                "ml",
+                id,
+            ));
+        }
+    }
+    // Zinguerie : gouttières le long des égouts, descentes par tranche d'égout.
+    let eaves: Vec<f64> = g
+        .lines
+        .iter()
+        .filter(|a| a.kind == ArcKind::Eave)
+        .map(|a| len3(a) / 1000.0)
+        .filter(|l| *l > 1e-6)
+        .collect();
+    if !eaves.is_empty() {
+        out.extend(roof_line(
+            c,
+            level,
+            "flashing",
+            "gutter",
+            "gutter".into(),
+            eaves.iter().sum(),
+            "ml",
+            id,
+        ));
+        let every = c
+            .rule("flashing")
+            .and_then(|x| x.downpipe_every_m)
+            .unwrap_or(12.0);
+        let n: f64 = eaves
+            .iter()
+            .map(|l| (l / every - 1e-9).ceil().max(1.0))
+            .sum();
+        out.extend(roof_line(
+            c,
+            level,
+            "flashing",
+            "downpipe",
+            "downpipe".into(),
+            n,
+            "u",
+            id,
+        ));
+    }
+    // Bois de charpente : ml par type et section, et m³.
+    if let Some(f) = &r.framing {
+        let fg = plancraft_geom::framing::compute(&g, f);
+        let mut groups: BTreeMap<(String, String), (f64, f64)> = BTreeMap::new();
+        for m in &fg.members {
+            let kind = snake(&m.kind).unwrap_or_default();
+            let sec = format!("{}x{}", fmt_mm(m.section.width), fmt_mm(m.section.height));
+            let e = groups.entry((kind, sec)).or_default();
+            e.0 += m.length() / 1000.0;
+            e.1 += m.volume() / 1e9;
+        }
+        for ((kind, sec), (ml, m3)) in groups {
+            let k = format!("{kind}:{sec}");
+            out.extend(roof_line(
+                c,
+                level,
+                "framing",
+                &format!("{k}:ml"),
+                k.clone(),
+                ml,
+                "ml",
+                f.id,
+            ));
+            out.extend(roof_line(
+                c,
+                level,
+                "framing",
+                &format!("{k}:m3"),
+                k,
+                m3,
+                "m3",
+                f.id,
+            ));
+        }
+    }
+    out
 }
 
 /// Surface d'une ouverture dans la hauteur du mur, en m².
@@ -685,6 +927,15 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
                 },
                 &mut out,
             );
+        }
+        // Toitures (S15.3) : couverture, zinguerie, bois de charpente.
+        for r in &level.roofs {
+            let k = key(&|h| {
+                lvl(h);
+                hash_of(r, h);
+                hash_of(&level.walls, h);
+            });
+            cached(r.id, k, &|| roof_lines(&c, level, r), &mut out);
         }
         for sh in &level.takeoff_shapes {
             let k = key(&|h| {
