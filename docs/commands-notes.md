@@ -2468,3 +2468,18 @@ de style des interfaces en sont générées à la construction (`apps/shared/tok
 
 - En bref : entrée `{}` ; sortie `{theme, resolved, tokens}` ; `resolved` = `light` ou `dark` (pour `system`, celui que l'hôte a lu du système, clair par défaut) ; `tokens` = arbre de `design/tokens.json` avec la valeur du thème appliqué pour chaque couleur et la famille pour chaque police (`tokens.trade.electricity` = `#C2410C` en clair)
 - Story : S14.7
+
+# Domaine icon : Jeu d'icônes
+
+Jeu d'icônes de l'application : `assets/icons` (règles de dessin dans `assets/icons/README.md`),
+décrit par `assets/icons/manifest.json`, embarqué à la compilation. Les interfaces chargent une
+icône par identifiant (composant `apps/shared/ui/Icon.svelte`) et lisent son nom dans la clé de
+traduction `icon-<id>-name`. Le contrôle `scripts/checks/icons_lint.py` vérifie en CI le manifeste,
+la grille `0 0 32 32`, l'absence de texte et les couleurs (valeurs de `design/tokens.json`).
+
+## icon.list
+
+- En bref : entrée `{style?, family?}` (`style` = `calque`, `pastille` ou `volume` ; `family` telle qu'écrite dans le manifeste) ; sortie `{icons: [{id, style, file, family, accent}]}` dans l'ordre du manifeste ; lecture seule
+- Le libellé français du manifeste n'est pas renvoyé : le nom affiché vient de la clé `icon-<id>-name` de la langue choisie
+- Erreur : `invalid_input` (style ou famille inconnus)
+- Story : S14.8
