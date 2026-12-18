@@ -788,6 +788,9 @@ pub struct Level {
     /// Meubles de cuisine du niveau (S10.1) : caissons paramétriques et fileurs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cabinets: Vec<Cabinet>,
+    /// Plans de travail du niveau (S10.2), avec leurs découpes et leur crédence.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub worktops: Vec<Worktop>,
 }
 
 /// Forme de métré (S17.2) : polygone fermé (surface en m²) ou polyligne ouverte (longueur en ml,
@@ -1494,6 +1497,91 @@ pub struct Cabinet {
     pub style: Option<String>,
 }
 
+/// Plan de travail de cuisine (S10.2) : il couvre des meubles bas du niveau. Seuls ses réglages
+/// sont enregistrés ; son contour (union des emprises des meubles couverts, débords compris, murs
+/// déduits) et ses joints se calculent à la lecture, et suivent donc les meubles.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Worktop {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Meubles bas couverts.
+    pub cabinet_ids: Vec<ProjectId>,
+    /// Épaisseur en mm.
+    #[schemars(range(min = 1.0))]
+    pub thickness: f64,
+    /// Débord avant, au-delà des façades, en mm.
+    #[serde(default, skip_serializing_if = "is_default")]
+    #[schemars(range(min = 0.0))]
+    pub front_overhang: f64,
+    /// Débords latéraux aux extrémités libres (gauche, droite vues de face), en mm.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub side_overhangs: [f64; 2],
+    /// Matériau (catalogue des plans de travail ou des matériaux).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material_id: Option<String>,
+    /// Longueur maximale d'un morceau, en mm ; à défaut celle du matériau.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1.0))]
+    pub max_length: Option<f64>,
+    /// Distance minimale entre une découpe et le bord, en mm ; à défaut celle du catalogue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub min_cutout_edge: Option<f64>,
+    /// Découpes (évier, plaque…).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cutouts: Vec<Cutout>,
+    /// Crédence posée le long des bords du plan contre les murs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backsplash: Option<Backsplash>,
+}
+
+/// Type d'une découpe de plan de travail (S10.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CutoutKind {
+    Sink,
+    Hob,
+    Other,
+}
+
+/// Découpe rectangulaire d'un plan de travail (S10.2) : `width` le long du plan, `depth` en
+/// travers.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Cutout {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub kind: CutoutKind,
+    /// Centre en plan, en mm dans le repère du niveau.
+    pub center: [f64; 2],
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    #[schemars(range(min = 1.0))]
+    pub depth: f64,
+    /// Orientation en degrés (celle du meuble sous la découpe à défaut).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub rotation_deg: f64,
+}
+
+/// Crédence d'un plan de travail (S10.2) : panneau contre les murs, du dessus du plan jusqu'à
+/// `height` (à défaut jusqu'aux meubles hauts).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Backsplash {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Hauteur en mm ; absente : jusqu'au dessous des meubles hauts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1.0))]
+    pub height: Option<f64>,
+    /// Épaisseur en mm.
+    #[schemars(range(min = 1.0))]
+    pub thickness: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material_id: Option<String>,
+}
+
 /// Objet de bibliothèque posé (S14.4) : un article du catalogue (`item_id`), à sa position, son
 /// orientation et sa taille. Repère local de l'article : origine au centre de son emprise, au
 /// sol ; +y = devant de l'objet (le côté pièce d'un objet mural).
@@ -1904,6 +1992,7 @@ impl Project {
                 takeoff_shapes: Vec::new(),
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
+                worktops: Vec::new(),
             }],
             info: ProjectInfo::default(),
             site: Site::default(),

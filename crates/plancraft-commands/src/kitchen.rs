@@ -245,7 +245,7 @@ pub fn footprint(c: &Cabinet) -> [[f64; 2]; 4] {
 }
 
 /// Recouvrement de deux polygones convexes au-delà de `tol` (axes séparateurs).
-fn overlap(a: &[[f64; 2]], b: &[[f64; 2]], tol: f64) -> bool {
+pub(crate) fn overlap(a: &[[f64; 2]], b: &[[f64; 2]], tol: f64) -> bool {
     for poly in [a, b] {
         for i in 0..poly.len() {
             let (p, q) = (poly[i], poly[(i + 1) % poly.len()]);
@@ -1209,6 +1209,10 @@ pub struct ListedCabinet {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct ListOutput {
     pub cabinets: Vec<ListedCabinet>,
+    /// Plans de travail (S10.2), avec contour, joints, découpes et crédence calculés.
+    pub worktops: Vec<crate::worktop::ListedWorktop>,
+    /// Matériaux du catalogue des plans de travail (S10.2).
+    pub worktop_materials: Vec<crate::worktop::ListedMaterial>,
     /// Largeurs standard (REQ-03).
     pub standard_widths: Vec<f64>,
     /// Styles de cuisine.
@@ -1234,10 +1238,12 @@ impl Query<Workspace> for KitchenList {
         }
         let lang = crate::notes::language(p);
         let mut cabinets = Vec::new();
+        let mut worktops = Vec::new();
         for level in &p.levels {
             if input.level_id.is_some_and(|id| id != level.id) {
                 continue;
             }
+            worktops.extend(crate::worktop::listed(p, level));
             for (i, c) in level.cabinets.iter().enumerate() {
                 cabinets.push(ListedCabinet {
                     cabinet_id: c.id,
@@ -1261,6 +1267,8 @@ impl Query<Workspace> for KitchenList {
         }
         Ok(ListOutput {
             cabinets,
+            worktops,
+            worktop_materials: crate::worktop::materials(&lang),
             standard_widths: catalog().widths.clone(),
             styles: catalog().styles.clone(),
         })
@@ -1274,6 +1282,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(KitchenRestore)?;
     reg.register_mutation(KitchenRunCreate)?;
     reg.register_query(KitchenList)?;
+    crate::worktop::register(reg)?;
     Ok(())
 }
 
