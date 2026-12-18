@@ -107,3 +107,5 @@ error-item-in-use = Object "{ $item_id }" is placed { $count } times in the proj
 error-block-name-taken = A block named "{ $name }" already exists in the library.
 error-block-not-found = Block not found: { $block_id }.
 error-invalid-block = Invalid block file ({ $detail }).
+error-roof-not-found = Roof "{ $roof_id }" does not exist.
+error-no-exterior-walls = Level "{ $level_id }" has no exterior wall to carry a roof.

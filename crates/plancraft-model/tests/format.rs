@@ -39,6 +39,7 @@ fn sample() -> Project {
         takeoff_shapes: Vec::new(),
         pipes: Vec::new(),
         cabinets: Vec::new(),
+        roofs: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -59,6 +60,7 @@ fn sample() -> Project {
         takeoff_shapes: Vec::new(),
         pipes: Vec::new(),
         cabinets: Vec::new(),
+        roofs: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -177,6 +179,7 @@ fn req05_aller_retour_par_proprietes() {
                 takeoff_shapes: Vec::new(),
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
+                roofs: Vec::new(),
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
             });
@@ -1784,4 +1787,30 @@ fn s12_5_objets_importes_v42() {
     assert_eq!(v["imported_items"][0]["license"]["spdx"], "CC0-1.0");
     let v41 = json!({"levels": []});
     assert_eq!(plancraft_model::v41_to_v42(v41.clone()).unwrap(), v41);
+}
+
+/// S15.4 : toitures simples (format v43), relues à l'identique ; un fichier v42 n'a rien à
+/// réécrire.
+#[test]
+fn s15_4_toitures_v43() {
+    use plancraft_model::{ProjectId, Roof, RoofShape};
+    let mut p = sample();
+    p.levels[0].roofs.push(Roof {
+        id: ProjectId::from_u128(201),
+        shape: RoofShape::Gable,
+        pitch_deg: 35.0,
+        ridge_direction_deg: Some(90.0),
+        eave_overhang: 400.0,
+        verge_overhang: 200.0,
+        thickness: 250.0,
+        base_height: None,
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let r = &v["levels"][0]["roofs"][0];
+    assert_eq!(r["shape"], "gable");
+    assert!(r.get("base_height").is_none(), "absent omis");
+    let v42 = json!({"levels": []});
+    assert_eq!(plancraft_model::v42_to_v43(v42.clone()).unwrap(), v42);
 }

@@ -2400,3 +2400,41 @@ de style des interfaces en sont générées à la construction (`apps/shared/tok
 
 - En bref : entrée `{}` ; sortie `{theme, resolved, tokens}` ; `resolved` = `light` ou `dark` (pour `system`, celui que l'hôte a lu du système, clair par défaut) ; `tokens` = arbre de `design/tokens.json` avec la valeur du thème appliqué pour chaque couleur et la famille pour chaque police (`tokens.trade.electricity` = `#C2410C` en clair)
 - Story : S14.7
+# Domaine roof : Toitures
+
+Toitures simples à deux ou quatre pans posées sur les murs extérieurs (hors cloisons) d'un niveau.
+Seuls les paramètres sont enregistrés (`Level.roofs`) ; pans, faîtage et pignons sont recalculés
+depuis les murs à chaque lecture : la toiture suit les murs qui bougent et la hauteur des pignons
+n'est jamais écrite dans les murs. Rendu en 3D (catégorie `roof`), en façade et en coupe.
+
+## roof.generate
+
+- En bref : entrée `{doc, level_id, shape: "gable"|"hip", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, roof_id?}` (défauts : 35°, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified` ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- La pente se donne en degrés ou en pourcentage, jamais les deux ; l'épaisseur se mesure perpendiculairement au pan ; la sous-face passe par la face extérieure des murs à la hauteur de base
+- Erreurs : `doc_not_found`, `level_not_found`, `no_exterior_walls`, `invalid_input` (pente hors de 1 à 80°, deux pentes, débord négatif, épaisseur sous 1 mm, hauteur de base non positive)
+- Story : S15.4
+
+## roof.update
+
+- En bref : entrée `{doc, roof_id, shape?, pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, reset?: ["ridge_direction"|"base_height"]}` ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `no_exterior_walls`, `invalid_input`
+- Story : S15.4
+
+## roof.delete
+
+- En bref : entrée `{doc, roof_id}` ; sortie `{}` ; les murs pignons reprennent leur hauteur ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`
+- Story : S15.4
+
+## roof.restore
+
+- En bref : entrée `{doc, level_id, roofs}` ; remet les toitures du niveau telles quelles (annulation commune des commandes `roof.*`) ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S15.4
+
+## roof.list
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{roofs: [{roof_id, level_id, roof, computed?, error?}]}` ; `computed` = `{rectangle, pans: [{outline, heights}], ridge, eave_z, vertical_thickness, gables: [{wall_id, base, top}], ceiling_planes, warnings}` ; `error` = `no_exterior_walls` quand les murs extérieurs ont disparu
+- `ceiling_planes` se passe tel quel à `ceiling.set` (`planes`) pour dériver le plafond rampant des combles de la sous-face (S04.4)
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S15.4

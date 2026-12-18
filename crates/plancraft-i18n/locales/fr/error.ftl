@@ -134,3 +134,5 @@ error-item-in-use = L'objet « { $item_id } » est posé { $count } fois dans le
 error-block-name-taken = Un bloc « { $name } » existe déjà dans la bibliothèque.
 error-block-not-found = Bloc introuvable : { $block_id }.
 error-invalid-block = Fichier de bloc invalide ({ $detail }).
+error-roof-not-found = La toiture « { $roof_id } » n'existe pas.
+error-no-exterior-walls = Le niveau « { $level_id } » n'a aucun mur extérieur pour porter une toiture.

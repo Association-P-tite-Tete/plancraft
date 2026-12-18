@@ -266,6 +266,26 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
             full,
         });
     }
+    // Toitures (S15.4) : forme, pente, débords ; emprise des pans (pans, faîtage et pignons :
+    // `roof.list`).
+    for r in &level.roofs {
+        let full = serde_json::to_value(r).unwrap_or_default();
+        let summary = props(
+            &full,
+            &["shape", "pitch_deg", "eave_overhang", "verge_overhang"],
+        );
+        let outline: Vec<[f64; 2]> = plancraft_geom::roof::compute(p, level, r)
+            .map(|g| g.pans.iter().flat_map(|x| x.outline.clone()).collect())
+            .unwrap_or_default();
+        out.push(ObjectRef {
+            id: r.id,
+            category: "roof",
+            level_id: level.id,
+            bbox: bbox_of(&outline, 0.0),
+            summary,
+            full,
+        });
+    }
     // Meubles de cuisine (S10.1) : type, largeur, hauteur, profondeur.
     for c in &level.cabinets {
         let full = serde_json::to_value(c).unwrap_or_default();
