@@ -17,3 +17,4 @@ warning-block-no-host = Wall-mounted element { $object_id } of the block has no 
 warning-cutout-too-close-to-edge = Cutout { $distance } mm from the worktop edge, below the { $min } mm minimum.
 warning-cutout-outside-worktop = A cutout extends beyond the worktop: its cabinets have changed.
 warning-worktop-too-long = Worktop piece of { $length } mm, longer than the material's { $max_length } mm: joint proposed.
+warning-no-regulatory-check = Project without a country: no regulatory rule was checked, only ergonomic advice.
