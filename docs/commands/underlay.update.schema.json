@@ -13,6 +13,14 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "calibrated": {
+        "description": "Calé à l'échelle (S13.1) ; par défaut, donner `mm_per_px` cale le calque.",
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "doc": {
         "description": "Document visé.",
         "type": "string",

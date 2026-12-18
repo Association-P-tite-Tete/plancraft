@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Compare le projet à un projet de référence : murs et ouvertures appariés, écart de position de chacun et éléments sans correspondant.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "file_corrupted",
+    "file_not_found",
+    "invalid_input",
+    "invalid_project",
+    "io_error",
+    "level_not_found",
+    "schema_too_new"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau du document à comparer ; par défaut tous (le niveau de référence est celui de même\naltitude, sinon de même rang).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "reference_path": {
+        "description": "Projet de référence : archive `.plancraft` ou `project.json` de l'hôte.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "reference_path"
+    ],
+    "title": "CompareInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ComparedKind": {
+        "description": "Nature d'un objet comparé.",
+        "enum": [
+          "wall",
+          "opening"
+        ],
+        "type": "string"
+      },
+      "ComparedPair": {
+        "properties": {
+          "height_deviation_mm": {
+            "description": "Ouvertures : écart de hauteur, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/ComparedKind"
+          },
+          "max_deviation_mm": {
+            "description": "Écart de position et de cote, en mm : murs, plus grand écart des extrémités de l'axe\n(ou d'épaisseur) ; ouvertures, écart des centres (ou de largeur).",
+            "format": "double",
+            "type": "number"
+          },
+          "object_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reference_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "object_id",
+          "reference_id",
+          "kind",
+          "max_deviation_mm"
+        ],
+        "type": "object"
+      },
+      "Unmatched": {
+        "properties": {
+          "ours": {
+            "description": "Murs et ouvertures du document sans homologue.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reference": {
+            "description": "Murs et ouvertures de la référence sans homologue.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ours",
+          "reference"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "max_deviation_mm": {
+        "description": "Plus grand écart des paires, en mm (0 sans paire).",
+        "format": "double",
+        "type": "number"
+      },
+      "pairs": {
+        "items": {
+          "$ref": "#/$defs/ComparedPair"
+        },
+        "type": "array"
+      },
+      "unmatched": {
+        "$ref": "#/$defs/Unmatched"
+      }
+    },
+    "required": [
+      "pairs",
+      "unmatched",
+      "max_deviation_mm"
+    ],
+    "title": "CompareOutput",
+    "type": "object"
+  },
+  "title": "model.compare"
+}

@@ -1808,6 +1808,10 @@
             "description": "Ressource du projet (empreinte SHA-256) : image PNG, JPEG, WebP ou document PDF.",
             "type": "string"
           },
+          "calibrated": {
+            "description": "Calé à l'échelle (S13.1) : par `underlay.calibrate`, par une échelle donnée à l'import ou\nà la mise à jour, ou fond vectoriel DXF (mis à l'échelle par ses unités). Un fond non calé\nne se décalque pas.",
+            "type": "boolean"
+          },
           "height_px": {
             "description": "Hauteur de l'image en pixels.",
             "format": "uint32",
