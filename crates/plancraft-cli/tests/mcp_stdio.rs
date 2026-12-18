@@ -289,7 +289,14 @@ fn ressources_catalogue_et_schema() {
         .iter()
         .map(|r| r["uri"].as_str().unwrap())
         .collect();
-    assert_eq!(uris, ["plancraft://commands", "plancraft://schema/project"]);
+    assert_eq!(
+        uris,
+        [
+            "plancraft://commands",
+            "plancraft://schema/project",
+            "plancraft://instructions"
+        ]
+    );
 
     let r = c.call("resources/read", json!({ "uri": "plancraft://commands" }));
     let text = r["result"]["contents"][0]["text"].as_str().unwrap();
