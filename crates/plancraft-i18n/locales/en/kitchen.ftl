@@ -14,3 +14,20 @@ kitchen-cabinet-kind-corner = Corner cabinet
 kitchen-cabinet-kind-sink = Sink cabinet
 kitchen-cabinet-kind-drawers = Drawer cabinet
 kitchen-cabinet-kind-filler = Filler
+
+# Worktops, cutouts and backsplashes (S10.2)
+kitchen-worktop-create-summary = Lays a continuous worktop over base cabinets, with front and side overhangs, corner joints and proposed joints when the material is too short.
+kitchen-worktop-update-summary = Changes a worktop: covered cabinets, thickness, overhangs, material, maximum length, minimum cutout distance.
+kitchen-worktop-delete-summary = Deletes a worktop with its cutouts and backsplash.
+kitchen-worktop-restore-summary = Restores the worktops of a level (undo).
+kitchen-cutout-add-summary = Cuts a worktop for a sink, a hob or another built-in appliance; warns when the cutout is too close to the edge.
+kitchen-cutout-delete-summary = Removes a cutout from a worktop.
+kitchen-backsplash-create-summary = Adds a backsplash along the worktop edges against walls, up to the wall cabinets or to the given height.
+kitchen-backsplash-delete-summary = Removes the backsplash of a worktop.
+kitchen-worktop-material-laminate = Laminate
+kitchen-worktop-material-compact = Compact laminate
+kitchen-worktop-material-solid-wood = Solid wood
+kitchen-worktop-material-quartz = Quartz
+kitchen-worktop-material-ceramic = Ceramic
+kitchen-worktop-material-stainless-steel = Stainless steel
+kitchen-worktop-material-glass = Glass

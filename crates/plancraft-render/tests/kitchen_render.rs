@@ -160,3 +160,110 @@ fn s10_1_cuisine() {
     let img = r.render_3d_with(&p, &View3d::default(), &cam, [640, 480], false);
     reference(&img, "s10-1-3d");
 }
+
+/// Cuisine en L (S10.2) : meubles bas sur les murs du bas et de gauche, plan de travail continu,
+/// évier et plaque percés, crédence jusqu'aux meubles hauts.
+fn cuisine_l() -> Project {
+    let reg = plancraft_render::command::registry();
+    let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+    let run = |name: &str, input: Value, ws: &mut Workspace| {
+        reg.execute(name, input, ws)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+            .output
+    };
+    let doc = run("project.new", json!({"name": "Cuisine en L"}), &mut ws)["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let l0 = ws.docs[&doc].project.levels[0].id;
+    let walls = run(
+        "wall.create",
+        json!({"doc": doc, "level_id": l0, "points": [[-100, -100], [3570, -100], [3570, 2600], [-100, 2600]], "closed": true, "thickness": 200}),
+        &mut ws,
+    )["wall_ids"]
+        .clone();
+    let mut ids = Vec::new();
+    for (wall, kind, from, to) in [
+        (0, "base", 100.0, 2500.0),
+        (0, "wall", 100.0, 2500.0),
+        (3, "base", 200.0, 2000.0),
+    ] {
+        let out = run(
+            "kitchen.run.create",
+            json!({"doc": doc, "wall_id": walls[wall], "side": "left", "from": from, "to": to, "kind": kind}),
+            &mut ws,
+        );
+        if kind == "base" {
+            ids.extend(out["cabinet_ids"].as_array().unwrap().iter().cloned());
+        }
+    }
+    let wt = run(
+        "kitchen.worktop.create",
+        json!({"doc": doc, "cabinet_ids": ids, "side_overhangs": [0, 20]}),
+        &mut ws,
+    )["worktop_id"]
+        .clone();
+    run(
+        "kitchen.cutout.add",
+        json!({"doc": doc, "worktop_id": wt, "kind": "sink", "center": [1500, 320], "width": 800, "depth": 450}),
+        &mut ws,
+    );
+    run(
+        "kitchen.cutout.add",
+        json!({"doc": doc, "worktop_id": wt, "kind": "hob", "center": [320, 1500], "width": 560, "depth": 490}),
+        &mut ws,
+    );
+    run(
+        "kitchen.backsplash.create",
+        json!({"doc": doc, "worktop_id": wt}),
+        &mut ws,
+    );
+    ws.docs[&doc].project.clone()
+}
+
+/// S10.2 : contour, découpes et joint en plan ; dalle entre le dessus des meubles et le dessus
+/// du plan, crédence au-dessus, en 3D.
+#[test]
+fn s10_2_plan_de_travail() {
+    let p = cuisine_l();
+    let w = &p.levels[0].worktops[0];
+    let scene = plan_scene(&p);
+    let items: Vec<_> = scene.items.iter().filter(|i| i.object_id == w.id).collect();
+    assert!(items.iter().any(|i| i.category == "worktop"));
+    assert_eq!(
+        items
+            .iter()
+            .filter(|i| i.category == "worktop_joint")
+            .count(),
+        1
+    );
+    let s3 = scene_3d(&p, &View3d::default());
+    let parts: Vec<_> = s3.parts.iter().filter(|q| q.object_id == w.id).collect();
+    assert_eq!(parts.len(), 2, "dalle et crédence");
+    let slab = parts[0].bbox();
+    assert!((slab[0][2] - 870.0).abs() < 0.5 && (slab[1][2] - 908.0).abs() < 0.5);
+    let panel = parts[1].bbox();
+    assert!((panel[0][2] - 908.0).abs() < 0.5 && (panel[1][2] - 1450.0).abs() < 0.5);
+}
+
+/// Vérification de la story S10.2 : images de référence du plan et de la vue 3D.
+#[test]
+fn s10_2_cuisine_en_l() {
+    let p = cuisine_l();
+    let mut r = renderer!();
+    let mut v = PlanView {
+        viewport: [760, 600],
+        grid: false,
+        ..PlanView::default()
+    };
+    v.fit([-300.0, -300.0, 3800.0, 2800.0]);
+    let img = r.render(&plan_scene(&p), &v, Some(p.levels[0].id));
+    reference(&img, "s10-2-plan");
+    let cam = Camera3 {
+        position: [2900.0, 2300.0, 2200.0],
+        target: [700.0, 500.0, 800.0],
+        fov_deg: 70.0,
+    };
+    let img = r.render_3d_with(&p, &View3d::default(), &cam, [640, 480], false);
+    reference(&img, "s10-2-3d");
+}

@@ -21,3 +21,6 @@ warning-block-no-host = L'élément mural { $object_id } du bloc n'a pas de mur 
 warning-roof-simplified = Le contour des murs n'est pas un rectangle : la toiture couvre son rectangle englobant.
 warning-dormer-out-of-plane = Une lucarne sort de son pan depuis le dernier changement : elle n'est pas dessinée.
 warning-opening-out-of-plane = Une fenêtre de toit sort de son pan depuis le dernier changement : elle n'est pas dessinée.
+warning-cutout-too-close-to-edge = Découpe à { $distance } mm du bord du plan de travail, sous le minimum de { $min } mm.
+warning-cutout-outside-worktop = Une découpe sort du plan de travail : ses meubles ont changé.
+warning-worktop-too-long = Morceau de plan de travail de { $length } mm, plus long que les { $max_length } mm du matériau : joint proposé.

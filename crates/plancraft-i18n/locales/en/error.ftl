@@ -114,3 +114,6 @@ error-edge-not-found = The roof has no side number { $edge_index }.
 error-dormer-not-found = Dormer "{ $dormer_id }" does not exist.
 error-dormer-out-of-plane = Dormer "{ $dormer_id }" goes beyond its roof plane.
 error-opening-out-of-plane = Roof window "{ $opening_id }" goes beyond its roof plane.
+error-worktop-not-found = Worktop "{ $worktop_id }" does not exist.
+error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
+error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
