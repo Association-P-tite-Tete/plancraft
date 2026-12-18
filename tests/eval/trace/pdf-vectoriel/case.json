@@ -1,0 +1,11 @@
+{
+  "name": "pdf-vectoriel",
+  "kind": "pdf_vector",
+  "plan": "plan.pdf",
+  "media_type": "application/pdf",
+  "reference": "reference.plancraft",
+  "walls": 7,
+  "openings": 8,
+  "scale": 50,
+  "instructions": "Décalque ce plan dans le document PlanCraft `{doc}` (niveau `{level}`) : murs et ouvertures. Les cotes sont des cotes d'axe, en mètres. Murs extérieurs : 250 mm ; cloisons : 100 mm. Place l'angle sud-ouest des axes des murs extérieurs à l'origine (0, 0), x vers l'est (droite du plan), y vers le nord (haut du plan). Les portes extérieures ont une hauteur de 2 150 mm, les portes intérieures 2 040 mm, les fenêtres 1 250 mm sauf indication. Le fichier du plan est `{path}`. Suis la procédure de la ressource plancraft://guides/trace-from-plan. Quand tu as fini, réponds par un court bilan."
+}

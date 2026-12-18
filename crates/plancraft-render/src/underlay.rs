@@ -139,6 +139,7 @@ mod tests {
             visible: true,
             lines: Vec::new(),
             vector: None,
+            calibrated: true,
         }
     }
 

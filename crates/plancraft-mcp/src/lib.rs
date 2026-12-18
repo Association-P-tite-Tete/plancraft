@@ -49,6 +49,25 @@ pub const LIST_TTL_MS: u64 = 3_600_000;
 pub const RESOURCE_COMMANDS: &str = "plancraft://commands";
 /// Schéma de `project.json` (S01.1), en ressource.
 pub const RESOURCE_PROJECT_SCHEMA: &str = "plancraft://schema/project";
+/// Ressource : procédure recommandée de décalque d'un plan existant (S13.1/REQ-09).
+pub const RESOURCE_GUIDE_TRACE: &str = "plancraft://guides/trace-from-plan";
+
+/// Guides par langue (le français, langue source, sert de repli).
+const GUIDE_TRACE: &[(&str, &str)] = &[
+    ("fr", include_str!("../guides/trace-from-plan.fr.md")),
+    ("en", include_str!("../guides/trace-from-plan.en.md")),
+];
+
+/// Guide `guides` dans la langue `lang` (`fr-FR` → `fr`), sinon en français.
+fn guide(guides: &[(&str, &'static str)], lang: &str) -> &'static str {
+    let base = lang.split(['-', '_']).next().unwrap_or("fr");
+    guides
+        .iter()
+        .find(|(l, _)| *l == base)
+        .or_else(|| guides.iter().find(|(l, _)| *l == "fr"))
+        .map(|(_, t)| *t)
+        .expect("guide français présent")
+}
 
 /// Durée de conservation d'une tâche, en millisecondes : 15 minutes (S02.6, hypothèse de la
 /// story). Une tâche encore en cours à cette échéance est arrêtée et marquée échouée ; une tâche
@@ -413,11 +432,22 @@ impl PlanCraftServer {
             Resource::new(RESOURCE_PROJECT_SCHEMA, "project-schema")
                 .with_title("Schéma JSON de project.json")
                 .with_mime_type("application/schema+json"),
+            Resource::new(RESOURCE_GUIDE_TRACE, "guide-trace-from-plan")
+                .with_title(i18n::translate(
+                    &self.lang,
+                    "mcp-guide-trace-from-plan",
+                    &Map::new(),
+                ))
+                .with_mime_type("text/markdown"),
         ]
     }
 
     /// Contenu d'une ressource, lu dans le registre.
     pub fn read(&self, uri: &str) -> Result<ResourceContents, McpError> {
+        if uri == RESOURCE_GUIDE_TRACE {
+            return Ok(ResourceContents::text(guide(GUIDE_TRACE, &self.lang), uri)
+                .with_mime_type("text/markdown"));
+        }
         let (value, mime) = match uri {
             RESOURCE_COMMANDS => (self.catalogue(), "application/json"),
             RESOURCE_PROJECT_SCHEMA => (
@@ -651,7 +681,8 @@ impl ServerHandler for PlanCraftServer {
             "Chaque outil est une commande PlanCraft. Ouvrir ou créer un projet \
              (project.open, project.new), puis passer l'identifiant `doc` renvoyé aux outils \
              suivants. Les ressources plancraft://commands et plancraft://schema/project \
-             décrivent les commandes et le format."
+             décrivent les commandes et le format ; plancraft://guides/trace-from-plan donne la \
+             procédure pour décalquer un plan existant."
                 .into(),
         );
         info

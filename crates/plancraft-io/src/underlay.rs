@@ -313,10 +313,162 @@ impl<'a> Device<'a> for Lines {
     fn pop_transparency_group(&mut self) {}
 }
 
+/// Texte d'une page de PDF : mot ou groupe de caractères posés sur une même ligne de base.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PdfText {
+    pub text: String,
+    /// Milieu de la ligne de base du texte, en pixels de référence.
+    pub position: [f64; 2],
+    /// Direction d'écriture en degrés dans l'image (u vers la droite, v vers le bas), sens
+    /// trigonométrique du dessin : 0 = de gauche à droite, 90 = de bas en haut.
+    pub angle_deg: f64,
+    /// Corps du texte (hauteur d'em), en pixels de référence.
+    pub size: f64,
+}
+
+/// Textes de la page `page` (S13.1/REQ-03) : caractères dont le code Unicode est connu,
+/// regroupés en mots par ligne de base (espacement inférieur à un demi-corps). Les textes
+/// invisibles (couche de texte d'un scan reconnu) sont gardés.
+pub fn pdf_texts(bytes: &[u8], page: u32) -> Result<Vec<PdfText>, UnderlayError> {
+    let pdf = open_pdf(bytes)?;
+    let i = page_index(&pdf, page)?;
+    let p = &pdf.pages()[i];
+    let k = pdf_px_per_pt();
+    let transform = Affine::scale(k) * p.initial_transform(true).to_kurbo();
+    let (w, h) = p.render_dimensions();
+    let target = Rect::new(0.0, 0.0, f64::from(w) * k, f64::from(h) * k);
+    let cache = InterpreterCache::new();
+    let mut ctx = Context::new(
+        transform,
+        target,
+        &cache,
+        p.xref(),
+        InterpreterSettings::default(),
+    );
+    let mut device = Texts(Vec::new());
+    interpret_page(p, &mut ctx, &mut device);
+    Ok(group_glyphs(device.0))
+}
+
+/// Caractère placé : origine, direction unitaire de la ligne de base, corps, avance.
+#[derive(Debug, Clone)]
+struct PlacedChar {
+    text: String,
+    origin: Point,
+    dir: [f64; 2],
+    size: f64,
+}
+
+struct Texts(Vec<PlacedChar>);
+
+impl<'a> Device<'a> for Texts {
+    fn draw_path(&mut self, _: &BezPath, _: DrawProps<'a>, _: &DrawMode) {}
+    fn push_clip_path(&mut self, _: &ClipPath) {}
+    fn push_transparency_group(
+        &mut self,
+        _: f32,
+        _: Option<SoftMask<'a>>,
+        _: BlendMode,
+        _: bool,
+        _: bool,
+    ) {
+    }
+    fn draw_glyph_run(&mut self, run: &GlyphRun<'_, 'a>, props: DrawProps<'a>, _: &DrawMode) {
+        use hayro::hayro_interpret::hayro_cmap::BfString;
+        for g in run.glyphs() {
+            let Some(u) = g.as_unicode() else {
+                continue;
+            };
+            let text = match u {
+                BfString::Char(c) => c.to_string(),
+                BfString::String(s) => s,
+            };
+            // Glyphes en 1/1000 d'em.
+            let t = props.transform * g.transform();
+            let origin = t * Point::ZERO;
+            let x = t * Point::new(1000.0, 0.0) - origin;
+            let y = t * Point::new(0.0, 1000.0) - origin;
+            let size = y.hypot();
+            if size < 1e-9 || x.hypot() < 1e-9 {
+                continue;
+            }
+            self.0.push(PlacedChar {
+                text,
+                origin,
+                dir: [x.x / x.hypot(), x.y / x.hypot()],
+                size,
+            });
+        }
+    }
+    fn draw_image(&mut self, _: Image<'a, '_>, _: ImageDrawProps<'a>) {}
+    fn pop_clip(&mut self) {}
+    fn pop_transparency_group(&mut self) {}
+}
+
+/// Regroupe les caractères, dans l'ordre du flux, en mots : même direction, même ligne de
+/// base, écart avec le précédent inférieur à un demi-corps (un espace coupe le mot).
+fn group_glyphs(chars: Vec<PlacedChar>) -> Vec<PdfText> {
+    let mut out = Vec::new();
+    let mut word: Vec<PlacedChar> = Vec::new();
+    let flush = |word: &mut Vec<PlacedChar>, out: &mut Vec<PdfText>| {
+        if word.is_empty() {
+            return;
+        }
+        let first = &word[0];
+        let last = &word[word.len() - 1];
+        let text: String = word.iter().map(|c| c.text.as_str()).collect();
+        let size = word.iter().map(|c| c.size).sum::<f64>() / word.len() as f64;
+        // Fin du dernier caractère estimée à un demi-corps de son origine.
+        let end = last.origin + hayro::kurbo::Vec2::new(last.dir[0], last.dir[1]) * (size * 0.5);
+        let mid = first.origin.midpoint(end);
+        // Repère de l'image : v vers le bas ; angle dans le sens trigonométrique du dessin.
+        let angle = (-first.dir[1]).atan2(first.dir[0]).to_degrees();
+        out.push(PdfText {
+            text,
+            position: [mid.x, mid.y],
+            angle_deg: (angle * 1000.0).round() / 1000.0,
+            size,
+        });
+        word.clear();
+    };
+    for c in chars {
+        let blank = c.text.trim().is_empty();
+        let joins = word.last().is_some_and(|p| {
+            let same_dir = p.dir[0] * c.dir[0] + p.dir[1] * c.dir[1] > 0.999;
+            let v = c.origin - p.origin;
+            let along = v.x * p.dir[0] + v.y * p.dir[1];
+            let across = (v.x * p.dir[1] - v.y * p.dir[0]).abs();
+            same_dir && across < 0.2 * p.size && along > -0.1 * p.size && along < p.size
+        });
+        if !joins || blank {
+            flush(&mut word, &mut out);
+        }
+        if !blank {
+            word.push(c);
+        }
+    }
+    flush(&mut word, &mut out);
+    out
+}
+
 /// PDF minimal d'une page par entrée : taille en points et flux de contenu (ex.
 /// `"0 0 m 100 0 l S"`). Sert aux tests et aux exemples.
 #[doc(hidden)]
 pub fn minimal_pdf(pages: &[([f64; 2], &str)]) -> Vec<u8> {
+    pdf_with_resources(pages, "<< >>")
+}
+
+/// Comme [`minimal_pdf`], avec la police standard Helvetica nommée `/F1` (textes de test :
+/// `"BT /F1 12 Tf 100 200 Td (4,25) Tj ET"`).
+#[doc(hidden)]
+pub fn minimal_pdf_with_font(pages: &[([f64; 2], &str)]) -> Vec<u8> {
+    pdf_with_resources(
+        pages,
+        "<< /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> >> >>",
+    )
+}
+
+fn pdf_with_resources(pages: &[([f64; 2], &str)], resources: &str) -> Vec<u8> {
     let mut objects: Vec<String> = Vec::new();
     let n = pages.len();
     // 1 : catalogue ; 2 : arbre des pages ; puis, par page, la page et son contenu.
@@ -328,7 +480,7 @@ pub fn minimal_pdf(pages: &[([f64; 2], &str)]) -> Vec<u8> {
     ));
     for (i, (size, content)) in pages.iter().enumerate() {
         objects.push(format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Contents {} 0 R /Resources << >> >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Contents {} 0 R /Resources {resources} >>",
             size[0],
             size[1],
             4 + 2 * i
@@ -440,5 +592,34 @@ mod tests {
             "{a:?}"
         );
         assert!((b[0] - 36.0 * k).abs() < 1e-6 && b[1].abs() < 1e-6, "{b:?}");
+    }
+}
+
+#[cfg(test)]
+mod text_tests {
+    use super::*;
+
+    #[test]
+    fn textes_de_cote_et_position() {
+        // Page de 200 × 100 pt ; « 4,25 » horizontal en (50, 60) pt, « 3,10 » vertical.
+        let pdf = minimal_pdf_with_font(&[(
+            [200.0, 100.0],
+            "BT /F1 10 Tf 50 60 Td (4,25) Tj ET BT /F1 10 Tf 0 1 -1 0 150 20 Tm (3,10) Tj ET \
+             BT /F1 10 Tf 20 20 Td (Salle d'eau) Tj ET",
+        )]);
+        let texts = pdf_texts(&pdf, 1).unwrap();
+        let names: Vec<&str> = texts.iter().map(|t| t.text.as_str()).collect();
+        assert_eq!(names, ["4,25", "3,10", "Salle", "d'eau"], "{texts:?}");
+        let k = pdf_px_per_pt();
+        let t = &texts[0];
+        // Ligne de base à 60 pt du bas : v = (100 − 60) × k.
+        assert!((t.position[1] - 40.0 * k).abs() < 0.5, "{t:?}");
+        assert!(
+            t.position[0] > 50.0 * k && t.position[0] < 75.0 * k,
+            "{t:?}"
+        );
+        assert!(t.angle_deg.abs() < 1e-6);
+        assert!((t.size - 10.0 * k).abs() < 1e-6);
+        assert!((texts[1].angle_deg - 90.0).abs() < 1e-6, "{:?}", texts[1]);
     }
 }

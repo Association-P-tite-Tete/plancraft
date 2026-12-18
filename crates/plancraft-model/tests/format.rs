@@ -894,6 +894,7 @@ fn s12_1_calques_de_fond_et_migration() {
         visible: false,
         lines: vec![[[0.0, 10.0], [100.0, 10.0]]],
         vector: None,
+        calibrated: false,
     });
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -1562,6 +1563,7 @@ fn s12_4_fond_vectoriel_v37() {
                 },
             ],
         }),
+        calibrated: true,
     });
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -1831,4 +1833,46 @@ fn s10_2_plans_de_travail_v43() {
     );
     let v42 = json!({"levels": []});
     assert_eq!(plancraft_model::v42_to_v43(v42.clone()).unwrap(), v42);
+}
+
+/// S13.1 : fond de plan calé (format v44) relu à l'identique ; la migration v43 → v44 marque
+/// calés les calques déjà mis à l'échelle et les fonds vectoriels.
+#[test]
+fn s13_1_fond_cale_v44() {
+    let mut p = sample();
+    p.levels[0].underlays.push(plancraft_model::Underlay {
+        id: plancraft_model::ProjectId::from_u128(93),
+        name: None,
+        asset_id: "ef".repeat(32),
+        page: None,
+        width_px: 100,
+        height_px: 80,
+        mm_per_px: 20.0,
+        rotation_deg: 0.0,
+        offset: [0.0, 1600.0],
+        opacity: 0.5,
+        locked: false,
+        visible: true,
+        lines: Vec::new(),
+        vector: None,
+        calibrated: true,
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["levels"][0]["underlays"][0]["calibrated"], true);
+
+    let v43 = json!({"levels": [{"underlays": [
+        {"mm_per_px": 10.0},
+        {"mm_per_px": 16.5},
+        {"mm_per_px": 10.0, "vector": {"mm_per_unit": 1.0, "layers": []}}
+    ]}]});
+    let v44 = plancraft_model::v43_to_v44(v43).unwrap();
+    let u = &v44["levels"][0]["underlays"];
+    assert!(
+        u[0].get("calibrated").is_none(),
+        "échelle d'import : non calé"
+    );
+    assert_eq!(u[1]["calibrated"], true);
+    assert_eq!(u[2]["calibrated"], true);
 }
