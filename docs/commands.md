@@ -2383,7 +2383,7 @@ disque par l'hôte et relues à l'annulation. L'historique est écrit dans l'arc
 | `history.list` | read | Liste les opérations de l'historique : date, commande, origine, état. |
 | `history.redo` | session | Rétablit la dernière opération annulée (ou tout son groupe). |
 | `history.replay` | session | Rejoue l'historique depuis le projet de départ dans un nouveau document. |
-| `history.undo` | session | Annule la dernière opération du document (ou tout son groupe). |
+| `history.undo` | session | Annule la dernière opération du document (ou tout son groupe) ; avec `to`, revient à l'opération désignée en annulant toutes les plus récentes. |
 
 ### `history.begin_group`
 
@@ -2504,24 +2504,27 @@ Schéma : [`commands/history.replay.schema.json`](commands/history.replay.schema
 
 ### `history.undo`
 
-**session** : Annule la dernière opération du document (ou tout son groupe).
+**session** : Annule la dernière opération du document (ou tout son groupe) ; avec `to`, revient à l'opération désignée en annulant toutes les plus récentes.
 
-- En bref : entrée `{doc}` ; sortie `{undone: op_id}` ; annule la dernière opération appliquée, ou tout son groupe
-- Story : S01.3
+- En bref : entrée `{doc, to?}` ; sortie `{undone: [op_id]}` (de la plus récente à la plus ancienne) ; sans `to`, annule la dernière opération appliquée, ou tout son groupe
+- Retour ciblé (`to`) : annule toutes les opérations plus récentes que `to`, qui reste appliquée, une à une (un groupe peut être coupé) ; « Revenir ici » du panneau Journal de l'application
+- Erreurs : `nothing_to_undo` (rien d'appliqué après `to`), `op_not_found` (`to` absent de l'historique : rien n'est annulé)
+- Stories : S01.3, S14.11
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
+| `to` | texte ou `null` | non | Retour ciblé (S14.11) : annule toutes les opérations plus récentes que celle-ci, qui reste appliquée. Sans `to`, annule la dernière opération (ou tout son groupe). |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `undone` | texte | oui | Opération annulée (la plus récente du groupe). |
+| `undone` | tableau de texte | oui | Opérations annulées, de la plus récente à la plus ancienne. |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `nothing_to_undo`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `nothing_to_undo`, `op_not_found`.
 
 Schéma : [`commands/history.undo.schema.json`](commands/history.undo.schema.json)
 

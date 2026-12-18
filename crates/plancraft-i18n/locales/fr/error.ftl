@@ -19,6 +19,7 @@ error-asset-not-found = La ressource « { $asset_id } » n'existe pas dans ce pr
 error-asset-in-use = La ressource « { $asset_id } » est encore utilisée.
 error-nothing-to-undo = Il n'y a rien à annuler.
 error-nothing-to-redo = Il n'y a rien à rétablir.
+error-op-not-found = L'opération « { $op_id } » n'est pas dans l'historique : rien n'a été annulé.
 error-replay-failed = Le rejeu a échoué à l'opération « { $op_id } » ({ $cause }).
 error-no-open-group = Aucun groupe d'opérations n'est ouvert.
 error-archive-not-found = L'archive « { $archive_id } » n'existe pas.

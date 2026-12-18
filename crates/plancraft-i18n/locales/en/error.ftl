@@ -110,3 +110,4 @@ error-invalid-block = Invalid block file ({ $detail }).
 error-worktop-not-found = Worktop "{ $worktop_id }" does not exist.
 error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
 error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
+error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was undone.
