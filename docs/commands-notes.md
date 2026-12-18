@@ -2567,3 +2567,19 @@ Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
 - En bref : entrée `{doc, window_id}` ; sortie `{}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `opening_not_found`
 - Story : S15.1
+
+
+# Domaine icon : Jeu d'icônes
+
+Jeu d'icônes de l'application : `assets/icons` (règles de dessin dans `assets/icons/README.md`),
+décrit par `assets/icons/manifest.json`, embarqué à la compilation. Les interfaces chargent une
+icône par identifiant (composant `apps/shared/ui/Icon.svelte`) et lisent son nom dans la clé de
+traduction `icon-<id>-name`. Le contrôle `scripts/checks/icons_lint.py` vérifie en CI le manifeste,
+la grille `0 0 32 32`, l'absence de texte et les couleurs (valeurs de `design/tokens.json`).
+
+## icon.list
+
+- En bref : entrée `{style?, family?}` (`style` = `calque`, `pastille` ou `volume` ; `family` telle qu'écrite dans le manifeste) ; sortie `{icons: [{id, style, file, family, accent}]}` dans l'ordre du manifeste ; lecture seule
+- Le libellé français du manifeste n'est pas renvoyé : le nom affiché vient de la clé `icon-<id>-name` de la langue choisie
+- Erreur : `invalid_input` (style ou famille inconnus)
+- Story : S14.8
