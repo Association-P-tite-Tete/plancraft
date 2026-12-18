@@ -79,6 +79,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
+| Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.generate`](#roofgenerate), [`roof.list`](#rooflist), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist), [`rules.packs.list`](#rulespackslist), [`rules.packs.load`](#rulespacksload) |
@@ -3491,6 +3492,7 @@ Entrée :
 | `name` | texte | oui | Nom, unique dans le projet (`R+1`). |
 | `objects` | tableau de PlacedObject ou `null` | non | Objets de bibliothèque (S14.4), pour rétablir un niveau supprimé. |
 | `pipes` | tableau de Pipe ou `null` | non | Tronçons de plomberie (S09.2), pour rétablir un niveau supprimé. |
+| `roofs` | tableau de Roof ou `null` | non | Toitures (S15.4), pour rétablir un niveau supprimé. |
 | `room_counter` | entier ou `null` (min 0) | non | Compteur de pièces à remettre (annulation de `level.delete`). |
 | `rooms` | tableau de Room ou `null` | non | Pièces à remettre sur le niveau (annulation de `level.delete`). |
 | `slab_openings` | tableau de SlabOpening ou `null` | non | Trémies à remettre (annulation de `level.delete`). |
@@ -6033,6 +6035,165 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `proposal_not_found`, `render_unavailable`, `view_not_found`.
 
 Schéma : [`commands/proposal.preview.schema.json`](commands/proposal.preview.schema.json)
+
+## Toitures (`roof.*`)
+
+Toitures simples à deux ou quatre pans posées sur les murs extérieurs (hors cloisons) d'un niveau.
+Seuls les paramètres sont enregistrés (`Level.roofs`) ; pans, faîtage et pignons sont recalculés
+depuis les murs à chaque lecture : la toiture suit les murs qui bougent et la hauteur des pignons
+n'est jamais écrite dans les murs. Rendu en 3D (catégorie `roof`), en façade et en coupe.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `roof.delete` | write | Supprime une toiture ; les murs pignons reprennent leur hauteur. |
+| `roof.generate` | write | Génère une toiture à deux ou quatre pans sur les murs extérieurs d'un niveau : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant. |
+| `roof.list` | read | Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face. |
+| `roof.restore` | write | Rétablit les toitures d'un niveau (annulation). |
+| `roof.update` | write | Modifie une toiture : forme, pente, direction du faîtage, débords, épaisseur, hauteur de base. |
+
+### `roof.delete`
+
+**write** : Supprime une toiture ; les murs pignons reprennent leur hauteur.
+
+- En bref : entrée `{doc, roof_id}` ; sortie `{}` ; les murs pignons reprennent leur hauteur ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`
+- Story : S15.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `roof_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `roof_not_found`.
+
+Schéma : [`commands/roof.delete.schema.json`](commands/roof.delete.schema.json)
+
+### `roof.generate`
+
+**write** : Génère une toiture à deux ou quatre pans sur les murs extérieurs d'un niveau : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant.
+
+- En bref : entrée `{doc, level_id, shape: "gable"|"hip", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, roof_id?}` (défauts : 35°, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified` ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- La pente se donne en degrés ou en pourcentage, jamais les deux ; l'épaisseur se mesure perpendiculairement au pan ; la sous-face passe par la face extérieure des murs à la hauteur de base
+- Erreurs : `doc_not_found`, `level_not_found`, `no_exterior_walls`, `invalid_input` (pente hors de 1 à 80°, deux pentes, débord négatif, épaisseur sous 1 mm, hauteur de base non positive)
+- Story : S15.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `base_height` | nombre ou `null` | non | Hauteur de la sous-face au droit de la face extérieure des murs, en mm depuis le dessus du plancher ; par défaut le haut du plus haut mur extérieur. |
+| `doc` | texte | oui | Document visé. |
+| `eave_overhang` | nombre ou `null` | non | Débord d'égout en mm (400 par défaut). |
+| `level_id` | texte | oui | Niveau dont les murs extérieurs portent la toiture. |
+| `pitch_deg` | nombre ou `null` | non | Pente en degrés (35 par défaut). |
+| `pitch_pct` | nombre ou `null` | non | Pente en pourcentage, à la place de `pitch_deg`. |
+| `ridge_direction_deg` | nombre ou `null` | non | Direction du faîtage en degrés (trigonométrique depuis +x) ; par défaut parallèle au plus grand côté. |
+| `roof_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `shape` | `gable`, `hip` | oui | `gable` (deux pans) ou `hip` (quatre pans). |
+| `thickness` | nombre ou `null` | non | Épaisseur du complexe en mm, perpendiculaire au pan (250 par défaut). |
+| `verge_overhang` | nombre ou `null` | non | Débord de rive en mm (200 par défaut ; deux pans seulement). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `roof_id` | texte | oui |  |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `no_exterior_walls`.
+
+Schéma : [`commands/roof.generate.schema.json`](commands/roof.generate.schema.json)
+
+### `roof.list`
+
+**read** : Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{roofs: [{roof_id, level_id, roof, computed?, error?}]}` ; `computed` = `{rectangle, pans: [{outline, heights}], ridge, eave_z, vertical_thickness, gables: [{wall_id, base, top}], ceiling_planes, warnings}` ; `error` = `no_exterior_walls` quand les murs extérieurs ont disparu
+- `ceiling_planes` se passe tel quel à `ceiling.set` (`planes`) pour dériver le plafond rampant des combles de la sous-face (S04.4)
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S15.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Niveau ; par défaut tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `roofs` | tableau de ListedRoof | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/roof.list.schema.json`](commands/roof.list.schema.json)
+
+### `roof.restore`
+
+**write** : Rétablit les toitures d'un niveau (annulation).
+
+- En bref : entrée `{doc, level_id, roofs}` ; remet les toitures du niveau telles quelles (annulation commune des commandes `roof.*`) ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S15.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui |  |
+| `roofs` | tableau de Roof | oui | Toitures du niveau, telles quelles. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/roof.restore.schema.json`](commands/roof.restore.schema.json)
+
+### `roof.update`
+
+**write** : Modifie une toiture : forme, pente, direction du faîtage, débords, épaisseur, hauteur de base.
+
+- En bref : entrée `{doc, roof_id, shape?, pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, reset?: ["ridge_direction"|"base_height"]}` ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `no_exterior_walls`, `invalid_input`
+- Story : S15.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `base_height` | nombre ou `null` | non |  |
+| `doc` | texte | oui | Document visé. |
+| `eave_overhang` | nombre ou `null` | non |  |
+| `pitch_deg` | nombre ou `null` | non |  |
+| `pitch_pct` | nombre ou `null` | non |  |
+| `reset` | tableau de `ridge_direction`, `base_height` | non | Paramètres à rendre automatiques : `ridge_direction`, `base_height`. |
+| `ridge_direction_deg` | nombre ou `null` | non |  |
+| `roof_id` | texte | oui |  |
+| `shape` | `gable`, `hip` ou `null` | non |  |
+| `thickness` | nombre ou `null` | non |  |
+| `verge_overhang` | nombre ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `roof_id` | texte | oui |  |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
+
+Schéma : [`commands/roof.update.schema.json`](commands/roof.update.schema.json)
 
 ## Pièces (`room.*`)
 

@@ -82,6 +82,7 @@ pub mod project;
 pub mod proposal;
 mod registry;
 pub mod regulatory;
+pub mod roof;
 pub mod room;
 pub mod room_label;
 pub mod rules;
