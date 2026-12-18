@@ -282,6 +282,7 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         floors(p, level, &mut parts);
         objects(level, &mut parts);
         cabinets(level, &mut parts);
+        worktops(p, level, &mut parts);
     }
     parts.retain(|part| !part.is_empty());
     let boxes: Vec<[P3; 2]> = parts.iter().map(Part::bbox).collect();
@@ -850,6 +851,69 @@ fn cabinets(level: &Level, parts: &mut Vec<Part>) {
             }
         }
         parts.extend([plinth, body, front].into_iter().filter(|p| !p.is_empty()));
+    }
+}
+
+/// Teinte d'un plan de travail selon son matériau (S10.2), à défaut d'une couleur de matériau
+/// du projet.
+fn worktop_rgba(p: &Project, material: Option<&str>) -> [u8; 4] {
+    if let Some(hex) = material.and_then(|m| plancraft_commands::material::color(p, m)) {
+        if let Some(c) = parse_hex(&hex) {
+            return c;
+        }
+    }
+    match material.unwrap_or("laminate") {
+        "solid_wood" => [176, 130, 86, 255],
+        "quartz" => [214, 214, 210, 255],
+        "ceramic" => [120, 118, 114, 255],
+        "stainless_steel" => [196, 200, 204, 255],
+        "glass" => [200, 222, 226, 255],
+        "compact" => [70, 70, 72, 255],
+        _ => [226, 222, 212, 255],
+    }
+}
+
+fn parse_hex(s: &str) -> Option<[u8; 4]> {
+    let h = s.strip_prefix('#')?;
+    if h.len() != 6 {
+        return None;
+    }
+    let v = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok();
+    Some([v(0)?, v(2)?, v(4)?, 255])
+}
+
+/// Teinte d'une crédence sans matériau.
+const BACKSPLASH: [u8; 4] = [204, 200, 192, 255];
+
+/// Plans de travail (S10.2) : dalle percée de ses découpes, crédence le long des murs.
+fn worktops(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    use plancraft_geom::slabs::{difference, ring_region, union};
+    for w in &level.worktops {
+        let g = plancraft_commands::worktop::geometry(level, &p.wall_types, w);
+        if g.outline.is_empty() {
+            continue;
+        }
+        let holes = union(&g.cutouts.iter().map(|r| ring_region(r)).collect::<Vec<_>>());
+        let slab = difference(&g.outline, &holes);
+        let mut top = Part::new(w.id, level.id, "furniture", None);
+        top.rgba = Some(worktop_rgba(p, w.material_id.as_deref()));
+        top.prism(&slab, level.elevation + g.bottom, level.elevation + g.top);
+        parts.push(top);
+        if let (Some(b), Some(h)) = (&w.backsplash, g.backsplash_height) {
+            let mut panel = Part::new(w.id, level.id, "furniture", None);
+            panel.rgba = Some(match b.material_id.as_deref() {
+                Some(m) => worktop_rgba(p, Some(m)),
+                None => BACKSPLASH,
+            });
+            for r in &g.backsplash {
+                panel.prism(
+                    &ring_region(r),
+                    level.elevation + g.top,
+                    level.elevation + g.top + h,
+                );
+            }
+            parts.push(panel);
+        }
     }
 }
 

@@ -14,3 +14,20 @@ kitchen-cabinet-kind-corner = Meuble d'angle
 kitchen-cabinet-kind-sink = Meuble sous évier
 kitchen-cabinet-kind-drawers = Meuble à tiroirs
 kitchen-cabinet-kind-filler = Fileur
+
+# Plans de travail, découpes et crédences (S10.2)
+kitchen-worktop-create-summary = Pose un plan de travail continu sur des meubles bas, avec débords avant et latéraux, joints d'angle et joints proposés si le matériau est trop court.
+kitchen-worktop-update-summary = Modifie un plan de travail : meubles couverts, épaisseur, débords, matériau, longueur maximale, distance minimale des découpes.
+kitchen-worktop-delete-summary = Supprime un plan de travail avec ses découpes et sa crédence.
+kitchen-worktop-restore-summary = Rétablit les plans de travail d'un niveau (annulation).
+kitchen-cutout-add-summary = Perce un plan de travail pour un évier, une plaque ou un autre encastré ; signale une découpe trop près du bord.
+kitchen-cutout-delete-summary = Retire une découpe d'un plan de travail.
+kitchen-backsplash-create-summary = Pose une crédence le long des bords du plan de travail contre les murs, jusqu'aux meubles hauts ou à la hauteur donnée.
+kitchen-backsplash-delete-summary = Retire la crédence d'un plan de travail.
+kitchen-worktop-material-laminate = Stratifié
+kitchen-worktop-material-compact = Compact
+kitchen-worktop-material-solid-wood = Bois massif
+kitchen-worktop-material-quartz = Quartz
+kitchen-worktop-material-ceramic = Céramique
+kitchen-worktop-material-stainless-steel = Inox
+kitchen-worktop-material-glass = Verre
