@@ -192,6 +192,43 @@
       ],
       "type": "object"
     },
+    "Backsplash": {
+      "additionalProperties": false,
+      "description": "Crédence d'un plan de travail (S10.2) : panneau contre les murs, du dessus du plan jusqu'à\n`height` (à défaut jusqu'aux meubles hauts).",
+      "properties": {
+        "height": {
+          "description": "Hauteur en mm ; absente : jusqu'au dessous des meubles hauts.",
+          "format": "double",
+          "minimum": 1.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "material_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "thickness": {
+          "description": "Épaisseur en mm.",
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "thickness"
+      ],
+      "type": "object"
+    },
     "BuiltinView": {
       "description": "Vue fournie à la création d'un projet (S06.6/REQ-03) ; `lots` : pièces colorées selon leur\nlot (S05.5/REQ-10).",
       "oneOf": [
@@ -537,6 +574,62 @@
           "type": "string"
         }
       ]
+    },
+    "Cutout": {
+      "additionalProperties": false,
+      "description": "Découpe rectangulaire d'un plan de travail (S10.2) : `width` le long du plan, `depth` en\ntravers.",
+      "properties": {
+        "center": {
+          "description": "Centre en plan, en mm dans le repère du niveau.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "depth": {
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/CutoutKind"
+        },
+        "rotation_deg": {
+          "description": "Orientation en degrés (celle du meuble sous la découpe à défaut).",
+          "format": "double",
+          "type": "number"
+        },
+        "width": {
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "center",
+        "width",
+        "depth"
+      ],
+      "type": "object"
+    },
+    "CutoutKind": {
+      "description": "Type d'une découpe de plan de travail (S10.2).",
+      "enum": [
+        "sink",
+        "hob",
+        "other"
+      ],
+      "type": "string"
     },
     "Designer": {
       "additionalProperties": false,
@@ -1831,6 +1924,13 @@
           "description": "Murs du niveau, dans l'ordre de création (S03.1). À un croisement, le mur le plus\nancien reste entier.",
           "items": {
             "$ref": "#/$defs/Wall"
+          },
+          "type": "array"
+        },
+        "worktops": {
+          "description": "Plans de travail du niveau (S10.2), avec leurs découpes et leur crédence.",
+          "items": {
+            "$ref": "#/$defs/Worktop"
           },
           "type": "array"
         }
@@ -4798,6 +4898,96 @@
           "type": "string"
         }
       ]
+    },
+    "Worktop": {
+      "additionalProperties": false,
+      "description": "Plan de travail de cuisine (S10.2) : il couvre des meubles bas du niveau. Seuls ses réglages\nsont enregistrés ; son contour (union des emprises des meubles couverts, débords compris, murs\ndéduits) et ses joints se calculent à la lecture, et suivent donc les meubles.",
+      "properties": {
+        "backsplash": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Backsplash"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Crédence posée le long des bords du plan contre les murs."
+        },
+        "cabinet_ids": {
+          "description": "Meubles bas couverts.",
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "cutouts": {
+          "description": "Découpes (évier, plaque…).",
+          "items": {
+            "$ref": "#/$defs/Cutout"
+          },
+          "type": "array"
+        },
+        "front_overhang": {
+          "description": "Débord avant, au-delà des façades, en mm.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "material_id": {
+          "description": "Matériau (catalogue des plans de travail ou des matériaux).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_length": {
+          "description": "Longueur maximale d'un morceau, en mm ; à défaut celle du matériau.",
+          "format": "double",
+          "minimum": 1.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "min_cutout_edge": {
+          "description": "Distance minimale entre une découpe et le bord, en mm ; à défaut celle du catalogue.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "side_overhangs": {
+          "description": "Débords latéraux aux extrémités libres (gauche, droite vues de face), en mm.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "thickness": {
+          "description": "Épaisseur en mm.",
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "cabinet_ids",
+        "thickness"
+      ],
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",

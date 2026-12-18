@@ -64,6 +64,7 @@ fn house(base: Project) -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        worktops: Vec::new(),
     };
     p.levels.push(level);
     p

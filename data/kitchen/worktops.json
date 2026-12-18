@@ -1,0 +1,21 @@
+{
+  "comment": "Plans de travail et crédences (S10.2) : valeurs par défaut et matériaux courants (épaisseur, longueur maximale d'un morceau). Dimensions de fabrication courantes décrites par le projet, toutes réglables par plan ; aucune règle réglementaire. Toutes les mesures en mm.",
+  "defaults": {
+    "material": "laminate",
+    "front_overhang": 20,
+    "side_overhang": 0,
+    "min_cutout_edge": 50,
+    "max_length": 4100,
+    "backsplash_height": 600,
+    "backsplash_thickness": 10
+  },
+  "materials": [
+    {"id": "laminate", "thickness": 38, "max_length": 4100},
+    {"id": "compact", "thickness": 12, "max_length": 4100},
+    {"id": "solid_wood", "thickness": 40, "max_length": 4000},
+    {"id": "quartz", "thickness": 20, "max_length": 3000},
+    {"id": "ceramic", "thickness": 12, "max_length": 3200},
+    {"id": "stainless_steel", "thickness": 30, "max_length": 3000},
+    {"id": "glass", "thickness": 8, "max_length": 3000}
+  ]
+}

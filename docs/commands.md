@@ -58,7 +58,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.model`](#importmodel) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
-| Cuisine (`kitchen.*`) | [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate) |
+| Cuisine (`kitchen.*`) | [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
@@ -2740,12 +2740,74 @@ façades générés.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `kitchen.backsplash.create` | write | Pose une crédence le long des bords du plan de travail contre les murs, jusqu'aux meubles hauts ou à la hauteur donnée. |
+| `kitchen.backsplash.delete` | write | Retire la crédence d'un plan de travail. |
 | `kitchen.cabinet.delete` | write | Supprime un meuble de cuisine. |
 | `kitchen.cabinet.place` | write | Pose un meuble de cuisine (bas, haut, colonne, angle, sous évier, à tiroirs, fileur) d'une largeur standard ou libre ; près d'un mur, il s'y adosse et se colle au meuble voisin. |
 | `kitchen.cabinet.update` | write | Modifie un meuble de cuisine : type, dimensions, façades, position. |
+| `kitchen.cutout.add` | write | Perce un plan de travail pour un évier, une plaque ou un autre encastré ; signale une découpe trop près du bord. |
+| `kitchen.cutout.delete` | write | Retire une découpe d'un plan de travail. |
 | `kitchen.list` | read | Liste les meubles de cuisine avec leur type, leurs dimensions, leurs façades et leurs conflits, ainsi que les largeurs standard et les styles. |
 | `kitchen.restore` | write | Rétablit les meubles de cuisine d'un niveau (annulation). |
 | `kitchen.run.create` | write | Remplit une face de mur de modules standard entre deux bornes, avec un fileur pour le reste. |
+| `kitchen.worktop.create` | write | Pose un plan de travail continu sur des meubles bas, avec débords avant et latéraux, joints d'angle et joints proposés si le matériau est trop court. |
+| `kitchen.worktop.delete` | write | Supprime un plan de travail avec ses découpes et sa crédence. |
+| `kitchen.worktop.restore` | write | Rétablit les plans de travail d'un niveau (annulation). |
+| `kitchen.worktop.update` | write | Modifie un plan de travail : meubles couverts, épaisseur, débords, matériau, longueur maximale, distance minimale des découpes. |
+
+### `kitchen.backsplash.create`
+
+**write** : Pose une crédence le long des bords du plan de travail contre les murs, jusqu'aux meubles hauts ou à la hauteur donnée.
+
+- En bref : entrée `{doc, worktop_id, height_mm?, thickness_mm?, material_id?, backsplash_id?}` ; crédence le long des bords du plan contre les murs ; sans `height_mm`, du dessus du plan au dessous des meubles hauts qui le surplombent (600 mm s'il n'y en a pas) ; remplace la crédence existante ; sortie `{backsplash_id, height, segments}` ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `worktop_not_found`, `material_not_found`, `invalid_input`
+- Story : S10.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `backsplash_id` | texte ou `null` | non | Identifiant imposé (rejeu de l'historique). |
+| `doc` | texte | oui |  |
+| `height_mm` | nombre ou `null` | non | Hauteur au-dessus du plan en mm ; par défaut jusqu'au dessous des meubles hauts, ou 600. |
+| `material_id` | texte ou `null` | non |  |
+| `thickness_mm` | nombre ou `null` | non | Épaisseur en mm (10 par défaut). |
+| `worktop_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `backsplash_id` | texte | oui |  |
+| `height` | nombre | oui | Hauteur retenue en mm. |
+| `segments` | tableau de tableau de tableau de nombre | oui | Bords du plan garnis (pied de la crédence contre les murs), en mm du niveau. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `material_not_found`, `worktop_not_found`.
+
+Schéma : [`commands/kitchen.backsplash.create.schema.json`](commands/kitchen.backsplash.create.schema.json)
+
+### `kitchen.backsplash.delete`
+
+**write** : Retire la crédence d'un plan de travail.
+
+- En bref : entrée `{doc, worktop_id}` ; retire la crédence du plan ; sortie `{}` ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `worktop_not_found`
+- Story : S10.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `worktop_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `worktop_not_found`.
+
+Schéma : [`commands/kitchen.backsplash.delete.schema.json`](commands/kitchen.backsplash.delete.schema.json)
 
 ### `kitchen.cabinet.delete`
 
@@ -2853,13 +2915,89 @@ Erreurs : `cabinet_not_found`, `command_not_found`, `doc_not_found`, `invalid_in
 
 Schéma : [`commands/kitchen.cabinet.update.schema.json`](commands/kitchen.cabinet.update.schema.json)
 
+### `kitchen.cutout.add`
+
+**write** : Perce un plan de travail pour un évier, une plaque ou un autre encastré ; signale une découpe trop près du bord.
+
+- En bref : entrée `{doc, worktop_id, kind: "sink"|"hob"|"other", center: [x, y], width, depth, rotation_deg?, cutout_id?}` ; `width` le long du plan, `depth` en travers ; orientation par défaut celle du meuble sous le centre ; sortie `{cutout_id, polygon, warnings}` ; `warnings` = `cutout_too_close_to_edge` (`distance`, `min`) ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `worktop_not_found`, `cutout_outside_worktop`, `invalid_input`
+- Story : S10.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `center` | tableau de nombre | oui | Centre de la découpe en mm du niveau. |
+| `cutout_id` | texte ou `null` | non | Identifiant imposé (rejeu de l'historique). |
+| `depth` | nombre | oui | Profondeur en travers du plan, en mm. |
+| `doc` | texte | oui |  |
+| `kind` | `sink`, `hob`, `other` | oui | `sink` (évier), `hob` (plaque) ou `other`. |
+| `rotation_deg` | nombre ou `null` | non | Orientation ; par défaut celle du meuble sous le centre. |
+| `width` | nombre | oui | Largeur le long du plan, en mm. |
+| `worktop_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cutout_id` | texte | oui |  |
+| `polygon` | tableau de tableau de nombre | oui | Coins de la découpe en mm du niveau. |
+| `warnings` | tableau de WorktopWarning | oui | `cutout_too_close_to_edge` si la découpe est plus près du bord que le minimum réglé. |
+
+Erreurs : `command_not_found`, `cutout_outside_worktop`, `doc_not_found`, `invalid_input`, `worktop_not_found`.
+
+Schéma : [`commands/kitchen.cutout.add.schema.json`](commands/kitchen.cutout.add.schema.json)
+
+### `kitchen.cutout.delete`
+
+**write** : Retire une découpe d'un plan de travail.
+
+- En bref : entrée `{doc, cutout_id}` ; sortie `{}` ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `cutout_not_found`
+- Story : S10.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cutout_id` | texte | oui |  |
+| `doc` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `cutout_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/kitchen.cutout.delete.schema.json`](commands/kitchen.cutout.delete.schema.json)
+
 ### `kitchen.list`
 
 **read** : Liste les meubles de cuisine avec leur type, leurs dimensions, leurs façades et leurs conflits, ainsi que les largeurs standard et les styles.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{cabinets: [{cabinet_id, level_id, kind, name, width, height, depth, elevation, point, rotation_deg, wall_id?, side?, offset?, fronts, run_id?, conflicts?}], standard_widths, styles}` ; `name` = nom du type dans la langue du projet ; `offset` = bord du meuble le plus proche du départ de son mur
+- En bref : entrée `{doc, level_id?}` ; sortie `{cabinets: [{cabinet_id, level_id, kind, name, width, height, depth, elevation, point, rotation_deg, wall_id?, side?, offset?, fronts, run_id?, conflicts?}], worktops: [{worktop_id, level_id, cabinet_ids, thickness, front_overhang, side_overhangs, material_id?, max_length, min_cutout_edge, top, polygons, joints, cutouts: [{cutout_id, kind, center, width, depth, rotation_deg, polygon}], backsplash?: {backsplash_id, height, height_set?, thickness, material_id?, segments}, warnings?}], worktop_materials: [{id, name, thickness, max_length}], standard_widths, styles}` ; `name` = nom du type dans la langue du projet ; `offset` = bord du meuble le plus proche du départ de son mur ; contour, joints, découpes et crédence des plans de travail calculés à la lecture
 - Erreurs : `doc_not_found`, `level_not_found`
-- Story : S10.1
+- Story : S10.1, S10.2
+
+Plans de travail (S10.2). Un plan de travail (format v43, `levels[].worktops`) garde ses réglages
+et la liste des meubles bas qu'il couvre ; son contour se calcule à la lecture : union des emprises
+des meubles couverts, prolongées du débord avant (20 mm par défaut) et, aux extrémités libres
+(aucun autre meuble couvert contre le côté), des débords latéraux gauche et droite vus de face (0
+par défaut), moins les murs. Il suit donc les meubles déplacés ; un meuble supprimé sort de la
+liste, un meuble bas posé contre un meuble couvert à la même hauteur y entre. Les meubles de même
+orientation forment une branche ; la plus longue passe d'un seul tenant, les autres viennent buter
+contre elle (joint `corner`). Un morceau plus long que la longueur maximale reçoit des joints
+proposés à intervalles égaux (joint `length`, avertissement `worktop_too_long`). Matériaux,
+épaisseurs, longueurs maximales et valeurs par défaut dans `data/kitchen/worktops.json` (stratifié
+38 mm et 4100 mm par défaut, distance minimale d'une découpe au bord 50 mm, crédence 600 mm et
+10 mm d'épaisseur) : valeurs de fabrication courantes décrites par le projet, réglables ; aucune
+règle réglementaire. Plan : contour et découpes (catégorie `worktop`, cuve d'évier, foyers de
+plaque), joints en tireté (`worktop_joint`), crédence ; 3D : dalle percée posée sur les meubles,
+crédence du dessus du plan à sa hauteur.
+
+Avertissements des plans : `{code, worktop_id, cutout_id?, distance?, min?, length?, max_length?}`
+avec `code` = `worktop_too_long`, `cutout_too_close_to_edge` (découpe plus près du bord que le
+minimum) ou `cutout_outside_worktop` (découpe sortie du plan après un changement de meubles).
 
 Entrée :
 
@@ -2875,6 +3013,8 @@ Sortie :
 | `cabinets` | tableau de ListedCabinet | oui |  |
 | `standard_widths` | tableau de nombre | oui | Largeurs standard (REQ-03). |
 | `styles` | tableau de Style | oui | Styles de cuisine. |
+| `worktop_materials` | tableau de ListedMaterial | oui | Matériaux du catalogue des plans de travail (S10.2). |
+| `worktops` | tableau de ListedWorktop | oui | Plans de travail (S10.2), avec contour, joints, découpes et crédence calculés. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
@@ -2940,6 +3080,127 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `run_too_short`, `wall_not_found`.
 
 Schéma : [`commands/kitchen.run.create.schema.json`](commands/kitchen.run.create.schema.json)
+
+### `kitchen.worktop.create`
+
+**write** : Pose un plan de travail continu sur des meubles bas, avec débords avant et latéraux, joints d'angle et joints proposés si le matériau est trop court.
+
+- En bref : entrée `{doc, cabinet_ids, thickness_mm?, front_overhang?, side_overhangs?: [gauche, droite], material_id?, max_length_mm?, min_cutout_edge_mm?, worktop_id?}` ; meubles bas posés au sol, d'un même niveau, sans autre plan ; épaisseur par défaut celle du matériau ; `material_id` du catalogue des plans (`laminate` par défaut) ou des matériaux du projet ; sortie `{worktop_id, polygon, polygons, joints: [{kind: "corner"|"length", from, to}], top, warnings}` ; `polygon` = plus grand anneau du contour, `top` = dessus du plan au-dessus du sol fini ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `cabinet_not_found`, `material_not_found`, `invalid_input` (liste vide ou en double, meuble haut ou colonne, meubles de niveaux différents, meuble déjà sous un plan, dimension négative)
+- Story : S10.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cabinet_ids` | tableau de texte | oui | Meubles bas couverts (d'un même niveau). |
+| `doc` | texte | oui |  |
+| `front_overhang` | nombre ou `null` | non | Débord avant en mm (20 par défaut). |
+| `material_id` | texte ou `null` | non | Matériau : du catalogue des plans (`laminate` par défaut) ou des matériaux du projet. |
+| `max_length_mm` | nombre ou `null` | non | Longueur maximale d'un morceau en mm ; par défaut celle du matériau. |
+| `min_cutout_edge_mm` | nombre ou `null` | non | Distance minimale d'une découpe au bord en mm (50 par défaut). |
+| `side_overhangs` | tableau de nombre ou `null` | non | Débords latéraux gauche et droite aux extrémités libres, en mm (0 par défaut). |
+| `thickness_mm` | nombre ou `null` | non | Épaisseur en mm ; par défaut celle du matériau. |
+| `worktop_id` | texte ou `null` | non | Identifiant imposé (rejeu de l'historique). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `joints` | tableau de Joint | oui |  |
+| `polygon` | tableau de tableau de nombre | oui | Contour du plan (son plus grand morceau d'un seul tenant), en mm du niveau. |
+| `polygons` | tableau de tableau de tableau de nombre | oui | Tous les anneaux du contour (plusieurs si des meubles couverts ne se touchent pas). |
+| `top` | nombre | oui | Dessus du plan au-dessus du sol fini, en mm. |
+| `warnings` | tableau de WorktopWarning | oui |  |
+| `worktop_id` | texte | oui |  |
+
+Erreurs : `cabinet_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `material_not_found`.
+
+Schéma : [`commands/kitchen.worktop.create.schema.json`](commands/kitchen.worktop.create.schema.json)
+
+### `kitchen.worktop.delete`
+
+**write** : Supprime un plan de travail avec ses découpes et sa crédence.
+
+- En bref : entrée `{doc, worktop_id}` ; retire le plan avec ses découpes et sa crédence ; sortie `{}` ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `worktop_not_found`
+- Story : S10.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `worktop_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `worktop_not_found`.
+
+Schéma : [`commands/kitchen.worktop.delete.schema.json`](commands/kitchen.worktop.delete.schema.json)
+
+### `kitchen.worktop.restore`
+
+**write** : Rétablit les plans de travail d'un niveau (annulation).
+
+- En bref : entrée `{doc, level_id, worktops}` ; remet les plans de travail du niveau tels quels ; annulation commune des commandes de plans, découpes et crédences et du suivi des meubles ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S10.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `level_id` | texte | oui |  |
+| `worktops` | tableau de Worktop | oui | Plans de travail du niveau, tels quels. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/kitchen.worktop.restore.schema.json`](commands/kitchen.worktop.restore.schema.json)
+
+### `kitchen.worktop.update`
+
+**write** : Modifie un plan de travail : meubles couverts, épaisseur, débords, matériau, longueur maximale, distance minimale des découpes.
+
+- En bref : entrée `{doc, worktop_id, cabinet_ids?, thickness_mm?, front_overhang?, side_overhangs?, material_id?, max_length_mm?, min_cutout_edge_mm?}` ; un nouveau matériau du catalogue sans `thickness_mm` prend son épaisseur ; sortie comme `kitchen.worktop.create` ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `worktop_not_found`, `cabinet_not_found`, `material_not_found`, `invalid_input`
+- Story : S10.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cabinet_ids` | tableau de texte ou `null` | non | Nouvelle liste des meubles couverts. |
+| `doc` | texte | oui |  |
+| `front_overhang` | nombre ou `null` | non |  |
+| `material_id` | texte ou `null` | non |  |
+| `max_length_mm` | nombre ou `null` | non |  |
+| `min_cutout_edge_mm` | nombre ou `null` | non |  |
+| `side_overhangs` | tableau de nombre ou `null` | non |  |
+| `thickness_mm` | nombre ou `null` | non |  |
+| `worktop_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `joints` | tableau de Joint | oui |  |
+| `polygon` | tableau de tableau de nombre | oui | Contour du plan (son plus grand morceau d'un seul tenant), en mm du niveau. |
+| `polygons` | tableau de tableau de tableau de nombre | oui | Tous les anneaux du contour (plusieurs si des meubles couverts ne se touchent pas). |
+| `top` | nombre | oui | Dessus du plan au-dessus du sol fini, en mm. |
+| `warnings` | tableau de WorktopWarning | oui |  |
+| `worktop_id` | texte | oui |  |
+
+Erreurs : `cabinet_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `material_not_found`, `worktop_not_found`.
+
+Schéma : [`commands/kitchen.worktop.update.schema.json`](commands/kitchen.worktop.update.schema.json)
 
 ## Calques (`layer.*`)
 
@@ -3172,6 +3433,7 @@ Entrée :
 | `takeoff_shapes` | tableau de TakeoffShape ou `null` | non | Formes de métré (S17.2), pour rétablir un niveau supprimé. |
 | `underlays` | tableau de Underlay ou `null` | non | Calques de fond (S12.1), pour rétablir un niveau supprimé. |
 | `walls` | tableau de Wall ou `null` | non | Murs à remettre sur le niveau (annulation de `level.delete`). |
+| `worktops` | tableau de Worktop ou `null` | non | Plans de travail (S10.2), pour rétablir un niveau supprimé. |
 
 Sortie :
 

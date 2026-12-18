@@ -136,3 +136,6 @@ error-block-not-found = Bloc introuvable : { $block_id }.
 error-invalid-block = Fichier de bloc invalide ({ $detail }).
 error-roof-not-found = La toiture « { $roof_id } » n'existe pas.
 error-no-exterior-walls = Le niveau « { $level_id } » n'a aucun mur extérieur pour porter une toiture.
+error-worktop-not-found = Le plan de travail « { $worktop_id } » n'existe pas.
+error-cutout-not-found = La découpe « { $cutout_id } » n'existe pas.
+error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop_id } ».

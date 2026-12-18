@@ -1378,9 +1378,77 @@ façades générés.
 
 ## kitchen.list
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{cabinets: [{cabinet_id, level_id, kind, name, width, height, depth, elevation, point, rotation_deg, wall_id?, side?, offset?, fronts, run_id?, conflicts?}], standard_widths, styles}` ; `name` = nom du type dans la langue du projet ; `offset` = bord du meuble le plus proche du départ de son mur
+- En bref : entrée `{doc, level_id?}` ; sortie `{cabinets: [{cabinet_id, level_id, kind, name, width, height, depth, elevation, point, rotation_deg, wall_id?, side?, offset?, fronts, run_id?, conflicts?}], worktops: [{worktop_id, level_id, cabinet_ids, thickness, front_overhang, side_overhangs, material_id?, max_length, min_cutout_edge, top, polygons, joints, cutouts: [{cutout_id, kind, center, width, depth, rotation_deg, polygon}], backsplash?: {backsplash_id, height, height_set?, thickness, material_id?, segments}, warnings?}], worktop_materials: [{id, name, thickness, max_length}], standard_widths, styles}` ; `name` = nom du type dans la langue du projet ; `offset` = bord du meuble le plus proche du départ de son mur ; contour, joints, découpes et crédence des plans de travail calculés à la lecture
 - Erreurs : `doc_not_found`, `level_not_found`
-- Story : S10.1
+- Story : S10.1, S10.2
+
+Plans de travail (S10.2). Un plan de travail (format v43, `levels[].worktops`) garde ses réglages
+et la liste des meubles bas qu'il couvre ; son contour se calcule à la lecture : union des emprises
+des meubles couverts, prolongées du débord avant (20 mm par défaut) et, aux extrémités libres
+(aucun autre meuble couvert contre le côté), des débords latéraux gauche et droite vus de face (0
+par défaut), moins les murs. Il suit donc les meubles déplacés ; un meuble supprimé sort de la
+liste, un meuble bas posé contre un meuble couvert à la même hauteur y entre. Les meubles de même
+orientation forment une branche ; la plus longue passe d'un seul tenant, les autres viennent buter
+contre elle (joint `corner`). Un morceau plus long que la longueur maximale reçoit des joints
+proposés à intervalles égaux (joint `length`, avertissement `worktop_too_long`). Matériaux,
+épaisseurs, longueurs maximales et valeurs par défaut dans `data/kitchen/worktops.json` (stratifié
+38 mm et 4100 mm par défaut, distance minimale d'une découpe au bord 50 mm, crédence 600 mm et
+10 mm d'épaisseur) : valeurs de fabrication courantes décrites par le projet, réglables ; aucune
+règle réglementaire. Plan : contour et découpes (catégorie `worktop`, cuve d'évier, foyers de
+plaque), joints en tireté (`worktop_joint`), crédence ; 3D : dalle percée posée sur les meubles,
+crédence du dessus du plan à sa hauteur.
+
+Avertissements des plans : `{code, worktop_id, cutout_id?, distance?, min?, length?, max_length?}`
+avec `code` = `worktop_too_long`, `cutout_too_close_to_edge` (découpe plus près du bord que le
+minimum) ou `cutout_outside_worktop` (découpe sortie du plan après un changement de meubles).
+
+## kitchen.worktop.create
+
+- En bref : entrée `{doc, cabinet_ids, thickness_mm?, front_overhang?, side_overhangs?: [gauche, droite], material_id?, max_length_mm?, min_cutout_edge_mm?, worktop_id?}` ; meubles bas posés au sol, d'un même niveau, sans autre plan ; épaisseur par défaut celle du matériau ; `material_id` du catalogue des plans (`laminate` par défaut) ou des matériaux du projet ; sortie `{worktop_id, polygon, polygons, joints: [{kind: "corner"|"length", from, to}], top, warnings}` ; `polygon` = plus grand anneau du contour, `top` = dessus du plan au-dessus du sol fini ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `cabinet_not_found`, `material_not_found`, `invalid_input` (liste vide ou en double, meuble haut ou colonne, meubles de niveaux différents, meuble déjà sous un plan, dimension négative)
+- Story : S10.2
+
+## kitchen.worktop.update
+
+- En bref : entrée `{doc, worktop_id, cabinet_ids?, thickness_mm?, front_overhang?, side_overhangs?, material_id?, max_length_mm?, min_cutout_edge_mm?}` ; un nouveau matériau du catalogue sans `thickness_mm` prend son épaisseur ; sortie comme `kitchen.worktop.create` ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `worktop_not_found`, `cabinet_not_found`, `material_not_found`, `invalid_input`
+- Story : S10.2
+
+## kitchen.worktop.delete
+
+- En bref : entrée `{doc, worktop_id}` ; retire le plan avec ses découpes et sa crédence ; sortie `{}` ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `worktop_not_found`
+- Story : S10.2
+
+## kitchen.worktop.restore
+
+- En bref : entrée `{doc, level_id, worktops}` ; remet les plans de travail du niveau tels quels ; annulation commune des commandes de plans, découpes et crédences et du suivi des meubles ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S10.2
+
+## kitchen.cutout.add
+
+- En bref : entrée `{doc, worktop_id, kind: "sink"|"hob"|"other", center: [x, y], width, depth, rotation_deg?, cutout_id?}` ; `width` le long du plan, `depth` en travers ; orientation par défaut celle du meuble sous le centre ; sortie `{cutout_id, polygon, warnings}` ; `warnings` = `cutout_too_close_to_edge` (`distance`, `min`) ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `worktop_not_found`, `cutout_outside_worktop`, `invalid_input`
+- Story : S10.2
+
+## kitchen.cutout.delete
+
+- En bref : entrée `{doc, cutout_id}` ; sortie `{}` ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `cutout_not_found`
+- Story : S10.2
+
+## kitchen.backsplash.create
+
+- En bref : entrée `{doc, worktop_id, height_mm?, thickness_mm?, material_id?, backsplash_id?}` ; crédence le long des bords du plan contre les murs ; sans `height_mm`, du dessus du plan au dessous des meubles hauts qui le surplombent (600 mm s'il n'y en a pas) ; remplace la crédence existante ; sortie `{backsplash_id, height, segments}` ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `worktop_not_found`, `material_not_found`, `invalid_input`
+- Story : S10.2
+
+## kitchen.backsplash.delete
+
+- En bref : entrée `{doc, worktop_id}` ; retire la crédence du plan ; sortie `{}` ; inverse : `kitchen.worktop.restore`
+- Erreurs : `doc_not_found`, `worktop_not_found`
+- Story : S10.2
 
 # Domaine template : Gabarits
 
