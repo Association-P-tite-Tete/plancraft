@@ -14,7 +14,7 @@ pub mod step;
 
 use std::collections::{BTreeSet, HashMap};
 
-use plancraft_geom::{slabs, wall_rectangle_typed, WallFrame};
+use plancraft_geom::{level_walls_uncut, slabs, wall_rectangle_typed, WallFrame};
 use plancraft_model::{
     Level, Opening, Project, ProjectId, Room, Slab, Wall, WallCategory, WallType,
 };
@@ -209,6 +209,39 @@ impl Writer<'_> {
         ))
     }
 
+    /// Forme de plusieurs solides extrudés (un par contour, sans trou) de `depth` depuis `z0`.
+    fn extrusions(&mut self, pieces: &[Vec<[f64; 2]>], z0: f64, depth: f64) -> Option<Ref> {
+        if depth <= 0.0 {
+            return None;
+        }
+        let mut solids = Vec::new();
+        for piece in pieces {
+            if let Some(profile) = self.profile(std::slice::from_ref(piece)) {
+                let pos = self.placement3([0.0, 0.0, z0]);
+                solids.push(self.s.add(
+                    "IFCEXTRUDEDAREASOLID",
+                    vec![profile.into(), pos.into(), self.z.into(), depth.into()],
+                ));
+            }
+        }
+        if solids.is_empty() {
+            return None;
+        }
+        let rep = self.s.add(
+            "IFCSHAPEREPRESENTATION",
+            vec![
+                self.body.into(),
+                "Body".into(),
+                "SweptSolid".into(),
+                refs(&solids),
+            ],
+        );
+        Some(self.s.add(
+            "IFCPRODUCTDEFINITIONSHAPE",
+            vec![V::Null, V::Null, refs(&[rep])],
+        ))
+    }
+
     fn rel_aggregates(&mut self, id: V, whole: Ref, parts: &[Ref]) {
         if parts.is_empty() {
             return;
@@ -391,10 +424,17 @@ impl Writer<'_> {
         Some(filling)
     }
 
-    fn wall(&mut self, w: &Wall, storey_place: Ref, out: &mut Vec<Ref>) {
+    /// Mur : volume extrudé de ses morceaux en plan, raccords d'angle compris (sans quoi un carré
+    /// de l'épaisseur manque à chaque angle), percé ensuite par ses ouvertures ; à défaut de
+    /// morceau (mur entièrement recouvert), son rectangle.
+    fn wall(&mut self, w: &Wall, pieces: &[Vec<[f64; 2]>], storey_place: Ref, out: &mut Vec<Ref>) {
         let types = &self.p.wall_types;
-        let outline = wall_rectangle_typed(w, types);
-        let shape = self.extrusion(&[outline], 0.0, w.height);
+        let shape = if pieces.is_empty() {
+            let outline = wall_rectangle_typed(w, types);
+            self.extrusion(&[outline], 0.0, w.height)
+        } else {
+            self.extrusions(pieces, 0.0, w.height)
+        };
         let pl = self.local(Some(storey_place), [0.0; 3]);
         let (name, kind) = match w.category {
             WallCategory::Wall => ("Mur", "STANDARD"),
@@ -754,8 +794,9 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
         storeys.push(storey);
         let mut elements = Vec::new();
         if include.contains(&Category::Wall) {
-            for wall in &level.walls {
-                w.wall(wall, place, &mut elements);
+            let pieces = level_walls_uncut(&level.walls, &p.wall_types);
+            for (wall, pieces) in level.walls.iter().zip(&pieces) {
+                w.wall(wall, pieces, place, &mut elements);
             }
         }
         if include.contains(&Category::Slab) {
