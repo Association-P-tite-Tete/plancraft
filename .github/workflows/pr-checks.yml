@@ -52,6 +52,8 @@ jobs:
       - run: python3 scripts/checks/backlog_lint.py
       - name: Textes traduisibles (chaînes en dur, clés orphelines)
         run: python3 scripts/checks/i18n_lint.py
+      - name: Jetons de design (source unique, couleurs des icônes, contraste, polices)
+        run: python3 scripts/checks/tokens_check.py
       - name: Tests des scripts de contrôle
         run: python3 -m unittest discover -s scripts/checks -p "test_*.py"
       - name: Tests de backlog.py

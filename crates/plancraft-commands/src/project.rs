@@ -410,6 +410,10 @@ pub struct Workspace {
     pub max_model_triangles: u64,
     /// Mode de l'interface choisi dans la session (S14.3) ; absent : préférence gardée.
     pub ui_mode: Option<crate::mode::Mode>,
+    /// Thème choisi dans la session (S14.7) ; absent : préférence gardée.
+    pub ui_theme: Option<crate::theme::Theme>,
+    /// Thème du système, fourni par l'hôte (sombre ou non) : résout le thème `system`.
+    pub system_dark: bool,
     /// Opérations d'historique gardées en mémoire par document (S01.3/REQ-12).
     pub history_limit: usize,
     /// Réglages de la sauvegarde automatique (S01.7).
@@ -434,6 +438,8 @@ impl Workspace {
             max_asset_bytes: DEFAULT_MAX_ASSET_BYTES,
             max_model_triangles: crate::imported::DEFAULT_MAX_MODEL_TRIANGLES,
             ui_mode: None,
+            ui_theme: None,
+            system_dark: false,
             history_limit: DEFAULT_HISTORY_LIMIT,
             autosave: AutosaveSettings::default(),
             next_doc: 1,
@@ -726,6 +732,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::kitchen::register(reg)?;
     crate::imported::register_commands(reg)?;
     crate::mode::register(reg)?;
+    crate::theme::register(reg)?;
     crate::block::register(reg)?;
     crate::describe::register(reg)?;
     crate::layer::register(reg)?;

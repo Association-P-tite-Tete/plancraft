@@ -24,3 +24,7 @@
 *.glb binary
 *.mp4 binary
 *.xlsx binary
+
+# Polices
+*.ttf binary
+*.woff2 binary

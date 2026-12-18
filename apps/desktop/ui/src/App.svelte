@@ -13,6 +13,12 @@
   let error = $state(null);
   let t = $derived(translator(state?.strings));
 
+  // Thème (S14.7/REQ-06) : appliqué à la racine sans recharger, variables de design/tokens.json.
+  $effect(() => {
+    const theme = state?.status?.theme;
+    if (theme) document.documentElement.dataset.theme = theme;
+  });
+
   async function refresh() {
     try {
       state = await api.state();

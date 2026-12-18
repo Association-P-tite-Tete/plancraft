@@ -241,6 +241,8 @@
     "takeoff.shape.update": "simple",
     "template.list": "simple",
     "template.save": "simple",
+    "theme.get": "simple",
+    "theme.set": "simple",
     "titleblock.apply": "simple",
     "titleblock.list": "simple",
     "titleblock.set_fields": "simple",

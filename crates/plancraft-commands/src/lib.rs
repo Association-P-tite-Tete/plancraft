@@ -100,6 +100,7 @@ pub mod takeoff;
 pub mod takeoff_shape;
 pub mod template;
 pub mod testing;
+pub mod theme;
 pub mod titleblock;
 pub mod underlay;
 pub mod view;

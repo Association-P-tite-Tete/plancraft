@@ -100,6 +100,10 @@ pub fn run(app: &AppHandle, name: &str) {
             let r = s.desktop().zoom_center(f);
             report(app, r);
         }
+        n if n.starts_with("theme:") => {
+            let r = s.desktop().set_theme(&n["theme:".len()..]);
+            report(app, r);
+        }
         _ => {}
     }
 }

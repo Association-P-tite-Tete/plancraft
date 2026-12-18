@@ -23,6 +23,12 @@ pub const VIEW: &[(&str, &str, Option<&str>)] = &[
     ("zoom_in", "menu-view-zoom_in", Some("CmdOrCtrl+=")),
     ("zoom_out", "menu-view-zoom_out", Some("CmdOrCtrl+-")),
 ];
+/// Thèmes du menu Affichage > Thème (S14.7) : action `theme:<thème>`.
+pub const THEMES: &[(&str, &str)] = &[
+    ("theme:light", "theme-light"),
+    ("theme:dark", "theme-dark"),
+    ("theme:system", "theme-system"),
+];
 
 fn submenu<R: Runtime>(
     app: &AppHandle<R>,
@@ -53,6 +59,12 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, shell: &Shell) -> tauri::Result<Men
     let file = submenu(app, shell, "menu-file", FILE, !cfg!(target_os = "macos"))?;
     let edit = submenu(app, shell, "menu-edit", EDIT, false)?;
     let view = submenu(app, shell, "menu-view", VIEW, false)?;
+    let mut themes = SubmenuBuilder::new(app, shell.t("menu-view-theme"));
+    for (id, key) in THEMES {
+        themes = themes.item(&MenuItemBuilder::with_id(*id, shell.t(key)).build(app)?);
+    }
+    view.append(&PredefinedMenuItem::separator(app)?)?;
+    view.append(&themes.build()?)?;
     let menu = Menu::new(app)?;
     if cfg!(target_os = "macos") {
         // Menu de l'application (macOS) : Quitter y vit, avec Cmd+Q.

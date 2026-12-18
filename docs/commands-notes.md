@@ -2382,3 +2382,21 @@ cuisine d'une sélection, à leurs positions relatives au point d'insertion, ave
 - Le bloc garde son identifiant : réimporter le même fichier le remplace. Un autre bloc du même nom : `block_name_taken`, sauf `overwrite` (l'autre bloc est retiré)
 - Erreurs : `file_not_found`, `invalid_block` (`detail` : pas une archive, `block.json` absent ou invalide, version plus récente, ressource absente), `block_name_taken`, `io_error`
 - Story : S14.5
+# Domaine theme : Thème et jetons de design
+
+Jetons de design : fichier unique `design/tokens.json` (couleurs claires et sombres des métiers, des
+phases, de l'encre, de la sélection et des surfaces ; polices ; rayons ; espacements). Les variables
+de style des interfaces en sont générées à la construction (`apps/shared/tokens`), et le contrôle
+`scripts/checks/tokens_check.py` vérifie les couleurs des icônes, les contrastes et les polices.
+
+## theme.set
+
+- En bref : entrée `{theme}` (`light`, `dark` ou `system`) ; sortie `{theme}` ; hors historique (préférence de l'utilisateur, rien n'est écrit dans le projet)
+- La préférence est gardée dans les données de l'utilisateur (`preferences/theme.json`) et reprise à la session suivante ; sans préférence, le thème est `system`
+- Erreur : `invalid_input` (thème inconnu, le thème ne change pas)
+- Story : S14.7
+
+## theme.get
+
+- En bref : entrée `{}` ; sortie `{theme, resolved, tokens}` ; `resolved` = `light` ou `dark` (pour `system`, celui que l'hôte a lu du système, clair par défaut) ; `tokens` = arbre de `design/tokens.json` avec la valeur du thème appliqué pour chaque couleur et la famille pour chaque police (`tokens.trade.electricity` = `#C2410C` en clair)
+- Story : S14.7

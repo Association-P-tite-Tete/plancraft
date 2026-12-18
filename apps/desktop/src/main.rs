@@ -328,6 +328,10 @@ fn main() {
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(720.0, 480.0)
                 .build()?;
+            // Thème du système (S14.7) : résout le thème `system` de `theme.get`.
+            if let Ok(theme) = window.theme() {
+                shell.desktop().set_system_dark(theme == tauri::Theme::Dark);
+            }
             // Linux : la barre de menus GTK est dans la fenêtre, au-dessus des panneaux.
             #[cfg(target_os = "linux")]
             {
