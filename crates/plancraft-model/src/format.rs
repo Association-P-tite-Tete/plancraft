@@ -6,7 +6,13 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 43;
+pub const SCHEMA_VERSION: u32 = 44;
+
+/// Version 43 → 44 (S10.3) : électroménager des niveaux (`appliances`) ; champ facultatif, un
+/// fichier v43 n'a rien à réécrire.
+pub fn v43_to_v44(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
 
 /// Version 42 → 43 (S10.2) : plans de travail des niveaux (`worktops`), avec découpes et
 /// crédence ; champ facultatif, un fichier v42 n'a rien à réécrire.
@@ -289,7 +295,7 @@ pub const MIGRATIONS: &[Migration] = &[
     v18_to_v19, v19_to_v20, v20_to_v21, v21_to_v22, v22_to_v23, v23_to_v24, v24_to_v25, v25_to_v26,
     v26_to_v27, v27_to_v28, v28_to_v29, v29_to_v30, v30_to_v31, v31_to_v32, v32_to_v33, v33_to_v34,
     v34_to_v35, v35_to_v36, v36_to_v37, v37_to_v38, v38_to_v39, v39_to_v40, v40_to_v41, v41_to_v42,
-    v42_to_v43,
+    v42_to_v43, v43_to_v44,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et

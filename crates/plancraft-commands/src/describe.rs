@@ -297,6 +297,19 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
             full,
         });
     }
+    // Électroménager (S10.3) : type et dimensions.
+    for a in &level.appliances {
+        let full = serde_json::to_value(a).unwrap_or_default();
+        let summary = props(&full, &["kind", "width", "height", "depth", "elevation"]);
+        out.push(ObjectRef {
+            id: a.id,
+            category: "appliance",
+            level_id: level.id,
+            bbox: bbox_of(&crate::appliance::footprint(a), 0.0),
+            summary,
+            full,
+        });
+    }
     // Objets de bibliothèque (S14.4) : la taille aussi en largeur, profondeur, hauteur (champs
     // de `object.update`).
     for o in &level.objects {

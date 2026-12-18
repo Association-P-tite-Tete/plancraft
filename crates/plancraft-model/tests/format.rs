@@ -40,6 +40,7 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         worktops: Vec::new(),
+        appliances: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -61,6 +62,7 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         worktops: Vec::new(),
+        appliances: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -180,6 +182,7 @@ fn req05_aller_retour_par_proprietes() {
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 worktops: Vec::new(),
+                appliances: Vec::new(),
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
             });
@@ -1831,4 +1834,32 @@ fn s10_2_plans_de_travail_v43() {
     );
     let v42 = json!({"levels": []});
     assert_eq!(plancraft_model::v42_to_v43(v42.clone()).unwrap(), v42);
+}
+
+/// S10.3 : électroménager (format v44), relu à l'identique ; un fichier v43 n'a rien à réécrire.
+#[test]
+fn s10_3_electromenager_v44() {
+    use plancraft_model::{Appliance, ApplianceKind, ProjectId};
+    let mut p = sample();
+    p.levels[0].appliances.push(Appliance {
+        id: ProjectId::from_u128(301),
+        kind: ApplianceKind::Dishwasher,
+        point: [300.0, 285.0],
+        rotation_deg: 0.0,
+        width: 600.0,
+        depth: 570.0,
+        height: 820.0,
+        elevation: 0.0,
+        host_cabinet_id: Some(ProjectId::from_u128(302)),
+        worktop_id: None,
+        cutout_id: None,
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let a = &v["levels"][0]["appliances"][0];
+    assert_eq!(a["kind"], "dishwasher");
+    assert!(a.get("elevation").is_none(), "nul omis");
+    let v43 = json!({"levels": []});
+    assert_eq!(plancraft_model::v43_to_v44(v43.clone()).unwrap(), v43);
 }

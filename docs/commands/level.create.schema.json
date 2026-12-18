@@ -10,6 +10,130 @@
   ],
   "input": {
     "$defs": {
+      "Appliance": {
+        "additionalProperties": false,
+        "description": "Appareil électroménager (S10.3) : boîte paramétrique. Repère local : origine au centre de\nl'emprise ; +y = devant. Encastré dans un meuble, il en suit la position ; posé sur un plan\nde travail (plaque, évier), il est lié à sa découpe.",
+        "properties": {
+          "cutout_id": {
+            "description": "Découpe liée du plan de travail.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "depth": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "elevation": {
+            "description": "Hauteur du dessous au-dessus du sol fini, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "height": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "host_cabinet_id": {
+            "description": "Meuble hôte (encastrement).",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/ApplianceKind"
+          },
+          "point": {
+            "description": "Centre de l'emprise en plan, en mm dans le repère du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "description": "Orientation en degrés : à 0°, le devant regarde vers +y.",
+            "format": "double",
+            "type": "number"
+          },
+          "width": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "worktop_id": {
+            "description": "Plan de travail qui le porte.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "point",
+          "width",
+          "depth",
+          "height"
+        ],
+        "type": "object"
+      },
+      "ApplianceKind": {
+        "description": "Type d'appareil électroménager (S10.3).",
+        "oneOf": [
+          {
+            "enum": [
+              "oven",
+              "microwave"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "hob",
+            "description": "Plaque de cuisson.",
+            "type": "string"
+          },
+          {
+            "const": "hood",
+            "description": "Hotte.",
+            "type": "string"
+          },
+          {
+            "const": "fridge",
+            "description": "Réfrigérateur.",
+            "type": "string"
+          },
+          {
+            "const": "freezer",
+            "description": "Congélateur.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "sink",
+            "description": "Évier.",
+            "type": "string"
+          }
+        ]
+      },
       "Backsplash": {
         "additionalProperties": false,
         "description": "Crédence d'un plan de travail (S10.2) : panneau contre les murs, du dessus du plan jusqu'à\n`height` (à défaut jusqu'aux meubles hauts).",
@@ -2044,6 +2168,17 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "appliances": {
+        "description": "Électroménager (S10.3), pour rétablir un niveau supprimé.",
+        "items": {
+          "$ref": "#/$defs/Appliance"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "cabinets": {
         "description": "Meubles de cuisine (S10.1), pour rétablir un niveau supprimé.",
         "items": {

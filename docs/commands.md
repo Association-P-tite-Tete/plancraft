@@ -58,7 +58,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.model`](#importmodel) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
-| Cuisine (`kitchen.*`) | [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
+| Cuisine (`kitchen.*`) | [`kitchen.appliance.delete`](#kitchenappliancedelete), [`kitchen.appliance.place`](#kitchenapplianceplace), [`kitchen.appliance.restore`](#kitchenappliancerestore), [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.check`](#kitchencheck), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
@@ -2739,11 +2739,15 @@ façades générés.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `kitchen.appliance.delete` | write | Supprime un appareil électroménager et sa découpe. |
+| `kitchen.appliance.place` | write | Pose un appareil électroménager dans un meuble, sur le plan de travail (avec sa découpe) ou librement. |
+| `kitchen.appliance.restore` | write | Rétablit l'électroménager d'un niveau (annulation). |
 | `kitchen.backsplash.create` | write | Pose une crédence le long des bords du plan de travail contre les murs, jusqu'aux meubles hauts ou à la hauteur donnée. |
 | `kitchen.backsplash.delete` | write | Retire la crédence d'un plan de travail. |
 | `kitchen.cabinet.delete` | write | Supprime un meuble de cuisine. |
 | `kitchen.cabinet.place` | write | Pose un meuble de cuisine (bas, haut, colonne, angle, sous évier, à tiroirs, fileur) d'une largeur standard ou libre ; près d'un mur, il s'y adosse et se colle au meuble voisin. |
 | `kitchen.cabinet.update` | write | Modifie un meuble de cuisine : type, dimensions, façades, position. |
+| `kitchen.check` | read | Contrôle l'ergonomie de la cuisine : passages devant les meubles, triangle évier, plaque, réfrigérateur et portes qui se heurtent. Recommandations, pas des règles. |
 | `kitchen.cutout.add` | write | Perce un plan de travail pour un évier, une plaque ou un autre encastré ; signale une découpe trop près du bord. |
 | `kitchen.cutout.delete` | write | Retire une découpe d'un plan de travail. |
 | `kitchen.list` | read | Liste les meubles de cuisine avec leur type, leurs dimensions, leurs façades et leurs conflits, ainsi que les largeurs standard et les styles. |
@@ -2753,6 +2757,95 @@ façades générés.
 | `kitchen.worktop.delete` | write | Supprime un plan de travail avec ses découpes et sa crédence. |
 | `kitchen.worktop.restore` | write | Rétablit les plans de travail d'un niveau (annulation). |
 | `kitchen.worktop.update` | write | Modifie un plan de travail : meubles couverts, épaisseur, débords, matériau, longueur maximale, distance minimale des découpes. |
+
+### `kitchen.appliance.delete`
+
+**write** : Supprime un appareil électroménager et sa découpe.
+
+- En bref : entrée `{doc, appliance_id}` ; retire l'appareil et sa découpe liée ; sortie `{}` ; inverse : `kitchen.appliance.restore`
+- Erreurs : `doc_not_found`, `appliance_not_found`
+- Story : S10.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `appliance_id` | texte | oui |  |
+| `doc` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `appliance_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/kitchen.appliance.delete.schema.json`](commands/kitchen.appliance.delete.schema.json)
+
+### `kitchen.appliance.place`
+
+**write** : Pose un appareil électroménager dans un meuble, sur le plan de travail (avec sa découpe) ou librement.
+
+- En bref : entrée `{doc, kind, host_cabinet_id? | worktop_id? | level_id?, point?, rotation_deg?, width?, depth?, height?, elevation?, appliance_id?, cutout_id?}` ; un seul hôte : meuble (encastrement), plan de travail (`point` = centre, sinon au-dessus du meuble sous évier ou du premier meuble où la découpe tient) ou niveau (pose libre, `point` obligatoire) ; sortie `{appliance_id, cutout_id?, point, rotation_deg, elevation, warnings}` ; `warnings` = avertissements de la découpe ; inverse : `kitchen.appliance.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `cabinet_not_found`, `worktop_not_found`, `host_too_small` (meuble plus étroit que l'appareil, ou fileur), `cutout_outside_worktop`, `invalid_input`
+- Story : S10.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `appliance_id` | texte ou `null` | non | Identifiants imposés (rejeu de l'historique). |
+| `cutout_id` | texte ou `null` | non |  |
+| `depth` | nombre ou `null` | non |  |
+| `doc` | texte | oui |  |
+| `elevation` | nombre ou `null` | non | Hauteur du dessous en pose libre ; par défaut celle du type (hotte : 1650). |
+| `height` | nombre ou `null` | non |  |
+| `host_cabinet_id` | texte ou `null` | non | Meuble hôte (encastrement). |
+| `kind` | `oven`, `microwave` ou `hob` ou `hood` ou `fridge` ou `freezer` ou `dishwasher` ou `sink` | oui | `hob`, `oven`, `microwave`, `hood`, `fridge`, `freezer`, `dishwasher` ou `sink`. |
+| `level_id` | texte ou `null` | non | Niveau d'un appareil posé librement. |
+| `point` | tableau de nombre ou `null` | non | Centre de l'emprise en mm du niveau (pose libre, ou sur le plan de travail). |
+| `rotation_deg` | nombre ou `null` | non | Orientation en pose libre (0 : le devant regarde vers +y). |
+| `width` | nombre ou `null` | non |  |
+| `worktop_id` | texte ou `null` | non | Plan de travail qui porte l'appareil (plaque, évier) ; `point` en donne le centre, sinon au-dessus d'un meuble couvert libre (le meuble sous évier pour un évier). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `appliance_id` | texte | oui |  |
+| `cutout_id` | texte ou `null` | non | Découpe créée dans le plan de travail (plaque, évier). |
+| `elevation` | nombre | oui |  |
+| `point` | tableau de nombre | oui |  |
+| `rotation_deg` | nombre | oui |  |
+| `warnings` | tableau de WorktopWarning | oui | Avertissements de la découpe (`cutout_too_close_to_edge`). |
+
+Erreurs : `cabinet_not_found`, `command_not_found`, `cutout_outside_worktop`, `doc_not_found`, `host_too_small`, `invalid_input`, `level_not_found`, `worktop_not_found`.
+
+Schéma : [`commands/kitchen.appliance.place.schema.json`](commands/kitchen.appliance.place.schema.json)
+
+### `kitchen.appliance.restore`
+
+**write** : Rétablit l'électroménager d'un niveau (annulation).
+
+- En bref : entrée `{doc, level_id, appliances, worktops?}` ; remet l'électroménager du niveau (et ses plans de travail si donnés) tel quel ; annulation commune ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S10.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `appliances` | tableau de Appliance | oui | Appareils du niveau, tels quels. |
+| `doc` | texte | oui |  |
+| `level_id` | texte | oui |  |
+| `worktops` | tableau de Worktop ou `null` | non | Plans de travail du niveau (découpes liées), s'il faut les remettre aussi. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/kitchen.appliance.restore.schema.json`](commands/kitchen.appliance.restore.schema.json)
 
 ### `kitchen.backsplash.create`
 
@@ -2792,6 +2885,16 @@ Schéma : [`commands/kitchen.backsplash.create.schema.json`](commands/kitchen.ba
 - En bref : entrée `{doc, worktop_id}` ; retire la crédence du plan ; sortie `{}` ; inverse : `kitchen.worktop.restore`
 - Erreurs : `doc_not_found`, `worktop_not_found`
 - Story : S10.2
+
+Électroménager (S10.3). Un appareil (format v44, `levels[].appliances`) est une boîte
+paramétrique : `hob` (plaque), `oven`, `microwave`, `hood` (hotte), `fridge`, `freezer`,
+`dishwasher`, `sink` (évier). Il est encastré dans un meuble (il en suit la position ; posé au
+nu des façades, sur le socle d'un meuble bas, à 900 mm dans une colonne pour un four ; un
+lave-vaisselle est posé au sol), posé sur un plan de travail (plaque et évier y percent leur
+découpe liée) ou posé librement. Dimensions, pose, découpe, porte (battante ou abattante, avec
+son débattement) et besoins électriques (`device`, `circuit`, `height`) et en eau (`fixture`)
+dans `data/kitchen/appliances.json` : valeurs courantes décrites par le projet. Plan : contour et
+repère du type (hotte en tireté) ; 3D : pavé, façade seule pour un appareil encastré.
 
 Entrée :
 
@@ -2914,6 +3017,34 @@ Erreurs : `cabinet_not_found`, `command_not_found`, `doc_not_found`, `invalid_in
 
 Schéma : [`commands/kitchen.cabinet.update.schema.json`](commands/kitchen.cabinet.update.schema.json)
 
+### `kitchen.check`
+
+**read** : Contrôle l'ergonomie de la cuisine : passages devant les meubles, triangle évier, plaque, réfrigérateur et portes qui se heurtent. Recommandations, pas des règles.
+
+- En bref : entrée `{doc, level_id?, clearance_mm?, triangle_range_mm?: [min, max]}` ; recommandations d'ergonomie, pas des règles : passage devant chaque meuble posé au sol ou appareil debout jusqu'à l'obstacle le plus proche (meuble, appareil, mur) inférieur à `clearance_mm` (900 par défaut, mesuré entre façades) ; périmètre évier–plaque–réfrigérateur hors de `triangle_range_mm` (3600 à 6600 par défaut) ; débattements de portes de meubles ou d'appareils qui se recouvrent en plan et en hauteur (la porte d'un meuble qui encastre un appareil ne compte pas) ; sortie `{issues: [{kind: "clearance"|"triangle"|"door_clash", value, expected, objects, level_id, severity: "recommendation"}], category: "ergonomics"}`
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
+- Story : S10.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `clearance_mm` | nombre ou `null` | non | Passage minimal devant les meubles, en mm (900 par défaut). |
+| `doc` | texte | oui |  |
+| `level_id` | texte ou `null` | non |  |
+| `triangle_range_mm` | tableau de nombre ou `null` | non | Plage du périmètre évier–plaque–réfrigérateur, en mm (3600 à 6600 par défaut). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `category` | texte | oui | Toujours `ergonomics` : distinct des contrôles réglementaires (`rules.check`). |
+| `issues` | tableau de Issue | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/kitchen.check.schema.json`](commands/kitchen.check.schema.json)
+
 ### `kitchen.cutout.add`
 
 **write** : Perce un plan de travail pour un évier, une plaque ou un autre encastré ; signale une découpe trop près du bord.
@@ -2974,9 +3105,9 @@ Schéma : [`commands/kitchen.cutout.delete.schema.json`](commands/kitchen.cutout
 
 **read** : Liste les meubles de cuisine avec leur type, leurs dimensions, leurs façades et leurs conflits, ainsi que les largeurs standard et les styles.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{cabinets: [{cabinet_id, level_id, kind, name, width, height, depth, elevation, point, rotation_deg, wall_id?, side?, offset?, fronts, run_id?, conflicts?}], worktops: [{worktop_id, level_id, cabinet_ids, thickness, front_overhang, side_overhangs, material_id?, max_length, min_cutout_edge, top, polygons, joints, cutouts: [{cutout_id, kind, center, width, depth, rotation_deg, polygon}], backsplash?: {backsplash_id, height, height_set?, thickness, material_id?, segments}, warnings?}], worktop_materials: [{id, name, thickness, max_length}], standard_widths, styles}` ; `name` = nom du type dans la langue du projet ; `offset` = bord du meuble le plus proche du départ de son mur ; contour, joints, découpes et crédence des plans de travail calculés à la lecture
+- En bref : entrée `{doc, level_id?}` ; sortie `{cabinets: [{cabinet_id, level_id, kind, name, width, height, depth, elevation, point, rotation_deg, wall_id?, side?, offset?, fronts, run_id?, conflicts?}], worktops: [{worktop_id, level_id, cabinet_ids, thickness, front_overhang, side_overhangs, material_id?, max_length, min_cutout_edge, top, polygons, joints, cutouts: [{cutout_id, kind, center, width, depth, rotation_deg, polygon}], backsplash?: {backsplash_id, height, height_set?, thickness, material_id?, segments}, warnings?}], worktop_materials: [{id, name, thickness, max_length}], appliances: [{appliance_id, level_id, kind, name, point, rotation_deg, width, depth, height, elevation, host_cabinet_id?, worktop_id?, cutout_id?, needs: {electrical?: {device, circuit, height}, water?: {fixture}}}], standard_widths, styles}` ; `name` = nom du type dans la langue du projet ; `offset` = bord du meuble le plus proche du départ de son mur ; contour, joints, découpes et crédence des plans de travail calculés à la lecture
 - Erreurs : `doc_not_found`, `level_not_found`
-- Story : S10.1, S10.2
+- Story : S10.1, S10.2, S10.3
 
 Plans de travail (S10.2). Un plan de travail (format v43, `levels[].worktops`) garde ses réglages
 et la liste des meubles bas qu'il couvre ; son contour se calcule à la lecture : union des emprises
@@ -3009,6 +3140,7 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `appliances` | tableau de ListedAppliance | oui | Électroménager (S10.3), avec ses besoins électriques et en eau. |
 | `cabinets` | tableau de ListedCabinet | oui |  |
 | `standard_widths` | tableau de nombre | oui | Largeurs standard (REQ-03). |
 | `styles` | tableau de Style | oui | Styles de cuisine. |
@@ -3412,6 +3544,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `appliances` | tableau de Appliance ou `null` | non | Électroménager (S10.3), pour rétablir un niveau supprimé. |
 | `cabinets` | tableau de Cabinet ou `null` | non | Meubles de cuisine (S10.1), pour rétablir un niveau supprimé. |
 | `doc` | texte | oui | Document visé. |
 | `electrical_devices` | tableau de ElecDevice ou `null` | non | Appareils électriques (S08.1), pour rétablir un niveau supprimé. |
