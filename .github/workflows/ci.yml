@@ -171,7 +171,7 @@ jobs:
           { echo "### Allers-retours et corpus (tolérances 1 mm, 0,01 m²)"; echo; cat target/tmp/interop/*.md 2>/dev/null || echo "aucun rapport"; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 ezdxf==1.4.5
+      - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest ezdxf==1.4.5
       - name: Comparateur IFC (tolérances et rapport)
         run: python3 scripts/ci/interop_ifc.py --self-test
       - name: Aller-retour IFC relu par IfcOpenShell
