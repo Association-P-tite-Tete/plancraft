@@ -1213,6 +1213,8 @@ pub struct ListOutput {
     pub worktops: Vec<crate::worktop::ListedWorktop>,
     /// Matériaux du catalogue des plans de travail (S10.2).
     pub worktop_materials: Vec<crate::worktop::ListedMaterial>,
+    /// Électroménager (S10.3), avec ses besoins électriques et en eau.
+    pub appliances: Vec<crate::appliance::ListedAppliance>,
     /// Largeurs standard (REQ-03).
     pub standard_widths: Vec<f64>,
     /// Styles de cuisine.
@@ -1239,11 +1241,13 @@ impl Query<Workspace> for KitchenList {
         let lang = crate::notes::language(p);
         let mut cabinets = Vec::new();
         let mut worktops = Vec::new();
+        let mut appliances = Vec::new();
         for level in &p.levels {
             if input.level_id.is_some_and(|id| id != level.id) {
                 continue;
             }
             worktops.extend(crate::worktop::listed(p, level));
+            appliances.extend(crate::appliance::listed(&lang, level));
             for (i, c) in level.cabinets.iter().enumerate() {
                 cabinets.push(ListedCabinet {
                     cabinet_id: c.id,
@@ -1269,6 +1273,7 @@ impl Query<Workspace> for KitchenList {
             cabinets,
             worktops,
             worktop_materials: crate::worktop::materials(&lang),
+            appliances,
             standard_widths: catalog().widths.clone(),
             styles: catalog().styles.clone(),
         })
@@ -1283,6 +1288,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(KitchenRunCreate)?;
     reg.register_query(KitchenList)?;
     crate::worktop::register(reg)?;
+    crate::appliance::register(reg)?;
     Ok(())
 }
 
