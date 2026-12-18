@@ -51,6 +51,7 @@ pub mod elevation;
 mod error;
 pub mod estimate;
 pub mod file;
+pub mod framing;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod fs;
 pub mod history;

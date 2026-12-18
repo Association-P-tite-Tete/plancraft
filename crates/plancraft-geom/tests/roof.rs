@@ -64,6 +64,7 @@ fn gable(pitch: f64) -> Roof {
         edges: Vec::new(),
         dormers: Vec::new(),
         windows: Vec::new(),
+        framing: None,
     }
 }
 
