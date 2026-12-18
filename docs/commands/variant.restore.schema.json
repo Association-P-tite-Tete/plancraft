@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet une variante supprimée (annulation de variant.delete).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_project"
+  ],
+  "input": {
+    "$defs": {
+      "Entry": {
+        "description": "Différence d'une entrée avec la principale.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "L'entrée vaut cette valeur dans la variante.",
+            "properties": {
+              "set": true
+            },
+            "required": [
+              "set"
+            ],
+            "type": "object"
+          },
+          {
+            "const": "removed",
+            "description": "L'entrée n'existe pas dans la variante (élément supprimé, champ absent).",
+            "type": "string"
+          }
+        ]
+      },
+      "Variant": {
+        "additionalProperties": false,
+        "description": "Variante autre que la principale.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Nom affiché (« B — cuisine ouverte »).",
+            "type": "string"
+          },
+          "overrides": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Entry"
+            },
+            "description": "Différences avec la principale, par chemin d'entrée ; vide tant que la variante est\ncourante (ses différences sont alors dans le corps du projet).",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "activate": {
+        "default": false,
+        "description": "La remettre courante.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "index": {
+        "description": "Rang dans la liste des variantes.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      },
+      "variant": {
+        "$ref": "#/$defs/Variant",
+        "description": "Variante supprimée, avec ses différences.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "variant",
+      "index"
+    ],
+    "title": "RestoreInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "variant_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "variant_id"
+    ],
+    "title": "VariantOutput",
+    "type": "object"
+  },
+  "title": "variant.restore"
+}

@@ -710,6 +710,8 @@ pub fn registry() -> Registry<Workspace> {
         .expect("export.obj valide");
     reg.register_query(crate::proposal::ProposalPreview::new(Adapter::Auto))
         .expect("proposal.preview valide");
+    reg.register_query(crate::variant::VariantCompare::new(Adapter::Auto))
+        .expect("variant.compare valide");
     // Commandes de test (S02.6) : seulement si la variable d'environnement les demande.
     if plancraft_commands::testing::enabled() {
         plancraft_commands::testing::register(&mut reg).expect("commandes de test valides");

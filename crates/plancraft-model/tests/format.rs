@@ -1832,3 +1832,24 @@ fn s10_2_plans_de_travail_v43() {
     let v42 = json!({"levels": []});
     assert_eq!(plancraft_model::v42_to_v43(v42.clone()).unwrap(), v42);
 }
+
+/// S13.3 : variantes d'aménagement, champ facultatif ; un fichier v43 n'a rien à réécrire.
+#[test]
+fn s13_3_variantes_v44() {
+    let v43 = json!({"levels": []});
+    assert_eq!(plancraft_model::v43_to_v44(v43.clone()).unwrap(), v43);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p).unwrap().get("variants").is_none(),
+        "vide omis"
+    );
+    let main = p.id;
+    p.variants.list.push(plancraft_model::variant::Variant {
+        id: id(70),
+        name: "B".into(),
+        overrides: Default::default(),
+    });
+    let back: Project = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
+    assert_eq!(back, p);
+    assert_eq!(plancraft_model::variant::active(&back), main);
+}

@@ -142,6 +142,8 @@ fn boundaries(walls: &[Wall]) -> Vec<Wall> {
 /// Suite de toute commande modifiante : détecte les pièces des niveaux dont les limites ont
 /// changé et complète l'inverse pour remettre les pièces d'avant.
 pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Inverse) -> Inverse {
+    // Variantes (S13.3) : état de référence du suivi, pris avant les suites ci-dessous.
+    let variant_base = crate::variant::track_base(before, after);
     // Objets importés (S12.5) : fiches et maillages à jour après annulation ou rejeu.
     for doc in after.docs.values() {
         crate::imported::cache(doc);
@@ -231,6 +233,8 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
         steps.push(step);
         target_doc = Some(doc);
     }
+    // Variantes (S13.3) : entrées changées notées dans la variante courante.
+    crate::variant::track(&variant_base, after);
     match target_doc {
         None => inverse,
         Some(doc) => {

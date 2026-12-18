@@ -14,6 +14,7 @@ mod room_label;
 mod schedule;
 mod sheet;
 mod time;
+pub mod variant;
 
 pub use archive::{
     asset_extension, read_archive, sha256_hex, write_archive, ArchiveError, Manifest, ManifestFile,
@@ -28,8 +29,8 @@ pub use format::{
     v18_to_v19, v19_to_v20, v1_to_v2, v20_to_v21, v21_to_v22, v22_to_v23, v23_to_v24, v24_to_v25,
     v25_to_v26, v26_to_v27, v27_to_v28, v28_to_v29, v29_to_v30, v2_to_v3, v30_to_v31, v31_to_v32,
     v32_to_v33, v33_to_v34, v34_to_v35, v35_to_v36, v36_to_v37, v37_to_v38, v38_to_v39, v39_to_v40,
-    v3_to_v4, v40_to_v41, v41_to_v42, v42_to_v43, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
-    v9_to_v10,
+    v3_to_v4, v40_to_v41, v41_to_v42, v42_to_v43, v43_to_v44, v4_to_v5, v5_to_v6, v6_to_v7,
+    v7_to_v8, v8_to_v9, v9_to_v10,
 };
 pub use locale::{
     jurisdiction_country, primary_language, LocaleDefaults, LocaleField, LocaleProfile, PaperSize,

@@ -2342,6 +2342,56 @@ de PDF y est rasterisée à la finesse du zoom.
 - Erreurs : `write_failed`
 - Story : S17.6
 
+# Domaine variant : Variantes d'aménagement
+
+Options A/B/C d'un même projet (cuisine ouverte ou fermée…), sans le dupliquer. La variante
+principale est le projet lui-même : son identifiant est celui du projet. Une autre variante ne
+garde que ses différences avec la principale, élément par élément (mur, ouverture, pièce, tout
+objet à identifiant rangé dans une liste), le reste champ par champ. Une modification de la
+principale passe dans les autres variantes, sauf aux éléments qu'elles ont modifiés (décision
+de Cédric, 2026-12-05). Toutes les commandes éditent la variante courante. Ressources, dates et
+identifiant du projet sont communs. 10 variantes au plus, principale comprise.
+
+## variant.create
+
+- En bref : entrée `{doc, name, from?, proposal_id?, variant_id?, overrides?}` ; sortie `{variant_id, changes}` ; inverse : `variant.delete`
+- Part de la variante courante, ou de `from` ; ne bascule pas : `variant.switch` ensuite
+- `proposal_id` (S13.2) : la variante est la variante courante avec la proposition appliquée ; la courante ne change pas. L'historique enregistre les différences obtenues (`overrides`), pas la proposition, qui est un état de session
+- `changes` : nombre d'entrées qui diffèrent de la principale
+- Erreurs : `too_many_variants` (`max`), `variant_name_taken`, `variant_not_found` (`from`), `proposal_not_found`
+- Story : S13.3
+
+## variant.switch
+
+- En bref : entrée `{doc, variant_id}` ; sortie `{variant_id}` ; inverse : `variant.switch` vers la variante d'avant
+- La variante devient celle qui est montrée et éditée ; les pièces et planchers sont recalculés si ses murs diffèrent
+- Story : S13.3
+
+## variant.delete
+
+- En bref : entrée `{doc, variant_id}` ; sortie `{}` ; inverse : `variant.restore`
+- Variante courante : bascule d'abord sur la principale. La principale ne se supprime pas (`cannot_delete_main`)
+- Story : S13.3
+
+## variant.restore
+
+- En bref : entrée `{doc, variant, index, activate}` ; sortie `{variant_id}` ; inverse : `variant.delete`
+- Annulation de `variant.delete` : remet la variante avec ses différences, à son rang, et la remet courante si elle l'était
+- Story : S13.3
+
+## variant.list
+
+- En bref : entrée `{doc}` ; sortie `{variants: [{variant_id, name, main, active, changes}]}` ; lecture seule
+- La principale en tête (nom « Principale » dans la langue du projet si aucun nom n'est donné)
+- Story : S13.3
+
+## variant.compare
+
+- En bref : entrée `{doc, variant_ids, level_id?, width?, height?}` ; sortie `{variants: [{variant_id, name, habitable_mm2?, floor_mm2, rooms, estimate_ht_cents?, plan_png?}], warnings}` ; lecture seule
+- Surfaces de l'état projeté (`surface.report`), pièces de tous les niveaux, coût hors taxes sans marge (`estimate.build`, absent sans prix), plan du niveau (le premier par défaut) en PNG base64 au même cadrage pour toutes les variantes, 640 × 480 par défaut
+- Sans moteur de rendu : indicateurs seuls, `warnings: ["render_unavailable"]`
+- Story : S13.3
+
 # Domaine i18n : Textes traduits
 
 ## i18n.catalog
