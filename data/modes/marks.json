@@ -78,6 +78,7 @@
     "history.replay": "simple",
     "history.undo": "simple",
     "i18n.catalog": "simple",
+    "icon.list": "simple",
     "import.dxf": "advanced",
     "import.model": "simple",
     "io.dwg.convert": "simple",
