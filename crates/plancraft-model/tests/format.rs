@@ -40,6 +40,7 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        worktops: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -61,6 +62,7 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        worktops: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -180,6 +182,7 @@ fn req05_aller_retour_par_proprietes() {
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
+                worktops: Vec::new(),
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
             });
@@ -1789,10 +1792,54 @@ fn s12_5_objets_importes_v42() {
     assert_eq!(plancraft_model::v41_to_v42(v41.clone()).unwrap(), v41);
 }
 
-/// S15.4 : toitures simples (format v43), relues à l'identique ; un fichier v42 n'a rien à
+/// S10.2 : plans de travail avec découpes et crédence (format v43), relus à l'identique ; un
+/// fichier v42 n'a rien à réécrire.
+#[test]
+fn s10_2_plans_de_travail_v43() {
+    use plancraft_model::{Backsplash, Cutout, CutoutKind, ProjectId, Worktop};
+    let mut p = sample();
+    p.levels[0].worktops.push(Worktop {
+        id: ProjectId::from_u128(201),
+        cabinet_ids: vec![ProjectId::from_u128(202), ProjectId::from_u128(203)],
+        thickness: 38.0,
+        front_overhang: 20.0,
+        side_overhangs: [0.0, 30.0],
+        material_id: Some("laminate".into()),
+        max_length: None,
+        min_cutout_edge: Some(50.0),
+        cutouts: vec![Cutout {
+            id: ProjectId::from_u128(204),
+            kind: CutoutKind::Sink,
+            center: [1200.0, 320.0],
+            width: 800.0,
+            depth: 450.0,
+            rotation_deg: 0.0,
+        }],
+        backsplash: Some(Backsplash {
+            id: ProjectId::from_u128(205),
+            height: None,
+            thickness: 10.0,
+            material_id: None,
+        }),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let w = &v["levels"][0]["worktops"][0];
+    assert_eq!(w["cutouts"][0]["kind"], "sink");
+    assert!(w["cutouts"][0].get("rotation_deg").is_none(), "nul omis");
+    assert!(
+        w["backsplash"].get("height").is_none(),
+        "hauteur automatique omise"
+    );
+    let v42 = json!({"levels": []});
+    assert_eq!(plancraft_model::v42_to_v43(v42.clone()).unwrap(), v42);
+}
+
+/// S15.4 : toitures simples (format v44), relues à l'identique ; un fichier v43 n'a rien à
 /// réécrire.
 #[test]
-fn s15_4_toitures_v43() {
+fn s15_4_toitures_v44() {
     use plancraft_model::{ProjectId, Roof, RoofShape};
     let mut p = sample();
     p.levels[0].roofs.push(Roof {
@@ -1815,14 +1862,14 @@ fn s15_4_toitures_v43() {
     let r = &v["levels"][0]["roofs"][0];
     assert_eq!(r["shape"], "gable");
     assert!(r.get("base_height").is_none(), "absent omis");
-    let v42 = json!({"levels": []});
-    assert_eq!(plancraft_model::v42_to_v43(v42.clone()).unwrap(), v42);
+    let v43 = json!({"levels": []});
+    assert_eq!(plancraft_model::v43_to_v44(v43.clone()).unwrap(), v43);
 }
 
-/// S15.1 : réglages par côté, lucarnes et fenêtres de toit (format v44), relus à l'identique ;
-/// une toiture simple n'écrit aucun de ces champs ; un fichier v43 n'a rien à réécrire.
+/// S15.1 : réglages par côté, lucarnes et fenêtres de toit (format v45), relus à l'identique ;
+/// une toiture simple n'écrit aucun de ces champs ; un fichier v44 n'a rien à réécrire.
 #[test]
-fn s15_1_toitures_par_pans_v44() {
+fn s15_1_toitures_par_pans_v45() {
     use plancraft_model::{
         Dormer, DormerKind, ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow,
     };
@@ -1885,14 +1932,14 @@ fn s15_1_toitures_par_pans_v44() {
     assert_eq!(r["edges"][1]["kind"], "gable");
     assert_eq!(r["dormers"][0]["kind"], "shed");
     assert!(r["edges"][0].get("verge_overhang").is_none(), "absent omis");
-    let v43 = json!({"levels": []});
-    assert_eq!(plancraft_model::v43_to_v44(v43.clone()).unwrap(), v43);
+    let v44 = json!({"levels": []});
+    assert_eq!(plancraft_model::v44_to_v45(v44.clone()).unwrap(), v44);
 }
 
-/// S15.2 : charpente d'une toiture (format v45), relue à l'identique ; sans charpente, rien
-/// d'écrit ; un fichier v44 n'a rien à réécrire.
+/// S15.2 : charpente d'une toiture (format v46), relue à l'identique ; sans charpente, rien
+/// d'écrit ; un fichier v45 n'a rien à réécrire.
 #[test]
-fn s15_2_charpente_v45() {
+fn s15_2_charpente_v46() {
     use plancraft_model::{
         Framing, FramingSections, FramingSystem, ProjectId, Roof, RoofShape, TimberSection,
     };
@@ -1935,6 +1982,6 @@ fn s15_2_charpente_v45() {
     assert_eq!(f["system"], "traditional");
     assert_eq!(f["sections"]["rafter"]["height"], 175.0);
     assert!(f["sections"].get("purlin").is_none());
-    let v44 = json!({"levels": []});
-    assert_eq!(plancraft_model::v44_to_v45(v44.clone()).unwrap(), v44);
+    let v45 = json!({"levels": []});
+    assert_eq!(plancraft_model::v45_to_v46(v45.clone()).unwrap(), v45);
 }
