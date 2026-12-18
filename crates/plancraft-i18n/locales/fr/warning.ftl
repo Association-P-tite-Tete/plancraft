@@ -18,3 +18,6 @@ warning-unit-mismatch = Le prix n'a pas l'unité de la ligne : ligne comptée à
 warning-price-from-library = Prix pris dans la bibliothèque, pas encore copié dans le projet.
 warning-fixture-overlaps-wall = L'appareil sanitaire { $fixture_id } chevauche le mur { $wall_id }.
 warning-block-no-host = L'élément mural { $object_id } du bloc n'a pas de mur proche : il est posé sans accroche.
+warning-cutout-too-close-to-edge = Découpe à { $distance } mm du bord du plan de travail, sous le minimum de { $min } mm.
+warning-cutout-outside-worktop = Une découpe sort du plan de travail : ses meubles ont changé.
+warning-worktop-too-long = Morceau de plan de travail de { $length } mm, plus long que les { $max_length } mm du matériau : joint proposé.

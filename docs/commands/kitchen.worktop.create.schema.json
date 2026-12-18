@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose un plan de travail continu sur des meubles bas, avec débords avant et latéraux, joints d'angle et joints proposés si le matériau est trop court.",
+  "errors": [
+    "cabinet_not_found",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "material_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "cabinet_ids": {
+        "description": "Meubles bas couverts (d'un même niveau).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "front_overhang": {
+        "description": "Débord avant en mm (20 par défaut).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "material_id": {
+        "description": "Matériau : du catalogue des plans (`laminate` par défaut) ou des matériaux du projet.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "max_length_mm": {
+        "description": "Longueur maximale d'un morceau en mm ; par défaut celle du matériau.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "min_cutout_edge_mm": {
+        "description": "Distance minimale d'une découpe au bord en mm (50 par défaut).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "side_overhangs": {
+        "description": "Débords latéraux gauche et droite aux extrémités libres, en mm (0 par défaut).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "thickness_mm": {
+        "description": "Épaisseur en mm ; par défaut celle du matériau.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "worktop_id": {
+        "description": "Identifiant imposé (rejeu de l'historique).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "cabinet_ids"
+    ],
+    "title": "CreateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Joint": {
+        "description": "Joint : segment qui coupe le plan, en mm du niveau.",
+        "properties": {
+          "from": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/$defs/JointKind"
+          },
+          "to": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "JointKind": {
+        "description": "Joint d'un plan de travail.",
+        "oneOf": [
+          {
+            "const": "corner",
+            "description": "Contact de deux branches d'un L ou d'un U (REQ-03).",
+            "type": "string"
+          },
+          {
+            "const": "length",
+            "description": "Joint proposé dans un morceau trop long pour le matériau (REQ-09).",
+            "type": "string"
+          }
+        ]
+      },
+      "WorktopWarning": {
+        "description": "Avertissement d'un plan de travail.",
+        "properties": {
+          "code": {
+            "description": "`worktop_too_long`, `cutout_too_close_to_edge` ou `cutout_outside_worktop`.",
+            "type": "string"
+          },
+          "cutout_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "distance": {
+            "description": "Distance de la découpe au bord, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "length": {
+            "description": "Longueur du morceau, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max_length": {
+            "description": "Longueur maximale du matériau, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min": {
+            "description": "Distance minimale réglée, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "worktop_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "worktop_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "joints": {
+        "items": {
+          "$ref": "#/$defs/Joint"
+        },
+        "type": "array"
+      },
+      "polygon": {
+        "description": "Contour du plan (son plus grand morceau d'un seul tenant), en mm du niveau.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": "array"
+      },
+      "polygons": {
+        "description": "Tous les anneaux du contour (plusieurs si des meubles couverts ne se touchent pas).",
+        "items": {
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "type": "array"
+      },
+      "top": {
+        "description": "Dessus du plan au-dessus du sol fini, en mm.",
+        "format": "double",
+        "type": "number"
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/WorktopWarning"
+        },
+        "type": "array"
+      },
+      "worktop_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "worktop_id",
+      "polygon",
+      "polygons",
+      "joints",
+      "top",
+      "warnings"
+    ],
+    "title": "WorktopOutput",
+    "type": "object"
+  },
+  "title": "kitchen.worktop.create"
+}

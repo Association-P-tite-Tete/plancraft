@@ -14,3 +14,6 @@ warning-unit-mismatch = The price unit differs from the line unit: line counted 
 warning-price-from-library = Price taken from the library, not yet copied into the project.
 warning-fixture-overlaps-wall = Plumbing fixture { $fixture_id } overlaps wall { $wall_id }.
 warning-block-no-host = Wall-mounted element { $object_id } of the block has no wall nearby: it is placed unattached.
+warning-cutout-too-close-to-edge = Cutout { $distance } mm from the worktop edge, below the { $min } mm minimum.
+warning-cutout-outside-worktop = A cutout extends beyond the worktop: its cabinets have changed.
+warning-worktop-too-long = Worktop piece of { $length } mm, longer than the material's { $max_length } mm: joint proposed.

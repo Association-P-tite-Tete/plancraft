@@ -39,6 +39,7 @@ fn sample() -> Project {
         takeoff_shapes: Vec::new(),
         pipes: Vec::new(),
         cabinets: Vec::new(),
+        worktops: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -59,6 +60,7 @@ fn sample() -> Project {
         takeoff_shapes: Vec::new(),
         pipes: Vec::new(),
         cabinets: Vec::new(),
+        worktops: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -177,6 +179,7 @@ fn req05_aller_retour_par_proprietes() {
                 takeoff_shapes: Vec::new(),
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
+                worktops: Vec::new(),
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
             });
@@ -1784,4 +1787,48 @@ fn s12_5_objets_importes_v42() {
     assert_eq!(v["imported_items"][0]["license"]["spdx"], "CC0-1.0");
     let v41 = json!({"levels": []});
     assert_eq!(plancraft_model::v41_to_v42(v41.clone()).unwrap(), v41);
+}
+
+/// S10.2 : plans de travail avec découpes et crédence (format v43), relus à l'identique ; un
+/// fichier v42 n'a rien à réécrire.
+#[test]
+fn s10_2_plans_de_travail_v43() {
+    use plancraft_model::{Backsplash, Cutout, CutoutKind, ProjectId, Worktop};
+    let mut p = sample();
+    p.levels[0].worktops.push(Worktop {
+        id: ProjectId::from_u128(201),
+        cabinet_ids: vec![ProjectId::from_u128(202), ProjectId::from_u128(203)],
+        thickness: 38.0,
+        front_overhang: 20.0,
+        side_overhangs: [0.0, 30.0],
+        material_id: Some("laminate".into()),
+        max_length: None,
+        min_cutout_edge: Some(50.0),
+        cutouts: vec![Cutout {
+            id: ProjectId::from_u128(204),
+            kind: CutoutKind::Sink,
+            center: [1200.0, 320.0],
+            width: 800.0,
+            depth: 450.0,
+            rotation_deg: 0.0,
+        }],
+        backsplash: Some(Backsplash {
+            id: ProjectId::from_u128(205),
+            height: None,
+            thickness: 10.0,
+            material_id: None,
+        }),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let w = &v["levels"][0]["worktops"][0];
+    assert_eq!(w["cutouts"][0]["kind"], "sink");
+    assert!(w["cutouts"][0].get("rotation_deg").is_none(), "nul omis");
+    assert!(
+        w["backsplash"].get("height").is_none(),
+        "hauteur automatique omise"
+    );
+    let v42 = json!({"levels": []});
+    assert_eq!(plancraft_model::v42_to_v43(v42.clone()).unwrap(), v42);
 }

@@ -134,3 +134,6 @@ error-item-in-use = L'objet « { $item_id } » est posé { $count } fois dans le
 error-block-name-taken = Un bloc « { $name } » existe déjà dans la bibliothèque.
 error-block-not-found = Bloc introuvable : { $block_id }.
 error-invalid-block = Fichier de bloc invalide ({ $detail }).
+error-worktop-not-found = Le plan de travail « { $worktop_id } » n'existe pas.
+error-cutout-not-found = La découpe « { $cutout_id } » n'existe pas.
+error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop_id } ».

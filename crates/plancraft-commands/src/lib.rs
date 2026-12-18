@@ -107,6 +107,7 @@ pub mod view;
 pub mod view3d;
 pub mod wall;
 pub mod walltype;
+pub mod worktop;
 
 pub use builtin::{DescribeOutput, DescribedExample, ListOutput, ListedCommand};
 pub use command::{

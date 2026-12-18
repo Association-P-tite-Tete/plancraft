@@ -279,6 +279,24 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
             full,
         });
     }
+    // Plans de travail (S10.2) : épaisseur, matériau, nombre de meubles couverts.
+    for w in &level.worktops {
+        let full = serde_json::to_value(w).unwrap_or_default();
+        let summary = props(&full, &["thickness", "material_id", "front_overhang"]);
+        let outline = crate::worktop::geometry(level, &p.wall_types, w).outline;
+        let pts: Vec<[f64; 2]> = outline.into_iter().flatten().collect();
+        if pts.is_empty() {
+            continue;
+        }
+        out.push(ObjectRef {
+            id: w.id,
+            category: "worktop",
+            level_id: level.id,
+            bbox: bbox_of(&pts, 0.0),
+            summary,
+            full,
+        });
+    }
     // Objets de bibliothèque (S14.4) : la taille aussi en largeur, profondeur, hauteur (champs
     // de `object.update`).
     for o in &level.objects {

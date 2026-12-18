@@ -107,3 +107,6 @@ error-item-in-use = Object "{ $item_id }" is placed { $count } times in the proj
 error-block-name-taken = A block named "{ $name }" already exists in the library.
 error-block-not-found = Block not found: { $block_id }.
 error-invalid-block = Invalid block file ({ $detail }).
+error-worktop-not-found = Worktop "{ $worktop_id }" does not exist.
+error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
+error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
