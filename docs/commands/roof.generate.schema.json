@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Génère une toiture à deux ou quatre pans sur les murs extérieurs d'un niveau : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "no_exterior_walls"
+  ],
+  "input": {
+    "$defs": {
+      "RoofShape": {
+        "description": "Forme d'une toiture simple (S15.4).",
+        "oneOf": [
+          {
+            "const": "gable",
+            "description": "Deux pans, faîtage dans la longueur, murs pignons aux deux bouts.",
+            "type": "string"
+          },
+          {
+            "const": "hip",
+            "description": "Quatre pans (croupes aux deux bouts), sans pignon.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "base_height": {
+        "description": "Hauteur de la sous-face au droit de la face extérieure des murs, en mm depuis le dessus\ndu plancher ; par défaut le haut du plus haut mur extérieur.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "eave_overhang": {
+        "description": "Débord d'égout en mm (400 par défaut).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau dont les murs extérieurs portent la toiture.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "pitch_deg": {
+        "description": "Pente en degrés (35 par défaut).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "pitch_pct": {
+        "description": "Pente en pourcentage, à la place de `pitch_deg`.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "ridge_direction_deg": {
+        "description": "Direction du faîtage en degrés (trigonométrique depuis +x) ; par défaut parallèle au\nplus grand côté.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "roof_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "shape": {
+        "$ref": "#/$defs/RoofShape",
+        "description": "`gable` (deux pans) ou `hip` (quatre pans).",
+        "x-plancraft-mode": "simple"
+      },
+      "thickness": {
+        "description": "Épaisseur du complexe en mm, perpendiculaire au pan (250 par défaut).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "verge_overhang": {
+        "description": "Débord de rive en mm (200 par défaut ; deux pans seulement).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "shape"
+    ],
+    "title": "GenerateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Résultat de création et de modification.",
+    "properties": {
+      "roof_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "`roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant\norienté.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "roof_id",
+      "warnings"
+    ],
+    "title": "RoofOutput",
+    "type": "object"
+  },
+  "title": "roof.generate"
+}

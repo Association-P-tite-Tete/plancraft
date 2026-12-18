@@ -1,0 +1,351 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau ; par défaut tous.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "CeilingPlane": {
+        "additionalProperties": false,
+        "description": "Pan de plafond incliné (S04.4) : plan qui part d'une ligne basse et monte, avec sa pente, du\ncôté gauche de la ligne (de son premier vers son second point).",
+        "properties": {
+          "low_height": {
+            "description": "Hauteur sous plafond le long de la ligne basse, en mm depuis le dessus du plancher.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "low_line": {
+            "description": "Ligne basse `[[x, y], [x, y]]` en mm dans le repère du niveau.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "slope_deg": {
+            "description": "Pente en degrés, de 0 (plat) à 89.",
+            "format": "double",
+            "maximum": 89.0,
+            "minimum": 0.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "low_line",
+          "low_height",
+          "slope_deg"
+        ],
+        "type": "object"
+      },
+      "ListedGable": {
+        "description": "Mur pignon prolongé.",
+        "properties": {
+          "base": {
+            "description": "Altitude du haut du mur (bas du pignon), en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "top": {
+            "description": "Altitude du sommet du pignon, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall_id",
+          "base",
+          "top"
+        ],
+        "type": "object"
+      },
+      "ListedPan": {
+        "description": "Pan calculé.",
+        "properties": {
+          "heights": {
+            "description": "Altitudes du dessus aux sommets du contour, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "outline": {
+            "description": "Contour du dessus en plan `[[x, y]…]`, sens trigonométrique.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "outline",
+          "heights"
+        ],
+        "type": "object"
+      },
+      "ListedRoof": {
+        "properties": {
+          "computed": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RoofComputed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Calcul : absent si la toiture ne peut plus être calculée (murs extérieurs supprimés)."
+          },
+          "error": {
+            "description": "Code d'erreur du calcul impossible (`no_exterior_walls`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "roof": {
+            "$ref": "#/$defs/Roof",
+            "description": "Paramètres enregistrés."
+          },
+          "roof_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "roof_id",
+          "level_id",
+          "roof"
+        ],
+        "type": "object"
+      },
+      "Roof": {
+        "additionalProperties": false,
+        "description": "Toiture simple d'un niveau (S15.4) : elle couvre le contour extérieur des murs du niveau\n(ou son rectangle englobant orienté s'il n'est pas rectangulaire). Longueurs en mm.",
+        "properties": {
+          "base_height": {
+            "description": "Hauteur de la sous-face des pans au droit de la face extérieure des murs, depuis le dessus\ndu plancher du niveau ; absente : hauteur du plus haut mur extérieur.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "eave_overhang": {
+            "description": "Débord d'égout : avancée des pans au-delà de la face extérieure des murs, à l'horizontale.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "pitch_deg": {
+            "description": "Pente de chaque pan, en degrés.",
+            "format": "double",
+            "maximum": 80.0,
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "ridge_direction_deg": {
+            "description": "Direction du faîtage en degrés (trigonométrique depuis +x) ; absente : parallèle au plus\ngrand côté.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "shape": {
+            "$ref": "#/$defs/RoofShape"
+          },
+          "thickness": {
+            "description": "Épaisseur du complexe de toiture, perpendiculaire au pan.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "verge_overhang": {
+            "description": "Débord de rive : avancée des pans au-delà des pignons (deux pans seulement).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "shape",
+          "pitch_deg",
+          "eave_overhang",
+          "verge_overhang",
+          "thickness"
+        ],
+        "type": "object"
+      },
+      "RoofComputed": {
+        "description": "Toiture calculée.",
+        "properties": {
+          "ceiling_planes": {
+            "description": "Plans de plafond rampant dérivés de la sous-face (entrée `planes` de `ceiling.set`).",
+            "items": {
+              "$ref": "#/$defs/CeilingPlane"
+            },
+            "type": "array"
+          },
+          "eave_z": {
+            "description": "Altitude de la sous-face au droit de la face extérieure des murs, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "gables": {
+            "items": {
+              "$ref": "#/$defs/ListedGable"
+            },
+            "type": "array"
+          },
+          "pans": {
+            "items": {
+              "$ref": "#/$defs/ListedPan"
+            },
+            "type": "array"
+          },
+          "rectangle": {
+            "description": "Rectangle couvert (faces extérieures des murs) : quatre coins, sens trigonométrique.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "ridge": {
+            "description": "Faîtage `[[x, y, z], [x, y, z]]` sur le dessus des pans.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "vertical_thickness": {
+            "description": "Épaisseur du complexe à la verticale, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "warnings": {
+            "description": "`roof_simplified`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rectangle",
+          "pans",
+          "ridge",
+          "eave_z",
+          "vertical_thickness",
+          "gables",
+          "ceiling_planes",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "RoofShape": {
+        "description": "Forme d'une toiture simple (S15.4).",
+        "oneOf": [
+          {
+            "const": "gable",
+            "description": "Deux pans, faîtage dans la longueur, murs pignons aux deux bouts.",
+            "type": "string"
+          },
+          {
+            "const": "hip",
+            "description": "Quatre pans (croupes aux deux bouts), sans pignon.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "roofs": {
+        "items": {
+          "$ref": "#/$defs/ListedRoof"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "roofs"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "roof.list"
+}

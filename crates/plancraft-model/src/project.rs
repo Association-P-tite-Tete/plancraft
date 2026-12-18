@@ -792,9 +792,56 @@ pub struct Level {
     /// Meubles de cuisine du niveau (S10.1) : caissons paramétriques et fileurs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cabinets: Vec<Cabinet>,
+    /// Toitures posées sur les murs extérieurs du niveau (S15.4) : paramètres seuls ; pans,
+    /// débords et pignons sont recalculés depuis les murs à chaque lecture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roofs: Vec<Roof>,
     /// Plans de travail du niveau (S10.2), avec leurs découpes et leur crédence.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub worktops: Vec<Worktop>,
+    /// Électroménager du niveau (S10.3) : dans un meuble, sur un plan de travail ou en pose libre.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub appliances: Vec<Appliance>,
+}
+
+/// Forme d'une toiture simple (S15.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoofShape {
+    /// Deux pans, faîtage dans la longueur, murs pignons aux deux bouts.
+    Gable,
+    /// Quatre pans (croupes aux deux bouts), sans pignon.
+    Hip,
+}
+
+/// Toiture simple d'un niveau (S15.4) : elle couvre le contour extérieur des murs du niveau
+/// (ou son rectangle englobant orienté s'il n'est pas rectangulaire). Longueurs en mm.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Roof {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub shape: RoofShape,
+    /// Pente de chaque pan, en degrés.
+    #[schemars(range(min = 1.0, max = 80.0))]
+    pub pitch_deg: f64,
+    /// Direction du faîtage en degrés (trigonométrique depuis +x) ; absente : parallèle au plus
+    /// grand côté.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ridge_direction_deg: Option<f64>,
+    /// Débord d'égout : avancée des pans au-delà de la face extérieure des murs, à l'horizontale.
+    #[schemars(range(min = 0.0))]
+    pub eave_overhang: f64,
+    /// Débord de rive : avancée des pans au-delà des pignons (deux pans seulement).
+    #[schemars(range(min = 0.0))]
+    pub verge_overhang: f64,
+    /// Épaisseur du complexe de toiture, perpendiculaire au pan.
+    #[schemars(range(min = 1.0))]
+    pub thickness: f64,
+    /// Hauteur de la sous-face des pans au droit de la face extérieure des murs, depuis le dessus
+    /// du plancher du niveau ; absente : hauteur du plus haut mur extérieur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_height: Option<f64>,
 }
 
 /// Forme de métré (S17.2) : polygone fermé (surface en m²) ou polyligne ouverte (longueur en ml,
@@ -890,6 +937,11 @@ pub struct Underlay {
     /// l'image (un pixel = un millimètre du dessin). Absent pour une image ou un PDF.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vector: Option<VectorUnderlay>,
+    /// Calé à l'échelle (S13.1) : par `underlay.calibrate`, par une échelle donnée à l'import ou
+    /// à la mise à jour, ou fond vectoriel DXF (mis à l'échelle par ses unités). Un fond non calé
+    /// ne se décalque pas.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub calibrated: bool,
 }
 
 /// Contenu d'un fond vectoriel (S12.4/REQ-06).
@@ -927,6 +979,11 @@ pub struct VectorPath {
 }
 
 impl Underlay {
+    /// Calé à l'échelle : calage explicite ou fond vectoriel (S13.1/REQ-10).
+    pub fn is_calibrated(&self) -> bool {
+        self.calibrated || self.vector.is_some()
+    }
+
     /// Point du projet (mm) du pixel `px = [u, v]` de l'image.
     pub fn to_project(&self, px: [f64; 2]) -> [f64; 2] {
         let (s, c) = self.rotation_deg.to_radians().sin_cos();
@@ -1501,6 +1558,60 @@ pub struct Cabinet {
     pub style: Option<String>,
 }
 
+/// Type d'appareil électroménager (S10.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ApplianceKind {
+    /// Plaque de cuisson.
+    Hob,
+    Oven,
+    Microwave,
+    /// Hotte.
+    Hood,
+    /// Réfrigérateur.
+    Fridge,
+    /// Congélateur.
+    Freezer,
+    /// Lave-vaisselle.
+    Dishwasher,
+    /// Évier.
+    Sink,
+}
+
+/// Appareil électroménager (S10.3) : boîte paramétrique. Repère local : origine au centre de
+/// l'emprise ; +y = devant. Encastré dans un meuble, il en suit la position ; posé sur un plan
+/// de travail (plaque, évier), il est lié à sa découpe.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Appliance {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub kind: ApplianceKind,
+    /// Centre de l'emprise en plan, en mm dans le repère du niveau.
+    pub point: [f64; 2],
+    /// Orientation en degrés : à 0°, le devant regarde vers +y.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub rotation_deg: f64,
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    #[schemars(range(min = 1.0))]
+    pub depth: f64,
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
+    /// Hauteur du dessous au-dessus du sol fini, en mm.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub elevation: f64,
+    /// Meuble hôte (encastrement).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_cabinet_id: Option<ProjectId>,
+    /// Plan de travail qui le porte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktop_id: Option<ProjectId>,
+    /// Découpe liée du plan de travail.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cutout_id: Option<ProjectId>,
+}
+
 /// Plan de travail de cuisine (S10.2) : il couvre des meubles bas du niveau. Seuls ses réglages
 /// sont enregistrés ; son contour (union des emprises des meubles couverts, débords compris, murs
 /// déduits) et ses joints se calculent à la lecture, et suivent donc les meubles.
@@ -1996,7 +2107,9 @@ impl Project {
                 takeoff_shapes: Vec::new(),
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
+                roofs: Vec::new(),
                 worktops: Vec::new(),
+                appliances: Vec::new(),
             }],
             info: ProjectInfo::default(),
             site: Site::default(),
