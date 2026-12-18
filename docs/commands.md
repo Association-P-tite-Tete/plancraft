@@ -56,6 +56,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
+| Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
 | Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.model`](#importmodel) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
 | Cuisine (`kitchen.*`) | [`kitchen.appliance.delete`](#kitchenappliancedelete), [`kitchen.appliance.place`](#kitchenapplianceplace), [`kitchen.appliance.restore`](#kitchenappliancerestore), [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.check`](#kitchencheck), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
@@ -2556,6 +2557,73 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`, `unknown_language`.
 
 Schéma : [`commands/i18n.catalog.schema.json`](commands/i18n.catalog.schema.json)
+
+## Jeu d'icônes (`icon.*`)
+
+Jeu d'icônes de l'application : `assets/icons` (règles de dessin dans `assets/icons/README.md`),
+décrit par `assets/icons/manifest.json`, embarqué à la compilation. Les interfaces chargent une
+icône par identifiant (composant `apps/shared/ui/Icon.svelte`) et lisent son nom dans la clé de
+traduction `icon-<id>-name`. Le contrôle `scripts/checks/icons_lint.py` vérifie en CI le manifeste,
+la grille `0 0 32 32`, l'absence de texte et les couleurs (valeurs de `design/tokens.json`).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `icon.list` | read | Liste les icônes du jeu de l'application : identifiant, style (calque, pastille, volume), fichier, famille et couleur d'accent ; filtre possible par style ou famille. |
+
+### `icon.list`
+
+**read** : Liste les icônes du jeu de l'application : identifiant, style (calque, pastille, volume), fichier, famille et couleur d'accent ; filtre possible par style ou famille.
+
+- En bref : entrée `{style?, family?}` (`style` = `calque`, `pastille` ou `volume` ; `family` telle qu'écrite dans le manifeste) ; sortie `{icons: [{id, style, file, family, accent}]}` dans l'ordre du manifeste ; lecture seule
+- Le libellé français du manifeste n'est pas renvoyé : le nom affiché vient de la clé `icon-<id>-name` de la langue choisie
+- Erreur : `invalid_input` (style ou famille inconnus)
+- Story : S14.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `family` | texte ou `null` | non | Seulement cette famille (telle qu'écrite dans le manifeste). |
+| `style` | `calque`, `pastille`, `volume` ou `null` | non | Seulement ce style. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `icons` | tableau de Icon | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command icon.list '{"family":"Eau"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "icons": [
+    {
+      "accent": "#0B6BCB",
+      "family": "Eau",
+      "file": "outils/drop.svg",
+      "id": "drop",
+      "style": "calque"
+    },
+    {
+      "accent": "#0B6BCB",
+      "family": "Eau",
+      "file": "outils/drain.svg",
+      "id": "drain",
+      "style": "calque"
+    }
+  ]
+}
+```
+
+Schéma : [`commands/icon.list.schema.json`](commands/icon.list.schema.json)
 
 ## Imports (`import.*`)
 

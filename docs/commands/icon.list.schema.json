@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les icônes du jeu de l'application : identifiant, style (calque, pastille, volume), fichier, famille et couleur d'accent ; filtre possible par style ou famille.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "IconStyle": {
+        "description": "Style de dessin d'une icône.",
+        "oneOf": [
+          {
+            "const": "calque",
+            "description": "Trait sur fond transparent (outils).",
+            "type": "string"
+          },
+          {
+            "const": "pastille",
+            "description": "Dessin blanc sur carré arrondi de couleur (métiers).",
+            "type": "string"
+          },
+          {
+            "const": "volume",
+            "description": "Objet en volume (bibliothèque).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "family": {
+        "description": "Seulement cette famille (telle qu'écrite dans le manifeste).",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "style": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/IconStyle"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Seulement ce style.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Icon": {
+        "description": "Entrée du manifeste, telle que renvoyée.",
+        "properties": {
+          "accent": {
+            "description": "Couleur d'accent (`#RRGGBB`), une valeur des jetons de design.",
+            "type": "string"
+          },
+          "family": {
+            "type": "string"
+          },
+          "file": {
+            "description": "Chemin du fichier SVG, relatif à `assets/icons`.",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "style": {
+            "$ref": "#/$defs/IconStyle"
+          }
+        },
+        "required": [
+          "id",
+          "style",
+          "file",
+          "family",
+          "accent"
+        ],
+        "type": "object"
+      },
+      "IconStyle": {
+        "description": "Style de dessin d'une icône.",
+        "oneOf": [
+          {
+            "const": "calque",
+            "description": "Trait sur fond transparent (outils).",
+            "type": "string"
+          },
+          {
+            "const": "pastille",
+            "description": "Dessin blanc sur carré arrondi de couleur (métiers).",
+            "type": "string"
+          },
+          {
+            "const": "volume",
+            "description": "Objet en volume (bibliothèque).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "icons": {
+        "items": {
+          "$ref": "#/$defs/Icon"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "icons"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "icon.list"
+}
