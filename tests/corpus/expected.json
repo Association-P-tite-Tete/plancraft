@@ -1,0 +1,319 @@
+{
+  "dxf/ezdxf-ascii-r12.dxf": {
+    "bbox_mm": [
+      10.5,
+      12.8,
+      17.4,
+      19.6
+    ],
+    "entities": 3,
+    "insunits": null,
+    "layers": 2,
+    "paths": 2,
+    "points": 4,
+    "skipped": {
+      "TEXT": 1
+    },
+    "to_mm": 1.0,
+    "version": "AC1009"
+  },
+  "dxf/ezdxf-dxflib.dxf": {
+    "bbox_mm": [
+      0.1,
+      -1.6,
+      1.3,
+      -0.4
+    ],
+    "entities": 1,
+    "insunits": null,
+    "layers": 2,
+    "paths": 1,
+    "points": 5,
+    "skipped": {},
+    "to_mm": 1.0,
+    "version": "AC1009"
+  },
+  "dxf/ezdxf-small-r14.dxf": {
+    "bbox_mm": null,
+    "entities": 0,
+    "insunits": null,
+    "layers": 1,
+    "paths": 0,
+    "points": 0,
+    "skipped": {},
+    "to_mm": 1.0,
+    "version": "AC1014"
+  },
+  "dxf/ezdxf-telemetre-disto-s910.dxf": {
+    "bbox_mm": [
+      -0.1,
+      -0.8,
+      1.1,
+      0.1
+    ],
+    "entities": 10,
+    "insunits": null,
+    "layers": 3,
+    "paths": 10,
+    "points": 20,
+    "skipped": {
+      "POINT": 11,
+      "TEXT": 11
+    },
+    "to_mm": 1.0,
+    "version": "AC1009"
+  },
+  "dxf/plancraft-maison-plain-pied-r2013.dxf": {
+    "bbox_mm": [
+      -100.0,
+      -100.0,
+      10100.0,
+      8100.0
+    ],
+    "entities": 38,
+    "insunits": 4,
+    "layers": 5,
+    "paths": 38,
+    "points": 369,
+    "skipped": {
+      "HATCH": 16,
+      "TEXT": 6
+    },
+    "to_mm": 1.0,
+    "version": "AC1027"
+  },
+  "gltf/SimpleMeshes.gltf": {
+    "bbox_mm": [
+      0.0,
+      0.0,
+      0.0,
+      2000.0,
+      1000.0,
+      0.0
+    ],
+    "materials": 1,
+    "nodes": 2,
+    "textures": 0,
+    "triangles": 2
+  },
+  "gltf/Triangle.gltf": {
+    "bbox_mm": [
+      0.0,
+      0.0,
+      0.0,
+      1000.0,
+      1000.0,
+      0.0
+    ],
+    "materials": 1,
+    "nodes": 1,
+    "textures": 0,
+    "triangles": 1
+  },
+  "gltf/khronos-box-vertex-colors.glb": {
+    "bbox_mm": [
+      0.0,
+      0.0,
+      0.0,
+      1000.0,
+      1000.0,
+      1000.0
+    ],
+    "materials": 1,
+    "nodes": 1,
+    "textures": 0,
+    "triangles": 12
+  },
+  "gltf/khronos-box.glb": {
+    "bbox_mm": [
+      -500.0,
+      -500.0,
+      -500.0,
+      500.0,
+      500.0,
+      500.0
+    ],
+    "materials": 1,
+    "nodes": 1,
+    "textures": 0,
+    "triangles": 12
+  },
+  "gltf/khronos-triangle-embedded.gltf": {
+    "bbox_mm": [
+      0.0,
+      0.0,
+      0.0,
+      1000.0,
+      1000.0,
+      0.0
+    ],
+    "materials": 1,
+    "nodes": 1,
+    "textures": 0,
+    "triangles": 1
+  },
+  "gltf/plancraft-maison-plain-pied.glb": {
+    "bbox_mm": [
+      -100.0,
+      -200.0,
+      -8100.0,
+      10100.0,
+      2700.0,
+      100.0
+    ],
+    "materials": 6,
+    "nodes": 6,
+    "textures": 0,
+    "triangles": 630
+  },
+  "obj/cube-quadrangles.obj": {
+    "bbox_mm": [
+      0.0,
+      0.0,
+      0.0,
+      1000.0,
+      1000.0,
+      1000.0
+    ],
+    "materials": 1,
+    "nodes": 1,
+    "textures": 0,
+    "triangles": 12
+  },
+  "obj/plancraft-maison-plain-pied.obj": {
+    "bbox_mm": [
+      -100.0,
+      -200.0,
+      -8100.0,
+      10100.0,
+      2700.0,
+      100.0
+    ],
+    "materials": 6,
+    "nodes": 6,
+    "textures": 0,
+    "triangles": 630
+  },
+  "obj/tabouret-indices-negatifs.obj": {
+    "bbox_mm": [
+      0.0,
+      0.0,
+      0.0,
+      400.0,
+      450.0,
+      400.0
+    ],
+    "materials": 1,
+    "nodes": 5,
+    "textures": 0,
+    "triangles": 10
+  },
+  "pdf_underlay/imagemagick-plan.jpg": {
+    "kind": "image/jpeg",
+    "size_px": [
+      849,
+      698
+    ]
+  },
+  "pdf_underlay/imagemagick-plan.png": {
+    "kind": "image/png",
+    "size_px": [
+      849,
+      698
+    ]
+  },
+  "pdf_underlay/imagemagick-plan.tif": {
+    "kind": "image/tiff",
+    "size_px": [
+      849,
+      698
+    ]
+  },
+  "pdf_underlay/imagemagick-plan.webp": {
+    "kind": "image/webp",
+    "size_px": [
+      849,
+      698
+    ]
+  },
+  "pdf_underlay/libreoffice-plan.pdf": {
+    "kind": "pdf",
+    "lines": 413,
+    "page_px": [
+      1327,
+      1091
+    ],
+    "pages": 1,
+    "raster_px": [
+      331,
+      272
+    ]
+  },
+  "pdf_underlay/plancraft-deux-pages.pdf": {
+    "kind": "pdf",
+    "lines": 1,
+    "page_px": [
+      1240,
+      1754
+    ],
+    "pages": 2,
+    "raster_px": [
+      309,
+      438
+    ]
+  },
+  "plancraft_block/chambre.plancraft-block": {
+    "count": 2,
+    "name": "chambre"
+  },
+  "plancraft_block/coin-repas.plancraft-block": {
+    "count": 3,
+    "name": "coin-repas"
+  },
+  "plancraft_block/salon.plancraft-block": {
+    "count": 3,
+    "name": "salon"
+  },
+  "project_json/ancien-v1.json": {
+    "levels": 3,
+    "openings": 0,
+    "room_area_m2": 0.0,
+    "rooms": 0,
+    "walls": 0
+  },
+  "project_json/appartement.json": {
+    "levels": 1,
+    "openings": 8,
+    "room_area_m2": 67.8,
+    "rooms": 3,
+    "walls": 7
+  },
+  "project_json/maison-plain-pied.json": {
+    "levels": 1,
+    "openings": 7,
+    "room_area_m2": 75.28,
+    "rooms": 3,
+    "walls": 6
+  },
+  "reference/appartement.plancraft": {
+    "levels": 1,
+    "openings": 8,
+    "room_area_m2": 67.8,
+    "rooms": 3,
+    "walls": 7
+  },
+  "reference/maison-plain-pied.plancraft": {
+    "levels": 1,
+    "openings": 7,
+    "room_area_m2": 75.28,
+    "rooms": 3,
+    "walls": 6
+  },
+  "reference/maison-r1-cave.plancraft": {
+    "levels": 3,
+    "openings": 12,
+    "room_area_m2": 143.63,
+    "rooms": 6,
+    "walls": 15
+  }
+}
