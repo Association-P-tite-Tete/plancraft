@@ -52,7 +52,8 @@ Chaque pull request coche la case « Clean-room » du modèle et remplit la rubr
 ## Qualité
 
 - `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` doivent
-  passer sur Linux, macOS et Windows (CI).
+  passer sur Linux, macOS et Windows (CI). Une PR brouillon n'est testée que sous Linux et Windows ;
+  les jobs macOS tournent quand elle passe en « prête », puis à chaque poussée, et sur `main`.
 - Chaque commande a : un schéma d'entrée/sortie, un test, une entrée dans le catalogue MCP,
   un comportement d'annulation.
 - Documentation et messages en français ; identifiants de code en anglais.
