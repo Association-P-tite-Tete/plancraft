@@ -213,7 +213,17 @@ fn s24_1_req01_chaque_outil_a_un_geste() {
         }
         if t.gesture == Gesture::Host {
             let host = t.host.as_deref().expect("hôte");
-            assert_eq!(t.fills, [format!("{host}_id"), "offset".to_owned()]);
+            if host == "face" {
+                // S24.14 : la face visée, en cible ou en objet et face nommée.
+                assert!(
+                    t.fills == ["target"] || t.fills == ["object_id", "face"],
+                    "{} : {:?}",
+                    t.id,
+                    t.fills
+                );
+            } else {
+                assert_eq!(t.fills, [format!("{host}_id"), "offset".to_owned()]);
+            }
         }
     }
     let gesture = |id: &str| TOOLS.iter().find(|t| t.id == id).unwrap().gesture;
@@ -266,4 +276,24 @@ fn s24_1_req02_liste_des_outils_avec_geste() {
         .unwrap()
         .iter()
         .all(|t| t["trade"] == "water"));
+}
+
+/// S24.14 : Pinceau et Pipette visent une face (hôte `face`) : `material.apply` reçoit la
+/// cible, `material.pick` l'objet et la face.
+#[test]
+fn s24_14_pinceau_et_pipette() {
+    let reg = registry();
+    let tools: Vec<_> = reg.tools().collect();
+    let find = |id: &str| {
+        tools
+            .iter()
+            .find(|(_, t)| t.id == id)
+            .map(|(c, t)| (c.to_owned(), t.fills.clone(), t.host.clone()))
+    };
+    let (cmd, fills, host) = find("brush").expect("brush");
+    assert_eq!((cmd, host.as_deref()), ("material.apply", Some("face")));
+    assert_eq!(fills, ["target"]);
+    let (cmd, fills, _) = find("eyedropper").expect("eyedropper");
+    assert_eq!(cmd, "material.pick");
+    assert_eq!(fills, ["object_id", "face"]);
 }
