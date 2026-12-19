@@ -6,6 +6,8 @@
 # WebAssembly / web
 /apps/web/pkg/
 /apps/web/dist/
+/apps/web/test-results/
+/apps/web/playwright-report/
 node_modules/
 .pnpm-store/
 *.wasm.map

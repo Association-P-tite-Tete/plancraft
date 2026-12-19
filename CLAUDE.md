@@ -19,7 +19,8 @@ Lire d'abord : `README.md`, `CONTRIBUTING.md` (règles clean-room), `docs/prd.md
 
 ## Commandes utiles
 - `cargo build --workspace`, `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`
-- `cargo build -p plancraft-model -p plancraft-geom -p plancraft-rules -p plancraft-commands -p plancraft-render --target wasm32-unknown-unknown` (cœur et rendu compilables pour le navigateur)
+- `cargo build -p plancraft-model -p plancraft-geom -p plancraft-rules -p plancraft-commands -p plancraft-render -p plancraft-desktop -p plancraft-web --target wasm32-unknown-unknown` (cœur, rendu et application compilables pour le navigateur)
+- Application navigateur : `cd apps/web && npm ci && npm run wasm && npm run build && npx playwright test` (wasm-bindgen-cli à la version du Cargo.lock)
 - Version de Rust fixée dans `rust-toolchain.toml` (installée automatiquement par rustup)
 - `cargo run -p plancraft-cli -- --help`
 - `cargo run -p plancraft-cli -- mcp` (serveur MCP local)

@@ -2125,6 +2125,7 @@ dependencies = [
  "plancraft-model",
  "plancraft-rules",
  "plancraft-trace",
+ "png",
  "schemars",
  "serde",
  "serde_json",
@@ -2176,8 +2177,10 @@ dependencies = [
  "gltf",
  "hayro",
  "image",
+ "plancraft-commands",
  "plancraft-geom",
  "plancraft-model",
+ "plancraft-render",
  "schemars",
  "serde",
  "serde_json",
@@ -2233,6 +2236,7 @@ dependencies = [
  "serde",
  "serde_json",
  "skrifa 0.42.1",
+ "web-sys",
  "wgpu",
 ]
 
@@ -2255,6 +2259,22 @@ dependencies = [
  "plancraft-model",
  "schemars",
  "serde",
+]
+
+[[package]]
+name = "plancraft-web"
+version = "0.0.1"
+dependencies = [
+ "js-sys",
+ "plancraft-commands",
+ "plancraft-desktop",
+ "plancraft-model",
+ "plancraft-render",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
@@ -3413,6 +3433,7 @@ dependencies = [
  "thiserror",
  "wgpu-core-deps-apple",
  "wgpu-core-deps-emscripten",
+ "wgpu-core-deps-wasm",
  "wgpu-core-deps-windows-linux-android",
  "wgpu-hal",
  "wgpu-naga-bridge",
@@ -3433,6 +3454,15 @@ name = "wgpu-core-deps-emscripten"
 version = "30.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "55ccf093bd215ae9dc4f96df293e675513ac1f2569f8293a2911cc34ca3505d1"
+dependencies = [
+ "wgpu-hal",
+]
+
+[[package]]
+name = "wgpu-core-deps-wasm"
+version = "30.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b20f43aeb9962d05e61e3ccb717e2e27ba1b04e979d4ca7e361384f8ee03db56"
 dependencies = [
  "wgpu-hal",
 ]

@@ -409,7 +409,8 @@ pub fn door_symbol(f: &WallFrame, o: &Opening) -> Vec<(Shape, &'static str)> {
             swing(a, 1.0);
             swing(b, -1.0);
         }
-        OpeningKind::Sliding | OpeningKind::Fixed => {}
+        // Ouverture libre (S03.6) : pas de menuiserie.
+        OpeningKind::Sliding | OpeningKind::Fixed | OpeningKind::Free => {}
         OpeningKind::SlidingSurface => {
             // Panneau fermé devant la baie, débordant de part et d'autre, rail le long de la face.
             let lap = 40.0;

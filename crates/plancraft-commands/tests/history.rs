@@ -190,7 +190,7 @@ fn req02_req03_annuler_retablir() {
     let mut t = T::new();
     t.add(2);
     let op_id = t.list()["ops"][0]["op_id"].clone();
-    assert_eq!(t.undo().unwrap(), json!({ "undone": op_id }));
+    assert_eq!(t.undo().unwrap(), json!({ "undone": [op_id] }));
     assert_eq!(t.counter(), 0);
     assert_eq!(t.list()["ops"][0]["undone"], true);
     assert_eq!(t.redo().unwrap(), json!({ "redone": op_id }));
@@ -675,4 +675,72 @@ fn limite_avec_l_environnement_systeme() {
             .unwrap();
     }
     assert_eq!(counter_of(&ws, &doc), 0);
+}
+
+// --- S14.11 : retour ciblé (`history.undo` avec `to`) -----------------------------------------
+
+#[test]
+fn s14_11_req04_retour_cible() {
+    let mut t = T::new();
+    for n in [1, 10, 100, 1000] {
+        t.add(n);
+    }
+    let ids: Vec<Value> = t.list()["ops"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["op_id"].clone())
+        .collect();
+    let doc = t.doc.clone();
+    let out = t.run("history.undo", json!({"doc": doc, "to": ids[1]}));
+    // Opérations 3 et 4 annulées, de la plus récente à la plus ancienne.
+    assert_eq!(out, json!({"undone": [ids[3], ids[2]]}));
+    assert_eq!(t.counter(), 11);
+    let undone: Vec<bool> = t.list()["ops"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["undone"].as_bool().unwrap())
+        .collect();
+    assert_eq!(undone, [false, false, true, true]);
+    // Déjà à cette opération : rien à annuler.
+    assert_eq!(
+        t.err("history.undo", json!({"doc": doc, "to": ids[1]}))
+            .code,
+        "nothing_to_undo"
+    );
+    // Rétablir rejoue une opération à la fois.
+    t.redo().unwrap();
+    assert_eq!(t.counter(), 111);
+    // Sans `to` : une seule opération (S01.3 inchangé).
+    assert_eq!(t.undo().unwrap(), json!({"undone": [ids[2]]}));
+}
+
+#[test]
+fn s14_11_req04_retour_cible_hors_memoire() {
+    // Les opérations écrites hors mémoire sont ramenées pour être annulées.
+    let mut t = T::with_limit(2);
+    for _ in 0..7 {
+        t.add(1);
+    }
+    let first = t.list()["ops"][0]["op_id"].clone();
+    let doc = t.doc.clone();
+    let out = t.run("history.undo", json!({"doc": doc, "to": first}));
+    assert_eq!(out["undone"].as_array().unwrap().len(), 6);
+    assert_eq!(t.counter(), 1);
+}
+
+#[test]
+fn s14_11_req05_operation_inconnue() {
+    let mut t = T::new();
+    t.add(1);
+    t.add(2);
+    let before = t.list();
+    let doc = t.doc.clone();
+    let e = t.err("history.undo", json!({"doc": doc, "to": "inconnu"}));
+    assert_eq!(e.code, "op_not_found");
+    assert_eq!(e.path, "/to");
+    assert_eq!(e.message_key, "error-op-not-found");
+    assert_eq!(t.list(), before);
+    assert_eq!(t.counter(), 3);
 }
