@@ -2192,14 +2192,29 @@ pub struct Address {
 #[serde(deny_unknown_fields)]
 pub struct Client {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-plancraft-personal" = "client_name"))]
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-plancraft-personal" = "client_address"))]
     pub address: Option<Address>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-plancraft-personal" = "phone"))]
     pub phone: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-plancraft-personal" = "email"))]
     pub email: Option<String>,
 }
+
+/// Données personnelles du projet (S11.9/REQ-02), marquées `x-plancraft-personal` dans le
+/// schéma : clé et chemin JSON dans `project.json`.
+pub const PERSONAL_FIELDS: [(&str, &str); 6] = [
+    ("client_name", "/info/client/name"),
+    ("client_address", "/info/client/address"),
+    ("phone", "/info/client/phone"),
+    ("email", "/info/client/email"),
+    ("site_address", "/info/site_address"),
+    ("cadastral_refs", "/info/cadastral_refs"),
+];
 
 /// Concepteur du projet (S01.6/REQ-06).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -2230,9 +2245,15 @@ pub struct ProjectInfo {
     pub client: Option<Client>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub designer: Option<Designer>,
-    /// Adresse du chantier, distincte de celle du client (REQ-07).
+    /// Adresse du chantier, distincte de celle du client (REQ-07). Donnée personnelle
+    /// (S11.9).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-plancraft-personal" = "site_address"))]
     pub site_address: Option<Address>,
+    /// Références cadastrales du bien (« AB 123 »…). Donnée personnelle (S11.9).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(extend("x-plancraft-personal" = "cadastral_refs"))]
+    pub cadastral_refs: Vec<String>,
     /// Phase de création donnée aux objets créés (S16.2/REQ-02) ; absente : neuf.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_phase: Option<CreatedPhase>,

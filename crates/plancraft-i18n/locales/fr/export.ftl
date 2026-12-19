@@ -34,3 +34,10 @@ export-dxf-summary = Exporte une vue (en mm réels) ou une feuille (en mm papier
 # Export 3D (S12.5)
 export-gltf-summary = Exporte la maison en 3D au format glTF 2.0 binaire (.glb) : nœuds par niveau et par catégorie, en mètres, matériaux PBR et textures.
 export-obj-summary = Exporte la maison en 3D au format OBJ, avec son fichier de matériaux MTL et ses textures, en mètres.
+export-anonymize-preview-summary = Liste les données personnelles du client qu'un export anonymisé retirera et les textes libres du plan qui les citent.
+export-anonymize-client-name = Client
+export-anonymize-client-address = Adresse du client non communiquée
+export-anonymize-site-address = Adresse du chantier non communiquée
+export-anonymize-phone = Téléphone non communiqué
+export-anonymize-email = Courriel non communiqué
+export-anonymize-cadastral-refs = Références cadastrales non communiquées

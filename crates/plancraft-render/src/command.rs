@@ -700,6 +700,8 @@ pub fn registry() -> Registry<Workspace> {
     reg.register_query(View3dPick).expect("view.3d.pick valide");
     reg.register_query(crate::pdf::ExportPdf)
         .expect("export.pdf valide");
+    reg.register_query(plancraft_commands::anonymize::ExportAnonymizePreview)
+        .expect("export.anonymize_preview valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
         .expect("view.export valide");
     reg.register_query(crate::dxf::ExportDxf)
