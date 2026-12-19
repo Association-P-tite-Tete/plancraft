@@ -1,5 +1,18 @@
 name: CI
-on: [push, pull_request]
+# Les PR sont testées par l'événement pull_request seulement (avant : push + pull_request, soit
+# deux exécutions par poussée). main est testé à chaque push, et un lancement manuel teste une branche.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Jobs macOS (rust, desktop) : l'organisation n'a que quelques machines macOS simultanées et la file
+# bloquait toutes les fusions. Ils tournent seulement sur main (après fusion) et au lancement manuel
+# (workflow_dispatch sur une branche) ; les PR ne testent que Linux et Windows. Le contrôle requis
+# « rust » reste le même : il agrège les jobs réellement lancés.
+# Condition répétée dans les matrices (le contexte env n'y est pas disponible) :
+#   github.event_name != 'pull_request'
 
 # Une seule exécution par branche ou PR : une nouvelle poussée annule la précédente.
 concurrency:
@@ -10,16 +23,16 @@ env:
   CARGO_TERM_COLOR: always
   # Crates du cœur qui doivent compiler pour le navigateur (S00.1/REQ-07).
   # Ne jamais y mettre un crate qui dépend de Tauri ou d'une bibliothèque système.
-  WASM_CRATES: "-p plancraft-model -p plancraft-geom -p plancraft-rules -p plancraft-commands -p plancraft-render"
+  WASM_CRATES: "-p plancraft-model -p plancraft-geom -p plancraft-rules -p plancraft-commands -p plancraft-render -p plancraft-desktop -p plancraft-web"
 
 jobs:
-  # fmt + clippy + test sur les trois systèmes (S00.1/REQ-03 à REQ-06).
+  # fmt + clippy + test sur les trois systèmes (S00.1/REQ-03 à REQ-06 ; macOS sur main seulement).
   build:
     name: rust (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(github.event_name != 'pull_request' && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     # L'image ubuntu-latest est passée à Ubuntu 26.04 (2026-12-07) sans dépôt Ubuntu pour apt :
     # mesa-vulkan-drivers (lavapipe) ne s'installe plus. Ubuntu 24.04 garde le nom du contrôle
     # requis, « rust (ubuntu-latest) », en attendant que l'image 26.04 le fournisse.
@@ -149,18 +162,53 @@ jobs:
             /tmp/verapdf/verapdf --flavour 2b --format text "$f" | grep -q '^PASS'
           done
 
+  # Corpus d'interopérabilité et allers-retours (S12.9) : chaque fichier de tests/corpus/ lu par
+  # son lecteur, licences contrôlées, projets de référence exportés puis relus (.plancraft, JSON,
+  # DXF, glTF, OBJ ; IFC relu par IfcOpenShell), écarts listés dans le résumé du job, puis
+  # validateurs officiels ou indépendants sur chaque fichier exporté (REQ-06). IfcOpenShell,
+  # ifctester, ezdxf et gltf-validator sont des outils de CI, jamais liés au produit.
+  interop:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Corpus et allers-retours
+        run: cargo test -p plancraft-io --test corpus --test roundtrip
+      - name: Rapport des allers-retours (REQ-05)
+        if: always()
+        run: |
+          { echo "### Allers-retours et corpus (tolérances 1 mm, 0,01 m²)"; echo; cat target/tmp/interop/*.md 2>/dev/null || echo "aucun rapport"; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest ezdxf==1.4.5
+      - name: Comparateur IFC (tolérances et rapport)
+        run: python3 scripts/ci/interop_ifc.py --self-test
+      - name: Aller-retour IFC relu par IfcOpenShell
+        run: python3 scripts/ci/interop_ifc.py target/tmp/interop | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: IFC exportés validés (schéma, IDS, géométrie)
+        run: for f in target/tmp/interop/*.ifc; do python3 scripts/ci/check_ifc.py "$f" data/ids/export-ifc.ids; done
+      - name: DXF exportés audités par ezdxf
+        run: python3 scripts/ci/interop_dxf.py target/tmp/interop | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm install --no-save --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+      - name: glTF exportés et du corpus validés par le validateur Khronos
+        run: node scripts/ci/interop_gltf.cjs target/tmp/interop tests/corpus/gltf | tee -a "$GITHUB_STEP_SUMMARY"
+
   # Application de bureau (S14.1) : workspace à part (apps/desktop), panneaux Svelte testés, paquets
-  # des trois systèmes produits à chaque PR (REQ-01) et essai de démarrage réel (REQ-02 à REQ-07,
+  # des trois systèmes produits (REQ-01 ; macOS sur main seulement) et essai de démarrage réel (REQ-02 à REQ-07,
   # REQ-09) : sous Linux dans Xvfb avec un scénario souris et clavier, sous macOS sans scénario.
   desktop:
     name: desktop (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-24.04, bundles: "deb,appimage", target: "" }
-          - { os: windows-latest, bundles: "msi,nsis", target: "" }
-          - { os: macos-latest, bundles: "app,dmg", target: universal-apple-darwin }
+        # Linux et Windows toujours ; macOS ajouté hors PR (voir en tête du fichier).
+        include: ${{ fromJSON(github.event_name != 'pull_request' && '[{"os":"ubuntu-24.04","bundles":"deb,appimage","target":""},{"os":"windows-latest","bundles":"msi,nsis","target":""},{"os":"macos-latest","bundles":"app,dmg","target":"universal-apple-darwin"}]' || '[{"os":"ubuntu-24.04","bundles":"deb,appimage","target":""},{"os":"windows-latest","bundles":"msi,nsis","target":""}]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -229,17 +277,60 @@ jobs:
           path: sortie-desktop/
           if-no-files-found: ignore
 
+  # Application navigateur (S14.2) : cœur en WebAssembly, page construite, essais Playwright dans
+  # Chromium, Firefox et WebKit (REQ-07). wasm-bindgen-cli a la version du Cargo.lock.
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: wasm-bindgen-cli
+        run: |
+          v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
+          echo "WASM_BINDGEN_VERSION=$v" >> "$GITHUB_ENV"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@${{ env.WASM_BINDGEN_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: "Page : tests, WebAssembly, construction"
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm test
+          npm run wasm
+          npm run build
+          ls -l dist/assets | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Navigateurs
+        working-directory: apps/web
+        run: |
+          npx playwright install --with-deps chromium firefox webkit
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+      # Firefox sans écran n'a pas de WebGL sans GPU : il tourne avec fenêtre sur un écran
+      # virtuel (Xvfb), rendu logiciel de Mesa.
+      - name: Essais dans les navigateurs (REQ-01 à REQ-05, REQ-07 à REQ-09)
+        working-directory: apps/web
+        env:
+          PLANCRAFT_BROWSERS: chromium,firefox,webkit
+          PLANCRAFT_FIREFOX_HEADED: "1"
+        run: xvfb-run -a npx playwright test
+
   # Contrôle obligatoire de la branche protégée (REQ-09) : le ruleset exige un contrôle nommé « rust ».
   # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.
   rust:
     if: always()
-    needs: [build, wasm32, ifc, dxf, gltf, pdf, desktop]
+    needs: [build, wasm32, ifc, dxf, gltf, pdf, interop, desktop, web]
     runs-on: ubuntu-latest
     steps:
       - name: Résultat des jobs Rust
         run: |
-          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, dxf: ${{ needs.dxf.result }}, gltf: ${{ needs.gltf.result }}, pdf: ${{ needs.pdf.result }}, desktop: ${{ needs.desktop.result }}"
-          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.dxf.result }}" = "success" && test "${{ needs.gltf.result }}" = "success" && test "${{ needs.pdf.result }}" = "success" && test "${{ needs.desktop.result }}" = "success"
+          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, dxf: ${{ needs.dxf.result }}, gltf: ${{ needs.gltf.result }}, pdf: ${{ needs.pdf.result }}, interop: ${{ needs.interop.result }}, desktop: ${{ needs.desktop.result }}, web: ${{ needs.web.result }}"
+          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.dxf.result }}" = "success" && test "${{ needs.gltf.result }}" = "success" && test "${{ needs.pdf.result }}" = "success" && test "${{ needs.interop.result }}" = "success" && test "${{ needs.desktop.result }}" = "success" && test "${{ needs.web.result }}" = "success"
 
   stories:
     runs-on: ubuntu-latest

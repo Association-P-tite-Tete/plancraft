@@ -79,11 +79,13 @@ pub struct RenderOutput {
 }
 
 /// `view.render` ; le rendu est créé au premier appel.
+#[cfg(not(target_arch = "wasm32"))]
 pub struct ViewRender {
     renderer: Mutex<Option<PlanRenderer>>,
     adapter: Adapter,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl ViewRender {
     pub fn new(adapter: Adapter) -> Self {
         Self {
@@ -93,6 +95,7 @@ impl ViewRender {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl ViewRender {
     pub(crate) fn renderer(
         &self,
@@ -157,6 +160,7 @@ impl ViewRender {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl ViewRender {
     /// Image d'une vue 3D (S06.2) : caméra de la vue, ou cadrage automatique sur les objets ou la
     /// zone demandés ; ombres comprises.
@@ -226,6 +230,7 @@ impl ViewRender {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl CommandInfo for ViewRender {
     type Input = RenderInput;
     type Output = RenderOutput;
@@ -296,6 +301,7 @@ fn union(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
     ]
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Query<Workspace> for ViewRender {
     fn run(&self, input: RenderInput, ws: &Workspace) -> Result<RenderOutput, CommandError> {
         let p = &ws.doc(&input.doc)?.project;
@@ -693,6 +699,7 @@ impl Query<Workspace> for View3dPick {
 }
 
 /// Registre complet : commandes du projet et `view.render`.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn registry() -> Registry<Workspace> {
     let mut reg = plancraft_commands::registry();
     reg.register_query(ViewRender::new(Adapter::Auto))
@@ -723,12 +730,38 @@ pub fn registry() -> Registry<Workspace> {
     reg
 }
 
+/// Registre du navigateur (S14.2/REQ-02) : celui du bureau, sans les requêtes qui relisent une
+/// image du GPU (`view.render`, `view.export`, `export.pdf`, aperçus) ni `export.dxf` : dans le
+/// navigateur, la vue se dessine directement dans le canevas et la relecture n'y est
+/// qu'asynchrone.
+#[cfg(target_arch = "wasm32")]
+pub fn registry() -> Registry<Workspace> {
+    let mut reg = plancraft_commands::registry();
+    reg.register_query(View3dPick).expect("view.3d.pick valide");
+    reg.register_query(crate::export3d::ExportGltf)
+        .expect("export.gltf valide");
+    reg.register_query(crate::export3d::ExportObj)
+        .expect("export.obj valide");
+    reg
+}
+
+/// Requêtes du bureau absentes du navigateur (S14.2/REQ-02) : elles relisent une image du GPU.
+pub const DESKTOP_ONLY: &[&str] = &[
+    "export.dxf",
+    "export.pdf",
+    "proposal.preview",
+    "variant.compare",
+    "view.export",
+    "view.render",
+];
+
 /// Taille des aperçus de validation (S02.7/REQ-02), en pixels.
 pub const PREVIEW_SIZE: [u32; 2] = [640, 480];
 
 /// Rendu des aperçus de validation (S02.7/REQ-02) : vue plan du document telle que la commande
 /// la propose, au niveau donné. Le rendu est créé au premier aperçu ; sans carte graphique,
 /// l'aperçu manque et la demande part sans image.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn previewer() -> plancraft_commands::confirm::Previewer {
     let render = Arc::new(ViewRender::new(Adapter::Auto));
     Arc::new(move |ws: &Workspace, doc: &str, level_id| {
