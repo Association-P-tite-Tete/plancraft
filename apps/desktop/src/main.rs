@@ -76,7 +76,10 @@ impl Shell {
 
     /// Textes de l'interface dans la langue en cours.
     pub fn strings(&self) -> BTreeMap<String, String> {
-        self.strings.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.strings
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Reprend la langue de l'interface si elle a changé (préférence, assistant) : textes des
