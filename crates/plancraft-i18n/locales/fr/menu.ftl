@@ -16,5 +16,4 @@ menu-view-fit = Tout voir
 menu-view-zoom_in = Zoom avant
 menu-view-zoom_out = Zoom arrière
 menu-view-theme = Thème
-menu-view-compare_variants = Comparer les variantes
 menu-view-panels = Panneaux
