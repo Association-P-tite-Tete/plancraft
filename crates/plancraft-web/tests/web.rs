@@ -227,6 +227,8 @@ fn s24_16_exporter_dans_le_navigateur() {
     }
     assert_eq!(state, "done");
     assert!(app.file(path).is_some_and(|b| b.starts_with(b"glTF")));
+}
+
 /// S14.22/REQ-02, REQ-03, REQ-09 : export depuis la page, fichier écrit en mémoire du cœur pour
 /// le téléchargement, octets du bureau.
 #[test]
