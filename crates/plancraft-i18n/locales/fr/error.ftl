@@ -151,3 +151,4 @@ error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
 
 # Contrôle thermique (S19.4)
 error-climate-zone-unknown = Zone climatique inconnue : renseigne le code postal du chantier (France métropolitaine).
+error-no-new-construction = Le projet n'a pas de partie neuve : crée des pièces dans la phase projetée (phase « neuf »).

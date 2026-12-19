@@ -273,6 +273,8 @@
     "theme.set": "simple",
     "thermal.check": "advanced",
     "energy.export": "advanced",
+    "re2020.applicability": "advanced",
+    "re2020.export": "advanced",
     "thermal.report": "advanced",
     "thermal.restore": "simple",
     "titleblock.apply": "simple",

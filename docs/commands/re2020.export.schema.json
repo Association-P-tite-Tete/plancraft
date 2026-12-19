@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Exporte en JSON ou en XLSX surfaces, parois, menuiseries et orientations de la seule partie neuve, avec le régime applicable, pour le bureau d'études thermiques. Ce n'est pas une étude thermique.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "no_new_construction",
+    "write_failed"
+  ],
+  "input": {
+    "$defs": {
+      "Building": {
+        "description": "Usage du bâtiment, pour la grille des seuils.",
+        "oneOf": [
+          {
+            "const": "house",
+            "description": "Maison individuelle.",
+            "type": "string"
+          },
+          {
+            "const": "other",
+            "description": "Logement collectif, bureaux, enseignement.",
+            "type": "string"
+          }
+        ]
+      },
+      "EnergyFormat": {
+        "description": "Format du fichier.",
+        "enum": [
+          "json",
+          "xlsx"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "building": {
+        "$ref": "#/$defs/Building",
+        "default": "house",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "format": {
+        "$ref": "#/$defs/EnergyFormat",
+        "x-plancraft-mode": "simple"
+      },
+      "locale": {
+        "description": "Langue des libellés (`fr`, `en`) ; absente : celle des documents du projet.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier à écrire.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "path",
+      "format"
+    ],
+    "title": "ExportInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "path": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "path"
+    ],
+    "title": "ExportOutput",
+    "type": "object"
+  },
+  "title": "re2020.export"
+}

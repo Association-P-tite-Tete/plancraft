@@ -74,3 +74,13 @@ export-energy-adjacent-unheated = Unheated space
 export-energy-adjacent-unknown = Not described
 export-energy-yes = yes
 export-energy-no = no
+# Environmental regulation data for an extension (S19.6)
+export-re2020-notice = Data on the new part extracted from the PlanCraft model for the thermal engineer. This document is not a thermal study: it computes neither Bbio, Cep nor carbon indicators and is not a compliance certificate.
+export-re2020-regime = Applicable regime
+export-re2020-created = Created area (m²)
+export-re2020-rule = Rule applied
+export-re2020-regime-means = Prescriptive requirements
+export-re2020-regime-intermediate = Intermediate regime (Bbio, construction carbon, degree-hours)
+export-re2020-regime-complete = Full regulation, adapted to extensions
+export-re2020-regime-rt2012 = 2012 thermal regulation
+export-re2020-regime-out-of-scope = Out of scope at this date

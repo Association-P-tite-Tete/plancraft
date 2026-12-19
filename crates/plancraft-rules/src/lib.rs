@@ -78,6 +78,10 @@ pub const BUILTIN_FILES: &[(&str, &str)] = &[
         include_str!("../../../data/rules/fr/thermal.json"),
     ),
     (
+        "fr/thermal_new.json",
+        include_str!("../../../data/rules/fr/thermal_new.json"),
+    ),
+    (
         "fr/ventilation.json",
         include_str!("../../../data/rules/fr/ventilation.json"),
     ),

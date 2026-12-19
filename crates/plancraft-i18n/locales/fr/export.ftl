@@ -74,3 +74,13 @@ export-energy-adjacent-unheated = Local non chauffé
 export-energy-adjacent-unknown = Non décrit
 export-energy-yes = oui
 export-energy-no = non
+# Données RE2020 d'une extension (S19.6)
+export-re2020-notice = Données de la partie neuve extraites du modèle PlanCraft pour le bureau d'études thermiques. Ce document n'est pas une étude thermique : il ne calcule ni Bbio, ni Cep, ni Ic et ne vaut pas attestation.
+export-re2020-regime = Régime applicable
+export-re2020-created = Surface créée (m²)
+export-re2020-rule = Règle appliquée
+export-re2020-regime-means = Exigences de moyens
+export-re2020-regime-intermediate = Régime intermédiaire (Bbio, Ic construction, DH)
+export-re2020-regime-complete = RE2020 complète, adaptée aux extensions
+export-re2020-regime-rt2012 = RT 2012
+export-re2020-regime-out-of-scope = Hors champ à cette date
