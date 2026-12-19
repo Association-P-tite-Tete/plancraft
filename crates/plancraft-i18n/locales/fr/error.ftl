@@ -150,3 +150,4 @@ error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
 error-unknown-trade = L'outil « { $tool } » de la commande « { $command } » déclare un métier inconnu : « { $trade } ».
 error-unknown-icon = L'outil « { $tool } » de la commande « { $command } » déclare une icône absente du manifeste : « { $icon } ».
 error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande « { $command } »).
+error-tool-not-found = Aucun outil « { $tool } » au registre.
