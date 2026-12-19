@@ -15,7 +15,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::scene::{bbox, Item, Scene, Shape};
-use crate::{plan_scene, Adapter, PlanRenderer, UnderlayLayer};
+use crate::{plan_scene, Adapter, Renderer2d, UnderlayLayer};
 
 /// Côté maximal d'une image, en pixels (REQ-09).
 pub const MAX_SIDE: u32 = 4096;
@@ -78,14 +78,14 @@ pub struct RenderOutput {
     pub bbox: [f64; 4],
 }
 
-/// `view.render` ; le rendu est créé au premier appel.
-#[cfg(not(target_arch = "wasm32"))]
+/// `view.render` ; le rendu est créé au premier appel : GPU au bureau, rendu logiciel dans le
+/// navigateur (S14.22).
 pub struct ViewRender {
-    renderer: Mutex<Option<PlanRenderer>>,
+    renderer: Mutex<Option<Renderer2d>>,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     adapter: Adapter,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl ViewRender {
     pub fn new(adapter: Adapter) -> Self {
         Self {
@@ -95,16 +95,22 @@ impl ViewRender {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl ViewRender {
     pub(crate) fn renderer(
         &self,
-    ) -> Result<std::sync::MutexGuard<'_, Option<PlanRenderer>>, CommandError> {
+    ) -> Result<std::sync::MutexGuard<'_, Option<Renderer2d>>, CommandError> {
         let mut guard = self.renderer.lock().unwrap_or_else(|e| e.into_inner());
         if guard.is_none() {
-            *guard = Some(PlanRenderer::new(self.adapter).map_err(|e| {
-                CommandError::new("render_unavailable").param("detail", e.to_string())
-            })?);
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                *guard = Some(crate::PlanRenderer::new(self.adapter).map_err(|e| {
+                    CommandError::new("render_unavailable").param("detail", e.to_string())
+                })?);
+            }
+            #[cfg(target_arch = "wasm32")]
+            {
+                *guard = Some(crate::soft::SoftRenderer::new());
+            }
         }
         Ok(guard)
     }
@@ -148,7 +154,7 @@ impl ViewRender {
         let img = guard
             .as_mut()
             .expect("rendu créé")
-            .render_with_ghost(&scene, &v, Some(id), None);
+            .render_full(&scene, &v, Some(id), None, &[]);
         Ok(RenderOutput {
             png_base64: base64::engine::general_purpose::STANDARD.encode(img.to_png()),
             width: img.width,
@@ -230,7 +236,20 @@ impl ViewRender {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+/// Vue 3D dans le navigateur : l'image se lit sur le canevas déjà affiché, pas par commande.
+#[cfg(target_arch = "wasm32")]
+impl ViewRender {
+    fn render_3d(
+        &self,
+        _ws: &Workspace,
+        _input: &RenderInput,
+        _view_id: &str,
+        _viewport: [u32; 2],
+    ) -> Result<RenderOutput, CommandError> {
+        Err(CommandError::new("render_unavailable").param("detail", "3d"))
+    }
+}
+
 impl CommandInfo for ViewRender {
     type Input = RenderInput;
     type Output = RenderOutput;
@@ -242,6 +261,7 @@ impl CommandInfo for ViewRender {
         "level_not_found",
         "object_not_found",
         "image_too_large",
+        "render_too_large",
         "render_unavailable",
     ];
 }
@@ -301,7 +321,6 @@ fn union(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
     ]
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Query<Workspace> for ViewRender {
     fn run(&self, input: RenderInput, ws: &Workspace) -> Result<RenderOutput, CommandError> {
         let p = &ws.doc(&input.doc)?.project;
@@ -698,8 +717,8 @@ impl Query<Workspace> for View3dPick {
     }
 }
 
-/// Registre complet : commandes du projet et `view.render`.
-#[cfg(not(target_arch = "wasm32"))]
+/// Registre complet : commandes du projet et `view.render`. Le navigateur a le même registre
+/// que le bureau (S14.22/REQ-08) : ses images passent par le rendu logiciel.
 pub fn registry() -> Registry<Workspace> {
     let mut reg = plancraft_commands::registry();
     reg.register_query(ViewRender::new(Adapter::Auto))
@@ -726,30 +745,8 @@ pub fn registry() -> Registry<Workspace> {
     reg
 }
 
-/// Registre du navigateur (S14.2/REQ-02) : celui du bureau, sans les requêtes qui relisent une
-/// image du GPU (`view.render`, `view.export`, `export.pdf`, aperçus) ni `export.dxf` : dans le
-/// navigateur, la vue se dessine directement dans le canevas et la relecture n'y est
-/// qu'asynchrone.
-#[cfg(target_arch = "wasm32")]
-pub fn registry() -> Registry<Workspace> {
-    let mut reg = plancraft_commands::registry();
-    reg.register_query(View3dPick).expect("view.3d.pick valide");
-    reg.register_query(crate::export3d::ExportGltf)
-        .expect("export.gltf valide");
-    reg.register_query(crate::export3d::ExportObj)
-        .expect("export.obj valide");
-    reg
-}
-
-/// Requêtes du bureau absentes du navigateur (S14.2/REQ-02) : elles relisent une image du GPU.
-pub const DESKTOP_ONLY: &[&str] = &[
-    "export.dxf",
-    "export.pdf",
-    "proposal.preview",
-    "variant.compare",
-    "view.export",
-    "view.render",
-];
+/// Requêtes du bureau absentes du navigateur : aucune depuis S14.22 (REQ-08).
+pub const DESKTOP_ONLY: &[&str] = &[];
 
 /// Taille des aperçus de validation (S02.7/REQ-02), en pixels.
 pub const PREVIEW_SIZE: [u32; 2] = [640, 480];
@@ -757,7 +754,6 @@ pub const PREVIEW_SIZE: [u32; 2] = [640, 480];
 /// Rendu des aperçus de validation (S02.7/REQ-02) : vue plan du document telle que la commande
 /// la propose, au niveau donné. Le rendu est créé au premier aperçu ; sans carte graphique,
 /// l'aperçu manque et la demande part sans image.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn previewer() -> plancraft_commands::confirm::Previewer {
     let render = Arc::new(ViewRender::new(Adapter::Auto));
     Arc::new(move |ws: &Workspace, doc: &str, level_id| {

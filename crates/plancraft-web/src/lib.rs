@@ -175,6 +175,7 @@ impl App {
             "web_execute" => d.execute(text(args, "name")?, arg(args, "input")?.clone())?,
             "web_open" => json!({ "doc": d.open(text(args, "path")?)? }),
             "web_save" => d.save(opt_text(args, "path"))?,
+            "web_export" => self.export(text(args, "format")?)?,
             "web_close" => {
                 d.close()?;
                 Value::Null
@@ -213,6 +214,42 @@ impl App {
             }
             other => return Err(invalid("web-error-call", other)),
         })
+    }
+
+    /// Exporte le document affiché (S14.22/REQ-09) : la commande du bureau écrit le fichier dans
+    /// la mémoire du cœur ; la page le lit (`file`) et le propose au téléchargement.
+    fn export(&mut self, format: &str) -> Result<Value, WebError> {
+        let d = &mut self.desktop;
+        let doc = d
+            .doc()
+            .map(str::to_owned)
+            .ok_or_else(|| invalid(BAD_ARGUMENT, "doc"))?;
+        let base: String = d
+            .status()
+            .project
+            .unwrap_or_else(|| "plancraft".into())
+            .chars()
+            .map(|c| {
+                if c.is_alphanumeric() || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let name = format!("{base}.{format}");
+        let path = format!("/export/{name}");
+        let (command, input) = match format {
+            "pdf" => ("export.pdf", json!({ "doc": doc, "path": path })),
+            "dxf" => ("export.dxf", json!({ "doc": doc, "path": path })),
+            "svg" | "png" => (
+                "view.export",
+                json!({ "doc": doc, "view": "plan", "format": format, "path": path }),
+            ),
+            _ => return Err(invalid(BAD_ARGUMENT, "format")),
+        };
+        d.execute(command, input)?;
+        Ok(json!({ "path": path, "name": name }))
     }
 
     /// Actions des boutons et menus qui ne demandent pas de fichier (ouvrir et enregistrer

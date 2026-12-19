@@ -342,7 +342,7 @@ fn image_de_la_feuille() {
     };
     let size = [594, 420];
     let p = t.ws.docs[&t.doc].project.clone();
-    let img = render_sheet(&mut g, &p, &t.get_sheet(&a4), size).unwrap();
+    let img = render_sheet(&mut *g, &p, &t.get_sheet(&a4), size).unwrap();
     assert_eq!([img.width, img.height], size);
     // 2 px par mm : cadre à 20 px du bord gauche ; mur de 100 mm au centre de la fenêtre.
     assert!(dark_in(&img, 18..23, 100..300) > 50, "cadre gauche");
@@ -353,7 +353,7 @@ fn image_de_la_feuille() {
     // Mur ajouté : visible sur la feuille (REQ-10).
     t.wall(json!([[0, 2000], [5000, 2000]]));
     let p = t.ws.docs[&t.doc].project.clone();
-    let after = render_sheet(&mut g, &p, &t.get_sheet(&a4), size).unwrap();
+    let after = render_sheet(&mut *g, &p, &t.get_sheet(&a4), size).unwrap();
     assert!(after.difference(&img, 16) > 0.001);
     assert!(dark_in(&after, 30..270, 120..180) > 100, "mur ajouté");
 }

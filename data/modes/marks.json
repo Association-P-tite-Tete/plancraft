@@ -66,7 +66,7 @@
     "elevation.update": "simple",
     "estimate.build": "simple",
     "estimate.export": "simple",
-    "export.dxf": "advanced",
+    "export.dxf": "simple",
     "export.gltf": "simple",
     "export.ifc": "advanced",
     "export.obj": "simple",

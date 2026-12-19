@@ -32,6 +32,7 @@ async function start() {
   });
   props.backend = webBackend(app, { redraw, file: files.run });
   props.files = files.run;
+  props.onexport = (format) => files.exportAs(format);
   props.onopenstored = (name) => files.openStored(name).then(() => props.backend.changed());
   setBackend(props.backend);
   props.strings = props.backend.raw("ui_state").strings;

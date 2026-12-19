@@ -5,7 +5,7 @@
   import App from "../../desktop/ui/src/App.svelte";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
 
-  let { backend, strings, gpu, files, projects = [], onopenstored } = $props();
+  let { backend, strings, gpu, files, projects = [], onopenstored, onexport } = $props();
   let t = $derived(translator(strings));
 
   let host = $state();
@@ -13,6 +13,23 @@
   let overlay = $state();
   let showStored = $state(false);
   let error = $state(null);
+  let showExport = $state(false);
+  let busy = $state(false);
+
+  const EXPORTS = ["pdf", "dxf", "svg", "png"];
+  /** S14.22 : export lancé dans le geste de l'utilisateur (le téléchargement en dépend). */
+  function exportAs(format) {
+    showExport = false;
+    busy = true;
+    error = null;
+    try {
+      onexport(format);
+    } catch (e) {
+      error = e?.message ?? String(e);
+    } finally {
+      busy = false;
+    }
+  }
 
   /** Pas de la molette (comme le bureau) et tolérance d'un clic, en pixels. */
   const WHEEL_STEP = 1.15;
@@ -139,6 +156,9 @@
     </button>
     <button type="button" data-file="save" onclick={() => files("save")}>{t("menu-file-save")}</button>
     <button type="button" data-file="save_as" onclick={() => files("save_as")}>{t("menu-file-save_as")}</button>
+    <button type="button" data-file="export" onclick={() => (showExport = !showExport)} aria-expanded={showExport} disabled={busy}>
+      {t("web-export")}
+    </button>
     <span class="spacer"></span>
     <span class="local" title={t("web-local-hint")}>{t("web-local")}</span>
   </header>
@@ -153,6 +173,14 @@
       {/each}
     </ul>
   {/if}
+  {#if showExport}
+    <ul class="stored export" data-export-menu>
+      {#each EXPORTS as format (format)}
+        <li><button type="button" data-export={format} onclick={() => exportAs(format)}>{t(`web-export-${format}`)}</button></li>
+      {/each}
+    </ul>
+  {/if}
+  {#if busy}<p class="busy" role="status">{t("web-export-busy")}</p>{/if}
   <div class="toolbar"><App panel="toolbar" /></div>
   <main bind:this={host} class="view">
     {#if !gpu}
@@ -186,6 +214,8 @@
   .files { grid-area: files; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
   .local { font-size: 12px; color: var(--muted); }
   .stored { position: absolute; top: 40px; left: 8px; z-index: 2; margin: 0; padding: 6px; list-style: none; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); min-width: 240px; }
+  .export { left: 340px; }
+  .busy { position: absolute; top: 8px; right: 340px; z-index: 2; margin: 0; }
   .muted { color: var(--muted); padding: 4px 6px; }
   .toolbar { grid-area: toolbar; }
   .view { grid-area: view; position: relative; overflow: hidden; min-width: 0; min-height: 0; }

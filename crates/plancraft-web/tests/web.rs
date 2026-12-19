@@ -131,3 +131,42 @@ fn trace_d_un_mur_a_la_souris() {
         .unwrap();
     assert!(v.is_null());
 }
+
+/// S14.22/REQ-02, REQ-03, REQ-09 : export depuis la page, fichier écrit en mémoire du cœur pour
+/// le téléchargement, octets du bureau.
+#[test]
+fn s14_22_export_depuis_la_page() {
+    let mut app = App::new("fr");
+    app.call("ui_action", &json!({ "name": "new" })).unwrap();
+    let doc = app.desktop().doc().unwrap().to_owned();
+    let level = app.call("ui_state", &json!({})).unwrap()["levels"]["active"].clone();
+    app.call(
+        "web_execute",
+        &json!({ "name": "wall.create", "input": {
+            "doc": doc, "level_id": level, "points": [[0, 0], [4000, 0], [4000, 3000]],
+            "thickness": 200 } }),
+    )
+    .unwrap();
+    let out = app.call("web_export", &json!({ "format": "dxf" })).unwrap();
+    assert_eq!(out["name"], "Nouveau_projet.dxf");
+    let dxf = app.file(out["path"].as_str().unwrap()).expect("DXF écrit");
+    // Même fichier que la commande du bureau.
+    app.call(
+        "web_execute",
+        &json!({ "name": "export.dxf", "input": { "doc": doc, "path": "/bureau.dxf" } }),
+    )
+    .unwrap();
+    assert_eq!(dxf, app.file("/bureau.dxf").unwrap());
+    let out = app.call("web_export", &json!({ "format": "svg" })).unwrap();
+    let svg = app.file(out["path"].as_str().unwrap()).expect("SVG écrit");
+    assert!(svg.starts_with(b"<?xml"));
+    let e = app
+        .call("web_export", &json!({ "format": "doc" }))
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    // Projet sans feuille : le PDF est refusé par la commande, avec son code.
+    let e = app
+        .call("web_export", &json!({ "format": "pdf" }))
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+}
