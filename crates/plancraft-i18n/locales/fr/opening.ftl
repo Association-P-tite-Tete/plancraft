@@ -14,3 +14,5 @@ opening-kind-tilt-turn = Oscillo-battant
 opening-kind-sliding = Fenêtre coulissante
 opening-kind-fixed = Châssis fixe
 opening-kind-french-door = Porte-fenêtre
+opening-kind-free = Ouverture libre
+opening-free-place-summary = Perce une ouverture libre sans menuiserie (rectangulaire ou cintrée), avec son linteau éventuel.
