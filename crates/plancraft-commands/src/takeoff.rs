@@ -700,6 +700,22 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     cache.recomputed = recomputed;
     // Finitions : rapides, recalculées à chaque appel.
     out.extend(finish_lines(&c));
+    // Câbles et protections des tableaux électriques (S08.5/REQ-05), recalculés à chaque appel.
+    for l in crate::elec_bom::circuit_lines(p) {
+        let Some(level) = p.levels.iter().find(|x| x.id == l.level_id) else {
+            continue;
+        };
+        out.extend(c.line(
+            level,
+            l.category,
+            "",
+            Some(l.kind),
+            None,
+            l.quantity,
+            None,
+            l.object,
+        ));
+    }
     out
 }
 

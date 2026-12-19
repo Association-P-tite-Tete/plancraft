@@ -33,6 +33,7 @@
     "dimension.temporary": "simple",
     "dimension.update": "advanced",
     "door.place": "simple",
+    "elec.bom": "advanced",
     "elec.circuit.assign": "advanced",
     "elec.circuit.create": "advanced",
     "elec.circuit.delete": "advanced",
