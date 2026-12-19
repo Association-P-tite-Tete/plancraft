@@ -21,6 +21,7 @@ pub mod ceiling;
 pub mod dimension;
 pub mod elevation;
 pub mod label;
+pub mod railing;
 pub mod roof;
 pub mod rooms;
 pub mod section;

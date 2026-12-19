@@ -40,6 +40,7 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        railings: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
         electrical_devices: Vec::new(),
@@ -63,6 +64,7 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        railings: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
         electrical_devices: Vec::new(),
@@ -184,6 +186,7 @@ fn req05_aller_retour_par_proprietes() {
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
+                railings: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
                 electrical_devices: Vec::new(),
@@ -1956,4 +1959,33 @@ fn s13_3_variantes_v47() {
     let back: Project = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
     assert_eq!(back, p);
     assert_eq!(plancraft_model::variant::active(&back), main);
+}
+
+/// S03.8 : garde-corps des niveaux, champ facultatif ; un fichier v47 n'a rien à réécrire.
+#[test]
+fn s03_8_garde_corps_v48() {
+    let v47 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
+    let mut p = sample();
+    assert!(serde_json::to_value(&p).unwrap()["levels"][0]
+        .get("railings")
+        .is_none());
+    p.levels[0].railings.push(plancraft_model::Railing {
+        id: id(90),
+        points: vec![[0.0, 0.0], [3000.0, 0.0]],
+        kind: plancraft_model::RailingKind::Guard,
+        height: 1000.0,
+        infill: plancraft_model::RailingInfill {
+            kind: plancraft_model::InfillKind::Balusters,
+            spacing: Some(110.0),
+            count: None,
+            bar: None,
+        },
+        post_spacing: Some(1200.0),
+        host_id: None,
+    });
+    let v = serde_json::to_value(&p).unwrap();
+    assert_eq!(v["levels"][0]["railings"][0]["infill"]["type"], "balusters");
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
 }
