@@ -374,6 +374,7 @@ fn s03_1_migration_v2_vers_v3_preferences_et_murs() {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        shape: None,
     });
     let bytes = write_project(&p);
     let text = String::from_utf8(bytes.clone()).unwrap();
@@ -1956,4 +1957,38 @@ fn s13_3_variantes_v47() {
     let back: Project = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
     assert_eq!(back, p);
     assert_eq!(plancraft_model::variant::active(&back), main);
+}
+
+/// S03.7 : forme des murs anciens, champ facultatif ; un fichier v47 n'a rien à réécrire.
+#[test]
+fn s03_7_murs_anciens_v48() {
+    let v47 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
+    let mut p = sample();
+    p.levels[0].walls.push(plancraft_model::Wall {
+        id: id(95),
+        start: [0.0, 0.0],
+        end: [5000.0, 0.0],
+        thickness: 500.0,
+        height: 2500.0,
+        alignment: plancraft_model::WallAlignment::Center,
+        walltype_id: None,
+        reference: None,
+        category: Default::default(),
+        linings: Vec::new(),
+        openings: Vec::new(),
+        shape: Some(plancraft_model::WallShape {
+            thickness_end: Some(400.0),
+            batter_left: 30.0,
+            batter_right: 0.0,
+        }),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert!(v["levels"][0]["walls"][0]["shape"]
+        .get("batter_right")
+        .is_none());
+    let w = &p.levels[0].walls[0];
+    assert!((w.thickness_at(&[], 2500.0) - 450.0).abs() < 1e-9);
 }

@@ -147,3 +147,4 @@ error-cutout-not-found = La découpe « { $cutout_id } » n'existe pas.
 error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop_id } ».
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
+error-invalid-thickness = Épaisseur de mur impossible ({ $thickness } mm) : chaque extrémité doit garder une épaisseur positive, en pied comme en tête une fois les fruits retranchés.
