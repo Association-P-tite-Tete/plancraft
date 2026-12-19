@@ -707,6 +707,8 @@ pub fn registry() -> Registry<Workspace> {
         .expect("export.pdf valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
         .expect("view.export valide");
+    reg.register_query(crate::sun_study::SunStudy::new(Adapter::Auto))
+        .expect("sun.study valide");
     reg.register_query(crate::dxf::ExportDxf)
         .expect("export.dxf valide");
     reg.register_query(crate::export3d::ExportGltf)
