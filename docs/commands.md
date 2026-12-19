@@ -96,7 +96,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
-| Thermal (`thermal.*`) | [`thermal.report`](#thermalreport), [`thermal.restore`](#thermalrestore) |
+| Thermal (`thermal.*`) | [`thermal.check`](#thermalcheck), [`thermal.report`](#thermalreport), [`thermal.restore`](#thermalrestore) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
@@ -8891,8 +8891,39 @@ Schéma : [`commands/theme.set.schema.json`](commands/theme.set.schema.json)
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `thermal.check` | read | Contrôle les parois et menuiseries neuves ou modifiées de la phase projetée : R des murs isolés et Uw, Ud, Sw des menuiseries comparés aux exigences de la zone climatique du chantier. |
 | `thermal.report` | read | Liste les parois déperditives (entre une pièce chauffée et l'extérieur ou une pièce non chauffée) avec leur surface, leur résistance R, leur coefficient U et leur orientation, et les menuiseries qu'elles portent avec Uw et Sw. |
 | `thermal.restore` | write | Rétablit les données thermiques du projet telles quelles (annulation). |
+
+### `thermal.check`
+
+**read** : Contrôle les parois et menuiseries neuves ou modifiées de la phase projetée : R des murs isolés et Uw, Ud, Sw des menuiseries comparés aux exigences de la zone climatique du chantier.
+
+- En bref : entrée `{doc}` ; sortie `{zone, column, department, rule_ids, findings: [{rule_id, object_id, key, found, required}], warnings, data_missing}` ; département tiré du code postal de l'adresse du chantier (`info.site_address` ; 20000-20199 : 2A, 20200 et plus : 2B), zone par `fr.thermal.climate_zone`, colonne d'exigences `h1`, `h2` ou `h3` (H3 au-dessus de l'altitude de la règle, d'après `site.ground_ngf` : `h2`). Seuls les éléments neufs de la phase projetée sont contrôlés : mur neuf ou mur qui reçoit un doublage neuf, ouverture neuve. `wall_r` : R des couches de la portion (rapport thermique, sans résistances superficielles) sous le minimum de `fr.thermal.opaque_min_r` (`wall_ext_*` vers l'extérieur, `wall_unheated_*` vers un local non chauffé) ; `window_uw` : fenêtre ou porte-fenêtre de plus de la petite surface au-dessus de `window_uw_max` ; `door_ud` : porte au-dessus de `entrance_door_ud_max` (Ud donné comme `uw` par `opening.set_thermal`) ; `window_sw` : fenêtre neuve à volet dont Sw dépasse `solar_sw_max` (`solar_sw_max_north` pour une baie à 45° ou moins du nord). `data_missing` : éléments travaillés sans λ, R ou Uw. `warnings` porte `rule_unverified` par règle appliquée non vérifiée. Planchers et toitures pas encore contrôlés. Lecture seule.
+- Erreurs : `doc_not_found`, `climate_zone_unknown` (pas d'adresse de chantier, code postal hors métropole, ou juridiction sans table des zones)
+- Story : S19.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `column` | texte | oui | Colonne d'exigences appliquée : `h1`, `h2` ou `h3`. |
+| `data_missing` | tableau de texte | oui | Éléments travaillés qu'on n'a pas pu contrôler faute de λ, R ou Uw (S19.3). |
+| `department` | texte | oui |  |
+| `findings` | tableau de Finding | oui |  |
+| `rule_ids` | tableau de texte | oui |  |
+| `warnings` | tableau de RuleWarning | oui | `rule_unverified` pour chaque règle appliquée non vérifiée. |
+| `zone` | texte | oui | Zone climatique du département (`H1a`…`H3`). |
+
+Erreurs : `climate_zone_unknown`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/thermal.check.schema.json`](commands/thermal.check.schema.json)
 
 ### `thermal.report`
 
