@@ -9088,7 +9088,7 @@ Schéma : [`commands/slab_opening.update.schema.json`](commands/slab_opening.upd
 **read** : Donne les réglages d'accrochage du projet : modes actifs, pas de grille et d'angle, grille affichée.
 
 - En bref : entrée `{doc}` ; sortie `{modes: {endpoint, midpoint, perpendicular, intersection, grid, angle, guide, ghost}, grid_mm, angle_deg, grid_visible}` ; lecture
-- Défauts d'un projet neuf : tous les modes actifs sauf la grille, grille 100 mm, angle 15°, grille masquée ; réglages enregistrés dans le projet (`Project.snap`, format v49)
+- Défauts d'un projet neuf : tous les modes actifs sauf la grille, grille 100 mm, angle 15°, grille masquée ; réglages enregistrés dans le projet (`Project.snap`, format v52)
 - Priorité quand plusieurs accroches sont à portée (8 px) : extrémité, intersection, milieu, perpendiculaire, repère, grille ; sans accroche, l'angle contraint la direction depuis le point précédent ; Alt maintenu suspend tout
 - Story : S24.18
 
