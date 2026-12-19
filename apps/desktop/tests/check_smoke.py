@@ -9,7 +9,7 @@ import sys
 
 def problems(r):
     out = []
-    if r.get("panels") != ["toolbar", "side", "status"]:
+    if r.get("panels") != ["toolbar", "rail", "side", "commandbar", "status"]:
         out.append(f"panneaux : {r.get('panels')}")
     log = r.get("log", [])
     if "project.open" not in log and "file.open_any" not in log:

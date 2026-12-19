@@ -157,3 +157,27 @@ fn req06_fleche_nord_rendue_a_15_degres() {
     );
     assert!(!inked_near(&img, vertical), "trait vertical inattendu");
 }
+
+/// S20.2/REQ-04 : emprises des bâtiments existants dessinées avec la parcelle.
+#[test]
+fn s20_2_batiments_existants_en_plan() {
+    let mut p = project(None);
+    p.site.reference_buildings = vec![plancraft_model::ReferenceBuilding {
+        polygon: vec![
+            [1000.0, 1000.0],
+            [5000.0, 1000.0],
+            [5000.0, 4000.0],
+            [1000.0, 4000.0],
+        ],
+        kind: "hard".into(),
+    }];
+    let scene = plan_scene(&p);
+    let b: Vec<&Item> = scene
+        .items
+        .iter()
+        .filter(|i| i.category == "site_building")
+        .collect();
+    assert_eq!(b.len(), 1);
+    assert_eq!(b[0].level_id, p.levels[0].id);
+    assert_eq!(b[0].shape.points().len(), 5);
+}

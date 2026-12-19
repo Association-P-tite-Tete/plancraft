@@ -45,7 +45,7 @@
           }
         ],
         "description": "`center` (défaut), `left` ou `right`, comme pour `wall.create`.",
-        "x-plancraft-mode": "simple"
+        "x-plancraft-mode": "advanced"
       },
       "closed": {
         "description": "Relier aussi le dernier point au premier (au moins 3 points).",
