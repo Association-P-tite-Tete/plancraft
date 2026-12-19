@@ -43,8 +43,8 @@ fn valid_until(r: &Referential, id: &str, made_on: &str, usage: Usage) -> Option
     let rule = r.get(id, at).unwrap();
     assert_eq!(
         rule.version.status,
-        Status::Unverified,
-        "{id} : relu par Cédric ?"
+        Status::Verified,
+        "{id} : relu le 19 décembre 2026"
     );
     let p = &rule.version.parameters;
     if let Usage::Rental = usage {
@@ -175,6 +175,12 @@ fn amiante() {
     case(r, id, "2026-12-19", Usage::Rental, None);
     let rule = r.get(id, "2026-12-19").unwrap();
     assert_eq!(rule.number("periodic_evaluation_months"), Some(36.0));
+    // Pas de validité illimitée automatique : renouvellement en vente avant le 1er avril 2013,
+    // permis délivré strictement avant le 1er juillet 1997.
+    let p = &rule.version.parameters;
+    assert_eq!(p["sale_renew_if_made_before"].value, "2013-04-01");
+    assert_eq!(p["permit_issued_before"].value, "1997-07-01");
+    assert!(!p.contains_key("built_before"));
     // Évaluation périodique (liste A) : au plus tard trois ans après le rapport.
     assert_eq!(add_months("2024-05-20", 36), "2027-05-20");
 }
