@@ -1090,6 +1090,8 @@ fn s11_1_feuilles_et_migration() {
         }],
         titleblock: None,
         revisions: Vec::new(),
+        revision_scheme: Default::default(),
+        revision_tables: Vec::new(),
         tables: Vec::new(),
     });
     p.sheets.push(Sheet {
@@ -1102,6 +1104,8 @@ fn s11_1_feuilles_et_migration() {
         viewports: Vec::new(),
         titleblock: None,
         revisions: Vec::new(),
+        revision_scheme: Default::default(),
+        revision_tables: Vec::new(),
         tables: Vec::new(),
     });
     assert_eq!(p.sheets[0].size(), [420.0, 297.0]);
@@ -1196,7 +1200,10 @@ fn s11_2_cartouche_et_migration() {
             index: "A".into(),
             date: "2026-12-13".into(),
             description: "Création".into(),
+            author: None,
         }],
+        revision_scheme: Default::default(),
+        revision_tables: Vec::new(),
         tables: Vec::new(),
     });
     let bytes = write_project(&p);
@@ -1430,6 +1437,8 @@ fn s17_3_nomenclatures_v34() {
         viewports: Vec::new(),
         titleblock: None,
         revisions: Vec::new(),
+        revision_scheme: Default::default(),
+        revision_tables: Vec::new(),
         tables: vec![SheetTable {
             id: id(83),
             schedule_id: id(80),
@@ -1956,4 +1965,50 @@ fn s13_3_variantes_v47() {
     let back: Project = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
     assert_eq!(back, p);
     assert_eq!(plancraft_model::variant::active(&back), main);
+}
+
+/// S11.8 : auteur des indices, suite numérique et tables des révisions posées (format v48) ;
+/// migration v47 → v48 sans réécriture.
+#[test]
+fn s11_8_revisions_v48() {
+    use plancraft_model::{
+        Orientation, PaperFormat, Revision, RevisionScheme, RevisionTable, Sheet,
+    };
+    let v47 = json!({"sheets": []});
+    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
+    let mut p = sample();
+    p.sheets.push(Sheet {
+        id: id(97),
+        name: "Plans".into(),
+        format: PaperFormat::A3,
+        size_mm: None,
+        orientation: Orientation::Landscape,
+        margins_mm: [10.0; 4],
+        viewports: Vec::new(),
+        titleblock: None,
+        revisions: vec![Revision {
+            index: "01".into(),
+            date: "2026-12-19".into(),
+            description: "Diffusion".into(),
+            author: Some("C. P.".into()),
+        }],
+        revision_scheme: RevisionScheme::Numbers,
+        revision_tables: vec![RevisionTable {
+            id: id(96),
+            position_mm: [20.0, 200.0],
+        }],
+        tables: Vec::new(),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["sheets"][0]["revision_scheme"], "numbers");
+    assert_eq!(v["sheets"][0]["revisions"][0]["author"], "C. P.");
+    // Suite par défaut omise.
+    let plain: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(plain.get("sheets").is_none() || plain["sheets"][0].get("revision_scheme").is_none());
+    assert_eq!(RevisionScheme::Letters.index(0), "A");
+    assert_eq!(RevisionScheme::Letters.index(26), "AA");
+    assert_eq!(RevisionScheme::Numbers.index(0), "01");
+    assert_eq!(RevisionScheme::Numbers.index(99), "100");
 }
