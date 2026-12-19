@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Outil actif de l'application, sa commande et ses paramètres.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "GetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Outil actif, tel que `tool.set` et `tool.get` le rendent.",
+    "properties": {
+      "command": {
+        "description": "Commande de l'outil, nom du registre (jamais traduit).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "params": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "tool": {
+        "description": "Outil actif ; absent : aucun outil choisi depuis le lancement.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "params"
+    ],
+    "title": "ToolOutput",
+    "type": "object"
+  },
+  "title": "tool.get"
+}

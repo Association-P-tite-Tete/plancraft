@@ -20,6 +20,26 @@ plancraft-cli mcp --http 127.0.0.1:8765    # Streamable HTTP sur http://127.0.0.
 plancraft-cli --lang en mcp                # descriptions et messages d'erreur en anglais
 ```
 
+### Langue des réponses (S22.7)
+
+Une requête choisit la langue de ses textes lisibles (descriptions d'outils, titres de ressources,
+messages d'erreur, consignes) par la clé `_meta` `io.plancraft/locale` : étiquette BCP 47 dont
+seule la langue compte (`en`, `fr-CA`). Sans cette clé, le serveur répond dans la langue de
+l'utilisateur (`--lang`, français par défaut) ; une langue non livrée donne le français, sans
+erreur. Les noms d'outils et de paramètres et les codes d'erreur restent en anglais dans toutes
+les langues.
+
+```json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/list",
+ "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                      "io.modelcontextprotocol/clientCapabilities": {},
+                      "io.plancraft/locale": "en"}}}
+```
+
+La ressource `plancraft://instructions` (et le champ `instructions` de `server/discover`) donne
+à l'assistant la manière d'appeler les outils et lui demande de répondre dans la langue de
+l'utilisateur.
+
 Configuration type d'un client MCP en stdio (le nom des champs dépend du client) :
 
 ```json

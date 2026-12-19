@@ -56,7 +56,7 @@ fn req02_contenu_de_chaque_commande() {
         .and_then(|s| s.split("\n### ").next())
         .expect("section command.list");
     assert!(section.contains("**read** : Liste toutes les commandes du registre"));
-    assert!(section.contains("Entrée :\n\nAucun champ."));
+    assert!(section.contains("| `trade` | texte ou `null` | non |"));
     assert!(section.contains("| `commands` | tableau de ListedCommand | oui |"));
     assert!(section.contains("Erreurs : `command_not_found`, `invalid_input`."));
     for name in registry().names() {
