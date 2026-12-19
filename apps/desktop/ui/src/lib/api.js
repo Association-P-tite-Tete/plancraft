@@ -24,6 +24,7 @@ export const api = {
   applyTool: () => backend.call("ui_apply_tool"),
   setMode: (mode) => backend.call("ui_set_mode", { mode }),
   setLevel: (levelId) => backend.call("ui_set_level", { levelId }),
+  setViewPhase: (phase) => backend.call("ui_set_view_phase", { phase }),
   setProperty: (field, value) => backend.call("ui_set_property", { field, value }),
   logRows: (from, to) => backend.call("ui_log_rows", { from, to }),
   journalRows: (from, to) => backend.call("ui_journal_rows", { from, to }),
@@ -31,7 +32,9 @@ export const api = {
   hoverOp: (opId) => backend.call("ui_hover_op", { opId }),
   action: (name) => backend.call("ui_action", { name }),
   library: (query, category) => backend.call("ui_library", { query, category }),
+  thumbnail: (itemId, size) => backend.call("ui_thumbnail", { itemId, size }),
   blocks: () => backend.call("ui_blocks"),
   saveBlock: (name) => backend.call("ui_save_block", { name }),
+  replaceAll: (target, scope) => backend.call("ui_replace_all", { target, scope }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };

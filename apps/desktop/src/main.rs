@@ -149,6 +149,8 @@ struct UiState {
     levels: Option<Value>,
     inspector: Option<plancraft_desktop::inspector::Form>,
     selection_count: usize,
+    /// « Remplacer partout » pour la sélection (S14.6).
+    replace: Option<plancraft_desktop::replace::Options>,
 }
 
 #[tauri::command]
@@ -173,6 +175,11 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
             None
         },
         selection_count,
+        replace: if open {
+            d.replace_options().ok().flatten()
+        } else {
+            None
+        },
     })
 }
 
@@ -228,6 +235,17 @@ fn ui_set_level(shell: tauri::State<'_, Arc<Shell>>, level_id: String) -> Result
     shell.desktop().set_level(id).map_err(err)?;
     shell.refresh();
     Ok(())
+}
+
+/// Phase montrée par la vue plan, depuis la légende (S14.12/REQ-04).
+#[tauri::command]
+fn ui_set_view_phase(
+    shell: tauri::State<'_, Arc<Shell>>,
+    phase: Option<String>,
+) -> Result<(), String> {
+    let r = shell.desktop().set_view_phase(phase.as_deref()).map(|_| ());
+    shell.refresh();
+    r.map_err(err)
 }
 
 /// Type d'erreur d'analyse d'un identifiant de niveau.
@@ -289,6 +307,16 @@ fn ui_library(
         .map_err(err)
 }
 
+/// Vignette en volume d'un objet (S14.21), pour le panneau Bibliothèque.
+#[tauri::command]
+fn ui_thumbnail(
+    shell: tauri::State<'_, Arc<Shell>>,
+    item_id: String,
+    size: u32,
+) -> Result<Value, String> {
+    shell.desktop().thumbnail(&item_id, size).map_err(err)
+}
+
 /// Blocs de la bibliothèque de l'utilisateur (S14.5).
 #[tauri::command]
 fn ui_blocks(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
@@ -299,6 +327,18 @@ fn ui_blocks(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
 #[tauri::command]
 fn ui_save_block(shell: tauri::State<'_, Arc<Shell>>, name: String) -> Result<Value, String> {
     let r = shell.desktop().save_block(&name);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Remplace le modèle de la sélection partout dans la portée choisie (S14.6).
+#[tauri::command]
+fn ui_replace_all(
+    shell: tauri::State<'_, Arc<Shell>>,
+    target: String,
+    scope: String,
+) -> Result<Value, String> {
+    let r = shell.desktop().replace_all(&target, &scope);
     shell.refresh();
     r.map_err(err)
 }
@@ -369,14 +409,17 @@ fn main() {
             ui_apply_tool,
             ui_set_mode,
             ui_set_level,
+            ui_set_view_phase,
             ui_set_property,
             ui_log_rows,
             ui_journal_rows,
             ui_undo_to,
             ui_hover_op,
             ui_library,
+            ui_thumbnail,
             ui_blocks,
             ui_save_block,
+            ui_replace_all,
             ui_action
         ])
         .setup(move |app| {

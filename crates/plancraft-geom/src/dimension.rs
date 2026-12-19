@@ -84,6 +84,13 @@ pub enum DimensionKind {
     LevelHeights,
     /// Allège et hauteur d'une baie en élévation (REQ-11).
     OpeningHeights,
+    /// Largeurs des modules de cuisine en élévation (S10.4).
+    ModuleWidths,
+    /// Hauteurs de cuisine en élévation : plan de travail, crédence, meubles hauts (S10.4).
+    FittingHeights,
+    /// Hauteur d'un point de service (prise, sortie de câble, arrivée d'eau) en élévation
+    /// (S10.4).
+    ServiceHeight,
     /// Cote manuelle linéaire (S07.2).
     Linear,
     /// Cote manuelle angulaire, en degrés (S07.2).
@@ -998,15 +1005,87 @@ pub fn elevation(
     style: &DimensionStyle,
     lang: &str,
 ) -> Dimensions {
+    elevation_with(p, e, d, style, lang, Vec::new())
+}
+
+/// Point d'une chaîne de cotes d'élévation fournie par l'appelant.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ChainStop {
+    /// Abscisse (`u`, chaîne horizontale) ou altitude (`z`, chaîne verticale), en mm.
+    pub s: f64,
+    /// Point coté `[u, z]` sur l'objet (pied de la ligne d'attache).
+    pub at: Point,
+    pub object: Option<ProjectId>,
+}
+
+/// Chaîne de cotes d'élévation fournie par l'appelant (S10.4).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ElevationChain {
+    pub kind: DimensionKind,
+    /// Chaîne verticale (hauteurs) ; sinon horizontale (largeurs).
+    pub vertical: bool,
+    /// Position de la ligne de cote : `z` (horizontale) ou `u` (verticale), en mm…
+    pub line: f64,
+    /// … plus ce nombre d'écarts entre chaînes (négatif : vers le bas ou la gauche).
+    pub shift: f64,
+    pub stops: Vec<ChainStop>,
+    pub objects: Vec<ProjectId>,
+}
+
+/// Cotes automatiques d'une élévation, avec des chaînes en plus (S10.4).
+pub fn elevation_with(
+    p: &Project,
+    e: &Elevation,
+    d: &Drawing,
+    style: &DimensionStyle,
+    lang: &str,
+    extra: Vec<ElevationChain>,
+) -> Dimensions {
     let sz = sizes(style, e.scale);
     let mut dims = Vec::new();
+    for c in extra {
+        let line = c.line + c.shift * sz.offset;
+        let (t, n, h) = if c.vertical {
+            ([0.0, 1.0], [-1.0, 0.0], -line)
+        } else {
+            ([1.0, 0.0], [0.0, 1.0], line)
+        };
+        let stops = c
+            .stops
+            .iter()
+            .map(|s| Stop {
+                s: s.s,
+                at: s.at,
+                object: s.object,
+            })
+            .collect();
+        chain_dimensions(
+            Chain {
+                kind: c.kind,
+                t,
+                n,
+                h,
+                stops,
+                objects: c.objects,
+            },
+            sz,
+            style,
+            lang,
+            &mut dims,
+        );
+    }
     let objects: Vec<_> = d
         .lines
         .iter()
-        .filter(|l| l.kind != LineKind::Level && l.object_id.is_some())
+        .filter(|l| !matches!(l.kind, LineKind::Level | LineKind::Hidden) && l.object_id.is_some())
         .collect();
     if objects.is_empty() {
-        return Dimensions::default();
+        let mut d = Dimensions {
+            dimensions: dims,
+            ..Dimensions::default()
+        };
+        place_labels(&mut d, Vec::new());
+        return d;
     }
     let pts = objects.iter().flat_map(|l| [l.a, l.b]);
     let [_, z0, u1, z1] = bbox_of(pts);

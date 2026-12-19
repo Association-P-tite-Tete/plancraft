@@ -12,6 +12,15 @@ export const strings = {
   "menu-edit-redo": "Rétablir",
   "menu-view-fit": "Tout voir",
   "inspector-title": "Propriétés",
+  "replace_all-source": "Modèle : { $name } ({ $count } dans le projet)",
+  "replace_all-target": "Remplacer par",
+  "replace_all-scope": "Portée",
+  "replace_all-scope-project": "Tout le projet",
+  "replace_all-scope-level": "Niveau affiché",
+  "replace_all-scope-selection": "Sélection",
+  "replace_all-apply": "Remplacer",
+  "replace_all-result": "{ $replaced } remplacé(s), { $skipped } laissé(s) : le modèle ne tient pas.",
+  "replace_all-no-target": "Aucun autre modèle de cette catégorie.",
   "inspector-empty": "Aucun objet sélectionné.",
   "inspector-readonly": "Pas de propriété modifiable.",
   "inspector-category-wall": "Mur",
@@ -22,6 +31,14 @@ export const strings = {
   "inspector-value-left": "Face gauche",
   "inspector-value-right": "Face droite",
   "log-title": "Journal des commandes",
+  "legend-phase-title": "Phases",
+  "legend-phase-kept": "Existant conservé",
+  "legend-phase-demolished": "À démolir",
+  "legend-phase-new": "Neuf",
+  "legend-phase-overlay": "Superposé",
+  "legend-phase-show": "Phases",
+  "legend-phase-tool": "Objet créé : { $state }",
+  "legend-phase-state": "État : { $state }",
   "journal-title": "Journal",
   "journal-tab-history": "Historique",
   "journal-tab-commands": "Commandes",
@@ -114,6 +131,20 @@ export function appState(over = {}) {
   };
 }
 
+/** Légende des phases : une cloison démolie et une neuve, code français. */
+export function phasesFixture(over = {}) {
+  return {
+    shown: true,
+    view_phase: null,
+    states: [
+      { state: "kept", color: "#000000", line: "solid", hatch: "none", ink_outline: false, count: 4, view: "existing" },
+      { state: "demolished", color: "#E8C800", line: "dashed", hatch: "diagonal", ink_outline: true, count: 1, view: "demolition" },
+      { state: "new", color: "#D62828", line: "solid", hatch: "solid", ink_outline: false, count: 1, view: "project" },
+    ],
+    ...over,
+  };
+}
+
 /** Moteur factice : note les appels, rend l'état et des lignes de journal. */
 export function fakeBackend(state, logTotal = 3) {
   const calls = [];
@@ -124,6 +155,7 @@ export function fakeBackend(state, logTotal = 3) {
     call: async (cmd, args) => {
       calls.push([cmd, args]);
       if (cmd === "ui_state") return state;
+      if (cmd === "ui_thumbnail") return { item_id: args.itemId, png_base64: `PNG${args.size}`, source: "model" };
       if (cmd === "ui_library") return fakeLibrary(args.query, args.category);
       if (cmd === "ui_blocks") {
         return { blocks: [{ block_id: "B1", name: "Salle d'eau type", thumbnail: svg, created_at: "2026-12-17T10:00:00Z", count: 4 }] };
