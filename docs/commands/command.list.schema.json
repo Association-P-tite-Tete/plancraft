@@ -8,7 +8,18 @@
   "input": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
-    "description": "Entrée de `command.list` : aucun paramètre.",
+    "description": "Entrée de `command.list`.",
+    "properties": {
+      "trade": {
+        "default": null,
+        "description": "Seulement les commandes qui déclarent un outil de ce métier (S14.9/REQ-02) :\n`structure`, `openings`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions`,\n`layout`.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
     "title": "ListInput",
     "type": "object",
     "x-plancraft-mode": "simple"
@@ -47,12 +58,76 @@
           },
           "summary_key": {
             "type": "string"
+          },
+          "tools": {
+            "description": "Outils de l'interface qui exécutent la commande (S14.9) : métier, icône, rang, niveau,\nraccourci, valeurs par défaut ; absent si elle n'en déclare aucun.",
+            "items": {
+              "$ref": "#/$defs/Tool"
+            },
+            "type": "array"
           }
         },
         "required": [
           "name",
           "kind",
           "summary_key"
+        ],
+        "type": "object"
+      },
+      "Mode": {
+        "description": "Mode de l'interface.",
+        "oneOf": [
+          {
+            "const": "simple",
+            "description": "Peu d'outils, paramètres avancés masqués et remplis par les valeurs du profil.",
+            "type": "string"
+          },
+          {
+            "const": "advanced",
+            "description": "Tous les outils et tous les paramètres.",
+            "type": "string"
+          }
+        ]
+      },
+      "Tool": {
+        "description": "Bloc `tool` d'une commande, tel que `command.list` le rend (REQ-02).",
+        "properties": {
+          "defaults": {
+            "additionalProperties": true,
+            "description": "Valeurs passées à la commande par l'outil.",
+            "type": "object"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/$defs/Mode",
+            "description": "`simple` ou `advanced` : le mode simple masque les outils avancés (REQ-05)."
+          },
+          "rank": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "shortcut": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trade": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trade",
+          "icon",
+          "rank",
+          "level"
         ],
         "type": "object"
       }

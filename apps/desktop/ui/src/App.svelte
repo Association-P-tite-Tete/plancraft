@@ -4,6 +4,8 @@
   import { api } from "./lib/api.js";
   import { translator } from "./lib/i18n.js";
   import Toolbar from "./Toolbar.svelte";
+  import Rail from "../../../shared/ui/rail/Rail.svelte";
+  import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
   import VariantCompare from "../../../shared/ui/variant/VariantCompare.svelte";
   import Side from "./Side.svelte";
   import StatusBar from "./StatusBar.svelte";
@@ -55,6 +57,34 @@
   <div class="panel {panel}" data-panel={panel} lang={state.lang}>
     {#if panel === "toolbar"}
       <Toolbar {state} {t} {run} />
+    {:else if panel === "rail"}
+      <Rail
+        trades={state.status.palette ?? []}
+        active={state.status.tool}
+        disabled={!state.status.project}
+        {t}
+        pick={(id) => run(api.setTool(id))}
+      />
+    {:else if panel === "commandbar"}
+      <CommandBar
+        bar={state.status.command_bar}
+        trades={state.status.palette ?? []}
+        disabled={!state.status.project}
+        {t}
+        pick={(id) => run(api.setTool(id))}
+        setParam={async (name, value) => {
+          await api.setToolParam(name, value);
+          await refresh();
+        }}
+        applyTool={async () => {
+          await api.applyTool();
+          await refresh();
+        }}
+        typeLength={async (text) => {
+          await api.typeLength(text);
+          await refresh();
+        }}
+      />
     {:else if panel === "compare"}
       <VariantCompare
         variants={state.variants?.variants ?? []}
