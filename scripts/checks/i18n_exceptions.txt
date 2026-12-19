@@ -45,3 +45,6 @@ crates/plancraft-commands/src/library.rs | {} : « {key} » absent en {lang}
 crates/plancraft-rules/src/lib.rs | le pack sans pays ne contient que des règles de l'art (nature practice)
 crates/plancraft-rules/src/lib.rs | contrôle du pack sans pays : sévérité advice seulement
 crates/plancraft-rules/src/lib.rs | version du {} : source publique (url) ou project_recommendation attendue
+
+# En-tête HTTP WWW-Authenticate (RFC 6750, RFC 9728) : syntaxe du protocole, jamais traduite.
+crates/plancraft-mcp/src/auth/server.rs | Bearer resource_metadata=\"{}\"
