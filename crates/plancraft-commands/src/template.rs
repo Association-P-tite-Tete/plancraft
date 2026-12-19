@@ -183,6 +183,8 @@ pub(crate) fn instantiate(
         imported_items: t.imported_items,
         // Variantes (S13.3) : le nouveau projet part de la variante courante du gabarit.
         variants: Default::default(),
+        // Descriptif (S11.5) : propre à chaque projet.
+        description: None,
         assets: t.assets,
         extensions: t.extensions,
     };

@@ -755,6 +755,120 @@
       ],
       "type": "string"
     },
+    "Description": {
+      "additionalProperties": false,
+      "description": "Descriptif du projet (S11.5).",
+      "properties": {
+        "language": {
+          "description": "Langue des phrases générées (`fr`, `en`).",
+          "minLength": 2,
+          "type": "string"
+        },
+        "paragraphs": {
+          "description": "Paragraphes dans l'ordre des niveaux, des pièces, puis des rubriques.",
+          "items": {
+            "$ref": "#/$defs/DescriptionParagraph"
+          },
+          "type": "array"
+        },
+        "phase": {
+          "$ref": "#/$defs/DescriptionPhase"
+        }
+      },
+      "required": [
+        "language",
+        "phase"
+      ],
+      "type": "object"
+    },
+    "DescriptionParagraph": {
+      "additionalProperties": false,
+      "description": "Paragraphe du descriptif.",
+      "properties": {
+        "edited": {
+          "description": "Corrigé par l'utilisateur (REQ-04).",
+          "type": "boolean"
+        },
+        "generated": {
+          "description": "Dernier texte généré.",
+          "type": "string"
+        },
+        "level_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "paragraph_id": {
+          "description": "Identifiant stable : `<pièce>/<rubrique>`.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "room_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "rubric": {
+          "$ref": "#/$defs/DescriptionRubric"
+        },
+        "source": {
+          "description": "Empreinte de la source au dernier passage (hexadécimal).",
+          "pattern": "^[0-9a-f]{16}$",
+          "type": "string"
+        },
+        "stale": {
+          "description": "Corrigé, mais sa source a changé depuis (REQ-05) : à relire.",
+          "type": "boolean"
+        },
+        "text": {
+          "description": "Texte affiché (corrigé ou généré).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "paragraph_id",
+        "level_id",
+        "room_id",
+        "rubric",
+        "text",
+        "generated",
+        "source"
+      ],
+      "type": "object"
+    },
+    "DescriptionPhase": {
+      "description": "Phase décrite.",
+      "oneOf": [
+        {
+          "const": "existing",
+          "description": "État avant travaux : objets existants, sans rubrique travaux.",
+          "type": "string"
+        },
+        {
+          "const": "projected",
+          "description": "État projeté, avec les travaux (démolitions, ouvrages neufs).",
+          "type": "string"
+        }
+      ]
+    },
+    "DescriptionRubric": {
+      "description": "Rubrique d'un paragraphe.",
+      "oneOf": [
+        {
+          "enum": [
+            "floor",
+            "walls",
+            "ceiling",
+            "equipment",
+            "works"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "empty",
+          "description": "Pièce sans finition ni travaux (REQ-07).",
+          "type": "string"
+        }
+      ]
+    },
     "Designer": {
       "additionalProperties": false,
       "description": "Concepteur du projet (S01.6/REQ-06).",
@@ -5234,6 +5348,17 @@
     "created_at": {
       "$ref": "#/$defs/Timestamp",
       "description": "Date de création (UTC)."
+    },
+    "description": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Description"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Descriptif des travaux (S11.5) ; absent : jamais généré."
     },
     "dimensions": {
       "additionalProperties": {
