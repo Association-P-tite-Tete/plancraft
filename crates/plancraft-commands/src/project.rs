@@ -753,6 +753,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::takeoff_shape::register(reg)?;
     crate::pricebook::register(reg)?;
     crate::estimate::register(reg)?;
+    crate::snapshot::register(reg)?;
     crate::table_export::register(reg)?;
     crate::schedule::register(reg)?;
     crate::proposal::register(reg)?;

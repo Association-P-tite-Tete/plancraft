@@ -34,3 +34,9 @@ takeoff-trade-electrical = Électricité
 takeoff-trade-finishes = Peinture et finitions
 takeoff-trade-demolition = Démolition
 takeoff-trade-other = Divers
+# Instantanés de métré (S17.8)
+takeoff-snapshot-create-summary = Fige le métré et l'estimation du projet sous un nom et une date (devis signé), avec la marge et les réglages utilisés.
+takeoff-snapshot-list-summary = Liste les instantanés de métré du projet avec leurs totaux HT et TTC.
+takeoff-snapshot-delete-summary = Supprime un instantané de métré.
+takeoff-snapshot-restore-summary = Remet les instantanés de métré du projet tels qu'ils étaient (annulation).
+takeoff-snapshot-diff-summary = Compare deux instantanés de métré, ou un instantané avec l'état courant : écart de quantité et de coût par ligne, lignes ajoutées et supprimées, écart HT et TTC ; export XLSX, ODS ou CSV en option.

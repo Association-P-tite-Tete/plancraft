@@ -34,3 +34,19 @@ export-dxf-summary = Exporte une vue (en mm réels) ou une feuille (en mm papier
 # Export 3D (S12.5)
 export-gltf-summary = Exporte la maison en 3D au format glTF 2.0 binaire (.glb) : nœuds par niveau et par catégorie, en mètres, matériaux PBR et textures.
 export-obj-summary = Exporte la maison en 3D au format OBJ, avec son fichier de matériaux MTL et ses textures, en mètres.
+# Comparaison d'instantanés (S17.8)
+export-column-status = Statut
+export-column-quantity-from = Quantité avant
+export-column-quantity-to = Quantité après
+export-column-quantity-delta = Écart de quantité
+export-column-cost-from = Coût HT avant
+export-column-cost-to = Coût HT après
+export-column-cost-delta = Écart HT
+export-snapshot-sheet = Comparaison
+export-snapshot-title = Comparaison depuis « { $from } »
+export-snapshot-to = vers « { $to } »
+export-snapshot-lines-delta = Écart des lignes
+export-snapshot-current = État courant
+export-snapshot-status-added = Ajoutée
+export-snapshot-status-removed = Supprimée
+export-snapshot-status-changed = Modifiée
