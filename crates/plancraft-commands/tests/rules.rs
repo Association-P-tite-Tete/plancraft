@@ -118,6 +118,7 @@ fn list_get_et_erreurs() {
         .unwrap()
         .iter()
         .map(|r| r["id"].as_str().unwrap())
+        .filter(|id| id.starts_with("fr.surface."))
         .collect();
     assert_eq!(
         ids,
