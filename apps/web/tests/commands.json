@@ -124,6 +124,8 @@
     "lining.create",
     "lining.delete",
     "lining.list",
+    "locale.format",
+    "locale.parse",
     "lot.assign_rooms",
     "lot.create",
     "lot.delete",

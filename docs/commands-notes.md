@@ -2563,6 +2563,26 @@ Contrôles qui portent sur le modèle entier.
 - Retire un objet importé de la bibliothèque du projet ; la ressource reste dans le projet
 - Erreurs : `item_not_found`, `item_in_use` (`count` objets posés)
 - Story : S12.5
+# Domaine locale : Formats régionaux
+
+## locale.format
+
+- En bref : entrée `{locale, kind: number|date|currency, value, currency?, style?}` ; sortie `{text}` ; lecture seule
+- Données CLDR compilées (ICU4X, version CLDR notée dans `plancraft_i18n::format::CLDR_VERSION`) ; locale BCP 47 d'une langue livrée (`fr`, `en`), toute région : `fr-FR`, `fr-BE`, `fr-CH`, `fr-CA`, `fr-LU`, `en-US`, `en-GB`
+- `number` : `value` nombre JSON ou texte décimal, chiffres gardés sans arrondi (`1234.5` → `1 234,5` en fr-FR, `1'234,5` en fr-CH, `1,234.5` en en-US). Séparateurs CLDR exacts : espace fine insécable U+202F en fr-FR et fr-BE, espace insécable U+00A0 en fr-CA
+- `date` : `value` date ISO 8601 `AAAA-MM-JJ` ; `style` `short` (par défaut, année entière : `05/12/2026`, `12/5/2026`) ou `long` (`5 décembre 2026`)
+- `currency` : `currency` ISO 4217 obligatoire ; arrondi à l'unité mineure de la devise (demi loin de zéro), symbole placé selon la locale (`1 234,50 €`, `€1,234.50`)
+- Les valeurs du projet restent neutres (INV-9) : seul le texte dépend de la locale
+- Erreurs : `unknown_locale` (étiquette invalide ou langue sans catalogue), `invalid_value` (`path` : `/value` ou `/currency`)
+- Story : S22.3
+
+## locale.parse
+
+- En bref : entrée `{locale, text}` ; sortie `{value}` : nombre saisi, rendu sous forme neutre exacte (`2,5` → `"2.5"`) ; lecture seule
+- Accepte le séparateur décimal de la locale, et le point quand il ne sert pas aux milliers ; séparateur de milliers et espaces seulement entre groupes de trois chiffres (`2,5` refusé en en-US)
+- Erreurs : `unknown_locale`, `invalid_value`
+- Story : S22.3
+
 # Domaine selection : Sélection partagée
 
 ## selection.set
