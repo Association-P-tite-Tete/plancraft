@@ -1,0 +1,125 @@
+{
+  "features": [
+    {
+      "geometry": {
+        "coordinates": [
+          5.004950875788021,
+          47.335805880153046
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "_type": "parcel",
+        "city": "Talant",
+        "departmentcode": "21",
+        "distance": 10,
+        "districtcode": "000",
+        "id": "21617000BE0313",
+        "municipalitycode": "617",
+        "number": "0313",
+        "oldmunicipalitycode": "000",
+        "score": 0.999,
+        "section": "BE",
+        "sheet": "01"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          5.0045811948224745,
+          47.33576197440137
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "_type": "parcel",
+        "city": "Talant",
+        "departmentcode": "21",
+        "distance": 20,
+        "districtcode": "000",
+        "id": "21617000BE0445",
+        "municipalitycode": "617",
+        "number": "0445",
+        "oldmunicipalitycode": "000",
+        "score": 0.998,
+        "section": "BE",
+        "sheet": "01"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          5.004492968016028,
+          47.335805161947164
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "_type": "parcel",
+        "city": "Talant",
+        "departmentcode": "21",
+        "distance": 25,
+        "districtcode": "000",
+        "id": "21617000BE0444",
+        "municipalitycode": "617",
+        "number": "0444",
+        "oldmunicipalitycode": "000",
+        "score": 0.9975,
+        "section": "BE",
+        "sheet": "01"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          5.004560988718838,
+          47.33568914496787
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "_type": "parcel",
+        "city": "Talant",
+        "departmentcode": "21",
+        "distance": 26,
+        "districtcode": "000",
+        "id": "21617000BE0288",
+        "municipalitycode": "617",
+        "number": "0288",
+        "oldmunicipalitycode": "000",
+        "score": 0.9974,
+        "section": "BE",
+        "sheet": "01"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          5.004536065414246,
+          47.335953041248516
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "_type": "parcel",
+        "city": "Talant",
+        "departmentcode": "21",
+        "distance": 26,
+        "districtcode": "000",
+        "id": "21617000BE0285",
+        "municipalitycode": "617",
+        "number": "0285",
+        "oldmunicipalitycode": "000",
+        "score": 0.9974,
+        "section": "BE",
+        "sheet": "01"
+      },
+      "type": "Feature"
+    }
+  ],
+  "type": "FeatureCollection"
+}

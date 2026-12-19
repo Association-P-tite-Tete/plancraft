@@ -89,7 +89,7 @@ describe("composant Icône", () => {
     expect(container.querySelector("[data-action=undo] [role=img]").getAttribute("aria-label")).toBe(
       "icon-undo-name",
     );
-    expect(container.querySelector("[data-tool=wall] [data-icon=wall] svg")).toBeTruthy();
+    expect(container.querySelector("[data-tool=select] [data-icon=select] svg")).toBeTruthy();
     expect(container.querySelector(".toolbar img, [data-tool] img")).toBeNull();
   });
 });

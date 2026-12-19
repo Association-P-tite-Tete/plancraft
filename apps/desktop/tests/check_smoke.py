@@ -9,7 +9,7 @@ import sys
 
 def problems(r):
     out = []
-    if r.get("panels") != ["toolbar", "side", "status"]:
+    if r.get("panels") != ["toolbar", "rail", "side", "commandbar", "status"]:
         out.append(f"panneaux : {r.get('panels')}")
     if "project.open" not in r.get("log", []):
         out.append(f"project.open absent du journal : {r.get('log')}")
