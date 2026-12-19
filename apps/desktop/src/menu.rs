@@ -22,6 +22,7 @@ pub const VIEW: &[(&str, &str, Option<&str>)] = &[
     ("fit", "menu-view-fit", Some("CmdOrCtrl+0")),
     ("zoom_in", "menu-view-zoom_in", Some("CmdOrCtrl+=")),
     ("zoom_out", "menu-view-zoom_out", Some("CmdOrCtrl+-")),
+    ("compare_variants", "menu-view-compare_variants", None),
 ];
 /// Menu Aide (S25.10) : rapports d'incident.
 pub const HELP: &[(&str, &str, Option<&str>)] = &[("crash_reports", "crash-menu", None)];
