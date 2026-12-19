@@ -12,13 +12,14 @@ use serde_json::{Map, Value};
 use crate::command::{CommandInfo, Kind};
 use crate::error::codes;
 use crate::project::Workspace;
+use crate::tools::Gesture;
 use crate::{CommandError, Registry};
 
 /// Outil neutre : sélection, sans commande ni paramètre.
 pub const SELECT: &str = "select";
 
 /// Outil actif de l'application.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ActiveTool {
     /// Identifiant de l'outil (`command.list`, bloc `tools`), ou `select`.
     pub tool: String,
@@ -27,6 +28,15 @@ pub struct ActiveTool {
     pub command: Option<String>,
     /// Valeurs passées à la commande : celles de l'outil, puis celles choisies.
     pub params: Map<String, Value>,
+    /// Geste de l'outil (S24.1) ; absent pour `select`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gesture: Option<Gesture>,
+    /// Points déjà saisis du geste en cours, en mm (S24.1) : l'interface les tient à jour.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub points: Vec<[f64; 2]>,
+    /// Longueur en cours de saisie au clavier pendant le geste.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub typed: String,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -50,6 +60,16 @@ pub struct ToolOutput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command: Option<String>,
     pub params: Map<String, Value>,
+    /// Geste de l'outil (S24.1) : `point`, `host`, `segment`, `polyline`, `polygon`,
+    /// `rectangle` ou `apply`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gesture: Option<Gesture>,
+    /// Points déjà saisis du geste en cours (mm) ; absent : aucun.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub points: Vec<[f64; 2]>,
+    /// Longueur en cours de saisie au clavier ; absente : aucune.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub typed: String,
 }
 
 impl From<Option<&ActiveTool>> for ToolOutput {
@@ -58,6 +78,9 @@ impl From<Option<&ActiveTool>> for ToolOutput {
             tool: Some(t.tool.clone()),
             command: t.command.clone(),
             params: t.params.clone(),
+            gesture: t.gesture,
+            points: t.points.clone(),
+            typed: t.typed.clone(),
         })
         .unwrap_or_default()
     }
@@ -92,12 +115,20 @@ pub fn resolve(
     reg: &Registry<Workspace>,
     id: &str,
 ) -> Result<(Option<&'static str>, Map<String, Value>), CommandError> {
+    resolve_tool(reg, id).map(|(c, d, _)| (c, d))
+}
+
+/// Comme [`resolve`], avec le geste de l'outil.
+fn resolve_tool(
+    reg: &Registry<Workspace>,
+    id: &str,
+) -> Result<(Option<&'static str>, Map<String, Value>, Option<Gesture>), CommandError> {
     if id == SELECT {
-        return Ok((None, Map::new()));
+        return Ok((None, Map::new(), None));
     }
     reg.tools()
         .find(|(_, t)| t.id == id)
-        .map(|(command, t)| (Some(command), t.defaults.clone()))
+        .map(|(command, t)| (Some(command), t.defaults.clone(), Some(t.gesture)))
         .ok_or_else(|| {
             CommandError::new("tool_not_found")
                 .param("tool", id.to_owned())
@@ -112,7 +143,7 @@ pub fn build(
     id: &str,
     params: Option<Map<String, Value>>,
 ) -> Result<ActiveTool, CommandError> {
-    let (command, mut values) = resolve(reg, id)?;
+    let (command, mut values, gesture) = resolve_tool(reg, id)?;
     let params = params.unwrap_or_default();
     match command {
         Some(command) => {
@@ -137,6 +168,9 @@ pub fn build(
         tool: id.to_owned(),
         command: command.map(str::to_owned),
         params: values,
+        gesture,
+        points: Vec::new(),
+        typed: String::new(),
     })
 }
 

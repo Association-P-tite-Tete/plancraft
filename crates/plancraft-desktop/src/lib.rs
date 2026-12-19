@@ -8,6 +8,7 @@
 //! - Un seul document par fenêtre.
 
 pub mod commandbar;
+pub mod gesture;
 pub mod inspector;
 pub mod journal;
 pub mod lang;
@@ -62,6 +63,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "mode-",
     "theme-",
     "commandbar-",
+    "gesture-",
     "replace_all-",
     "web-",
 ];
@@ -94,6 +96,9 @@ pub enum Tool {
     Place(PlaceTool),
     /// Outil qui exécute sa commande d'un geste : plan de travail, découpe, crédence, toiture.
     Apply(ApplyTool),
+    /// Outil conduit par le geste qu'il déclare au registre (S24.1) : point, hôte, segment,
+    /// polyligne, contour, rectangle.
+    Gesture(Box<gesture::GestureTool>),
 }
 
 /// Outil qui exécute sa commande d'un geste. Les champs obligatoires de contexte viennent de
@@ -116,6 +121,7 @@ impl Tool {
             Tool::Wall(_) => "wall",
             Tool::Place(_) => "place",
             Tool::Apply(t) => t.id,
+            Tool::Gesture(t) => t.id,
         }
     }
 }
@@ -651,13 +657,131 @@ impl Desktop {
                         params: self.shared_params(name),
                     })
                 }
-                None => Tool::Select,
+                None => match self.gesture_tool(name)? {
+                    Some(t) => Tool::Gesture(Box::new(t)),
+                    None => Tool::Select,
+                },
             },
         };
         let shared = (name == active_tool::SELECT || palette::tool(&self.registry, name).is_some())
             .then_some(name);
         self.share_tool(shared.or(Some(active_tool::SELECT)));
         Ok(())
+    }
+
+    /// Outil `name` conduit par son geste (S24.1) : geste, hôte et champs remplis déclarés au
+    /// registre ; accrochage aux murs du niveau actif.
+    fn gesture_tool(&self, name: &str) -> Result<Option<gesture::GestureTool>, UiError> {
+        let Some((id, command, gesture, host)) = palette::gesture_tool(name) else {
+            return Ok(None);
+        };
+        let doc = self.doc_or_err()?;
+        let fills = palette::tool(&self.registry, name)
+            .map(|(_, t)| t.fills.clone())
+            .unwrap_or_default();
+        let mut t = gesture::GestureTool::new(id, command, gesture, fills);
+        t.host = host;
+        t.params = self.shared_params(name);
+        t.unit = self.length_unit();
+        let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
+        t.snap_tolerance = SNAP_PX / k;
+        t.close_tolerance = SNAP_PX / k;
+        if let (Some(level), Ok(d)) = (self.active_level(), self.ws().doc(&doc)) {
+            t.snap_targets = wall_snap_targets(&d.project, level);
+        }
+        Ok(Some(t))
+    }
+
+    /// Hôte de la catégorie `host` sous le pixel `px` : identifiant et position le long de son
+    /// axe, en mm depuis son départ (S24.1/REQ-04).
+    fn host_hit(&mut self, px: [f64; 2], world: [f64; 2], host: &str) -> Option<gesture::HostHit> {
+        let id = self.pick(px)?;
+        let doc = self.doc.clone()?;
+        let ws = self.ws();
+        let d = ws.doc(&doc).ok()?;
+        let o = plancraft_commands::describe::find_object(&d.project, id)?;
+        if o.category != host {
+            return None;
+        }
+        let w = d
+            .project
+            .levels
+            .iter()
+            .flat_map(|l| l.walls.iter())
+            .find(|w| w.id == id)?;
+        let (dx, dy) = (w.end[0] - w.start[0], w.end[1] - w.start[1]);
+        let len = dx.hypot(dy);
+        if len < 1e-9 {
+            return None;
+        }
+        let t = ((world[0] - w.start[0]) * dx + (world[1] - w.start[1]) * dy) / len;
+        Some(gesture::HostHit {
+            id,
+            offset: t.clamp(0.0, len),
+        })
+    }
+
+    /// Passe un évènement à l'outil du geste ; exécute la commande quand le geste aboutit
+    /// (une seule opération, REQ-15) ; le geste reste en cours si elle échoue (REQ-16).
+    fn gesture_input(
+        &mut self,
+        input: gesture::Input,
+        hit: Option<ProjectId>,
+    ) -> Result<(), UiError> {
+        let Tool::Gesture(t) = &mut self.tool else {
+            return Ok(());
+        };
+        let step = t.handle(input);
+        let (id, command, mut params) = (t.id, t.command, t.params.clone());
+        let result = match step {
+            gesture::Step::Pending => Ok(()),
+            gesture::Step::Cancelled => Ok(()),
+            gesture::Step::Refused(key) => {
+                Err(self.ui_error(&key.replace('-', "_"), key, json!({})))
+            }
+            gesture::Step::Call(fills) => {
+                params.extend(fills);
+                let call = ApplyTool {
+                    id,
+                    command,
+                    params,
+                };
+                let out = self
+                    .apply_input(&call, None, hit)
+                    .and_then(|input| self.execute(command, input));
+                if out.is_ok() {
+                    if let Tool::Gesture(t) = &mut self.tool {
+                        t.done();
+                    }
+                    // Nouveaux objets : nouvelles cibles d'accrochage.
+                    if let Ok(Some(fresh)) = self.gesture_tool(id) {
+                        if let Tool::Gesture(t) = &mut self.tool {
+                            t.snap_targets = fresh.snap_targets;
+                        }
+                    }
+                }
+                out.map(|_| ())
+            }
+        };
+        self.publish_gesture();
+        result
+    }
+
+    /// Recopie les points du geste dans l'outil actif partagé (`tool.get`, S24.1).
+    fn publish_gesture(&mut self) {
+        let Tool::Gesture(t) = &self.tool else {
+            return;
+        };
+        let (points, typed, id) = (t.points().to_vec(), t.typed().to_owned(), t.id);
+        let shared = {
+            let mut ws = self.ws();
+            if let Some(at) = ws.active_tool.as_mut().filter(|a| a.tool == id) {
+                at.points = points;
+                at.typed = typed;
+            }
+            ws.active_tool.clone()
+        };
+        self.shared_seen = shared;
     }
 
     /// Revient à l'outil de sélection, partagé comme outil actif.
@@ -720,6 +844,7 @@ impl Desktop {
         match &mut self.tool {
             Tool::Wall(t) => t.params = at.params.clone(),
             Tool::Apply(t) => t.params = at.params.clone(),
+            Tool::Gesture(t) => t.params = at.params.clone(),
             Tool::Select | Tool::Place(_) => {}
         }
         // `set_tool` a pu retenir l'outil sans ses paramètres : l'état reçu fait foi.
@@ -758,7 +883,7 @@ impl Desktop {
         let at = self.ws().active_tool.clone().unwrap_or(ActiveTool {
             tool: self.tool.name().to_owned(),
             command: None,
-            params: Default::default(),
+            ..Default::default()
         });
         let declared = palette::tool(&self.registry, &at.tool);
         let unit = self.length_unit();
@@ -791,7 +916,12 @@ impl Desktop {
         };
         let (drawing, typed) = match &self.tool {
             Tool::Wall(t) => (!t.points().is_empty(), t.typed().to_owned()),
+            Tool::Gesture(t) => (!t.points().is_empty(), t.typed().to_owned()),
             Tool::Select | Tool::Place(_) | Tool::Apply(_) => (false, String::new()),
+        };
+        let hint = match &self.tool {
+            Tool::Gesture(t) => Some(t.hint().to_owned()),
+            _ => None,
         };
         Some(commandbar::CommandBar {
             icon: declared.map(|(_, t)| t.icon.clone()),
@@ -805,6 +935,7 @@ impl Desktop {
             drawing,
             typed,
             apply,
+            hint,
         })
     }
 
@@ -834,6 +965,7 @@ impl Desktop {
         match &mut self.tool {
             Tool::Wall(t) => t.params = params,
             Tool::Apply(t) => t.params = params,
+            Tool::Gesture(t) => t.params = params,
             Tool::Select | Tool::Place(_) => {}
         }
         let seen = self.ws().active_tool.clone();
@@ -974,6 +1106,25 @@ impl Desktop {
     /// Longueur tapée dans la barre pendant un tracé (S14.10/REQ-05) : lue dans l'unité du
     /// projet, appliquée au segment en cours dans la direction du curseur.
     pub fn type_length(&mut self, text: &str) -> Result<(), UiError> {
+        if let Tool::Gesture(t) = &self.tool {
+            if t.points().is_empty() {
+                return Err(self.ui_error("no_segment", "commandbar-no-segment", json!({})));
+            }
+            if plancraft_render::tools::parse_length(text, t.unit).is_none() {
+                return Err(self.ui_error(
+                    "invalid_length",
+                    "commandbar-invalid-length",
+                    json!({ "text": text }),
+                ));
+            }
+            for _ in 0..t.typed().chars().count() {
+                self.gesture_input(gesture::Input::Backspace, None)?;
+            }
+            for c in text.chars() {
+                self.gesture_input(gesture::Input::Char(c), None)?;
+            }
+            return self.gesture_input(gesture::Input::Enter, None);
+        }
         let Tool::Wall(t) = &self.tool else {
             return Err(self.ui_error("no_segment", "commandbar-no-segment", json!({})));
         };
@@ -1055,6 +1206,18 @@ impl Desktop {
                     Pointer::Click(_) => ToolEvent::Click(world),
                 };
                 self.tool_event(ev)?;
+            }
+            (Tool::Gesture(_), Pointer::Move(_)) => {
+                self.gesture_input(gesture::Input::Move(world), None)?;
+            }
+            (Tool::Gesture(t), Pointer::Click(_)) => {
+                let host = t.host;
+                let hit = self.pick(px);
+                let host_hit = match host {
+                    Some(h) => self.host_hit(px, world, h),
+                    None => None,
+                };
+                self.gesture_input(gesture::Input::Click(world, host_hit), hit)?;
             }
             (Tool::Place(t), Pointer::Move(_)) => t.cursor = Some(world),
             (Tool::Place(t), Pointer::Click(_)) => {
@@ -1262,6 +1425,22 @@ impl Desktop {
                 _ => Ok(()),
             };
         }
+        if let Tool::Gesture(t) = &self.tool {
+            if key == "Escape" && t.points().is_empty() && t.typed().is_empty() {
+                self.select_tool();
+                return Ok(());
+            }
+            let input = match key {
+                "Enter" => gesture::Input::Enter,
+                "Escape" => gesture::Input::Escape,
+                "Backspace" => gesture::Input::Backspace,
+                k => match (k.chars().next(), k.chars().count()) {
+                    (Some(c), 1) => gesture::Input::Char(c),
+                    _ => return Ok(()),
+                },
+            };
+            return self.gesture_input(input, None);
+        }
         if matches!(self.tool, Tool::Select) && self.object_key(key)? {
             return Ok(());
         }
@@ -1280,7 +1459,7 @@ impl Desktop {
                 self.execute("selection.set", json!({ "doc": doc, "object_ids": [] }))?;
                 Ok(())
             }
-            Tool::Select | Tool::Place(_) | Tool::Apply(_) => Ok(()),
+            Tool::Select | Tool::Place(_) | Tool::Apply(_) | Tool::Gesture(_) => Ok(()),
             Tool::Wall(_) => self.tool_event(ev),
         }
     }
@@ -1351,6 +1530,7 @@ impl Desktop {
         let preview = match &self.tool {
             Tool::Wall(t) => t.preview(),
             Tool::Place(t) => t.preview(),
+            Tool::Gesture(t) => t.preview(),
             Tool::Select | Tool::Apply(_) => Vec::new(),
         };
         let ws = self.workspace.clone();
@@ -1398,6 +1578,7 @@ impl Desktop {
         let preview = match &self.tool {
             Tool::Wall(t) => t.preview(),
             Tool::Place(t) => t.preview(),
+            Tool::Gesture(t) => t.preview(),
             Tool::Select | Tool::Apply(_) => Vec::new(),
         };
         let mut canvas = self.canvas.take().ok_or_else(|| UiError {
@@ -1689,7 +1870,9 @@ impl Desktop {
         let phases = self.phases();
         let tool_state = match self.tool {
             Tool::Select => None,
-            Tool::Wall(_) | Tool::Place(_) | Tool::Apply(_) => self.created_state(),
+            Tool::Wall(_) | Tool::Place(_) | Tool::Apply(_) | Tool::Gesture(_) => {
+                self.created_state()
+            }
         };
         let v = self.view();
         let (project, path) = match &self.doc {
@@ -1714,6 +1897,7 @@ impl Desktop {
             cursor: self.cursor,
             drawing_length: match &self.tool {
                 Tool::Wall(t) => t.current_length(),
+                Tool::Gesture(t) => t.current_length(),
                 Tool::Select | Tool::Place(_) | Tool::Apply(_) => None,
             },
             assistants: self.assistants.load(Ordering::SeqCst),

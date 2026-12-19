@@ -17,6 +17,9 @@ pub struct ListInput {
     /// `layout`.
     #[serde(default)]
     pub trade: Option<String>,
+    /// Rend aussi la liste à plat des outils, avec leur commande et leur geste (S24.1/REQ-02).
+    #[serde(default)]
+    pub tools: bool,
 }
 
 /// Une commande dans la liste.
@@ -31,10 +34,22 @@ pub struct ListedCommand {
     pub tools: Vec<crate::tools::Tool>,
 }
 
+/// Un outil de la liste à plat (`tools: true`) : sa commande, son geste et les champs que le
+/// geste remplit.
+#[derive(Debug, Serialize, Deserialize, JsonSchema, PartialEq)]
+pub struct ListedTool {
+    pub command: String,
+    #[serde(flatten)]
+    pub tool: crate::tools::Tool,
+}
+
 /// Sortie de `command.list`.
 #[derive(Debug, Serialize, Deserialize, JsonSchema, PartialEq)]
 pub struct ListOutput {
     pub commands: Vec<ListedCommand>,
+    /// Outils déclarés, triés par métier puis rang ; seulement avec `tools: true`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tools: Vec<ListedTool>,
 }
 
 /// Entrée de `command.describe`.
@@ -125,7 +140,26 @@ fn list<C: Clone + 'static>(reg: &Registry<C>, input: Value) -> Result<Value, Co
             })
         })
         .collect();
-    Ok(serde_json::to_value(ListOutput { commands }).expect("liste sérialisable"))
+    let mut tools: Vec<ListedTool> = if input.tools {
+        reg.tools()
+            .filter(|(_, t)| input.trade.as_ref().is_none_or(|tr| &t.trade == tr))
+            .map(|(c, t)| ListedTool {
+                command: c.to_owned(),
+                tool: t.clone(),
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let trade_rank = |t: &str| crate::tools::TRADES.iter().position(|x| *x == t);
+    tools.sort_by(|a, b| {
+        (trade_rank(&a.tool.trade), a.tool.rank, &a.tool.id).cmp(&(
+            trade_rank(&b.tool.trade),
+            b.tool.rank,
+            &b.tool.id,
+        ))
+    });
+    Ok(serde_json::to_value(ListOutput { commands, tools }).expect("liste sérialisable"))
 }
 
 fn describe<C: Clone + 'static>(reg: &Registry<C>, input: Value) -> Result<Value, CommandError> {

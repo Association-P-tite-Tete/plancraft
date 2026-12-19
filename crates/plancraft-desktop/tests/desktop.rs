@@ -561,9 +561,10 @@ fn s14_9_rail_et_palette() {
         "outil gardé pour la chaîne suivante"
     );
 
-    // Un outil pas encore conduit à la souris est refusé avec un message.
+    // S24.1 : chaque outil déclaré est conduit par son geste ; un outil inconnu est refusé.
     d.set_mode("advanced").unwrap();
-    assert_eq!(d.set_tool("outlet").unwrap_err().code, "tool_unavailable");
+    d.set_tool("outlet").unwrap();
+    assert_eq!(d.status().tool, "outlet");
 }
 
 /// S14.9/REQ-08 : les palettes de l'interface (jeu d'essai des tests d'interface) sont celles du
@@ -830,8 +831,9 @@ fn outils_cuisine_et_toiture() {
 
     // Découpe : un clic sur le plan de travail pose un évier de la taille de la barre.
     d.set_tool("cutout").unwrap();
-    assert_eq!(d.status().command_bar.unwrap().apply, Some(false));
-    assert_eq!(d.apply_tool().unwrap_err().code, "point_required");
+    let bar = d.status().command_bar.unwrap();
+    assert_eq!(bar.apply, None);
+    assert_eq!(bar.hint.as_deref(), Some("gesture-hint-point"));
     let _ = render(&mut d);
     // Centre du plan de travail, lu dans son contour.
     let list = d.execute("kitchen.list", json!({ "doc": doc })).unwrap();
