@@ -39,3 +39,9 @@ crates/plancraft-commands/src/library.rs | {} : symbole de plan vide
 crates/plancraft-commands/src/library.rs | {} : taille nulle
 crates/plancraft-commands/src/library.rs | {} : vignette absente
 crates/plancraft-commands/src/library.rs | {} : « {key} » absent en {lang}
+
+# Contrôle de complétude du registre (S26.5) : diagnostics pour les contributeurs qui ajoutent
+# des commandes (CI, `plancraft docs audit`, mode avancé), jamais montrés dans l'interface.
+crates/plancraft-commands/src/audit.rs
+crates/plancraft-cli/src/main.rs | {} commandes contrôlées, {failing} manque(s) hors exceptions, {excepted} admis par les exceptions
+crates/plancraft-cli/src/main.rs | 0 manque hors exceptions
