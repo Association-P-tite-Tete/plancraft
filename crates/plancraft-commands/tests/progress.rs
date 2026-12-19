@@ -76,7 +76,8 @@ fn s02_6_req02_marquage_long_running() {
         .output;
     assert_eq!(d["long_running"], true);
     // Commandes publiées longues : les exports (S12.2), l'import de fond de plan (S12.1),
-    // l'import DXF et la conversion DWG (S12.4), l'import d'objets 3D (S12.5) ; rendu HD et
+    // l'import DXF et la conversion DWG (S12.4), l'import d'objets 3D (S12.5),
+    // l'import .sh3d (S12.6) ; rendu HD et
     // autres imports viendront ensuite.
     let published = registry();
     let long: Vec<&str> = published
@@ -90,6 +91,7 @@ fn s02_6_req02_marquage_long_running() {
             "export.ifc",
             "import.dxf",
             "import.model",
+            "import.sh3d",
             "io.dwg.convert",
             "underlay.import"
         ]
