@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Détecte les segments rectilignes d'un calque de fond calé et les regroupe en murs probables (axe, épaisseur), en mm du projet.",
+  "errors": [
+    "asset_not_found",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_underlay_file",
+    "underlay_not_calibrated",
+    "underlay_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "angle_snap_deg": {
+        "description": "Pas d'angle, en degrés (ex. 90 ou 45) : les segments presque orientés sur un multiple\nsont redressés (à moins de la moitié du pas, 5° au plus).",
+        "format": "double",
+        "maximum": 180.0,
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "min_length_mm": {
+        "description": "Longueur minimale des segments rendus, en mm (100 par défaut).",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "underlay_id": {
+        "description": "Calque de fond calé (`underlay.calibrate`).",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "underlay_id"
+    ],
+    "title": "DetectInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "DetectedSegment": {
+        "properties": {
+          "a": {
+            "description": "Extrémités en mm du projet.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "b": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "confidence": {
+            "description": "Confiance de 0 à 1 (1 pour un trait vectoriel).",
+            "format": "double",
+            "type": "number"
+          },
+          "kind": {
+            "$ref": "#/$defs/SegmentKind"
+          },
+          "width_mm": {
+            "description": "Largeur du trait en mm (0 pour un trait vectoriel ou un bord).",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "confidence",
+          "kind",
+          "width_mm"
+        ],
+        "type": "object"
+      },
+      "LineSource": {
+        "description": "Source des segments.",
+        "oneOf": [
+          {
+            "const": "vector",
+            "description": "Traits vectoriels (PDF vectoriel, DXF) : exacts.",
+            "type": "string"
+          },
+          {
+            "const": "raster",
+            "description": "Détection dans l'image (scan, photo, PDF d'image).",
+            "type": "string"
+          }
+        ]
+      },
+      "SegmentKind": {
+        "description": "Nature d'un segment.",
+        "oneOf": [
+          {
+            "const": "stroke",
+            "description": "Axe d'un trait dessiné.",
+            "type": "string"
+          },
+          {
+            "const": "edge",
+            "description": "Bord d'une zone pleine (mur poché, remplissage).",
+            "type": "string"
+          }
+        ]
+      },
+      "WallCandidateOut": {
+        "properties": {
+          "axis": {
+            "description": "Axe probable du mur, en mm du projet.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "confidence": {
+            "description": "Confiance de 0 à 1.",
+            "format": "double",
+            "type": "number"
+          },
+          "thickness_mm": {
+            "description": "Épaisseur estimée, en mm.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "axis",
+          "thickness_mm",
+          "confidence"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "segments": {
+        "description": "Segments rectilignes, du plus long au plus court.",
+        "items": {
+          "$ref": "#/$defs/DetectedSegment"
+        },
+        "type": "array"
+      },
+      "source": {
+        "$ref": "#/$defs/LineSource"
+      },
+      "wall_candidates": {
+        "description": "Paires de traits parallèles proches : murs probables, du plus sûr au moins sûr.",
+        "items": {
+          "$ref": "#/$defs/WallCandidateOut"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "source",
+      "segments",
+      "wall_candidates"
+    ],
+    "title": "DetectOutput",
+    "type": "object"
+  },
+  "title": "underlay.detect_lines"
+}

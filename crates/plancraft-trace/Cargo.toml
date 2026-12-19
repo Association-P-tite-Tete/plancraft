@@ -1,0 +1,13 @@
+[package]
+name = "plancraft-trace"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Décalque assisté de PlanCraft : segments d'un fond de plan, candidats murs, cotes lues, comparaison de deux projets"
+
+[dependencies]
+plancraft-geom = { version = "0.0.1", path = "../plancraft-geom" }
+plancraft-model = { version = "0.0.1", path = "../plancraft-model" }
+schemars = { version = "1.2.3", features = ["uuid1"] }
+serde = { version = "1.0.229", features = ["derive"] }

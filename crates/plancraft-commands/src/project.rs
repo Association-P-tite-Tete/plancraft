@@ -735,6 +735,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::imported::register_commands(reg)?;
     crate::mode::register(reg)?;
     crate::theme::register(reg)?;
+    crate::icon::register(reg)?;
     crate::block::register(reg)?;
     crate::describe::register(reg)?;
     crate::layer::register(reg)?;
@@ -757,6 +758,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::schedule::register(reg)?;
     crate::proposal::register(reg)?;
     crate::underlay::register(reg)?;
+    crate::trace::register(reg)?;
     crate::dxf::register(reg)?;
     crate::selection::register(reg)?;
     crate::history::register(reg)

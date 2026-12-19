@@ -5,3 +5,5 @@ underlay-import-progress = Lecture du fond de plan
 underlay-calibrate-summary = Cale un calque de fond : deux points de l'image et leur distance réelle donnent l'échelle ; un angle et une ancre l'orientent et le placent.
 underlay-update-summary = Règle l'opacité, le verrou, la visibilité ou la position d'un calque de fond.
 underlay-delete-summary = Supprime un calque de fond.
+underlay-detect-lines-summary = Détecte les segments rectilignes d'un calque de fond calé et les regroupe en murs probables (axe, épaisseur), en mm du projet.
+underlay-read-dimensions-summary = Lit les textes de cote d'une page de PDF vectoriel : texte, valeur en mm et position.

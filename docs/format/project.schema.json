@@ -127,6 +127,130 @@
         }
       ]
     },
+    "Appliance": {
+      "additionalProperties": false,
+      "description": "Appareil électroménager (S10.3) : boîte paramétrique. Repère local : origine au centre de\nl'emprise ; +y = devant. Encastré dans un meuble, il en suit la position ; posé sur un plan\nde travail (plaque, évier), il est lié à sa découpe.",
+      "properties": {
+        "cutout_id": {
+          "description": "Découpe liée du plan de travail.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "depth": {
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "elevation": {
+          "description": "Hauteur du dessous au-dessus du sol fini, en mm.",
+          "format": "double",
+          "type": "number"
+        },
+        "height": {
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "host_cabinet_id": {
+          "description": "Meuble hôte (encastrement).",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ApplianceKind"
+        },
+        "point": {
+          "description": "Centre de l'emprise en plan, en mm dans le repère du niveau.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "rotation_deg": {
+          "description": "Orientation en degrés : à 0°, le devant regarde vers +y.",
+          "format": "double",
+          "type": "number"
+        },
+        "width": {
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "worktop_id": {
+          "description": "Plan de travail qui le porte.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "point",
+        "width",
+        "depth",
+        "height"
+      ],
+      "type": "object"
+    },
+    "ApplianceKind": {
+      "description": "Type d'appareil électroménager (S10.3).",
+      "oneOf": [
+        {
+          "enum": [
+            "oven",
+            "microwave"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "hob",
+          "description": "Plaque de cuisson.",
+          "type": "string"
+        },
+        {
+          "const": "hood",
+          "description": "Hotte.",
+          "type": "string"
+        },
+        {
+          "const": "fridge",
+          "description": "Réfrigérateur.",
+          "type": "string"
+        },
+        {
+          "const": "freezer",
+          "description": "Congélateur.",
+          "type": "string"
+        },
+        {
+          "const": "dishwasher",
+          "description": "Lave-vaisselle.",
+          "type": "string"
+        },
+        {
+          "const": "sink",
+          "description": "Évier.",
+          "type": "string"
+        }
+      ]
+    },
     "AreaUnit": {
       "description": "Unité de surface affichée.",
       "enum": [
@@ -2054,6 +2178,13 @@
       "additionalProperties": false,
       "description": "Niveau du projet. Un demi-niveau est un niveau ordinaire à altitude intermédiaire.",
       "properties": {
+        "appliances": {
+          "description": "Électroménager du niveau (S10.3) : dans un meuble, sur un plan de travail ou en pose libre.",
+          "items": {
+            "$ref": "#/$defs/Appliance"
+          },
+          "type": "array"
+        },
         "cabinets": {
           "description": "Meubles de cuisine du niveau (S10.1) : caissons paramétriques et fileurs.",
           "items": {
@@ -4769,6 +4900,10 @@
         "asset_id": {
           "description": "Ressource du projet (empreinte SHA-256) : image PNG, JPEG, WebP ou document PDF.",
           "type": "string"
+        },
+        "calibrated": {
+          "description": "Calé à l'échelle (S13.1) : par `underlay.calibrate`, par une échelle donnée à l'import ou\nà la mise à jour, ou fond vectoriel DXF (mis à l'échelle par ses unités). Un fond non calé\nne se décalque pas.",
+          "type": "boolean"
         },
         "height_px": {
           "description": "Hauteur de l'image en pixels.",

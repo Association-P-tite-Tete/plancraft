@@ -795,6 +795,9 @@ pub struct Level {
     /// Plans de travail du niveau (S10.2), avec leurs découpes et leur crédence.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub worktops: Vec<Worktop>,
+    /// Électroménager du niveau (S10.3) : dans un meuble, sur un plan de travail ou en pose libre.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub appliances: Vec<Appliance>,
 }
 
 /// Forme d'une toiture simple (S15.4).
@@ -1099,6 +1102,11 @@ pub struct Underlay {
     /// l'image (un pixel = un millimètre du dessin). Absent pour une image ou un PDF.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vector: Option<VectorUnderlay>,
+    /// Calé à l'échelle (S13.1) : par `underlay.calibrate`, par une échelle donnée à l'import ou
+    /// à la mise à jour, ou fond vectoriel DXF (mis à l'échelle par ses unités). Un fond non calé
+    /// ne se décalque pas.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub calibrated: bool,
 }
 
 /// Contenu d'un fond vectoriel (S12.4/REQ-06).
@@ -1136,6 +1144,11 @@ pub struct VectorPath {
 }
 
 impl Underlay {
+    /// Calé à l'échelle : calage explicite ou fond vectoriel (S13.1/REQ-10).
+    pub fn is_calibrated(&self) -> bool {
+        self.calibrated || self.vector.is_some()
+    }
+
     /// Point du projet (mm) du pixel `px = [u, v]` de l'image.
     pub fn to_project(&self, px: [f64; 2]) -> [f64; 2] {
         let (s, c) = self.rotation_deg.to_radians().sin_cos();
@@ -1710,6 +1723,60 @@ pub struct Cabinet {
     pub style: Option<String>,
 }
 
+/// Type d'appareil électroménager (S10.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ApplianceKind {
+    /// Plaque de cuisson.
+    Hob,
+    Oven,
+    Microwave,
+    /// Hotte.
+    Hood,
+    /// Réfrigérateur.
+    Fridge,
+    /// Congélateur.
+    Freezer,
+    /// Lave-vaisselle.
+    Dishwasher,
+    /// Évier.
+    Sink,
+}
+
+/// Appareil électroménager (S10.3) : boîte paramétrique. Repère local : origine au centre de
+/// l'emprise ; +y = devant. Encastré dans un meuble, il en suit la position ; posé sur un plan
+/// de travail (plaque, évier), il est lié à sa découpe.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Appliance {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub kind: ApplianceKind,
+    /// Centre de l'emprise en plan, en mm dans le repère du niveau.
+    pub point: [f64; 2],
+    /// Orientation en degrés : à 0°, le devant regarde vers +y.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub rotation_deg: f64,
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    #[schemars(range(min = 1.0))]
+    pub depth: f64,
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
+    /// Hauteur du dessous au-dessus du sol fini, en mm.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub elevation: f64,
+    /// Meuble hôte (encastrement).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_cabinet_id: Option<ProjectId>,
+    /// Plan de travail qui le porte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktop_id: Option<ProjectId>,
+    /// Découpe liée du plan de travail.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cutout_id: Option<ProjectId>,
+}
+
 /// Plan de travail de cuisine (S10.2) : il couvre des meubles bas du niveau. Seuls ses réglages
 /// sont enregistrés ; son contour (union des emprises des meubles couverts, débords compris, murs
 /// déduits) et ses joints se calculent à la lecture, et suivent donc les meubles.
@@ -2207,6 +2274,7 @@ impl Project {
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
                 worktops: Vec::new(),
+                appliances: Vec::new(),
             }],
             info: ProjectInfo::default(),
             site: Site::default(),

@@ -5,3 +5,5 @@ underlay-import-progress = Reading the underlay
 underlay-calibrate-summary = Calibrates an underlay: two image points and their real distance set the scale; an angle and an anchor orient and place it.
 underlay-update-summary = Sets the opacity, lock, visibility or position of an underlay.
 underlay-delete-summary = Deletes an underlay.
+underlay-detect-lines-summary = Detects the straight segments of a calibrated underlay and groups them into likely walls (axis, thickness), in project millimetres.
+underlay-read-dimensions-summary = Reads the dimension texts of a vector PDF page: text, value in mm and position.
