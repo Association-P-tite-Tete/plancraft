@@ -34,11 +34,13 @@
 //! assert_eq!(out.output["text"], "salut");
 //! ```
 
+pub mod active_tool;
 pub mod annotation;
 pub mod appliance;
 pub mod autosave;
 pub mod block;
 mod builtin;
+pub mod cadastre;
 pub mod ceiling;
 mod command;
 pub mod confirm;
@@ -56,6 +58,8 @@ pub mod file;
 pub mod fs;
 pub mod help;
 pub mod history;
+#[cfg(not(target_arch = "wasm32"))]
+mod http;
 pub mod i18n;
 pub mod i18n_catalog;
 pub mod icon;

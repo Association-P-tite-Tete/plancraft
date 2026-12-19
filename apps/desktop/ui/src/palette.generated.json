@@ -65,6 +65,16 @@
           "id": "stair",
           "level": "simple",
           "rank": 60
+        },
+        {
+          "available": true,
+          "command": "roof.generate",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "roof",
+          "id": "roof",
+          "level": "simple",
+          "rank": 70
         }
       ]
     },
@@ -269,7 +279,7 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "kitchen.worktop.create",
           "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
           "help_id": "guide.kitchen",
@@ -277,6 +287,26 @@
           "id": "worktop",
           "level": "simple",
           "rank": 20
+        },
+        {
+          "available": true,
+          "command": "kitchen.cutout.add",
+          "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
+          "help_id": "guide.kitchen",
+          "icon": "cutout",
+          "id": "cutout",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "kitchen.backsplash.create",
+          "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
+          "help_id": "guide.kitchen",
+          "icon": "backsplash",
+          "id": "backsplash",
+          "level": "simple",
+          "rank": 26
         },
         {
           "available": false,
@@ -390,6 +420,16 @@
           "id": "stair",
           "level": "simple",
           "rank": 60
+        },
+        {
+          "available": true,
+          "command": "roof.generate",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "roof",
+          "id": "roof",
+          "level": "simple",
+          "rank": 70
         }
       ]
     },
@@ -544,7 +584,7 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "kitchen.worktop.create",
           "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
           "help_id": "guide.kitchen",
@@ -552,6 +592,26 @@
           "id": "worktop",
           "level": "simple",
           "rank": 20
+        },
+        {
+          "available": true,
+          "command": "kitchen.cutout.add",
+          "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
+          "help_id": "guide.kitchen",
+          "icon": "cutout",
+          "id": "cutout",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "kitchen.backsplash.create",
+          "help": "Posez les meubles bas, hauts et colonnes avec kitchen.cabinet.place, ou une rangée entière le long d'un mur avec kitchen.run.create.",
+          "help_id": "guide.kitchen",
+          "icon": "backsplash",
+          "id": "backsplash",
+          "level": "simple",
+          "rank": 26
         },
         {
           "available": false,

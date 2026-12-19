@@ -8,7 +8,26 @@ use serde::Serialize;
 
 /// Outils que l'application sait conduire à la souris ; les autres sont montrés, mais grisés
 /// (ils restent accessibles par la ligne de commande et par un assistant).
-pub const INTERACTIVE: &[&str] = &["wall", "partition"];
+pub const INTERACTIVE: &[&str] = &[
+    "wall",
+    "partition",
+    "worktop",
+    "cutout",
+    "backsplash",
+    "roof",
+];
+
+/// Outils exécutés d'un geste (voir `ApplyTool`), avec leur commande.
+pub const APPLY: &[&str] = &["worktop", "cutout", "backsplash", "roof"];
+
+/// Outil `name` exécuté d'un geste : identifiant et commande, statiques.
+pub fn apply_tool(name: &str) -> Option<(&'static str, &'static str)> {
+    APPLY.contains(&name).then_some(())?;
+    plancraft_commands::tools::TOOLS
+        .iter()
+        .find(|t| t.id == name)
+        .map(|t| (t.id, t.command))
+}
 
 /// Un outil de la palette.
 #[derive(Debug, Clone, PartialEq, Serialize)]

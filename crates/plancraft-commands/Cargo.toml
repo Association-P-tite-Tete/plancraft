@@ -28,3 +28,11 @@ pulldown-cmark = { version = "0.13.6", default-features = false, features = ["ht
 
 [dev-dependencies]
 plancraft-model = { path = "../plancraft-model" }
+
+# Client HTTP des services publics en ligne (cadastre, S20.2), hors navigateur : rustls avec
+# ring (pas aws-lc, dont la licence OpenSSL n'est pas admise) et certificats du système lus par
+# rustls-native-certs (pas de liste de certificats embarquée : licence CDLA non admise).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "0.8.5"
+ureq = { version = "3.6.0", default-features = false, features = ["gzip", "rustls-no-provider"] }

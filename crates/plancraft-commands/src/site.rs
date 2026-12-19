@@ -95,7 +95,7 @@ impl Mutation<Workspace> for SiteRestore {
     }
 }
 
-fn restore(doc: &str, site: Site) -> Inverse {
+pub(crate) fn restore(doc: &str, site: Site) -> Inverse {
     Inverse::new(
         SiteRestore::NAME,
         RestoreInput {
@@ -223,7 +223,11 @@ impl Mutation<Workspace> for ParcelSet {
         };
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let before = p.site.clone();
-        p.site.parcel = Some(Parcel { id, polygon: ring });
+        p.site.parcel = Some(Parcel {
+            id,
+            polygon: ring,
+            source: None,
+        });
         Ok(Done {
             output,
             inverse: restore(&input.doc, before),

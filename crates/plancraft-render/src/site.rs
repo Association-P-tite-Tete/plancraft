@@ -1,5 +1,6 @@
 //! Terrain en plan (S20.1) : contour de la parcelle au rez-de-chaussée, flèche nord sur chaque
-//! niveau quand le nord est réglé (REQ-06).
+//! niveau quand le nord est réglé (REQ-06) ; emprises des bâtiments existants importées du
+//! cadastre (S20.2/REQ-04), catégorie `site_building`, avec la parcelle.
 
 use plancraft_model::{Level, LevelKind, Project, ProjectId};
 
@@ -49,6 +50,20 @@ pub fn items(p: &Project, level: &Level, drawn: &[Item]) -> Vec<Item> {
                 layers: Vec::new(),
                 stroke: true,
             });
+            for (i, b) in p.site.reference_buildings.iter().enumerate() {
+                let mut closed = b.polygon.clone();
+                closed.push(b.polygon[0]);
+                out.push(Item {
+                    text: None,
+                    object_id: parcel.id,
+                    level_id: level.id,
+                    category: "site_building".into(),
+                    version: version(&closed, 0xb417 ^ i as u64),
+                    shape: Shape::Polyline(closed),
+                    layers: Vec::new(),
+                    stroke: true,
+                });
+            }
         }
     }
     let Some(angle) = p.site.north_deg else {
