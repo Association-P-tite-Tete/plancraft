@@ -641,25 +641,29 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "x-plancraft-personal": "client_address"
         },
         "email": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "x-plancraft-personal": "email"
         },
         "name": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "x-plancraft-personal": "client_name"
         },
         "phone": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "x-plancraft-personal": "phone"
         }
       },
       "type": "object"
@@ -3095,6 +3099,14 @@
           ],
           "description": "Phase de création donnée aux objets créés (S16.2/REQ-02) ; absente : neuf."
         },
+        "cadastral_refs": {
+          "description": "Références cadastrales du bien (« AB 123 »…). Donnée personnelle (S11.9).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-plancraft-personal": "cadastral_refs"
+        },
         "client": {
           "anyOf": [
             {
@@ -3128,7 +3140,8 @@
               "type": "null"
             }
           ],
-          "description": "Adresse du chantier, distincte de celle du client (REQ-07)."
+          "description": "Adresse du chantier, distincte de celle du client (REQ-07). Donnée personnelle\n(S11.9).",
+          "x-plancraft-personal": "site_address"
         }
       },
       "type": "object"

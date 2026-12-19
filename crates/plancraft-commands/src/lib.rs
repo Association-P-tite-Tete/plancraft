@@ -35,6 +35,7 @@
 //! ```
 
 pub mod annotation;
+pub mod anonymize;
 pub mod appliance;
 pub mod autosave;
 pub mod block;

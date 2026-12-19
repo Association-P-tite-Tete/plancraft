@@ -1957,3 +1957,17 @@ fn s13_3_variantes_v47() {
     assert_eq!(back, p);
     assert_eq!(plancraft_model::variant::active(&back), main);
 }
+
+/// S11.9 : références cadastrales de la fiche du projet (format v48), relues à l'identique ;
+/// migration v47 → v48 sans réécriture.
+#[test]
+fn s11_9_references_cadastrales_v48() {
+    let v47 = json!({"info": {}});
+    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
+    let mut p = sample();
+    p.info.cadastral_refs = vec!["AB 123".into(), "AB 124".into()];
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["info"]["cadastral_refs"][1], "AB 124");
+}
