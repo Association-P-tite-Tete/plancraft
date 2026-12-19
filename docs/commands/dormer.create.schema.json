@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée une lucarne (jacobine, rampante ou chien-assis) qui perce un pan de toiture.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "dormer_out_of_plane",
+    "invalid_input",
+    "invalid_slope",
+    "no_exterior_walls",
+    "roof_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "DormerKind": {
+        "description": "Forme d'une lucarne (S15.1).",
+        "oneOf": [
+          {
+            "const": "gable",
+            "description": "Jacobine : toit à deux pans, faîtage perpendiculaire à l'égout, pignon en façade.",
+            "type": "string"
+          },
+          {
+            "const": "shed",
+            "description": "Rampante : toit à un pan dans le sens du pan, moins pentu.",
+            "type": "string"
+          },
+          {
+            "const": "reverse",
+            "description": "Chien-assis : toit à un pan en pente inverse de celle du toit.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "dormer_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "height_mm": {
+        "description": "Hauteur de la façade au-dessus du pan, en mm.",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "kind": {
+        "$ref": "#/$defs/DormerKind",
+        "description": "`gable` (jacobine), `shed` (rampante) ou `reverse` (chien-assis).",
+        "x-plancraft-mode": "simple"
+      },
+      "plane_id": {
+        "description": "Numéro du côté qui porte le pan percé.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      },
+      "position": {
+        "description": "Milieu du pied de la façade, en plan `[x, y]`.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "roof_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "slope_deg": {
+        "description": "Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine), un tiers du pan\n(rampante, 5 au moins) ou 15 (chien-assis).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "width_mm": {
+        "description": "Largeur de la façade, en mm.",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "roof_id",
+      "plane_id",
+      "kind",
+      "position",
+      "width_mm",
+      "height_mm"
+    ],
+    "title": "DormerCreateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "dormer_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "dormer_id"
+    ],
+    "title": "DormerOutput",
+    "type": "object"
+  },
+  "title": "dormer.create"
+}
