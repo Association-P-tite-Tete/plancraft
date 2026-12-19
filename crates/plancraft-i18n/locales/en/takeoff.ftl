@@ -19,6 +19,7 @@ takeoff-category-window = Window
 takeoff-category-stair = Staircase
 takeoff-category-electrical = Electrical device
 takeoff-category-finish = Finish
+takeoff-category-finish-zone = Wall covering
 takeoff-category-partial-demolition = Partial wall demolition
 takeoff-category-infill = Opening infill
 takeoff-phase-kept = Existing kept
