@@ -67,6 +67,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
 | Bibliothèque d'objets (`library.*`) | [`library.imported.delete`](#libraryimporteddelete), [`library.list`](#librarylist), [`library.place`](#libraryplace), [`library.search`](#librarysearch), [`library.thumbnail`](#librarythumbnail) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
+| Formats régionaux (`locale.*`) | [`locale.format`](#localeformat), [`locale.parse`](#localeparse) |
 | Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
 | Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore) |
 | Modes simple et avancé (`mode.*`) | [`mode.get`](#modeget), [`mode.set`](#modeset) |
@@ -92,6 +93,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Sélection partagée (`selection.*`) | [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
 | Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.revision.list`](#sheetrevisionlist), [`sheet.update`](#sheetupdate) |
 | Terrain (`site.*`) | [`site.get`](#siteget), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
+| Esquisse par blocs de pièces (`sketch.*`) | [`sketch.convert`](#sketchconvert), [`sketch.create`](#sketchcreate), [`sketch.delete`](#sketchdelete), [`sketch.list`](#sketchlist), [`sketch.restore`](#sketchrestore), [`sketch.update`](#sketchupdate) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
@@ -3792,6 +3794,7 @@ Entrée :
 | `roofs` | tableau de Roof ou `null` | non | Toitures (S15.4), pour rétablir un niveau supprimé. |
 | `room_counter` | entier ou `null` (min 0) | non | Compteur de pièces à remettre (annulation de `level.delete`). |
 | `rooms` | tableau de Room ou `null` | non | Pièces à remettre sur le niveau (annulation de `level.delete`). |
+| `sketch_blocks` | tableau de SketchBlock ou `null` | non | Blocs d'esquisse (S13.6), pour rétablir un niveau supprimé. |
 | `slab_openings` | tableau de SlabOpening ou `null` | non | Trémies à remettre (annulation de `level.delete`). |
 | `slabs` | tableau de Slab ou `null` | non | Planchers à remettre (annulation de `level.delete`) ; par défaut le plancher du niveau (S04.1/REQ-01). |
 | `stairs` | tableau de Stair ou `null` | non | Escaliers (S04.3), pour rétablir un niveau supprimé. |
@@ -4235,6 +4238,72 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/lining.list.schema.json`](commands/lining.list.schema.json)
+
+## Formats régionaux (`locale.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `locale.format` | read | Écrit un nombre, une date ou un montant selon une locale (séparateurs, ordre des dates, symbole de la devise), d'après les données CLDR. |
+| `locale.parse` | read | Lit un nombre saisi avec le séparateur décimal et les séparateurs de milliers d'une locale, et le renvoie sous forme neutre. |
+
+### `locale.format`
+
+**read** : Écrit un nombre, une date ou un montant selon une locale (séparateurs, ordre des dates, symbole de la devise), d'après les données CLDR.
+
+- En bref : entrée `{locale, kind: number|date|currency, value, currency?, style?}` ; sortie `{text}` ; lecture seule
+- Données CLDR compilées (ICU4X, version CLDR notée dans `plancraft_i18n::format::CLDR_VERSION`) ; locale BCP 47 d'une langue livrée (`fr`, `en`), toute région : `fr-FR`, `fr-BE`, `fr-CH`, `fr-CA`, `fr-LU`, `en-US`, `en-GB`
+- `number` : `value` nombre JSON ou texte décimal, chiffres gardés sans arrondi (`1234.5` → `1 234,5` en fr-FR, `1'234,5` en fr-CH, `1,234.5` en en-US). Séparateurs CLDR exacts : espace fine insécable U+202F en fr-FR et fr-BE, espace insécable U+00A0 en fr-CA
+- `date` : `value` date ISO 8601 `AAAA-MM-JJ` ; `style` `short` (par défaut, année entière : `05/12/2026`, `12/5/2026`) ou `long` (`5 décembre 2026`)
+- `currency` : `currency` ISO 4217 obligatoire ; arrondi à l'unité mineure de la devise (demi loin de zéro), symbole placé selon la locale (`1 234,50 €`, `€1,234.50`)
+- Les valeurs du projet restent neutres (INV-9) : seul le texte dépend de la locale
+- Erreurs : `unknown_locale` (étiquette invalide ou langue sans catalogue), `invalid_value` (`path` : `/value` ou `/currency`)
+- Story : S22.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `currency` | texte ou `null` | non | Devise ISO 4217 (`EUR`), obligatoire pour `currency`. |
+| `kind` | `number`, `date`, `currency` | oui | `number`, `date` ou `currency`. |
+| `locale` | texte | oui | Locale BCP 47 (`fr-CH`) d'une langue livrée (`fr`, `en`). |
+| `style` | `short`, `long` ou `null` | non | Style d'une date : `short` (par défaut) ou `long`. |
+| `value` | valeur JSON | oui | Valeur neutre : nombre JSON ou texte décimal (`"1234.50"`) ; date ISO 8601 (`2026-12-05`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `text` | texte | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`, `invalid_value`, `unknown_locale`.
+
+Schéma : [`commands/locale.format.schema.json`](commands/locale.format.schema.json)
+
+### `locale.parse`
+
+**read** : Lit un nombre saisi avec le séparateur décimal et les séparateurs de milliers d'une locale, et le renvoie sous forme neutre.
+
+- En bref : entrée `{locale, text}` ; sortie `{value}` : nombre saisi, rendu sous forme neutre exacte (`2,5` → `"2.5"`) ; lecture seule
+- Accepte le séparateur décimal de la locale, et le point quand il ne sert pas aux milliers ; séparateur de milliers et espaces seulement entre groupes de trois chiffres (`2,5` refusé en en-US)
+- Erreurs : `unknown_locale`, `invalid_value`
+- Story : S22.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `locale` | texte | oui | Locale BCP 47 (`fr-FR`) d'une langue livrée. |
+| `text` | texte | oui | Nombre saisi (`2,5`, `1 234,5`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `value` | texte | oui | Nombre lu, forme neutre exacte (`2.5`). |
+
+Erreurs : `command_not_found`, `invalid_input`, `invalid_value`, `unknown_locale`.
+
+Schéma : [`commands/locale.parse.schema.json`](commands/locale.parse.schema.json)
 
 ## Lots (`lot.*`)
 
@@ -8302,6 +8371,190 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/site.set_north.schema.json`](commands/site.set_north.schema.json)
+
+## Esquisse par blocs de pièces (`sketch.*`)
+
+Esquisse d'un niveau en blocs de pièces (`Level.sketch_blocks`) : chaque bloc est le contour
+intérieur d'une future pièce (côtés horizontaux ou verticaux), avec un nom et un usage. Les blocs se
+posent en s'accrochant aux blocs voisins, puis `sketch.convert` les remplace par des murs
+extérieurs, des cloisons et des pièces nommées. Le domaine s'appelle `sketch` parce que `block.*`
+désigne la bibliothèque de l'utilisateur (S14.5).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `sketch.convert` | write | Convertit les blocs d'esquisse en murs extérieurs, cloisons et pièces nommées, en gardant leurs dimensions intérieures. |
+| `sketch.create` | write | Pose un bloc de pièce dans l'esquisse d'un niveau (contour intérieur, nom, usage), accroché aux blocs voisins. |
+| `sketch.delete` | write | Supprime un bloc d'esquisse. |
+| `sketch.list` | read | Liste les blocs d'esquisse avec leur surface. |
+| `sketch.restore` | write | Remet les blocs d'esquisse d'un niveau (annulation des commandes d'esquisse). |
+| `sketch.update` | write | Déplace, redimensionne, renomme un bloc d'esquisse ou change son usage. |
+
+### `sketch.convert`
+
+**write** : Convertit les blocs d'esquisse en murs extérieurs, cloisons et pièces nommées, en gardant leurs dimensions intérieures.
+
+- En bref : entrée `{doc, level_id, block_ids?, exterior_type_id?, partition_type_id?, wall_ids?}` ; sortie `{walls, rooms}` (murs extérieurs puis cloisons ; pièces dans l'ordre des blocs) ; inverse : `command.sequence` qui retire murs et pièces et rend les blocs, en une étape
+- Les blocs gardent leurs dimensions intérieures : le contour extérieur devient la face intérieure des murs extérieurs (corps vers l'extérieur) ; deux blocs voisins sont écartés de l'épaisseur de la cloison, posée sur l'axe de l'écart ; les pièces détectées prennent le nom et l'usage de leur bloc ; les blocs convertis quittent l'esquisse ; les murs déjà présents ne changent pas
+- Erreurs : `doc_not_found`, `level_not_found`, `block_not_found`, `blocks_overlap` (paramètre `block_ids` : les blocs en cause), `invalid_polygon`, `walltype_not_found`, `wall_too_short`
+- Story : S13.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `block_ids` | tableau de texte ou `null` | non | Blocs à convertir ; par défaut tous ceux du niveau. |
+| `doc` | texte | oui | Document visé. |
+| `exterior_type_id` | texte ou `null` | non | Type des murs extérieurs ; par défaut des murs de l'épaisseur des préférences du projet. |
+| `level_id` | texte | oui | Niveau des blocs. |
+| `partition_type_id` | texte ou `null` | non | Type des cloisons ; par défaut la cloison 72/48. |
+| `wall_ids` | tableau de texte ou `null` | non | Identifiants imposés des murs créés, dans l'ordre de la sortie (rejeu). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `rooms` | tableau de texte | oui | Pièces des blocs, dans l'ordre des blocs convertis. |
+| `walls` | tableau de texte | oui | Murs créés : murs extérieurs puis cloisons. |
+
+Erreurs : `block_not_found`, `blocks_overlap`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `level_not_found`, `wall_too_short`, `walltype_not_found`.
+
+Schéma : [`commands/sketch.convert.schema.json`](commands/sketch.convert.schema.json)
+
+### `sketch.create`
+
+**write** : Pose un bloc de pièce dans l'esquisse d'un niveau (contour intérieur, nom, usage), accroché aux blocs voisins.
+
+- En bref : entrée `{doc, level_id, points, name, usage?, snap?, block_id?}` ; les côtés à moins de `snap` mm (défaut 100, 0 : sans) des côtés d'un bloc voisin s'y posent (translation du bloc) ; sortie `{block_id, points, area_mm2}` ; inverse : `sketch.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_polygon` (moins de 4 sommets, côté oblique ou nul), `invalid_input` (nom vide après retrait des espaces, identifiant déjà pris, `snap` négatif)
+- Story : S13.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `block_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui | Niveau de l'esquisse. |
+| `name` | texte | oui | Nom de la pièce (« Séjour »). |
+| `points` | tableau de tableau de nombre | oui | Contour intérieur de la pièce `[x, y]` en mm, côtés horizontaux ou verticaux (au moins 4 sommets). |
+| `snap` | nombre ou `null` (min 0.0) | non | Distance en mm sous laquelle les côtés se posent sur ceux des blocs voisins (défaut 100 ; 0 : pas d'accrochage). |
+| `usage` | `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`, `shower_room`, `wc`, `hallway`, `entrance`, `laundry`, `storage`, `dressing`, `garage`, `cellar`, `attic`, `technical_room`, `veranda`, `other` ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Surface intérieure du bloc, en mm² (REQ-02). |
+| `block_id` | texte | oui |  |
+| `points` | tableau de tableau de nombre | oui | Contour posé, après accrochage. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `level_not_found`.
+
+Schéma : [`commands/sketch.create.schema.json`](commands/sketch.create.schema.json)
+
+### `sketch.delete`
+
+**write** : Supprime un bloc d'esquisse.
+
+- En bref : entrée `{doc, block_id}` ; sortie `{}` ; inverse : `sketch.restore`
+- Erreurs : `doc_not_found`, `block_not_found`
+- Story : S13.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `block_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `block_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/sketch.delete.schema.json`](commands/sketch.delete.schema.json)
+
+### `sketch.list`
+
+**read** : Liste les blocs d'esquisse avec leur surface.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{blocks: [{block_id, level_id, name, usage?, points, area_mm2}], total_mm2}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S13.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Niveau ; par défaut tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `blocks` | tableau de BlockInfo | oui |  |
+| `total_mm2` | nombre | oui | Surface totale des blocs listés, en mm². |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/sketch.list.schema.json`](commands/sketch.list.schema.json)
+
+### `sketch.restore`
+
+**write** : Remet les blocs d'esquisse d'un niveau (annulation des commandes d'esquisse).
+
+- En bref : entrée `{doc, level_id, blocks}` ; remet les blocs du niveau tels quels (annulation commune des commandes `sketch.*`) ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S13.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `blocks` | tableau de SketchBlock | oui | Blocs du niveau à remettre, tels quels. |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/sketch.restore.schema.json`](commands/sketch.restore.schema.json)
+
+### `sketch.update`
+
+**write** : Déplace, redimensionne, renomme un bloc d'esquisse ou change son usage.
+
+- En bref : entrée `{doc, block_id, points?, name?, usage?, snap?}` (`usage: null` efface l'usage) ; le nouveau contour s'accroche comme à la création ; sortie `{block_id, points, area_mm2}` ; inverse : `sketch.restore`
+- Erreurs : `doc_not_found`, `block_not_found`, `invalid_polygon`, `invalid_input`
+- Story : S13.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `block_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+| `name` | texte ou `null` | non |  |
+| `points` | tableau de tableau de nombre ou `null` | non | Nouveau contour (déplacement, redimensionnement), accroché comme à la création. |
+| `snap` | nombre ou `null` (min 0.0) | non |  |
+| `usage` | `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`, `shower_room`, `wc`, `hallway`, `entrance`, `laundry`, `storage`, `dressing`, `garage`, `cellar`, `attic`, `technical_room`, `veranda`, `other` ou `null` | non | Usage ; `null` l'efface. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Surface intérieure du bloc, en mm² (REQ-02). |
+| `block_id` | texte | oui |  |
+| `points` | tableau de tableau de nombre | oui | Contour posé, après accrochage. |
+
+Erreurs : `block_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`.
+
+Schéma : [`commands/sketch.update.schema.json`](commands/sketch.update.schema.json)
 
 ## Planchers (`slab.*`)
 

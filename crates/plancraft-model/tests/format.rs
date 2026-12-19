@@ -40,6 +40,7 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
         electrical_devices: Vec::new(),
@@ -63,6 +64,7 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
         electrical_devices: Vec::new(),
@@ -184,6 +186,7 @@ fn req05_aller_retour_par_proprietes() {
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
+                sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
                 electrical_devices: Vec::new(),
@@ -2054,15 +2057,34 @@ fn s15_1_toitures_par_pans_v49() {
     assert_eq!(plancraft_model::v48_to_v49(v48.clone()).unwrap(), v48);
 }
 
-/// S11.8 : auteur des indices, suite numérique et tables des révisions posées (format v50) ;
-/// migration v49 → v50 sans réécriture.
+/// S13.6 : blocs d'esquisse (format v50), relus à l'identique ; un fichier v49 n'a rien à réécrire.
 #[test]
-fn s11_8_revisions_v50() {
+fn s13_6_esquisse_v50() {
+    use plancraft_model::{ProjectId, RoomUsage, SketchBlock};
+    let mut p = sample();
+    p.levels[0].sketch_blocks.push(SketchBlock {
+        id: ProjectId::from_u128(401),
+        name: "Séjour".into(),
+        polygon: vec![[0.0, 0.0], [5000.0, 0.0], [5000.0, 4000.0], [0.0, 4000.0]],
+        usage: Some(RoomUsage::Living),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["levels"][0]["sketch_blocks"][0]["usage"], "living");
+    let v49 = json!({"levels": []});
+    assert_eq!(plancraft_model::v49_to_v50(v49.clone()).unwrap(), v49);
+}
+
+/// S11.8 : auteur des indices, suite numérique et tables des révisions posées (format v51) ;
+/// migration v50 → v51 sans réécriture.
+#[test]
+fn s11_8_revisions_v51() {
     use plancraft_model::{
         Orientation, PaperFormat, Revision, RevisionScheme, RevisionTable, Sheet,
     };
-    let v49 = json!({"sheets": []});
-    assert_eq!(plancraft_model::v49_to_v50(v49.clone()).unwrap(), v49);
+    let v50 = json!({"sheets": []});
+    assert_eq!(plancraft_model::v50_to_v51(v50.clone()).unwrap(), v50);
     let mut p = sample();
     p.sheets.push(Sheet {
         id: id(97),

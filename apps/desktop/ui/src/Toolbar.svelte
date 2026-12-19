@@ -56,6 +56,24 @@
     {/each}
   </select>
 </label>
+{#if (state.variants?.variants?.length ?? 0) > 1}
+  <span class="sep"></span>
+  <label class="variant">
+    <span>{t("variant-label")}</span>
+    <select
+      data-variant
+      value={state.variants.variants.find((v) => v.active)?.variant_id ?? ""}
+      onchange={(e) => run(api.switchVariant(e.currentTarget.value))}
+    >
+      {#each state.variants.variants as v (v.variant_id)}
+        <option value={v.variant_id}>{v.name}</option>
+      {/each}
+    </select>
+  </label>
+  <button type="button" data-action="compare_variants" onclick={() => run(api.action("compare_variants"))}>
+    {t("variant-compare")}
+  </button>
+{/if}
 <span class="sep"></span>
 <PhaseLegend
   phases={state.status.phases}
@@ -85,6 +103,7 @@
 
 <style>
   .group { display: flex; gap: 2px; }
+  .variant { display: inline-flex; align-items: center; gap: 6px; }
   .level { display: inline-flex; align-items: center; gap: 6px; }
   .hint { color: var(--muted); font-size: 12px; margin-right: 12px; }
 </style>

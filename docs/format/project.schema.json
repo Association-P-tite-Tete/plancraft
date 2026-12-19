@@ -2125,6 +2125,13 @@
           },
           "type": "array"
         },
+        "sketch_blocks": {
+          "description": "Blocs de pièces de l'esquisse (S13.6) : contours intérieurs, à convertir en murs et\npièces par `sketch.convert`.",
+          "items": {
+            "$ref": "#/$defs/SketchBlock"
+          },
+          "type": "array"
+        },
         "slab_openings": {
           "description": "Trémies du niveau (S04.2) : elles percent toutes les couches de tous les planchers du\nniveau qu'elles recouvrent.",
           "items": {
@@ -4471,6 +4478,50 @@
           "description": "Parcelle ; une seule par projet (REQ-07)."
         }
       },
+      "type": "object"
+    },
+    "SketchBlock": {
+      "additionalProperties": false,
+      "description": "Bloc de pièce d'une esquisse (S13.6) : contour intérieur orthogonal d'une future pièce.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "description": "Nom donné à la pièce (« Séjour »).",
+          "type": "string"
+        },
+        "polygon": {
+          "description": "Contour intérieur `[x, y]` en mm, côtés horizontaux ou verticaux.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoomUsage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Usage donné à la pièce."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "polygon"
+      ],
       "type": "object"
     },
     "Slab": {
