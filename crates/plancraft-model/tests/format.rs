@@ -374,6 +374,7 @@ fn s03_1_migration_v2_vers_v3_preferences_et_murs() {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        niches: Vec::new(),
     });
     let bytes = write_project(&p);
     let text = String::from_utf8(bytes.clone()).unwrap();
@@ -1959,7 +1960,7 @@ fn s13_3_variantes_v47() {
 }
 
 #[test]
-fn s17_8_instantanes_de_metre_v48() {
+fn s17_8_instantanes_de_metre_v49() {
     use plancraft_model::{SnapshotLine, SnapshotTotals, TakeoffSnapshot, Timestamp};
     let mut p = sample();
     p.takeoff_snapshots.push(TakeoffSnapshot {
@@ -2003,5 +2004,19 @@ fn s17_8_instantanes_de_metre_v48() {
     let empty: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
     assert!(empty.get("takeoff_snapshots").is_none());
     let old = json!({"a": 1});
-    assert_eq!(plancraft_model::v47_to_v48(old.clone()).unwrap(), old);
+    assert_eq!(plancraft_model::v48_to_v49(old.clone()).unwrap(), old);
+}
+
+/// S03.6 : ouvertures libres, hauts cintrés, linteaux et niches ; champs facultatifs, un fichier
+/// v47 n'a rien à réécrire.
+#[test]
+fn s03_6_ouvertures_libres_v48() {
+    let v47 = json!({"levels": []});
+    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
+    let a = plancraft_model::Arch { rise: 300.0 };
+    assert!((a.radius(1200.0) - 750.0).abs() < 1e-9);
+    // Plein cintre : demi-disque.
+    let half = plancraft_model::Arch { rise: 600.0 };
+    let disc = std::f64::consts::PI * 600.0 * 600.0 / 2.0;
+    assert!((half.segment_area(1200.0) - disc).abs() < 1e-6);
 }

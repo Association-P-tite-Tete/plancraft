@@ -456,3 +456,4 @@ library-search-summary = Searches library objects by name or keywords.
 library-place-summary = Places a library object on a level; a wall object backs onto the nearby wall.
 library-imported-delete-summary = Removes an imported object from the project library (refused while it is placed).
 library-subcategory-imported = Imported objects
+library-thumbnail-summary = Renders the volume thumbnail of a library item (PNG of 64, 128 or 256 px) and where it comes from: drawn icon, 3D model or generic category thumbnail.

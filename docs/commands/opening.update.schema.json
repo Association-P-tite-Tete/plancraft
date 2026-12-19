@@ -43,6 +43,29 @@
           }
         ]
       },
+      "Lintel": {
+        "additionalProperties": false,
+        "description": "Linteau au-dessus d'une ouverture (S03.6/REQ-04), sur toute l'épaisseur du mur.",
+        "properties": {
+          "bearing": {
+            "description": "Appui en mm de chaque côté du tableau.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur du linteau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "height",
+          "bearing"
+        ],
+        "type": "object"
+      },
       "OpeningKind": {
         "description": "Type d'ouverture : portes (S03.4) et fenêtres (S03.5).",
         "oneOf": [
@@ -94,6 +117,26 @@
           {
             "const": "french_door",
             "description": "Porte-fenêtre à deux vantaux, allège nulle.",
+            "type": "string"
+          },
+          {
+            "const": "free",
+            "description": "Ouverture libre, sans menuiserie (S03.6) : passage, baie de mur porteur, trémie murale.",
+            "type": "string"
+          }
+        ]
+      },
+      "Shape": {
+        "description": "Forme d'une ouverture libre.",
+        "oneOf": [
+          {
+            "const": "rect",
+            "description": "Rectangulaire.",
+            "type": "string"
+          },
+          {
+            "const": "arch",
+            "description": "Haut cintré (arc de cercle).",
             "type": "string"
           }
         ]
@@ -179,6 +222,16 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "arch_rise": {
+        "description": "Flèche du haut cintré en mm (ouvertures libres).",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "doc": {
         "description": "Document visé.",
         "type": "string",
@@ -236,6 +289,18 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "lintel": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Lintel"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Linteau à poser ou à changer (ouvertures libres).",
+        "x-plancraft-mode": "simple"
+      },
       "offset": {
         "format": "double",
         "type": [
@@ -261,6 +326,14 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "remove_lintel": {
+        "description": "`true` : retire le linteau.",
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "remove_shutter": {
         "description": "`true` : retire le volet roulant.",
         "type": [
@@ -279,6 +352,18 @@
           }
         ],
         "description": "Position de la menuiserie (fenêtres).",
+        "x-plancraft-mode": "simple"
+      },
+      "shape": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Shape"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Forme d'une ouverture libre : `rect` ou `arch`.",
         "x-plancraft-mode": "simple"
       },
       "shutter": {
