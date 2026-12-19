@@ -77,6 +77,14 @@ enum Cmd {
         /// Adresse d'écoute HTTP (`127.0.0.1:8765`) ; sans elle, dialogue sur stdio.
         #[arg(long, value_name = "ADRESSE:PORT", conflicts_with = "connect")]
         http: Option<String>,
+        /// Mode distant (S02.9) : émetteur des jetons d'accès (serveur d'autorisation OAuth,
+        /// `https://auth.example.org`). Sans lui, l'écoute HTTP reste sur la boucle locale.
+        #[arg(long, value_name = "URL", requires = "http")]
+        auth: Option<String>,
+        /// URL publique de la ressource MCP, audience des jetons (`https://plans.example.org/mcp`) ;
+        /// par défaut `http://<ADRESSE:PORT>/mcp`.
+        #[arg(long, value_name = "URL", requires = "auth")]
+        resource: Option<String>,
         /// Relaie stdio vers l'application de bureau ouverte : l'assistant travaille sur les
         /// projets affichés (S14.1/REQ-14).
         #[arg(long)]
@@ -346,11 +354,16 @@ fn main() -> ExitCode {
             }
             report.exit_code()
         }
-        Cmd::Mcp { http, connect } => {
+        Cmd::Mcp {
+            http,
+            auth,
+            resource,
+            connect,
+        } => {
             if connect {
                 mcp_connect(lang)
             } else {
-                mcp(lang, http)
+                mcp(lang, http, auth, resource)
             }
         }
         Cmd::Docs {
@@ -365,7 +378,21 @@ fn main() -> ExitCode {
 
 /// `plancraft-cli mcp` : la sortie standard est réservée au protocole, les journaux vont sur la
 /// sortie d'erreur.
-fn mcp(lang: &str, http: Option<String>) -> i32 {
+fn mcp(lang: &str, http: Option<String>, auth: Option<String>, resource: Option<String>) -> i32 {
+    // Mode distant (S02.9) : ressource protégée par l'émetteur donné.
+    let auth = match (&http, auth) {
+        (Some(address), Some(issuer)) => {
+            let resource = resource.unwrap_or_else(|| format!("http://{address}/mcp"));
+            match plancraft_mcp::auth::server::AuthConfig::new(&issuer, &resource) {
+                Ok(c) => Some(c),
+                Err(e) => {
+                    eprintln!("serveur MCP : {e}");
+                    return exit::INVALID_INPUT;
+                }
+            }
+        }
+        _ => None,
+    };
     let server = plancraft_mcp::PlanCraftServer::new(Arc::new(SystemEnv::new()), lang);
     let runtime = match tokio::runtime::Runtime::new() {
         Ok(r) => r,
@@ -376,7 +403,7 @@ fn mcp(lang: &str, http: Option<String>) -> i32 {
     };
     let result = runtime.block_on(async move {
         match http {
-            Some(address) => plancraft_mcp::serve_http(server, &address).await,
+            Some(address) => plancraft_mcp::serve_http_auth(server, &address, auth).await,
             None => plancraft_mcp::serve_stdio(server).await,
         }
     });
