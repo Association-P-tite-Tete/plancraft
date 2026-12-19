@@ -259,12 +259,15 @@ fn req03_ifc_attendus() {
         let mut measures = Vec::new();
         let mut axes = serde_json::Map::new();
         for l in &p.levels {
-            for w in &l.walls {
-                let (_, u) = axis(w.start, w.end);
+            // Longueur hors tout : étendue le long de l'axe du mur raccordé, sans percements
+            // (le volume IFC reprend ces morceaux, raccords d'angle compris).
+            let pieces = plancraft_geom::level_walls_uncut(&l.walls, &p.wall_types);
+            for (w, pieces) in l.walls.iter().zip(&pieces) {
+                let (o, u) = axis(w.start, w.end);
                 axes.insert(w.id.to_string(), json!(u));
-                // L'IFC porte chaque mur en rectangle sur son axe, sans les raccords d'angle du
-                // plan : sa longueur hors tout est celle de l'axe.
-                measures.push(Measure::new("wall", w.id, "length", w.length(), Unit::Mm));
+                let a = pieces.iter().flatten().map(|q| along(o, u, *q).0);
+                let (lo, hi) = a.fold((f64::MAX, f64::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
+                measures.push(Measure::new("wall", w.id, "length", hi - lo, Unit::Mm));
                 measures.push(Measure::new("wall", w.id, "height", w.height, Unit::Mm));
                 for o in &w.openings {
                     measures.push(Measure::new("opening", o.id, "width", o.width, Unit::Mm));

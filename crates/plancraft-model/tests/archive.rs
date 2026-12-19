@@ -267,6 +267,7 @@ fn aller_retour_par_proprietes() {
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
+                sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
             });
@@ -301,6 +302,7 @@ fn req13_cache_par_contenu() {
             pipes: Vec::new(),
             cabinets: Vec::new(),
             roofs: Vec::new(),
+            sketch_blocks: Vec::new(),
             worktops: Vec::new(),
             appliances: Vec::new(),
         });
