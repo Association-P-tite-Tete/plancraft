@@ -98,7 +98,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
-| Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
+| Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.app`](#viewapp), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.pick`](#viewplanpick), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
@@ -9119,6 +9119,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 | `view.3d.pick` | read | Donne l'objet visible sous un pixel de la vue 3D, le même que la sélection en plan. |
 | `view.3d.set_camera` | session | Place la caméra de la vue 3D à une position, tournée vers un point visé. |
 | `view.3d.walk` | session | Fait avancer, reculer, pivoter ou glisser de côté la caméra de visite, à hauteur d'œil, sans traverser les murs. |
+| `view.app` | read | Ouvre la vue plan ou 3D interactive du projet dans le client IA (MCP Apps), ou en donne l'image PNG et un résumé. |
 | `view.apply` | session | Applique une vue enregistrée à une vue ouverte : niveau, calques visibles, phase, échelle, style et cadrage. |
 | `view.delete` | write | Supprime une vue enregistrée. |
 | `view.export` | read | Exporte une vue en SVG à l'échelle (calques nommés, textes éditables) ou en PNG haute définition, fond blanc ou transparent. |
@@ -9126,6 +9127,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 | `view.get` | read | Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille. |
 | `view.list` | read | Liste les vues enregistrées du projet avec leur nom, leur sorte et leurs réglages. |
 | `view.pan` | session | Déplace la vue plan. |
+| `view.plan.pick` | read | Donne l'objet sous un pixel d'une image de la vue plan, pour le sélectionner. |
 | `view.plan.set` | write | Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille. |
 | `view.render` | read | Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs. |
 | `view.restore` | write | Remet les vues enregistrées (annulation des commandes de vues enregistrées). |
@@ -9322,6 +9324,40 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
 
 Schéma : [`commands/view.3d.walk.schema.json`](commands/view.3d.walk.schema.json)
+
+### `view.app`
+
+**read** : Ouvre la vue plan ou 3D interactive du projet dans le client IA (MCP Apps), ou en donne l'image PNG et un résumé.
+
+- En bref : vue du projet dans le client IA (extension MCP Apps) ; entrée `{doc, mode?: "plan"|"3d", level_id?, image?: bool, width?, height?}` ; sortie `{resource_uri, doc, mode, level_id?, image_png?, summary}` ; `resource_uri` = `ui://plancraft/view`, ressource d'interface HTML autonome (type `text/html;profile=mcp-app`, sans réseau, CSP stricte) que l'outil MCP désigne dans `_meta.ui.resourceUri` ; `summary` résume le projet dans sa langue (niveaux, murs, ouvertures, pièces) ; `image: true` (par défaut) rend aussi l'image PNG de la vue (comme `view.render`) ; par MCP, un client qui déclare l'extension `io.modelcontextprotocol/ui` reçoit le résumé seul (la vue demande ses images par `view.render`), un autre client l'image et le résumé en contenu ; la vue ne passe que par des outils : `view.render`, `view.plan.pick`, `view.3d.pick`, `view.3d.orbit` (glisser en 3D) et `selection.set`, puis transmet l'objet cliqué à l'agent (`ui/update-model-context`) ; CLI : image PNG en base64 seulement ; lecture seule
+- Erreurs : `doc_not_found`, `level_not_found`, `image_too_large`, `render_unavailable`
+- Story : S02.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `height` | entier ou `null` (min 1) | non | Hauteur de l'image en pixels (768 par défaut, 4096 au plus). |
+| `image` | booléen | non | Rendre l'image PNG de la vue (par défaut). Le serveur MCP passe `false` quand le client affiche la ressource d'interface, qui demande elle-même ses images. |
+| `level_id` | texte ou `null` | non | Niveau montré ; par défaut celui de la vue. |
+| `mode` | `plan`, `3d` | non | `plan` (par défaut) ou `3d`. |
+| `width` | entier ou `null` (min 1) | non | Largeur de l'image en pixels (1024 par défaut, 4096 au plus). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé, repris pour la vue. |
+| `image_png` | texte ou `null` | non | Image PNG de la vue, encodée en base64 (absente si `image` vaut `false`). |
+| `level_id` | texte ou `null` | non | Niveau demandé. |
+| `mode` | `plan`, `3d` | oui | Mode affiché. |
+| `resource_uri` | texte | oui | Ressource d'interface à afficher (`ui://plancraft/view`). |
+| `summary` | texte | oui | Résumé du projet dans sa langue. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `render_unavailable`.
+
+Schéma : [`commands/view.app.schema.json`](commands/view.app.schema.json)
 
 ### `view.apply`
 
@@ -9523,6 +9559,36 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
 
 Schéma : [`commands/view.pan.schema.json`](commands/view.pan.schema.json)
+
+### `view.plan.pick`
+
+**read** : Donne l'objet sous un pixel d'une image de la vue plan, pour le sélectionner.
+
+- En bref : entrée `{doc, view?: "plan"|view_id, level_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; sortie `{object_id?, category?, point}` : l'objet sous le pixel d'une image de `view.render` rendue avec les mêmes `view`, `level_id` et taille (même cadrage), à 4 pixels près, le plus récent dessiné en cas de recouvrement (un mur passe devant la pièce qu'il borde) ; `category` = catégorie dessinée (`wall`, `opening`, `room`…) ; `point` = point cliqué en mm ; rien hors des objets ; sans GPU ; enregistrée avec le rendu
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `image_too_large`
+- Story : S02.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Niveau, comme `view.render`. |
+| `pixel` | tableau de nombre | oui | Pixel cliqué `[x, y]`, origine en haut à gauche. |
+| `view` | texte | non | Vue plan visée (`plan` par défaut), comme `view.render`. |
+| `viewport` | tableau de entier (min 0) ou `null` | non | Taille de l'image en pixels `[largeur, hauteur]` (1 024 × 768 par défaut, comme `view.render`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `category` | texte ou `null` | non | Catégorie dessinée de l'objet (`wall`, `opening`, `room`…). |
+| `object_id` | texte ou `null` | non | Objet sous le pixel ; absent : rien. |
+| `point` | tableau de nombre | oui | Point cliqué `[x, y]` en mm. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `view_not_found`.
+
+Schéma : [`commands/view.plan.pick.schema.json`](commands/view.plan.pick.schema.json)
 
 ### `view.plan.set`
 

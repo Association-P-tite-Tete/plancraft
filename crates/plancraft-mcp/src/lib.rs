@@ -18,6 +18,7 @@ use std::time::Duration;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+pub mod app;
 pub mod bridge;
 pub mod confirm;
 
@@ -253,6 +254,10 @@ impl PlanCraftServer {
         if confirms {
             meta.insert("plancraft/confirms".into(), d["confirms"].clone());
         }
+        if name == app::APP_TOOL {
+            // Ressource d'interface affichée par un client MCP Apps (S02.8/REQ-02).
+            meta.insert("ui".into(), app::tool_meta());
+        }
         Some(
             Tool::new(name.to_owned(), summary, input)
                 .with_raw_output_schema(Arc::new(output))
@@ -439,11 +444,17 @@ impl PlanCraftServer {
                     &Map::new(),
                 ))
                 .with_mime_type("text/markdown"),
+            Resource::new(app::RESOURCE_APP, "view")
+                .with_title(i18n::translate(&self.lang, "mcp-app-title", &Map::new()))
+                .with_mime_type(app::APP_MIME),
         ]
     }
 
     /// Contenu d'une ressource, lu dans le registre.
     pub fn read(&self, uri: &str) -> Result<ResourceContents, McpError> {
+        if uri == app::RESOURCE_APP {
+            return Ok(app::contents(&self.lang));
+        }
         if uri == RESOURCE_GUIDE_TRACE {
             return Ok(ResourceContents::text(guide(GUIDE_TRACE, &self.lang), uri)
                 .with_mime_type("text/markdown"));
@@ -595,6 +606,15 @@ impl PlanCraftServer {
             let task = self.spawn_task(&request.name, request.arguments);
             return Ok(CallToolResponse::Task(CreateTaskResult::new(task)));
         }
+        let mut request = request;
+        if request.name == app::APP_TOOL
+            && app::client_supports(context.client_capabilities().as_ref())
+        {
+            // Le client affiche la vue, qui demande ses images elle-même : pas d'image ici
+            // (S02.8/REQ-03) ; sans MCP Apps, l'image et le résumé (REQ-07).
+            let args = request.arguments.get_or_insert_with(JsonObject::new);
+            args.entry("image").or_insert(Value::Bool(false));
+        }
         if !self.registry.confirms(&request.name).is_empty() {
             return self.call_confirmed(
                 &request.name,
@@ -613,10 +633,22 @@ impl PlanCraftServer {
 /// Résultat d'outil d'une commande réussie : la sortie en contenu structuré ; une image rendue
 /// (`view.render`) va aussi en contenu image (S02.4/REQ-10).
 fn success(output: Value) -> CallToolResult {
-    let png = output["png_base64"].as_str().map(str::to_owned);
+    let png = output["png_base64"]
+        .as_str()
+        .or_else(|| output["image_png"].as_str())
+        .map(str::to_owned);
+    // Vue du projet (`view.app`, S02.8/REQ-07) : le résumé lisible en texte.
+    let summary = output["resource_uri"]
+        .is_string()
+        .then(|| output["summary"].as_str().map(str::to_owned))
+        .flatten();
     let mut result = CallToolResult::structured(output);
-    if let Some(png) = png {
-        result.content = vec![ContentBlock::image(png, "image/png")];
+    if png.is_some() || summary.is_some() {
+        result.content = png
+            .map(|png| ContentBlock::image(png, "image/png"))
+            .into_iter()
+            .chain(summary.map(ContentBlock::text))
+            .collect();
     }
     result
 }
@@ -669,11 +701,16 @@ impl ServerHandler for PlanCraftServer {
     fn get_info(&self) -> ServerConfig {
         // Outils, ressources et tâches seulement : ni roots, ni sampling, ni logging (S02.3/REQ-15,
         // S02.6/REQ-01).
-        let capabilities = ServerCapabilities::builder()
+        let mut capabilities = ServerCapabilities::builder()
             .enable_tools()
             .enable_resources()
             .enable_tasks()
             .build();
+        // Extension MCP Apps : vue du projet dans le client (S02.8/REQ-01).
+        capabilities
+            .extensions
+            .get_or_insert_with(Default::default)
+            .insert(app::UI_EXTENSION_ID.into(), app::extension_settings());
         let mut info = ServerConfig::new(capabilities);
         info.server_info = Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION"));
         info.protocol_version = PROTOCOL;
