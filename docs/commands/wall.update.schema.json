@@ -5,6 +5,7 @@
     "command_not_found",
     "doc_not_found",
     "invalid_input",
+    "niche_too_deep",
     "opening_out_of_wall",
     "opening_too_high",
     "wall_not_found",

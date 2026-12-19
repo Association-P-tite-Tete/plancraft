@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Creuse une niche dans une face de mur, sur une profondeur inférieure à son épaisseur.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "niche_too_deep",
+    "opening_out_of_wall",
+    "opening_overlap",
+    "wall_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "depth": {
+        "description": "Profondeur en mm depuis la face, inférieure à l'épaisseur du mur.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "height": {
+        "description": "Hauteur en mm.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "niche_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "offset": {
+        "description": "Distance en mm entre le départ du mur et le bord de la niche.",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "side": {
+        "$ref": "#/$defs/WallSide",
+        "description": "Face creusée, dans le sens du tracé : `left` ou `right`.",
+        "x-plancraft-mode": "simple"
+      },
+      "sill": {
+        "description": "Hauteur du fond de niche en mm depuis le plancher fini.",
+        "format": "double",
+        "minimum": 0.0,
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "wall_id": {
+        "description": "Mur hôte.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "width": {
+        "description": "Largeur en mm.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "wall_id",
+      "side",
+      "offset",
+      "width",
+      "height",
+      "sill",
+      "depth"
+    ],
+    "title": "PlaceInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "niche_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "niche_id"
+    ],
+    "title": "PlaceOutput",
+    "type": "object"
+  },
+  "title": "niche.place"
+}
