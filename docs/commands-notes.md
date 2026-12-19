@@ -142,8 +142,10 @@ disque par l'hôte et relues à l'annulation. L'historique est écrit dans l'arc
 
 ## history.undo
 
-- En bref : entrée `{doc}` ; sortie `{undone: op_id}` ; annule la dernière opération appliquée, ou tout son groupe
-- Story : S01.3
+- En bref : entrée `{doc, to?}` ; sortie `{undone: [op_id]}` (de la plus récente à la plus ancienne) ; sans `to`, annule la dernière opération appliquée, ou tout son groupe
+- Retour ciblé (`to`) : annule toutes les opérations plus récentes que `to`, qui reste appliquée, une à une (un groupe peut être coupé) ; « Revenir ici » du panneau Journal de l'application
+- Erreurs : `nothing_to_undo` (rien d'appliqué après `to`), `op_not_found` (`to` absent de l'historique : rien n'est annulé)
+- Stories : S01.3, S14.11
 
 ## history.redo
 

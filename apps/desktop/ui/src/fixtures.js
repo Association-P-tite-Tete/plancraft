@@ -30,6 +30,13 @@ export const strings = {
   "inspector-value-left": "Face gauche",
   "inspector-value-right": "Face droite",
   "log-title": "Journal des commandes",
+  "journal-title": "Journal",
+  "journal-tab-history": "Historique",
+  "journal-tab-commands": "Commandes",
+  "journal-origin-user": "vous",
+  "journal-origin-agent": "assistant",
+  "journal-back-here": "Revenir ici",
+  "journal-empty": "Aucune opération pour l'instant.",
   "log-origin-ui": "interface",
   "log-origin-mcp": "assistant",
   "log-error": "échec : { $code }",
@@ -101,7 +108,7 @@ export function appState(over = {}) {
     strings,
     status: {
       project: "Maison", path: null, modified: true, tool: "select", scale: "1:50", zoom: 100,
-      level_id: "L1", cursor: [1234.4, -50], drawing_length: null, assistants: 0, log_len: 3,
+      level_id: "L1", cursor: [1234.4, -50], drawing_length: null, assistants: 0, log_len: 3, history_len: 4, history_applied: 4,
       mode: "advanced", tools: ["select", "wall", "place", "dimension", "section", "layer"],
     },
     levels: { levels: [{ level_id: "L0", name: "Rez-de-chaussée" }, { level_id: "L1", name: "Étage" }], active: "L1" },
@@ -124,6 +131,21 @@ export function fakeBackend(state, logTotal = 3) {
       if (cmd === "ui_library") return fakeLibrary(args.query, args.category);
       if (cmd === "ui_blocks") {
         return { blocks: [{ block_id: "B1", name: "Salle d'eau type", thumbnail: svg, created_at: "2026-12-17T10:00:00Z", count: 4 }] };
+      }
+      if (cmd === "ui_journal_rows") {
+        // Historique : plus récente en tête ; l'état courant décide du nombre d'opérations.
+        const n = state.status.history_len ?? 0;
+        const to = Math.min(args.to, n);
+        return Array.from({ length: Math.max(0, to - args.from) }, (_, i) => {
+          const k = n - (args.from + i);
+          return {
+            op_id: `op-${k}`,
+            command: k === 1 ? "partition.create" : "wall.create",
+            summary: k === 1 ? "Cloison 2,57 m" : `Mur ${k}`,
+            origin: k % 2 ? "user" : "agent",
+            undone: k > (state.status.history_applied ?? n),
+          };
+        });
       }
       if (cmd === "ui_log_rows") {
         rowsAsked.push([args.from, args.to]);
