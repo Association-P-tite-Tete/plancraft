@@ -183,6 +183,8 @@ struct UiState {
     levels: Option<Value>,
     inspector: Option<plancraft_desktop::inspector::Form>,
     selection_count: usize,
+    /// « Remplacer partout » pour la sélection (S14.6).
+    replace: Option<plancraft_desktop::replace::Options>,
 }
 
 #[tauri::command]
@@ -207,6 +209,11 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
             None
         },
         selection_count,
+        replace: if open {
+            d.replace_options().ok().flatten()
+        } else {
+            None
+        },
     })
 }
 
@@ -329,6 +336,18 @@ fn ui_save_block(shell: tauri::State<'_, Arc<Shell>>, name: String) -> Result<Va
     r.map_err(err)
 }
 
+/// Remplace le modèle de la sélection partout dans la portée choisie (S14.6).
+#[tauri::command]
+fn ui_replace_all(
+    shell: tauri::State<'_, Arc<Shell>>,
+    target: String,
+    scope: String,
+) -> Result<Value, String> {
+    let r = shell.desktop().replace_all(&target, &scope);
+    shell.refresh();
+    r.map_err(err)
+}
+
 #[tauri::command]
 fn ui_action(app: tauri::AppHandle, name: String) {
     actions::run(&app, &name);
@@ -403,6 +422,7 @@ fn main() {
             ui_thumbnail,
             ui_blocks,
             ui_save_block,
+            ui_replace_all,
             ui_action
         ])
         .setup(move |app| {
