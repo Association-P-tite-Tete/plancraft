@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Fait d'un côté de la toiture un égout, un pignon ou une croupe ; la toiture suit alors le vrai contour des murs.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "edge_not_found",
+    "invalid_input",
+    "no_exterior_walls",
+    "roof_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "RoofEdgeKind": {
+        "description": "Type d'un côté de toiture (S15.1).",
+        "oneOf": [
+          {
+            "const": "eave",
+            "description": "Égout : le pan monte depuis ce côté.",
+            "type": "string"
+          },
+          {
+            "const": "gable",
+            "description": "Pignon : le mur monte jusqu'au rampant, pas de pan.",
+            "type": "string"
+          },
+          {
+            "const": "hip",
+            "description": "Croupe : pan d'about, comme un égout sur un petit côté.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "edge_index": {
+        "description": "Numéro du côté (`roof.list` : `edges`).",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      },
+      "kind": {
+        "$ref": "#/$defs/RoofEdgeKind",
+        "description": "`eave` (égout), `gable` (pignon) ou `hip` (croupe).",
+        "x-plancraft-mode": "simple"
+      },
+      "roof_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "roof_id",
+      "edge_index",
+      "kind"
+    ],
+    "title": "EdgeSetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Résultat de création et de modification.",
+    "properties": {
+      "roof_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "`roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant\norienté.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "roof_id",
+      "warnings"
+    ],
+    "title": "RoofOutput",
+    "type": "object"
+  },
+  "title": "roof.edge.set"
+}
