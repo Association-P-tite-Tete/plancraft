@@ -1,0 +1,739 @@
+{
+  "comment": "Pack France, domaine thermique (S18.11) : exigences élément par élément pour les travaux sur bâtiments existants (arrêté du 3 mai 2007 modifié par l'arrêté du 22 mars 2017) et zones climatiques par département. Résumés reformulés. Non vérifiées : relecture de Cédric (feuille S18.11).",
+  "rules": [
+    {
+      "id": "fr.thermal.opaque_min_r",
+      "country": "FR",
+      "domain": "thermal",
+      "summary": {
+        "fr": "Travaux d'isolation d'une paroi opaque d'un bâtiment existant : résistance thermique minimale de l'ensemble paroi + isolant, par type de paroi (mur extérieur ou toiture de plus de 60°, mur sur local non chauffé, plancher bas, plancher de combles perdus, toiture en pente, toiture-terrasse) et par zone climatique (H1, H2 et H3 au-dessus de 800 m, H3 en dessous). Des valeurs réduites sont admises dans des cas particuliers (hauteur libre, perte de surface habitable, contraintes de toiture-terrasse).",
+        "en": "Insulation work on an opaque wall of an existing building: minimum thermal resistance of wall plus insulation, by element type (external wall or roof steeper than 60°, wall to an unheated space, lower floor, lost-attic floor, pitched roof, flat roof) and climate zone (H1, H2 and H3 above 800 m, H3 below). Reduced values are allowed in specific cases (headroom, loss of living area, flat-roof constraints)."
+      },
+      "versions": [
+        {
+          "valid_from": "2018-01-01",
+          "valid_until": "2023-01-01",
+          "parameters": {
+            "h3_altitude_m": {
+              "value": 800,
+              "unit": "m"
+            },
+            "steep_roof_pitch_deg": {
+              "value": 60,
+              "unit": "deg"
+            },
+            "wall_ext_h1": {
+              "value": 2.9,
+              "unit": "m2.K/W"
+            },
+            "wall_ext_h2": {
+              "value": 2.9,
+              "unit": "m2.K/W"
+            },
+            "wall_ext_h3": {
+              "value": 2.2,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h1": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h2": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h3": {
+              "value": 2,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h1": {
+              "value": 2.7,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h2": {
+              "value": 2.7,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h3": {
+              "value": 2.1,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h1": {
+              "value": 4.8,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h2": {
+              "value": 4.8,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h3": {
+              "value": 4.8,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h1": {
+              "value": 4.4,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h2": {
+              "value": 4.3,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h3": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h1": {
+              "value": 3.3,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h2": {
+              "value": 3.3,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h3": {
+              "value": 3.3,
+              "unit": "m2.K/W"
+            },
+            "floor_low_reduced": {
+              "value": 2.1,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_reduced": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_reduced": {
+              "value": 3,
+              "unit": "m2.K/W"
+            }
+          },
+          "source": {
+            "text": "Arrêté du 3 mai 2007 relatif aux caractéristiques thermiques et à la performance énergétique des bâtiments existants",
+            "article": "art. 3 à 15 (parois opaques) et tableau des résistances minimales",
+            "version": "modifié par l'arrêté du 22 mars 2017, valeurs 2018-2022",
+            "url": "https://www.pays-de-la-loire.developpement-durable.gouv.fr/IMG/pdf/fiche-travaux-renovation-logement-reglementation-thermique.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "fiche officielle du ministère « Travaux de rénovation, la réglementation thermique » (DREAL Pays de la Loire, novembre 2018), valeurs du 1er janvier 2018 au 31 décembre 2022 (Légifrance refuse les lectures automatiques)"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2023-01-01",
+          "parameters": {
+            "h3_altitude_m": {
+              "value": 800,
+              "unit": "m"
+            },
+            "steep_roof_pitch_deg": {
+              "value": 60,
+              "unit": "deg"
+            },
+            "wall_ext_h1": {
+              "value": 3.2,
+              "unit": "m2.K/W"
+            },
+            "wall_ext_h2": {
+              "value": 3.2,
+              "unit": "m2.K/W"
+            },
+            "wall_ext_h3": {
+              "value": 2.2,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h1": {
+              "value": 2.5,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h2": {
+              "value": 2.5,
+              "unit": "m2.K/W"
+            },
+            "wall_unheated_h3": {
+              "value": 2.5,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h1": {
+              "value": 3,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h2": {
+              "value": 3,
+              "unit": "m2.K/W"
+            },
+            "floor_low_h3": {
+              "value": 2.1,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h1": {
+              "value": 5.2,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h2": {
+              "value": 5.2,
+              "unit": "m2.K/W"
+            },
+            "attic_floor_h3": {
+              "value": 5.2,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h1": {
+              "value": 5.2,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h2": {
+              "value": 4.5,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_h3": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h1": {
+              "value": 4.5,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h2": {
+              "value": 4.3,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_h3": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "floor_low_reduced": {
+              "value": 2.1,
+              "unit": "m2.K/W"
+            },
+            "roof_pitched_reduced": {
+              "value": 4,
+              "unit": "m2.K/W"
+            },
+            "roof_flat_reduced": {
+              "value": 3,
+              "unit": "m2.K/W"
+            }
+          },
+          "source": {
+            "text": "Arrêté du 3 mai 2007 relatif aux caractéristiques thermiques et à la performance énergétique des bâtiments existants",
+            "article": "art. 3 à 15 (parois opaques) et tableau des résistances minimales",
+            "version": "modifié par l'arrêté du 22 mars 2017, valeurs à compter de 2023",
+            "url": "https://rt-re-batiment.developpement-durable.gouv.fr/IMG/pdf/fiche-exigences-reglementaires-renovation.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "fiche officielle du ministère « Les exigences réglementaires pour les travaux de rénovation » (juillet 2023), valeurs à compter du 1er janvier 2023"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "mur extérieur en H1 depuis 2023 : 3,2",
+          "date": "2026-12-19",
+          "parameters": {
+            "wall_ext_h1": 3.2,
+            "wall_ext_h3": 2.2,
+            "attic_floor_h2": 5.2
+          }
+        },
+        {
+          "name": "mur extérieur en H1 en 2018-2022 : 2,9",
+          "date": "2020-06-01",
+          "parameters": {
+            "wall_ext_h1": 2.9,
+            "floor_low_h1": 2.7,
+            "roof_flat_h3": 3.3
+          }
+        },
+        {
+          "name": "seuil exact : bascule du 1er janvier 2023",
+          "date": "2023-01-01",
+          "parameters": {
+            "roof_pitched_h1": 5.2,
+            "roof_pitched_h2": 4.5,
+            "roof_flat_h1": 4.5
+          }
+        },
+        {
+          "name": "seuil exact : dernier jour des valeurs 2018",
+          "date": "2022-12-31",
+          "parameters": {
+            "roof_pitched_h1": 4.4,
+            "wall_unheated_h2": 2,
+            "h3_altitude_m": 800
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.thermal.glazing",
+      "country": "FR",
+      "domain": "thermal",
+      "summary": {
+        "fr": "Remplacement ou pose d'une paroi vitrée dans un bâtiment existant : coefficient de transmission maximal de la fenêtre ou porte-fenêtre (au-delà d'une petite surface, où seul le vitrage est visé), de la porte d'entrée, de la verrière et de la véranda, et du coffre de volet roulant. Facteur solaire maximal de la fenêtre avec sa protection quand on pose une protection solaire ou une fenêtre de toit (seuil relevé pour une baie au nord ou masquée depuis 2023).",
+        "en": "Replacing or installing glazing in an existing building: maximum transmittance of the window or French window (above a small area, below which only the glazing is covered), entrance door, glass roof and veranda, and roller-shutter box. Maximum solar factor of the window with its protection when a solar protection or roof window is installed (higher limit for a north-facing or shaded opening since 2023)."
+      },
+      "versions": [
+        {
+          "valid_from": "2018-01-01",
+          "valid_until": "2023-01-01",
+          "parameters": {
+            "window_uw_max": {
+              "value": 1.9,
+              "unit": "W/m2.K"
+            },
+            "small_window_area_max": {
+              "value": 0.5,
+              "unit": "m2"
+            },
+            "small_window_ug_max": {
+              "value": 1.5,
+              "unit": "W/m2.K"
+            },
+            "entrance_door_ud_max": {
+              "value": 2,
+              "unit": "W/m2.K"
+            },
+            "glass_roof_ucw_max": {
+              "value": 2.5,
+              "unit": "W/m2.K"
+            },
+            "veranda_u_max": {
+              "value": 2.5,
+              "unit": "W/m2.K"
+            },
+            "shutter_box_uc_max": {
+              "value": 2.5,
+              "unit": "W/m2.K"
+            },
+            "solar_sw_max": {
+              "value": 0.15
+            }
+          },
+          "source": {
+            "text": "Arrêté du 3 mai 2007 relatif aux caractéristiques thermiques et à la performance énergétique des bâtiments existants",
+            "article": "articles sur les parois vitrées et les protections solaires",
+            "version": "modifié par l'arrêté du 22 mars 2017, valeurs 2018-2022",
+            "url": "https://www.pays-de-la-loire.developpement-durable.gouv.fr/IMG/pdf/fiche-travaux-renovation-logement-reglementation-thermique.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "fiche officielle du ministère « Travaux de rénovation, la réglementation thermique » (DREAL Pays de la Loire, novembre 2018), valeurs du 1er janvier 2018 au 31 décembre 2022 (Légifrance refuse les lectures automatiques)"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2023-01-01",
+          "parameters": {
+            "window_uw_max": {
+              "value": 1.9,
+              "unit": "W/m2.K"
+            },
+            "small_window_area_max": {
+              "value": 0.5,
+              "unit": "m2"
+            },
+            "small_window_ug_max": {
+              "value": 1.5,
+              "unit": "W/m2.K"
+            },
+            "entrance_door_ud_max": {
+              "value": 2,
+              "unit": "W/m2.K"
+            },
+            "glass_roof_ucw_max": {
+              "value": 2.5,
+              "unit": "W/m2.K"
+            },
+            "veranda_u_max": {
+              "value": 2.5,
+              "unit": "W/m2.K"
+            },
+            "shutter_box_uc_max": {
+              "value": 2.5,
+              "unit": "W/m2.K"
+            },
+            "solar_sw_max": {
+              "value": 0.15
+            },
+            "solar_sw_max_north": {
+              "value": 0.35
+            }
+          },
+          "source": {
+            "text": "Arrêté du 3 mai 2007 relatif aux caractéristiques thermiques et à la performance énergétique des bâtiments existants",
+            "article": "articles sur les parois vitrées et les protections solaires",
+            "version": "modifié par l'arrêté du 22 mars 2017, valeurs à compter de 2023",
+            "url": "https://rt-re-batiment.developpement-durable.gouv.fr/IMG/pdf/fiche-exigences-reglementaires-renovation.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "fiche officielle du ministère « Les exigences réglementaires pour les travaux de rénovation » (juillet 2023), valeurs à compter du 1er janvier 2023"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "fenêtre : Uw au plus 1,9",
+          "date": "2026-12-19",
+          "parameters": {
+            "window_uw_max": 1.9,
+            "small_window_area_max": 0.5
+          }
+        },
+        {
+          "name": "porte d'entrée et coffre",
+          "date": "2020-06-01",
+          "parameters": {
+            "entrance_door_ud_max": 2,
+            "shutter_box_uc_max": 2.5,
+            "solar_sw_max": 0.15
+          }
+        },
+        {
+          "name": "seuil exact : exception nord à partir de 2023",
+          "date": "2023-01-01",
+          "parameters": {
+            "solar_sw_max": 0.15,
+            "solar_sw_max_north": 0.35
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.thermal.climate_zone",
+      "country": "FR",
+      "domain": "thermal",
+      "summary": {
+        "fr": "Zone climatique de chaque département de France métropolitaine (huit sous-zones H1a à H3 ; la lettre se lit H1, H2 ou H3 pour les exigences par élément). En H3, au-dessus de 800 m d'altitude, on applique les valeurs de H2.",
+        "en": "Climate zone of each department of metropolitan France (eight sub-zones H1a to H3; the element-by-element requirements read only H1, H2 or H3). In H3 above 800 m altitude, H2 values apply."
+      },
+      "versions": [
+        {
+          "valid_from": "2007-11-01",
+          "parameters": {
+            "dept_01": {
+              "value": "H1c"
+            },
+            "dept_02": {
+              "value": "H1a"
+            },
+            "dept_03": {
+              "value": "H1c"
+            },
+            "dept_04": {
+              "value": "H2d"
+            },
+            "dept_05": {
+              "value": "H1c"
+            },
+            "dept_06": {
+              "value": "H3"
+            },
+            "dept_07": {
+              "value": "H2d"
+            },
+            "dept_08": {
+              "value": "H1b"
+            },
+            "dept_09": {
+              "value": "H2c"
+            },
+            "dept_10": {
+              "value": "H1b"
+            },
+            "dept_11": {
+              "value": "H3"
+            },
+            "dept_12": {
+              "value": "H2c"
+            },
+            "dept_13": {
+              "value": "H3"
+            },
+            "dept_14": {
+              "value": "H1a"
+            },
+            "dept_15": {
+              "value": "H1c"
+            },
+            "dept_16": {
+              "value": "H2b"
+            },
+            "dept_17": {
+              "value": "H2b"
+            },
+            "dept_18": {
+              "value": "H2b"
+            },
+            "dept_19": {
+              "value": "H1c"
+            },
+            "dept_21": {
+              "value": "H1c"
+            },
+            "dept_22": {
+              "value": "H2a"
+            },
+            "dept_23": {
+              "value": "H1c"
+            },
+            "dept_24": {
+              "value": "H2c"
+            },
+            "dept_25": {
+              "value": "H1c"
+            },
+            "dept_26": {
+              "value": "H2d"
+            },
+            "dept_27": {
+              "value": "H1a"
+            },
+            "dept_28": {
+              "value": "H1a"
+            },
+            "dept_29": {
+              "value": "H2a"
+            },
+            "dept_2A": {
+              "value": "H3"
+            },
+            "dept_2B": {
+              "value": "H3"
+            },
+            "dept_30": {
+              "value": "H3"
+            },
+            "dept_31": {
+              "value": "H2c"
+            },
+            "dept_32": {
+              "value": "H2c"
+            },
+            "dept_33": {
+              "value": "H2c"
+            },
+            "dept_34": {
+              "value": "H3"
+            },
+            "dept_35": {
+              "value": "H2a"
+            },
+            "dept_36": {
+              "value": "H2b"
+            },
+            "dept_37": {
+              "value": "H2b"
+            },
+            "dept_38": {
+              "value": "H1c"
+            },
+            "dept_39": {
+              "value": "H1c"
+            },
+            "dept_40": {
+              "value": "H2c"
+            },
+            "dept_41": {
+              "value": "H2b"
+            },
+            "dept_42": {
+              "value": "H1c"
+            },
+            "dept_43": {
+              "value": "H1c"
+            },
+            "dept_44": {
+              "value": "H2b"
+            },
+            "dept_45": {
+              "value": "H1b"
+            },
+            "dept_46": {
+              "value": "H2c"
+            },
+            "dept_47": {
+              "value": "H2c"
+            },
+            "dept_48": {
+              "value": "H2d"
+            },
+            "dept_49": {
+              "value": "H2b"
+            },
+            "dept_50": {
+              "value": "H2a"
+            },
+            "dept_51": {
+              "value": "H1b"
+            },
+            "dept_52": {
+              "value": "H1b"
+            },
+            "dept_53": {
+              "value": "H2b"
+            },
+            "dept_54": {
+              "value": "H1b"
+            },
+            "dept_55": {
+              "value": "H1b"
+            },
+            "dept_56": {
+              "value": "H2a"
+            },
+            "dept_57": {
+              "value": "H1b"
+            },
+            "dept_58": {
+              "value": "H1b"
+            },
+            "dept_59": {
+              "value": "H1a"
+            },
+            "dept_60": {
+              "value": "H1a"
+            },
+            "dept_61": {
+              "value": "H1a"
+            },
+            "dept_62": {
+              "value": "H1a"
+            },
+            "dept_63": {
+              "value": "H1c"
+            },
+            "dept_64": {
+              "value": "H2c"
+            },
+            "dept_65": {
+              "value": "H2c"
+            },
+            "dept_66": {
+              "value": "H3"
+            },
+            "dept_67": {
+              "value": "H1b"
+            },
+            "dept_68": {
+              "value": "H1b"
+            },
+            "dept_69": {
+              "value": "H1c"
+            },
+            "dept_70": {
+              "value": "H1b"
+            },
+            "dept_71": {
+              "value": "H1c"
+            },
+            "dept_72": {
+              "value": "H2b"
+            },
+            "dept_73": {
+              "value": "H1c"
+            },
+            "dept_74": {
+              "value": "H1c"
+            },
+            "dept_75": {
+              "value": "H1a"
+            },
+            "dept_76": {
+              "value": "H1a"
+            },
+            "dept_77": {
+              "value": "H1a"
+            },
+            "dept_78": {
+              "value": "H1a"
+            },
+            "dept_79": {
+              "value": "H2b"
+            },
+            "dept_80": {
+              "value": "H1a"
+            },
+            "dept_81": {
+              "value": "H2c"
+            },
+            "dept_82": {
+              "value": "H2c"
+            },
+            "dept_83": {
+              "value": "H3"
+            },
+            "dept_84": {
+              "value": "H2d"
+            },
+            "dept_85": {
+              "value": "H2b"
+            },
+            "dept_86": {
+              "value": "H2b"
+            },
+            "dept_87": {
+              "value": "H1c"
+            },
+            "dept_88": {
+              "value": "H1b"
+            },
+            "dept_89": {
+              "value": "H1b"
+            },
+            "dept_90": {
+              "value": "H1b"
+            },
+            "dept_91": {
+              "value": "H1a"
+            },
+            "dept_92": {
+              "value": "H1a"
+            },
+            "dept_93": {
+              "value": "H1a"
+            },
+            "dept_94": {
+              "value": "H1a"
+            },
+            "dept_95": {
+              "value": "H1a"
+            }
+          },
+          "source": {
+            "text": "Tableau des zones climatiques par département (annexe des arrêtés thermiques : 26 octobre 2010, puis 4 août 2021)",
+            "article": "annexe « Définition des zones géographiques »",
+            "version": "tableau en vigueur ; Ardèche : H2c (2010) ou H2d (2021), à confirmer",
+            "url": "https://technical-regulation-information-system.ec.europa.eu/lt/notification/23191/text/D/FR",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "projet d'arrêté RE2020 notifié à la Commission européenne (TRIS, notification 23191, annexe II) comparé au tableau RT 2012 reproduit par Xpair : 95 départements identiques, Ardèche différente"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Côte-d'Or : H1c",
+          "date": "2026-12-19",
+          "parameters": {
+            "dept_21": "H1c",
+            "dept_75": "H1a"
+          }
+        },
+        {
+          "name": "Bouches-du-Rhône et Corse : H3",
+          "date": "2026-12-19",
+          "parameters": {
+            "dept_13": "H3",
+            "dept_2A": "H3",
+            "dept_2B": "H3"
+          }
+        },
+        {
+          "name": "seuil exact : date d'application de l'arrêté de 2007",
+          "date": "2007-11-01",
+          "parameters": {
+            "dept_33": "H2c",
+            "dept_29": "H2a"
+          }
+        }
+      ]
+    }
+  ]
+}

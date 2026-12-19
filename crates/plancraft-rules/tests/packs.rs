@@ -222,10 +222,13 @@ fn req06_migration_france_identifiants_inchanges() {
         "fr.surface.footprint",
         "fr.surface.habitable",
         "fr.surface.habitable_minimum",
+        "fr.thermal.climate_zone",
+        "fr.thermal.glazing",
+        "fr.thermal.opaque_min_r",
     ] {
         assert!(ids.contains(&id), "{id}");
     }
-    assert_eq!(ids.len(), 14);
+    assert_eq!(ids.len(), 17);
 }
 
 #[test]
@@ -373,8 +376,50 @@ fn req09_packs_livres_valides_embarques_et_testes() {
 #[test]
 fn req10_nombre_de_regles_verifiees() {
     let fr = Referential::builtin().pack("FR").unwrap();
-    assert_eq!(fr.rules().len(), 14);
+    assert_eq!(fr.rules().len(), 17);
     let verified = fr.verified("2026-12-12");
-    assert!((1..14).contains(&verified), "{verified}");
+    assert!((1..17).contains(&verified), "{verified}");
     assert_eq!(test_pack("xx").verified("2026-12-12"), 0);
+}
+
+/// S18.11 : exigences thermiques par élément, menuiseries et zones climatiques, sourcées, datées,
+/// au moins trois cas ; tous les départements métropolitains ont une zone (REQ-03).
+#[test]
+fn s18_11_thermique_existant() {
+    let r = Referential::builtin();
+    let fr = r.pack("FR").unwrap();
+    for id in [
+        "fr.thermal.opaque_min_r",
+        "fr.thermal.glazing",
+        "fr.thermal.climate_zone",
+    ] {
+        let rule = fr.rule(id).unwrap_or_else(|| panic!("{id}"));
+        assert!(rule.cases.len() >= 3, "{id}");
+        for v in &rule.versions {
+            assert!(v.source.url.is_some(), "{id}");
+            assert_eq!(v.source.consulted_on.as_deref(), Some("2026-12-19"), "{id}");
+        }
+    }
+    let z = r.get("fr.thermal.climate_zone", "2026-12-19").unwrap();
+    let mut depts: Vec<String> = (1..=95)
+        .filter(|n| *n != 20)
+        .map(|n| format!("{n:02}"))
+        .collect();
+    depts.extend(["2A".into(), "2B".into()]);
+    assert_eq!(depts.len(), 96);
+    for d in depts {
+        let v = z.version.parameters[&format!("dept_{d}")]
+            .value
+            .as_str()
+            .unwrap();
+        assert!(
+            ["H1a", "H1b", "H1c", "H2a", "H2b", "H2c", "H2d", "H3"].contains(&v),
+            "{d} : {v}"
+        );
+    }
+    let w = r.get("fr.thermal.opaque_min_r", "2026-12-19").unwrap();
+    assert_eq!(w.number("wall_ext_h1"), Some(3.2));
+    let old = r.get("fr.thermal.opaque_min_r", "2022-12-31").unwrap();
+    assert_eq!(old.number("wall_ext_h1"), Some(2.9));
+    assert!(r.get("fr.thermal.opaque_min_r", "2017-12-31").is_err());
 }
