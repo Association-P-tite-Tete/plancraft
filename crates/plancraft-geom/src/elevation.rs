@@ -391,8 +391,63 @@ pub(crate) fn roofs(
     edges: &mut Vec<Edge>,
 ) {
     for g in crate::roof::level_roofs(p, level) {
+        let id = Some(g.roof_id);
+        // Morceaux pleins : faces cachantes ; traits : bords libres (dessus et sous-face), joints
+        // entre pans et arêtes verticales des coins des bords.
         for (_, f) in g.faces() {
-            solid_face(&f, frame, Some(g.roof_id), faces, edges);
+            solid_face(&f, frame, id, faces, &mut Vec::new());
+        }
+        let segs = g.top_segments();
+        let line = |a: [f64; 3], b: [f64; 3]| {
+            edge(
+                frame,
+                [a[0], a[1]],
+                a[2],
+                [b[0], b[1]],
+                b[2],
+                LineKind::Visible,
+                id,
+            )
+        };
+        let close = |a: [f64; 3], b: [f64; 3]| {
+            (a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3 && (a[2] - b[2]).abs() < 1e-3
+        };
+        let unit = |a: [f64; 3], b: [f64; 3]| {
+            let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-12);
+            [d[0] / l, d[1] / l, d[2] / l]
+        };
+        let bnd: Vec<&crate::roof::TopSegment> = segs.iter().filter(|s| s.boundary).collect();
+        for s in &segs {
+            edges.push(line(s.a, s.b));
+            if !s.boundary {
+                continue;
+            }
+            let down = |q: [f64; 3]| [q[0], q[1], q[2] - s.vt];
+            edges.push(line(down(s.a), down(s.b)));
+            let corner = match bnd.iter().find(|o| close(o.a, s.b)) {
+                Some(nx) => {
+                    let (u, v) = (unit(s.a, s.b), unit(nx.a, nx.b));
+                    u[0] * v[0] + u[1] * v[1] + u[2] * v[2] < 1.0 - 1e-9
+                }
+                None => true,
+            };
+            if corner {
+                edges.push(line(s.b, down(s.b)));
+            }
+        }
+        for d in &g.dormers {
+            for (_, f) in &d.faces {
+                solid_face(f, frame, id, faces, edges);
+            }
+        }
+        for w in &g.windows {
+            let glass: Vec<[f64; 3]> = w
+                .outline
+                .iter()
+                .map(|q| [q[0], q[1], q[2] - 20.0])
+                .collect();
+            solid_face(&glass, frame, id, faces, &mut Vec::new());
         }
         for gb in &g.gables {
             for f in gb.faces() {

@@ -1856,6 +1856,9 @@ fn s15_4_toitures_v44() {
         verge_overhang: 200.0,
         thickness: 250.0,
         base_height: None,
+        edges: Vec::new(),
+        dormers: Vec::new(),
+        windows: Vec::new(),
     });
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -1956,4 +1959,73 @@ fn s13_3_variantes_v47() {
     let back: Project = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
     assert_eq!(back, p);
     assert_eq!(plancraft_model::variant::active(&back), main);
+}
+
+/// S15.1 : réglages par côté, lucarnes et fenêtres de toit (format v48), relus à l'identique ;
+/// une toiture simple n'écrit aucun de ces champs ; un fichier v47 n'a rien à réécrire.
+#[test]
+fn s15_1_toitures_par_pans_v48() {
+    use plancraft_model::{
+        Dormer, DormerKind, ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow,
+    };
+    let mut p = sample();
+    let simple = Roof {
+        id: ProjectId::from_u128(201),
+        shape: RoofShape::Hip,
+        pitch_deg: 35.0,
+        ridge_direction_deg: None,
+        eave_overhang: 400.0,
+        verge_overhang: 200.0,
+        thickness: 250.0,
+        base_height: None,
+        edges: Vec::new(),
+        dormers: Vec::new(),
+        windows: Vec::new(),
+    };
+    p.levels[0].roofs.push(simple.clone());
+    let v: Value = serde_json::from_slice(&write_project(&p)).unwrap();
+    let r = &v["levels"][0]["roofs"][0];
+    assert!(r.get("edges").is_none() && r.get("dormers").is_none() && r.get("windows").is_none());
+    p.levels[0].roofs[0] = Roof {
+        edges: vec![
+            RoofEdge {
+                kind: RoofEdgeKind::Eave,
+                slope_deg: Some(40.0),
+                eave_overhang: None,
+                verge_overhang: None,
+            },
+            RoofEdge {
+                kind: RoofEdgeKind::Gable,
+                slope_deg: None,
+                eave_overhang: None,
+                verge_overhang: Some(300.0),
+            },
+        ],
+        dormers: vec![Dormer {
+            id: ProjectId::from_u128(202),
+            plane: 0,
+            kind: DormerKind::Shed,
+            position: [4000.0, 1000.0],
+            width: 1200.0,
+            height: 1000.0,
+            slope_deg: None,
+        }],
+        windows: vec![RoofWindow {
+            id: ProjectId::from_u128(203),
+            plane: 2,
+            position: [4000.0, 6000.0],
+            width: 780.0,
+            height: 980.0,
+        }],
+        ..simple
+    };
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let r = &v["levels"][0]["roofs"][0];
+    assert_eq!(r["edges"][1]["kind"], "gable");
+    assert_eq!(r["dormers"][0]["kind"], "shed");
+    assert!(r["edges"][0].get("verge_overhang").is_none(), "absent omis");
+    let v47 = json!({"levels": []});
+    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
 }
