@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose un bloc de pièce dans l'esquisse d'un niveau (contour intérieur, nom, usage), accroché aux blocs voisins.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_polygon",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "RoomUsage": {
+        "description": "Usage d'une pièce (S05.1/REQ-07) ; libellés traduits par `room-usage-<usage>`.",
+        "enum": [
+          "living",
+          "dining",
+          "kitchen",
+          "bedroom",
+          "office",
+          "bathroom",
+          "shower_room",
+          "wc",
+          "hallway",
+          "entrance",
+          "laundry",
+          "storage",
+          "dressing",
+          "garage",
+          "cellar",
+          "attic",
+          "technical_room",
+          "veranda",
+          "other"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "block_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau de l'esquisse.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "name": {
+        "description": "Nom de la pièce (« Séjour »).",
+        "minLength": 1,
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "points": {
+        "description": "Contour intérieur de la pièce `[x, y]` en mm, côtés horizontaux ou verticaux (au moins\n4 sommets).",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "minItems": 4,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "snap": {
+        "description": "Distance en mm sous laquelle les côtés se posent sur ceux des blocs voisins (défaut 100 ;\n0 : pas d'accrochage).",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "usage": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RoomUsage"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "points",
+      "name"
+    ],
+    "title": "CreateBlockInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "area_mm2": {
+        "description": "Surface intérieure du bloc, en mm² (REQ-02).",
+        "format": "double",
+        "type": "number"
+      },
+      "block_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "points": {
+        "description": "Contour posé, après accrochage.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "block_id",
+      "points",
+      "area_mm2"
+    ],
+    "title": "BlockOutput",
+    "type": "object"
+  },
+  "title": "sketch.create"
+}
