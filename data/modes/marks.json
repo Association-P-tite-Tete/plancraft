@@ -18,6 +18,7 @@
     "block.list": "simple",
     "block.place": "simple",
     "block.save": "simple",
+    "cadastre.search": "simple",
     "ceiling.below": "simple",
     "ceiling.height_at": "simple",
     "ceiling.set": "simple",
@@ -125,6 +126,8 @@
     "lining.create": "simple",
     "lining.delete": "simple",
     "lining.list": "simple",
+    "locale.format": "simple",
+    "locale.parse": "simple",
     "lot.assign_rooms": "simple",
     "lot.create": "simple",
     "lot.delete": "simple",
@@ -199,6 +202,8 @@
     "proposal.create": "simple",
     "proposal.discard": "simple",
     "proposal.preview": "simple",
+    "render.image": "simple",
+    "render.panorama": "simple",
     "roof.delete": "simple",
     "roof.edge.set": "simple",
     "roof.generate": "simple",
@@ -246,11 +251,18 @@
     "sheet.revision.add": "simple",
     "sheet.update": "simple",
     "site.get": "simple",
+    "site.parcel.import_cadastre": "simple",
     "site.parcel.set": "simple",
     "site.parcel.update": "simple",
     "site.restore": "simple",
     "site.set_altitude": "simple",
     "site.set_north": "simple",
+    "sketch.convert": "simple",
+    "sketch.create": "simple",
+    "sketch.delete": "simple",
+    "sketch.list": "simple",
+    "sketch.restore": "simple",
+    "sketch.update": "simple",
     "slab.create": "simple",
     "slab.delete": "simple",
     "slab.list": "simple",
@@ -282,6 +294,8 @@
     "titleblock.apply": "simple",
     "titleblock.list": "simple",
     "titleblock.set_fields": "simple",
+    "tool.get": "simple",
+    "tool.set": "simple",
     "underlay.calibrate": "simple",
     "underlay.delete": "simple",
     "underlay.detect_lines": "simple",
@@ -331,6 +345,9 @@
     "window.place": "simple"
   },
   "properties": {
+    "partition.create": {
+      "alignment": "advanced"
+    },
     "wall.create": {
       "alignment": "advanced"
     },

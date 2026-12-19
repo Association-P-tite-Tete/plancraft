@@ -1,6 +1,6 @@
 # Contrôles PlanCraft des pull requests : branche story, ticket fermé, story prête (BMAD),
-# clean-room, MCP 2026-07-28, catalogue des commandes, backlog, textes traduisibles, licences des
-# dépendances.
+# clean-room, MCP 2026-07-28, catalogue des commandes, journal des règles, backlog, textes
+# traduisibles, licences des dépendances.
 # Noms de produits interdits : workflow séparé denylist-check.yml (seul à recevoir le secret).
 # Règles : .github/plancraft-checks.yml. Événement pull_request : jeton en lecture seule,
 # aucun secret exposé au code de la PR.
@@ -40,6 +40,12 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 scripts/checks/pr_check.py
+      - name: Journal des règles (S18.8)
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/rules_watch.py changelog --base "$BASE_SHA" --head "$HEAD_SHA"
 
   backlog:
     name: Backlog et docs générés
