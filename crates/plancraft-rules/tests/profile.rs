@@ -93,7 +93,10 @@ fn project(profile: Option<RegulatoryProfile>, reference_date: Option<&str>) -> 
             sill: 0.0,
             shutter: None,
             setting: None,
+            arch: None,
+            lintel: None,
         }],
+        niches: Vec::new(),
     });
     p
 }

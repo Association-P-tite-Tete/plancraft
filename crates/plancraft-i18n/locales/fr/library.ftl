@@ -456,3 +456,4 @@ library-search-summary = Cherche des objets de la bibliothèque par leur nom ou 
 library-place-summary = Pose un objet de la bibliothèque sur un niveau ; un objet mural s'adosse au mur proche.
 library-imported-delete-summary = Retire un objet importé de la bibliothèque du projet (refusé tant qu'il est posé).
 library-subcategory-imported = Objets importés
+library-thumbnail-summary = Rend la vignette en volume d'un objet de la bibliothèque (PNG de 64, 128 ou 256 px) et sa provenance : icône dessinée, modèle 3D ou vignette générique de la catégorie.
