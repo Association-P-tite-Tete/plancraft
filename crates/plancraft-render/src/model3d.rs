@@ -284,6 +284,7 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         objects(level, &mut parts);
         cabinets(level, &mut parts);
         roofs(p, level, &mut parts);
+        roof_walls(p, level, &mut parts);
         worktops(p, level, &mut parts);
         appliances(p, level, &mut parts);
     }
@@ -1057,6 +1058,49 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             parts.push(part);
         }
     }
+}
+
+/// Murs qui suivent la toiture (S03.10) : leurs morceaux sont arasés à la sous-face des pans,
+/// et la partie qui monte au-dessus de leur haut propre est ajoutée (hors pignons déjà prolongés
+/// par la toiture).
+fn roof_walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    let mut extra = Vec::new();
+    for a in &level.roof_attachments {
+        let Some(w) = level.walls.iter().find(|w| w.id == a.wall_id) else {
+            continue;
+        };
+        let Some(g) = plancraft_commands::wall_roof::attached_roof(p, level, w.id) else {
+            continue;
+        };
+        if !plancraft_geom::wall_roof::covered(w, &g) {
+            continue;
+        }
+        for part in parts.iter_mut().filter(|q| q.object_id == w.id) {
+            for v in &mut part.positions {
+                if let Some(z) = g.underside_at([v[0], v[1]]) {
+                    v[2] = v[2].min(z);
+                }
+            }
+        }
+        if g.gables.iter().any(|gb| gb.wall_id == w.id) {
+            continue;
+        }
+        let outline = plancraft_geom::wall_roof::outline(level, w, &g);
+        for ring in plancraft_geom::wall_roof::above(level, w, &outline) {
+            let gable = plancraft_geom::roof::Gable {
+                wall_id: w.id,
+                frame: plancraft_geom::WallFrame::of(w, &p.wall_types),
+                outline: ring,
+                base: level.elevation + w.height,
+            };
+            let mut part = Part::new(w.id, level.id, "wall", None);
+            for face in gable.faces() {
+                polygon(&mut part, &face);
+            }
+            extra.push(part);
+        }
+    }
+    parts.extend(extra);
 }
 
 /// Polygone plan convexe en éventail, dans l'ordre de ses sommets.

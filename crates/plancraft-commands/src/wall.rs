@@ -616,5 +616,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(WallUpdate)?;
     reg.register_mutation(WallDelete)?;
     reg.register_mutation(WallRestore)?;
-    reg.register_query(WallList)
+    reg.register_query(WallList)?;
+    // Murs qui suivent la toiture (S03.10).
+    crate::wall_roof::register(reg)
 }
