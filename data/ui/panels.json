@@ -36,6 +36,15 @@
       "mode": "advanced",
       "open": false,
       "refresh": ["phase.list"]
+    },
+    {
+      "id": "checks",
+      "component": "checks",
+      "icon": "check",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["checks.run"]
     }
   ]
 }

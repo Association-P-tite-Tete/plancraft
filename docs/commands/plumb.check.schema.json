@@ -30,6 +30,9 @@
     ],
     "title": "CheckInput",
     "type": "object",
+    "x-plancraft-check": {
+      "output": "issues"
+    },
     "x-plancraft-mode": "advanced"
   },
   "kind": "read",

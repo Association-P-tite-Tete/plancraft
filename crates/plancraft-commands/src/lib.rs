@@ -41,6 +41,7 @@ pub mod autosave;
 pub mod block;
 mod builtin;
 pub mod ceiling;
+pub mod checks;
 mod command;
 pub mod confirm;
 pub mod describe;

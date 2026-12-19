@@ -46,6 +46,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
 | Bibliothèque de l'utilisateur (`block.*`) | [`block.delete`](#blockdelete), [`block.export`](#blockexport), [`block.import`](#blockimport), [`block.list`](#blocklist), [`block.place`](#blockplace), [`block.save`](#blocksave) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
+| Contrôles réunis (`checks.*`) | [`checks.run`](#checksrun) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
@@ -758,6 +759,55 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `room_not_found`.
 
 Schéma : [`commands/ceiling.set.schema.json`](commands/ceiling.set.schema.json)
+
+## Contrôles réunis (`checks.*`)
+
+Tous les contrôles du projet dans une seule liste (S24.13) : chaque commande de contrôle se
+déclare par la marque `x-plancraft-check` de son schéma d'entrée (`output` : forme de sa sortie,
+`findings`, `issues` ou `checks` ; `each` : champ d'identifiant itéré sur une catégorie d'objets ;
+`severity` : gravité d'un contrôle en échec). Aujourd'hui : `rules.check`, `stair.check` (pour
+chaque escalier), `plumb.check`, `kitchen.check` (conseils). Un contrôle ajouté plus tard n'a
+qu'à poser la marque.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `checks.run` | read | Exécute tous les contrôles du projet (règles, escaliers, réseaux, ergonomie) et rend leurs résultats dans une liste commune : source, gravité, message, objets, règle, valeur et limite. |
+
+### `checks.run`
+
+**read** : Exécute tous les contrôles du projet (règles, escaliers, réseaux, ergonomie) et rend leurs résultats dans une liste commune : source, gravité, message, objets, règle, valeur et limite.
+
+- En bref : entrée `{doc, sources?: [commande], severity_min?: "advice"|"warning"|"error", level_id?}` ; sortie `{findings: [{source, severity, message_key, params, object_ids, level_id?, rule_id?, rule_status?, value?, limit?, unit?}], failed_checks: [{source, code}], ran: [commande], warnings: [{code, jurisdiction?}]}` ; requête
+- Gravités : `error`, `warning`, sinon conseil (`info` des règles, `recommendation` de la cuisine) ; résultats triés des erreurs aux conseils
+- Messages : clé du contrôle (`finding-below-min`…) ou `checks-<domaine>-<code>` (`checks-stair-riser-too-high`, `checks-plumb-counter-slope`…) ; valeurs et limites relayées, aucun seuil dans la commande
+- `rule_status` : statut de la règle citée au référentiel (`verified`, `unverified`)
+- Un contrôle en erreur va dans `failed_checks` ; les autres résultats restent
+- `level_id` : passé aux contrôles qui le prennent, escaliers de ce niveau seulement, résultats d'autres niveaux écartés
+- `warnings` : `no_regulatory_check` quand le référentiel n'a aucune règle pour la juridiction du projet
+- Erreurs : `doc_not_found`, `invalid_input`
+- Story : S24.13
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement ce niveau : transmis aux contrôles qui le prennent, résultats d'autres niveaux écartés. |
+| `severity_min` | `warning`, `error` ou `advice` ou `null` | non | Gravité minimale gardée. |
+| `sources` | tableau de texte ou `null` | non | Seulement ces commandes de contrôle (`stair.check`…). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `failed_checks` | tableau de FailedCheck | oui |  |
+| `findings` | tableau de Finding | oui |  |
+| `ran` | tableau de texte | oui | Contrôles exécutés. |
+| `warnings` | tableau de RunWarning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/checks.run.schema.json`](commands/checks.run.schema.json)
 
 ## Registre (`command.*`)
 
@@ -9246,6 +9296,16 @@ Sortie de la commande :
       "name": "Journal",
       "refresh": [
         "history.list"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "checks",
+      "icon": "check",
+      "id": "checks",
+      "name": "Conformité",
+      "refresh": [
+        "checks.run"
       ],
       "slot": "right"
     }

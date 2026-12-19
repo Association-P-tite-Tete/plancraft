@@ -7,6 +7,7 @@ export const PANELS = {
   library: () => import("../../../desktop/ui/src/panels/LibraryPanel.svelte"),
   journal: () => import("../../../desktop/ui/src/panels/JournalPanel.svelte"),
   phases: () => import("../../../desktop/ui/src/panels/PhasesPanel.svelte"),
+  checks: () => import("../../../desktop/ui/src/panels/ChecksPanel.svelte"),
 };
 
 /** Chargeur du composant `component`, ou `null` s'il n'est pas enregistré. */

@@ -56,6 +56,27 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 - En bref : entrée `{doc, steps: [{command, input}]}` ; exécute les étapes dans l'ordre sur le document `doc` (qui remplace celui de chaque étape), hors historique ; sert d'annulation à une commande modifiante suivie de la détection des pièces (inverse de la commande, puis `room.restore`) ; sortie `{steps}`
 - Story : S05.1
 
+
+# Domaine checks : Contrôles réunis
+
+Tous les contrôles du projet dans une seule liste (S24.13) : chaque commande de contrôle se
+déclare par la marque `x-plancraft-check` de son schéma d'entrée (`output` : forme de sa sortie,
+`findings`, `issues` ou `checks` ; `each` : champ d'identifiant itéré sur une catégorie d'objets ;
+`severity` : gravité d'un contrôle en échec). Aujourd'hui : `rules.check`, `stair.check` (pour
+chaque escalier), `plumb.check`, `kitchen.check` (conseils). Un contrôle ajouté plus tard n'a
+qu'à poser la marque.
+
+## checks.run
+
+- En bref : entrée `{doc, sources?: [commande], severity_min?: "advice"|"warning"|"error", level_id?}` ; sortie `{findings: [{source, severity, message_key, params, object_ids, level_id?, rule_id?, rule_status?, value?, limit?, unit?}], failed_checks: [{source, code}], ran: [commande], warnings: [{code, jurisdiction?}]}` ; requête
+- Gravités : `error`, `warning`, sinon conseil (`info` des règles, `recommendation` de la cuisine) ; résultats triés des erreurs aux conseils
+- Messages : clé du contrôle (`finding-below-min`…) ou `checks-<domaine>-<code>` (`checks-stair-riser-too-high`, `checks-plumb-counter-slope`…) ; valeurs et limites relayées, aucun seuil dans la commande
+- `rule_status` : statut de la règle citée au référentiel (`verified`, `unverified`)
+- Un contrôle en erreur va dans `failed_checks` ; les autres résultats restent
+- `level_id` : passé aux contrôles qui le prennent, escaliers de ce niveau seulement, résultats d'autres niveaux écartés
+- `warnings` : `no_regulatory_check` quand le référentiel n'a aucune règle pour la juridiction du projet
+- Erreurs : `doc_not_found`, `invalid_input`
+- Story : S24.13
 # Domaine project : Projet
 
 Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`, renvoyé par

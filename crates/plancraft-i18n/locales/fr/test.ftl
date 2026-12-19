@@ -4,3 +4,5 @@
 test-long-task-summary = Commande longue de test : avance par étapes et publie sa progression.
 test-long-task-progress = Étape de test en cours
 test-confirm-summary = Commande de test : renomme le projet après validation par l'utilisateur.
+test-check-summary = Commande de test : contrôle d'essai marqué pour checks.run.
+test-check-finding = Résultat d'essai.

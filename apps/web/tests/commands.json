@@ -21,6 +21,7 @@
     "ceiling.below",
     "ceiling.height_at",
     "ceiling.set",
+    "checks.run",
     "command.describe",
     "command.list",
     "command.sequence",

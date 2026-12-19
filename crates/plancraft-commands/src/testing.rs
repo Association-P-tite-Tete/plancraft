@@ -202,9 +202,44 @@ impl Mutation<Workspace> for TestConfirm {
 }
 
 /// Ajoute les commandes de test au registre.
+/// Entrée de `test.check`, contrôle d'essai marqué pour `checks.run` (S24.13/REQ-03, REQ-06).
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(extend("x-plancraft-check" = {"output": "findings"}))]
+pub struct CheckInput {
+    pub doc: String,
+}
+
+/// Contrôle d'essai : un conseil sur le projet ; échoue (`test_failure`) quand le nom du projet
+/// commence par `fail`.
+pub struct TestCheck;
+impl CommandInfo for TestCheck {
+    type Input = CheckInput;
+    type Output = serde_json::Value;
+    const NAME: &'static str = "test.check";
+    const SUMMARY_KEY: &'static str = "test-check-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "test_failure"];
+}
+impl crate::Query<Workspace> for TestCheck {
+    fn run(&self, input: CheckInput, ws: &Workspace) -> Result<serde_json::Value, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        if p.name.starts_with("fail") {
+            return Err(CommandError::new("test_failure"));
+        }
+        Ok(serde_json::json!({ "findings": [{
+            "rule_id": "test.rule",
+            "severity": "info",
+            "message_key": "test-check-finding",
+            "object_ids": [],
+            "values": {"property": "test", "value": 1.0, "limit": 2.0}
+        }] }))
+    }
+}
+
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(TestLongTask)?;
-    reg.register_mutation(TestConfirm)
+    reg.register_mutation(TestConfirm)?;
+    reg.register_query(TestCheck)
 }
 
 /// Vrai si la variable [`TEST_COMMANDS_ENV`] demande les commandes de test.

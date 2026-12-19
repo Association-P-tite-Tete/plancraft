@@ -33,3 +33,16 @@ panel-phases-name = Phases
 panel-empty = Aucun projet ouvert
 panel-close = Fermer le panneau
 menu-view-panels = Panneaux
+
+# Panneau Conformité (S24.13)
+panel-checks-name = Conformité
+panel-checks-empty = Aucun point à corriger.
+panel-checks-severity-error = Erreurs
+panel-checks-severity-warning = Avertissements
+panel-checks-severity-advice = Conseils
+panel-checks-pick-hint = Sélectionner l'objet et le cadrer
+panel-checks-source = Source
+panel-checks-all = Tous les contrôles
+panel-checks-version = version { $version }
+panel-checks-verified-on = vérifiée le { $date }
+panel-checks-failed = Le contrôle { $source } n'a pas pu être fait ({ $code }).
