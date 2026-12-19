@@ -91,7 +91,22 @@ pub fn patch_env_source(source: &str) -> Result<String, String> {
          let mut b = [0u8; 10];\n            b[2..].copy_from_slice(&n.to_be_bytes());\n            \
          return b;\n        }}"
     );
-    Ok(source.replace(NOW, &now).replace(RANDOM, &random))
+    let source = source.replace(NOW, &now).replace(RANDOM, &random);
+    // Depuis la v51 (S20.2), les services en ligne répondent par les réponses enregistrées du
+    // corpus (`PLANCRAFT_CORPUS_HTTP` : `index.json` associe l'URL à son fichier) : pas de réseau.
+    const HTTP: &str = "fn http_get(&self, url: &str) -> Result<Vec<u8>, IoError> {";
+    if !source.contains(HTTP) {
+        return Ok(source);
+    }
+    let http = format!(
+        "{HTTP}\n        if let Some(dir) = std::env::var_os(\"PLANCRAFT_CORPUS_HTTP\") {{\n            \
+         let dir = std::path::PathBuf::from(dir);\n            \
+         let index: std::collections::BTreeMap<String, String> = std::fs::read(dir.join(\"index.json\"))\n                \
+         .ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();\n            \
+         return index.get(url).and_then(|f| std::fs::read(dir.join(f)).ok()).ok_or_else(|| IoError {{\n                \
+         code: \"io_error\", path: url.to_owned(), detail: \"réponse absente du corpus\".to_owned() }});\n        }}"
+    );
+    Ok(source.replacen(HTTP, &http, 2))
 }
 
 fn git(repo: &Path, args: &[&str]) -> Result<String, String> {
@@ -248,6 +263,7 @@ fn build_in(
     run(
         cmd.current_dir(tree)
             .env("PLANCRAFT_CORPUS_FIXED", "1")
+            .env("PLANCRAFT_CORPUS_HTTP", corpus.join("scripts/files/http"))
             .env("PLANCRAFT_DATA_DIR", tmp.join("data"))
             .stdout(std::process::Stdio::null()),
         &format!("script du témoin v{version}"),

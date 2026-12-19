@@ -68,3 +68,6 @@ vérifier les migrations. Tous produits ou écrits par le projet PlanCraft.
 - `format/scripts/steps.json`, `format/scripts/files/temoin.dxf` (deux lignes DXF R12) et
   `format/scripts/files/temoin.glb` (un triangle glTF) : CC0-1.0, écrits à la main ;
 - `format/tools/corpus_driver.rs` : MIT OR Apache-2.0, pilote du format v1 (CLI sans `run`).
+- `format/scripts/files/http/` : réponses enregistrées du plan cadastral (Géoplateforme de l'IGN,
+  mairie de Talant), copiées de `crates/plancraft-commands/tests/fixtures/cadastre/` pour le témoin
+  v51 : © IGN, Licence Ouverte Etalab 2.0.

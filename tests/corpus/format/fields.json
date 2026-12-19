@@ -183,6 +183,11 @@
   ],
   "v50": [
    "levels[].sketch_blocks"
+  ],
+  "v51": [
+   "site.geo",
+   "site.parcel.source",
+   "site.reference_buildings"
   ]
  },
  "exempt": {

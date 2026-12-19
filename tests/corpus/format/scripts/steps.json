@@ -1257,6 +1257,16 @@
      ]
     ]
    }
+  },
+  {
+   "since": 51,
+   "id": "cad",
+   "command": "site.parcel.import_cadastre",
+   "input": {
+    "doc": "$ref:p.doc",
+    "parcel_id": "21617000BE0312",
+    "buildings": true
+   }
   }
  ]
 }
