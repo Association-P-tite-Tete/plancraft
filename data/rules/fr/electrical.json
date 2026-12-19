@@ -1,5 +1,5 @@
 {
-  "comment": "Pack France, domaine électricité (S08.3). Sections, calibres et nombre maximal de points par circuit, selon l'usage du circuit, pour le logement. Valeurs tirées des guides techniques publics de fabricants et d'organismes rassemblés dans docs/research/electricite-logement-sources-publiques.md (série 2024 relevée par Cédric, édition 2002/A3) ; norme NF C 15-100 non consultée (payante), aucun extrait recopié. Non vérifiées : contrôle sur le texte par S18.5. L'amendement A5 (2015 à 2025) n'est pas saisi : un projet de cette période reçoit les valeurs de l'A3.",
+  "comment": "Pack France, domaine électricité (S08.3, S18.5). Sections, calibres et nombre maximal de points par circuit, selon l'usage du circuit, pour le logement. Valeurs tirées des guides techniques publics de fabricants et d'organismes rassemblés dans docs/research/electricite-logement-sources-publiques.md (série 2024 relevée par Cédric, édition 2002/A3) ; norme NF C 15-100 non consultée (payante), aucun extrait recopié. Non vérifiées : contrôle sur le texte par S18.5. L'amendement A5 (2015 à 2025) n'est pas saisi : un projet de cette période reçoit les valeurs de l'A3.",
   "rules": [
     {
       "id": "fr.electrical.circuits",
@@ -295,6 +295,457 @@
           "parameters": {
             "sockets_max_points": 8,
             "sockets_small_max_points": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.electrical.rooms",
+      "country": "FR",
+      "domain": "electrical",
+      "summary": {
+        "fr": "Équipement minimal de chaque pièce du logement : nombre de prises 16 A selon l'usage et la surface (séjour : une prise par tranche de 4 m² avec un minimum ; chambre ; cuisine dont prises au-dessus du plan de travail ; autres pièces de plus de 4 m²), au moins un point lumineux et une commande par pièce, et manière de compter les socles d'un bloc de prises.",
+        "en": "Minimum equipment of each dwelling room: number of 16 A sockets by use and area (living room: one socket per 4 m² step with a minimum; bedroom; kitchen including sockets above the worktop; other rooms over 4 m²), at least one lighting point and one control per room, and how the outlets of a socket block are counted."
+      },
+      "nature": "regulation",
+      "versions": [
+        {
+          "valid_from": "1900-01-01",
+          "valid_until": "2025-09-01",
+          "parameters": {
+            "living_sockets_min": {
+              "value": 5
+            },
+            "living_sockets_step_m2": {
+              "value": 4,
+              "unit": "m2"
+            },
+            "living_sockets_rounding": {
+              "value": "ceil"
+            },
+            "living_sockets_large_area_m2": {
+              "value": 40,
+              "unit": "m2"
+            },
+            "living_sockets_large_min": {
+              "value": 10
+            },
+            "bedroom_sockets_min": {
+              "value": 3
+            },
+            "kitchen_area_m2": {
+              "value": 4,
+              "unit": "m2"
+            },
+            "kitchen_sockets_min": {
+              "value": 6
+            },
+            "kitchen_worktop_sockets_min": {
+              "value": 4
+            },
+            "other_room_area_m2": {
+              "value": 4,
+              "unit": "m2"
+            },
+            "other_room_sockets_min": {
+              "value": 1
+            },
+            "lights_min": {
+              "value": 1
+            },
+            "controls_min": {
+              "value": 1
+            },
+            "socket_double_counts": {
+              "value": 1
+            },
+            "socket_triple_counts": {
+              "value": 2
+            },
+            "socket_quad_counts": {
+              "value": 2
+            }
+          },
+          "source": {
+            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et du relevé de Cédric (docs/research/electricite-logement-sources-publiques.md)",
+            "article": "équipement minimal des pièces du logement",
+            "version": "2002/A3 (à confirmer)",
+            "url": "https://www.legrand.fr/sites/default/files/legrand-norme-nfc-15-100.pdf",
+            "consulted_on": "2026-12-05",
+            "consulted_via": "guides publics de fabricants lus par résumé de moteur de recherche ; norme non consultée par l'IA"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2025-09-01",
+          "parameters": {
+            "living_sockets_min": {
+              "value": 5
+            },
+            "living_sockets_step_m2": {
+              "value": 4,
+              "unit": "m2"
+            },
+            "living_sockets_rounding": {
+              "value": "floor_plus_one"
+            },
+            "living_sockets_max_required": {
+              "value": 7
+            },
+            "living_open_kitchen_deduct_m2": {
+              "value": 8,
+              "unit": "m2"
+            },
+            "bedroom_sockets_min": {
+              "value": 3
+            },
+            "kitchen_area_m2": {
+              "value": 4,
+              "unit": "m2"
+            },
+            "kitchen_sockets_min": {
+              "value": 6
+            },
+            "kitchen_worktop_sockets_min": {
+              "value": 4
+            },
+            "kitchen_small_sockets_min": {
+              "value": 3
+            },
+            "bathroom_sockets_min": {
+              "value": 1
+            },
+            "laundry_sockets_min": {
+              "value": 1
+            },
+            "other_room_area_m2": {
+              "value": 4,
+              "unit": "m2"
+            },
+            "other_room_sockets_min": {
+              "value": 1
+            },
+            "lights_min": {
+              "value": 1
+            },
+            "controls_min": {
+              "value": 1
+            },
+            "socket_double_counts": {
+              "value": 2
+            },
+            "socket_triple_counts": {
+              "value": 3
+            },
+            "socket_quad_counts": {
+              "value": 4
+            }
+          },
+          "source": {
+            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé Cédric)",
+            "article": "équipement minimal des pièces du logement",
+            "version": "série 2024 (à confirmer)",
+            "url": "https://download.schneider-electric.com/doc/ZZ8078/ZZ8078_Sous-main_NFC15-100_FR_2024.pdf",
+            "consulted_on": "2026-12-05",
+            "consulted_via": "guides publics de fabricants lus par résumé de moteur de recherche ; norme non consultée par l'IA"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "édition 2002/A3, avant la série 2024",
+          "date": "2014-06-01",
+          "parameters": {
+            "living_sockets_min": 5,
+            "living_sockets_rounding": "ceil",
+            "living_sockets_large_min": 10,
+            "socket_double_counts": 1,
+            "socket_quad_counts": 2
+          }
+        },
+        {
+          "name": "dernier jour de l'édition 2002/A3 (seuil)",
+          "date": "2025-08-31",
+          "parameters": {
+            "socket_triple_counts": 2,
+            "bedroom_sockets_min": 3,
+            "kitchen_sockets_min": 6
+          }
+        },
+        {
+          "name": "premier jour de la série 2024 (seuil)",
+          "date": "2025-09-01",
+          "parameters": {
+            "living_sockets_rounding": "floor_plus_one",
+            "living_sockets_max_required": 7,
+            "socket_triple_counts": 3,
+            "kitchen_small_sockets_min": 3
+          }
+        },
+        {
+          "name": "série 2024",
+          "date": "2026-12-19",
+          "parameters": {
+            "bathroom_sockets_min": 1,
+            "lights_min": 1,
+            "controls_min": 1,
+            "living_open_kitchen_deduct_m2": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.electrical.dedicated",
+      "country": "FR",
+      "domain": "electrical",
+      "summary": {
+        "fr": "Circuits spécialisés du logement : chaque appareil de cuisson, four, lave-linge, lave-vaisselle, sèche-linge, congélateur, chauffe-eau (et, depuis la série 2024, chaque point de recharge de véhicule et les prises du plan de travail) a son propre circuit de l'usage correspondant ; un logement compte au moins un nombre minimal de circuits spécialisés, cuisson comprise.",
+        "en": "Dedicated circuits of a dwelling: each cooking appliance, oven, washing machine, dishwasher, dryer, freezer, water heater (and, since the 2024 series, each vehicle charging point and the worktop sockets) has its own circuit of the matching use; a dwelling has at least a minimum number of dedicated circuits, cooking included."
+      },
+      "nature": "regulation",
+      "versions": [
+        {
+          "valid_from": "1900-01-01",
+          "valid_until": "2025-09-01",
+          "parameters": {
+            "dedicated_min": {
+              "value": 4
+            },
+            "cooking_dedicated": {
+              "value": true
+            },
+            "oven_dedicated": {
+              "value": true
+            },
+            "washing_machine_dedicated": {
+              "value": true
+            },
+            "dishwasher_dedicated": {
+              "value": true
+            },
+            "dryer_dedicated": {
+              "value": true
+            },
+            "freezer_dedicated": {
+              "value": true
+            },
+            "water_heater_dedicated": {
+              "value": true
+            }
+          },
+          "source": {
+            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et du relevé de Cédric (docs/research/electricite-logement-sources-publiques.md)",
+            "article": "circuits spécialisés du logement",
+            "version": "2002/A3 (à confirmer)",
+            "url": "https://www.legrand.fr/sites/default/files/legrand-norme-nfc-15-100.pdf",
+            "consulted_on": "2026-12-05",
+            "consulted_via": "guides publics de fabricants lus par résumé de moteur de recherche ; norme non consultée par l'IA"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2025-09-01",
+          "parameters": {
+            "dedicated_min": {
+              "value": 4
+            },
+            "cooking_dedicated": {
+              "value": true
+            },
+            "oven_dedicated": {
+              "value": true
+            },
+            "washing_machine_dedicated": {
+              "value": true
+            },
+            "dishwasher_dedicated": {
+              "value": true
+            },
+            "dryer_dedicated": {
+              "value": true
+            },
+            "freezer_dedicated": {
+              "value": true
+            },
+            "water_heater_dedicated": {
+              "value": true
+            },
+            "ev_charging_dedicated": {
+              "value": true
+            },
+            "worktop_sockets_dedicated": {
+              "value": true
+            }
+          },
+          "source": {
+            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé Cédric)",
+            "article": "circuits spécialisés du logement",
+            "version": "série 2024 (à confirmer)",
+            "url": "https://download.schneider-electric.com/doc/ZZ8078/ZZ8078_Sous-main_NFC15-100_FR_2024.pdf",
+            "consulted_on": "2026-12-05",
+            "consulted_via": "guides publics de fabricants lus par résumé de moteur de recherche ; norme non consultée par l'IA"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "édition 2002/A3",
+          "date": "2014-06-01",
+          "parameters": {
+            "dedicated_min": 4,
+            "cooking_dedicated": true
+          }
+        },
+        {
+          "name": "dernier jour de l'édition 2002/A3 (seuil)",
+          "date": "2025-08-31",
+          "parameters": {
+            "oven_dedicated": true,
+            "water_heater_dedicated": true
+          }
+        },
+        {
+          "name": "premier jour de la série 2024 (seuil)",
+          "date": "2025-09-01",
+          "parameters": {
+            "ev_charging_dedicated": true,
+            "worktop_sockets_dedicated": true
+          }
+        },
+        {
+          "name": "série 2024",
+          "date": "2026-12-19",
+          "parameters": {
+            "dedicated_min": 4,
+            "washing_machine_dedicated": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.electrical.installation",
+      "country": "FR",
+      "domain": "electrical",
+      "summary": {
+        "fr": "Organisation du tableau du logement : nombre minimal d'interrupteurs différentiels 30 mA (selon la surface dans l'édition 2002), nombre maximal de circuits par différentiel, type A ou F exigé pour la cuisson, le lave-linge, le sèche-linge et la recharge de véhicule (série 2024), et nombre minimal de circuits d'éclairage (un seul pour un petit logement).",
+        "en": "Organisation of the dwelling panel: minimum number of 30 mA residual current devices (by area in the 2002 edition), maximum number of circuits per device, type A or F required for cooking, washing machine, dryer and vehicle charging (2024 series), and minimum number of lighting circuits (only one for a small dwelling)."
+      },
+      "nature": "regulation",
+      "versions": [
+        {
+          "valid_from": "1900-01-01",
+          "valid_until": "2025-09-01",
+          "parameters": {
+            "rcd_min": {
+              "value": 2
+            },
+            "rcd_area_medium_m2": {
+              "value": 35,
+              "unit": "m2"
+            },
+            "rcd_min_medium": {
+              "value": 3
+            },
+            "rcd_area_large_m2": {
+              "value": 100,
+              "unit": "m2"
+            },
+            "rcd_min_large": {
+              "value": 4
+            },
+            "rcd_max_circuits": {
+              "value": 8
+            },
+            "lighting_circuits_min": {
+              "value": 2
+            },
+            "lighting_circuits_area_m2": {
+              "value": 35,
+              "unit": "m2"
+            },
+            "lighting_circuits_min_small": {
+              "value": 1
+            }
+          },
+          "source": {
+            "text": "NF C 15-100 (édition 2002, amendement A3), valeurs reprises des guides publics et du relevé de Cédric (docs/research/electricite-logement-sources-publiques.md)",
+            "article": "protection différentielle et circuits d'éclairage",
+            "version": "2002/A3 (à confirmer)",
+            "url": "https://www.legrand.fr/sites/default/files/legrand-norme-nfc-15-100.pdf",
+            "consulted_on": "2026-12-05",
+            "consulted_via": "guides publics de fabricants lus par résumé de moteur de recherche ; norme non consultée par l'IA"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2025-09-01",
+          "parameters": {
+            "rcd_min": {
+              "value": 2
+            },
+            "rcd_max_circuits": {
+              "value": 8
+            },
+            "rcd_type_a_or_f_required": {
+              "value": true
+            },
+            "lighting_circuits_min": {
+              "value": 2
+            },
+            "lighting_circuits_rooms_main": {
+              "value": 2
+            },
+            "lighting_circuits_min_small": {
+              "value": 1
+            }
+          },
+          "source": {
+            "text": "NF C 15-100-10 (série 2024), valeurs reprises des guides publics de fabricants et d'organismes (docs/research/electricite-logement-sources-publiques.md, relevé Cédric)",
+            "article": "protection différentielle et circuits d'éclairage",
+            "version": "série 2024 (à confirmer)",
+            "url": "https://download.schneider-electric.com/doc/ZZ8078/ZZ8078_Sous-main_NFC15-100_FR_2024.pdf",
+            "consulted_on": "2026-12-05",
+            "consulted_via": "guides publics de fabricants lus par résumé de moteur de recherche ; norme non consultée par l'IA"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "édition 2002/A3",
+          "date": "2014-06-01",
+          "parameters": {
+            "rcd_min": 2,
+            "rcd_min_medium": 3,
+            "rcd_min_large": 4,
+            "rcd_area_large_m2": 100
+          }
+        },
+        {
+          "name": "dernier jour de l'édition 2002/A3 (seuil)",
+          "date": "2025-08-31",
+          "parameters": {
+            "lighting_circuits_area_m2": 35,
+            "rcd_max_circuits": 8
+          }
+        },
+        {
+          "name": "premier jour de la série 2024 (seuil)",
+          "date": "2025-09-01",
+          "parameters": {
+            "rcd_min": 2,
+            "rcd_type_a_or_f_required": true,
+            "lighting_circuits_rooms_main": 2
+          }
+        },
+        {
+          "name": "série 2024",
+          "date": "2026-12-19",
+          "parameters": {
+            "rcd_max_circuits": 8,
+            "lighting_circuits_min": 2
           }
         }
       ]
