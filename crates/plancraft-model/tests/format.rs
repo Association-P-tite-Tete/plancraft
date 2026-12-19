@@ -374,6 +374,7 @@ fn s03_1_migration_v2_vers_v3_preferences_et_murs() {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        niches: Vec::new(),
     });
     let bytes = write_project(&p);
     let text = String::from_utf8(bytes.clone()).unwrap();
@@ -1956,4 +1957,18 @@ fn s13_3_variantes_v47() {
     let back: Project = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
     assert_eq!(back, p);
     assert_eq!(plancraft_model::variant::active(&back), main);
+}
+
+/// S03.6 : ouvertures libres, hauts cintrés, linteaux et niches ; champs facultatifs, un fichier
+/// v47 n'a rien à réécrire.
+#[test]
+fn s03_6_ouvertures_libres_v48() {
+    let v47 = json!({"levels": []});
+    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
+    let a = plancraft_model::Arch { rise: 300.0 };
+    assert!((a.radius(1200.0) - 750.0).abs() < 1e-9);
+    // Plein cintre : demi-disque.
+    let half = plancraft_model::Arch { rise: 600.0 };
+    let disc = std::f64::consts::PI * 600.0 * 600.0 / 2.0;
+    assert!((half.segment_area(1200.0) - disc).abs() < 1e-6);
 }
