@@ -58,3 +58,7 @@ tool-measure = Mesurer
 tool-section = Coupe
 tool-elevation = Élévation
 tool-sheet = Feuille
+
+## Outil actif (S14.10)
+tool-set-summary = Active un outil de l'application avec ses paramètres, validés contre le schéma de sa commande ; partagé par l'interface, la ligne de commande et l'assistant.
+tool-get-summary = Outil actif de l'application, sa commande et ses paramètres.

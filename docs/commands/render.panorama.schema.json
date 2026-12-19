@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Écrit un panorama 360° équirectangulaire (2:1) vu depuis un point du plan.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "render_too_large",
+    "render_unavailable",
+    "view_not_found",
+    "write_failed"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "height_mm": {
+        "description": "Hauteur de l'œil au-dessus du plancher, en mm ; celle de la vue 3D (1 600) par défaut.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau du point ; le premier niveau par défaut.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier `.png` écrit.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "position": {
+        "description": "Point de vue en plan `[x, y]`, en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "view_id": {
+        "description": "Vue 3D d'où viennent les niveaux montrés ; `3d` par défaut.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "width_px": {
+        "description": "Largeur de l'image ; hauteur moitié (2:1).",
+        "format": "uint32",
+        "minimum": 64,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "position",
+      "width_px",
+      "path"
+    ],
+    "title": "RenderPanoramaInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "ai_generated": {
+        "description": "Toujours faux : l'image vient du moteur 3D seul.",
+        "type": "boolean"
+      },
+      "height_px": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "path": {
+        "type": "string"
+      },
+      "width_px": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "path",
+      "width_px",
+      "height_px",
+      "ai_generated"
+    ],
+    "title": "RenderPanoramaOutput",
+    "type": "object"
+  },
+  "title": "render.panorama"
+}

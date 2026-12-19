@@ -46,5 +46,14 @@ crates/plancraft-rules/src/lib.rs | le pack sans pays ne contient que des règle
 crates/plancraft-rules/src/lib.rs | contrôle du pack sans pays : sévérité advice seulement
 crates/plancraft-rules/src/lib.rs | version du {} : source publique (url) ou project_recommendation attendue
 
+# Cadastre ouvert (S20.2) : requêtes CQL envoyées au service WFS, mots lus dans ses réponses
+# (édition, nature des bâtiments) et noms propres de la provenance enregistrée avec la parcelle.
+crates/plancraft-commands/src/cadastre.rs | idu IN ({})
+crates/plancraft-commands/src/cadastre.rs | code_insee={} AND section={} AND numero={}
+crates/plancraft-commands/src/cadastre.rs | Édition
+crates/plancraft-commands/src/cadastre.rs | légère
+crates/plancraft-commands/src/cadastre.rs | PCI Express (IGN, Géoplateforme)
+crates/plancraft-commands/src/cadastre.rs | Licence Ouverte Etalab 2.0
+
 # En-tête HTTP WWW-Authenticate (RFC 6750, RFC 9728) : syntaxe du protocole, jamais traduite.
 crates/plancraft-mcp/src/auth/server.rs | Bearer resource_metadata=\"{}\"
