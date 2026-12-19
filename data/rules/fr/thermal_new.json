@@ -1,0 +1,298 @@
+{
+  "comment": "Pack France, domaine RE2020 (S18.13) : régime applicable aux extensions et dates d'application selon le dépôt du permis. Résumés reformulés. Non vérifiées : relecture de Cédric (feuille S18.13).",
+  "rules": [
+    {
+      "id": "fr.thermal_new.extension_regime",
+      "country": "FR",
+      "domain": "thermal_new",
+      "summary": {
+        "fr": "Régime de la réglementation environnementale applicable à une extension (partie nouvelle close d'un bâtiment existant), selon sa surface de référence créée (cumul des extensions du bâtiment), l'usage (maison individuelle ou autre logement, bureau, enseignement) et, hors maison individuelle, la part de cette surface par rapport à l'existant. Trois régimes : exigences de moyens (pas de calcul), régime intermédiaire (Bbio, Ic construction et degrés-heures seulement) et régime complet avec les adaptations propres aux extensions. Depuis le 1er juillet 2026, la surélévation hors maison individuelle a sa propre grille. Le régime se lit à la date de dépôt du permis ou de la déclaration préalable. En 2022, les extensions restaient soumises à la RT 2012.",
+        "en": "Environmental regulation regime for an extension (a new enclosed part of an existing building), by its created reference area (all extensions of the building added up), its use (single-family house, or other housing, office, school) and, outside single-family houses, its share of the existing area. Three regimes: prescriptive requirements (no calculation), intermediate regime (Bbio, construction carbon and degree-hours only) and the full regime with the adaptations for extensions. Since 1 July 2026, raising a building other than a house has its own grid. The regime is read at the filing date of the building permit or prior declaration. In 2022, extensions remained under the 2012 thermal regulation."
+      },
+      "versions": [
+        {
+          "valid_from": "2022-01-01",
+          "valid_until": "2023-01-01",
+          "parameters": {
+            "small_max_m2": {
+              "value": 50,
+              "unit": "m2"
+            },
+            "house_intermediate_max_m2": {
+              "value": 80,
+              "unit": "m2"
+            },
+            "other_light_max_m2": {
+              "value": 150,
+              "unit": "m2"
+            },
+            "other_light_max_share": {
+              "value": 0.3
+            },
+            "regime_small": {
+              "value": "rt2012"
+            },
+            "regime_house_mid": {
+              "value": "rt2012"
+            },
+            "regime_house_large": {
+              "value": "rt2012"
+            },
+            "regime_other_light": {
+              "value": "rt2012"
+            },
+            "regime_other_large": {
+              "value": "rt2012"
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation",
+            "article": "art. R. 172-1 et R. 172-3 (version 2022)",
+            "version": "version du décret n° 2021-1004 du 29 juillet 2021, avant les exigences alternatives",
+            "url": "https://www.cdc-oleron.com/wp-content/uploads/2024/04/TABLEAU-RT2012-RE2020-au-27.03.2024.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "tableau public « RT 2012 / RE 2020 » de la communauté de communes de l'île d'Oléron (mis à jour le 27 mars 2024) : RT 2012 pour toutes les extensions en 2022 ; source secondaire, texte du décret de 2021 non lu"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2023-01-01",
+          "valid_until": "2026-07-01",
+          "parameters": {
+            "small_max_m2": {
+              "value": 50,
+              "unit": "m2"
+            },
+            "small_max_inclusive": {
+              "value": true
+            },
+            "house_intermediate_max_m2": {
+              "value": 80,
+              "unit": "m2"
+            },
+            "other_light_max_m2": {
+              "value": 150,
+              "unit": "m2"
+            },
+            "other_light_max_share": {
+              "value": 0.3
+            },
+            "other_light_share_inclusive": {
+              "value": true
+            },
+            "cumulate_extensions": {
+              "value": true
+            },
+            "regime_small": {
+              "value": "means"
+            },
+            "regime_house_mid": {
+              "value": "intermediate"
+            },
+            "regime_house_large": {
+              "value": "complete"
+            },
+            "regime_other_light": {
+              "value": "means"
+            },
+            "regime_other_large": {
+              "value": "complete"
+            }
+          },
+          "source": {
+            "text": "Arrêté du 4 août 2021 relatif aux exigences de performance énergétique et environnementale des constructions de bâtiments en France métropolitaine",
+            "article": "art. 50-3, I à III ; CCH art. R. 172-3",
+            "version": "modifié par l'arrêté du 22 décembre 2022 (en vigueur le 1er janvier 2023)",
+            "url": "https://rt-re-batiment.developpement-durable.gouv.fr/IMG/pdf/re2020-fa03_extension-construction-inf-50_v2.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "fiche d'application officielle « Extension nouvelle d'un bâtiment existant et construction de petite surface », version 2 du 1er octobre 2026 (portail des réglementations énergétiques du ministère), qui reproduit R. 172-1, R. 172-3 et l'article 50-3 ; Légifrance refuse les lectures automatiques ; recoupé avec la FFB (Bâtimétiers n° 72, septembre 2023)"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2026-07-01",
+          "parameters": {
+            "small_max_m2": {
+              "value": 50,
+              "unit": "m2"
+            },
+            "small_max_inclusive": {
+              "value": true
+            },
+            "house_intermediate_max_m2": {
+              "value": 80,
+              "unit": "m2"
+            },
+            "other_light_max_m2": {
+              "value": 150,
+              "unit": "m2"
+            },
+            "other_light_max_share": {
+              "value": 0.3
+            },
+            "other_light_share_inclusive": {
+              "value": true
+            },
+            "cumulate_extensions": {
+              "value": true
+            },
+            "regime_small": {
+              "value": "means"
+            },
+            "regime_house_mid": {
+              "value": "intermediate"
+            },
+            "regime_house_large": {
+              "value": "complete"
+            },
+            "regime_other_light": {
+              "value": "means"
+            },
+            "regime_other_large": {
+              "value": "complete"
+            },
+            "raise_light_max_m2": {
+              "value": 150,
+              "unit": "m2"
+            },
+            "raise_regime_small": {
+              "value": "means"
+            },
+            "raise_regime_mid_low_share": {
+              "value": "means"
+            },
+            "raise_regime_mid_high_share": {
+              "value": "intermediate"
+            },
+            "raise_regime_large_low_share": {
+              "value": "intermediate"
+            },
+            "raise_regime_large_high_share": {
+              "value": "complete"
+            }
+          },
+          "source": {
+            "text": "Arrêté du 4 août 2021 relatif aux exigences de performance énergétique et environnementale des constructions de bâtiments en France métropolitaine",
+            "article": "art. 50-3, I à III ; CCH art. R. 172-1 et R. 172-3",
+            "version": "modifié par l'arrêté du 18 mars 2026 (surélévations, décret n° 2026-200)",
+            "url": "https://rt-re-batiment.developpement-durable.gouv.fr/IMG/pdf/re2020-fa03_extension-construction-inf-50_v2.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "fiche d'application officielle « Extension nouvelle d'un bâtiment existant et construction de petite surface », version 2 du 1er octobre 2026 (portail des réglementations énergétiques du ministère), qui reproduit R. 172-1, R. 172-3 et l'article 50-3 ; Légifrance refuse les lectures automatiques"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "seuils en vigueur : 50, 80, 150 m² et 30 %",
+          "date": "2026-12-19",
+          "parameters": {
+            "small_max_m2": 50,
+            "house_intermediate_max_m2": 80,
+            "other_light_max_m2": 150,
+            "other_light_max_share": 0.3
+          }
+        },
+        {
+          "name": "maison individuelle entre 50 et 80 m² : régime intermédiaire",
+          "date": "2024-06-01",
+          "parameters": {
+            "regime_house_mid": "intermediate",
+            "regime_house_large": "complete",
+            "regime_small": "means"
+          }
+        },
+        {
+          "name": "seuil exact : 1er janvier 2023, fin de la RT 2012 pour les extensions",
+          "date": "2023-01-01",
+          "parameters": {
+            "regime_house_mid": "intermediate",
+            "small_max_inclusive": true
+          }
+        },
+        {
+          "name": "seuil exact : 31 décembre 2022, extensions encore en RT 2012",
+          "date": "2022-12-31",
+          "parameters": {
+            "regime_small": "rt2012",
+            "regime_house_large": "rt2012"
+          }
+        },
+        {
+          "name": "seuil exact : surélévation hors maison individuelle au 1er juillet 2026",
+          "date": "2026-07-01",
+          "parameters": {
+            "raise_light_max_m2": 150,
+            "raise_regime_mid_high_share": "intermediate",
+            "raise_regime_large_low_share": "intermediate"
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.thermal_new.application_dates",
+      "country": "FR",
+      "domain": "thermal_new",
+      "summary": {
+        "fr": "Dates à partir desquelles la réglementation environnementale s'applique à une construction neuve, selon la date de dépôt du permis de construire ou de la déclaration préalable : logements (maisons et immeubles) depuis le 1er janvier 2022, bureaux et enseignement primaire ou secondaire depuis le 1er juillet 2022, autres bâtiments tertiaires listés et bâtiments industriels ou artisanaux depuis le 1er mai 2026. Exception pour les logements : un contrat de construction de maison individuelle, ou un marché de travaux signé avant le 1er octobre 2021 avec un dépôt avant le 1er septembre 2022, reste sous l'ancienne réglementation.",
+        "en": "Dates from which the environmental regulation applies to new construction, by the filing date of the building permit or prior declaration: housing (houses and apartment buildings) since 1 January 2022, offices and primary or secondary schools since 1 July 2022, other listed non-residential buildings and industrial or craft buildings since 1 May 2026. Exception for housing: a single-family house construction contract, or a works contract signed before 1 October 2021 with a filing before 1 September 2022, stays under the previous regulation."
+      },
+      "versions": [
+        {
+          "valid_from": "2022-01-01",
+          "parameters": {
+            "housing_from": {
+              "value": "2022-01-01"
+            },
+            "office_school_from": {
+              "value": "2022-07-01"
+            },
+            "specific_tertiary_from": {
+              "value": "2026-05-01"
+            },
+            "contract_signed_before": {
+              "value": "2021-10-01"
+            },
+            "contract_filing_before": {
+              "value": "2022-09-01"
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation",
+            "article": "art. R. 172-1, I et III",
+            "version": "modifié par le décret n° 2026-200 (bâtiments tertiaires spécifiques, industriels et artisanaux)",
+            "url": "https://rt-re-batiment.developpement-durable.gouv.fr/IMG/pdf/re2020-fa03_extension-construction-inf-50_v2.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "fiche d'application officielle « Extension nouvelle d'un bâtiment existant et construction de petite surface », version 2 du 1er octobre 2026 (portail des réglementations énergétiques du ministère), qui reproduit R. 172-1, R. 172-3 et l'article 50-3 ; Légifrance refuse les lectures automatiques"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "logement : dépôt à compter du 1er janvier 2022",
+          "date": "2026-12-19",
+          "parameters": {
+            "housing_from": "2022-01-01",
+            "office_school_from": "2022-07-01"
+          }
+        },
+        {
+          "name": "tertiaire spécifique à compter du 1er mai 2026",
+          "date": "2026-06-01",
+          "parameters": {
+            "specific_tertiary_from": "2026-05-01"
+          }
+        },
+        {
+          "name": "seuil exact : premier jour de la règle",
+          "date": "2022-01-01",
+          "parameters": {
+            "contract_signed_before": "2021-10-01",
+            "contract_filing_before": "2022-09-01"
+          }
+        }
+      ]
+    }
+  ]
+}
