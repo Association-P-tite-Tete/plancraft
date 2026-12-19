@@ -39,3 +39,7 @@ crates/plancraft-commands/src/library.rs | {} : symbole de plan vide
 crates/plancraft-commands/src/library.rs | {} : taille nulle
 crates/plancraft-commands/src/library.rs | {} : vignette absente
 crates/plancraft-commands/src/library.rs | {} : « {key} » absent en {lang}
+
+# Valeur de l'attribut `relation` du schéma IDS 1.0 (buildingSMART) : code du standard.
+crates/plancraft-io/src/ids/check.rs | IFCRELVOIDSELEMENT IFCRELFILLSELEMENT
+crates/plancraft-io/src/ids/mod.rs | IFCRELVOIDSELEMENT IFCRELFILLSELEMENT

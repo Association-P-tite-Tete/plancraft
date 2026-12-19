@@ -80,6 +80,7 @@
     "history.undo",
     "i18n.catalog",
     "icon.list",
+    "ifc.validate",
     "import.dxf",
     "import.ifc",
     "import.ifc.restore",

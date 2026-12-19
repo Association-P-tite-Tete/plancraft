@@ -8,6 +8,7 @@
 //! l'IFC4 et l'IFC 4.3 (S12.3).
 
 pub mod dxf;
+pub mod ids;
 pub mod ifc;
 pub mod mesh;
 pub mod registry;

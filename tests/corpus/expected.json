@@ -166,6 +166,34 @@
     "textures": 0,
     "triangles": 630
   },
+  "ids/plancraft-maquette-livrable.ids": {
+    "facets": {
+      "attribute": 1,
+      "classification": 1,
+      "entity": 3,
+      "material": 1,
+      "partOf": 1
+    },
+    "specifications": 3,
+    "title": "Maquette livrable"
+  },
+  "ids/plancraft-murs-coupe-feu.ids": {
+    "facets": {
+      "entity": 1,
+      "property": 1
+    },
+    "specifications": 1,
+    "title": "Murs coupe-feu"
+  },
+  "ids/plancraft-restrictions.ids": {
+    "facets": {
+      "attribute": 1,
+      "entity": 1,
+      "property": 2
+    },
+    "specifications": 1,
+    "title": "Restrictions de valeurs"
+  },
   "ifc/buildingsmart-simple-scene-ifc4.ifc": {
     "by_class": {
       "IFCBUILDINGELEMENTPROXY": {

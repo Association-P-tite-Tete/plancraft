@@ -158,3 +158,5 @@ error-invalid-value = La valeur « { $value } » est illisible : nombre, date IS
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+error-invalid-ids = Le fichier IDS n'est pas conforme au schéma IDS 1.0 ({ $detail }).
+error-invalid-ifc = Le fichier IFC est illisible à la ligne { $line } ({ $detail }).

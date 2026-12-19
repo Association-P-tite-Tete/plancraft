@@ -22,7 +22,7 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 | Projet au format ouvert SH3D (`sh3d`) | format ouvert (archive ZIP et Home.xml) | lecture | prévu | .sh3d | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.6 |
 | Nuage de points E57 (`e57`) | ASTM E2807 | lecture | prévu | .e57 | e57 | MIT | S12.7 |
 | Annotations BCF (`bcf`) | BCF 3.0 | lecture et écriture | prévu | .bcf | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.11 |
-| Exigences d'information IDS (`ids`) | IDS 1.0 | lecture | prévu | .ids | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.12 |
+| Exigences d'information IDS (`ids`) | IDS 1.0 | lecture | complet | .ids | quick-xml, regex | MIT | S12.12 |
 | USDZ (réalité augmentée) (`usdz`) | USDZ | écriture | prévu | .usdz | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.14 |
 
 ## Manques des formats partiels
