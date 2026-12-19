@@ -10,6 +10,9 @@ use plancraft_model::{ElecDevice, Level, PlacedObject, ProjectId};
 use super::step::{reals, refs, Ref, V};
 use super::{centroid, contains, gid, gid_of, Category, Writer};
 
+/// Épaisseur de la lisse pleine d'un garde-corps, en mm.
+const RAILING_THICKNESS: f64 = 40.0;
+
 /// Appareil sanitaire : type prédéfini IFC4 par type d'appareil du catalogue
 /// (`data/plumbing/fixtures.json`) ; les autres en `USERDEFINED`.
 fn sanitary_type(kind: &str) -> &'static str {
@@ -35,7 +38,13 @@ fn sanitary_items() -> &'static HashMap<String, String> {
         for f in v["fixtures"].as_array().into_iter().flatten() {
             let kind = f["kind"].as_str().unwrap_or_default().to_owned();
             let mut items: Vec<&str> = f["item"].as_str().into_iter().collect();
-            items.extend(f["items"].as_array().into_iter().flatten().filter_map(|i| i.as_str()));
+            items.extend(
+                f["items"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|i| i.as_str()),
+            );
             for i in items {
                 out.insert(i.to_owned(), kind.clone());
             }
@@ -47,13 +56,17 @@ fn sanitary_items() -> &'static HashMap<String, String> {
 /// Classe et type prédéfini d'un appareil électrique.
 fn electrical_class(kind: &str) -> (&'static str, &'static str) {
     match kind {
-        "socket" | "switched_socket" | "socket32a" | "waterproof_socket" | "usb_socket"
-        | "hob" | "oven" | "washing_machine" | "dishwasher" | "dryer" | "water_heater"
-        | "ev_charger" | "heating_outlet" => ("IFCOUTLET", "POWEROUTLET"),
+        "socket" | "switched_socket" | "socket32a" | "waterproof_socket" | "usb_socket" | "hob"
+        | "oven" | "washing_machine" | "dishwasher" | "dryer" | "water_heater" | "ev_charger"
+        | "heating_outlet" => ("IFCOUTLET", "POWEROUTLET"),
         "rj45" => ("IFCOUTLET", "DATAOUTLET"),
         "tv_socket" => ("IFCOUTLET", "AUDIOVISUALOUTLET"),
-        "switch" | "two_way_switch" | "double_switch" | "intermediate_switch"
-        | "pilot_light_switch" | "shutter_control" => ("IFCSWITCHINGDEVICE", "TOGGLESWITCH"),
+        "switch"
+        | "two_way_switch"
+        | "double_switch"
+        | "intermediate_switch"
+        | "pilot_light_switch"
+        | "shutter_control" => ("IFCSWITCHINGDEVICE", "TOGGLESWITCH"),
         "push_button" => ("IFCSWITCHINGDEVICE", "MOMENTARYSWITCH"),
         "dimmer" => ("IFCSWITCHINGDEVICE", "DIMMERSWITCH"),
         "ceiling_light" | "wall_light" | "spotlight" | "batten_light" | "waterproof_light" => {
@@ -211,9 +224,25 @@ impl Writer<'_> {
             Some(kind) => {
                 let t = sanitary_type(kind);
                 let ot = (t == "USERDEFINED").then_some(kind.as_str());
-                self.product("IFCSANITARYTERMINAL", gid(o.id), &o.item_id, ot, pl, shape, t)
+                self.product(
+                    "IFCSANITARYTERMINAL",
+                    gid(o.id),
+                    &o.item_id,
+                    ot,
+                    pl,
+                    shape,
+                    t,
+                )
             }
-            None => self.product("IFCFURNITURE", gid(o.id), &o.item_id, None, pl, shape, "NOTDEFINED"),
+            None => self.product(
+                "IFCFURNITURE",
+                gid(o.id),
+                &o.item_id,
+                None,
+                pl,
+                shape,
+                "NOTDEFINED",
+            ),
         };
         self.count(cat);
         Some((cat, r))
@@ -222,7 +251,11 @@ impl Writer<'_> {
     fn device(&mut self, d: &ElecDevice, place: Ref) -> Ref {
         let kind = kind_name(&d.kind);
         let (class, t) = electrical_class(&kind);
-        let pl = self.turned(place, [d.point[0], d.point[1], d.height - d.suspension], d.rotation_deg);
+        let pl = self.turned(
+            place,
+            [d.point[0], d.point[1], d.height - d.suspension],
+            d.rotation_deg,
+        );
         let shape = self.box_shape([80.0, 40.0, 80.0]);
         let ot = (t == "USERDEFINED").then_some(kind.as_str());
         let r = self.product(class, gid(d.id), &kind, ot, pl, shape, t);
@@ -254,10 +287,9 @@ impl Writer<'_> {
             let o = self.point3(a[0], a[1], a[2]);
             let ax = self.direction(axis);
             let rd = self.direction(r);
-            let pos = self.s.add(
-                "IFCAXIS2PLACEMENT3D",
-                vec![o.into(), ax.into(), rd.into()],
-            );
+            let pos = self
+                .s
+                .add("IFCAXIS2PLACEMENT3D", vec![o.into(), ax.into(), rd.into()]);
             let profile = self.s.add(
                 "IFCCIRCLEPROFILEDEF",
                 vec![V::Enum("AREA"), V::Null, V::Null, (d / 2.0).into()],
@@ -334,7 +366,15 @@ impl Writer<'_> {
                 let pl = self.turned(place, [c.point[0], c.point[1], c.elevation], c.rotation_deg);
                 let shape = self.box_shape([c.width, c.depth, c.height]);
                 let name = kind_name(&c.kind);
-                let r = self.product("IFCFURNITURE", gid(c.id), &name, None, pl, shape, "NOTDEFINED");
+                let r = self.product(
+                    "IFCFURNITURE",
+                    gid(c.id),
+                    &name,
+                    None,
+                    pl,
+                    shape,
+                    "NOTDEFINED",
+                );
                 self.count(Category::Furniture);
                 out.push((c.point, r));
             }
@@ -458,13 +498,84 @@ impl Writer<'_> {
                 let hi = zs.iter().cloned().fold(f64::MIN, f64::max) + 50.0;
                 self.opening(
                     gid_of(win.id, "opening"),
-                    "Fenêtre de toit",
+                    "Ouverture",
                     host,
                     place,
-                    &[win.footprint.clone()],
+                    std::slice::from_ref(&win.footprint),
                     [lo, hi - lo],
                 );
             }
+        }
+    }
+
+    /// Garde-corps des trémies : `IfcRailing` `GUARDRAIL`, une lisse pleine par côté protégé,
+    /// hauteur en propriété (REQ-02).
+    pub(super) fn railings(&mut self, level: &Level, place: Ref, out: &mut Vec<Ref>) {
+        if !self.include.contains(&Category::Railing) {
+            return;
+        }
+        for o in &level.slab_openings {
+            let Some(g) = &o.guard else { continue };
+            let n = o.polygon.len();
+            let mut solids = Vec::new();
+            for &i in &g.sides {
+                if i >= n {
+                    continue;
+                }
+                let (a, b) = (o.polygon[i], o.polygon[(i + 1) % n]);
+                let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+                let len = dx.hypot(dy);
+                if len <= 0.0 || g.height <= 0.0 {
+                    continue;
+                }
+                let o2 = self.s_origin2();
+                let pos2 = self.s.add("IFCAXIS2PLACEMENT2D", vec![o2.into(), V::Null]);
+                let profile = self.s.add(
+                    "IFCRECTANGLEPROFILEDEF",
+                    vec![
+                        V::Enum("AREA"),
+                        V::Null,
+                        pos2.into(),
+                        len.into(),
+                        RAILING_THICKNESS.into(),
+                    ],
+                );
+                let mid = self.point3((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, 0.0);
+                let x = self.direction([dx / len, dy / len, 0.0]);
+                let pos = self.s.add(
+                    "IFCAXIS2PLACEMENT3D",
+                    vec![mid.into(), self.z.into(), x.into()],
+                );
+                solids.push(self.s.add(
+                    "IFCEXTRUDEDAREASOLID",
+                    vec![profile.into(), pos.into(), self.z.into(), g.height.into()],
+                ));
+            }
+            if solids.is_empty() {
+                continue;
+            }
+            let shape = self.shape("SweptSolid", &solids);
+            let pl = self.local(Some(place), [0.0; 3]);
+            let r = self.product(
+                "IFCRAILING",
+                gid_of(o.id, "guard"),
+                "Garde-corps",
+                None,
+                pl,
+                Some(shape),
+                "GUARDRAIL",
+            );
+            self.single_values(
+                o.id,
+                r,
+                "Pset_RailingCommon",
+                &[(
+                    "Height",
+                    V::Typed("IFCPOSITIVELENGTHMEASURE", Box::new(g.height.into())),
+                )],
+            );
+            self.count(Category::Railing);
+            out.push(r);
         }
     }
 }

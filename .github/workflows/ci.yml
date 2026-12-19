@@ -90,6 +90,8 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest
       - run: python3 scripts/ci/check_ifc.py target/tmp/plancraft-reference.ifc data/ids/export-ifc.ids
+      # S12.19 : projet équipé (toiture, garde-corps, mobilier, sanitaires, électricité, réseaux).
+      - run: python3 scripts/ci/check_ifc.py target/tmp/plancraft-reference-complet.ifc data/ids/export-ifc.ids
 
   # Export DXF du projet de référence relu par une bibliothèque DXF indépendante (S12.4) : audit,
   # version R2013, calques, mur de 5000, textes, cotes et hachures. ezdxf (MIT) est un outil de

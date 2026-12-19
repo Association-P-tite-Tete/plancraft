@@ -10,12 +10,14 @@
 //! - Objets sans équivalent pris en charge ici (doublages) : `IfcBuildingElementProxy`, listés
 //!   dans le rapport (REQ-11).
 
-pub mod step;
 mod equipment;
+pub mod step;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use plancraft_geom::{level_walls_uncut, slabs, wall_rectangle_typed, WallFrame};
+use plancraft_geom::{
+    level_linings, level_walls_typed, level_walls_uncut, slabs, wall_rectangle_typed, WallFrame,
+};
 use plancraft_model::{
     Level, Opening, Project, ProjectId, Room, Slab, Wall, WallCategory, WallType,
 };
@@ -48,6 +50,7 @@ pub enum Category {
     Stair,
     Lining,
     Roof,
+    Railing,
     Furniture,
     Sanitary,
     Electrical,
@@ -55,7 +58,7 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Category; 12] = [
+    pub const ALL: [Category; 13] = [
         Category::Wall,
         Category::Slab,
         Category::Door,
@@ -64,6 +67,7 @@ impl Category {
         Category::Stair,
         Category::Lining,
         Category::Roof,
+        Category::Railing,
         Category::Furniture,
         Category::Sanitary,
         Category::Electrical,
@@ -134,6 +138,8 @@ struct Writer<'a> {
     /// Matériaux déjà écrits.
     materials: HashMap<String, Ref>,
     counts: BTreeMap<Category, usize>,
+    /// Morceaux en plan de chaque doublage du niveau en cours.
+    lining_shapes: HashMap<ProjectId, Vec<Vec<[f64; 2]>>>,
 }
 
 impl Writer<'_> {
@@ -542,6 +548,10 @@ impl Writer<'_> {
         // Doublages : revêtements `CLADDING` (S12.19/REQ-03).
         if self.include.contains(&Category::Lining) {
             for l in &w.linings {
+                let shape = match self.lining_shapes.get(&l.id).cloned() {
+                    Some(pieces) if !pieces.is_empty() => self.extrusions(&pieces, 0.0, w.height),
+                    _ => None,
+                };
                 let pl = self.local(Some(storey_place), [0.0; 3]);
                 let covering = self.s.add(
                     "IFCCOVERING",
@@ -552,7 +562,7 @@ impl Writer<'_> {
                         V::Null,
                         V::Null,
                         pl.into(),
-                        V::Null,
+                        shape.map_or(V::Null, V::Ref),
                         V::Null,
                         V::Enum("CLADDING"),
                     ],
@@ -794,6 +804,7 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
         layer_sets: HashMap::new(),
         materials: HashMap::new(),
         counts: BTreeMap::new(),
+        lining_shapes: HashMap::new(),
     };
     let site_place = w.local(None, [0.0; 3]);
     let site = w.s.add(
@@ -856,6 +867,15 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
         );
         storeys.push(storey);
         let mut elements = Vec::new();
+        w.lining_shapes = level_linings(
+            &level.walls,
+            &p.wall_types,
+            &level_walls_typed(&level.walls, &p.wall_types),
+            &[],
+        )
+        .into_iter()
+        .map(|sh| (level.walls[sh.wall].linings[sh.lining].id, sh.polygons))
+        .collect();
         if include.contains(&Category::Wall) {
             let pieces = level_walls_uncut(&level.walls, &p.wall_types);
             for (wall, pieces) in level.walls.iter().zip(&pieces) {
@@ -901,6 +921,7 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
         let mut in_spaces: Vec<(ProjectId, Ref, Vec<Ref>)> =
             spaces.iter().map(|(r, s)| (r.id, *s, Vec::new())).collect();
         w.roofs(level, place, &mut elements);
+        w.railings(level, place, &mut elements);
         for (at, item) in w.equipment(level, place) {
             let room = spaces
                 .iter()
