@@ -162,4 +162,5 @@ error-render-too-large = Rendu trop grand : { $width } × { $height } pixels dem
 error-unknown-trade = L'outil « { $tool } » de la commande « { $command } » déclare un métier inconnu : « { $trade } ».
 error-unknown-icon = L'outil « { $tool } » de la commande « { $command } » déclare une icône absente du manifeste : « { $icon } ».
 error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande « { $command } »).
+error-tool-not-found = Aucun outil « { $tool } » au registre.
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».

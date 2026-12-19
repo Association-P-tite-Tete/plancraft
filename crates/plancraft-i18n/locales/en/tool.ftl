@@ -58,3 +58,7 @@ tool-measure = Measure
 tool-section = Section
 tool-elevation = Elevation
 tool-sheet = Sheet
+
+## Active tool (S14.10)
+tool-set-summary = Activates an application tool with its parameters, checked against its command's schema; shared by the interface, the command line and the assistant.
+tool-get-summary = The application's active tool, its command and its parameters.

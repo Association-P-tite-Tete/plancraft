@@ -287,6 +287,8 @@
     "titleblock.apply",
     "titleblock.list",
     "titleblock.set_fields",
+    "tool.get",
+    "tool.set",
     "underlay.calibrate",
     "underlay.delete",
     "underlay.detect_lines",
