@@ -17,3 +17,6 @@ opening-kind-french-door = French door
 
 # Thermal properties (S19.3)
 opening-set-thermal-summary = Records the Uw coefficient and Sw solar factor of windows or French windows.
+
+# Air transfer path (S19.2)
+opening-set-air-transfer-summary = Records the air transfer path of interior doors: undercut in mm or transfer grille.
