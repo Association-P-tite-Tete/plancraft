@@ -59,6 +59,10 @@ pub enum Gesture {
     Rectangle,
     /// Exécution sur la sélection ou l'objet visé, sans point (outil d'application).
     Apply,
+    /// Accroches visées sous le curseur (S24.10) : point d'un objet `{object_id, ref}` ou point
+    /// libre, via `dimension.anchor_at` ; remplit `anchors`, `target` et `text_point`, ou
+    /// `object_ref` et `point`.
+    Anchors,
 }
 
 impl Gesture {
@@ -71,6 +75,7 @@ impl Gesture {
             Gesture::Polygon => "polygon",
             Gesture::Rectangle => "rectangle",
             Gesture::Apply => "apply",
+            Gesture::Anchors => "anchors",
         }
     }
 
@@ -106,6 +111,11 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
         ]),
         Gesture::Polyline => first(&[&["points"]]),
         Gesture::Polygon | Gesture::Rectangle => first(&[&["polygon"], &["points"]]),
+        Gesture::Anchors => first(&[
+            &["anchors"],
+            &["target", "text_point"],
+            &["object_ref", "point"],
+        ]),
     };
     found.ok_or_else(|| gesture.name().to_owned())
 }
@@ -177,7 +187,7 @@ const fn with(mut t: ToolSpec, defaults: &'static str) -> ToolSpec {
     t
 }
 
-use Gesture::{Point, Polygon, Polyline, Segment};
+use Gesture::{Anchors, Point, Polygon, Polyline, Segment};
 use Mode::{Advanced, Simple};
 
 /// Outils déclarés (S14.9/REQ-01), avec leur geste (S24.1/REQ-01).
@@ -426,17 +436,84 @@ pub const TOOLS: &[ToolSpec] = &[
         ),
         r#"{"kind": "hob"}"#,
     ),
-    // Cotation et vues
+    // Cotation et vues : cotes et annotations à la souris (S24.10/REQ-01)
     key(
-        tool(
-            "dimension",
-            "dimension.create",
-            "dimensions",
-            "dims",
-            10,
-            Advanced,
+        with(
+            by(
+                tool(
+                    "dimension",
+                    "dimension.create",
+                    "dimensions",
+                    "dims",
+                    10,
+                    Advanced,
+                ),
+                Anchors,
+            ),
+            r#"{"kind": "linear"}"#,
         ),
         "D",
+    ),
+    with(
+        by(
+            tool(
+                "dimension-angular",
+                "dimension.create",
+                "dimensions",
+                "dims",
+                12,
+                Advanced,
+            ),
+            Anchors,
+        ),
+        r#"{"kind": "angular"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "dimension-radius",
+                "dimension.create",
+                "dimensions",
+                "dims",
+                14,
+                Advanced,
+            ),
+            Anchors,
+        ),
+        r#"{"kind": "radius"}"#,
+    ),
+    by(
+        tool(
+            "annotation-text",
+            "annotation.text",
+            "dimensions",
+            "text",
+            15,
+            Simple,
+        ),
+        Point,
+    ),
+    by(
+        tool(
+            "annotation-leader",
+            "annotation.leader",
+            "dimensions",
+            "pin",
+            16,
+            Simple,
+        ),
+        Anchors,
+    ),
+    by(
+        tool(
+            "level-mark",
+            "level_mark.create",
+            "dimensions",
+            "levels",
+            18,
+            Advanced,
+        ),
+        Anchors,
     ),
     tool(
         "measure",

@@ -47,7 +47,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Bibliothèque de l'utilisateur (`block.*`) | [`block.delete`](#blockdelete), [`block.export`](#blockexport), [`block.import`](#blockimport), [`block.list`](#blocklist), [`block.place`](#blockplace), [`block.save`](#blocksave) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
-| Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
+| Cotes (`dimension.*`) | [`dimension.anchor_at`](#dimensionanchor_at), [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Électricité (`elec.*`) | [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
@@ -861,6 +861,7 @@ ligne de rappel.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `dimension.anchor_at` | read | Donne l'accroche d'objet la plus proche du curseur (extrémité, coin ou milieu d'un mur, bord ou milieu d'une ouverture) dans la tolérance, sinon le point libre. |
 | `dimension.auto` | write | Cote automatiquement un niveau en plan ou une élévation (chaînes extérieures, pièces, ouvertures, hauteurs) ; relancée, elle ne remplace que les cotes automatiques. |
 | `dimension.auto_style` | write | Règle le style des cotes d'une vue : extrémités, taille des textes, unité, arrondi, écart des chaînes. |
 | `dimension.create` | write | Pose une cote manuelle (linéaire, angulaire ou de rayon) accrochée aux objets ou à des points libres ; elle suit les objets. |
@@ -869,6 +870,34 @@ ligne de rappel.
 | `dimension.restore` | write | Remet la cotation des vues (annulation des commandes de cotation). |
 | `dimension.temporary` | read | Donne les cotes temporaires d'un mur (longueur, distances aux murs parallèles voisins) ou d'une ouverture (largeur, distances aux extrémités du mur), sans rien enregistrer. |
 | `dimension.update` | write | Modifie le décalage, le texte forcé ou l'orientation d'une cote manuelle. |
+
+### `dimension.anchor_at`
+
+**read** : Donne l'accroche d'objet la plus proche du curseur (extrémité, coin ou milieu d'un mur, bord ou milieu d'une ouverture) dans la tolérance, sinon le point libre.
+
+- En bref : entrée `{doc, view_id, point, tolerance_mm}` ; sortie `{anchor?: {object_id, ref}, point}` : accroche d'objet la plus proche du point dans la tolérance (extrémités, coins et milieu des murs ; bords et milieu des ouvertures), au point exact de l'objet ; au-delà, pas d'`anchor` et le point donné revient tel quel (point libre). Élévation : points libres seulement. L'interface convertit sa tolérance de 10 px écran en mm selon le zoom. Lecture seule
+- Outils du métier Cotation (S24.10) : `dimension` (linéaire, Tab change l'orientation), `dimension-angular` (deux murs non parallèles), `dimension-radius` (trois points), `annotation-text` (champ de texte en place), `annotation-leader` (cible puis texte), `level-mark` ; geste `anchors`. Le décalage d'une cote posée à la souris est la distance du troisième clic, ramenée en mm papier à l'échelle de la vue
+- Story : S24.10
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `point` | tableau de nombre | oui | Point sous le curseur, en mm de la vue (`[u, z]` dans une élévation). |
+| `tolerance_mm` | nombre (min 0.0) | oui | Distance maximale entre le curseur et le point d'accroche, en mm du projet. |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif) ou identifiant d'élévation. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `anchor` | PickedAnchor ou `null` | non | Accroche d'objet la plus proche dans la tolérance ; absente : point libre. |
+| `point` | tableau de nombre | oui | Point d'accroche (celui de l'objet) ou point libre donné. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/dimension.anchor_at.schema.json`](commands/dimension.anchor_at.schema.json)
 
 ### `dimension.auto`
 
@@ -9054,7 +9083,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `command` | texte ou `null` | non | Commande de l'outil, nom du registre (jamais traduit). |
-| `gesture` | `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle`, `apply` ou `null` | non | Geste de l'outil (S24.1) : `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle` ou `apply`. |
+| `gesture` | `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle`, `apply`, `anchors` ou `null` | non | Geste de l'outil (S24.1) : `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle` ou `apply`. |
 | `params` | objet | oui |  |
 | `points` | tableau de tableau de nombre | non | Points déjà saisis du geste en cours (mm) ; absent : aucun. |
 | `tool` | texte ou `null` | non | Outil actif ; absent : aucun outil choisi depuis le lancement. |
@@ -9086,7 +9115,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `command` | texte ou `null` | non | Commande de l'outil, nom du registre (jamais traduit). |
-| `gesture` | `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle`, `apply` ou `null` | non | Geste de l'outil (S24.1) : `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle` ou `apply`. |
+| `gesture` | `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle`, `apply`, `anchors` ou `null` | non | Geste de l'outil (S24.1) : `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle` ou `apply`. |
 | `params` | objet | oui |  |
 | `points` | tableau de tableau de nombre | non | Points déjà saisis du geste en cours (mm) ; absent : aucun. |
 | `tool` | texte ou `null` | non | Outil actif ; absent : aucun outil choisi depuis le lancement. |

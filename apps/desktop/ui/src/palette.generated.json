@@ -279,6 +279,46 @@
         },
         {
           "available": true,
+          "command": "dimension.create",
+          "icon": "dims",
+          "id": "dimension-angular",
+          "level": "advanced",
+          "rank": 12
+        },
+        {
+          "available": true,
+          "command": "dimension.create",
+          "icon": "dims",
+          "id": "dimension-radius",
+          "level": "advanced",
+          "rank": 14
+        },
+        {
+          "available": true,
+          "command": "annotation.text",
+          "icon": "text",
+          "id": "annotation-text",
+          "level": "simple",
+          "rank": 15
+        },
+        {
+          "available": true,
+          "command": "annotation.leader",
+          "icon": "pin",
+          "id": "annotation-leader",
+          "level": "simple",
+          "rank": 16
+        },
+        {
+          "available": true,
+          "command": "level_mark.create",
+          "icon": "levels",
+          "id": "level-mark",
+          "level": "advanced",
+          "rank": 18
+        },
+        {
+          "available": true,
           "command": "dimension.temporary",
           "icon": "measure",
           "id": "measure",
@@ -523,6 +563,22 @@
       "icon": "metier-dims",
       "id": "dimensions",
       "tools": [
+        {
+          "available": true,
+          "command": "annotation.text",
+          "icon": "text",
+          "id": "annotation-text",
+          "level": "simple",
+          "rank": 15
+        },
+        {
+          "available": true,
+          "command": "annotation.leader",
+          "icon": "pin",
+          "id": "annotation-leader",
+          "level": "simple",
+          "rank": 16
+        },
         {
           "available": true,
           "command": "dimension.temporary",

@@ -1769,6 +1769,12 @@ ligne de rappel.
 - `kind` : `exterior_openings`, `exterior_steps`, `exterior_overall`, `interior`, `opening`, `level_heights`, `opening_heights` ; cotes manuelles (S07.2) : `linear`, `angular`, `radius`. Points en mm du niveau, ou `[u, z]` du dessin d'une élévation.
 - Story : S07.1
 
+## dimension.anchor_at
+
+- En bref : entrée `{doc, view_id, point, tolerance_mm}` ; sortie `{anchor?: {object_id, ref}, point}` : accroche d'objet la plus proche du point dans la tolérance (extrémités, coins et milieu des murs ; bords et milieu des ouvertures), au point exact de l'objet ; au-delà, pas d'`anchor` et le point donné revient tel quel (point libre). Élévation : points libres seulement. L'interface convertit sa tolérance de 10 px écran en mm selon le zoom. Lecture seule
+- Outils du métier Cotation (S24.10) : `dimension` (linéaire, Tab change l'orientation), `dimension-angular` (deux murs non parallèles), `dimension-radius` (trois points), `annotation-text` (champ de texte en place), `annotation-leader` (cible puis texte), `level-mark` ; geste `anchors`. Le décalage d'une cote posée à la souris est la distance du troisième clic, ramenée en mm papier à l'échelle de la vue
+- Story : S24.10
+
 ## dimension.create
 
 - En bref : entrée `{doc, view_id, kind: "linear"|"angular"|"radius", anchors: [{object_id, ref?} | {point}], orientation?: "aligned"|"horizontal"|"vertical", offset_mm?, override_text?}` ; sortie `{dimension_id, value}` (mm, ou degrés pour une cote angulaire) ; inverse : `dimension.restore`

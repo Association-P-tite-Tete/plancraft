@@ -24,6 +24,7 @@
     "command.describe": "simple",
     "command.list": "simple",
     "command.sequence": "simple",
+    "dimension.anchor_at": "simple",
     "dimension.auto": "simple",
     "dimension.auto_style": "simple",
     "dimension.create": "advanced",

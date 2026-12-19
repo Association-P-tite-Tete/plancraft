@@ -24,6 +24,7 @@
     "command.describe",
     "command.list",
     "command.sequence",
+    "dimension.anchor_at",
     "dimension.auto",
     "dimension.auto_style",
     "dimension.create",

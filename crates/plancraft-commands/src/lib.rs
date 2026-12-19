@@ -45,6 +45,7 @@ mod command;
 pub mod confirm;
 pub mod describe;
 pub mod dimension;
+pub mod dimension_pick;
 pub mod dxf;
 pub mod elec;
 pub mod elec_circuit;

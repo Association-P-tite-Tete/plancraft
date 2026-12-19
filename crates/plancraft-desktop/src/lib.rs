@@ -7,6 +7,7 @@
 //!   fait l'assistant apparaît dans la vue et le journal (REQ-14).
 //! - Un seul document par fenêtre.
 
+pub mod annotate;
 pub mod commandbar;
 pub mod gesture;
 pub mod handles;
@@ -65,6 +66,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "theme-",
     "commandbar-",
     "gesture-",
+    "dimension-hint-",
     "replace_all-",
     "web-",
 ];
@@ -74,6 +76,9 @@ const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit"];
 
 /// Distance d'accrochage et de fermeture de l'outil Mur, en pixels d'écran.
 const SNAP_PX: f64 = 8.0;
+/// Distance écran sous laquelle un clic d'outil de cote prend l'accroche d'un objet plutôt
+/// qu'un point libre (S24.10/REQ-04).
+const ANCHOR_PX: f64 = 10.0;
 
 /// Pas de déplacement d'un objet aux flèches du clavier, en mm (S14.4/REQ-07).
 pub const NUDGE_MM: f64 = 10.0;
@@ -100,6 +105,8 @@ pub enum Tool {
     /// Outil conduit par le geste qu'il déclare au registre (S24.1) : point, hôte, segment,
     /// polyligne, contour, rectangle.
     Gesture(Box<gesture::GestureTool>),
+    /// Cote ou annotation posée à la souris (S24.10) : accroches visées, texte en place.
+    Annotate(Box<annotate::AnnotateTool>),
 }
 
 /// Outil qui exécute sa commande d'un geste. Les champs obligatoires de contexte viennent de
@@ -123,6 +130,7 @@ impl Tool {
             Tool::Place(_) => "place",
             Tool::Apply(t) => t.id,
             Tool::Gesture(t) => t.id,
+            Tool::Annotate(t) => t.id,
         }
     }
 }
@@ -187,6 +195,9 @@ pub struct Status {
     pub cursor: Option<[f64; 2]>,
     /// Longueur du segment en cours de l'outil Mur, en mm.
     pub drawing_length: Option<f64>,
+    /// Champ de texte en place ouvert par un outil d'annotation (S24.10), en pixels de la vue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inline_text_at: Option<[f64; 2]>,
     /// Nombre d'assistants connectés par `mcp --connect` (indicateur « assistant connecté »).
     pub assistants: usize,
     pub log_len: usize,
@@ -240,6 +251,8 @@ pub struct Desktop {
     shared_seen: Option<ActiveTool>,
     /// Poignée en cours de glissement (S24.1/REQ-19).
     drag: Option<handles::Drag>,
+    /// Vue où se posent cotes et annotations (S24.10/REQ-13).
+    annotation_view: String,
     /// Clé du résumé de chaque commande (journal, S14.11).
     summaries: BTreeMap<String, String>,
     /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
@@ -307,6 +320,7 @@ impl Desktop {
             frame: None,
             shared_seen: None,
             drag: None,
+            annotation_view: PLAN_VIEW.to_owned(),
         }
     }
 
@@ -652,6 +666,18 @@ impl Desktop {
                 self.tune(&mut t);
                 Tool::Wall(Box::new(t))
             }
+            _ if annotate::Kind::of(name).is_some() => {
+                self.doc_or_err()?;
+                let id = plancraft_commands::tools::TOOLS
+                    .iter()
+                    .find(|t| t.id == name)
+                    .map_or("dimension", |t| t.id);
+                let scale = self.view().map(|v| f64::from(v.scale)).unwrap_or(1.0);
+                let mut t = annotate::AnnotateTool::new(id, self.annotation_view.clone())
+                    .expect("outil d'annotation");
+                t.scale = scale;
+                Tool::Annotate(Box::new(t))
+            }
             _ => match palette::apply_tool(name) {
                 Some((id, command)) => {
                     self.doc_or_err()?;
@@ -785,6 +811,112 @@ impl Desktop {
         result
     }
 
+    /// Vue où se posent cotes et annotations (S24.10/REQ-13) : plan par défaut, coupe ou
+    /// élévation quand l'interface affiche leur onglet.
+    pub fn set_annotation_view(&mut self, view_id: &str) {
+        self.annotation_view = view_id.to_owned();
+        if let Tool::Annotate(t) = &mut self.tool {
+            t.view_id = view_id.to_owned();
+        }
+    }
+
+    /// Ce qui est sous le pixel `px` pour un outil d'annotation : accroche de
+    /// `dimension.anchor_at` dans la tolérance de 10 px écran (REQ-02 à REQ-04), objet touché et
+    /// ligne du mur touché.
+    fn annotation_pick(
+        &mut self,
+        px: [f64; 2],
+        world: [f64; 2],
+    ) -> Result<annotate::Pick, UiError> {
+        let doc = self.doc_or_err()?;
+        let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
+        let view_id = self.annotation_view.clone();
+        let found = self.execute(
+            "dimension.anchor_at",
+            json!({ "doc": doc, "view_id": view_id, "point": world,
+                    "tolerance_mm": ANCHOR_PX / k }),
+        )?;
+        let point = serde_json::from_value(found["point"].clone()).unwrap_or(world);
+        let anchor = found["anchor"].as_object().and_then(|a| {
+            let id: ProjectId = serde_json::from_value(a.get("object_id")?.clone()).ok()?;
+            Some((id, a.get("ref")?.as_str()?.to_owned()))
+        });
+        let object = self.pick(px);
+        let wall = object.and_then(|id| {
+            let ws = self.ws();
+            let d = ws.doc(&doc).ok()?;
+            d.project
+                .levels
+                .iter()
+                .flat_map(|l| l.walls.iter())
+                .find(|w| w.id == id)
+                .map(|w| (w.start, w.end))
+        });
+        Ok(annotate::Pick {
+            point,
+            anchor,
+            object,
+            wall,
+        })
+    }
+
+    /// Passe un évènement à l'outil d'annotation ; exécute la commande quand la pose aboutit
+    /// (une opération) ; texte demandé : le champ en place est montré par l'interface.
+    fn annotate_input(&mut self, input: annotate::Input) -> Result<(), UiError> {
+        let Tool::Annotate(t) = &mut self.tool else {
+            return Ok(());
+        };
+        let command = t.command();
+        match t.handle(input) {
+            annotate::Step::Pending | annotate::Step::Cancelled | annotate::Step::AskText(_) => {
+                Ok(())
+            }
+            annotate::Step::Refused(key) => {
+                Err(self.ui_error(&key.replace('-', "_"), key, json!({})))
+            }
+            annotate::Step::Call(mut m) => {
+                m.insert("doc".into(), json!(self.doc_or_err()?));
+                self.execute(command, Value::Object(m)).map(|_| ())
+            }
+        }
+    }
+
+    /// Champ de texte en place ouvert par l'outil d'annotation, en mm du projet.
+    pub fn annotation_text_at(&self) -> Option<[f64; 2]> {
+        match &self.tool {
+            Tool::Annotate(t) => t.asking(),
+            _ => None,
+        }
+    }
+
+    /// Texte validé dans le champ en place (Entrée) ; vide : pose abandonnée (REQ-14).
+    pub fn annotation_text(&mut self, text: &str) -> Result<(), UiError> {
+        self.annotate_input(annotate::Input::Text(text.to_owned()))
+    }
+
+    /// Édition en place d'une cote ou d'un texte (double-clic, REQ-12) : une opération.
+    pub fn edit_annotation(&mut self, object_id: ProjectId, text: &str) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        let target = {
+            let ws = self.ws();
+            let d = ws.doc(&doc).map_err(|e| self.error(&e))?;
+            let p = &d.project;
+            if p.dimensions
+                .values()
+                .any(|vd| vd.manual.iter().any(|m| m.id == object_id))
+            {
+                annotate::Edited::Dimension(object_id)
+            } else {
+                annotate::Edited::Annotation(object_id)
+            }
+        };
+        let Some((command, mut m)) = annotate::edit(target, text) else {
+            return Ok(());
+        };
+        m.insert("doc".into(), json!(doc));
+        self.execute(command, Value::Object(m)).map(|_| ())
+    }
+
     /// Recopie les points du geste dans l'outil actif partagé (`tool.get`, S24.1).
     fn publish_gesture(&mut self) {
         let Tool::Gesture(t) = &self.tool else {
@@ -863,7 +995,7 @@ impl Desktop {
             Tool::Wall(t) => t.params = at.params.clone(),
             Tool::Apply(t) => t.params = at.params.clone(),
             Tool::Gesture(t) => t.params = at.params.clone(),
-            Tool::Select | Tool::Place(_) => {}
+            Tool::Select | Tool::Place(_) | Tool::Annotate(_) => {}
         }
         // `set_tool` a pu retenir l'outil sans ses paramètres : l'état reçu fait foi.
         self.ws().active_tool = Some(at.clone());
@@ -935,10 +1067,12 @@ impl Desktop {
         let (drawing, typed) = match &self.tool {
             Tool::Wall(t) => (!t.points().is_empty(), t.typed().to_owned()),
             Tool::Gesture(t) => (!t.points().is_empty(), t.typed().to_owned()),
+            Tool::Annotate(t) => (!t.points().is_empty(), String::new()),
             Tool::Select | Tool::Place(_) | Tool::Apply(_) => (false, String::new()),
         };
         let hint = match &self.tool {
             Tool::Gesture(t) => Some(t.hint().to_owned()),
+            Tool::Annotate(t) => Some(t.hint().to_owned()),
             _ => None,
         };
         Some(commandbar::CommandBar {
@@ -984,7 +1118,7 @@ impl Desktop {
             Tool::Wall(t) => t.params = params,
             Tool::Apply(t) => t.params = params,
             Tool::Gesture(t) => t.params = params,
-            Tool::Select | Tool::Place(_) => {}
+            Tool::Select | Tool::Place(_) | Tool::Annotate(_) => {}
         }
         let seen = self.ws().active_tool.clone();
         self.shared_seen = seen;
@@ -1041,6 +1175,10 @@ impl Desktop {
         });
         let mut input = t.params.clone();
         input.insert("doc".into(), json!(doc));
+        // Vue des annotations (S24.10/REQ-13) : plan, coupe ou élévation affichée.
+        if required.iter().any(|r| r == "view_id") && !input.contains_key("view_id") {
+            input.insert("view_id".into(), json!(self.annotation_view));
+        }
         if schema["properties"].get("level_id").is_some() && !input.contains_key("level_id") {
             if let Some(level) = self.active_level() {
                 input.insert("level_id".into(), json!(level));
@@ -1273,6 +1411,11 @@ impl Desktop {
                 };
                 self.gesture_input(gesture::Input::Click(world, host_hit), hit)?;
             }
+            (Tool::Annotate(_), Pointer::Move(_)) => {}
+            (Tool::Annotate(_), Pointer::Click(_)) => {
+                let pick = self.annotation_pick(px, world)?;
+                self.annotate_input(annotate::Input::Click(pick))?;
+            }
             (Tool::Place(t), Pointer::Move(_)) => t.cursor = Some(world),
             (Tool::Place(t), Pointer::Click(_)) => {
                 let t = t.clone();
@@ -1492,6 +1635,17 @@ impl Desktop {
                 _ => Ok(()),
             };
         }
+        if let Tool::Annotate(t) = &self.tool {
+            if key == "Escape" && t.points().is_empty() && t.asking().is_none() {
+                self.select_tool();
+                return Ok(());
+            }
+            return match key {
+                "Tab" => self.annotate_input(annotate::Input::Tab),
+                "Escape" => self.annotate_input(annotate::Input::Escape),
+                _ => Ok(()),
+            };
+        }
         if let Tool::Gesture(t) = &self.tool {
             if key == "Escape" && t.points().is_empty() && t.typed().is_empty() {
                 self.select_tool();
@@ -1526,7 +1680,11 @@ impl Desktop {
                 self.execute("selection.set", json!({ "doc": doc, "object_ids": [] }))?;
                 Ok(())
             }
-            Tool::Select | Tool::Place(_) | Tool::Apply(_) | Tool::Gesture(_) => Ok(()),
+            Tool::Select
+            | Tool::Place(_)
+            | Tool::Apply(_)
+            | Tool::Gesture(_)
+            | Tool::Annotate(_) => Ok(()),
             Tool::Wall(_) => self.tool_event(ev),
         }
     }
@@ -1598,7 +1756,7 @@ impl Desktop {
             Tool::Wall(t) => t.preview(),
             Tool::Place(t) => t.preview(),
             Tool::Gesture(t) => t.preview(),
-            Tool::Select | Tool::Apply(_) => Vec::new(),
+            Tool::Select | Tool::Apply(_) | Tool::Annotate(_) => Vec::new(),
         };
         let ws = self.workspace.clone();
         let ws = ws.lock().unwrap_or_else(|e| e.into_inner());
@@ -1646,7 +1804,7 @@ impl Desktop {
             Tool::Wall(t) => t.preview(),
             Tool::Place(t) => t.preview(),
             Tool::Gesture(t) => t.preview(),
-            Tool::Select | Tool::Apply(_) => Vec::new(),
+            Tool::Select | Tool::Apply(_) | Tool::Annotate(_) => Vec::new(),
         };
         let mut canvas = self.canvas.take().ok_or_else(|| UiError {
             code: "render_unavailable".into(),
@@ -1937,9 +2095,11 @@ impl Desktop {
         let phases = self.phases();
         let tool_state = match self.tool {
             Tool::Select => None,
-            Tool::Wall(_) | Tool::Place(_) | Tool::Apply(_) | Tool::Gesture(_) => {
-                self.created_state()
-            }
+            Tool::Wall(_)
+            | Tool::Place(_)
+            | Tool::Apply(_)
+            | Tool::Gesture(_)
+            | Tool::Annotate(_) => self.created_state(),
         };
         let v = self.view();
         let (project, path) = match &self.doc {
@@ -1965,8 +2125,11 @@ impl Desktop {
             drawing_length: match &self.tool {
                 Tool::Wall(t) => t.current_length(),
                 Tool::Gesture(t) => t.current_length(),
-                Tool::Select | Tool::Place(_) | Tool::Apply(_) => None,
+                Tool::Select | Tool::Place(_) | Tool::Apply(_) | Tool::Annotate(_) => None,
             },
+            inline_text_at: self
+                .annotation_text_at()
+                .and_then(|w| v.as_ref().map(|v| v.to_screen(w))),
             assistants: self.assistants.load(Ordering::SeqCst),
             log_len: self.log_len(),
             history_len: self.history_len(),
