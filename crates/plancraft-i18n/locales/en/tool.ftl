@@ -34,6 +34,7 @@ tool-lining = Lining
 tool-slab = Slab
 tool-shaft = Floor opening
 tool-stair = Stair
+tool-roof = Roof
 tool-door = Door
 tool-window = Window
 tool-frenchdoor = French door
@@ -52,9 +53,15 @@ tool-wc = WC
 tool-shower = Shower
 tool-cabinet = Base cabinet
 tool-worktop = Worktop
+tool-cutout = Cutout
+tool-backsplash = Backsplash
 tool-kitchen = Appliance
 tool-dimension = Dimension
 tool-measure = Measure
 tool-section = Section
 tool-elevation = Elevation
 tool-sheet = Sheet
+
+## Active tool (S14.10)
+tool-set-summary = Activates an application tool with its parameters, checked against its command's schema; shared by the interface, the command line and the assistant.
+tool-get-summary = The application's active tool, its command and its parameters.

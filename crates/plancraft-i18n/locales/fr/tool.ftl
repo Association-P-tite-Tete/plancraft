@@ -34,6 +34,7 @@ tool-lining = Doublage
 tool-slab = Dalle
 tool-shaft = Trémie
 tool-stair = Escalier
+tool-roof = Toiture
 tool-door = Porte
 tool-window = Fenêtre
 tool-frenchdoor = Porte-fenêtre
@@ -52,9 +53,15 @@ tool-wc = WC
 tool-shower = Douche
 tool-cabinet = Meuble bas
 tool-worktop = Plan de travail
+tool-cutout = Découpe
+tool-backsplash = Crédence
 tool-kitchen = Électroménager
 tool-dimension = Cote
 tool-measure = Mesurer
 tool-section = Coupe
 tool-elevation = Élévation
 tool-sheet = Feuille
+
+## Outil actif (S14.10)
+tool-set-summary = Active un outil de l'application avec ses paramètres, validés contre le schéma de sa commande ; partagé par l'interface, la ligne de commande et l'assistant.
+tool-get-summary = Outil actif de l'application, sa commande et ses paramètres.

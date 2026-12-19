@@ -374,6 +374,39 @@ impl<C: Clone + 'static> Registry<C> {
         Ok(())
     }
 
+    /// Schéma d'entrée de la commande `name`.
+    pub fn input_schema(&self, name: &str) -> Result<&Value, CommandError> {
+        Ok(&self.entry(name)?.input_schema)
+    }
+
+    /// Valide une entrée partielle de la commande `name` (S14.10/REQ-03) : chaque valeur donnée
+    /// doit respecter le schéma, mais les champs obligatoires peuvent manquer (paramètres d'un
+    /// outil, sans les points ni la cible). Un champ inconnu est refusé.
+    pub fn check_partial(&self, name: &str, input: &Value) -> Result<(), CommandError> {
+        let mut schema = self.entry(name)?.input_schema.clone();
+        if let Some(root) = schema.as_object_mut() {
+            root.remove("required");
+        }
+        let validator = jsonschema::draft202012::new(&schema)
+            .unwrap_or_else(|e| panic!("schéma partiel de {name} invalide : {e}"));
+        if let Some(err) = validator.iter_errors(input).next() {
+            let path = err.instance_path().as_str().to_owned();
+            return Err(CommandError::new(codes::INVALID_INPUT)
+                .param("command", name)
+                .param(
+                    "field",
+                    if path.is_empty() {
+                        "/".to_owned()
+                    } else {
+                        path.clone()
+                    },
+                )
+                .param("detail", err.to_string())
+                .at(path));
+        }
+        Ok(())
+    }
+
     /// Outils déclarés par la commande `name`.
     pub fn tools_of(&self, name: &str) -> &[crate::tools::Tool] {
         self.tools.get(name).map_or(&[], Vec::as_slice)
