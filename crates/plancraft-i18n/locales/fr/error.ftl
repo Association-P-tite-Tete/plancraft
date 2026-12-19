@@ -156,3 +156,7 @@ error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+error-element-not-found = L'élément « { $id } » n'existe pas dans ce document.
+error-clipboard-empty = Le presse-papiers est vide : copiez d'abord des éléments.
+error-array-too-large = Réseau de { $count } exemplaires refusé : { $max } au plus.
+error-degenerate-axis = L'axe de symétrie doit passer par deux points distincts.

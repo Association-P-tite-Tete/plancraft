@@ -129,3 +129,7 @@ error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was u
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+error-element-not-found = Element "{ $id }" does not exist in this document.
+error-clipboard-empty = The clipboard is empty: copy some elements first.
+error-array-too-large = Array of { $count } copies refused: { $max } at most.
+error-degenerate-axis = The mirror axis must go through two distinct points.
