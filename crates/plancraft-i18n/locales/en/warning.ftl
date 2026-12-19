@@ -18,3 +18,4 @@ warning-roof-simplified = The wall outline is not a rectangle: the roof covers i
 warning-cutout-too-close-to-edge = Cutout { $distance } mm from the worktop edge, below the { $min } mm minimum.
 warning-cutout-outside-worktop = A cutout extends beyond the worktop: its cabinets have changed.
 warning-worktop-too-long = Worktop piece of { $length } mm, longer than the material's { $max_length } mm: joint proposed.
+warning-profile-not-rental = The project's regulatory profile is not "rental": the decency check is given for information only.
