@@ -32,8 +32,6 @@ panel-journal-name = Journal
 panel-phases-name = Phases
 panel-empty = No project open
 panel-close = Close panel
-menu-view-panels = Panels
-
 # Distribution board panel (S24.8)
 panel-elec-name = Board
 panel-elec-empty = No distribution board in the project.

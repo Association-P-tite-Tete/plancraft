@@ -63,7 +63,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "journal-",
     "status-",
     "log-",
-    "panel-library-",
+    "panel-",
     "mode-",
     "theme-",
     "commandbar-",

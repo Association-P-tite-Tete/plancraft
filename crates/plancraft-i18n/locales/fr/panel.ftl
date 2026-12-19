@@ -32,8 +32,6 @@ panel-journal-name = Journal
 panel-phases-name = Phases
 panel-empty = Aucun projet ouvert
 panel-close = Fermer le panneau
-menu-view-panels = Panneaux
-
 # Panneau Tableau (S24.8)
 panel-elec-name = Tableau
 panel-elec-empty = Aucun tableau électrique dans le projet.
