@@ -1,0 +1,489 @@
+{
+  "advanced": [
+    {
+      "icon": "metier-structure",
+      "id": "structure",
+      "tools": [
+        {
+          "available": true,
+          "command": "wall.create",
+          "icon": "wall",
+          "id": "wall",
+          "level": "simple",
+          "rank": 10,
+          "shortcut": "M"
+        },
+        {
+          "available": true,
+          "command": "partition.create",
+          "icon": "partition",
+          "id": "partition",
+          "level": "simple",
+          "rank": 20,
+          "shortcut": "C"
+        },
+        {
+          "available": false,
+          "command": "lining.create",
+          "icon": "lining",
+          "id": "lining",
+          "level": "advanced",
+          "rank": 30
+        },
+        {
+          "available": false,
+          "command": "slab.create",
+          "icon": "slab",
+          "id": "slab",
+          "level": "advanced",
+          "rank": 40
+        },
+        {
+          "available": false,
+          "command": "slab_opening.create",
+          "icon": "shaft",
+          "id": "shaft",
+          "level": "advanced",
+          "rank": 50
+        },
+        {
+          "available": false,
+          "command": "stair.create",
+          "icon": "stair",
+          "id": "stair",
+          "level": "simple",
+          "rank": 60
+        }
+      ]
+    },
+    {
+      "icon": "metier-door",
+      "id": "openings",
+      "tools": [
+        {
+          "available": false,
+          "command": "door.place",
+          "icon": "door",
+          "id": "door",
+          "level": "simple",
+          "rank": 10,
+          "shortcut": "P"
+        },
+        {
+          "available": false,
+          "command": "window.place",
+          "icon": "window",
+          "id": "window",
+          "level": "simple",
+          "rank": 20,
+          "shortcut": "F"
+        },
+        {
+          "available": false,
+          "command": "window.place",
+          "icon": "frenchdoor",
+          "id": "frenchdoor",
+          "level": "simple",
+          "rank": 30
+        }
+      ]
+    },
+    {
+      "icon": "metier-rooms",
+      "id": "rooms",
+      "tools": [
+        {
+          "available": false,
+          "command": "room.detect",
+          "icon": "rooms",
+          "id": "rooms",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": false,
+          "command": "annotation.text",
+          "icon": "text",
+          "id": "text",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": false,
+          "command": "schedule.create",
+          "icon": "table",
+          "id": "table",
+          "level": "advanced",
+          "rank": 30
+        }
+      ]
+    },
+    {
+      "icon": "metier-outlet",
+      "id": "electricity",
+      "tools": [
+        {
+          "available": false,
+          "command": "elec.place",
+          "icon": "outlet",
+          "id": "outlet",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": false,
+          "command": "elec.place",
+          "icon": "switch",
+          "id": "switch",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": false,
+          "command": "elec.place",
+          "icon": "light",
+          "id": "light",
+          "level": "simple",
+          "rank": 30
+        },
+        {
+          "available": false,
+          "command": "elec.panel.create",
+          "icon": "panel",
+          "id": "panel",
+          "level": "advanced",
+          "rank": 40
+        },
+        {
+          "available": false,
+          "command": "elec.circuit.create",
+          "icon": "circuit",
+          "id": "circuit",
+          "level": "advanced",
+          "rank": 50
+        }
+      ]
+    },
+    {
+      "icon": "metier-drop",
+      "id": "water",
+      "tools": [
+        {
+          "available": false,
+          "command": "plumb.pipe.create",
+          "icon": "drop",
+          "id": "drop",
+          "level": "advanced",
+          "rank": 10
+        },
+        {
+          "available": false,
+          "command": "plumb.pipe.create",
+          "icon": "drain",
+          "id": "drain",
+          "level": "advanced",
+          "rank": 20
+        },
+        {
+          "available": false,
+          "command": "plumb.fixture.place",
+          "icon": "sink",
+          "id": "sink",
+          "level": "simple",
+          "rank": 30
+        },
+        {
+          "available": false,
+          "command": "plumb.fixture.place",
+          "icon": "wc",
+          "id": "wc",
+          "level": "simple",
+          "rank": 40
+        },
+        {
+          "available": false,
+          "command": "plumb.fixture.place",
+          "icon": "shower",
+          "id": "shower",
+          "level": "simple",
+          "rank": 50
+        }
+      ]
+    },
+    {
+      "icon": "metier-kitchen",
+      "id": "kitchen_bath",
+      "tools": [
+        {
+          "available": false,
+          "command": "kitchen.cabinet.place",
+          "icon": "cabinet",
+          "id": "cabinet",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": false,
+          "command": "kitchen.worktop.create",
+          "icon": "worktop",
+          "id": "worktop",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": false,
+          "command": "kitchen.appliance.place",
+          "icon": "kitchen",
+          "id": "kitchen",
+          "level": "simple",
+          "rank": 30
+        }
+      ]
+    },
+    {
+      "icon": "metier-dims",
+      "id": "dimensions",
+      "tools": [
+        {
+          "available": false,
+          "command": "dimension.create",
+          "icon": "dims",
+          "id": "dimension",
+          "level": "advanced",
+          "rank": 10,
+          "shortcut": "D"
+        },
+        {
+          "available": false,
+          "command": "dimension.temporary",
+          "icon": "measure",
+          "id": "measure",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": false,
+          "command": "section.create",
+          "icon": "section",
+          "id": "section",
+          "level": "advanced",
+          "rank": 30
+        },
+        {
+          "available": false,
+          "command": "elevation.create",
+          "icon": "elevation",
+          "id": "elevation",
+          "level": "advanced",
+          "rank": 40
+        }
+      ]
+    },
+    {
+      "icon": "metier-sheet",
+      "id": "layout",
+      "tools": [
+        {
+          "available": false,
+          "command": "sheet.create",
+          "icon": "sheet",
+          "id": "sheet",
+          "level": "advanced",
+          "rank": 10
+        }
+      ]
+    }
+  ],
+  "simple": [
+    {
+      "icon": "metier-structure",
+      "id": "structure",
+      "tools": [
+        {
+          "available": true,
+          "command": "wall.create",
+          "icon": "wall",
+          "id": "wall",
+          "level": "simple",
+          "rank": 10,
+          "shortcut": "M"
+        },
+        {
+          "available": true,
+          "command": "partition.create",
+          "icon": "partition",
+          "id": "partition",
+          "level": "simple",
+          "rank": 20,
+          "shortcut": "C"
+        },
+        {
+          "available": false,
+          "command": "stair.create",
+          "icon": "stair",
+          "id": "stair",
+          "level": "simple",
+          "rank": 60
+        }
+      ]
+    },
+    {
+      "icon": "metier-door",
+      "id": "openings",
+      "tools": [
+        {
+          "available": false,
+          "command": "door.place",
+          "icon": "door",
+          "id": "door",
+          "level": "simple",
+          "rank": 10,
+          "shortcut": "P"
+        },
+        {
+          "available": false,
+          "command": "window.place",
+          "icon": "window",
+          "id": "window",
+          "level": "simple",
+          "rank": 20,
+          "shortcut": "F"
+        },
+        {
+          "available": false,
+          "command": "window.place",
+          "icon": "frenchdoor",
+          "id": "frenchdoor",
+          "level": "simple",
+          "rank": 30
+        }
+      ]
+    },
+    {
+      "icon": "metier-rooms",
+      "id": "rooms",
+      "tools": [
+        {
+          "available": false,
+          "command": "room.detect",
+          "icon": "rooms",
+          "id": "rooms",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": false,
+          "command": "annotation.text",
+          "icon": "text",
+          "id": "text",
+          "level": "simple",
+          "rank": 20
+        }
+      ]
+    },
+    {
+      "icon": "metier-outlet",
+      "id": "electricity",
+      "tools": [
+        {
+          "available": false,
+          "command": "elec.place",
+          "icon": "outlet",
+          "id": "outlet",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": false,
+          "command": "elec.place",
+          "icon": "switch",
+          "id": "switch",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": false,
+          "command": "elec.place",
+          "icon": "light",
+          "id": "light",
+          "level": "simple",
+          "rank": 30
+        }
+      ]
+    },
+    {
+      "icon": "metier-drop",
+      "id": "water",
+      "tools": [
+        {
+          "available": false,
+          "command": "plumb.fixture.place",
+          "icon": "sink",
+          "id": "sink",
+          "level": "simple",
+          "rank": 30
+        },
+        {
+          "available": false,
+          "command": "plumb.fixture.place",
+          "icon": "wc",
+          "id": "wc",
+          "level": "simple",
+          "rank": 40
+        },
+        {
+          "available": false,
+          "command": "plumb.fixture.place",
+          "icon": "shower",
+          "id": "shower",
+          "level": "simple",
+          "rank": 50
+        }
+      ]
+    },
+    {
+      "icon": "metier-kitchen",
+      "id": "kitchen_bath",
+      "tools": [
+        {
+          "available": false,
+          "command": "kitchen.cabinet.place",
+          "icon": "cabinet",
+          "id": "cabinet",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": false,
+          "command": "kitchen.worktop.create",
+          "icon": "worktop",
+          "id": "worktop",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": false,
+          "command": "kitchen.appliance.place",
+          "icon": "kitchen",
+          "id": "kitchen",
+          "level": "simple",
+          "rank": 30
+        }
+      ]
+    },
+    {
+      "icon": "metier-dims",
+      "id": "dimensions",
+      "tools": [
+        {
+          "available": false,
+          "command": "dimension.temporary",
+          "icon": "measure",
+          "id": "measure",
+          "level": "simple",
+          "rank": 20
+        }
+      ]
+    }
+  ]
+}
