@@ -378,7 +378,7 @@ pub fn finish(p: &Project, h: Holder<'_>, face: &str) -> Option<String> {
 /// polygone ; plancher = aire nette (trémies déduites).
 pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
     let mm2 = match f.holder {
-        Holder::Wall(_, w) => {
+        Holder::Wall(l, w) => {
             let holes: f64 = w
                 .openings
                 .iter()
@@ -387,7 +387,8 @@ pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
                     o.width * h
                 })
                 .sum();
-            (w.length() * w.height - holes).max(0.0)
+            // Contour suivant la toiture pour un mur attaché (S03.10/REQ-05).
+            (crate::wall_roof::face_area(p, l, w) - holes).max(0.0)
         }
         Holder::Room(l, id) => l
             .rooms
@@ -399,7 +400,6 @@ pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
         }),
         Holder::Other(..) => 0.0,
     };
-    let _ = p;
     mm2 / 1e6
 }
 

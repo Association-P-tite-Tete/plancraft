@@ -40,6 +40,7 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        roof_attachments: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
         electrical_devices: Vec::new(),
@@ -63,6 +64,7 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        roof_attachments: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
         electrical_devices: Vec::new(),
@@ -184,6 +186,7 @@ fn req05_aller_retour_par_proprietes() {
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
+                roof_attachments: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
                 electrical_devices: Vec::new(),
@@ -2007,4 +2010,24 @@ fn s15_1_toitures_par_pans_v47() {
     assert!(r["edges"][0].get("verge_overhang").is_none(), "absent omis");
     let v46 = json!({"levels": []});
     assert_eq!(plancraft_model::v46_to_v47(v46.clone()).unwrap(), v46);
+}
+
+/// S03.10 : murs attachés à une toiture, champ de niveau facultatif ; un fichier v47 n'a rien à
+/// réécrire.
+#[test]
+fn s03_10_murs_sous_toiture_v48() {
+    let v47 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
+    let mut p = sample();
+    assert!(serde_json::to_value(&p).unwrap()["levels"][0]
+        .get("roof_attachments")
+        .is_none());
+    p.levels[0]
+        .roof_attachments
+        .push(plancraft_model::RoofAttachment {
+            wall_id: id(95),
+            roof_id: id(96),
+        });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
 }

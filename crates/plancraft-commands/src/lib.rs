@@ -110,6 +110,7 @@ pub mod underlay;
 pub mod view;
 pub mod view3d;
 pub mod wall;
+pub mod wall_roof;
 pub mod walltype;
 pub mod worktop;
 
