@@ -59,7 +59,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
 | Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.model`](#importmodel) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
-| Cuisine (`kitchen.*`) | [`kitchen.appliance.delete`](#kitchenappliancedelete), [`kitchen.appliance.place`](#kitchenapplianceplace), [`kitchen.appliance.restore`](#kitchenappliancerestore), [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.check`](#kitchencheck), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
+| Cuisine (`kitchen.*`) | [`kitchen.appliance.delete`](#kitchenappliancedelete), [`kitchen.appliance.place`](#kitchenapplianceplace), [`kitchen.appliance.restore`](#kitchenappliancerestore), [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.check`](#kitchencheck), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.elevations`](#kitchenelevations), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.services.sync`](#kitchenservicessync), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
@@ -2821,9 +2821,11 @@ façades générés.
 | `kitchen.check` | read | Contrôle l'ergonomie de la cuisine : passages devant les meubles, triangle évier, plaque, réfrigérateur et portes qui se heurtent. Recommandations, pas des règles. |
 | `kitchen.cutout.add` | write | Perce un plan de travail pour un évier, une plaque ou un autre encastré ; signale une découpe trop près du bord. |
 | `kitchen.cutout.delete` | write | Retire une découpe d'un plan de travail. |
+| `kitchen.elevations` | write | Crée une élévation intérieure cotée par mur portant des meubles de cuisine (les élévations déjà présentes sont gardées). |
 | `kitchen.list` | read | Liste les meubles de cuisine avec leur type, leurs dimensions, leurs façades et leurs conflits, ainsi que les largeurs standard et les styles. |
 | `kitchen.restore` | write | Rétablit les meubles de cuisine d'un niveau (annulation). |
 | `kitchen.run.create` | write | Remplit une face de mur de modules standard entre deux bornes, avec un fileur pour le reste. |
+| `kitchen.services.sync` | write | Liste les besoins électriques et en eau des appareils de cuisine sans point correspondant, crée en option les points manquants et les prises de plan de travail, et signale les points cachés par un meuble haut ou dans une découpe. |
 | `kitchen.worktop.create` | write | Pose un plan de travail continu sur des meubles bas, avec débords avant et latéraux, joints d'angle et joints proposés si le matériau est trop court. |
 | `kitchen.worktop.delete` | write | Supprime un plan de travail avec ses découpes et sa crédence. |
 | `kitchen.worktop.restore` | write | Rétablit les plans de travail d'un niveau (annulation). |
@@ -3172,6 +3174,33 @@ Erreurs : `command_not_found`, `cutout_not_found`, `doc_not_found`, `invalid_inp
 
 Schéma : [`commands/kitchen.cutout.delete.schema.json`](commands/kitchen.cutout.delete.schema.json)
 
+### `kitchen.elevations`
+
+**write** : Crée une élévation intérieure cotée par mur portant des meubles de cuisine (les élévations déjà présentes sont gardées).
+
+- En bref : entrée `{doc, level_id, ids?}` ; crée une élévation intérieure (S06.3) par mur et côté portant des meubles de cuisine accrochés, nommée « Élévation cuisine n », avec la cotation automatique (S07.1) ; une élévation déjà présente pour ce mur et ce côté est gardée ; sortie `{view_ids, created}` ; annulation : élévations et cotations d'avant. Toute élévation intérieure dessine la cuisine posée contre le mur regardé (meubles, plans de travail, crédences, appareils) et y reporte les prises, sorties de câble et raccordements d'eau, par-dessus les meubles ; sa cotation ajoute les largeurs de modules (`module_widths`, sous le sol pour la rangée basse et les colonnes, au-dessus des meubles hauts), les hauteurs du plan de travail, de la crédence et des meubles hauts (`fitting_heights`) et la hauteur de chaque point de service depuis le sol (`service_height`). Calculés à la lecture : ils suivent chaque déplacement.
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
+- Story : S10.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `ids` | tableau de texte ou `null` | non | Identifiants imposés des élévations créées (rejeu) ; par défaut de nouveaux. |
+| `level_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `created` | tableau de texte | oui | Élévations créées par la commande. |
+| `view_ids` | tableau de texte | oui | Élévations des murs de cuisine, dans l'ordre des murs du niveau : créées, ou déjà présentes pour ce mur et ce côté. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/kitchen.elevations.schema.json`](commands/kitchen.elevations.schema.json)
+
 ### `kitchen.list`
 
 **read** : Liste les meubles de cuisine avec leur type, leurs dimensions, leurs façades et leurs conflits, ainsi que les largeurs standard et les styles.
@@ -3282,6 +3311,36 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `run_too_short`, `wall_not_found`.
 
 Schéma : [`commands/kitchen.run.create.schema.json`](commands/kitchen.run.create.schema.json)
+
+### `kitchen.services.sync`
+
+**write** : Liste les besoins électriques et en eau des appareils de cuisine sans point correspondant, crée en option les points manquants et les prises de plan de travail, et signale les points cachés par un meuble haut ou dans une découpe.
+
+- En bref : entrée `{doc, level_id, create?, worktop_outlets?, ids?}` ; compare les besoins des appareils (`needs` de `data/kitchen/appliances.json`) aux appareils électriques (S08.1) et sanitaires (S09.1) du niveau à moins de `services.match_distance` (1000 mm) de l'appareil ; un point couvre un besoin (un bloc de n prises en couvre n) ; une prise commandée couvre un besoin de prise, une prise 32 A un besoin de plaque. Avec `create: true`, crée les points manquants : point électrique au dos de l'appareil, accroché au mur proche, à la hauteur du besoin (`elec.place`) ; appareil sanitaire du type demandé à la place et à la taille de l'appareil (`plumb.fixture.place`) ; et, avec `worktop_outlets: n`, des prises à `services.worktop_outlet_height` (1100 mm) réparties le long des bords des plans de travail contre les murs, jusqu'à n prises (les prises déjà au-dessus du plan comptent). Sortie `{missing: [{appliance_id, appliance_kind, need: {kind: "electrical", device, height}|{kind: "water", fixture}}], created, conflicts: [{kind: "behind_wall_cabinet"|"in_cutout", object_id, obstacle_id, cutout_id?}]}` : besoins restés sans point après la commande ; point derrière un meuble haut (dans son emprise et sa hauteur) ou dans une découpe (dans son rectangle, à `services.cutout_band` près de la hauteur du plan). Une seule entrée d'historique ; les appareils existants ne sont jamais modifiés. Le nombre réglementaire de prises est contrôlé par S08.4.
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_input` (`worktop_outlets` sans `create`)
+- Story : S10.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `create` | booléen ou `null` | non | Crée les points manquants (REQ-05) ; par défaut, liste seulement. |
+| `doc` | texte | oui | Document visé. |
+| `ids` | tableau de texte ou `null` | non | Identifiants imposés des points créés, dans l'ordre de `created` (rejeu). |
+| `level_id` | texte | oui |  |
+| `worktop_outlets` | entier ou `null` (min 0, max 50) | non | Nombre de prises voulues au-dessus des plans de travail (REQ-06, avec `create`) : les prises déjà présentes comptent. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `conflicts` | tableau de ServiceConflict | oui |  |
+| `created` | tableau de texte | oui | Points créés : appareils électriques et appareils sanitaires. |
+| `missing` | tableau de MissingNeed | oui | Besoins sans point correspondant après la commande. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/kitchen.services.sync.schema.json`](commands/kitchen.services.sync.schema.json)
 
 ### `kitchen.worktop.create`
 
