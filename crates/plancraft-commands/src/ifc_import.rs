@@ -301,6 +301,8 @@ fn fill_level(
                 sill: o.sill,
                 shutter: None,
                 setting: None,
+                arch: None,
+                lintel: None,
             });
             report.openings += 1;
         }
@@ -320,6 +322,7 @@ fn fill_level(
             },
             linings: Vec::new(),
             openings,
+            niches: Vec::new(),
         });
         report.walls += 1;
     }
