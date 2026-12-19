@@ -111,7 +111,7 @@ fn list_get_et_erreurs() {
             "fr.surface.habitable_minimum",
         ]
     );
-    // Relues sur le texte officiel en S18.2.
+    // Relues sur le texte officiel en S18.2 (décence : S05.4).
     let verified = run(&reg, &mut ws, "rules.list", json!({"status": "verified"}));
     let ids: Vec<&str> = verified["rules"]
         .as_array()
@@ -122,6 +122,7 @@ fn list_get_et_erreurs() {
     assert_eq!(
         ids,
         [
+            "fr.decence.main_room",
             "fr.surface.carrez_tolerance",
             "fr.surface.floor_area",
             "fr.surface.habitable",

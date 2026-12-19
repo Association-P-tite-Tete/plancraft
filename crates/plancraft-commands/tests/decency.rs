@@ -378,27 +378,30 @@ fn req07_profil_pas_location() {
 fn req08_regle_non_verifiee_signalee() {
     let mut t = T::new(2500.0);
     t.room(3000.0, 3200.0);
+    // Règle du pack France vérifiée (2026-12-19) : pas d'avertissement pour elle.
     let out = t.check();
-    let w = out["warnings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|w| w["code"] == "rule_unverified" && w["rule_id"] == "fr.decence.main_room");
-    assert!(w.is_some(), "{out}");
-    // Règle vérifiée : plus d'avertissement pour elle.
-    let refs = referential(|r| {
-        r["versions"][0]["status"] = json!("verified");
-        r["versions"][0]["verified_on"] = json!("2026-12-19");
-        r["versions"][0]["verified_by"] = json!("Test");
-    });
-    let p = &t.ws.docs[&t.doc].project;
-    let out =
-        serde_json::to_value(check_with(p, &refs, None, ReportPhase::Projected).unwrap()).unwrap();
+    assert_eq!(out["sources"][0]["verified"], true);
     assert!(!out["warnings"]
         .as_array()
         .unwrap()
         .iter()
         .any(|w| w["rule_id"] == "fr.decence.main_room"));
+    // Règle non vérifiée : signalée, résultats donnés quand même.
+    let refs = referential(|r| {
+        let v = r["versions"][0].as_object_mut().unwrap();
+        v.insert("status".into(), json!("unverified"));
+        v.remove("verified_on");
+        v.remove("verified_by");
+    });
+    let p = &t.ws.docs[&t.doc].project;
+    let out =
+        serde_json::to_value(check_with(p, &refs, None, ReportPhase::Projected).unwrap()).unwrap();
+    assert!(out["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|w| w["code"] == "rule_unverified" && w["rule_id"] == "fr.decence.main_room"));
+    assert_eq!(out["dwellings"][0]["ok"], true);
 }
 
 #[test]

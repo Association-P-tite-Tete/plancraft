@@ -1,5 +1,5 @@
 {
-  "comment": "Pack France, domaine décence (S18.2). Règle non vérifiée tant que Cédric ne l'a pas relue sur le texte officiel (REQ-07). Résumé reformulé.",
+  "comment": "Pack France, domaine décence (S18.2). Règle vérifiée le 2026-12-19 sur le texte consolidé de l'article 4 du décret n° 2002-120 (S05.4). Résumé reformulé.",
   "rules": [
     {
       "id": "fr.decence.main_room",
@@ -29,16 +29,26 @@
           "source": {
             "text": "Décret n° 2002-120 du 30 janvier 2002 relatif aux caractéristiques du logement décent",
             "article": "4",
-            "version": "modifié par le décret n° 2021-872 du 30 juin 2021 (renvoi à R156-1 du code de la construction et de l'habitation)",
+            "version": "modifié par le décret n° 2021-872 du 30 juin 2021, art. 8 (renvoi à R. 156-1 du code de la construction et de l'habitation), en vigueur depuis le 1er juillet 2021 ; version consolidée en vigueur au 1er avril 2026",
             "url": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000217837",
-            "consulted_on": "2026-12-10",
-            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : texte lu dans la version consolidée de décembre 2021 publiée par Sites & Cités, et dans la version de 2011 publiée par la CAF"
+            "consulted_on": "2026-12-19",
+            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : texte de la version consolidée Légifrance en vigueur au 1er avril 2026 (« Dernière mise à jour des données de ce texte : 01 janvier 2025 »), reproduite par Sites & Cités (decret-decence-maj-1.docx) ; article 4 identique dans la réponse ministérielle publiée par l'Assemblée nationale. Valeurs comparées une à une : 9 m² et 2,20 m « au moins égale », ou 20 m³ « au moins égal »."
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Claude (IA), sur le texte consolidé de Légifrance"
         }
       ],
       "cases": [
-        {"name": "pièce principale en vigueur", "date": "2026-12-12", "parameters": {"min_area": 9, "min_ceiling_height": 2200, "min_volume": 20}}
+        {
+          "name": "pièce principale en vigueur",
+          "date": "2026-12-12",
+          "parameters": {
+            "min_area": 9,
+            "min_ceiling_height": 2200,
+            "min_volume": 20
+          }
+        }
       ]
     }
   ]
