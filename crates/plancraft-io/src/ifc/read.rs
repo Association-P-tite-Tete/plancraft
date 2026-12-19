@@ -1682,9 +1682,10 @@ fn place_opening(
     })
 }
 
-/// Raccorde les extrémités libres des murs : une extrémité à moins d'une demi-épaisseur de l'axe
-/// d'un voisin va à la rencontre des deux axes, à l'angle (murs aboutés) comme au T (mur arrêté
-/// contre la face d'un autre) : le modèle trace les murs sur leurs axes et coupe les raccords.
+/// Raccorde aux angles les extrémités libres des murs : une extrémité à moins d'une
+/// demi-épaisseur de l'axe d'un voisin dont le bout est là aussi va à la rencontre des deux axes
+/// (murs aboutés d'un autre logiciel). Un mur qui s'arrête contre la face d'un autre (T) garde
+/// sa longueur.
 fn join_walls(walls: &mut [WallIn]) {
     let near = |a: P2, b: P2| (a[0] - b[0]).hypot(a[1] - b[1]) < 1.0;
     for i in 0..walls.len() {
@@ -1719,9 +1720,9 @@ fn join_walls(walls: &mut [WallIn]) {
                 let rr = (w0[0] * u[1] - w0[1] * u[0]) / den;
                 let reach = o.thickness / 2.0 / den.abs() + 1.0;
                 let slack = walls[i].thickness / 2.0 + 1.0;
-                // La rencontre tombe sur le voisin (bout ou T), pas sur son prolongement.
-                let on = rr >= -slack && rr <= ol + slack;
-                if s.abs() <= reach && on && s > -l / 2.0 {
+                // Angle seulement : la rencontre tombe au bout du voisin (un T reste tel quel).
+                let at_end = rr.abs() <= slack || (rr - ol).abs() <= slack;
+                if s.abs() <= reach && at_end && s > -l / 2.0 {
                     let x = [p[0] + u[0] * s, p[1] + u[1] * s];
                     if best.is_none_or(|(bs, _)| s.abs() < bs) {
                         best = Some((s.abs(), x));
@@ -1775,7 +1776,7 @@ mod tests {
     }
 
     #[test]
-    fn angles_aboutes_et_t_raccordes_aux_axes() {
+    fn angles_aboutes_raccordes_t_inchange() {
         let mut w = vec![
             // Mur prolongé jusqu'à l'angle extérieur, mur arrêté contre sa face, cloison en T.
             wall([-100.0, 0.0], [4000.0, 0.0]),
@@ -1785,7 +1786,7 @@ mod tests {
         join_walls(&mut w);
         assert_eq!(w[0].start, [0.0, 0.0]);
         assert_eq!(w[1].start, [0.0, 0.0]);
-        assert_eq!(w[2].start, [2000.0, 0.0]);
+        assert_eq!(w[2].start, [2000.0, 100.0]);
     }
 
     #[test]
