@@ -19,6 +19,9 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-19 — S18.14 validité des diagnostics, relecture (#366)
+- `fr.diagnostics.dpe`, `fr.diagnostics.lead`, `fr.diagnostics.termites`, `fr.diagnostics.gas`, `fr.diagnostics.electrical`, `fr.diagnostics.asbestos`, `fr.diagnostics.risks`, `fr.diagnostics.sanitation`, `fr.diagnostics.measurement` : ajoutées ; limites strictes en mois calendaires, exception plomb, certificat gaz visé, amiante sans validité illimitée, mesurages distincts (CCH, CSP, lois de 1965 et 1989, Légifrance, 2026-12-19) ; `verified` le 2026-12-19 (Association P'tite Tête).
+
 ## 2026-12-17 — S08.3 circuits et tableau électrique (#321)
 - `fr.electrical.circuits` : ajoutée, deux versions (avant et depuis le 2025-09-01), `unverified`
   (relecture humaine à faire, norme non lue par l'IA).
