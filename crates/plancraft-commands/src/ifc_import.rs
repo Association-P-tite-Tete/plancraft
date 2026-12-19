@@ -695,6 +695,7 @@ impl Mutation<Workspace> for ImportIfc {
                 roofs: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
+                sketch_blocks: Vec::new(),
             });
             targets.push((p.levels.len() - 1, true));
         }
