@@ -1,5 +1,5 @@
 {
-  "comment": "Pack France, domaine escaliers (S04.3). Règles de l'art (confort et usage de la profession), non réglementaires pour une maison individuelle ; valeurs reprises des guides publics de construction, à confirmer (S18.2).",
+  "comment": "Pack France, domaine escaliers (S04.3, S18.6). Blondel, hauteur de marche et échappée sont des règles de l'art (non réglementaires pour une maison individuelle) recoupées sur des guides publics ; l'escalier de logement neuf relève de l'arrêté accessibilité du 24 décembre 2015. Non vérifiées tant que Cédric ne les a pas relues.",
   "rules": [
     {
       "id": "fr.stairs.blondel",
@@ -14,19 +14,49 @@
         {
           "valid_from": "1900-01-01",
           "parameters": {
-            "min_pace": {"value": 600, "unit": "mm"},
-            "max_pace": {"value": 640, "unit": "mm"}
+            "min_pace": {
+              "value": 600,
+              "unit": "mm"
+            },
+            "max_pace": {
+              "value": 640,
+              "unit": "mm"
+            }
           },
           "source": {
             "text": "Règle de l'art (formule de François Blondel, Cours d'architecture, 1675), reprise par les guides publics de construction",
             "article": "2 h + g",
-            "version": "usage courant (à confirmer)"
+            "version": "usage courant, guides consultés en 2026",
+            "url": "https://biblio-bois.info/wp-content/uploads/2020/01/calepin_de_chantier_escalier_en_bois_-_juillet_2018_bd.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "Guides publics recoupés : calepin de chantier « escalier en bois » (biblio-bois / FCBA, juillet 2018), guides de distributeurs et calculateurs en ligne ; NF DTU 36.3 (escaliers en bois) non consulté"
           },
           "status": "unverified"
         }
       ],
       "cases": [
-        {"name": "pas de Blondel", "date": "2026-12-12", "parameters": {"min_pace": 600, "max_pace": 640}}
+        {
+          "name": "plage de Blondel",
+          "date": "2026-12-19",
+          "parameters": {
+            "min_pace": 600,
+            "max_pace": 640
+          }
+        },
+        {
+          "name": "seuil bas : 2 × 170 + 260 = 600",
+          "date": "2026-12-19",
+          "parameters": {
+            "min_pace": 600
+          }
+        },
+        {
+          "name": "seuil haut : 2 × 180 + 280 = 640",
+          "date": "2026-12-12",
+          "parameters": {
+            "max_pace": 640
+          }
+        }
       ]
     },
     {
@@ -42,19 +72,49 @@
         {
           "valid_from": "1900-01-01",
           "parameters": {
-            "target_height": {"value": 175, "unit": "mm"},
-            "max_height": {"value": 200, "unit": "mm"}
+            "target_height": {
+              "value": 175,
+              "unit": "mm"
+            },
+            "max_height": {
+              "value": 200,
+              "unit": "mm"
+            }
           },
           "source": {
             "text": "Règle de l'art, guides publics de construction (escalier privatif)",
             "article": "hauteur de marche",
-            "version": "usage courant (à confirmer)"
+            "version": "usage courant, guides consultés en 2026",
+            "url": "https://www.castorama.fr/idees-et-conseils/prevoir-les-dimensions-d-un-escalier/CF_CPRD_npcart_100261.art",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "Guides publics recoupés : calepin de chantier « escalier en bois » (biblio-bois / FCBA, juillet 2018), guides de distributeurs et calculateurs en ligne ; NF DTU 36.3 (escaliers en bois) non consulté"
           },
           "status": "unverified"
         }
       ],
       "cases": [
-        {"name": "hauteur de marche", "date": "2026-12-12", "parameters": {"target_height": 175, "max_height": 200}}
+        {
+          "name": "hauteur de marche visée",
+          "date": "2026-12-19",
+          "parameters": {
+            "target_height": 175
+          }
+        },
+        {
+          "name": "hauteur maximale de confort",
+          "date": "2026-12-19",
+          "parameters": {
+            "max_height": 200
+          }
+        },
+        {
+          "name": "valeurs à la création du pack",
+          "date": "2026-12-12",
+          "parameters": {
+            "target_height": 175,
+            "max_height": 200
+          }
+        }
       ]
     },
     {
@@ -70,18 +130,110 @@
         {
           "valid_from": "1900-01-01",
           "parameters": {
-            "min_headroom": {"value": 1900, "unit": "mm"}
+            "min_headroom": {
+              "value": 1900,
+              "unit": "mm"
+            }
           },
           "source": {
             "text": "Règle de l'art, guides publics de construction",
             "article": "échappée",
-            "version": "usage courant (à confirmer)"
+            "version": "usage courant, guides consultés en 2026",
+            "url": "https://biblio-bois.info/wp-content/uploads/2020/01/calepin_de_chantier_escalier_en_bois_-_juillet_2018_bd.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "Guides publics recoupés : calepin de chantier « escalier en bois » (biblio-bois / FCBA, juillet 2018), guides de distributeurs et calculateurs en ligne ; NF DTU 36.3 (escaliers en bois) non consulté"
           },
           "status": "unverified"
         }
       ],
       "cases": [
-        {"name": "échappée", "date": "2026-12-12", "parameters": {"min_headroom": 1900}}
+        {
+          "name": "échappée minimale",
+          "date": "2026-12-19",
+          "parameters": {
+            "min_headroom": 1900
+          }
+        },
+        {
+          "name": "seuil exact 1900 mm",
+          "date": "2026-12-12",
+          "parameters": {
+            "min_headroom": 1900
+          }
+        },
+        {
+          "name": "règle de l'art ancienne",
+          "date": "1990-01-01",
+          "parameters": {
+            "min_headroom": 1900
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.stairs.new_dwelling",
+      "country": "FR",
+      "domain": "stairs",
+      "summary": {
+        "fr": "Escalier intérieur d'un logement neuf sur plusieurs niveaux (hors construction pour son propre usage) : largeur au moins égale au minimum, marches au plus de la hauteur maximale, giron au moins égal au minimum, au moins une main courante (un garde-corps peut en tenir lieu).",
+        "en": "Indoor staircase of a new multi-level dwelling (except building for one's own use): width at least the minimum, risers at most the maximum height, going at least the minimum, at least one handrail (a guardrail may stand in for it)."
+      },
+      "versions": [
+        {
+          "valid_from": "2016-04-01",
+          "parameters": {
+            "min_width": {
+              "value": 800,
+              "unit": "mm"
+            },
+            "max_riser": {
+              "value": 180,
+              "unit": "mm"
+            },
+            "min_going": {
+              "value": 240,
+              "unit": "mm"
+            },
+            "min_handrails": {
+              "value": 1
+            }
+          },
+          "source": {
+            "text": "Arrêté du 24 décembre 2015 relatif à l'accessibilité des bâtiments d'habitation collectifs et des maisons individuelles lors de leur construction",
+            "article": "article 12 (escaliers des logements) et article de la partie maisons individuelles à confirmer",
+            "version": "version initiale, application aux demandes de permis déposées à partir du 1er avril 2016 (date à confirmer)",
+            "url": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000031697765",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : note d'analyse de la DDT de l'Ain (mars 2016, sommaire « Article 12 : escaliers des logements »), fiche d'un cabinet d'avocats (décembre 2026) et tableau d'une DDT (intérieur d'un logement : 18 / 24 / 80, une main courante ou un garde-corps)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "cotes d'un escalier de logement neuf",
+          "date": "2026-12-19",
+          "parameters": {
+            "min_width": 800,
+            "max_riser": 180,
+            "min_going": 240
+          }
+        },
+        {
+          "name": "seuil d'application",
+          "date": "2016-04-01",
+          "parameters": {
+            "max_riser": 180,
+            "min_handrails": 1
+          }
+        },
+        {
+          "name": "giron minimal",
+          "date": "2024-01-01",
+          "parameters": {
+            "min_going": 240
+          }
+        }
       ]
     }
   ]

@@ -1,0 +1,188 @@
+{
+  "comment": "Pack France, domaine construction (S18.6) : norme garde-corps (NF P01-012, d'application volontaire sauf si un marché ou un texte l'impose) et éditions des DTU retenus. Normes AFNOR citées par référence, jamais lues ni recopiées (INV-4) : valeurs recoupées sur des sources publiques, non vérifiées tant que Cédric ne les a pas relues.",
+  "rules": [
+    {
+      "id": "fr.construction.guardrail_gaps",
+      "country": "FR",
+      "domain": "construction",
+      "summary": {
+        "fr": "Remplissage d'un garde-corps : en partie basse, aucun vide ne doit laisser passer le petit gabarit ; plus haut, le grand gabarit. Depuis l'édition 2024, la zone basse est plus haute, les lisses horizontales y sont interdites au-delà d'un petit écart (risque d'escalade) et les mailles répétitives y ont leur propre gabarit.",
+        "en": "Guardrail infill: in the lower part no gap may let the small gauge through; higher up, the large gauge. Since the 2024 edition the lower zone is higher, horizontal rails are forbidden there beyond a small spacing (climbing risk) and repetitive meshes have their own gauge."
+      },
+      "nature": "practice",
+      "versions": [
+        {
+          "valid_from": "1988-07-01",
+          "valid_until": "2025-06-01",
+          "parameters": {
+            "small_gap": {
+              "value": 110,
+              "unit": "mm"
+            },
+            "small_gap_up_to": {
+              "value": 450,
+              "unit": "mm"
+            },
+            "large_gap": {
+              "value": 180,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Norme NF P01-012 (dimensions des garde-corps), citée par référence",
+            "article": "vides des remplissages, zone de stationnement",
+            "version": "juillet 1988",
+            "url": "https://pro.kordodesign.com/wp-content/uploads/2023/10/KORDO-NORMES-GARDE-CORPS.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "Norme AFNOR non lue : valeurs recoupées dans les guides publics de fabricants (Kordo, Horizal) et le webinaire Apave/CAPEB du 7 novembre 2024"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2025-06-01",
+          "parameters": {
+            "small_gap": {
+              "value": 110,
+              "unit": "mm"
+            },
+            "small_gap_up_to": {
+              "value": 800,
+              "unit": "mm"
+            },
+            "large_gap": {
+              "value": 180,
+              "unit": "mm"
+            },
+            "low_zone": {
+              "value": 600,
+              "unit": "mm"
+            },
+            "low_zone_rail_gap": {
+              "value": 50,
+              "unit": "mm"
+            },
+            "mesh_gap": {
+              "value": 50,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Norme NF P01-012 (éléments de protection), citée par référence",
+            "article": "gabarits T1, T2, T3 et zone basse",
+            "version": "novembre 2024 (publiée le 22 novembre 2024, applicable aux autorisations d'urbanisme déposées à partir du 1er juin 2025)",
+            "url": "https://www.afnor.org/en/news/health-and-safety-at-work/guardrail-standard-better-protect-children/",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "Norme AFNOR non lue : article d'AFNOR (dates, gabarit 11 cm), article construires.fr (gabarits T1 0–80 cm, T2 au-dessus, T3 0–60 cm, zone basse 60 cm), actualité FFB du 16 septembre 2025 (dates d'application)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "édition 1988 : petit gabarit jusqu'à 450 mm",
+          "date": "2020-01-01",
+          "parameters": {
+            "small_gap": 110,
+            "small_gap_up_to": 450,
+            "large_gap": 180
+          }
+        },
+        {
+          "name": "seuil exact : édition 2024 au 1er juin 2025",
+          "date": "2025-06-01",
+          "parameters": {
+            "small_gap_up_to": 800,
+            "low_zone": 600
+          }
+        },
+        {
+          "name": "veille du seuil : encore l'édition 1988",
+          "date": "2025-05-31",
+          "parameters": {
+            "small_gap_up_to": 450
+          }
+        },
+        {
+          "name": "édition 2024 : lisses et mailles en zone basse",
+          "date": "2026-12-19",
+          "parameters": {
+            "low_zone_rail_gap": 50,
+            "mesh_gap": 50,
+            "large_gap": 180
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.construction.dtu_editions",
+      "country": "FR",
+      "domain": "construction",
+      "summary": {
+        "fr": "Éditions des DTU que PlanCraft cite : chaque paramètre donne la référence et l'édition en vigueur du DTU d'un ouvrage. Une règle qui s'appuie sur un DTU doit citer cette édition.",
+        "en": "Editions of the DTUs (French unified technical documents) that PlanCraft cites: each parameter gives the reference and current edition of the DTU for one kind of work. A rule relying on a DTU must cite that edition."
+      },
+      "nature": "practice",
+      "versions": [
+        {
+          "valid_from": "2022-02-01",
+          "parameters": {
+            "masonry": {
+              "value": "NF DTU 20.1, juillet 2020"
+            },
+            "plasterboard": {
+              "value": "NF DTU 25.41, février 2022"
+            },
+            "windows_doors": {
+              "value": "NF DTU 36.5, avril 2010"
+            },
+            "roofing": {
+              "value": "NF DTU 40.x, une partie par matériau, éditions à relever"
+            },
+            "floor_tiling": {
+              "value": "NF DTU 52.1 (scellé) et 52.2 (collé), éditions à relever"
+            },
+            "plumbing": {
+              "value": "NF DTU 60.11, août 2013"
+            },
+            "ventilation": {
+              "value": "NF DTU 68.3, avril 2017"
+            }
+          },
+          "source": {
+            "text": "Catalogue public des normes AFNOR (fiches descriptives, sans le texte des normes)",
+            "article": "statut « en vigueur » des fiches",
+            "version": "catalogue consulté le 2026-12-19",
+            "url": "https://www.boutique.afnor.org/fr-fr/norme/nf-dtu-2541/travaux-de-batiment-ouvrages-en-plaques-de-platre-partie-11-cahier-des-claus/fa204809/321490",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "Fiches publiques de la boutique AFNOR (25.41, 36.5 P1-1, 60.11, 68.3) et liste des DTU de la CAPEB 2026 ; 20.1 d'après une fiche professionnelle ; 40.x, 52.1 et 52.2 non établis"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "plomberie : NF DTU 60.11 de 2013",
+          "date": "2026-12-19",
+          "parameters": {
+            "plumbing": "NF DTU 60.11, août 2013"
+          }
+        },
+        {
+          "name": "seuil : plaques de plâtre, édition de février 2022",
+          "date": "2022-02-01",
+          "parameters": {
+            "plasterboard": "NF DTU 25.41, février 2022"
+          }
+        },
+        {
+          "name": "ventilation et maçonnerie",
+          "date": "2026-12-12",
+          "parameters": {
+            "ventilation": "NF DTU 68.3, avril 2017",
+            "masonry": "NF DTU 20.1, juillet 2020"
+          }
+        }
+      ]
+    }
+  ]
+}
