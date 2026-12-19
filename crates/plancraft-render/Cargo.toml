@@ -27,6 +27,11 @@ hayro-syntax = "0.10.0"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 pollster = "1.0.3"
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# WebGL2 en repli quand le navigateur n'a pas WebGPU (S14.2/REQ-05).
+wgpu = { version = "30.0.2", features = ["webgl"] }
+web-sys = { version = "0.3.107", features = ["HtmlCanvasElement"] }
+
 [dev-dependencies]
 plancraft-rules = { version = "0.0.1", path = "../plancraft-rules" }
 gltf = { version = "1.4.1", default-features = false, features = ["utils", "names"] }
