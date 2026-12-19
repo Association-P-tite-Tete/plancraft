@@ -2618,7 +2618,8 @@
       "imported_items"
     ],
     "title": "Restore",
-    "type": "object"
+    "type": "object",
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {
