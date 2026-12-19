@@ -59,6 +59,8 @@ pub const UI_PREFIXES: &[&str] = &[
     "theme-",
     "replace_all-",
     "web-",
+    "recovery-",
+    "crash-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
@@ -339,6 +341,59 @@ impl Desktop {
     pub fn open(&mut self, path: &str) -> Result<String, UiError> {
         let out = self.execute("project.open", json!({ "path": path }))?;
         self.show(out["doc"].as_str().unwrap_or_default())
+    }
+
+    /// Démarrage de l'application (S25.10/REQ-02) : pose la marque de session ; rend `true`
+    /// si la session précédente ne s'est pas terminée normalement.
+    pub fn begin_session(&mut self) -> bool {
+        plancraft_commands::recovery::begin_session(&mut self.ws())
+    }
+
+    /// Fermeture normale de l'application : retire la marque de session.
+    pub fn end_session(&self) {
+        plancraft_commands::recovery::end_session(&self.ws());
+    }
+
+    /// Récupérations à proposer au démarrage (REQ-01, REQ-03) : plus récentes que leur fichier,
+    /// ou illisibles (REQ-10).
+    pub fn recoveries(&mut self) -> Result<Vec<Value>, UiError> {
+        let out = self.execute("recovery.list", json!({}))?;
+        Ok(out["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|i| i["newer_than_file"] == true || i["unreadable"] == true)
+            .cloned()
+            .collect())
+    }
+
+    /// Restaurer (REQ-04) : la récupération devient le projet affiché, modifié, lié à son
+    /// fichier d'origine.
+    pub fn restore_recovery(&mut self, project_id: &str) -> Result<String, UiError> {
+        let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
+        self.show(out["doc"].as_str().unwrap_or_default())
+    }
+
+    /// Comparer à l'enregistré (REQ-03) : écart entre la récupération et son fichier
+    /// (`model.compare`), sans rien ouvrir ni retirer. `None` sans fichier d'origine.
+    pub fn compare_recovery(&mut self, project_id: &str) -> Result<Option<Value>, UiError> {
+        let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
+        let doc = out["doc"].as_str().unwrap_or_default().to_owned();
+        let path = self.ws().doc(&doc).ok().and_then(|d| d.path.clone());
+        let result = match path {
+            Some(p) => self
+                .execute("model.compare", json!({ "doc": doc, "reference_path": p }))
+                .map(Some),
+            None => Ok(None),
+        };
+        // Document de comparaison retiré sans `project.close`, qui effacerait la récupération.
+        self.ws().docs.remove(&doc);
+        result
+    }
+
+    /// Abandonner (REQ-05) : la récupération va dans les archives datées.
+    pub fn discard_recovery(&mut self, project_id: &str) -> Result<Value, UiError> {
+        self.execute("recovery.discard", json!({ "project_id": project_id }))
     }
 
     fn show(&mut self, doc: &str) -> Result<String, UiError> {

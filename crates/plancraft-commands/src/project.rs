@@ -418,6 +418,9 @@ pub struct Workspace {
     pub history_limit: usize,
     /// Réglages de la sauvegarde automatique (S01.7).
     pub autosave: AutosaveSettings,
+    /// La session précédente de l'application ne s'est pas terminée normalement (S25.10),
+    /// posé par [`crate::recovery::begin_session`].
+    pub unclean_exit: bool,
     next_doc: u64,
     env: Arc<dyn Env>,
     /// Progression de la commande longue en cours, branchée par l'appelant (S02.6).
@@ -442,6 +445,7 @@ impl Workspace {
             system_dark: false,
             history_limit: DEFAULT_HISTORY_LIMIT,
             autosave: AutosaveSettings::default(),
+            unclean_exit: false,
             next_doc: 1,
             env,
             progress: None,
@@ -699,6 +703,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(ProjectDescribeSchema)?;
     crate::file::register(reg)?;
     crate::autosave::register(reg)?;
+    crate::recovery::register(reg)?;
 
     crate::level::register(reg)?;
     crate::view::register(reg)?;

@@ -271,6 +271,10 @@ fn emit(format: Format, lang: &str, value: &Value, report: Option<&Report>) {
 }
 
 fn main() -> ExitCode {
+    // Rapport d'incident local en cas de panne (S25.10/REQ-06), jamais envoyé.
+    if let Some(dir) = plancraft_commands::SystemEnv::default_data_dir() {
+        plancraft_commands::recovery::install_panic_hook(dir, env!("CARGO_PKG_VERSION"), None);
+    }
     let cli = Cli::parse();
     let lang = cli.lang.as_str();
     let code = match cli.cmd {

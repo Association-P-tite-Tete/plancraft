@@ -704,3 +704,53 @@ fn s14_11_journal_survol_et_retour_cible() {
     assert_eq!(walls(&mut d).len(), 1);
     assert!(d.strings().contains_key("journal-back-here"));
 }
+
+/// S25.10 : après un arrêt brutal, la reprise propose la récupération (REQ-01 à REQ-05).
+#[test]
+fn s25_10_reprise_apres_arret_brutal() {
+    let dir = Dir::new("reprise");
+    let path = dir.0.join("maison.plancraft");
+    let p = path.to_str().unwrap();
+    {
+        let mut d = app(&dir);
+        assert!(!d.begin_session());
+        d.execute("autosave.configure", json!({ "interval_s": 1 }))
+            .unwrap();
+        d.new_project("Maison").unwrap();
+        d.save(Some(p)).unwrap();
+        let doc = d.doc().unwrap().to_owned();
+        let level = d.levels().unwrap()["active"].clone();
+        d.execute(
+            "wall.create",
+            json!({ "doc": doc, "level_id": level, "points": [[0, 0], [4000, 0]], "thickness": 200 }),
+        )
+        .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        let tick = d.execute("autosave.tick", json!({})).unwrap();
+        assert_eq!(tick["written"], json!([doc]));
+        // Arrêt brutal : ni end_session ni fermeture.
+    }
+    let saved = std::fs::read(&path).unwrap();
+    let mut d = app(&dir);
+    assert!(d.begin_session(), "arrêt non propre détecté");
+    let items = d.recoveries().unwrap();
+    assert_eq!(items.len(), 1);
+    let id = items[0]["project_id"].as_str().unwrap().to_owned();
+    // Comparer : un mur seulement dans la récupération, rien d'ouvert ni de retiré.
+    let cmp = d.compare_recovery(&id).unwrap().expect("fichier d'origine");
+    assert_eq!(
+        cmp["unmatched"]["ours"].as_array().unwrap().len(),
+        1,
+        "{cmp}"
+    );
+    assert!(d.doc().is_none());
+    assert_eq!(d.recoveries().unwrap().len(), 1);
+    // Restaurer : projet modifié, lié au fichier, fichier inchangé.
+    d.restore_recovery(&id).unwrap();
+    assert!(d.modified());
+    assert_eq!(d.path().as_deref(), Some(p));
+    assert_eq!(walls(&mut d).len(), 1);
+    assert_eq!(std::fs::read(&path).unwrap(), saved);
+    d.end_session();
+    assert!(!dir.0.join("donnees/session.lock").exists());
+}

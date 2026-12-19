@@ -270,6 +270,11 @@ impl<C: Clone + 'static> Registry<C> {
                 .param("detail", err.to_string())
                 .at(path));
         }
+        // Noms des dernières commandes qui changent quelque chose, pour le rapport d'incident
+        // (S25.10/REQ-06) ; jamais les arguments.
+        if entry.kind() != Kind::Read {
+            crate::recovery::note_command(entry.name);
+        }
         match &entry.run {
             Run::Query(run) => Ok(Outcome {
                 output: run(input, ctx)?,

@@ -4,3 +4,4 @@
 test-long-task-summary = Commande longue de test : avance par étapes et publie sa progression.
 test-long-task-progress = Étape de test en cours
 test-confirm-summary = Commande de test : renomme le projet après validation par l'utilisateur.
+test-panic-summary = Commande de test : provoque une panne du programme pour essayer le rapport d'incident.
