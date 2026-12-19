@@ -48,6 +48,8 @@ pub mod text;
 pub mod titleblock;
 pub mod tools;
 pub mod underlay;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod variant;
 pub mod view3d;
 
 use plancraft_commands::view::{ghost_style, grid_step, style, PlanView, Style, GRID_MIN_PX};

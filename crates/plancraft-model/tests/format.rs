@@ -1936,3 +1936,24 @@ fn s13_1_fond_cale_v46() {
     assert_eq!(u[1]["calibrated"], true);
     assert_eq!(u[2]["calibrated"], true);
 }
+
+/// S13.3 : variantes d'aménagement, champ facultatif ; un fichier v46 n'a rien à réécrire.
+#[test]
+fn s13_3_variantes_v47() {
+    let v46 = json!({"levels": []});
+    assert_eq!(plancraft_model::v46_to_v47(v46.clone()).unwrap(), v46);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p).unwrap().get("variants").is_none(),
+        "vide omis"
+    );
+    let main = p.id;
+    p.variants.list.push(plancraft_model::variant::Variant {
+        id: id(70),
+        name: "B".into(),
+        overrides: Default::default(),
+    });
+    let back: Project = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
+    assert_eq!(back, p);
+    assert_eq!(plancraft_model::variant::active(&back), main);
+}
