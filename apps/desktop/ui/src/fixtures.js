@@ -21,6 +21,14 @@ export const strings = {
   "inspector-value-left": "Face gauche",
   "inspector-value-right": "Face droite",
   "log-title": "Journal des commandes",
+  "legend-phase-title": "Phases",
+  "legend-phase-kept": "Existant conservé",
+  "legend-phase-demolished": "À démolir",
+  "legend-phase-new": "Neuf",
+  "legend-phase-overlay": "Superposé",
+  "legend-phase-show": "Phases",
+  "legend-phase-tool": "Objet créé : { $state }",
+  "legend-phase-state": "État : { $state }",
   "journal-title": "Journal",
   "journal-tab-history": "Historique",
   "journal-tab-commands": "Commandes",
@@ -105,6 +113,20 @@ export function appState(over = {}) {
     levels: { levels: [{ level_id: "L0", name: "Rez-de-chaussée" }, { level_id: "L1", name: "Étage" }], active: "L1" },
     inspector: wallForm,
     selection_count: 1,
+    ...over,
+  };
+}
+
+/** Légende des phases : une cloison démolie et une neuve, code français. */
+export function phasesFixture(over = {}) {
+  return {
+    shown: true,
+    view_phase: null,
+    states: [
+      { state: "kept", color: "#000000", line: "solid", hatch: "none", ink_outline: false, count: 4, view: "existing" },
+      { state: "demolished", color: "#E8C800", line: "dashed", hatch: "diagonal", ink_outline: true, count: 1, view: "demolition" },
+      { state: "new", color: "#D62828", line: "solid", hatch: "solid", ink_outline: false, count: 1, view: "project" },
+    ],
     ...over,
   };
 }

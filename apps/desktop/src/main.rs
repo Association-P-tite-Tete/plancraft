@@ -199,6 +199,17 @@ fn ui_set_level(shell: tauri::State<'_, Arc<Shell>>, level_id: String) -> Result
     Ok(())
 }
 
+/// Phase montrée par la vue plan, depuis la légende (S14.12/REQ-04).
+#[tauri::command]
+fn ui_set_view_phase(
+    shell: tauri::State<'_, Arc<Shell>>,
+    phase: Option<String>,
+) -> Result<(), String> {
+    let r = shell.desktop().set_view_phase(phase.as_deref()).map(|_| ());
+    shell.refresh();
+    r.map_err(err)
+}
+
 /// Type d'erreur d'analyse d'un identifiant de niveau.
 mod uuid_error {
     pub type Error = <plancraft_model::ProjectId as std::str::FromStr>::Err;
@@ -333,6 +344,7 @@ fn main() {
             ui_set_tool,
             ui_set_mode,
             ui_set_level,
+            ui_set_view_phase,
             ui_set_property,
             ui_log_rows,
             ui_journal_rows,
