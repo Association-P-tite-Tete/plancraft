@@ -128,6 +128,9 @@ pub struct CreateInput {
     /// Toitures (S15.4), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub roofs: Option<Vec<plancraft_model::Roof>>,
+    /// Blocs d'esquisse (S13.6), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sketch_blocks: Option<Vec<plancraft_model::SketchBlock>>,
     /// Plans de travail (S10.2), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktops: Option<Vec<plancraft_model::Worktop>>,
@@ -207,6 +210,7 @@ impl Mutation<Workspace> for LevelCreate {
             pipes: input.pipes.unwrap_or_default(),
             cabinets: input.cabinets.unwrap_or_default(),
             roofs: input.roofs.unwrap_or_default(),
+            sketch_blocks: input.sketch_blocks.unwrap_or_default(),
             worktops: input.worktops.unwrap_or_default(),
             appliances: input.appliances.unwrap_or_default(),
             drop_ceilings: input.drop_ceilings.unwrap_or_default(),
@@ -401,6 +405,7 @@ impl Mutation<Workspace> for LevelDelete {
             + p.levels[i].pipes.len()
             + p.levels[i].cabinets.len()
             + p.levels[i].roofs.len()
+            + p.levels[i].sketch_blocks.len()
             + p.levels[i].worktops.len()
             + p.levels[i].appliances.len()
             + p.levels[i].drop_ceilings.len()
@@ -439,6 +444,7 @@ impl Mutation<Workspace> for LevelDelete {
                     pipes: (!level.pipes.is_empty()).then_some(level.pipes),
                     cabinets: (!level.cabinets.is_empty()).then_some(level.cabinets),
                     roofs: (!level.roofs.is_empty()).then_some(level.roofs),
+                    sketch_blocks: (!level.sketch_blocks.is_empty()).then_some(level.sketch_blocks),
                     worktops: (!level.worktops.is_empty()).then_some(level.worktops),
                     appliances: (!level.appliances.is_empty()).then_some(level.appliances),
                     drop_ceilings: (!level.drop_ceilings.is_empty()).then_some(level.drop_ceilings),
