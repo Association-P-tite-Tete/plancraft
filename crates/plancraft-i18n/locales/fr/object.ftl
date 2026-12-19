@@ -8,3 +8,4 @@ object-resize-summary = Change la taille d'un objet de la bibliothèque (largeur
 object-update-summary = Modifie la position, l'orientation, la hauteur ou la taille d'un objet de la bibliothèque.
 object-delete-summary = Supprime des objets de la bibliothèque posés.
 object-restore-summary = Remet des objets de la bibliothèque dans un état antérieur (annulation).
+object-replace_all-summary = Remplace partout un modèle (article de la bibliothèque ou modèle d'ouverture) par un autre de la même catégorie, en gardant position, orientation, hôte et niveau ; portée possible : niveau, pièce ou sélection.
