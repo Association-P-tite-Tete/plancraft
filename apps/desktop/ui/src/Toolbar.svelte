@@ -4,6 +4,7 @@
   import { api } from "./lib/api.js";
   import Icon from "../../../shared/ui/Icon.svelte";
   import { nameKey } from "../../../shared/ui/icons.js";
+  import PhaseLegend from "../../../shared/ui/phase/PhaseLegend.svelte";
 
   let { state, t, run } = $props();
   // Les outils de dessin sont dans le rail des métiers (S14.9) ; la barre garde la sélection
@@ -54,6 +55,13 @@
     {/each}
   </select>
 </label>
+<span class="sep"></span>
+<PhaseLegend
+  phases={state.status.phases}
+  toolState={state.status.tool_state}
+  {t}
+  onView={(phase) => run(api.setViewPhase(phase))}
+/>
 <span class="spacer"></span>
 {#if state.status.tool !== "select"}
   <span class="active-tool" data-active-tool={state.status.tool}>

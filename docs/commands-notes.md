@@ -1212,6 +1212,12 @@ objets au sol ne s'accrochent pas.
 - Erreurs : aucune propre
 - Story : S14.4
 
+## library.thumbnail
+
+- En bref : entrée `{item_id, size_px?}` (64, 128 par défaut, 256) ; sortie `{item_id, png_base64, source}` ; `source` : `drawn` (icône dessinée de `assets/icons/objets`, préférée), `model` (rendue depuis le modèle 3D, trois tons à la teinte du métier de la catégorie), `generic` (bloc de la catégorie à la taille de l'objet) ; lecture seule
+- Rendu logiciel, même image sur toute machine ; vignette gardée en mémoire tant que sa source ne change pas
+- Story : S14.21
+
 ## library.place
 
 - En bref : entrée `{doc, item_id, level_id, point: [x, y], rotation_deg?, scale?, elevation?, wall_id?, object_id?}` ; `scale` = facteur uniforme ou `[sx, sy, sz]` ; `elevation` = hauteur du dessous au-dessus du sol fini (par défaut celle du catalogue ; au plafond : plafond moins hauteur) ; sortie `{object_id, point, rotation_deg, size, elevation, wall_id?}` ; l'objet va dans le calque de son type ; inverse : `object.restore`

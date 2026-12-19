@@ -116,6 +116,7 @@
     "library.list": "simple",
     "library.place": "simple",
     "library.search": "simple",
+    "library.thumbnail": "simple",
     "lining.create": "simple",
     "lining.delete": "simple",
     "lining.list": "simple",
