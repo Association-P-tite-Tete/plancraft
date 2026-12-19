@@ -75,6 +75,7 @@ pub mod niche;
 pub mod notes;
 pub mod object;
 pub mod opening;
+pub mod opening_handles;
 pub mod partition;
 pub mod phase;
 pub mod pipe;

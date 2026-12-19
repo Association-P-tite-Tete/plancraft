@@ -19,12 +19,26 @@ pub enum HandleKind {
     Slide,
     /// Déplacement libre : la valeur est le nouveau point `[x, y]` (mm).
     Move,
+    /// Bascule (S24.4) : un clic envoie `value`, sans glissement.
+    Toggle,
 }
 
-/// Contrat d'une poignée : `{kind, point, axis?, command, field, step?, input?}`.
+/// Second champ modifié par le même glissement : `base + factor × déplacement` (S24.4).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Linked {
+    pub field: String,
+    pub base: f64,
+    pub factor: f64,
+}
+
+/// Contrat d'une poignée : `{kind, role?, point, axis?, command, field, base?, value?, also?,
+/// step?, input?}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Handle {
     pub kind: HandleKind,
+    /// Rôle propre au métier (`slide`, `width_start`, `swing`…), pour le dessin et l'infobulle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
     /// Position de la poignée (mm).
     pub point: Point,
     /// Direction du glissement (`slide`), normalisée par le moteur.
@@ -34,6 +48,15 @@ pub struct Handle {
     pub command: String,
     /// Champ d'entrée qui reçoit la valeur.
     pub field: String,
+    /// Valeur de départ d'un glissement : la valeur est `base` plus le déplacement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<f64>,
+    /// Valeur envoyée par une bascule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<Value>,
+    /// Champ modifié en même temps par le glissement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub also: Option<Linked>,
     /// Pas d'arrondi de la valeur (mm).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step: Option<f64>,
@@ -113,10 +136,10 @@ impl Drag {
             self.cursor[1] - self.start[1],
         ];
         match self.handle.kind {
+            HandleKind::Toggle => self.handle.value.clone().unwrap_or(Value::Null),
             HandleKind::Slide => {
-                let a = self.axis();
-                let along = typed.unwrap_or(d[0] * a[0] + d[1] * a[1]);
-                json!(self.snap_step(along))
+                let along = self.along(typed);
+                json!(self.snap_step(self.handle.base.unwrap_or(0.0) + along))
             }
             HandleKind::Move => {
                 let d = match typed {
@@ -137,11 +160,47 @@ impl Drag {
         }
     }
 
+    /// Déplacement le long de l'axe : longueur tapée, sinon pointeur projeté.
+    fn along(&self, typed: Option<f64>) -> f64 {
+        let a = self.axis();
+        let d = [
+            self.cursor[0] - self.start[0],
+            self.cursor[1] - self.start[1],
+        ];
+        typed.unwrap_or(d[0] * a[0] + d[1] * a[1])
+    }
+
     /// Relâchement (ou Entrée) : l'appel unique de la poignée (REQ-19).
     pub fn release(&self) -> (String, Value) {
         let mut input = self.handle.input.clone();
         input.insert(self.handle.field.clone(), self.value());
+        if let (HandleKind::Slide, Some(l)) = (self.handle.kind, &self.handle.also) {
+            let typed = (!self.typed.is_empty())
+                .then(|| parse_length(&self.typed, self.unit))
+                .flatten();
+            let v = self.snap_step(l.base + l.factor * self.along(typed));
+            input.insert(l.field.clone(), json!(v));
+        }
         (self.handle.command.clone(), Value::Object(input))
+    }
+}
+
+/// Repère dessiné d'une poignée, en mm, de demi-taille `r` : losange pour le glissement le
+/// long du mur, carré pour une largeur ou un déplacement, triangle pour une bascule (S24.4).
+pub fn marker(h: &Handle, r: f64) -> Vec<Point> {
+    let [x, y] = h.point;
+    match (h.kind, h.role.as_deref()) {
+        (HandleKind::Toggle, _) => vec![[x - r, y - r], [x + r, y - r], [x, y + r], [x - r, y - r]],
+        (HandleKind::Slide, Some("slide")) => {
+            vec![[x - r, y], [x, y - r], [x + r, y], [x, y + r], [x - r, y]]
+        }
+        _ => vec![
+            [x - r, y - r],
+            [x + r, y - r],
+            [x + r, y + r],
+            [x - r, y + r],
+            [x - r, y - r],
+        ],
     }
 }
 
@@ -156,6 +215,10 @@ mod tests {
             axis: Some([0.0, 2.0]),
             command: "test.handle".into(),
             field: "offset".into(),
+            role: None,
+            base: None,
+            value: None,
+            also: None,
             step: None,
             input: Map::new(),
         }

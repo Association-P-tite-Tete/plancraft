@@ -93,6 +93,22 @@
           "id": "frenchdoor",
           "level": "simple",
           "rank": 30
+        },
+        {
+          "available": true,
+          "command": "opening.free.place",
+          "icon": "opening-free",
+          "id": "opening-free",
+          "level": "advanced",
+          "rank": 40
+        },
+        {
+          "available": true,
+          "command": "niche.place",
+          "icon": "niche",
+          "id": "niche",
+          "level": "advanced",
+          "rank": 50
         }
       ]
     },

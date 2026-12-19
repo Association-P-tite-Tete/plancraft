@@ -56,8 +56,17 @@ fn req02_filtre_par_metier() {
         .iter()
         .map(|c| c["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["door.place", "window.place"]);
-    let window = &commands[1];
+    // S24.4 : ouverture libre et niche rejoignent le métier.
+    assert_eq!(
+        names,
+        [
+            "door.place",
+            "niche.place",
+            "opening.free.place",
+            "window.place"
+        ]
+    );
+    let window = &commands[3];
     let ids: Vec<&str> = window["tools"]
         .as_array()
         .unwrap()

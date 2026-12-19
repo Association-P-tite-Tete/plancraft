@@ -153,6 +153,7 @@
     "object.update": "simple",
     "opening.delete": "simple",
     "opening.free.place": "advanced",
+    "opening.handles": "simple",
     "opening.list": "simple",
     "opening.restore": "simple",
     "opening.update": "simple",
