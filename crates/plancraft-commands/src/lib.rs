@@ -62,6 +62,7 @@ pub mod imported;
 pub mod io;
 pub mod kitchen;
 pub mod kitchen_services;
+pub mod keymap;
 pub mod language;
 pub mod layer;
 pub mod level;

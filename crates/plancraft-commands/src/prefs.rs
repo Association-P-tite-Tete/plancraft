@@ -29,6 +29,9 @@ pub const INTERFACE_ONLY: &[&str] = &[
     // S25.8 : un agent ne met pas à jour le poste.
     "update.check",
     "update.install",
+    // S25.3 : un agent lit les raccourcis et imprime l'aide-mémoire, sans les changer.
+    "keymap.set",
+    "keymap.reset",
 ];
 
 /// Entrée du stockage de l'application.
@@ -136,6 +139,12 @@ pub fn defs() -> &'static BTreeMap<&'static str, Value> {
             ("files.recent_max", int(0, 50, 10)),
             // S25.8 : active par défaut ; la requête n'envoie que version, système, architecture.
             ("updates.check", boolean(true)),
+            // S25.3 : surcharges des raccourcis, `{action: raccourci | null}` ; réglées par
+            // l'onglet Raccourcis (`keymap.*`), pas par un groupe du formulaire.
+            (
+                "keymap",
+                json!({"type": "object", "additionalProperties": {"type": ["string", "null"]}, "default": {}}),
+            ),
         ]
         .into_iter()
         .map(|(k, mut v)| {

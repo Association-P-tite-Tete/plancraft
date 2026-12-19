@@ -749,6 +749,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::language::register(reg)?;
     crate::prefs::register(reg)?;
     crate::update::register(reg)?;
+    crate::keymap::register(reg)?;
     crate::icon::register(reg)?;
     crate::block::register(reg)?;
     crate::describe::register(reg)?;
