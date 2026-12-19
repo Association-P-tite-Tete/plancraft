@@ -34,6 +34,11 @@ pub const PACK_SCHEMA: &str = include_str!("../../../data/rules/pack.schema.json
 /// Nom du manifeste dans le dossier d'un pack.
 pub const MANIFEST: &str = "pack.json";
 
+/// Dossiers de `data/rules/` jamais embarqués ni chargés par défaut (S23.10) : le gabarit de
+/// pack et le pack d'exemple du pays fictif `XX`, pour les contributeurs. La CI les valide comme
+/// les autres (schéma, cas de test).
+pub const NOT_SHIPPED: &[&str] = &["_template", "xx"];
+
 /// Packs embarqués : `(chemin sous data/rules/, contenu)`. Tout fichier ajouté sous
 /// `data/rules/<juridiction>/` doit figurer ici (vérifié par les tests).
 pub const BUILTIN_FILES: &[(&str, &str)] = &[

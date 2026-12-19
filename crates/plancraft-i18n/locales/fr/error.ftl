@@ -162,4 +162,7 @@ error-above-structural-ceiling = Le faux plafond ({ $height } mm, épaisseur { $
 error-ceiling-not-found = Faux plafond « { $ceiling_id } » introuvable.
 error-boxing-not-found = Coffrage « { $boxing_id } » introuvable.
 error-invalid-path = Tracé invalide : au moins deux points, sans segment nul.
+error-unknown-trade = L'outil « { $tool } » de la commande « { $command } » déclare un métier inconnu : « { $trade } ».
+error-unknown-icon = L'outil « { $tool } » de la commande « { $command } » déclare une icône absente du manifeste : « { $icon } ».
+error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande « { $command } »).
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».

@@ -349,6 +349,9 @@
     "window.place": "simple"
   },
   "properties": {
+    "partition.create": {
+      "alignment": "advanced"
+    },
     "wall.create": {
       "alignment": "advanced"
     },
