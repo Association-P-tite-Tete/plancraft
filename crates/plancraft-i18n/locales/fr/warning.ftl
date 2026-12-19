@@ -24,3 +24,4 @@ warning-opening-out-of-plane = Une fenêtre de toit sort de son pan depuis le de
 warning-cutout-too-close-to-edge = Découpe à { $distance } mm du bord du plan de travail, sous le minimum de { $min } mm.
 warning-cutout-outside-worktop = Une découpe sort du plan de travail : ses meubles ont changé.
 warning-worktop-too-long = Morceau de plan de travail de { $length } mm, plus long que les { $max_length } mm du matériau : joint proposé.
+warning-symbol-fallback = Le symbole « { $kind } » manque au jeu { $set } : symbole français utilisé.

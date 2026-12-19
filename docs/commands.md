@@ -1571,9 +1571,9 @@ Schéma : [`commands/elec.link_restore.schema.json`](commands/elec.link_restore.
 
 **read** : Liste les appareils électriques par pièce, avec type, hauteur et circuit.
 
-- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}], links?: [{link_id, control_id, target_id, assembly}], warnings?}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` = circuit qui alimente l'appareil (S08.3) ; `symbol_set` = jeu de symboles du pays du projet ; `links` = liaisons de commande dont un appareil est listé, avec le montage du point (S08.2) ; `warnings` porte `elec_light_without_control` pour chaque point lumineux listé sans commande ; un filtre inconnu donne une liste vide
+- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}], links?: [{link_id, control_id, target_id, assembly}], warnings?}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` = circuit qui alimente l'appareil (S08.3) ; `symbol_set` = jeu de symboles de la convention graphique du projet (`locale.graphic_conventions`, déclarée par le pack ; jeu français à défaut, S23.5) ; `links` = liaisons de commande dont un appareil est listé, avec le montage du point (S08.2) ; `warnings` porte `elec_light_without_control` pour chaque point lumineux listé sans commande, et `symbol_fallback {set, kind}` pour chaque type listé dont le symbole manque au jeu actif (symbole français utilisé, S23.5) ; un filtre inconnu donne une liste vide
 - Erreurs : `doc_not_found`
-- Story : S08.1, S08.2, S08.3
+- Story : S08.1, S08.2, S08.3, S23.5
 
 Entrée :
 
@@ -1589,7 +1589,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `devices` | tableau de ListedDevice | oui | Appareils par niveau puis par pièce (dans l'ordre des pièces, hors pièce à la fin). |
 | `links` | tableau de ListedLink | oui | Liaisons de commande dont au moins un appareil est listé (S08.2). |
-| `symbol_set` | texte | oui | Jeu de symboles utilisé pour le pays du projet (`fr` à défaut). |
+| `symbol_set` | texte | oui | Jeu de symboles de la convention graphique du projet (`fr` à défaut, S23.5). |
 | `warnings` | tableau de Warning | oui | Avertissements : point lumineux listé sans commande (`elec_light_without_control`, S08.2/REQ-07). |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
