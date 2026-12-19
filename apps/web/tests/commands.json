@@ -24,6 +24,7 @@
     "command.describe",
     "command.list",
     "command.sequence",
+    "decency.check",
     "dimension.auto",
     "dimension.auto_style",
     "dimension.create",
