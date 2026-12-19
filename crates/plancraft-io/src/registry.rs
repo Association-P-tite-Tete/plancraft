@@ -219,6 +219,21 @@ pub fn formats() -> Vec<Format> {
             license: OWN_LICENSE,
             story: "S12.2",
         },
+        Format {
+            id: "bcf",
+            name: "BCF (remarques liées aux objets)",
+            version: "3.0".into(),
+            direction: Both,
+            level: Level::Partial,
+            missing: vec![
+                "lignes, plans de coupe, images posées et couleurs des points de vue ignorés",
+                "documents joints et extraits de modèle ignorés",
+            ],
+            extension: ".bcf",
+            library: "zip, quick-xml",
+            license: "MIT",
+            story: "S12.11",
+        },
         planned(
             "ifc4_import",
             "IFC (import)",

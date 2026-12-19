@@ -60,6 +60,7 @@ pub mod i18n_catalog;
 pub mod icon;
 pub mod imported;
 pub mod io;
+pub mod issue;
 pub mod kitchen;
 pub mod kitchen_services;
 pub mod layer;

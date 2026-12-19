@@ -129,3 +129,6 @@ error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was u
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+error-issue-not-found = Issue “{ $issue_id }” does not exist.
+error-viewpoint-not-found = Viewpoint “{ $viewpoint_id }” does not exist in this issue.
+error-invalid-bcf = Unreadable BCF file: { $detail }

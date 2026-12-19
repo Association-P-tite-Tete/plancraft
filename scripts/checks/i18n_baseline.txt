@@ -119,9 +119,13 @@ crates/plancraft-commands/src/underlay.rs | une source : path ou asset_id
 crates/plancraft-commands/src/view.rs | Fantôme
 crates/plancraft-commands/src/view.rs | Métrés
 crates/plancraft-commands/src/view.rs | Électricité
+crates/plancraft-io/src/bcf.rs | CreationAuthor
+crates/plancraft-io/src/bcf.rs | CreationDate
+crates/plancraft-io/src/bcf.rs | Title
 crates/plancraft-io/src/ifc/mod.rs | Fenêtre
 crates/plancraft-io/src/ifc/mod.rs | Trémie
 crates/plancraft-io/src/registry.rs | Annotations BCF
+crates/plancraft-io/src/registry.rs | BCF (remarques liées aux objets)
 crates/plancraft-io/src/registry.rs | Bloc de la bibliothèque utilisateur
 crates/plancraft-io/src/registry.rs | DWG (par conversion DXF)
 crates/plancraft-io/src/registry.rs | Exigences d'information IDS
@@ -144,6 +148,7 @@ crates/plancraft-io/src/registry.rs | USDZ (réalité augmentée)
 crates/plancraft-io/src/registry.rs | Wavefront OBJ et MTL
 crates/plancraft-io/src/registry.rs | calques facultatifs du PDF : affichés tels que le document les règle
 crates/plancraft-io/src/registry.rs | classification par pays : aucun pack n'en fournit encore
+crates/plancraft-io/src/registry.rs | documents joints et extraits de modèle ignorés
 crates/plancraft-io/src/registry.rs | doublages exportés en objets génériques
 crates/plancraft-io/src/registry.rs | escaliers sans forme
 crates/plancraft-io/src/registry.rs | export : binaire .glb seulement
@@ -153,6 +158,7 @@ crates/plancraft-io/src/registry.rs | import : ni animations, ni peaux, ni exten
 crates/plancraft-io/src/registry.rs | import : objets de bibliothèque (pas de scène)
 crates/plancraft-io/src/registry.rs | import : objets de bibliothèque (pas de scène), maillages triangulés
 crates/plancraft-io/src/registry.rs | lecture et écriture
+crates/plancraft-io/src/registry.rs | lignes, plans de coupe, images posées et couleurs des points de vue ignorés
 crates/plancraft-io/src/registry.rs | outil externe appelé en processus séparé, jamais lié : dwg2dxf et dxf2dwg de LibreDWG ou convertisseur déjà installé
 crates/plancraft-io/src/registry.rs | prévu
 crates/plancraft-io/src/registry.rs | selon l'outil de conversion

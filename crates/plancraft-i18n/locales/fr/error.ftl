@@ -156,3 +156,6 @@ error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+error-issue-not-found = La remarque « { $issue_id } » n'existe pas.
+error-viewpoint-not-found = Le point de vue « { $viewpoint_id } » n'existe pas dans cette remarque.
+error-invalid-bcf = Fichier BCF illisible : { $detail }

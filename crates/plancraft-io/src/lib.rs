@@ -6,6 +6,7 @@
 //! (`plancraft-cli docs formats`). Les lecteurs et écrivains arrivent avec leurs stories : [`underlay`] lit les fonds de plan
 //! (images et pages de PDF, S12.1), [`dxf`] écrit et lit le DXF (S12.4).
 
+pub mod bcf;
 pub mod dxf;
 pub mod ifc;
 pub mod mesh;

@@ -2044,3 +2044,53 @@ fn s15_1_toitures_par_pans_v49() {
     let v48 = json!({"levels": []});
     assert_eq!(plancraft_model::v48_to_v49(v48.clone()).unwrap(), v48);
 }
+
+/// S12.11 : remarques BCF (format v50), relues à l'identique ; un projet sans remarque n'écrit
+/// pas `issues` ; un fichier v49 n'a rien à réécrire.
+#[test]
+fn s12_11_remarques_v50() {
+    use plancraft_model::{Issue, IssueCamera, IssueComment, IssueViewpoint, ProjectId};
+    let mut p = sample();
+    let v = serde_json::to_value(&p).unwrap();
+    assert!(v.get("issues").is_none());
+    let id = |n: u128| ProjectId::from_u128(n);
+    p.issues.push(Issue {
+        id: id(1),
+        title: "Linteau".into(),
+        topic_type: "Issue".into(),
+        status: "Open".into(),
+        priority: None,
+        labels: vec!["structure".into()],
+        created_at: "2026-12-19T10:00:00Z".into(),
+        author: "be".into(),
+        modified_at: None,
+        modified_by: None,
+        assigned_to: None,
+        description: None,
+        comments: vec![IssueComment {
+            id: id(2),
+            date: "2026-12-19T10:00:00Z".into(),
+            author: "be".into(),
+            text: Some("à reprendre".into()),
+            viewpoint_id: Some(id(3)),
+        }],
+        viewpoints: vec![IssueViewpoint {
+            id: id(3),
+            camera: Some(IssueCamera {
+                position: [1000.0, 2000.0, 1600.0],
+                direction: [1.0, 0.0, 0.0],
+                up: [0.0, 0.0, 1.0],
+                fov_deg: Some(60.0),
+                view_height: None,
+                aspect_ratio: 1.5,
+            }),
+            ifc_guids: vec!["01eb309s1m080000000003".into()],
+            snapshot_asset_id: None,
+        }],
+    });
+    let text = serde_json::to_string(&p).unwrap();
+    let back: plancraft_model::Project = serde_json::from_str(&text).unwrap();
+    assert_eq!(back.issues, p.issues);
+    let v49 = json!({"levels": []});
+    assert_eq!(plancraft_model::v49_to_v50(v49.clone()).unwrap(), v49);
+}
