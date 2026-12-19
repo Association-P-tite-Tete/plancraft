@@ -158,3 +158,9 @@ error-invalid-value = La valeur « { $value } » est illisible : nombre, date IS
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+
+# Mises à jour (S25.8)
+error-not-applicable = Cette action n'est pas disponible ici (mises à jour gérées seulement par l'application de bureau, avec une clé de mise à jour configurée).
+error-unsaved-changes = Des projets ont des modifications non enregistrées : { $docs }. Enregistrez-les avant de mettre à jour.
+error-update-unreachable = Le serveur de mise à jour ne répond pas.
+error-update-signature-invalid = La signature de la mise à jour ne correspond pas à la clé du projet : rien n'a été installé.

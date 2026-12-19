@@ -16,3 +16,4 @@ menu-view-fit = Fit all
 menu-view-zoom_in = Zoom in
 menu-view-zoom_out = Zoom out
 menu-view-theme = Theme
+menu-help = Help

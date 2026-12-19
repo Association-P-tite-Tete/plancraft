@@ -103,6 +103,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
+| Update (`update.*`) | [`update.check`](#updatecheck), [`update.install`](#updateinstall) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
@@ -6152,7 +6153,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés voulues ; absentes : toutes. |
+| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length`, `updates.check` ou `null` | non | Clés voulues ; absentes : toutes. |
 
 Sortie :
 
@@ -6196,7 +6197,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés à remettre à leur valeur par défaut ; absentes ou vides : toutes. |
+| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length`, `updates.check` ou `null` | non | Clés à remettre à leur valeur par défaut ; absentes ou vides : toutes. |
 
 Sortie :
 
@@ -9748,6 +9749,64 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `underlay_layer_not_found`, `underlay_locked`, `underlay_not_found`.
 
 Schéma : [`commands/underlay.update.schema.json`](commands/underlay.update.schema.json)
+
+## Update (`update.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `update.check` | read | Demande au serveur de mise à jour s'il existe une version plus récente de l'application, sans rien télécharger d'autre ; la requête n'envoie que la version, le système et l'architecture. |
+| `update.install` | session | Télécharge la version demandée, vérifie sa signature avec la clé du projet puis l'installe ; refusé si un projet a des modifications non enregistrées. |
+
+### `update.check`
+
+**read** : Demande au serveur de mise à jour s'il existe une version plus récente de l'application, sans rien télécharger d'autre ; la requête n'envoie que la version, le système et l'architecture.
+
+- En bref : entrée `{}` ; sortie `{available, version?, notes_url?}` ; interroge une fois le manifeste `latest.json` de la dernière version publiée (adresse fixe, un seul en-tête propre : `User-Agent: PlanCraft/<version> (<système>; <architecture>)`), abandon après 10 s ; rien d'autre n'est téléchargé
+- Seulement dans l'application de bureau construite avec une clé de mise à jour ; ailleurs (navigateur, CLI, serveur MCP) `not_applicable`. Pas offerte aux agents MCP (un agent ne met pas à jour le poste). Au démarrage, l'application la fait d'elle-même si la préférence `updates.check` est active (par défaut)
+- Erreurs : `update_unreachable`, `not_applicable`
+- Story : S25.8
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `available` | booléen | oui | Une version plus récente existe. |
+| `notes_url` | texte ou `null` | non | Page des notes de la version annoncée. |
+| `version` | texte ou `null` | non | Version annoncée. |
+
+Erreurs : `command_not_found`, `invalid_input`, `not_applicable`, `update_unreachable`.
+
+Schéma : [`commands/update.check.schema.json`](commands/update.check.schema.json)
+
+### `update.install`
+
+**session** : Télécharge la version demandée, vérifie sa signature avec la clé du projet puis l'installe ; refusé si un projet a des modifications non enregistrées.
+
+- En bref : entrée `{version}` (celle annoncée par `update.check`) ; sortie `{installed, restart_required}` ; télécharge le paquet, vérifie sa signature minisign avec la clé publique de l'application, puis l'installe ; jamais sans un clic de l'utilisateur (bouton Installer du bandeau)
+- Refusée si un projet ouvert a des modifications non enregistrées ; remplace l'application (la version précédente reste téléchargeable depuis la page des versions)
+- Erreurs : `update_signature_invalid` (rien n'est installé), `unsaved_changes`, `update_unreachable`, `not_applicable`
+- Story : S25.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `version` | texte | oui | Version à installer, telle qu'annoncée par `update.check`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `installed` | booléen | oui | La nouvelle version est installée. |
+| `restart_required` | booléen | oui | Un redémarrage de l'application est nécessaire pour l'utiliser. |
+
+Erreurs : `command_not_found`, `invalid_input`, `not_applicable`, `unsaved_changes`, `update_signature_invalid`, `update_unreachable`.
+
+Schéma : [`commands/update.install.schema.json`](commands/update.install.schema.json)
 
 ## Variantes d'aménagement (`variant.*`)
 

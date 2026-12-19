@@ -102,5 +102,34 @@ class Sbom(unittest.TestCase):
         self.assertEqual(release.check_sbom(self.RUST), ["aucun composant pkg:npm"])
 
 
+class LatestJson(unittest.TestCase):
+    FILES = {
+        "PlanCraft_0.2.0_amd64.AppImage": "c2lnLWxpbnV4\n",
+        "PlanCraft_0.2.0_x64-setup.exe": "c2lnLXdpbg==",
+        "PlanCraft.app.tar.gz": "c2lnLW1hYw==",
+    }
+
+    def test_req08_manifeste_par_plateforme(self):
+        base = "https://github.com/Association-P-tite-Tete/plancraft/releases/download/v0.2.0"
+        m = release.latest_json("v0.2.0", self.FILES, base, "2026-12-19T00:00:00Z")
+        self.assertEqual(m["version"], "0.2.0")
+        self.assertEqual(set(m["platforms"]), {"linux-x86_64", "windows-x86_64", "darwin-aarch64", "darwin-x86_64"})
+        self.assertEqual(m["platforms"]["linux-x86_64"],
+                         {"signature": "c2lnLWxpbnV4", "url": f"{base}/PlanCraft_0.2.0_amd64.AppImage"})
+        self.assertEqual(m["platforms"]["darwin-x86_64"]["url"], f"{base}/PlanCraft.app.tar.gz")
+
+    def test_plateforme_absente_omise(self):
+        m = release.latest_json("v0.2.0", {"PlanCraft_0.2.0_amd64.AppImage": "eA=="}, "https://x", "t")
+        self.assertEqual(list(m["platforms"]), ["linux-x86_64"])
+
+    @unittest.skipUnless(__import__("shutil").which("minisign"), "minisign absent")
+    def test_req08_signature_verifiee_par_minisign(self):
+        fix = pathlib.Path(__file__).resolve().parents[2] / "crates/plancraft-desktop/tests/fixtures/update"
+        key = (fix / "test.pub.b64").read_text()
+        release.verify_minisign(fix / "package.bin", (fix / "package.sig.b64").read_text(), key)
+        with self.assertRaises(Exception):
+            release.verify_minisign(fix / "package.bin", (fix / "package.other.sig.b64").read_text(), key)
+
+
 if __name__ == "__main__":
     unittest.main()

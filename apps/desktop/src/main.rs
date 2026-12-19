@@ -13,6 +13,7 @@ mod layout;
 #[cfg(target_os = "linux")]
 mod linux;
 mod menu;
+mod updates;
 mod view;
 
 use std::collections::BTreeMap;
@@ -437,8 +438,14 @@ fn main() {
     };
 
     let setup_shell = shell.clone();
-    let app = tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
+    let context = tauri::generate_context!();
+    // Mises à jour (S25.8) : seulement avec une clé de mise à jour dans la configuration.
+    let updates = updates::configured(&context);
+    let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    if updates {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    let app = builder
         .manage(shell.clone())
         .invoke_handler(tauri::generate_handler![
             ui_state,
@@ -464,6 +471,15 @@ fn main() {
         .setup(move |app| {
             let shell = setup_shell.clone();
             *shell.app.lock().unwrap_or_else(|e| e.into_inner()) = Some(app.handle().clone());
+            if updates {
+                shell
+                    .desktop()
+                    .set_updater(Arc::new(updates::TauriUpdater::new(app.handle().clone())));
+                // Une vérification au démarrage, hors du fil de la fenêtre (REQ-01, REQ-09).
+                if shell.smoke.is_none() {
+                    actions::check_updates(app.handle(), false);
+                }
+            }
             app.wry_plugin(input::Input::new(shell.clone(), app.handle().clone()));
             let menu = menu::build(app.handle(), &shell)?;
             app.set_menu(menu)?;
@@ -577,7 +593,7 @@ fn main() {
             });
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("construction de l'application");
 
     let mut bridge = bridge;

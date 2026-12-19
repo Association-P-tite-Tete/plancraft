@@ -55,7 +55,7 @@
     {#if panel === "toolbar"}
       <Toolbar {state} {t} {run} />
     {:else if panel === "status"}
-      <StatusBar {state} {t} />
+      <StatusBar {state} {t} {run} />
     {:else if panel === "prefs"}
       <Preferences
         form={prefs}

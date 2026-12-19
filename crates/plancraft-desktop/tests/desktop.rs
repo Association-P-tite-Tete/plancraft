@@ -768,8 +768,9 @@ fn s25_2_preferences_au_demarrage() {
     assert_eq!(d.lang(), "en");
     assert_eq!(d.strings()["menu-file"], "File");
     // REQ-13 : fenêtre générée depuis le schéma, un groupe par `groups`.
+    // 6 groupes de S25.2 + Mises à jour (S25.8).
     let form = d.prefs().unwrap();
-    assert_eq!(form["groups"].as_array().unwrap().len(), 6);
+    assert_eq!(form["groups"].as_array().unwrap().len(), 7);
     assert_eq!(form["values"]["autosave.interval_s"], 300);
     d.set_pref("theme", json!("dark")).unwrap();
     d.reset_prefs(&["theme".to_owned()]).unwrap();

@@ -121,6 +121,11 @@
             ],
             "type": "string",
             "x-plancraft-label": "prefs-units-length"
+          },
+          "updates.check": {
+            "default": true,
+            "type": "boolean",
+            "x-plancraft-label": "prefs-updates-check"
           }
         },
         "type": "object"

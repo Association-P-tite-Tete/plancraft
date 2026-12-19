@@ -75,6 +75,31 @@ Les installateurs Windows et macOS sont en plus signés par les mécanismes des 
 sont publiés non signés et les notes de la version le disent : Windows SmartScreen ou macOS
 Gatekeeper avertissent alors à l'ouverture, et l'intégrité se vérifie par sigstore comme ci-dessus.
 
+## Mises à jour de l'application
+
+L'application de bureau vérifie au démarrage s'il existe une version plus récente (désactivable dans
+Préférences > Mises à jour). La requête vise l'adresse fixe
+`https://github.com/Association-P-tite-Tete/plancraft/releases/latest/download/latest.json` et
+n'envoie que la version, le système et l'architecture. Une mise à jour ne s'installe qu'après un
+clic, et seulement si la signature minisign du paquet correspond à la clé publique intégrée à
+l'application ; sinon rien n'est installé.
+
+Clé de mise à jour (une paire minisign propre au projet, distincte des signatures sigstore) :
+
+1. La générer hors du dépôt : `npx @tauri-apps/cli signer generate -w plancraft-updates.key`
+   (avec un mot de passe).
+2. Secrets du dépôt : `TAURI_SIGNING_PRIVATE_KEY` (contenu de `plancraft-updates.key`) et
+   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` ; variable du dépôt : `TAURI_UPDATER_PUBKEY` (contenu de
+   `plancraft-updates.key.pub`).
+3. Garder deux copies chiffrées hors ligne de la clé privée et de son mot de passe (par exemple
+   dans deux gestionnaires de mots de passe de deux membres du bureau). **Perdre cette clé empêche
+   toute mise à jour automatique** : les utilisateurs devraient réinstaller à la main une version
+   portant une nouvelle clé.
+4. Ne jamais mettre la clé privée dans le dépôt (il est public). La clé de test de
+   `crates/plancraft-desktop/tests/fixtures/update/` ne sert qu'aux tests.
+
+Sans ces secrets, une version publiée n'a pas de `latest.json` et l'application n'annonce rien.
+
 ## Dépendances
 
 La CI refuse une dépendance à vulnérabilité connue (base RustSec) ou de licence incompatible avec

@@ -86,6 +86,10 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, shell: &Shell) -> tauri::Result<Men
         .separator()
         .item(&languages.build()?)
         .build()?;
+    // Aide > Rechercher des mises à jour (S25.8).
+    let help = SubmenuBuilder::new(app, shell.t("menu-help"))
+        .item(&MenuItemBuilder::with_id("update_check", shell.t("update-menu-check")).build(app)?)
+        .build()?;
     let menu = Menu::new(app)?;
     if cfg!(target_os = "macos") {
         // Menu de l'application (macOS) : Quitter y vit, avec Cmd+Q.
@@ -104,5 +108,6 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, shell: &Shell) -> tauri::Result<Men
     menu.append(&edit)?;
     menu.append(&view)?;
     menu.append(&prefs)?;
+    menu.append(&help)?;
     Ok(menu)
 }

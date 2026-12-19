@@ -13,6 +13,10 @@
 #   macOS   : APPLE_CERTIFICATE (P12 en base64), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
 #             notarisation par clé d'API : APPLE_API_KEY (identifiant), APPLE_API_ISSUER,
 #             APPLE_API_KEY_P8 (contenu du fichier .p8).
+# Mises à jour (S25.8) : secret TAURI_SIGNING_PRIVATE_KEY (+ TAURI_SIGNING_PRIVATE_KEY_PASSWORD) et
+# variable TAURI_UPDATER_PUBKEY (clé publique, base64) : paquets de mise à jour signés et
+# latest.json publiés. Sans eux, sur une étiquette : ni latest.json ni clé dans l'application.
+# Essai à blanc (PR, lancement manuel) : clé de test générée pour l'exécution, jamais publiée.
 # Vérification : voir SECURITY.md.
 name: Version
 on:
@@ -111,6 +115,7 @@ jobs:
       HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERTIFICATE != '' && secrets.WINDOWS_CERTIFICATE_PASSWORD != '' }}
       HAS_APPLE_CERT: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_SIGNING_IDENTITY != '' }}
       HAS_APPLE_NOTARY: ${{ secrets.APPLE_API_KEY != '' && secrets.APPLE_API_ISSUER != '' && secrets.APPLE_API_KEY_P8 != '' }}
+      HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' && vars.TAURI_UPDATER_PUBKEY != '' }}
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install
@@ -150,6 +155,36 @@ jobs:
               "/tr", "http://timestamp.digicert.com", "/td", "sha256", "%1"]}}}}))
           PY
           echo "TAURI_EXTRA_CONFIG=$RUNNER_TEMP/sign.json" >> "$GITHUB_ENV"
+      # S25.8/REQ-08 : clé de mise à jour. Étiquette : celle du projet si elle existe ; essai à blanc :
+      # clé de test jetable (la clé publique de test n'est jamais publiée).
+      - name: Clé de mise à jour
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          if [ "$HAS_UPDATER_KEY" = true ]; then
+            key="$TAURI_SIGNING_PRIVATE_KEY"; pass="$TAURI_SIGNING_PRIVATE_KEY_PASSWORD"; pub="$TAURI_UPDATER_PUBKEY"
+          elif [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+            ./apps/desktop/ui/node_modules/.bin/tauri signer generate --ci -p "" -w "$RUNNER_TEMP/essai.key" >/dev/null
+            key=$(cat "$RUNNER_TEMP/essai.key"); pass=""; pub=$(cat "$RUNNER_TEMP/essai.key.pub")
+          else
+            echo "Étiquette sans clé de mise à jour : pas de latest.json." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "TAURI_SIGNING_PRIVATE_KEY<<CLE"; echo "$key"; echo "CLE"
+            echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$pass"
+            echo "UPDATER_PUBKEY=$pub"
+          } >> "$GITHUB_ENV"
+          echo "::add-mask::$pass"
+          python3 - "$pub" > "$RUNNER_TEMP/updater.json" <<'PY'
+          import json, sys
+          print(json.dumps({"bundle": {"createUpdaterArtifacts": True}, "plugins": {"updater": {
+              "pubkey": sys.argv[1],
+              "endpoints": ["https://github.com/Association-P-tite-Tete/plancraft/releases/latest/download/latest.json"]}}}))
+          PY
+          echo "TAURI_UPDATER_CONFIG=$RUNNER_TEMP/updater.json" >> "$GITHUB_ENV"
       - name: Clé de notarisation macOS
         if: runner.os == 'macOS' && env.HAS_APPLE_CERT == 'true' && env.HAS_APPLE_NOTARY == 'true'
         env:
@@ -174,6 +209,7 @@ jobs:
           args=(--bundles "${{ matrix.bundles }}")
           if [ -n "${{ matrix.target }}" ]; then args+=(--target "${{ matrix.target }}"); fi
           if [ -n "${TAURI_EXTRA_CONFIG:-}" ]; then args+=(--config "$TAURI_EXTRA_CONFIG"); fi
+          if [ -n "${TAURI_UPDATER_CONFIG:-}" ]; then args+=(--config "$TAURI_UPDATER_CONFIG"); fi
           ./ui/node_modules/.bin/tauri build "${args[@]}"
 
       # Installateurs rangés dans dist/, contrôlés, et marqueur « non signé » (REQ-09).
@@ -204,6 +240,25 @@ jobs:
               fi ;;
           esac
           ls -l dist marks | tee -a "$GITHUB_STEP_SUMMARY"
+      # Paquets de mise à jour signés (S25.8) : signatures .sig et, sous macOS, l'archive .app.tar.gz.
+      - name: Paquets de mise à jour
+        if: env.TAURI_UPDATER_CONFIG != ''
+        run: |
+          mkdir -p updater
+          for f in $(find apps/desktop/target -path '*/release/bundle/*' -name '*.sig'); do
+            pkg="${f%.sig}"
+            case "$pkg" in
+              *.AppImage|*-setup.exe|*.app.tar.gz) cp "$pkg" "$f" updater/ ;;
+            esac
+          done
+          if [ "${{ runner.os }}" = macOS ]; then cp updater/*.app.tar.gz dist/; fi
+          echo "$UPDATER_PUBKEY" > updater/pubkey.b64
+          ls -l updater
+      - uses: actions/upload-artifact@v4
+        if: env.TAURI_UPDATER_CONFIG != ''
+        with:
+          name: updater-${{ matrix.name }}
+          path: updater/
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.name }}
@@ -316,6 +371,26 @@ jobs:
               d = json.load(open(f))
               print(f, d["bomFormat"], d["specVersion"], len(d.get("components", [])), "composants")
           PY
+
+      # S25.8/REQ-08 : manifeste de mise à jour, signatures vérifiées par minisign avec la clé
+      # publique utilisée pour construire (projet sur une étiquette, test en essai à blanc).
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: updater-*
+          path: updater
+          merge-multiple: true
+      - name: Manifeste de mise à jour
+        run: |
+          if ! ls updater/*.sig >/dev/null 2>&1; then
+            echo "Pas de paquet de mise à jour signé : pas de latest.json." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          sudo apt-get install -y -q minisign
+          pub=$(sort -u updater/pubkey.b64)
+          [ "$(echo "$pub" | wc -l)" = 1 ] || { echo "::error::clés de mise à jour différentes"; exit 1; }
+          python3 scripts/release.py latest-json --tag "$TAG" --dir updater --pubkey "$pub" \
+            --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" --out dist/latest.json
+          cat dist/latest.json >> "$GITHUB_STEP_SUMMARY"
 
       # REQ-06 : sommes de tous les fichiers (installateurs, archives, SBOM)
       - name: Sommes de contrôle

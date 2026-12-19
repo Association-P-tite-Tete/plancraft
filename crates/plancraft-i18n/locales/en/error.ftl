@@ -159,3 +159,9 @@ error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was u
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+
+# Updates (S25.8)
+error-not-applicable = This action is not available here (updates are handled only by the desktop application, with an update key configured).
+error-unsaved-changes = Some projects have unsaved changes: { $docs }. Save them before updating.
+error-update-unreachable = The update server does not answer.
+error-update-signature-invalid = The update signature does not match the project key: nothing was installed.

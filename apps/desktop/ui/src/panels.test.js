@@ -204,3 +204,25 @@ describe("mes blocs (S14.5)", () => {
     expect(container.querySelector("[data-block-name]").disabled).toBe(true);
   });
 });
+
+describe("bandeau de mise à jour (S25.8)", () => {
+  it("annonce la version et installe seulement sur clic (REQ-04, REQ-06)", async () => {
+    const s = appState();
+    s.status.update = { version: "0.2.0", notes_url: "https://example.invalid/v0.2.0" };
+    s.strings = { ...s.strings, "update-available": "Version { $version } disponible", "update-install": "Installer" };
+    backend = fakeBackend(s);
+    setBackend(backend);
+    const { container } = render(App, { panel: "status" });
+    await waitFor(() => expect(container.querySelector("[data-update]")).toBeTruthy());
+    expect(container.querySelector("[data-update]").textContent).toContain("0.2.0");
+    expect(backend.calls.filter(([c]) => c === "ui_action")).toEqual([]);
+    await fireEvent.click(container.querySelector("[data-update-action=install]"));
+    expect(backend.calls).toContainEqual(["ui_action", { name: "update_install" }]);
+  });
+
+  it("sans annonce, pas de bandeau", async () => {
+    const { container } = render(App, { panel: "status" });
+    await waitFor(() => expect(container.querySelector("[data-panel=status]")).toBeTruthy());
+    expect(container.querySelector("[data-update]")).toBeNull();
+  });
+});

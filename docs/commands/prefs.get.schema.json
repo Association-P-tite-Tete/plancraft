@@ -23,7 +23,8 @@
           "snap.tolerance_px",
           "theme",
           "units.area",
-          "units.length"
+          "units.length",
+          "updates.check"
         ],
         "type": "string"
       }

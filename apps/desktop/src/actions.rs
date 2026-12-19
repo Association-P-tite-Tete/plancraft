@@ -118,6 +118,27 @@ pub fn run(app: &AppHandle, name: &str) {
                 }
             }
         }
+        // Mises à jour (S25.8).
+        "update_check" => check_updates(app, true),
+        "update_install" => install_update(app),
+        "update_notes" => {
+            if let Some(r) = s.desktop().status().update {
+                if let Ok(url) = r.notes_url.parse() {
+                    let _ = tauri::WebviewWindowBuilder::new(
+                        app,
+                        "update-notes",
+                        tauri::WebviewUrl::External(url),
+                    )
+                    .title(s.t("update-notes"))
+                    .inner_size(900.0, 700.0)
+                    .build();
+                }
+            }
+        }
+        "update_later" => {
+            s.desktop().dismiss_update();
+            s.refresh();
+        }
         n if n.starts_with("language:") => {
             let r = s.desktop().set_language(&n["language:".len()..]);
             s.sync_language();
@@ -222,4 +243,61 @@ pub fn confirm_close(app: &AppHandle, then: impl FnOnce() + Send + 'static) {
             MessageDialogResult::Custom(c) if c == no2 => then(),
             _ => {}
         });
+}
+
+/// Vérifie les mises à jour hors du fil de la fenêtre et du verrou de l'application (délai de
+/// 10 s au plus, REQ-09). `asked` : menu Aide (préférence ignorée, résultat dit à l'utilisateur) ;
+/// sinon vérification du démarrage, muette et soumise à la préférence `updates.check`.
+pub fn check_updates(app: &AppHandle, asked: bool) {
+    let Some(updater) = shell(app).desktop().updater(!asked) else {
+        if asked {
+            let e = shell(app)
+                .desktop()
+                .execute("update.check", serde_json::json!({}));
+            report(app, e);
+        }
+        return;
+    };
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let s = shell(&app);
+        match updater.check() {
+            Ok(found) => {
+                let none = found.is_none();
+                s.desktop().announce_update(found);
+                s.refresh();
+                if asked && none {
+                    app.dialog()
+                        .message(s.t("update-none"))
+                        .title(s.t("update-menu-check"))
+                        .show(|_| {});
+                }
+            }
+            Err(e) if asked => {
+                let e = s.desktop().ui_error(&e);
+                show_error(&app, &e);
+            }
+            Err(_) => {}
+        }
+    });
+}
+
+/// Bouton Installer du bandeau (REQ-06) : projet modifié refusé (REQ-07), signature vérifiée
+/// (REQ-05), puis redémarrage demandé.
+fn install_update(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let s = shell(&app);
+        let r = s.desktop().install_update();
+        match r {
+            Ok(out) if out["installed"] == true => {
+                app.dialog()
+                    .message(s.t("update-restart"))
+                    .title(s.t("update-menu-check"))
+                    .show(|_| {});
+                s.refresh();
+            }
+            other => report(&app, other),
+        }
+    });
 }

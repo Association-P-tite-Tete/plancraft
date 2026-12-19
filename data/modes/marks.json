@@ -296,6 +296,8 @@
     "underlay.import": "simple",
     "underlay.read_dimensions": "simple",
     "underlay.update": "simple",
+    "update.check": "simple",
+    "update.install": "simple",
     "variant.compare": "simple",
     "variant.create": "simple",
     "variant.delete": "simple",

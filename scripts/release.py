@@ -13,6 +13,11 @@ Sous-commandes :
   merge-sbom <sortie> <entrée>...  REQ-10 : un SBOM CycloneDX unique de l'application de bureau
                                    (composants Rust et npm), sans doublons.
   check-sbom <fichier>             REQ-10 : le SBOM contient des composants cargo et npm.
+  latest-json --tag T --dir D --base-url U --out F [--pubkey K]
+                                   S25.8/REQ-08 : manifeste de mise à jour `latest.json` (format
+                                   de l'extension de mise à jour de Tauri) depuis les paquets et
+                                   leurs signatures `.sig` du dossier D ; avec --pubkey, chaque
+                                   signature est vérifiée par `minisign`.
 
 Aucune dépendance hors bibliothèque standard.
 """
@@ -185,6 +190,46 @@ def check_sbom(doc: dict) -> list[str]:
     return errors
 
 
+# --- Manifeste de mise à jour (S25.8) ---------------------------------------------------------
+
+# Paquet de mise à jour par plateforme : (clé du manifeste, suffixe du fichier).
+UPDATER_PACKAGES = [
+    ("linux-x86_64", ".AppImage"),
+    ("windows-x86_64", "-setup.exe"),
+    ("darwin-aarch64", ".app.tar.gz"),
+    ("darwin-x86_64", ".app.tar.gz"),
+]
+
+
+def latest_json(tag: str, files: dict[str, str], base_url: str, pub_date: str) -> dict:
+    """Manifeste depuis {nom de fichier: signature base64} ; une plateforme sans paquet est omise."""
+    m = TAG_RE.match(tag)
+    if not m:
+        raise ValueError(f"étiquette « {tag} » invalide")
+    platforms = {}
+    for key, suffix in UPDATER_PACKAGES:
+        name = next((f for f in sorted(files) if f.endswith(suffix)), None)
+        if name:
+            platforms[key] = {"signature": files[name].strip(), "url": f"{base_url.rstrip('/')}/{name}"}
+    return {
+        "version": m.group(1),
+        "notes": f"https://github.com/Association-P-tite-Tete/plancraft/releases/tag/{tag}",
+        "pub_date": pub_date,
+        "platforms": platforms,
+    }
+
+
+def verify_minisign(package: pathlib.Path, signature_b64: str, pubkey_b64: str) -> None:
+    """Vérifie une signature au format de Tauri (texte minisign encodé en base64) par `minisign`."""
+    import base64
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        sig = pathlib.Path(d) / "paquet.minisig"
+        sig.write_bytes(base64.b64decode(signature_b64))
+        key_line = base64.b64decode(pubkey_b64).decode().strip().splitlines()[-1]
+        subprocess.run(["minisign", "-Vm", str(package), "-x", str(sig), "-P", key_line, "-q"], check=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -203,6 +248,12 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--version", default="0.0.0")
     a = sub.add_parser("check-sbom")
     a.add_argument("file")
+    a = sub.add_parser("latest-json")
+    a.add_argument("--tag", required=True)
+    a.add_argument("--dir", required=True, help="paquets et signatures <paquet>.sig")
+    a.add_argument("--base-url", required=True)
+    a.add_argument("--out", required=True)
+    a.add_argument("--pubkey", help="clé publique de mise à jour (base64) : vérifie chaque signature")
     args = ap.parse_args(argv)
 
     if args.cmd == "check-version":
@@ -229,6 +280,23 @@ def main(argv: list[str] | None = None) -> int:
         merged = merge_sbom(docs, args.name, args.version)
         pathlib.Path(args.out).write_text(json.dumps(merged, indent=2), encoding="utf-8")
         print(f"{args.out} : {len(merged['components'])} composants")
+        return 0
+    if args.cmd == "latest-json":
+        import datetime
+        d = pathlib.Path(args.dir)
+        sigs = {p.name[:-4]: p.read_text().strip() for p in d.glob("*.sig")}
+        files = {n: s for n, s in sigs.items() if (d / n).exists()}
+        if args.pubkey:
+            for n, sig in files.items():
+                verify_minisign(d / n, sig, args.pubkey)
+                print(f"signature vérifiée : {n}")
+        now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        manifest = latest_json(args.tag, files, args.base_url, now)
+        if not manifest["platforms"]:
+            print("::error::aucun paquet de mise à jour signé")
+            return 1
+        pathlib.Path(args.out).write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        print(f"{args.out} : {', '.join(manifest['platforms'])}")
         return 0
     if args.cmd == "check-sbom":
         errors = check_sbom(json.loads(pathlib.Path(args.file).read_text(encoding="utf-8")))

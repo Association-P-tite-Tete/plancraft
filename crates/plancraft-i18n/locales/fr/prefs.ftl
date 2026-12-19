@@ -35,3 +35,5 @@ prefs-files-default-dir = Dossier par défaut des projets
 prefs-files-recent-max = Nombre de fichiers récents
 prefs-reset-group = Rétablir les valeurs par défaut
 prefs-open = Préférences…
+prefs-group-updates = Mises à jour
+prefs-updates-check = Rechercher les mises à jour au démarrage (envoie seulement la version, le système et l'architecture)

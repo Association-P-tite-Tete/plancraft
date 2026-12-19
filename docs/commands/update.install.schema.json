@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Télécharge la version demandée, vérifie sa signature avec la clé du projet puis l'installe ; refusé si un projet a des modifications non enregistrées.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "not_applicable",
+    "unsaved_changes",
+    "update_signature_invalid",
+    "update_unreachable"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "version": {
+        "description": "Version à installer, telle qu'annoncée par `update.check`.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "version"
+    ],
+    "title": "InstallInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Résultat d'une installation.",
+    "properties": {
+      "installed": {
+        "description": "La nouvelle version est installée.",
+        "type": "boolean"
+      },
+      "restart_required": {
+        "description": "Un redémarrage de l'application est nécessaire pour l'utiliser.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "installed",
+      "restart_required"
+    ],
+    "title": "Installed",
+    "type": "object"
+  },
+  "title": "update.install"
+}

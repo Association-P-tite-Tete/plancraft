@@ -35,3 +35,5 @@ prefs-files-default-dir = Default project folder
 prefs-files-recent-max = Number of recent files
 prefs-reset-group = Restore defaults
 prefs-open = Preferences…
+prefs-group-updates = Updates
+prefs-updates-check = Check for updates at startup (sends only the version, the system and the architecture)

@@ -50,7 +50,8 @@ fn app_json(env: &TestEnv) -> Option<Value> {
         .map(|b| serde_json::from_slice(b).unwrap())
 }
 
-const KEYS: usize = 15;
+// 15 préférences de S25.2 + `updates.check` (S25.8).
+const KEYS: usize = 16;
 
 #[test]
 fn req01_schema_unique() {

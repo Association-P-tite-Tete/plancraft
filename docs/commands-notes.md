@@ -2836,3 +2836,17 @@ la grille `0 0 32 32`, l'absence de texte et les couleurs (valeurs de `design/to
 - Le libellé français du manifeste n'est pas renvoyé : le nom affiché vient de la clé `icon-<id>-name` de la langue choisie
 - Erreur : `invalid_input` (style ou famille inconnus)
 - Story : S14.8
+
+## update.check
+
+- En bref : entrée `{}` ; sortie `{available, version?, notes_url?}` ; interroge une fois le manifeste `latest.json` de la dernière version publiée (adresse fixe, un seul en-tête propre : `User-Agent: PlanCraft/<version> (<système>; <architecture>)`), abandon après 10 s ; rien d'autre n'est téléchargé
+- Seulement dans l'application de bureau construite avec une clé de mise à jour ; ailleurs (navigateur, CLI, serveur MCP) `not_applicable`. Pas offerte aux agents MCP (un agent ne met pas à jour le poste). Au démarrage, l'application la fait d'elle-même si la préférence `updates.check` est active (par défaut)
+- Erreurs : `update_unreachable`, `not_applicable`
+- Story : S25.8
+
+## update.install
+
+- En bref : entrée `{version}` (celle annoncée par `update.check`) ; sortie `{installed, restart_required}` ; télécharge le paquet, vérifie sa signature minisign avec la clé publique de l'application, puis l'installe ; jamais sans un clic de l'utilisateur (bouton Installer du bandeau)
+- Refusée si un projet ouvert a des modifications non enregistrées ; remplace l'application (la version précédente reste téléchargeable depuis la page des versions)
+- Erreurs : `update_signature_invalid` (rien n'est installé), `unsaved_changes`, `update_unreachable`, `not_applicable`
+- Story : S25.8

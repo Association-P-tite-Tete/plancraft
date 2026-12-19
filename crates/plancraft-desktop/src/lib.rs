@@ -13,6 +13,7 @@ pub mod lang;
 pub mod log;
 pub mod phase;
 pub mod replace;
+pub mod update;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -53,6 +54,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "legend-phase-",
     "journal-",
     "status-",
+    "update-",
     "log-",
     "panel-library-",
     "mode-",
@@ -177,6 +179,8 @@ pub struct Status {
     /// État que portera l'objet créé par l'outil actif (S14.12/REQ-05) ; absent pour la
     /// sélection.
     pub tool_state: Option<&'static str>,
+    /// Version plus récente annoncée, pour le bandeau de mise à jour (S25.8/REQ-04).
+    pub update: Option<plancraft_commands::update::Release>,
 }
 
 /// L'application : espace de travail, document affiché, outil, journal, rendu.
@@ -207,6 +211,8 @@ pub struct Desktop {
     summaries: BTreeMap<String, String>,
     /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
     hover: Vec<ProjectId>,
+    /// Version annoncée par la vérification, tant que l'utilisateur ne l'a pas écartée.
+    update: Option<plancraft_commands::update::Release>,
 }
 
 /// Tracés par-dessus la vue du navigateur (S14.2), en pixels du canevas.
@@ -262,6 +268,7 @@ impl Desktop {
             kinds,
             summaries,
             hover: Vec::new(),
+            update: None,
             lang,
             doc: None,
             log: Arc::default(),
@@ -354,6 +361,11 @@ impl Desktop {
     /// Le compteur lui-même, à surveiller sans verrouiller l'application.
     pub fn generation_counter(&self) -> Arc<AtomicU64> {
         self.generation.clone()
+    }
+
+    /// Erreur de commande traduite pour l'interface.
+    pub fn ui_error(&self, e: &CommandError) -> UiError {
+        self.error(e)
     }
 
     fn error(&self, e: &CommandError) -> UiError {
@@ -1358,7 +1370,66 @@ impl Desktop {
             theme: plancraft_commands::theme::current(&self.ws()).name(),
             phases,
             tool_state,
+            update: self.update.clone(),
         }
+    }
+
+    /// Branche la vérification et l'installation des mises à jour (bureau seulement, S25.8).
+    pub fn set_updater(&mut self, updater: Arc<dyn plancraft_commands::update::Updater>) {
+        self.ws().updater = Some(updater);
+    }
+
+    /// Vérification au démarrage (S25.8/REQ-01, REQ-02, REQ-09) : une requête au plus, si la
+    /// préférence `updates.check` est active ; une erreur est tue. Rend la version annoncée,
+    /// gardée pour le bandeau. La coquille fait la même chose hors du verrou de l'application
+    /// ([`Desktop::updater`] puis [`Desktop::announce_update`]) pour ne pas figer la fenêtre.
+    pub fn startup_update_check(&mut self) -> Option<plancraft_commands::update::Release> {
+        let found = self.updater(true).and_then(|u| u.check().ok().flatten());
+        self.announce_update(found.clone());
+        found
+    }
+
+    /// Vérificateur branché ; au démarrage (`startup`), seulement si la préférence
+    /// `updates.check` est active (REQ-02).
+    pub fn updater(&self, startup: bool) -> Option<Arc<dyn plancraft_commands::update::Updater>> {
+        let ws = self.ws();
+        if startup && !plancraft_commands::update::check_enabled(&ws) {
+            return None;
+        }
+        ws.updater.clone()
+    }
+
+    /// Version annoncée pour le bandeau (REQ-04) ; `None` le retire.
+    pub fn announce_update(&mut self, release: Option<plancraft_commands::update::Release>) {
+        self.update = release;
+    }
+
+    /// Menu Aide > Rechercher des mises à jour : `update.check`, bandeau mis à jour.
+    pub fn check_updates(&mut self) -> Result<Value, UiError> {
+        let out = self.execute("update.check", json!({}))?;
+        self.update = out["version"]
+            .as_str()
+            .map(|v| plancraft_commands::update::Release {
+                version: v.to_owned(),
+                notes_url: out["notes_url"].as_str().unwrap_or_default().to_owned(),
+            });
+        Ok(out)
+    }
+
+    /// Bouton Installer du bandeau (S25.8/REQ-06, REQ-07) : `update.install` de la version
+    /// annoncée.
+    pub fn install_update(&mut self) -> Result<Value, UiError> {
+        let Some(r) = self.update.clone() else {
+            return Ok(json!({ "installed": false, "restart_required": false }));
+        };
+        let out = self.execute("update.install", json!({ "version": r.version }))?;
+        self.update = None;
+        Ok(out)
+    }
+
+    /// Bouton Plus tard : le bandeau disparaît jusqu'au prochain démarrage.
+    pub fn dismiss_update(&mut self) {
+        self.update = None;
     }
 
     /// Change de thème par `theme.set`, sans recharger le projet (S14.7/REQ-06).

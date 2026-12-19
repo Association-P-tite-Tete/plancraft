@@ -23,7 +23,13 @@ use crate::{CommandError, CommandInfo, Example, Query, Registry, Session};
 
 /// Commandes qui règlent le poste de l'utilisateur : offertes à l'interface et à la CLI, pas aux
 /// agents MCP, qui lisent les préférences sans les régler (décision du 2026-12-19).
-pub const INTERFACE_ONLY: &[&str] = &["prefs.set", "prefs.reset"];
+pub const INTERFACE_ONLY: &[&str] = &[
+    "prefs.set",
+    "prefs.reset",
+    // S25.8 : un agent ne met pas à jour le poste.
+    "update.check",
+    "update.install",
+];
 
 /// Entrée du stockage de l'application.
 pub const PREFERENCE_KEY: &str = "preferences/app.json";
@@ -78,6 +84,10 @@ pub const GROUPS: &[Group] = &[
         id: "files",
         keys: &["files.default_dir", "files.recent_max"],
     },
+    Group {
+        id: "updates",
+        keys: &["updates.check"],
+    },
 ];
 
 /// Schéma de chaque préférence (`default` compris), par clé.
@@ -124,6 +134,8 @@ pub fn defs() -> &'static BTreeMap<&'static str, Value> {
                 json!({"type": "string", "default": ""}),
             ),
             ("files.recent_max", int(0, 50, 10)),
+            // S25.8 : active par défaut ; la requête n'envoie que version, système, architecture.
+            ("updates.check", boolean(true)),
         ]
         .into_iter()
         .map(|(k, mut v)| {

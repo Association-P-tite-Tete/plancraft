@@ -293,6 +293,8 @@
     "underlay.import",
     "underlay.read_dimensions",
     "underlay.update",
+    "update.check",
+    "update.install",
     "variant.create",
     "variant.delete",
     "variant.list",

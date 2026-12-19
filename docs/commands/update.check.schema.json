@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Demande au serveur de mise à jour s'il existe une version plus récente de l'application, sans rien télécharger d'autre ; la requête n'envoie que la version, le système et l'architecture.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "not_applicable",
+    "update_unreachable"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "title": "CheckInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "available": {
+        "description": "Une version plus récente existe.",
+        "type": "boolean"
+      },
+      "notes_url": {
+        "description": "Page des notes de la version annoncée.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "version": {
+        "description": "Version annoncée.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "available"
+    ],
+    "title": "CheckOutput",
+    "type": "object"
+  },
+  "title": "update.check"
+}
