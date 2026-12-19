@@ -242,6 +242,8 @@
     "sheet.restore",
     "sheet.revision.add",
     "sheet.update",
+    "site.georef.get",
+    "site.georef.set",
     "site.get",
     "site.parcel.set",
     "site.parcel.update",

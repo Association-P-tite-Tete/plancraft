@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Règle la géoréférence : système de coordonnées projeté (code EPSG), coordonnées de l'origine du plan et nord du système ; les exports IFC et DXF s'en servent.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "unknown_crs"
+  ],
+  "input": {
+    "$defs": {
+      "GeorefPoint": {
+        "additionalProperties": false,
+        "description": "Point de base de la géoréférence : coordonnées projetées de l'origine du plan, en mètres.",
+        "properties": {
+          "e": {
+            "description": "Abscisse (est), en mètres du système projeté.",
+            "format": "double",
+            "type": "number"
+          },
+          "h": {
+            "default": 0.0,
+            "description": "Altitude orthogonale, en mètres.",
+            "format": "double",
+            "type": "number"
+          },
+          "n": {
+            "description": "Ordonnée (nord), en mètres du système projeté.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "e",
+          "n"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "base_point": {
+        "$ref": "#/$defs/GeorefPoint",
+        "description": "Coordonnées projetées de l'origine du plan, en mètres (`h` : altitude orthogonale).",
+        "x-plancraft-mode": "simple"
+      },
+      "crs": {
+        "description": "Système projeté `EPSG:<code>` (voir `site.georef.get`, champ `supported`).",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "true_north_deg": {
+        "description": "Direction du nord du système en plan, en degrés dans le sens horaire depuis le haut de la\nfeuille (axe +Y) ; de -360 à 360, ramené dans `[0, 360)`. Règle aussi le nord du terrain.",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "crs",
+      "base_point",
+      "true_north_deg"
+    ],
+    "title": "GeorefSetInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Georef": {
+        "additionalProperties": false,
+        "description": "Géoréférence du projet (S12.13). La géométrie reste en mm locaux autour de l'origine du plan\n(INV-8) ; seuls les exports passent en coordonnées projetées.",
+        "properties": {
+          "base_point": {
+            "$ref": "#/$defs/GeorefPoint",
+            "description": "Coordonnées projetées de l'origine du plan."
+          },
+          "crs": {
+            "description": "Système de coordonnées projeté, `EPSG:<code>` (par exemple `EPSG:2154`, Lambert-93).",
+            "type": "string"
+          },
+          "true_north_deg": {
+            "description": "Direction du nord du système projeté en plan, en degrés dans `[0, 360)`, comptés dans le\nsens horaire depuis l'axe +Y du plan (même convention que `north_deg`).",
+            "format": "double",
+            "maximum": 360.0,
+            "minimum": 0.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "crs",
+          "base_point",
+          "true_north_deg"
+        ],
+        "type": "object"
+      },
+      "GeorefPoint": {
+        "additionalProperties": false,
+        "description": "Point de base de la géoréférence : coordonnées projetées de l'origine du plan, en mètres.",
+        "properties": {
+          "e": {
+            "description": "Abscisse (est), en mètres du système projeté.",
+            "format": "double",
+            "type": "number"
+          },
+          "h": {
+            "default": 0.0,
+            "description": "Altitude orthogonale, en mètres.",
+            "format": "double",
+            "type": "number"
+          },
+          "n": {
+            "description": "Ordonnée (nord), en mètres du système projeté.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "e",
+          "n"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "georef": {
+        "$ref": "#/$defs/Georef",
+        "description": "Géoréférence enregistrée."
+      }
+    },
+    "required": [
+      "georef"
+    ],
+    "title": "GeorefOutput",
+    "type": "object"
+  },
+  "title": "site.georef.set"
+}

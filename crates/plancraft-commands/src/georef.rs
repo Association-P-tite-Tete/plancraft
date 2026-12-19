@@ -57,7 +57,7 @@ pub fn default_for(p: &Project) -> Option<&'static Crs> {
     let country = jurisdiction_country(&p.locale.jurisdiction).to_ascii_uppercase();
     supported()
         .iter()
-        .find(|c| c.default_for.iter().any(|d| *d == country))
+        .find(|c| c.default_for.contains(&country))
 }
 
 // --- site.georef.set -------------------------------------------------------------------------
