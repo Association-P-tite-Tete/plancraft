@@ -79,6 +79,11 @@
             "const": "french_door",
             "description": "Porte-fenêtre à deux vantaux, allège nulle.",
             "type": "string"
+          },
+          {
+            "const": "free",
+            "description": "Ouverture libre, sans menuiserie (S03.6) : passage, baie de mur porteur, trémie murale.",
+            "type": "string"
           }
         ]
       },
