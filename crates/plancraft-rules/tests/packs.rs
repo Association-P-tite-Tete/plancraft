@@ -403,7 +403,7 @@ fn s18_10_ventilation_gaz_detecteur() {
         for v in &rule.versions {
             assert!(v.source.url.is_some(), "{id}");
             assert_eq!(v.source.consulted_on.as_deref(), Some("2026-12-19"), "{id}");
-            assert_eq!(v.status, Status::Unverified, "{id}");
+            assert_eq!(v.status, Status::Verified, "{id}");
         }
     }
     let t3 = r.get("fr.ventilation.extract_rates", "2026-12-19").unwrap();

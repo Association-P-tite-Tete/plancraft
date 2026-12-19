@@ -1,5 +1,5 @@
 {
-  "comment": "Pack France, domaine sécurité (S04.2, S18.10). Règles non vérifiées ; la norme est citée par sa référence, jamais recopiée (INV-4).",
+  "comment": "Pack France, domaine sécurité (S04.2, S18.10). Détecteur de fumée relu le 19 décembre 2026 ; la norme est citée par sa référence, jamais recopiée (INV-4).",
   "rules": [
     {
       "id": "fr.safety.guardrail_height",
@@ -67,7 +67,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "fiche pratique DGCCRF et Légifrance (index de recherche)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         },
         {
           "valid_from": "2021-07-01",
@@ -90,7 +92,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "copie publique du code (sitesecurite.com) et Légifrance (index de recherche)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
