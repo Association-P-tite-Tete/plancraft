@@ -1,0 +1,568 @@
+{
+  "comment": "Pack France, domaine diagnostics (S18.14) : durées de validité des diagnostics immobiliers en vente et en location. Règles non vérifiées tant que Cédric ne les a pas relues sur le texte officiel (REQ-06). Résumés reformulés.",
+  "rules": [
+    {
+      "id": "fr.diagnostics.dpe",
+      "country": "FR",
+      "domain": "diagnostics",
+      "summary": {
+        "fr": "Le diagnostic de performance énergétique vaut dix ans, en vente comme en location. Un DPE fait entre le 1er janvier 2013 et le 31 décembre 2017 n'a valu que jusqu'au 31 décembre 2022 ; un DPE fait entre le 1er janvier 2018 et le 30 juin 2021, jusqu'au 31 décembre 2024.",
+        "en": "The energy performance certificate is valid for ten years, for sale and for rental. One made between 1 January 2013 and 31 December 2017 was only valid until 31 December 2022; one made between 1 January 2018 and 30 June 2021, until 31 December 2024."
+      },
+      "versions": [
+        {
+          "valid_from": "2021-07-01",
+          "parameters": {
+            "validity_months": {
+              "value": 120,
+              "unit": "month"
+            },
+            "legacy_made_2013_2017_valid_until": {
+              "value": "2022-12-31"
+            },
+            "legacy_made_2018_to_2021_06_30_valid_until": {
+              "value": "2024-12-31"
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation",
+            "article": "D126-19",
+            "version": "créé par le décret n° 2021-872 du 30 juin 2021, en vigueur depuis le 1er juillet 2021",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043818603",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "code consolidé en PDF de codes.droit.org (édition du 2026-12-15, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2021-07-01",
+          "parameters": {
+            "validity_months": 120
+          }
+        },
+        {
+          "name": "DPE fait en 2025",
+          "date": "2025-03-15",
+          "parameters": {
+            "validity_months": 120
+          }
+        },
+        {
+          "name": "en vigueur aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "validity_months": 120
+          }
+        },
+        {
+          "name": "bornes des anciens DPE",
+          "date": "2026-12-19",
+          "parameters": {
+            "legacy_made_2013_2017_valid_until": "2022-12-31",
+            "legacy_made_2018_to_2021_06_30_valid_until": "2024-12-31"
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.diagnostics.lead",
+      "country": "FR",
+      "domain": "diagnostics",
+      "summary": {
+        "fr": "Le constat de risque d'exposition au plomb (CREP) doit dater de moins d'un an à la promesse ou à l'acte de vente, et de moins de six ans à la signature du bail. S'il ne relève aucun revêtement au plomb, ou seulement sous les seuils de l'arrêté, il reste valable sans limite de durée. Il n'est exigé que pour les locaux d'habitation.",
+        "en": "The lead exposure risk report must be less than one year old at the sale agreement or deed, and less than six years old when the lease is signed. If it finds no lead coating, or only below the thresholds set by order, it remains valid with no time limit. It is only required for dwellings."
+      },
+      "versions": [
+        {
+          "valid_from": "2008-11-01",
+          "parameters": {
+            "validity_months_sale": {
+              "value": 12,
+              "unit": "month"
+            },
+            "validity_months_rental": {
+              "value": 72,
+              "unit": "month"
+            },
+            "unlimited_if_below_threshold": {
+              "value": true
+            },
+            "dwelling_only": {
+              "value": true
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation ; code de la santé publique",
+            "article": "D271-5 (vente), L271-5 alinéa 3 (sans limite) ; R1334-11 (location)",
+            "version": "D271-5 et L271-5 dans leur version en vigueur au 2026-12-15 ; R1334-11 issu du décret n° 2006-1114 du 5 septembre 2006",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000038967784",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "code consolidé en PDF de codes.droit.org (édition du 2026-12-15, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2008-11-01",
+          "parameters": {
+            "validity_months_sale": 12,
+            "validity_months_rental": 72,
+            "unlimited_if_below_threshold": true
+          }
+        },
+        {
+          "name": "vente en 2024",
+          "date": "2024-06-01",
+          "parameters": {
+            "validity_months_sale": 12,
+            "validity_months_rental": 72,
+            "unlimited_if_below_threshold": true
+          }
+        },
+        {
+          "name": "en vigueur aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "validity_months_sale": 12,
+            "validity_months_rental": 72,
+            "unlimited_if_below_threshold": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.diagnostics.termites",
+      "country": "FR",
+      "domain": "diagnostics",
+      "summary": {
+        "fr": "L'état relatif à la présence de termites doit dater de moins de six mois à la promesse ou à l'acte de vente. Il n'est exigé qu'en vente, dans les zones délimitées par arrêté préfectoral.",
+        "en": "The termite report must be less than six months old at the sale agreement or deed. It is only required for a sale, in areas set by prefectoral order."
+      },
+      "versions": [
+        {
+          "valid_from": "2008-11-01",
+          "parameters": {
+            "validity_months_sale": {
+              "value": 6,
+              "unit": "month"
+            },
+            "required_for_rental": {
+              "value": false
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation",
+            "article": "D271-5 ; D126-43 (renvoi)",
+            "version": "version en vigueur au 2026-12-15 ; D126-43 créé par le décret n° 2021-872 du 30 juin 2021",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000038967784",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "code consolidé en PDF de codes.droit.org (édition du 2026-12-15, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2008-11-01",
+          "parameters": {
+            "validity_months_sale": 6,
+            "required_for_rental": false
+          }
+        },
+        {
+          "name": "vente en 2023",
+          "date": "2023-09-01",
+          "parameters": {
+            "validity_months_sale": 6,
+            "required_for_rental": false
+          }
+        },
+        {
+          "name": "en vigueur aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "validity_months_sale": 6,
+            "required_for_rental": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.diagnostics.gas",
+      "country": "FR",
+      "domain": "diagnostics",
+      "summary": {
+        "fr": "L'état de l'installation intérieure de gaz doit dater de moins de trois ans en vente et vaut six ans en location. Il ne concerne que les logements dont l'installation, ou son dernier certificat de conformité, a plus de quinze ans. En vente, un certificat de conformité de moins de trois ans en tient lieu ; en location, un état de vente de moins de six ans en tient lieu.",
+        "en": "The indoor gas installation report must be less than three years old for a sale and is valid for six years for a rental. It only concerns dwellings whose installation, or its last certificate of conformity, is more than fifteen years old. For a sale, a certificate of conformity less than three years old replaces it; for a rental, a sale report less than six years old replaces it."
+      },
+      "versions": [
+        {
+          "valid_from": "2018-01-01",
+          "parameters": {
+            "validity_months_sale": {
+              "value": 36,
+              "unit": "month"
+            },
+            "validity_months_rental": {
+              "value": 72,
+              "unit": "month"
+            },
+            "installation_age_over_years": {
+              "value": 15,
+              "unit": "year"
+            },
+            "conformity_certificate_months": {
+              "value": 36,
+              "unit": "month"
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation ; décret n° 2016-1104 du 11 août 2016",
+            "article": "D271-5 et R126-41 (vente) ; décret 2016-1104 articles 1, 3 et 4 (location)",
+            "version": "CCH en vigueur au 2026-12-15 ; décret 2016-1104 dans sa version publiée (JO du 13 août 2016), location exigée depuis le 1er janvier 2018 pour tous les logements",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000038967784",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "code consolidé en PDF de codes.droit.org (édition du 2026-12-15, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403) ; décret 2016-1104 lu sur AIDA (INERIS), https://aida.ineris.fr/node/35886"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2018-01-01",
+          "parameters": {
+            "validity_months_sale": 36,
+            "validity_months_rental": 72,
+            "installation_age_over_years": 15
+          }
+        },
+        {
+          "name": "bail en 2022",
+          "date": "2022-05-01",
+          "parameters": {
+            "validity_months_sale": 36,
+            "validity_months_rental": 72,
+            "installation_age_over_years": 15
+          }
+        },
+        {
+          "name": "en vigueur aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "validity_months_sale": 36,
+            "validity_months_rental": 72,
+            "installation_age_over_years": 15
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.diagnostics.electrical",
+      "country": "FR",
+      "domain": "diagnostics",
+      "summary": {
+        "fr": "L'état de l'installation intérieure d'électricité doit dater de moins de trois ans en vente et vaut six ans en location. Il ne concerne que les logements dont l'installation a plus de quinze ans. En location, un état de vente de moins de six ans en tient lieu.",
+        "en": "The indoor electrical installation report must be less than three years old for a sale and is valid for six years for a rental. It only concerns dwellings whose installation is more than fifteen years old. For a rental, a sale report less than six years old replaces it."
+      },
+      "versions": [
+        {
+          "valid_from": "2018-01-01",
+          "parameters": {
+            "validity_months_sale": {
+              "value": 36,
+              "unit": "month"
+            },
+            "validity_months_rental": {
+              "value": 72,
+              "unit": "month"
+            },
+            "installation_age_over_years": {
+              "value": 15,
+              "unit": "year"
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation ; décret n° 2016-1105 du 11 août 2016",
+            "article": "D271-5 (vente) ; décret 2016-1105 (location)",
+            "version": "CCH en vigueur au 2026-12-15 ; décret 2016-1105 dans sa version publiée (JO du 13 août 2016), location exigée depuis le 1er janvier 2018 pour tous les logements",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000038967784",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "code consolidé en PDF de codes.droit.org (édition du 2026-12-15, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403) ; décret 2016-1105 non lu dans son texte : durée de six ans recoupée par l'Institut national de la consommation (inc-conso.fr)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2018-01-01",
+          "parameters": {
+            "validity_months_sale": 36,
+            "validity_months_rental": 72,
+            "installation_age_over_years": 15
+          }
+        },
+        {
+          "name": "vente en 2025",
+          "date": "2025-01-10",
+          "parameters": {
+            "validity_months_sale": 36,
+            "validity_months_rental": 72,
+            "installation_age_over_years": 15
+          }
+        },
+        {
+          "name": "en vigueur aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "validity_months_sale": 36,
+            "validity_months_rental": 72,
+            "installation_age_over_years": 15
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.diagnostics.asbestos",
+      "country": "FR",
+      "domain": "diagnostics",
+      "summary": {
+        "fr": "L'état mentionnant la présence ou l'absence d'amiante n'a pas de durée de validité fixée par les textes. Quand le repérage trouve des matériaux de la liste A et préconise une évaluation périodique, elle a lieu au plus tard trois ans après la remise du rapport ou de la dernière évaluation ; une mesure d'empoussièrement préconisée a lieu sous trois mois. Il concerne les immeubles dont le permis de construire est antérieur au 1er juillet 1997.",
+        "en": "The report on the presence or absence of asbestos has no validity period set by law. When the survey finds list A materials and recommends a periodic evaluation, it takes place at the latest three years after the report or the last evaluation; a recommended dust measurement takes place within three months. It concerns buildings whose building permit predates 1 July 1997."
+      },
+      "versions": [
+        {
+          "valid_from": "2013-01-01",
+          "parameters": {
+            "validity_months": {
+              "value": "unlimited"
+            },
+            "periodic_evaluation_months": {
+              "value": 36,
+              "unit": "month"
+            },
+            "dust_measurement_months": {
+              "value": 3,
+              "unit": "month"
+            },
+            "built_before": {
+              "value": "1997-07-01"
+            }
+          },
+          "source": {
+            "text": "Code de la santé publique",
+            "article": "R1334-14 (avant le 1er juillet 1997), R1334-15, R1334-16, R1334-20, R1334-27 ; L1334-13",
+            "version": "R1334-15 à R1334-27 issus du décret n° 2011-629 du 3 juin 2011, en vigueur depuis le 1er janvier 2013",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000024140912",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "code consolidé en PDF de codes.droit.org (édition du 2026-12-19, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403) ; absence de durée recoupées par service-public.gouv.fr (F742)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2013-01-01",
+          "parameters": {
+            "validity_months": "unlimited",
+            "periodic_evaluation_months": 36,
+            "dust_measurement_months": 3
+          }
+        },
+        {
+          "name": "vente en 2020",
+          "date": "2020-02-01",
+          "parameters": {
+            "validity_months": "unlimited",
+            "periodic_evaluation_months": 36,
+            "dust_measurement_months": 3
+          }
+        },
+        {
+          "name": "en vigueur aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "validity_months": "unlimited",
+            "periodic_evaluation_months": 36,
+            "dust_measurement_months": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.diagnostics.risks",
+      "country": "FR",
+      "domain": "diagnostics",
+      "summary": {
+        "fr": "L'état des risques doit dater de moins de six mois quand il est remis au candidat acquéreur ou locataire lors de la première visite. Il est mis à jour si ses informations ne sont plus exactes à la signature de la promesse, de l'acte ou du bail.",
+        "en": "The risk report must be less than six months old when handed to the prospective buyer or tenant at the first visit. It is updated if its information is no longer accurate when the agreement, deed or lease is signed."
+      },
+      "versions": [
+        {
+          "valid_from": "2023-01-01",
+          "parameters": {
+            "validity_months": {
+              "value": 6,
+              "unit": "month"
+            }
+          },
+          "source": {
+            "text": "Code de l'environnement",
+            "article": "R125-25 II",
+            "version": "créé par le décret n° 2022-1289 du 1er octobre 2022, en vigueur depuis le 1er janvier 2023",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000046364628",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "code consolidé en PDF de codes.droit.org (édition du 2026-12-19, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2023-01-01",
+          "parameters": {
+            "validity_months": 6
+          }
+        },
+        {
+          "name": "bail en 2024",
+          "date": "2024-04-01",
+          "parameters": {
+            "validity_months": 6
+          }
+        },
+        {
+          "name": "en vigueur aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "validity_months": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.diagnostics.sanitation",
+      "country": "FR",
+      "domain": "diagnostics",
+      "summary": {
+        "fr": "Le contrôle de l'installation d'assainissement non collectif doit dater de moins de trois ans à la signature de l'acte de vente d'un logement non raccordé au réseau public ; plus ancien ou absent, il est refait aux frais du vendeur. Il n'est pas exigé en location.",
+        "en": "The inspection of an off-grid sewage installation must be less than three years old when the deed of sale of a dwelling not connected to the public sewer is signed; if older or missing, it is redone at the seller's expense. It is not required for a rental."
+      },
+      "versions": [
+        {
+          "valid_from": "2011-01-01",
+          "parameters": {
+            "validity_months_sale": {
+              "value": 36,
+              "unit": "month"
+            },
+            "required_for_rental": {
+              "value": false
+            }
+          },
+          "source": {
+            "text": "Code de la santé publique",
+            "article": "L1331-11-1",
+            "version": "version modifiée par la loi n° 2021-1104 du 22 août 2021 (article 63), délai de trois ans inchangé",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043975559",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "code consolidé en PDF de codes.droit.org (édition du 2026-12-19, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2011-01-01",
+          "parameters": {
+            "validity_months_sale": 36,
+            "required_for_rental": false
+          }
+        },
+        {
+          "name": "vente en 2022",
+          "date": "2022-08-23",
+          "parameters": {
+            "validity_months_sale": 36,
+            "required_for_rental": false
+          }
+        },
+        {
+          "name": "en vigueur aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "validity_months_sale": 36,
+            "required_for_rental": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.diagnostics.measurement",
+      "country": "FR",
+      "domain": "diagnostics",
+      "summary": {
+        "fr": "Le mesurage de la surface privative (loi Carrez) ou de la surface habitable n'a pas de durée de validité fixée par les textes. Il reste utilisable tant que des travaux n'ont pas changé la surface.",
+        "en": "The private floor area measurement (Carrez law) or habitable area measurement has no validity period set by law. It remains usable as long as no works have changed the area."
+      },
+      "versions": [
+        {
+          "valid_from": "2014-03-27",
+          "parameters": {
+            "validity_months": {
+              "value": "unlimited"
+            },
+            "redo_after_surface_works": {
+              "value": true
+            }
+          },
+          "source": {
+            "text": "Loi n° 65-557 du 10 juillet 1965 ; loi n° 89-462 du 6 juillet 1989",
+            "article": "46 (vente d'un lot de copropriété) ; 3 (surface habitable du bail)",
+            "version": "article 46 dans sa version du 22 décembre 2014 ; article 3 modifié par la loi n° 2014-366 du 24 mars 2014",
+            "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000029946555",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "aucun texte ne fixe de durée : constat recoupé sur service-public.gouv.fr ; textes non relus dans leur version officielle"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2014-03-27",
+          "parameters": {
+            "validity_months": "unlimited",
+            "redo_after_surface_works": true
+          }
+        },
+        {
+          "name": "vente en 2019",
+          "date": "2019-11-01",
+          "parameters": {
+            "validity_months": "unlimited",
+            "redo_after_surface_works": true
+          }
+        },
+        {
+          "name": "en vigueur aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "validity_months": "unlimited",
+            "redo_after_surface_works": true
+          }
+        }
+      ]
+    }
+  ]
+}
