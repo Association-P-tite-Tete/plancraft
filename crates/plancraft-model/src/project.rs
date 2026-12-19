@@ -279,6 +279,9 @@ pub struct Wall {
     /// suivent le mur et disparaissent avec lui.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub openings: Vec<Opening>,
+    /// Niches creusées dans une face du mur (S03.6), repérées comme les ouvertures.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub niches: Vec<Niche>,
 }
 
 /// Épaisseur de mur minimale pour loger une porte à galandage, en mm (S03.4/REQ-08).
@@ -308,9 +311,16 @@ pub enum OpeningKind {
     Fixed,
     /// Porte-fenêtre à deux vantaux, allège nulle.
     FrenchDoor,
+    /// Ouverture libre, sans menuiserie (S03.6) : passage, baie de mur porteur, trémie murale.
+    Free,
 }
 
 impl OpeningKind {
+    /// Ouverture libre (S03.6), sans menuiserie.
+    pub fn is_free(self) -> bool {
+        self == Self::Free
+    }
+
     /// Type de fenêtre (S03.5) plutôt que de porte (S03.4).
     pub fn is_window(self) -> bool {
         matches!(
@@ -417,6 +427,87 @@ pub struct Opening {
     /// Position de la menuiserie dans le mur (fenêtres ; absent : en tableau).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setting: Option<WindowSetting>,
+    /// Haut cintré (S03.6/REQ-02) ; absent : rectangulaire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arch: Option<Arch>,
+    /// Linteau dessiné en coupe et en élévation (S03.6/REQ-04).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lintel: Option<Lintel>,
+}
+
+/// Haut cintré d'une ouverture (S03.6) : arc de cercle passant par les deux bords du tableau à la
+/// hauteur `height - rise` et par le sommet à `height`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Arch {
+    /// Flèche en mm : hauteur de l'arc au-dessus des naissances (au plus la demi-largeur).
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub rise: f64,
+}
+
+/// Linteau au-dessus d'une ouverture (S03.6/REQ-04), sur toute l'épaisseur du mur.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Lintel {
+    /// Hauteur du linteau en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: f64,
+    /// Appui en mm de chaque côté du tableau.
+    #[schemars(range(min = 0.0))]
+    pub bearing: f64,
+}
+
+/// Niche creusée dans une face de mur (S03.6/REQ-03), sur une profondeur inférieure à
+/// l'épaisseur du mur.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Niche {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Face creusée, dans le sens du tracé.
+    pub side: WallSide,
+    /// Distance en mm entre le départ de la ligne tracée du mur et le bord de la niche.
+    #[schemars(range(min = 0.0))]
+    pub offset: f64,
+    /// Largeur en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub width: f64,
+    /// Hauteur en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: f64,
+    /// Hauteur du fond de niche en mm depuis le plancher fini du niveau.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0))]
+    pub sill: f64,
+    /// Profondeur en mm depuis la face du mur.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub depth: f64,
+}
+
+impl Niche {
+    /// Intervalle `[début, fin]` le long de la ligne tracée du mur.
+    pub fn span(&self) -> [f64; 2] {
+        [self.offset, self.offset + self.width]
+    }
+
+    /// Surface de face en mm².
+    pub fn face_area(&self) -> f64 {
+        self.width * self.height
+    }
+}
+
+impl Arch {
+    /// Rayon en mm de l'arc de corde `width`.
+    pub fn radius(&self, width: f64) -> f64 {
+        (width * width / 4.0 + self.rise * self.rise) / (2.0 * self.rise)
+    }
+
+    /// Surface en mm² du segment de cercle entre la corde `width` et l'arc.
+    pub fn segment_area(&self, width: f64) -> f64 {
+        let r = self.radius(width);
+        let d = r - self.rise;
+        r * r * (d / r).clamp(-1.0, 1.0).acos() - d * (width / 2.0)
+    }
 }
 
 fn is_zero(v: &f64) -> bool {
@@ -472,6 +563,53 @@ impl Opening {
     /// Intervalle `[début, fin]` du tableau le long de la ligne tracée du mur.
     pub fn span(&self) -> [f64; 2] {
         [self.offset, self.offset + self.width]
+    }
+
+    /// Surface de la baie en mm² : rectangle, moins les écoinçons d'un haut cintré (S03.6).
+    pub fn face_area(&self) -> f64 {
+        match self.arch {
+            Some(a) => self.width * (self.height - a.rise) + a.segment_area(self.width),
+            None => self.width * self.height,
+        }
+    }
+
+    /// Hauteur des naissances d'un haut cintré (ou du linteau), depuis le plancher.
+    pub fn springing(&self) -> f64 {
+        self.head_height() - self.arch.map_or(0.0, |a| a.rise)
+    }
+
+    /// Profil de la baie dans le plan du mur : points `[s, z]` (s le long du tracé, z depuis
+    /// le plancher), sens trigonométrique, l'arc découpé en `n` segments.
+    pub fn profile(&self, n: usize) -> Vec<[f64; 2]> {
+        let [a, b] = self.span();
+        let (z0, z1) = (self.sill, self.head_height());
+        match self.arch {
+            None => vec![[a, z0], [b, z0], [b, z1], [a, z1]],
+            Some(arch) => {
+                let r = arch.radius(self.width);
+                let (cs, cz) = ((a + b) / 2.0, z1 - r);
+                let half = (self.width / 2.0 / r).clamp(-1.0, 1.0).asin();
+                let mut pts = vec![[a, z0], [b, z0]];
+                let n = n.max(2);
+                for k in 0..=n {
+                    // de la naissance droite à la naissance gauche, en passant par le sommet
+                    let t =
+                        std::f64::consts::FRAC_PI_2 - half + 2.0 * half * (k as f64) / (n as f64);
+                    pts.push([cs + r * t.cos(), cz + r * t.sin()]);
+                }
+                pts
+            }
+        }
+    }
+
+    /// Intervalle `[début, fin]` du linteau le long du tracé, appuis compris.
+    pub fn lintel_span(&self) -> Option<[f64; 2]> {
+        self.lintel.map(|l| {
+            [
+                self.offset - l.bearing,
+                self.offset + self.width + l.bearing,
+            ]
+        })
     }
 }
 
@@ -847,6 +985,96 @@ pub struct Roof {
     /// du plancher du niveau ; absente : hauteur du plus haut mur extérieur.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_height: Option<f64>,
+    /// Réglages par côté (S15.1) : présents, la toiture suit le vrai contour des murs (plan en L,
+    /// en T…) au lieu de son rectangle englobant, un côté par entrée, dans l'ordre du contour
+    /// (sens trigonométrique, depuis le sommet le plus bas puis le plus à gauche).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edges: Vec<RoofEdge>,
+    /// Lucarnes (S15.1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dormers: Vec<Dormer>,
+    /// Fenêtres de toit (S15.1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub windows: Vec<RoofWindow>,
+}
+
+/// Type d'un côté de toiture (S15.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoofEdgeKind {
+    /// Égout : le pan monte depuis ce côté.
+    Eave,
+    /// Pignon : le mur monte jusqu'au rampant, pas de pan.
+    Gable,
+    /// Croupe : pan d'about, comme un égout sur un petit côté.
+    Hip,
+}
+
+/// Réglages d'un côté de toiture et de son pan (S15.1) ; absent : valeur de la toiture.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofEdge {
+    pub kind: RoofEdgeKind,
+    /// Pente du pan, en degrés.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_deg: Option<f64>,
+    /// Débord d'égout du pan, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eave_overhang: Option<f64>,
+    /// Débord de rive du pan au-delà des pignons voisins, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verge_overhang: Option<f64>,
+}
+
+/// Forme d'une lucarne (S15.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DormerKind {
+    /// Jacobine : toit à deux pans, faîtage perpendiculaire à l'égout, pignon en façade.
+    Gable,
+    /// Rampante : toit à un pan dans le sens du pan, moins pentu.
+    Shed,
+    /// Chien-assis : toit à un pan en pente inverse de celle du toit.
+    Reverse,
+}
+
+/// Lucarne (S15.1) : façade verticale parallèle à l'égout du pan, posée sur le pan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Dormer {
+    pub id: ProjectId,
+    /// Pan percé : rang du côté de la toiture qui le porte.
+    pub plane: u32,
+    pub kind: DormerKind,
+    /// Milieu du pied de la façade, en plan `[x, y]` (mm).
+    pub position: [f64; 2],
+    /// Largeur de la façade, en mm.
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    /// Hauteur de la façade au-dessus du pan, en mm.
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
+    /// Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine), un tiers de celle du
+    /// pan (rampante), 15° (chien-assis).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_deg: Option<f64>,
+}
+
+/// Fenêtre de toit (S15.1) : châssis dans le plan du pan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofWindow {
+    pub id: ProjectId,
+    /// Pan percé : rang du côté de la toiture qui le porte.
+    pub plane: u32,
+    /// Centre de la fenêtre, en plan `[x, y]` (mm).
+    pub position: [f64; 2],
+    /// Largeur le long de l'égout, en mm.
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    /// Hauteur dans la pente, en mm.
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
 }
 
 /// Forme de métré (S17.2) : polygone fermé (surface en m²) ou polyligne ouverte (longueur en ml,

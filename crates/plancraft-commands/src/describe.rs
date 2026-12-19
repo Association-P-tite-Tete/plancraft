@@ -29,6 +29,8 @@ pub const CATEGORIES: &[&str] = &[
     "lining",
     "door",
     "window",
+    "opening",
+    "niche",
     "room",
     "slab",
     "slab_opening",
@@ -162,9 +164,34 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
             full["wall_id"] = json!(w.id);
             nested.push(ObjectRef {
                 id: o.id,
-                category: if o.kind.is_window() { "window" } else { "door" },
+                category: if o.kind.is_window() {
+                    "window"
+                } else if o.kind.is_free() {
+                    "opening"
+                } else {
+                    "door"
+                },
                 level_id: level.id,
                 bbox: bbox_of([&at(o.offset), &at(o.offset + o.width)], w.thickness / 2.0),
+                summary,
+                full,
+            });
+        }
+        // Niches (S03.6).
+        for n in &w.niches {
+            let full = serde_json::to_value(n).unwrap_or_default();
+            let mut summary = props(
+                &full,
+                &["side", "offset", "width", "height", "sill", "depth"],
+            );
+            summary.insert("wall_id".into(), json!(w.id));
+            let mut full = full;
+            full["wall_id"] = json!(w.id);
+            nested.push(ObjectRef {
+                id: n.id,
+                category: "niche",
+                level_id: level.id,
+                bbox: bbox_of([&at(n.offset), &at(n.offset + n.width)], w.thickness / 2.0),
                 summary,
                 full,
             });
@@ -266,7 +293,7 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
             full,
         });
     }
-    // Toitures (S15.4) : forme, pente, débords ; emprise des pans (pans, faîtage et pignons :
+    // Toitures (S15.4, S15.1) : forme, pente, débords ; emprise des pans (pans, faîtage et pignons :
     // `roof.list`).
     for r in &level.roofs {
         let full = serde_json::to_value(r).unwrap_or_default();
@@ -275,7 +302,7 @@ pub fn level_objects(p: &Project, level: &Level) -> Vec<ObjectRef> {
             &["shape", "pitch_deg", "eave_overhang", "verge_overhang"],
         );
         let outline: Vec<[f64; 2]> = plancraft_geom::roof::compute(p, level, r)
-            .map(|g| g.pans.iter().flat_map(|x| x.outline.clone()).collect())
+            .map(|g| g.surface.iter().flat_map(|f| f.plan()).collect())
             .unwrap_or_default();
         out.push(ObjectRef {
             id: r.id,

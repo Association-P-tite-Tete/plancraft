@@ -8,8 +8,11 @@
 //! - Un seul document par fenêtre.
 
 pub mod inspector;
+pub mod journal;
 pub mod lang;
 pub mod log;
+pub mod phase;
+pub mod replace;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -17,17 +20,22 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use plancraft_commands::selection::SelectionOutput;
 use plancraft_commands::{i18n, CommandError, Env, Origin, Registry, Workspace};
+#[cfg(not(target_arch = "wasm32"))]
 use plancraft_mcp::bridge::{self, Bridge};
+#[cfg(not(target_arch = "wasm32"))]
 use plancraft_mcp::{CallOutcome, PlanCraftServer};
 use plancraft_model::ProjectId;
 use plancraft_render::gpu::Adapter;
 use plancraft_render::interactive::{self, PlanFrame};
 use plancraft_render::tools::{wall_snap_targets, ToolEvent, WallTool};
-use plancraft_render::{Image, PlanRenderer};
+#[cfg(not(target_arch = "wasm32"))]
+use plancraft_render::Image;
+use plancraft_render::PlanRenderer;
 use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::inspector::Form;
+use crate::journal::JournalRow;
 use crate::log::{CommandLog, LogEntry, LogOrigin};
 
 /// Vue plan du document affichée au centre.
@@ -42,11 +50,15 @@ pub const UI_PREFIXES: &[&str] = &[
     "dialog-unsaved-",
     "tool-",
     "icon-",
+    "legend-phase-",
+    "journal-",
     "status-",
     "log-",
     "panel-library-",
     "mode-",
     "theme-",
+    "replace_all-",
+    "web-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
@@ -150,12 +162,20 @@ pub struct Status {
     /// Nombre d'assistants connectés par `mcp --connect` (indicateur « assistant connecté »).
     pub assistants: usize,
     pub log_len: usize,
+    /// Opérations de l'historique (journal, S14.11) et nombre d'appliquées.
+    pub history_len: usize,
+    pub history_applied: usize,
     /// Mode d'interface : `simple` ou `advanced` (S14.3).
     pub mode: &'static str,
     /// Outils visibles dans ce mode, dans l'ordre de la barre (S14.3/REQ-03).
     pub tools: Vec<String>,
     /// Thème choisi : `light`, `dark` ou `system` (S14.7) ; posé sur la racine des panneaux.
     pub theme: &'static str,
+    /// Légende des phases et phase de la vue plan (S14.12) ; absente sans projet.
+    pub phases: Option<phase::Phases>,
+    /// État que portera l'objet créé par l'outil actif (S14.12/REQ-05) ; absent pour la
+    /// sélection.
+    pub tool_state: Option<&'static str>,
 }
 
 /// L'application : espace de travail, document affiché, outil, journal, rendu.
@@ -172,12 +192,31 @@ pub struct Desktop {
     tool: Tool,
     viewport: [u32; 2],
     cursor: Option<[f64; 2]>,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     adapter: Adapter,
     renderer: Option<PlanRenderer>,
+    #[cfg(target_arch = "wasm32")]
+    canvas: Option<plancraft_render::gpu::Canvas>,
     frame: Option<PlanFrame>,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     env: Arc<dyn Env>,
     /// Nature de chaque commande (`read`, `write`, `session`…), lue une fois au démarrage.
     kinds: BTreeMap<String, String>,
+    /// Clé du résumé de chaque commande (journal, S14.11).
+    summaries: BTreeMap<String, String>,
+    /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
+    hover: Vec<ProjectId>,
+}
+
+/// Tracés par-dessus la vue du navigateur (S14.2), en pixels du canevas.
+#[derive(Debug, Clone, Serialize)]
+pub struct Overlay {
+    /// Contours des objets sélectionnés.
+    pub selection: Vec<Vec<[f64; 2]>>,
+    /// Aperçu de l'outil en cours (ligne brisée), vide sans aperçu.
+    pub preview: Vec<[f64; 2]>,
+    pub selection_rgba: [u8; 4],
+    pub preview_rgba: [u8; 4],
 }
 
 impl Desktop {
@@ -190,21 +229,31 @@ impl Desktop {
     pub fn with_adapter(env: Arc<dyn Env>, lang: &str, adapter: Adapter) -> Self {
         let registry = plancraft_render::command::registry();
         let mut probe = Workspace::new(env.clone());
-        let kinds = registry
+        let described: Vec<(String, Value)> = registry
             .names()
             .into_iter()
             .filter_map(|name| {
                 let d = registry
                     .execute("command.describe", json!({ "name": name }), &mut probe)
                     .ok()?;
-                Some((name.to_owned(), d.output["kind"].as_str()?.to_owned()))
+                Some((name.to_owned(), d.output))
             })
             .collect();
+        let field = |key: &str| -> BTreeMap<String, String> {
+            described
+                .iter()
+                .filter_map(|(name, d)| Some((name.clone(), d[key].as_str()?.to_owned())))
+                .collect()
+        };
+        let kinds = field("kind");
+        let summaries = field("summary_key");
         Self {
             registry: Arc::new(registry),
             workspace: Arc::new(Mutex::new(Workspace::new(env.clone()))),
             env,
             kinds,
+            summaries,
+            hover: Vec::new(),
             lang: lang.to_owned(),
             doc: None,
             log: Arc::default(),
@@ -215,6 +264,8 @@ impl Desktop {
             cursor: None,
             adapter,
             renderer: None,
+            #[cfg(target_arch = "wasm32")]
+            canvas: None,
             frame: None,
         }
     }
@@ -692,6 +743,15 @@ impl Desktop {
 
     /// Catalogue de la bibliothèque dans la langue de l'interface (panneau Bibliothèque) :
     /// objets de la catégorie `category`, ou ceux qui répondent à `query` s'il n'est pas vide.
+    /// Vignette en volume d'un objet de la bibliothèque (S14.21) : PNG base64 de `size_px`
+    /// pixels, par `library.thumbnail` (lecture, gardée en cache par le cœur).
+    pub fn thumbnail(&mut self, item_id: &str, size_px: u32) -> Result<Value, UiError> {
+        self.execute(
+            "library.thumbnail",
+            json!({ "item_id": item_id, "size_px": size_px }),
+        )
+    }
+
     pub fn library(
         &mut self,
         query: Option<&str>,
@@ -811,6 +871,19 @@ impl Desktop {
     }
 
     fn renderer(&mut self) -> Result<&mut PlanRenderer, UiError> {
+        #[cfg(target_arch = "wasm32")]
+        if self.renderer.is_none() {
+            return Err(UiError {
+                code: "render_unavailable".into(),
+                message: i18n::translate(
+                    &self.lang,
+                    "error-render-unavailable",
+                    &Default::default(),
+                ),
+                path: None,
+            });
+        }
+        #[cfg(not(target_arch = "wasm32"))]
         if self.renderer.is_none() {
             let r = PlanRenderer::new(self.adapter).map_err(|e| UiError {
                 code: "render_unavailable".into(),
@@ -834,12 +907,14 @@ impl Desktop {
 
     /// Image de la vue plan, sélection et aperçu de l'outil tracés par-dessus ; `None` sans
     /// projet.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn frame(&mut self) -> Result<Option<&Image>, UiError> {
         let Some(doc) = self.doc.clone() else {
             return Ok(None);
         };
         let viewport = self.viewport;
-        let selection = self.selected_ids();
+        let mut selection = self.selected_ids();
+        selection.extend(self.hover.iter().copied());
         let preview = match &self.tool {
             Tool::Wall(t) => t.preview(),
             Tool::Place(t) => t.preview(),
@@ -865,6 +940,70 @@ impl Desktop {
         Ok(self.frame.as_ref().map(|f| &f.image))
     }
 
+    /// Rendu du navigateur (S14.2) : la vue se dessine dans le canevas `canvas`.
+    #[cfg(target_arch = "wasm32")]
+    pub fn attach_canvas(&mut self, renderer: PlanRenderer, canvas: plancraft_render::gpu::Canvas) {
+        self.renderer = Some(renderer);
+        self.canvas = Some(canvas);
+    }
+
+    /// Interface graphique du navigateur retenue (`webgpu`, `webgl2`), si le canevas est prêt.
+    #[cfg(target_arch = "wasm32")]
+    pub fn backend(&self) -> Option<&'static str> {
+        self.renderer.as_ref().map(|r| r.gpu().backend())
+    }
+
+    /// Dessine la vue plan dans le canevas (S14.2/REQ-05) et rend ce qui se trace par-dessus
+    /// (sélection, aperçu de l'outil), en pixels ; `None` sans projet.
+    #[cfg(target_arch = "wasm32")]
+    pub fn present(&mut self) -> Result<Option<Overlay>, UiError> {
+        let Some(doc) = self.doc.clone() else {
+            return Ok(None);
+        };
+        let viewport = self.viewport;
+        let selection = self.selected_ids();
+        let preview = match &self.tool {
+            Tool::Wall(t) => t.preview(),
+            Tool::Place(t) => t.preview(),
+            Tool::Select => Vec::new(),
+        };
+        let mut canvas = self.canvas.take().ok_or_else(|| UiError {
+            code: "render_unavailable".into(),
+            message: i18n::translate(&self.lang, "error-render-unavailable", &Default::default()),
+            path: None,
+        })?;
+        let ws = self.workspace.clone();
+        let ws = ws.lock().unwrap_or_else(|e| e.into_inner());
+        let result = self.renderer().and_then(|renderer| {
+            interactive::present_plan(renderer, &mut canvas, &ws, &doc, PLAN_VIEW, viewport)
+                .map_err(|e| UiError {
+                    code: e.code.clone(),
+                    message: e.code.clone(),
+                    path: (!e.path.is_empty()).then(|| e.path.clone()),
+                })
+        });
+        drop(ws);
+        self.canvas = Some(canvas);
+        let frame = result?;
+        let screen = |pts: &[[f64; 2]]| pts.iter().map(|p| frame.to_screen(*p)).collect();
+        let overlay = Overlay {
+            selection: frame
+                .outlines(&selection)
+                .iter()
+                .map(|l| screen(l))
+                .collect(),
+            preview: if preview.len() >= 2 {
+                screen(&preview)
+            } else {
+                Vec::new()
+            },
+            selection_rgba: interactive::selection_rgba(),
+            preview_rgba: interactive::preview_rgba(),
+        };
+        self.frame = Some(frame);
+        Ok(Some(overlay))
+    }
+
     fn selected_ids(&self) -> Vec<ProjectId> {
         let Some(doc) = &self.doc else {
             return Vec::new();
@@ -876,6 +1015,38 @@ impl Desktop {
     }
 
     /// Sélection partagée (REQ-07).
+    /// « Remplacer partout » pour la sélection (S14.6) : modèle source, occurrences et cibles
+    /// de la même catégorie ; rien si la sélection n'est ni un objet ni une ouverture.
+    pub fn replace_options(&mut self) -> Result<Option<replace::Options>, UiError> {
+        let doc = self.doc_or_err()?;
+        let ids = self.selection()?.object_ids;
+        let ws = self.ws();
+        let p = &ws.doc(&doc).map_err(|e| self.error(&e))?.project;
+        Ok(replace::options(p, &ids, &self.lang))
+    }
+
+    /// Remplace le modèle de la sélection par `target` (`object.replace_all`), dans la portée
+    /// `scope` : `project`, `level` (niveau affiché) ou `selection`.
+    pub fn replace_all(&mut self, target: &str, scope: &str) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        let source = self
+            .replace_options()?
+            .ok_or_else(|| UiError {
+                code: "nothing_selected".into(),
+                message: i18n::translate(&self.lang, "replace_all-nothing", &Default::default()),
+                path: None,
+            })?
+            .source
+            .model_id;
+        let mut input = json!({ "doc": doc, "source_model_id": source, "target_model_id": target });
+        match scope {
+            "level" => input["scope"] = json!({ "level_id": self.active_level() }),
+            "selection" => input["scope"] = json!({ "object_ids": self.selection()?.object_ids }),
+            _ => {}
+        }
+        self.execute("object.replace_all", input)
+    }
+
     pub fn selection(&mut self) -> Result<SelectionOutput, UiError> {
         let doc = self.doc_or_err()?;
         let out = {
@@ -935,7 +1106,9 @@ impl Desktop {
         let advanced_hint = hidden
             .iter()
             .any(|f| !f.value.is_null() && defaults.and_then(|d| d.get(&f.name)) != Some(&f.value));
+        let phase = self.object_state(first.id);
         Ok(Some(Form {
+            phase,
             object_id: first.id.to_string(),
             category: first.category.clone(),
             command: command.clone(),
@@ -957,6 +1130,40 @@ impl Desktop {
         self.execute(&form.command, input)
     }
 
+    /// Légende des phases du projet affiché et phase de la vue plan (S14.12/REQ-01, REQ-03).
+    pub fn phases(&self) -> Option<phase::Phases> {
+        let doc = self.doc.as_ref()?;
+        let ws = self.ws();
+        let p = &ws.doc(doc).ok()?.project;
+        let view = plancraft_commands::view::view(&ws, doc, PLAN_VIEW)
+            .ok()
+            .and_then(|v| v.phase);
+        Some(phase::legend(p, view))
+    }
+
+    fn created_state(&self) -> Option<&'static str> {
+        let doc = self.doc.as_ref()?;
+        let ws = self.ws();
+        Some(phase::created_state(&ws.doc(doc).ok()?.project).as_str())
+    }
+
+    /// État de phase d'un objet du projet affiché (inspecteur, S14.12/REQ-06).
+    fn object_state(&self, id: ProjectId) -> Option<&'static str> {
+        let doc = self.doc.as_ref()?;
+        let ws = self.ws();
+        plancraft_commands::phase::state_of(&ws.doc(doc).ok()?.project, id).map(|s| s.as_str())
+    }
+
+    /// Phase montrée par la vue plan (S14.12/REQ-04) : `existing`, `demolition`, `project`,
+    /// `overlay`, ou `None` pour tout montrer sans code de phase ; par `phase.view`.
+    pub fn set_view_phase(&mut self, phase: Option<&str>) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute(
+            "phase.view",
+            json!({ "doc": doc, "view_id": PLAN_VIEW, "phase": phase }),
+        )
+    }
+
     /// Lignes `from..to` du journal (liste virtualisée, REQ-13).
     pub fn log_rows(&self, from: usize, to: usize) -> Vec<LogEntry> {
         self.log
@@ -969,8 +1176,88 @@ impl Desktop {
         self.log.lock().unwrap_or_else(|e| e.into_inner()).len()
     }
 
+    /// Opérations de l'historique du document affiché, annulées comprises (S14.11).
+    pub fn history_len(&self) -> usize {
+        let Some(doc) = &self.doc else {
+            return 0;
+        };
+        self.ws().doc(doc).map(|d| d.history.len()).unwrap_or(0)
+    }
+
+    /// Opérations appliquées (les suivantes sont annulées).
+    pub fn history_applied(&self) -> usize {
+        let Some(doc) = &self.doc else {
+            return 0;
+        };
+        self.ws().doc(doc).map(|d| d.history.applied()).unwrap_or(0)
+    }
+
+    fn history_ops(&self) -> Vec<plancraft_commands::history::Op> {
+        let Some(doc) = &self.doc else {
+            return Vec::new();
+        };
+        let ws = self.ws();
+        ws.doc(doc)
+            .and_then(|d| d.history.ops(ws.env()))
+            .unwrap_or_default()
+    }
+
+    /// Résumé traduit d'une commande, pour le journal.
+    fn command_summary(&self, command: &str) -> String {
+        match self.summaries.get(command) {
+            Some(key) => {
+                journal::short_summary(&i18n::translate(&self.lang, key, &Default::default()))
+            }
+            None => command.to_owned(),
+        }
+    }
+
+    /// Lignes `from..to` du journal, la plus récente en tête (REQ-01, REQ-07 : seules les
+    /// lignes visibles sont demandées).
+    pub fn journal_rows(&self, from: usize, to: usize) -> Vec<JournalRow> {
+        let ops = self.history_ops();
+        let n = ops.len();
+        (from.min(n)..to.min(n))
+            .map(|i| journal::row(&ops[n - 1 - i], |c| self.command_summary(c)))
+            .collect()
+    }
+
+    /// Revient à l'opération `op_id` : annule toutes les plus récentes (REQ-04, « Revenir ici »).
+    pub fn undo_to(&mut self, op_id: &str) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        self.hover.clear();
+        self.execute("history.undo", json!({ "doc": doc, "to": op_id }))
+    }
+
+    /// Survol d'une opération du journal : ses objets sont surlignés dans la vue (REQ-06) ;
+    /// `None` retire le surlignage. Rend les objets surlignés.
+    pub fn hover_op(&mut self, op_id: Option<&str>) -> Vec<ProjectId> {
+        self.hover = match op_id {
+            Some(id) => self
+                .history_ops()
+                .iter()
+                .find(|o| o.op_id == id)
+                .map(journal::cited_ids)
+                .unwrap_or_default(),
+            None => Vec::new(),
+        };
+        self.hover.clone()
+    }
+
+    /// Objets surlignés par le survol du journal.
+    pub fn hovered(&self) -> &[ProjectId] {
+        &self.hover
+    }
+
     /// Barre d'état.
     pub fn status(&self) -> Status {
+        // Calculés avant la construction : le verrou pris pour le thème vit jusqu'à la fin de
+        // l'expression.
+        let phases = self.phases();
+        let tool_state = match self.tool {
+            Tool::Select => None,
+            Tool::Wall(_) | Tool::Place(_) => self.created_state(),
+        };
         let v = self.view();
         let (project, path) = match &self.doc {
             Some(doc) => {
@@ -997,9 +1284,13 @@ impl Desktop {
             },
             assistants: self.assistants.load(Ordering::SeqCst),
             log_len: self.log_len(),
+            history_len: self.history_len(),
+            history_applied: self.history_applied(),
             mode: self.mode().name(),
             tools: plancraft_commands::mode::profile(self.mode()).tools,
             theme: plancraft_commands::theme::current(&self.ws()).name(),
+            phases,
+            tool_state,
         }
     }
 
@@ -1055,6 +1346,7 @@ impl Desktop {
     }
 
     /// Ouvre le pont `mcp --connect` sur le moteur `runtime` (REQ-14).
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn start_bridge(&self, runtime: &tokio::runtime::Handle) -> Result<Bridge, UiError> {
         let log = self.log.clone();
         let generation = self.generation.clone();
@@ -1088,6 +1380,7 @@ impl Desktop {
     }
 
     /// Ferme le pont et retire son fichier.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn stop_bridge(&self, bridge: Bridge) {
         bridge.close(self.env.as_ref());
     }
