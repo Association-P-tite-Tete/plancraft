@@ -32,5 +32,9 @@ export const api = {
   thumbnail: (itemId, size) => backend.call("ui_thumbnail", { itemId, size }),
   blocks: () => backend.call("ui_blocks"),
   saveBlock: (name) => backend.call("ui_save_block", { name }),
+  switchVariant: (variantId) => backend.call("ui_switch_variant", { variantId }),
+  compareVariants: (variantIds, width, height) =>
+    backend.call("ui_compare_variants", { variantIds, width, height }),
+  replaceAll: (target, scope) => backend.call("ui_replace_all", { target, scope }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };

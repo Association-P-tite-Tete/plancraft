@@ -149,6 +149,10 @@ struct UiState {
     levels: Option<Value>,
     inspector: Option<plancraft_desktop::inspector::Form>,
     selection_count: usize,
+    /// Variantes du projet (S13.3/REQ-05), pour le sélecteur et la comparaison.
+    variants: Option<Value>,
+    /// « Remplacer partout » pour la sélection (S14.6).
+    replace: Option<plancraft_desktop::replace::Options>,
 }
 
 #[tauri::command]
@@ -171,7 +175,38 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
             None
         },
         selection_count,
+        variants: if open { d.variants().ok() } else { None },
+        replace: if open {
+            d.replace_options().ok().flatten()
+        } else {
+            None
+        },
     })
+}
+
+/// Montre et édite une autre variante (S13.3/REQ-05).
+#[tauri::command]
+fn ui_switch_variant(
+    shell: tauri::State<'_, Arc<Shell>>,
+    variant_id: String,
+) -> Result<(), String> {
+    shell.desktop().switch_variant(&variant_id).map_err(err)?;
+    shell.refresh();
+    Ok(())
+}
+
+/// Indicateurs et plans de 2 à 4 variantes, pour la fenêtre de comparaison (S13.3/REQ-05).
+#[tauri::command]
+fn ui_compare_variants(
+    shell: tauri::State<'_, Arc<Shell>>,
+    variant_ids: Vec<String>,
+    width: u32,
+    height: u32,
+) -> Result<Value, String> {
+    shell
+        .desktop()
+        .compare_variants(&variant_ids, width, height)
+        .map_err(err)
 }
 
 #[tauri::command]
@@ -293,6 +328,18 @@ fn ui_save_block(shell: tauri::State<'_, Arc<Shell>>, name: String) -> Result<Va
     r.map_err(err)
 }
 
+/// Remplace le modèle de la sélection partout dans la portée choisie (S14.6).
+#[tauri::command]
+fn ui_replace_all(
+    shell: tauri::State<'_, Arc<Shell>>,
+    target: String,
+    scope: String,
+) -> Result<Value, String> {
+    let r = shell.desktop().replace_all(&target, &scope);
+    shell.refresh();
+    r.map_err(err)
+}
+
 #[tauri::command]
 fn ui_action(app: tauri::AppHandle, name: String) {
     actions::run(&app, &name);
@@ -364,6 +411,9 @@ fn main() {
             ui_thumbnail,
             ui_blocks,
             ui_save_block,
+            ui_switch_variant,
+            ui_compare_variants,
+            ui_replace_all,
             ui_action
         ])
         .setup(move |app| {

@@ -35,6 +35,14 @@ que le calcul des escaliers fonctionne. Un projet sans pays reçoit l'avertissem
 `no_regulatory_check` dans chaque rapport de contrôle et la mention « Aucune conformité
 réglementaire vérifiée » dans le cartouche de ses feuilles. Ce pack n'a pas de régions.
 
+## Ajouter un pays (S23.10)
+
+Guide pas à pas : [`docs/guides/ajouter-un-pays.md`](../../docs/guides/ajouter-un-pays.md)
+([English](../../docs/guides/add-a-country.md)). `_template/` est le gabarit à copier (juridiction
+`XY` à remplacer) ; `xx/` est un pack d'exemple complet du pays fictif `XX`. Ces deux dossiers sont
+validés par la CI mais jamais embarqués ni chargés par défaut (`NOT_SHIPPED` dans
+`crates/plancraft-rules/src/lib.rs`).
+
 ## Héritage et surcharge
 
 Quand une règle manque dans un pack régional, la règle de même identifiant du pack parent
@@ -73,6 +81,14 @@ France) : renseigner `verified_on`, `verified_by` et le lien `url`. La CI refuse
 conforme au schéma, sans source, sans cas de test ou avec un cas faux, non déclaré par son
 manifeste, ou non embarqué (`cargo test -p plancraft-rules`). Un pack refusé renvoie
 `invalid_pack` avec le fichier et le chemin JSON de l'erreur.
+
+## Journal et veille (S18.8)
+
+Toute modification d'un fichier de règles ajoute une entrée à `docs/rules-changelog.md` qui cite
+l'identifiant de chaque règle touchée (contrôle « Journal des règles » des PR). Chaque mois, le
+workflow « Veille réglementaire » ouvre ou met à jour un ticket listant les versions en vigueur
+vérifiées depuis plus de 12 mois : les relire sur le texte officiel, puis mettre à jour
+`verified_on` et `verified_by`.
 
 ## Sources lues ailleurs que sur le texte officiel
 

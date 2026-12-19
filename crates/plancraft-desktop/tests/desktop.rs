@@ -499,6 +499,127 @@ fn s14_7_theme_sans_recharger() {
     assert_eq!(app(&dir).status().theme, "dark");
 }
 
+/// S13.3/REQ-05 : sélecteur de variante et comparaison de 2 à 4 variantes côte à côte.
+#[test]
+fn s13_3_variantes_dans_l_interface() {
+    let _g = gpu();
+    let dir = Dir::new("variantes");
+    let mut d = app(&dir);
+    d.new_project("Variantes").unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    let main = d.variants().unwrap()["variants"][0]["variant_id"].clone();
+    assert_eq!(
+        d.variants().unwrap()["variants"].as_array().unwrap().len(),
+        1
+    );
+    let mut ids = vec![main.as_str().unwrap().to_owned()];
+    for name in ["Option A", "Option B"] {
+        let out = d
+            .execute("variant.create", json!({ "doc": doc, "name": name }))
+            .unwrap();
+        ids.push(out["variant_id"].as_str().unwrap().to_owned());
+    }
+
+    // Bascule depuis l'interface : la variante devient la courante, l'annulation revient.
+    d.switch_variant(&ids[1]).unwrap();
+    let list = d.variants().unwrap();
+    let active: Vec<&str> = list["variants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|v| v["active"] == json!(true))
+        .map(|v| v["variant_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(active, [ids[1].as_str()]);
+    d.undo().unwrap();
+    assert_eq!(d.variants().unwrap()["variants"][0]["active"], json!(true));
+
+    // Côte à côte : 3 variantes, indicateurs pour chacune.
+    let out = d.compare_variants(&ids, 320, 240).unwrap();
+    let figures = out["variants"].as_array().unwrap();
+    assert_eq!(figures.len(), 3);
+    for (f, id) in figures.iter().zip(&ids) {
+        assert_eq!(f["variant_id"], json!(id));
+        assert!(f["floor_mm2"].is_number());
+        assert!(f["rooms"].is_number());
+    }
+    // 1 ou 5 variantes : refusé.
+    assert_eq!(
+        d.compare_variants(&ids[..1], 320, 240).unwrap_err().code,
+        "invalid_input"
+    );
+    let five = vec![ids[0].clone(); 5];
+    assert_eq!(
+        d.compare_variants(&five, 320, 240).unwrap_err().code,
+        "invalid_input"
+    );
+    assert!(d.strings().contains_key("variant-compare-title"));
+}
+
+/// S14.6 : « Remplacer partout » depuis la sélection, puis annulation en une fois.
+#[test]
+fn s14_6_remplacer_partout_depuis_la_selection() {
+    let _g = gpu();
+    let dir = Dir::new("remplacer");
+    let mut d = app(&dir);
+    draw_wall(&mut d);
+    let doc = d.doc().unwrap().to_owned();
+    let wall = walls(&mut d)[0]["wall_id"].as_str().unwrap().to_owned();
+    let mut doors = Vec::new();
+    for offset in [400.0, 1600.0, 2800.0] {
+        let out = d
+            .execute(
+                "door.place",
+                json!({"doc": doc, "wall_id": wall, "offset": offset, "width": 830,
+                       "height": 2040, "kind": "swing", "hinge_side": "end", "opens_to": "left"}),
+            )
+            .expect("door.place");
+        doors.push(out["opening_id"].as_str().unwrap().to_owned());
+    }
+    d.execute(
+        "door.place",
+        json!({"doc": doc, "wall_id": wall, "offset": 3500.0, "width": 730,
+              "height": 2040, "kind": "swing", "hinge_side": "end", "opens_to": "left"}),
+    )
+    .ok();
+    d.execute(
+        "selection.set",
+        json!({"doc": doc, "object_ids": [doors[0]]}),
+    )
+    .unwrap();
+
+    let opts = d.replace_options().unwrap().expect("options");
+    assert_eq!(opts.category, "door");
+    assert_eq!(opts.count, 3);
+    assert_eq!(opts.source.model_id, "opening:swing:830x2040");
+    assert_eq!(opts.source.name, "Battante 830 × 2040");
+
+    let out = d.replace_all("opening:swing:930x2040", "project").unwrap();
+    assert_eq!(out["replaced"], 3);
+    let widths = |d: &mut Desktop| {
+        let out = d.execute("opening.list", json!({ "doc": doc })).unwrap();
+        out["openings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|o| doors.iter().any(|id| o["opening_id"] == *id))
+            .map(|o| o["width"].as_f64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(widths(&mut d), vec![930.0; 3]);
+    d.undo().unwrap();
+    assert_eq!(widths(&mut d), vec![830.0; 3]);
+
+    // Sans sélection : rien à proposer, et une erreur traduite.
+    d.execute("selection.set", json!({"doc": doc, "object_ids": []}))
+        .unwrap();
+    assert!(d.replace_options().unwrap().is_none());
+    let e = d
+        .replace_all("opening:swing:930x2040", "project")
+        .unwrap_err();
+    assert_eq!(e.message, "Sélectionner un objet ou une ouverture.");
+}
+
 /// S14.21 : vignette en volume demandée par le panneau Bibliothèque.
 #[test]
 fn s14_21_vignette_du_panneau() {
