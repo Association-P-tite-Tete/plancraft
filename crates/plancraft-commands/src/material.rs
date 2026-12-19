@@ -17,7 +17,8 @@
 use std::collections::BTreeMap;
 
 use plancraft_model::{
-    Finishes, Level, MaterialLicense, Project, ProjectId, ProjectMaterial, Wall, WallSide,
+    Finishes, Level, MaterialLicense, Project, ProjectId, ProjectMaterial, TextureTransform, Wall,
+    WallSide,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -56,16 +57,111 @@ pub struct MaterialInfo {
     pub family: String,
     /// `#rrggbb`.
     pub color: String,
+    /// Texture du matériau (S06.9) ; absente : couleur unie.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub texture: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub texture_scale_mm: Option<f64>,
+    pub texture: Option<TextureInfo>,
     pub roughness: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hatch: Option<String>,
     pub license: MaterialLicense,
     /// `builtin` (bibliothèque fournie) ou `project`.
     pub origin: String,
+}
+
+/// Côté du motif d'une texture du projet sans côté déclaré, en mm.
+pub const DEFAULT_TEXTURE_SIDE_MM: f64 = 1000.0;
+/// Plus grand côté d'une image de texture, en pixels (REQ-10).
+pub const MAX_TEXTURE_SIDE: u32 = 4096;
+/// Plus grand poids d'une image de texture, en octets (REQ-10).
+pub const MAX_TEXTURE_BYTES: usize = 16 * 1024 * 1024;
+
+/// D'où vient l'image d'une texture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TextureSource {
+    /// Bibliothèque fournie (`assets/textures`).
+    Builtin,
+    /// Ressource du projet (`assets`).
+    Asset,
+}
+
+/// Texture d'un matériau (S06.9/REQ-01).
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct TextureInfo {
+    /// Identifiant de la texture fournie, ou de la ressource du projet.
+    pub texture_id: String,
+    pub source: TextureSource,
+    /// Côté du motif, en mm.
+    pub side_mm: f64,
+    /// Famille de la texture fournie (`tile`, `parquet`, `brick`, `stone`, `render`,
+    /// `concrete`, `wood`, `carpet`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub family: Option<String>,
+    pub license: MaterialLicense,
+}
+
+/// Entrée du manifeste `assets/textures/manifest.json`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct TextureEntry {
+    pub id: String,
+    pub file: String,
+    pub family: String,
+    pub side_mm: f64,
+    pub license: MaterialLicense,
+}
+
+#[derive(Deserialize)]
+struct TextureManifest {
+    textures: Vec<TextureEntry>,
+}
+
+/// Textures de la bibliothèque fournie (manifeste embarqué ; les images restent des fichiers).
+pub fn texture_manifest() -> &'static [TextureEntry] {
+    static M: std::sync::OnceLock<Vec<TextureEntry>> = std::sync::OnceLock::new();
+    M.get_or_init(|| {
+        let m: TextureManifest =
+            serde_json::from_str(include_str!("../../../assets/textures/manifest.json"))
+                .expect("assets/textures/manifest.json valide");
+        m.textures
+    })
+}
+
+fn builtin_texture_info(t: &crate::walltype::BuiltinTexture) -> Option<TextureInfo> {
+    let e = texture_manifest().iter().find(|e| e.id == t.id)?;
+    Some(TextureInfo {
+        texture_id: e.id.clone(),
+        source: TextureSource::Builtin,
+        side_mm: t.side_mm,
+        family: Some(e.family.clone()),
+        license: e.license.clone(),
+    })
+}
+
+/// Texture du matériau `id` (bibliothèque ou projet), s'il en a une.
+pub fn texture(p: &Project, id: &str) -> Option<TextureInfo> {
+    if let Some(m) = p.materials.iter().find(|m| m.id == id) {
+        return m.texture_asset.as_ref().map(|a| TextureInfo {
+            texture_id: a.clone(),
+            source: TextureSource::Asset,
+            side_mm: m.texture_scale_mm.unwrap_or(DEFAULT_TEXTURE_SIDE_MM),
+            family: None,
+            license: m.license.clone().unwrap_or_else(builtin_license),
+        });
+    }
+    crate::walltype::material(id)?
+        .texture
+        .as_ref()
+        .and_then(builtin_texture_info)
+}
+
+/// Placement du motif réglé sur la face `face` de l'objet `id` (REQ-04, REQ-05).
+pub fn texture_transform(p: &Project, id: ProjectId, face: &str) -> TextureTransform {
+    p.finishes
+        .textures
+        .get(&id)
+        .and_then(|f| f.get(face))
+        .cloned()
+        .unwrap_or_default()
 }
 
 fn lang(p: &Project) -> String {
@@ -94,8 +190,7 @@ pub fn all(p: &Project) -> Vec<MaterialInfo> {
                 name,
                 family: m.family.clone(),
                 color: m.color.clone().unwrap_or_else(|| "#cccccc".into()),
-                texture: None,
-                texture_scale_mm: None,
+                texture: m.texture.as_ref().and_then(|t| builtin_texture_info(t)),
                 roughness: m.roughness,
                 hatch: m.hatch.clone(),
                 license: builtin_license(),
@@ -109,8 +204,13 @@ pub fn all(p: &Project) -> Vec<MaterialInfo> {
         name: m.name.clone(),
         family: m.family.clone(),
         color: m.color.clone(),
-        texture: m.texture_asset.clone(),
-        texture_scale_mm: m.texture_scale_mm,
+        texture: m.texture_asset.as_ref().map(|a| TextureInfo {
+            texture_id: a.clone(),
+            source: TextureSource::Asset,
+            side_mm: m.texture_scale_mm.unwrap_or(DEFAULT_TEXTURE_SIDE_MM),
+            family: None,
+            license: m.license.clone().unwrap_or_else(builtin_license),
+        }),
         roughness: m.roughness,
         hatch: m.hatch.clone(),
         license: m.license.clone().unwrap_or_else(builtin_license),

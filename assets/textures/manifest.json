@@ -1,0 +1,365 @@
+{
+  "comment": "Textures de la bibliothèque (S06.9) : dessinées par le projet (scripts/textures/make_textures.py), 256 × 256 px raccordables, côté du motif en mm. Toute texture ajoutée porte une licence CC0 ou CC-BY avec auteur (contrôle scripts/checks/textures_check.py).",
+  "textures": [
+    {
+      "id": "tile_white_wall",
+      "file": "tile_white_wall.png",
+      "family": "tile",
+      "side_mm": 600,
+      "materials": [
+        "wall_tile_white"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "tile_grey_floor",
+      "file": "tile_grey_floor.png",
+      "family": "tile",
+      "side_mm": 1200,
+      "materials": [
+        "floor_tile_grey"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "tile_terracotta",
+      "file": "tile_terracotta.png",
+      "family": "tile",
+      "side_mm": 600,
+      "materials": [
+        "terracotta_tile"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "tile_ceramic",
+      "file": "tile_ceramic.png",
+      "family": "tile",
+      "side_mm": 800,
+      "materials": [
+        "tile"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "parquet_oak",
+      "file": "parquet_oak.png",
+      "family": "parquet",
+      "side_mm": 1200,
+      "materials": [
+        "oak_parquet"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "parquet_walnut",
+      "file": "parquet_walnut.png",
+      "family": "parquet",
+      "side_mm": 1200,
+      "materials": [
+        "walnut_parquet"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "parquet_planks",
+      "file": "parquet_planks.png",
+      "family": "parquet",
+      "side_mm": 1000,
+      "materials": [
+        "wood_flooring"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "brick_red",
+      "file": "brick_red.png",
+      "family": "brick",
+      "side_mm": 900,
+      "materials": [
+        "brick"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "brick_facing",
+      "file": "brick_facing.png",
+      "family": "brick",
+      "side_mm": 900,
+      "materials": [
+        "facing_brick"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "block_concrete",
+      "file": "block_concrete.png",
+      "family": "brick",
+      "side_mm": 1000,
+      "materials": [
+        "concrete_block"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "block_hollow",
+      "file": "block_hollow.png",
+      "family": "brick",
+      "side_mm": 1000,
+      "materials": [
+        "hollow_block"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "stone_rubble",
+      "file": "stone_rubble.png",
+      "family": "stone",
+      "side_mm": 1500,
+      "materials": [
+        "stone"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "stone_facing",
+      "file": "stone_facing.png",
+      "family": "stone",
+      "side_mm": 1200,
+      "materials": [
+        "natural_stone"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "stone_slate",
+      "file": "stone_slate.png",
+      "family": "stone",
+      "side_mm": 1200,
+      "materials": [
+        "slate_floor"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "render_cement",
+      "file": "render_cement.png",
+      "family": "render",
+      "side_mm": 1000,
+      "materials": [
+        "render"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "render_lime",
+      "file": "render_lime.png",
+      "family": "render",
+      "side_mm": 1000,
+      "materials": [
+        "lime_render"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "concrete_raw",
+      "file": "concrete_raw.png",
+      "family": "concrete",
+      "side_mm": 1500,
+      "materials": [
+        "concrete"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "concrete_polished",
+      "file": "concrete_polished.png",
+      "family": "concrete",
+      "side_mm": 2000,
+      "materials": [
+        "polished_concrete"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "concrete_screed",
+      "file": "concrete_screed.png",
+      "family": "concrete",
+      "side_mm": 1500,
+      "materials": [
+        "screed"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "wood_osb",
+      "file": "wood_osb.png",
+      "family": "wood",
+      "side_mm": 600,
+      "materials": [
+        "osb"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "wood_cladding",
+      "file": "wood_cladding.png",
+      "family": "wood",
+      "side_mm": 1200,
+      "materials": [
+        "wood_cladding"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "wood_timber",
+      "file": "wood_timber.png",
+      "family": "wood",
+      "side_mm": 1000,
+      "materials": [
+        "timber_frame"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "carpet_grey",
+      "file": "carpet_grey.png",
+      "family": "carpet",
+      "side_mm": 500,
+      "materials": [
+        "carpet_grey"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    },
+    {
+      "id": "carpet_beige",
+      "file": "carpet_beige.png",
+      "family": "carpet",
+      "side_mm": 500,
+      "materials": [
+        "carpet_beige"
+      ],
+      "license": {
+        "spdx": "CC0-1.0",
+        "author": "Projet PlanCraft",
+        "source_url": ""
+      },
+      "generator": "scripts/textures/make_textures.py"
+    }
+  ]
+}
