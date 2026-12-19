@@ -22,6 +22,8 @@ pub mod gpu;
 pub mod gpu3d;
 pub mod grid;
 pub mod hatch;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod hd;
 pub mod index;
 pub mod interactive;
 pub mod kitchen;

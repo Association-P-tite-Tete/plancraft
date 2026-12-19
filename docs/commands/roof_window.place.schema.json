@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Perce un pan de toiture d'une fenêtre de toit aux dimensions données.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "no_exterior_walls",
+    "opening_out_of_plane",
+    "roof_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "height_mm": {
+        "description": "Hauteur dans la pente, en mm.",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "plane_id": {
+        "description": "Numéro du côté qui porte le pan percé.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      },
+      "position": {
+        "description": "Centre de la fenêtre, en plan `[x, y]`.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "roof_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "width_mm": {
+        "description": "Largeur le long de l'égout, en mm.",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "window_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "roof_id",
+      "plane_id",
+      "position",
+      "width_mm",
+      "height_mm"
+    ],
+    "title": "WindowPlaceInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "window_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "window_id"
+    ],
+    "title": "WindowOutput",
+    "type": "object"
+  },
+  "title": "roof_window.place"
+}
