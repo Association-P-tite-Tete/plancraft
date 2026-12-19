@@ -1,4 +1,5 @@
 // État d'application de test : un mur sélectionné, inspecteur de `wall.update`.
+import palettes from "./palette.generated.json";
 export const strings = {
   "app-level": "Niveau",
   "app-assistant-connected": "Assistant connecté",
@@ -93,6 +94,9 @@ export const wallForm = {
   ],
 };
 
+/** Palettes du registre (générées par le test `s14_9_palette_de_l_interface_a_jour`). */
+export { palettes };
+
 export function appState(over = {}) {
   return {
     lang: "fr",
@@ -100,7 +104,8 @@ export function appState(over = {}) {
     status: {
       project: "Maison", path: null, modified: true, tool: "select", scale: "1:50", zoom: 100,
       level_id: "L1", cursor: [1234.4, -50], drawing_length: null, assistants: 0, log_len: 3, history_len: 4, history_applied: 4,
-      mode: "advanced", tools: ["select", "wall", "place", "dimension", "section", "layer"],
+      mode: "advanced", tools: ["select", "wall", "partition", "place", "dimension", "section", "layer"],
+      palette: palettes.advanced,
     },
     levels: { levels: [{ level_id: "L0", name: "Rez-de-chaussée" }, { level_id: "L1", name: "Étage" }], active: "L1" },
     inspector: wallForm,

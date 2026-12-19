@@ -14,13 +14,16 @@ beforeEach(() => {
 
 describe("barre d'outils", () => {
   it("montre les outils, le sélecteur de niveau, et lance l'outil Mur (REQ-02, REQ-04)", async () => {
+    const rail = render(App, { panel: "rail" });
+    await waitFor(() => expect(rail.container.querySelector("[data-tool=wall]")).toBeTruthy());
+    await fireEvent.click(rail.container.querySelector("[data-tool=wall]"));
+    expect(backend.calls).toContainEqual(["ui_set_tool", { name: "wall" }]);
+    rail.unmount();
     const { container } = render(App, { panel: "toolbar" });
-    await waitFor(() => expect(container.querySelector("[data-tool=wall]")).toBeTruthy());
+    await waitFor(() => expect(container.querySelector("[data-tool=select]")).toBeTruthy());
     const select = container.querySelector("[data-level]");
     expect(select.value).toBe("L1");
     expect([...select.options].map((o) => o.textContent)).toEqual(["Rez-de-chaussée", "Étage"]);
-    await fireEvent.click(container.querySelector("[data-tool=wall]"));
-    expect(backend.calls).toContainEqual(["ui_set_tool", { name: "wall" }]);
     await fireEvent.change(select, { target: { value: "L0" } });
     expect(backend.calls).toContainEqual(["ui_set_level", { levelId: "L0" }]);
     await fireEvent.click(container.querySelector("[data-action=undo]"));
@@ -40,7 +43,7 @@ describe("barre d'outils", () => {
     const s = appState();
     s.status.project = null;
     setBackend(fakeBackend(s));
-    const { container } = render(App, { panel: "toolbar" });
+    const { container } = render(App, { panel: "rail" });
     await waitFor(() => expect(container.querySelector("[data-tool=wall]")).toBeTruthy());
     expect(container.querySelector("[data-tool=wall]").disabled).toBe(true);
   });

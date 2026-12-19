@@ -78,6 +78,8 @@ pub struct Registry<C> {
     recorder: Option<Recorder<C>>,
     after_mutation: Option<AfterMutation<C>>,
     guard: Option<Guard<C>>,
+    /// Outils de l'interface déclarés par chaque commande (S14.9), dans l'ordre de déclaration.
+    tools: BTreeMap<&'static str, Vec<crate::tools::Tool>>,
 }
 
 /// Contrôle commun à toutes les commandes modifiantes, avant leur suite : reçoit le contexte
@@ -104,6 +106,7 @@ impl<C: Clone + 'static> Registry<C> {
             recorder: None,
             after_mutation: None,
             guard: None,
+            tools: BTreeMap::new(),
         };
         builtin::register(&mut reg).expect("commandes intégrées valides");
         reg
@@ -357,6 +360,32 @@ impl<C: Clone + 'static> Registry<C> {
     }
 
     /// Commandes triées par nom.
+    /// Déclare les outils de l'interface (S14.9/REQ-01, REQ-07) : chaque outil doit désigner une
+    /// commande du registre, un métier des jetons et une icône du manifeste ; sinon l'erreur
+    /// nomme la commande et rien n'est déclaré.
+    pub fn declare_tools(&mut self, specs: &[crate::tools::ToolSpec]) -> Result<(), CommandError> {
+        crate::tools::check(specs)?;
+        for t in specs {
+            self.entry(t.command).map_err(|e| e.param("tool", t.id))?;
+        }
+        for t in specs {
+            self.tools.entry(t.command).or_default().push(t.to_tool());
+        }
+        Ok(())
+    }
+
+    /// Outils déclarés par la commande `name`.
+    pub fn tools_of(&self, name: &str) -> &[crate::tools::Tool] {
+        self.tools.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    /// Tous les outils déclarés, avec leur commande.
+    pub fn tools(&self) -> impl Iterator<Item = (&'static str, &crate::tools::Tool)> {
+        self.tools
+            .iter()
+            .flat_map(|(c, ts)| ts.iter().map(move |t| (*c, t)))
+    }
+
     pub(crate) fn entries(&self) -> impl Iterator<Item = &Entry<C>> {
         self.entries.values()
     }

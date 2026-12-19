@@ -121,3 +121,6 @@ error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id 
 error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was undone.
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
+error-unknown-trade = Tool “{ $tool }” of command “{ $command }” declares an unknown trade: “{ $trade }”.
+error-unknown-icon = Tool “{ $tool }” of command “{ $command }” declares an icon missing from the manifest: “{ $icon }”.
+error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $command }”).
