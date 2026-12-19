@@ -712,6 +712,15 @@ impl Desktop {
 
     /// Catalogue de la bibliothèque dans la langue de l'interface (panneau Bibliothèque) :
     /// objets de la catégorie `category`, ou ceux qui répondent à `query` s'il n'est pas vide.
+    /// Vignette en volume d'un objet de la bibliothèque (S14.21) : PNG base64 de `size_px`
+    /// pixels, par `library.thumbnail` (lecture, gardée en cache par le cœur).
+    pub fn thumbnail(&mut self, item_id: &str, size_px: u32) -> Result<Value, UiError> {
+        self.execute(
+            "library.thumbnail",
+            json!({ "item_id": item_id, "size_px": size_px }),
+        )
+    }
+
     pub fn library(
         &mut self,
         query: Option<&str>,

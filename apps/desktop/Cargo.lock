@@ -3415,6 +3415,7 @@ dependencies = [
  "plancraft-model",
  "plancraft-rules",
  "plancraft-trace",
+ "png",
  "schemars 1.2.3",
  "serde",
  "serde_json",

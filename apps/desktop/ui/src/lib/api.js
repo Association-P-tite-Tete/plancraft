@@ -28,6 +28,7 @@ export const api = {
   hoverOp: (opId) => backend.call("ui_hover_op", { opId }),
   action: (name) => backend.call("ui_action", { name }),
   library: (query, category) => backend.call("ui_library", { query, category }),
+  thumbnail: (itemId, size) => backend.call("ui_thumbnail", { itemId, size }),
   blocks: () => backend.call("ui_blocks"),
   saveBlock: (name) => backend.call("ui_save_block", { name }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
