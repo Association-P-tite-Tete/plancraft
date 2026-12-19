@@ -1997,3 +1997,31 @@ fn s20_2_parcelle_importee_v48() {
     assert_eq!(v["site"]["geo"]["crs"], "EPSG:2154");
     assert_eq!(v["site"]["parcel"]["source"]["contenance_m2"], json!(740.0));
 }
+
+/// S20.3 : éléments du terrain et vues de plan de masse relus à l'identique ; un fichier v48
+/// n'a rien à réécrire.
+#[test]
+fn s20_3_plan_de_masse_v49() {
+    let v48 = json!({"site": {}});
+    assert_eq!(plancraft_model::v48_to_v49(v48.clone()).unwrap(), v48);
+    let mut p = sample();
+    p.site.features = vec![plancraft_model::SiteFeature {
+        id: plancraft_model::ProjectId::from_u128(93),
+        kind: plancraft_model::SiteFeatureKind::Water,
+        points: vec![[0.0, 0.0], [3000.0, 0.0]],
+        rotation_deg: None,
+        size_mm: None,
+        label: Some("Compteur".into()),
+    }];
+    p.site.plans = vec![plancraft_model::SitePlan {
+        id: plancraft_model::ProjectId::from_u128(94),
+        name: "Plan de masse".into(),
+        scale: 200,
+        setbacks: true,
+    }];
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["site"]["features"][0]["kind"], "water");
+    assert_eq!(v["site"]["plans"][0]["setbacks"], true);
+}
