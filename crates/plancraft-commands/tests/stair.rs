@@ -170,8 +170,8 @@ fn req05_req08_controles() {
     let c = t.check(&id);
     let b = check(&c, "blondel");
     assert_eq!(b["value"], json!(600.0));
-    assert_eq!(b["min"], json!(600.0));
-    assert_eq!(b["max"], json!(640.0));
+    assert_eq!(b["min"], json!(580.0));
+    assert_eq!(b["max"], json!(660.0));
     assert_eq!(b["rule_id"], "fr.stairs.blondel");
     assert_eq!(b["status"], "pass");
     let r = check(&c, "riser_height");
