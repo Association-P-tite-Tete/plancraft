@@ -26,6 +26,14 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "calibrated": {
+        "description": "Calé à l'échelle (S13.1) ; par défaut : vrai si `mm_per_px` est donné.",
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "doc": {
         "description": "Document visé.",
         "type": "string",

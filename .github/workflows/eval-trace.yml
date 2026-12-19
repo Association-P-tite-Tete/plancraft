@@ -1,0 +1,52 @@
+name: Banc du décalque
+# Banc d'évaluation du décalque de plans (S13.1/REQ-07, REQ-08) : chaque nuit et à la demande.
+# L'agent témoin (sans IA) tourne toujours ; l'agent Claude seulement si le secret
+# ANTHROPIC_API_KEY existe, car il consomme des appels de modèle.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Modèle de l'agent Claude
+        default: claude-opus-5-5
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval-trace
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CARGO_TERM_COLOR: always
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release -p plancraft-cli
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install anthropic
+      - name: Agent témoin
+        run: python3 scripts/eval/trace_bench.py --agent scripted --out target/eval-trace/scripted
+      - name: Agent Claude
+        if: env.ANTHROPIC_API_KEY != ''
+        run: >
+          python3 scripts/eval/trace_bench.py --agent claude
+          --model "${{ inputs.model || 'claude-opus-5-5' }}"
+          --out target/eval-trace/claude
+      - name: Résumé
+        if: always()
+        run: cat target/eval-trace/*/rapport.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-trace
+          path: target/eval-trace/

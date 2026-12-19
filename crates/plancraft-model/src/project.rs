@@ -1023,6 +1023,11 @@ pub struct Underlay {
     /// l'image (un pixel = un millimètre du dessin). Absent pour une image ou un PDF.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vector: Option<VectorUnderlay>,
+    /// Calé à l'échelle (S13.1) : par `underlay.calibrate`, par une échelle donnée à l'import ou
+    /// à la mise à jour, ou fond vectoriel DXF (mis à l'échelle par ses unités). Un fond non calé
+    /// ne se décalque pas.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub calibrated: bool,
 }
 
 /// Contenu d'un fond vectoriel (S12.4/REQ-06).
@@ -1060,6 +1065,11 @@ pub struct VectorPath {
 }
 
 impl Underlay {
+    /// Calé à l'échelle : calage explicite ou fond vectoriel (S13.1/REQ-10).
+    pub fn is_calibrated(&self) -> bool {
+        self.calibrated || self.vector.is_some()
+    }
+
     /// Point du projet (mm) du pixel `px = [u, v]` de l'image.
     pub fn to_project(&self, px: [f64; 2]) -> [f64; 2] {
         let (s, c) = self.rotation_deg.to_radians().sin_cos();
