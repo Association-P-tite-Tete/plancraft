@@ -382,12 +382,6 @@ impl Mutation<Workspace> for LevelDelete {
     fn run(&self, input: DeleteInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let i = index_of(p, input.level_id)?;
-        // S24.6/REQ-07 : un projet garde toujours au moins un niveau.
-        if p.levels.len() == 1 {
-            return Err(CommandError::new("last_level")
-                .param("name", p.levels[i].name.clone())
-                .at("/level_id"));
-        }
         // REQ-09, REQ-10 : objets posés sur le niveau. Chaque nouveau type d'objet ajoute ici son
         // décompte, et à l'inverse la restauration de ses objets.
         let objects = p.levels[i].walls.len()
@@ -409,6 +403,13 @@ impl Mutation<Workspace> for LevelDelete {
             return Err(CommandError::new("level_not_empty")
                 .param("name", p.levels[i].name.clone())
                 .param("objects", objects as u64)
+                .at("/level_id"));
+        }
+        // S24.6/REQ-07 : un projet garde toujours au moins un niveau (après `level_not_empty`,
+        // pour que la confirmation d'un niveau occupé reste la première réponse).
+        if p.levels.len() == 1 {
+            return Err(CommandError::new("last_level")
+                .param("name", p.levels[i].name.clone())
                 .at("/level_id"));
         }
         let level = p.levels.remove(i);
