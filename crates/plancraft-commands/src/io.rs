@@ -36,25 +36,30 @@ pub struct ListedFormat {
     /// Entrée imposée à cette commande pour ce format (`{"format": "svg"}` pour `view.export`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub export_input: Option<serde_json::Value>,
+    /// Extension du fichier écrit par l'export (`.glb` pour glTF), point compris.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub export_extension: Option<&'static str>,
 }
 
-/// Format écrit, commande qui l'écrit et entrée (champ, valeur) qui choisit ce format.
+/// Format écrit, commande qui l'écrit, entrée (champ, valeur) qui choisit ce format et
+/// extension du fichier écrit.
 pub type ExportOf = (
     &'static str,
     &'static str,
     Option<(&'static str, &'static str)>,
+    &'static str,
 );
 
 /// Commande d'export de chaque format écrit et l'entrée qui choisit ce format (S24.16).
 pub const EXPORTS: &[ExportOf] = &[
-    ("pdf", "export.pdf", None),
-    ("dxf", "export.dxf", Some(("format", "dxf"))),
-    ("dwg", "export.dxf", Some(("format", "dwg"))),
-    ("ifc4", "export.ifc", None),
-    ("svg", "view.export", Some(("format", "svg"))),
-    ("png_view", "view.export", Some(("format", "png"))),
-    ("gltf", "export.gltf", None),
-    ("obj", "export.obj", None),
+    ("pdf", "export.pdf", None, ".pdf"),
+    ("dxf", "export.dxf", Some(("format", "dxf")), ".dxf"),
+    ("dwg", "export.dxf", Some(("format", "dwg")), ".dwg"),
+    ("ifc4", "export.ifc", None, ".ifc"),
+    ("svg", "view.export", Some(("format", "svg")), ".svg"),
+    ("png_view", "view.export", Some(("format", "png")), ".png"),
+    ("gltf", "export.gltf", None, ".glb"),
+    ("obj", "export.obj", None, ".obj"),
 ];
 
 fn listed(format: Format) -> ListedFormat {
@@ -63,10 +68,11 @@ fn listed(format: Format) -> ListedFormat {
         .find(|(id, ..)| *id == format.id)
         .filter(|_| format.direction.covers(Direction::Write));
     ListedFormat {
-        export_command: export.map(|(_, c, _)| *c),
+        export_command: export.map(|(_, c, ..)| *c),
         export_input: export
-            .and_then(|(.., i)| *i)
+            .and_then(|(_, _, i, _)| *i)
             .map(|(k, v)| serde_json::json!({ k: v })),
+        export_extension: export.map(|(.., e)| *e),
         format,
     }
 }
