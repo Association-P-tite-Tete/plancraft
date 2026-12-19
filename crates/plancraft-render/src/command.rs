@@ -750,6 +750,8 @@ pub const DESKTOP_ONLY: &[&str] = &[
     "export.dxf",
     "export.pdf",
     "proposal.preview",
+    "render.image",
+    "render.panorama",
     "variant.compare",
     "view.export",
     "view.render",
