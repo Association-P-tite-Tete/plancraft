@@ -18,6 +18,7 @@ use std::time::Duration;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+pub mod auth;
 pub mod bridge;
 pub mod confirm;
 
@@ -790,15 +791,34 @@ pub async fn serve_stdio(server: PlanCraftServer) -> Result<(), ServeError> {
 
 /// Sert MCP en Streamable HTTP sans session sur `address`, chemin `/mcp` (REQ-07, REQ-08).
 ///
-/// Seuls les hôtes de boucle locale sont acceptés (protection contre le rebond DNS) et toute
-/// requête de navigateur portant un en-tête `Origin` est refusée.
+/// Sans autorisation, seule la boucle locale est servie (S02.9/REQ-09) : hôtes de boucle locale
+/// seulement (protection contre le rebond DNS) et toute requête de navigateur portant un en-tête
+/// `Origin` est refusée.
 pub async fn serve_http(server: PlanCraftServer, address: &str) -> Result<(), ServeError> {
+    serve_http_auth(server, address, None).await
+}
+
+/// Comme [`serve_http`] ; avec `auth`, le serveur est une ressource protégée OAuth (S02.9) et
+/// peut écouter sur toute adresse.
+pub async fn serve_http_auth(
+    server: PlanCraftServer,
+    address: &str,
+    auth: Option<auth::server::AuthConfig>,
+) -> Result<(), ServeError> {
     let listener = tokio::net::TcpListener::bind(address).await?;
-    eprintln!(
-        "serveur MCP 2026-07-28 sur http://{}/mcp",
-        listener.local_addr()?
-    );
-    serve_http_on(server, listener).await
+    let local = listener.local_addr()?;
+    eprintln!("serveur MCP 2026-07-28 sur http://{}/mcp", local);
+    if let Some(a) = &auth {
+        let mut params = Map::new();
+        params.insert("resource".into(), a.resource.clone().into());
+        params.insert("issuer".into(), a.issuer.clone().into());
+        eprintln!(
+            "{}",
+            i18n::translate(&server.lang, "mcp-auth-protected", &params)
+        );
+    }
+    let verifier = auth.map(|a| Arc::new(auth::server::TokenVerifier::new(a)));
+    serve_http_with(server, listener, verifier).await
 }
 
 /// Comme [`serve_http`], sur une écoute déjà ouverte (tests : port choisi par le système).
@@ -806,24 +826,77 @@ pub async fn serve_http_on(
     server: PlanCraftServer,
     listener: tokio::net::TcpListener,
 ) -> Result<(), ServeError> {
+    serve_http_with(server, listener, None).await
+}
+
+/// Serveur HTTP sur une écoute ouverte, avec ou sans vérificateur de jetons (S02.9).
+pub async fn serve_http_with(
+    server: PlanCraftServer,
+    listener: tokio::net::TcpListener,
+    verifier: Option<Arc<auth::server::TokenVerifier>>,
+) -> Result<(), ServeError> {
     use rmcp::transport::streamable_http_server::{
         session::local::LocalSessionManager, StreamableHttpServerConfig, StreamableHttpService,
     };
+    // Sans autorisation : boucle locale seulement (S02.9/REQ-09).
+    if verifier.is_none() && !listener.local_addr()?.ip().is_loopback() {
+        let mut params = Map::new();
+        params.insert("address".into(), listener.local_addr()?.to_string().into());
+        return Err(i18n::translate(&server.lang, "mcp-auth-not-loopback", &params).into());
+    }
     server.spawn_autosave();
     // Réglages indispensables (spike S00.11) : les valeurs par défaut de rmcp 3.12 gardent le
     // mode à sessions et tolèrent l'absence d'en-têtes de version.
-    let config = StreamableHttpServerConfig::default()
+    let mut config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
         .with_stateless_protocol_metadata_required(true)
         .with_json_response(true)
         .with_sse_keep_alive(None)
         .enforce_origin_validation();
+    if let Some(v) = &verifier {
+        // Ressource publique : son hôte, en plus de la boucle locale.
+        if let Ok(u) = url::Url::parse(&v.config().resource) {
+            if let Some(host) = u.host_str() {
+                let mut hosts = vec![
+                    "localhost".to_owned(),
+                    "127.0.0.1".to_owned(),
+                    "::1".to_owned(),
+                    host.to_owned(),
+                ];
+                if let Some(port) = u.port() {
+                    hosts.push(format!("{host}:{port}"));
+                }
+                config = config.with_allowed_hosts(hosts);
+            }
+        }
+    }
     let service = StreamableHttpService::new(
         move || Ok(server.clone()),
         LocalSessionManager::default().into(),
         config,
     );
-    let app = axum::Router::new().nest_service("/mcp", service);
+    let mut app = axum::Router::new().nest_service("/mcp", service);
+    if let Some(v) = verifier {
+        let guard = v.clone();
+        app = app.layer(axum::middleware::from_fn(move |req, next| {
+            auth::server::guard(guard.clone(), req, next)
+        }));
+        let c = v.config().clone();
+        let metadata = move || {
+            let c = c.clone();
+            async move { auth::server::metadata_response(&c) }
+        };
+        // Métadonnées de ressource protégée (RFC 9728) : chemin inséré et racine.
+        let path = v.config().metadata_path();
+        let mut wk = axum::Router::new().route(&path, axum::routing::get(metadata.clone()));
+        if path != "/.well-known/oauth-protected-resource" {
+            wk = wk.route(
+                "/.well-known/oauth-protected-resource",
+                axum::routing::get(metadata),
+            );
+        }
+        app = app.merge(wk);
+    }
     axum::serve(listener, app).await?;
     Ok(())
 }
