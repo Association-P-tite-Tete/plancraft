@@ -35,6 +35,48 @@
   "kind": "read",
   "output": {
     "$defs": {
+      "ApplianceKind": {
+        "description": "Type d'appareil électroménager (S10.3).",
+        "oneOf": [
+          {
+            "enum": [
+              "oven",
+              "microwave"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "hob",
+            "description": "Plaque de cuisson.",
+            "type": "string"
+          },
+          {
+            "const": "hood",
+            "description": "Hotte.",
+            "type": "string"
+          },
+          {
+            "const": "fridge",
+            "description": "Réfrigérateur.",
+            "type": "string"
+          },
+          {
+            "const": "freezer",
+            "description": "Congélateur.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "sink",
+            "description": "Évier.",
+            "type": "string"
+          }
+        ]
+      },
       "CabinetFront": {
         "additionalProperties": false,
         "description": "Façade d'un meuble (S10.1), de bas en haut puis de gauche à droite.",
@@ -92,6 +134,43 @@
           }
         ]
       },
+      "CircuitUsage": {
+        "description": "Usage d'un circuit (S08.3/REQ-02) : il choisit la section et le calibre proposés.",
+        "oneOf": [
+          {
+            "enum": [
+              "lighting",
+              "sockets",
+              "oven",
+              "washing_machine",
+              "dishwasher",
+              "dryer",
+              "freezer",
+              "water_heater",
+              "heating",
+              "shutters",
+              "ventilation",
+              "other"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "worktop_sockets",
+            "description": "Prises du plan de travail de la cuisine.",
+            "type": "string"
+          },
+          {
+            "const": "cooking",
+            "description": "Plaque de cuisson ou cuisinière.",
+            "type": "string"
+          },
+          {
+            "const": "ev_charging",
+            "description": "Recharge de véhicule électrique.",
+            "type": "string"
+          }
+        ]
+      },
       "Conflict": {
         "description": "Conflit d'un meuble : ce qu'il chevauche.",
         "properties": {
@@ -137,6 +216,208 @@
           "other"
         ],
         "type": "string"
+      },
+      "ElecKind": {
+        "description": "Type d'appareil électrique (S08.1/REQ-02, REQ-03) ; libellés traduits par\n`elec-kind-<type>`, hauteur par défaut et pose (murale ou au plafond) dans le catalogue\n`data/elec/devices.json`.",
+        "oneOf": [
+          {
+            "const": "socket",
+            "description": "Prise de courant 16 A.",
+            "type": "string"
+          },
+          {
+            "const": "switched_socket",
+            "description": "Prise commandée (par un interrupteur).",
+            "type": "string"
+          },
+          {
+            "const": "socket32a",
+            "description": "Prise 32 A.",
+            "type": "string"
+          },
+          {
+            "const": "switch",
+            "description": "Interrupteur simple.",
+            "type": "string"
+          },
+          {
+            "const": "two_way_switch",
+            "description": "Va-et-vient.",
+            "type": "string"
+          },
+          {
+            "const": "push_button",
+            "description": "Bouton-poussoir.",
+            "type": "string"
+          },
+          {
+            "const": "ceiling_light",
+            "description": "Point lumineux au plafond.",
+            "type": "string"
+          },
+          {
+            "const": "wall_light",
+            "description": "Applique murale.",
+            "type": "string"
+          },
+          {
+            "const": "cable_outlet",
+            "description": "Sortie de câble.",
+            "type": "string"
+          },
+          {
+            "const": "rj45",
+            "description": "Prise de communication RJ45.",
+            "type": "string"
+          },
+          {
+            "const": "smoke_detector",
+            "description": "Détecteur de fumée.",
+            "type": "string"
+          },
+          {
+            "const": "hob",
+            "description": "Point spécialisé plaque de cuisson.",
+            "type": "string"
+          },
+          {
+            "const": "oven",
+            "description": "Point spécialisé four.",
+            "type": "string"
+          },
+          {
+            "const": "washing_machine",
+            "description": "Point spécialisé lave-linge.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Point spécialisé lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "dryer",
+            "description": "Point spécialisé sèche-linge.",
+            "type": "string"
+          },
+          {
+            "const": "water_heater",
+            "description": "Point spécialisé chauffe-eau.",
+            "type": "string"
+          },
+          {
+            "const": "ev_charger",
+            "description": "Borne ou prise de recharge de véhicule électrique.",
+            "type": "string"
+          },
+          {
+            "const": "double_switch",
+            "description": "Interrupteur double allumage (deux circuits d'éclairage depuis un même boîtier).",
+            "type": "string"
+          },
+          {
+            "const": "intermediate_switch",
+            "description": "Permutateur (troisième point de commande ou plus d'un va-et-vient).",
+            "type": "string"
+          },
+          {
+            "const": "pilot_light_switch",
+            "description": "Interrupteur à voyant lumineux.",
+            "type": "string"
+          },
+          {
+            "const": "dimmer",
+            "description": "Interrupteur variateur.",
+            "type": "string"
+          },
+          {
+            "const": "shutter_control",
+            "description": "Commande de volet roulant (montée, arrêt, descente).",
+            "type": "string"
+          },
+          {
+            "const": "spotlight",
+            "description": "Spot encastré ou projecteur.",
+            "type": "string"
+          },
+          {
+            "const": "batten_light",
+            "description": "Réglette ou tube lumineux (éclairage linéaire).",
+            "type": "string"
+          },
+          {
+            "const": "waterproof_light",
+            "description": "Luminaire étanche.",
+            "type": "string"
+          },
+          {
+            "const": "waterproof_socket",
+            "description": "Prise étanche (à clapet).",
+            "type": "string"
+          },
+          {
+            "const": "tv_socket",
+            "description": "Prise TV / antenne (coaxiale).",
+            "type": "string"
+          },
+          {
+            "const": "usb_socket",
+            "description": "Prise chargeur USB.",
+            "type": "string"
+          },
+          {
+            "const": "heating_outlet",
+            "description": "Sortie de câble chauffage (radiateur électrique à fil pilote).",
+            "type": "string"
+          },
+          {
+            "const": "distribution_board",
+            "description": "Tableau électrique général (gaine technique logement).",
+            "type": "string"
+          },
+          {
+            "const": "communication_box",
+            "description": "Coffret de communication.",
+            "type": "string"
+          },
+          {
+            "const": "junction_box",
+            "description": "Boîte de dérivation ou de connexion.",
+            "type": "string"
+          },
+          {
+            "const": "ventilation",
+            "description": "Bouche ou groupe de ventilation mécanique contrôlée.",
+            "type": "string"
+          },
+          {
+            "const": "earth_electrode",
+            "description": "Prise de terre (mise à la terre de l'installation).",
+            "type": "string"
+          }
+        ]
+      },
+      "ElectricalNeed": {
+        "additionalProperties": false,
+        "description": "Besoin électrique : type d'appareil électrique, usage du circuit, hauteur de pose du point.",
+        "properties": {
+          "circuit": {
+            "$ref": "#/$defs/CircuitUsage"
+          },
+          "device": {
+            "$ref": "#/$defs/ElecKind"
+          },
+          "height": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "device",
+          "circuit",
+          "height"
+        ],
+        "type": "object"
       },
       "FrontKind": {
         "description": "Type d'une façade de meuble (S10.1).",
@@ -202,6 +483,93 @@
             "type": "string"
           }
         ]
+      },
+      "ListedAppliance": {
+        "properties": {
+          "appliance_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "cutout_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "depth": {
+            "format": "double",
+            "type": "number"
+          },
+          "elevation": {
+            "format": "double",
+            "type": "number"
+          },
+          "height": {
+            "format": "double",
+            "type": "number"
+          },
+          "host_cabinet_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/ApplianceKind"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Nom du type dans la langue du projet.",
+            "type": "string"
+          },
+          "needs": {
+            "$ref": "#/$defs/Needs",
+            "description": "Besoins électriques et en eau (REQ-05)."
+          },
+          "point": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "format": "double",
+            "type": "number"
+          },
+          "width": {
+            "format": "double",
+            "type": "number"
+          },
+          "worktop_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "appliance_id",
+          "level_id",
+          "kind",
+          "name",
+          "point",
+          "rotation_deg",
+          "width",
+          "depth",
+          "height",
+          "elevation",
+          "needs"
+        ],
+        "type": "object"
       },
       "ListedBacksplash": {
         "properties": {
@@ -561,6 +929,33 @@
         ],
         "type": "object"
       },
+      "Needs": {
+        "additionalProperties": false,
+        "description": "Besoins d'un appareil (REQ-05).",
+        "properties": {
+          "electrical": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ElectricalNeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "water": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WaterNeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Row": {
         "additionalProperties": false,
         "description": "Rangée de meubles d'un style : hauteur, profondeur, hauteur de pose, socle.",
@@ -625,6 +1020,19 @@
         ],
         "type": "string"
       },
+      "WaterNeed": {
+        "additionalProperties": false,
+        "description": "Besoin en eau : type d'appareil sanitaire (raccordements de S09.1).",
+        "properties": {
+          "fixture": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fixture"
+        ],
+        "type": "object"
+      },
       "WorktopWarning": {
         "description": "Avertissement d'un plan de travail.",
         "properties": {
@@ -685,6 +1093,13 @@
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
+      "appliances": {
+        "description": "Électroménager (S10.3), avec ses besoins électriques et en eau.",
+        "items": {
+          "$ref": "#/$defs/ListedAppliance"
+        },
+        "type": "array"
+      },
       "cabinets": {
         "items": {
           "$ref": "#/$defs/ListedCabinet"
@@ -725,6 +1140,7 @@
       "cabinets",
       "worktops",
       "worktop_materials",
+      "appliances",
       "standard_widths",
       "styles"
     ],
