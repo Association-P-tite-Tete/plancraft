@@ -802,7 +802,63 @@ pub struct Level {
     /// Électroménager du niveau (S10.3) : dans un meuble, sur un plan de travail ou en pose libre.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub appliances: Vec<Appliance>,
+    /// Calepinages des sols (S04.5), un par pièce : paramètres seuls, les carreaux sont
+    /// recalculés depuis le contour de la pièce à chaque lecture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub floor_layouts: Vec<FloorLayout>,
 }
+
+/// Motif de pose d'un calepinage (S04.5).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LayoutPattern {
+    /// Pose droite, joints alignés.
+    #[default]
+    Straight,
+    /// Rangées décalées d'une fraction de la longueur du carreau (`offset_ratio`).
+    Offset,
+    /// Pose droite tournée de 45° en plus de l'angle de pose.
+    Diagonal,
+    /// Chevrons à angle droit : lames alternées dans les deux sens.
+    Herringbone,
+}
+
+/// Calepinage du sol d'une pièce (S04.5) : format et joint, motif, origine et angle de pose.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FloorLayout {
+    pub id: ProjectId,
+    /// Pièce calepinée.
+    pub room_id: ProjectId,
+    /// Matériau posé (carrelage, parquet).
+    pub material_id: String,
+    /// Longueur et largeur d'un élément en mm.
+    pub tile: [f64; 2],
+    /// Largeur du joint en mm.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub joint: f64,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub pattern: LayoutPattern,
+    /// Décalage des rangées en fraction de la longueur (pose décalée), 0,5 par défaut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset_ratio: Option<f64>,
+    /// Coin d'un élément, en mm dans le repère du niveau ; absent : un élément centré sur la
+    /// pièce.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<[f64; 2]>,
+    /// Angle de pose en degrés, sens trigonométrique.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub angle_deg: f64,
+    /// Réemploi des chutes pour les coupes suivantes.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub reuse_offcuts: bool,
+    /// Largeur sous laquelle une coupe est signalée, en mm (50 par défaut).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_cut: Option<f64>,
+}
+
+/// Largeur minimale d'une coupe de calepinage par défaut, en mm (S04.5/REQ-08).
+pub const DEFAULT_MIN_CUT: f64 = 50.0;
 
 /// Forme d'une toiture simple (S15.4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -2110,6 +2166,7 @@ impl Project {
                 roofs: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
+                floor_layouts: Vec::new(),
             }],
             info: ProjectInfo::default(),
             site: Site::default(),

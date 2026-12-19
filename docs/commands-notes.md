@@ -597,6 +597,28 @@ plancher du niveau.
 - En bref : entrée `{doc, level_id?}` ; sortie `{slabs: [{slab_id, level_id, basis, floortype_id?, offset, thickness, top, bottom, polygon}], rooms: [{room_id, level_id, finished_floor}], steps: [{level_id, room_ids: [haute, basse], height}]}` ; `steps` = ressauts entre pièces voisines (de part et d'autre d'un même mur), avertissement `warning-floor-step`
 - Story : S04.1
 
+# Domaine floor : Calepinage des sols
+
+## floor.layout.set
+
+- En bref : entrée `{doc, room_id, material_id, tile: {w, h}, joint?, pattern?: "straight" | "offset" | "diagonal" | "herringbone", offset_ratio?, origin?, angle_deg?, reuse_offcuts?, min_cut?, layout_id?}` ; un calepinage par pièce, remplacé s'il existe ; `origin` = coin d'un élément (par défaut un élément centré sur la pièce) ; `diagonal` ajoute 45° à l'angle ; `herringbone` pose des lames `w × h` à angle droit ; `offset_ratio` décale les rangées (0,5 par défaut) ; seuls les paramètres sont enregistrés, les éléments sont recalculés depuis le contour de la pièce ; dimension nulle, joint négatif ou décalage hors de [0, 1[ : `invalid_format` ; sortie `{layout_id}` ; inverse : `floor.layout.restore` (calepinage précédent) ou `floor.layout.clear`
+- Story : S04.5
+
+## floor.layout.clear
+
+- En bref : entrée `{doc, room_id}` ; sortie `{}` ; inverse : `floor.layout.restore`
+- Story : S04.5
+
+## floor.layout.restore
+
+- En bref : entrée `{doc, level_id, layout}` ; remplace le calepinage de la pièce ou l'ajoute ; sert d'annulation ; sortie `{}`
+- Story : S04.5
+
+## floor.layout.report
+
+- En bref : entrée `{doc, room_id?}` ; sortie `{rooms: [{room_id, layout_id, material_id, full, cut, reused, waste_mm2, order_count, order_mm2, laid_mm2, small_cuts: [{width, at}]}]}` ; `order_count` = entiers + coupes qui ne viennent pas d'une chute ; avec `reuse_offcuts`, chaque coupe est prise dans la plus petite chute où elle tient (même sens, coupe en guillotine) ; `waste_mm2` = commandé moins posé (joints non posés) ; `small_cuts` = coupes plus étroites que `min_cut` (50 mm par défaut) ; le métré verse `floor_layout` en m² et en éléments
+- Story : S04.5
+
 # Domaine floortype : Types de planchers
 
 Un type de plancher est une liste de couches du **dessus vers le dessous** (revêtement, chape,
