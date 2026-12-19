@@ -16,6 +16,7 @@ fn wall(n: u128, a: Point, b: Point, t: f64) -> Wall {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        shape: None,
     }
 }
 

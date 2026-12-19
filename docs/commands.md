@@ -10015,19 +10015,23 @@ Schéma : [`commands/wall.set_type.schema.json`](commands/wall.set_type.schema.j
 
 **write** : Modifie un mur (extrémités, épaisseur, hauteur, alignement) ; les raccords suivent.
 
-- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `opening_too_high` si le mur abaissé passe sous un linteau de fenêtre, `wall_too_thin` si un galandage ne tient plus ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
-- Story : S03.1
+- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?, thickness_end?, batter?: {left?, right?}, shape?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `opening_too_high` si le mur abaissé passe sous un linteau de fenêtre, `wall_too_thin` si un galandage ne tient plus ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
+- Mur ancien (S03.7) : `thickness` est l'épaisseur au départ, `thickness_end` celle de la fin (interpolée entre les deux, mur simple seulement) ; `batter` = fruit de chaque face, retrait horizontal en tête en mm (positif vers l'intérieur du mur), montré en coupe et en 3D, surfaces de face réelles dans les métrés ; `shape` remplace toute la forme (`{}` : mur droit d'épaisseur constante) ; épaisseur nulle ou négative à une extrémité, en pied ou en tête : `invalid_thickness`. `wall.list` donne `thickness_end` et `batter` `[gauche, droite]`
+- Story : S03.1, S03.7
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `alignment` | `center`, `left`, `right` ou `null` | non |  |
+| `batter` | BatterInput ou `null` | non | Fruit de chaque face en mm (retrait horizontal en tête, positif vers l'intérieur). |
 | `doc` | texte | oui | Document visé. |
 | `end` | tableau de nombre ou `null` | non | Nouvelle fin `[x, y]` en mm. |
 | `height` | nombre ou `null` | non | Hauteur en mm. |
+| `shape` | WallShape ou `null` | non | Forme complète (remplace `thickness_end` et `batter`) ; `{}` rend le mur droit d'épaisseur constante. Sert surtout d'annulation. |
 | `start` | tableau de nombre ou `null` | non | Nouveau début `[x, y]` en mm. |
 | `thickness` | nombre ou `null` | non | Épaisseur en mm. |
+| `thickness_end` | nombre ou `null` | non | Épaisseur à l'extrémité de fin en mm (mur ancien, S03.7) : l'épaisseur varie depuis `thickness` au départ ; mur simple seulement. |
 | `wall_id` | texte | oui | Mur à modifier. |
 
 Sortie :
@@ -10036,7 +10040,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `wall_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_too_high`, `wall_not_found`, `wall_too_short`, `wall_too_thin`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_thickness`, `opening_out_of_wall`, `opening_too_high`, `wall_not_found`, `wall_too_short`, `wall_too_thin`.
 
 Schéma : [`commands/wall.update.schema.json`](commands/wall.update.schema.json)
 

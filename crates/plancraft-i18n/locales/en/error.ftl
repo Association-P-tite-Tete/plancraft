@@ -120,3 +120,4 @@ error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
 error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
+error-invalid-thickness = Impossible wall thickness ({ $thickness } mm): each end must keep a positive thickness, at the foot and at the top once the batters are taken off.

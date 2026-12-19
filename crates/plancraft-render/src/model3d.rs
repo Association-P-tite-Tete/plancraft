@@ -331,6 +331,35 @@ fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     let geom = plancraft_geom::level_walls_typed(&solid, types);
     let base = level.elevation;
     for (i, w) in level.walls.iter().enumerate() {
+        let first = parts.len();
+        wall_parts(p, level, w, &geom.layers[i], parts);
+        // Faux aplombs (S03.7/REQ-04) : sommets décalés selon leur hauteur.
+        if plancraft_geom::batter::has_batter(w) {
+            let n = plancraft_geom::batter::normal(w);
+            for part in &mut parts[first..] {
+                for q in &mut part.positions {
+                    let d = plancraft_geom::batter::shift(w, types, [q[0], q[1]], q[2] - base);
+                    q[0] += n[0] * d;
+                    q[1] += n[1] * d;
+                }
+            }
+        }
+    }
+
+    linings_3d(p, level, &solid, &geom, parts);
+}
+
+/// Morceaux d'un mur : couches percées des baies, menuiseries, pellicules de finition.
+fn wall_parts(
+    p: &Project,
+    level: &Level,
+    w: &plancraft_model::Wall,
+    layers: &[plancraft_geom::LayerShape],
+    parts: &mut Vec<Part>,
+) {
+    let types = &p.wall_types;
+    let base = level.elevation;
+    {
         let f = WallFrame::of(w, types);
         // Baies : bande traversant le mur, de l'allège au linteau.
         let cuts: Vec<(Region, f64, f64)> = w
@@ -345,7 +374,7 @@ fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
                 )
             })
             .collect();
-        for layer in &geom.layers[i] {
+        for layer in layers {
             let region: Region = layer.polygons.iter().flat_map(|q| ring_region(q)).collect();
             let mut part = Part::new(w.id, level.id, "wall", layer.material_id.clone());
             pierced(&mut part, &region, &cuts, base, w.height);
@@ -375,14 +404,25 @@ fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             parts.push(part);
         }
     }
-    // Doublages (S03.3) : interrompus au droit des baies, sur la hauteur du mur.
+}
+
+/// Doublages (S03.3) : interrompus au droit des baies, sur la hauteur du mur.
+fn linings_3d(
+    p: &Project,
+    level: &Level,
+    solid: &[plancraft_model::Wall],
+    geom: &plancraft_geom::LevelWalls,
+    parts: &mut Vec<Part>,
+) {
+    let types = &p.wall_types;
+    let base = level.elevation;
     if level.walls.iter().any(|w| !w.linings.is_empty()) {
         let spans: Vec<Vec<[f64; 2]>> = level
             .walls
             .iter()
             .map(|w| w.openings.iter().map(Opening::span).collect())
             .collect();
-        for s in plancraft_geom::level_linings(&solid, types, &geom, &spans) {
+        for s in plancraft_geom::level_linings(solid, types, geom, &spans) {
             let w = &level.walls[s.wall];
             let lining = &w.linings[s.lining];
             for layer in &s.layers {

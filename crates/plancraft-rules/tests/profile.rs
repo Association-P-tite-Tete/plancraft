@@ -94,6 +94,7 @@ fn project(profile: Option<RegulatoryProfile>, reference_date: Option<&str>) -> 
             shutter: None,
             setting: None,
         }],
+        shape: None,
     });
     p
 }
