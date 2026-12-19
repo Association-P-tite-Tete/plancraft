@@ -180,10 +180,10 @@ mod tests {
         assert_eq!(f, vec!["S", "E", "N", "W"]);
         // Nord à droite de la feuille : la limite du haut regarde l'ouest.
         assert_eq!(facing(&parcel, 2, 90.0), "W");
-        // Sens horaire : mêmes orientations.
         let mut cw = parcel.to_vec();
         cw.reverse();
-        assert_eq!(facing(&cw, 0, 0.0), "W");
+        // Sens horaire : l'arête 0 est alors la limite du haut, toujours au nord.
+        assert_eq!(facing(&cw, 0, 0.0), "N");
         assert!(setbacks(&[], &parcel).is_empty());
     }
 }
