@@ -393,9 +393,9 @@ fn req09_packs_livres_valides_embarques_et_testes() {
 #[test]
 fn req10_nombre_de_regles_verifiees() {
     let fr = Referential::builtin().pack("FR").unwrap();
-    assert_eq!(fr.rules().len(), 30);
+    assert_eq!(fr.rules().len(), 32);
     let verified = fr.verified("2026-12-12");
-    assert!((1..30).contains(&verified), "{verified}");
+    assert!((1..32).contains(&verified), "{verified}");
     assert_eq!(test_pack("xx").verified("2026-12-12"), 0);
 }
 
