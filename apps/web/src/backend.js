@@ -4,7 +4,7 @@
 // vue. Ouvrir et enregistrer passent par la page (`files`), le reste par le cœur.
 
 /** Appels sans effet sur l'état : ni rafraîchissement des panneaux, ni nouvelle image. */
-const READS = new Set(["ui_state", "ui_log_rows", "ui_library", "ui_blocks"]);
+const READS = new Set(["ui_state", "ui_log_rows", "ui_journal_rows", "ui_library", "ui_blocks"]);
 
 /** Actions des boutons qui demandent un fichier : traitées par la page. */
 const FILE_ACTIONS = new Set(["open", "save", "save_as", "close"]);

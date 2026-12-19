@@ -6,9 +6,11 @@ import { defineConfig, devices } from "@playwright/test";
 const wanted = (process.env.PLANCRAFT_BROWSERS || "chromium").split(",").map((s) => s.trim());
 const all = {
   chromium: devices["Desktop Chrome"],
-  // Firefox sans écran ni GPU (CI) met WebGL en liste noire : on le force, rendu logiciel.
+  // Firefox sans écran ni GPU (CI) n'a pas de WebGL : la CI le lance avec fenêtre sur un écran
+  // virtuel (PLANCRAFT_FIREFOX_HEADED, xvfb-run), WebGL forcé sur le rendu logiciel de Mesa.
   firefox: {
     ...devices["Desktop Firefox"],
+    headless: !process.env.PLANCRAFT_FIREFOX_HEADED,
     launchOptions: { firefoxUserPrefs: { "webgl.force-enabled": true, "webgl.disabled": false } },
   },
   webkit: devices["Desktop Safari"],

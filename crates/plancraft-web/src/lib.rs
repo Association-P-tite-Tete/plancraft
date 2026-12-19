@@ -154,6 +154,19 @@ impl App {
                 let to = number(args, "to")? as usize;
                 serde_json::to_value(d.log_rows(from, to)).unwrap_or_default()
             }
+            "ui_journal_rows" => {
+                let from = number(args, "from")? as usize;
+                let to = number(args, "to")? as usize;
+                serde_json::to_value(d.journal_rows(from, to)).unwrap_or_default()
+            }
+            "ui_undo_to" => {
+                d.undo_to(text(args, "opId")?)?;
+                Value::Null
+            }
+            "ui_hover_op" => {
+                d.hover_op(opt_text(args, "opId"));
+                Value::Null
+            }
             "ui_library" => d.library(opt_text(args, "query"), opt_text(args, "category"))?,
             "ui_blocks" => d.blocks()?,
             "ui_save_block" => d.save_block(text(args, "name")?)?,

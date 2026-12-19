@@ -297,12 +297,17 @@ jobs:
           ls -l dist/assets | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Navigateurs
         working-directory: apps/web
-        run: npx playwright install --with-deps chromium firefox webkit
+        run: |
+          npx playwright install --with-deps chromium firefox webkit
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+      # Firefox sans écran n'a pas de WebGL sans GPU : il tourne avec fenêtre sur un écran
+      # virtuel (Xvfb), rendu logiciel de Mesa.
       - name: Essais dans les navigateurs (REQ-01 à REQ-05, REQ-07 à REQ-09)
         working-directory: apps/web
         env:
           PLANCRAFT_BROWSERS: chromium,firefox,webkit
-        run: npx playwright test
+          PLANCRAFT_FIREFOX_HEADED: "1"
+        run: xvfb-run -a npx playwright test
 
   # Contrôle obligatoire de la branche protégée (REQ-09) : le ruleset exige un contrôle nommé « rust ».
   # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.
