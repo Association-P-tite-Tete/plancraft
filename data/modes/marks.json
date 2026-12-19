@@ -125,6 +125,8 @@
     "lining.create": "simple",
     "lining.delete": "simple",
     "lining.list": "simple",
+    "locale.format": "simple",
+    "locale.parse": "simple",
     "lot.assign_rooms": "simple",
     "lot.create": "simple",
     "lot.delete": "simple",
