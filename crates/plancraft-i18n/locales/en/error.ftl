@@ -129,3 +129,7 @@ error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was u
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+
+# S25.9
+error-format-unknown = Unrecognized format for "{ $name }": this file can be neither opened nor imported.
+error-format-not-supported = "{ $name }" is in the { $format_id } format, which PlanCraft cannot read yet.

@@ -54,6 +54,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
 | Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf) |
+| Fichiers (`file.*`) | [`file.open_any`](#fileopen_any) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
@@ -2380,6 +2381,42 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `sheet_not_found`.
 
 Schéma : [`commands/export.pdf.schema.json`](commands/export.pdf.schema.json)
+
+## Fichiers (`file.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `file.open_any` | session | Ouvre un projet ou importe un fichier selon son format, reconnu par son contenu. |
+
+### `file.open_any`
+
+**session** : Ouvre un projet ou importe un fichier selon son format, reconnu par son contenu.
+
+- En bref : entrée `{path, doc?}` ; sortie `{action: "opened" | "imported", format_id, doc, command, already_open?, created?, result}` ; format reconnu par les premiers octets, puis par l'extension pour un fichier texte (`plancraft_io::registry::detect`) ; `.plancraft` → `project.open` (document déjà ouvert depuis ce chemin : rendu tel quel, `already_open: true`) ; DXF, DWG → `import.dxf`, PDF et images → `underlay.import` (niveau actif de la vue plan), glTF, OBJ → `import.model` (nom du fichier, licence à donner : `license_required` sinon) ; sans `doc`, un import crée d'abord un projet vide nommé d'après le fichier (`created: true`) ; `format_unknown` (`name`) si rien ne reconnaît le fichier, `format_not_supported` (`name`, `format_id`) pour un format reconnu sans lecture livrée (IFC, E57, projet JSON) ; annulation : celle de la commande appelée, enregistrée dans l'historique
+- Story : S25.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte ou `null` | non | Projet ouvert où importer. Sans lui, un fichier d'import crée d'abord un projet vide nommé d'après le fichier. |
+| `path` | texte | oui | Chemin du fichier : projet `.plancraft` ou fichier à importer (DXF, DWG, PDF, image, glTF, OBJ). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `action` | `opened`, `imported` | oui |  |
+| `already_open` | booléen | non | Vrai si le projet était déjà ouvert : rien n'a été relu (REQ-04). |
+| `command` | texte | oui | Commande appelée (`project.open`, `import.dxf`, `underlay.import`, `import.model`). |
+| `created` | booléen | non | Vrai si un projet vide a été créé pour recevoir l'import. |
+| `doc` | texte | oui | Document ouvert ou qui a reçu l'import. |
+| `format_id` | texte | oui | Format reconnu, identifiant du registre (`plancraft`, `dxf`, `pdf_underlay`…). |
+| `result` | valeur JSON | oui | Sortie de la commande appelée. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `file_not_found`, `format_not_supported`, `format_unknown`, `invalid_input`, `io_error`, `level_not_found`.
+
+Schéma : [`commands/file.open_any.schema.json`](commands/file.open_any.schema.json)
 
 ## Types de planchers (`floortype.*`)
 

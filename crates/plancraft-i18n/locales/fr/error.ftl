@@ -156,3 +156,7 @@ error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+
+# S25.9
+error-format-unknown = Format de « { $name } » non reconnu : ce fichier ne peut être ni ouvert ni importé.
+error-format-not-supported = « { $name } » est au format { $format_id }, que PlanCraft ne sait pas encore lire.

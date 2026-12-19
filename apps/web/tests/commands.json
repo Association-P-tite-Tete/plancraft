@@ -69,6 +69,7 @@
     "export.gltf",
     "export.ifc",
     "export.obj",
+    "file.open_any",
     "floortype.create",
     "floortype.delete",
     "floortype.list",

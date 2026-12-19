@@ -71,6 +71,7 @@
     "export.ifc": "advanced",
     "export.obj": "simple",
     "export.pdf": "simple",
+    "file.open_any": "simple",
     "floortype.create": "simple",
     "floortype.delete": "simple",
     "floortype.list": "simple",

@@ -704,3 +704,68 @@ fn s14_11_journal_survol_et_retour_cible() {
     assert_eq!(walls(&mut d).len(), 1);
     assert!(d.strings().contains_key("journal-back-here"));
 }
+
+/// S25.9 : double-clic et dépôt passent par `file.open_any` (REQ-02, REQ-04, REQ-07, REQ-08).
+#[test]
+fn s25_9_open_any_opens_once_and_imports_into_the_shown_project() {
+    let dir = Dir::new("open-any");
+    let path = dir.0.join("maison.plancraft");
+    let mut d = app(&dir);
+    d.new_project("Maison").unwrap();
+    d.save(Some(path.to_str().unwrap())).unwrap();
+    d.close().unwrap();
+    let p = path.to_str().unwrap();
+    assert_eq!(d.detect(p).unwrap(), "plancraft");
+    let first = d.open_any(p).unwrap();
+    assert_eq!(first["action"], "opened");
+    let doc = d.doc().unwrap().to_owned();
+    // REQ-04 : le même fichier transmis deux fois reste un seul document.
+    let again = d.open_any(p).unwrap();
+    assert_eq!(again["already_open"], true);
+    assert_eq!(d.doc(), Some(doc.as_str()));
+    // REQ-07, REQ-08 : deux fichiers déposés, deux résultats, importés dans le projet affiché.
+    let corpus = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus");
+    let dropped = [
+        corpus.join("dxf/ezdxf-small-r14.dxf"),
+        corpus.join("pdf_underlay/imagemagick-plan.png"),
+    ];
+    let results: Vec<Value> = dropped
+        .iter()
+        .map(|f| d.open_any(f.to_str().unwrap()).unwrap())
+        .collect();
+    assert_eq!(results[0]["command"], "import.dxf");
+    assert_eq!(results[1]["command"], "underlay.import");
+    assert!(results.iter().all(|r| r["doc"] == doc.as_str()));
+    assert_eq!(d.doc(), Some(doc.as_str()));
+    // REQ-09 : format inconnu, message traduit qui nomme le fichier.
+    let junk = dir.0.join("bruit.bin");
+    std::fs::write(&junk, [0u8, 159, 3, 250, 7, 1, 0, 200]).unwrap();
+    let e = d.open_any(junk.to_str().unwrap()).unwrap_err();
+    assert_eq!(e.code, "format_unknown");
+    assert!(e.message.contains("bruit.bin"), "{}", e.message);
+}
+
+/// S25.9/REQ-01 : l'installateur associe `.plancraft` à l'application, avec une icône.
+#[test]
+fn s25_9_installer_declares_the_file_association() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../apps/desktop");
+    let conf: Value =
+        serde_json::from_str(&std::fs::read_to_string(root.join("tauri.conf.json")).unwrap())
+            .unwrap();
+    let assoc = conf["bundle"]["fileAssociations"].as_array().unwrap();
+    assert!(assoc.iter().any(|a| a["ext"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e == "plancraft")
+        && a["mimeType"] == "application/x-plancraft"));
+    let icons = conf["bundle"]["icon"].as_array().unwrap();
+    for ext in ["png", "ico", "icns"] {
+        let icon = icons
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|i| i.ends_with(ext))
+            .unwrap_or_else(|| panic!("icône .{ext} absente : {icons:?}"));
+        assert!(root.join(icon).is_file(), "{icon}");
+    }
+}
