@@ -414,7 +414,13 @@ fn s18_13_seuils_re2020_extensions() {
     let y2022 = r
         .get("fr.thermal_new.extension_regime", "2022-12-31")
         .unwrap();
-    assert_eq!(s(&y2022, "regime_house_large"), "rt2012");
+    assert_eq!(s(&y2022, "regime_small"), "rt2012");
+    assert_eq!(s(&y2022, "regime_house_large"), "rt2012_code_only");
+    assert_eq!(
+        now.version.parameters["bounds_strict"].value.as_bool(),
+        Some(true)
+    );
+    assert_eq!(s(&now, "regime_at_small_max"), "complete");
     let y2023 = r
         .get("fr.thermal_new.extension_regime", "2023-01-01")
         .unwrap();
