@@ -401,7 +401,7 @@ fn s14_3_mode_simple_dans_l_interface() {
     assert_eq!(d.doc(), Some(doc.as_str()));
     let st = d.status();
     assert_eq!(st.mode, "simple");
-    assert_eq!(st.tools, vec!["select", "wall", "place"]);
+    assert_eq!(st.tools, vec!["select", "wall", "partition", "place"]);
     assert_eq!(st.tool, "wall", "outil visible gardé");
     assert!(d.strings().contains_key("mode-toggle"));
 
@@ -494,4 +494,97 @@ fn s14_7_theme_sans_recharger() {
     assert!(s.contains_key("theme-dark") && s.contains_key("menu-view-theme"));
     // Nouvelle session : thème conservé.
     assert_eq!(app(&dir).status().theme, "dark");
+}
+
+/// S14.9 : rail des métiers et palettes générés depuis le registre (REQ-03 à REQ-06).
+#[test]
+fn s14_9_rail_et_palette() {
+    let _g = gpu();
+    let dir = Dir::new("rail");
+    let mut d = app(&dir);
+    d.new_project("Rail").unwrap();
+
+    // REQ-03 : un métier par pastille, dans l'ordre des jetons.
+    let rail = d.status().palette;
+    let ids: Vec<&str> = rail.iter().map(|t| t.id).collect();
+    assert_eq!(
+        ids,
+        [
+            "structure",
+            "openings",
+            "rooms",
+            "electricity",
+            "water",
+            "kitchen_bath",
+            "dimensions",
+            "layout"
+        ]
+    );
+    assert_eq!(rail[0].icon, "metier-structure");
+    // REQ-04 : outils triés par rang.
+    let elec: Vec<&str> = rail[3].tools.iter().map(|t| t.id.as_str()).collect();
+    assert_eq!(elec, ["outlet", "switch", "light", "panel", "circuit"]);
+    assert!(rail[3].tools.windows(2).all(|w| w[0].rank <= w[1].rank));
+
+    // REQ-05 : mode simple, outils avancés masqués, Mur et Cloison à la même place.
+    let structure = |d: &Desktop| -> Vec<String> {
+        d.status().palette[0]
+            .tools
+            .iter()
+            .map(|t| t.id.clone())
+            .collect()
+    };
+    let advanced = structure(&d);
+    d.set_mode("simple").unwrap();
+    let simple = structure(&d);
+    assert_eq!(advanced[..2], simple[..2]);
+    assert_eq!(simple[..2], ["wall", "partition"]);
+    assert!(!simple.contains(&"lining".to_owned()));
+    assert!(!d.status().palette.iter().any(|t| t.id == "layout"));
+    assert_eq!(d.set_tool("lining").unwrap_err().code, "tool_hidden");
+
+    // REQ-06 : Cloison devient l'outil actif et trace par partition.create.
+    d.set_tool("partition").unwrap();
+    assert_eq!(d.status().tool, "partition");
+    d.pointer(Pointer::Click([200.0, 300.0])).unwrap();
+    d.pointer(Pointer::Click([600.0, 300.0])).unwrap();
+    d.key("Enter").unwrap();
+    let w = walls(&mut d);
+    assert_eq!(w.len(), 1);
+    assert_eq!(w[0]["category"], json!("partition"));
+    assert_eq!(
+        d.status().tool,
+        "partition",
+        "outil gardé pour la chaîne suivante"
+    );
+
+    // Un outil pas encore conduit à la souris est refusé avec un message.
+    d.set_mode("advanced").unwrap();
+    assert_eq!(d.set_tool("outlet").unwrap_err().code, "tool_unavailable");
+}
+
+/// S14.9/REQ-08 : les palettes de l'interface (jeu d'essai des tests d'interface) sont celles du
+/// registre. `PLANCRAFT_UPDATE_FIXTURES=1` réécrit le fichier.
+#[test]
+fn s14_9_palette_de_l_interface_a_jour() {
+    use plancraft_commands::mode::Mode;
+    let reg = plancraft_render::command::registry();
+    let got = serde_json::to_string_pretty(&json!({
+        "advanced": plancraft_desktop::palette::palette(&reg, Mode::Advanced),
+        "simple": plancraft_desktop::palette::palette(&reg, Mode::Simple),
+    }))
+    .unwrap()
+        + "\n";
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../apps/desktop/ui/src/palette.generated.json"
+    );
+    if std::env::var_os("PLANCRAFT_UPDATE_FIXTURES").is_some() {
+        std::fs::write(path, &got).unwrap();
+    }
+    let want = std::fs::read_to_string(path).unwrap_or_default();
+    assert!(
+        got == want,
+        "{path} périmé : relancer avec PLANCRAFT_UPDATE_FIXTURES=1"
+    );
 }

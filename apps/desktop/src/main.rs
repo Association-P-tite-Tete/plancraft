@@ -34,7 +34,7 @@ pub const REFRESH: &str = "plancraft://refresh";
 /// Libellé de la fenêtre principale.
 pub const MAIN: &str = "main";
 /// Panneaux (webviews enfants) et leur ancre dans `index.html`.
-pub const PANELS: [&str; 3] = ["toolbar", "side", "status"];
+pub const PANELS: [&str; 4] = ["toolbar", "rail", "side", "status"];
 
 /// État partagé par la boucle d'évènements, le fil de rendu et les panneaux.
 pub struct Shell {
@@ -266,6 +266,7 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
     };
     for (label, r) in [
         ("toolbar", l.toolbar()),
+        ("rail", l.rail()),
         ("side", l.side()),
         ("status", l.status()),
     ] {
@@ -350,6 +351,7 @@ fn main() {
             let l = shell.layout(&window).expect("taille de la fenêtre");
             for (label, r) in [
                 ("toolbar", l.toolbar()),
+                ("rail", l.rail()),
                 ("side", l.side()),
                 ("status", l.status()),
             ] {

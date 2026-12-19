@@ -10,6 +10,7 @@
 pub mod inspector;
 pub mod lang;
 pub mod log;
+pub mod palette;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -41,6 +42,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "inspector-",
     "dialog-unsaved-",
     "tool-",
+    "trade-",
     "icon-",
     "status-",
     "log-",
@@ -81,6 +83,7 @@ impl Tool {
     pub fn name(&self) -> &'static str {
         match self {
             Tool::Select => "select",
+            Tool::Wall(t) if t.command == "partition.create" => "partition",
             Tool::Wall(_) => "wall",
             Tool::Place(_) => "place",
         }
@@ -156,6 +159,9 @@ pub struct Status {
     pub tools: Vec<String>,
     /// Thème choisi : `light`, `dark` ou `system` (S14.7) ; posé sur la racine des panneaux.
     pub theme: &'static str,
+    /// Rail des métiers et palettes, générés depuis les outils du registre et filtrés par le
+    /// mode (S14.9).
+    pub palette: Vec<palette::Trade>,
 }
 
 /// L'application : espace de travail, document affiché, outil, journal, rendu.
@@ -516,8 +522,24 @@ impl Desktop {
             });
             return Ok(());
         }
+        if palette::tool(&self.registry, name).is_some() {
+            palette::check(&self.registry, name, self.mode()).map_err(|code| {
+                let mut params = serde_json::Map::new();
+                params.insert("tool".to_owned(), json!(name));
+                let key = if code == "tool_hidden" {
+                    "mode-tool-hidden"
+                } else {
+                    "tool-unavailable-named"
+                };
+                UiError {
+                    code: code.into(),
+                    message: i18n::translate(&self.lang, key, &params),
+                    path: None,
+                }
+            })?;
+        }
         self.tool = match name {
-            "wall" => {
+            "wall" | "partition" => {
                 let doc = self.doc_or_err()?;
                 let level = self.active_level().ok_or_else(|| UiError {
                     code: "level_not_found".into(),
@@ -531,6 +553,9 @@ impl Desktop {
                         .map_err(|e| self.error(&e))?
                 };
                 let mut t = WallTool::new(doc.clone(), level, unit);
+                if name == "partition" {
+                    t.command = "partition.create";
+                }
                 self.tune(&mut t);
                 Tool::Wall(Box::new(t))
             }
@@ -552,7 +577,7 @@ impl Desktop {
 
     fn restart_tool(&mut self) {
         if matches!(self.tool, Tool::Wall(_)) {
-            let _ = self.set_tool("wall");
+            let _ = self.set_tool(self.tool.name());
         }
     }
 
@@ -999,6 +1024,7 @@ impl Desktop {
             log_len: self.log_len(),
             mode: self.mode().name(),
             tools: plancraft_commands::mode::profile(self.mode()).tools,
+            palette: palette::palette(&self.registry, self.mode()),
             theme: plancraft_commands::theme::current(&self.ws()).name(),
         }
     }
