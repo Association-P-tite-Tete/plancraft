@@ -391,6 +391,9 @@ fn pipe_styles(grey: Option<[u8; 4]>) -> [(&'static str, CategoryStyle); 3] {
     ]
 }
 
+/// Équipements de chauffage et de ventilation (S19.1) : rouge brique.
+const HVAC_RED: [u8; 4] = [178, 52, 40, 255];
+
 /// Formes de métré (S17.2) : trait orange, aplat orange clair.
 const TAKEOFF: [u8; 4] = [214, 104, 0, 255];
 const TAKEOFF_FILL: [u8; 4] = [255, 222, 186, 255];
@@ -420,6 +423,7 @@ pub fn styles() -> Vec<Style> {
             ),
             ("opening", solid(0.25, BLACK, None)),
             ("electrical", solid(0.25, BLACK, None)),
+            ("hvac", solid(0.25, HVAC_RED, None)),
             ("circuit_mark", solid(0.18, CIRCUIT_BLUE, None)),
             ("diagram", solid(0.25, BLACK, None)),
             ("furniture", solid(0.18, [90, 90, 90, 255], None)),
@@ -513,6 +517,7 @@ pub fn styles() -> Vec<Style> {
             ),
             ("opening", solid(0.18, LIGHT_GREY, None)),
             ("electrical", solid(0.35, BLACK, None)),
+            ("hvac", solid(0.18, LIGHT_GREY, None)),
             ("circuit_mark", solid(0.25, CIRCUIT_BLUE, None)),
             ("diagram", solid(0.25, BLACK, None)),
             ("furniture", solid(0.18, LIGHT_GREY, None)),

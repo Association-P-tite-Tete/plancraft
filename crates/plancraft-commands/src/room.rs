@@ -208,6 +208,11 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
         steps.push(step);
         target_doc = Some(doc);
     }
+    // Équipements de chauffage et de ventilation accrochés aux murs (S19.1).
+    for (doc, step) in crate::hvac::follow_walls(before, after) {
+        steps.push(step);
+        target_doc = Some(doc);
+    }
     // Objets de bibliothèque adossés aux murs qui ont bougé (S14.4/REQ-08).
     for (doc, step) in crate::object::follow_walls(before, after) {
         steps.push(step);

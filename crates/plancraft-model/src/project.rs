@@ -802,6 +802,9 @@ pub struct Level {
     /// Électroménager du niveau (S10.3) : dans un meuble, sur un plan de travail ou en pose libre.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub appliances: Vec<Appliance>,
+    /// Équipements de chauffage et de ventilation du niveau (S19.1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hvac: Vec<HvacEquipment>,
 }
 
 /// Forme d'une toiture simple (S15.4).
@@ -1469,6 +1472,87 @@ pub struct Pipe {
     pub material: Option<String>,
 }
 
+/// Type d'équipement de chauffage ou de ventilation (S19.1/REQ-02).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum HvacKind {
+    /// Radiateur (électrique ou à eau), sèche-serviettes.
+    Radiator,
+    /// Plancher chauffant : zone au sol.
+    UnderfloorHeating,
+    /// Unité intérieure de pompe à chaleur (murale, console ou module hydraulique).
+    HeatPumpIndoor,
+    /// Unité extérieure de pompe à chaleur.
+    HeatPumpOutdoor,
+    /// Chaudière.
+    Boiler,
+    /// Ballon d'eau chaude (chauffe-eau, ballon thermodynamique).
+    WaterTank,
+    /// Caisson de ventilation mécanique contrôlée.
+    VentilationUnit,
+    /// Bouche d'extraction d'air.
+    ExtractVent,
+    /// Entrée d'air (en menuiserie ou en mur).
+    AirInlet,
+}
+
+/// Support d'un équipement (S19.1/REQ-01).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HvacMount {
+    /// Accroché à une face de mur (`wall`).
+    Wall,
+    /// Posé au sol.
+    Floor,
+    /// Fixé au plafond.
+    Ceiling,
+}
+
+/// Équipement de chauffage ou de ventilation (S19.1) : position, taille, support et
+/// caractéristiques. La pièce se déduit de la position à chaque lecture.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HvacEquipment {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub kind: HvacKind,
+    pub mount: HvacMount,
+    /// Centre de l'emprise en plan, en mm dans le repère du niveau (au mur : sur la face, au
+    /// milieu du dos de l'équipement).
+    pub point: [f64; 2],
+    /// Orientation en degrés, sens trigonométrique : à 0°, le devant regarde vers +y ; un
+    /// équipement accroché suit la face de son mur.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub rotation_deg: f64,
+    /// Hauteur du dessous de l'équipement au-dessus du sol fini, en mm (au plafond : calculée
+    /// depuis la hauteur sous plafond).
+    #[serde(default, skip_serializing_if = "is_default")]
+    #[schemars(range(min = 0.0))]
+    pub elevation: f64,
+    /// Largeur, profondeur et hauteur, en mm.
+    pub size: [f64; 3],
+    /// Accroche à une face de mur (support `wall`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall: Option<ElecAnchor>,
+    /// Contour d'une zone de plancher chauffant, en mm.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub zone: Vec<[f64; 2]>,
+    /// Puissance en W (émetteurs, générateurs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub power_w: Option<f64>,
+    /// Débit d'air en m³/h (ventilation).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub airflow_m3h: Option<f64>,
+    /// Volume en litres (ballon).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub volume_l: Option<f64>,
+}
+
 /// Type d'un meuble de cuisine (S10.1).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
@@ -2110,6 +2194,7 @@ impl Project {
                 roofs: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
+                hvac: Vec::new(),
             }],
             info: ProjectInfo::default(),
             site: Site::default(),

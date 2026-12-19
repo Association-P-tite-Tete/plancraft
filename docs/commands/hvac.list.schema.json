@@ -1,0 +1,391 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les équipements de chauffage et de ventilation par niveau et par pièce, et les types proposés.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "HvacKind": {
+        "description": "Type d'équipement de chauffage ou de ventilation (S19.1/REQ-02).",
+        "oneOf": [
+          {
+            "const": "radiator",
+            "description": "Radiateur (électrique ou à eau), sèche-serviettes.",
+            "type": "string"
+          },
+          {
+            "const": "underfloor_heating",
+            "description": "Plancher chauffant : zone au sol.",
+            "type": "string"
+          },
+          {
+            "const": "heat_pump_indoor",
+            "description": "Unité intérieure de pompe à chaleur (murale, console ou module hydraulique).",
+            "type": "string"
+          },
+          {
+            "const": "heat_pump_outdoor",
+            "description": "Unité extérieure de pompe à chaleur.",
+            "type": "string"
+          },
+          {
+            "const": "boiler",
+            "description": "Chaudière.",
+            "type": "string"
+          },
+          {
+            "const": "water_tank",
+            "description": "Ballon d'eau chaude (chauffe-eau, ballon thermodynamique).",
+            "type": "string"
+          },
+          {
+            "const": "ventilation_unit",
+            "description": "Caisson de ventilation mécanique contrôlée.",
+            "type": "string"
+          },
+          {
+            "const": "extract_vent",
+            "description": "Bouche d'extraction d'air.",
+            "type": "string"
+          },
+          {
+            "const": "air_inlet",
+            "description": "Entrée d'air (en menuiserie ou en mur).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "room_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "type": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/HvacKind"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "HvacKind": {
+        "description": "Type d'équipement de chauffage ou de ventilation (S19.1/REQ-02).",
+        "oneOf": [
+          {
+            "const": "radiator",
+            "description": "Radiateur (électrique ou à eau), sèche-serviettes.",
+            "type": "string"
+          },
+          {
+            "const": "underfloor_heating",
+            "description": "Plancher chauffant : zone au sol.",
+            "type": "string"
+          },
+          {
+            "const": "heat_pump_indoor",
+            "description": "Unité intérieure de pompe à chaleur (murale, console ou module hydraulique).",
+            "type": "string"
+          },
+          {
+            "const": "heat_pump_outdoor",
+            "description": "Unité extérieure de pompe à chaleur.",
+            "type": "string"
+          },
+          {
+            "const": "boiler",
+            "description": "Chaudière.",
+            "type": "string"
+          },
+          {
+            "const": "water_tank",
+            "description": "Ballon d'eau chaude (chauffe-eau, ballon thermodynamique).",
+            "type": "string"
+          },
+          {
+            "const": "ventilation_unit",
+            "description": "Caisson de ventilation mécanique contrôlée.",
+            "type": "string"
+          },
+          {
+            "const": "extract_vent",
+            "description": "Bouche d'extraction d'air.",
+            "type": "string"
+          },
+          {
+            "const": "air_inlet",
+            "description": "Entrée d'air (en menuiserie ou en mur).",
+            "type": "string"
+          }
+        ]
+      },
+      "HvacMount": {
+        "description": "Support d'un équipement (S19.1/REQ-01).",
+        "oneOf": [
+          {
+            "const": "wall",
+            "description": "Accroché à une face de mur (`wall`).",
+            "type": "string"
+          },
+          {
+            "const": "floor",
+            "description": "Posé au sol.",
+            "type": "string"
+          },
+          {
+            "const": "ceiling",
+            "description": "Fixé au plafond.",
+            "type": "string"
+          }
+        ]
+      },
+      "ListedEquipment": {
+        "description": "Caractéristiques d'un équipement (REQ-03), selon son type.",
+        "properties": {
+          "airflow_m3h": {
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "area_m2": {
+            "description": "Surface d'un plancher chauffant, en m².",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "elevation": {
+            "format": "double",
+            "type": "number"
+          },
+          "equipment_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "mount": {
+            "$ref": "#/$defs/HvacMount"
+          },
+          "point": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "power_w": {
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rotation_deg": {
+            "format": "double",
+            "type": "number"
+          },
+          "size": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "type": {
+            "$ref": "#/$defs/HvacKind"
+          },
+          "volume_l": {
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "zone": {
+            "description": "Contour d'un plancher chauffant.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "equipment_id",
+          "level_id",
+          "type",
+          "mount",
+          "point",
+          "rotation_deg",
+          "elevation",
+          "size",
+          "zone"
+        ],
+        "type": "object"
+      },
+      "Prop": {
+        "description": "Caractéristique d'un équipement (REQ-03).",
+        "oneOf": [
+          {
+            "const": "power_w",
+            "description": "Puissance en W.",
+            "type": "string"
+          },
+          {
+            "const": "airflow_m3h",
+            "description": "Débit d'air en m³/h.",
+            "type": "string"
+          },
+          {
+            "const": "volume_l",
+            "description": "Volume en litres.",
+            "type": "string"
+          }
+        ]
+      },
+      "TypeEntry": {
+        "additionalProperties": false,
+        "description": "Fiche d'un type d'équipement.",
+        "properties": {
+          "label": {
+            "description": "Repère du symbole en plan (jeu français).",
+            "type": "string"
+          },
+          "mounts": {
+            "description": "Supports admis ; le premier qui n'est pas `wall` sert quand l'hôte est un niveau.",
+            "items": {
+              "$ref": "#/$defs/HvacMount"
+            },
+            "type": "array"
+          },
+          "props": {
+            "description": "Caractéristiques admises.",
+            "items": {
+              "$ref": "#/$defs/Prop"
+            },
+            "type": "array"
+          },
+          "size": {
+            "description": "Largeur, profondeur et hauteur par défaut, en mm (nulles pour une zone).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "type": {
+            "$ref": "#/$defs/HvacKind"
+          },
+          "wall_elevation": {
+            "description": "Hauteur de pose par défaut au mur, en mm.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "mounts",
+          "size",
+          "wall_elevation",
+          "props",
+          "label"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "equipment": {
+        "description": "Équipements par niveau, puis par pièce (dans l'ordre des pièces, hors pièce à la fin).",
+        "items": {
+          "$ref": "#/$defs/ListedEquipment"
+        },
+        "type": "array"
+      },
+      "types": {
+        "description": "Types proposés (REQ-02), avec leurs supports et caractéristiques.",
+        "items": {
+          "$ref": "#/$defs/TypeEntry"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "equipment",
+      "types"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "hvac.list"
+}

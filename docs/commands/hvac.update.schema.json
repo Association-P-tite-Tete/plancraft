@@ -1,0 +1,347 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie un équipement de chauffage ou de ventilation : type, hôte, position, taille, caractéristiques.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "equipment_not_found",
+    "invalid_host",
+    "invalid_input",
+    "level_not_found",
+    "wall_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Host": {
+        "additionalProperties": false,
+        "description": "Hôte d'un équipement (REQ-01) : une face de mur (`wall_id`), ou le sol ou le plafond d'un\nniveau (`level_id`, `surface`).",
+        "properties": {
+          "level_id": {
+            "description": "Niveau, pour une pose au sol ou au plafond (ou au mur le plus proche avec\n`surface: wall`) ; facultatif avec `wall_id`.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "surface": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/HvacMount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Support visé sur le niveau ; par défaut, le premier support du type qui n'est pas un mur."
+          },
+          "wall_id": {
+            "description": "Mur porteur : l'équipement s'accroche à sa face la plus proche du point.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "HvacKind": {
+        "description": "Type d'équipement de chauffage ou de ventilation (S19.1/REQ-02).",
+        "oneOf": [
+          {
+            "const": "radiator",
+            "description": "Radiateur (électrique ou à eau), sèche-serviettes.",
+            "type": "string"
+          },
+          {
+            "const": "underfloor_heating",
+            "description": "Plancher chauffant : zone au sol.",
+            "type": "string"
+          },
+          {
+            "const": "heat_pump_indoor",
+            "description": "Unité intérieure de pompe à chaleur (murale, console ou module hydraulique).",
+            "type": "string"
+          },
+          {
+            "const": "heat_pump_outdoor",
+            "description": "Unité extérieure de pompe à chaleur.",
+            "type": "string"
+          },
+          {
+            "const": "boiler",
+            "description": "Chaudière.",
+            "type": "string"
+          },
+          {
+            "const": "water_tank",
+            "description": "Ballon d'eau chaude (chauffe-eau, ballon thermodynamique).",
+            "type": "string"
+          },
+          {
+            "const": "ventilation_unit",
+            "description": "Caisson de ventilation mécanique contrôlée.",
+            "type": "string"
+          },
+          {
+            "const": "extract_vent",
+            "description": "Bouche d'extraction d'air.",
+            "type": "string"
+          },
+          {
+            "const": "air_inlet",
+            "description": "Entrée d'air (en menuiserie ou en mur).",
+            "type": "string"
+          }
+        ]
+      },
+      "HvacMount": {
+        "description": "Support d'un équipement (S19.1/REQ-01).",
+        "oneOf": [
+          {
+            "const": "wall",
+            "description": "Accroché à une face de mur (`wall`).",
+            "type": "string"
+          },
+          {
+            "const": "floor",
+            "description": "Posé au sol.",
+            "type": "string"
+          },
+          {
+            "const": "ceiling",
+            "description": "Fixé au plafond.",
+            "type": "string"
+          }
+        ]
+      },
+      "Props": {
+        "additionalProperties": false,
+        "description": "Caractéristiques d'un équipement (REQ-03), selon son type.",
+        "properties": {
+          "airflow_m3h": {
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "power_w": {
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "volume_l": {
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "elevation": {
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "equipment_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "host": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Host"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Nouvel hôte ; par défaut le même (même mur, ou même support du même niveau).",
+        "x-plancraft-mode": "simple"
+      },
+      "position": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "props": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Props"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Caractéristiques à changer ; les autres restent.",
+        "x-plancraft-mode": "simple"
+      },
+      "rotation_deg": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "size": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "type": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/HvacKind"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Nouveau type ; sa taille par défaut remplace l'ancienne sans `size`, et les\ncaractéristiques qu'il n'admet pas tombent.",
+        "x-plancraft-mode": "simple"
+      },
+      "zone": {
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "equipment_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "HvacMount": {
+        "description": "Support d'un équipement (S19.1/REQ-01).",
+        "oneOf": [
+          {
+            "const": "wall",
+            "description": "Accroché à une face de mur (`wall`).",
+            "type": "string"
+          },
+          {
+            "const": "floor",
+            "description": "Posé au sol.",
+            "type": "string"
+          },
+          {
+            "const": "ceiling",
+            "description": "Fixé au plafond.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "elevation": {
+        "format": "double",
+        "type": "number"
+      },
+      "equipment_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "mount": {
+        "$ref": "#/$defs/HvacMount"
+      },
+      "point": {
+        "description": "Point posé (sur la face du mur pour un équipement accroché).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "room_id": {
+        "description": "Pièce qui contient l'équipement (REQ-05).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "wall_id": {
+        "description": "Mur d'accroche.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "equipment_id",
+      "level_id",
+      "mount",
+      "point",
+      "elevation"
+    ],
+    "title": "PlaceOutput",
+    "type": "object"
+  },
+  "title": "hvac.update"
+}
