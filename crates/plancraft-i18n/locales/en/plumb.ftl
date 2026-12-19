@@ -29,3 +29,11 @@ plumb-pipe-delete-summary = Deletes a network run.
 plumb-pipe-restore-summary = Restores the network runs of a level (undo).
 plumb-pipe-list-summary = Lists network runs with their connections, slopes and wall and floor crossings.
 plumb-check-summary = Checks drains: slopes outside the referential range, back-falls, diameters too small.
+
+# Plumbing with the mouse (S24.9)
+plumb-check-slope_low = Slope too low: { $value } %
+plumb-check-slope_high = Slope too steep: { $value } %
+plumb-check-counter_slope = Counter-slope: { $value } %
+plumb-check-diameter_small = Diameter too small: { $value } mm
+plumb-tool-slope = Slope (%)
+plumb-tool-start-z = Start height (mm)

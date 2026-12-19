@@ -352,9 +352,9 @@ const CIRCUIT_BLUE: [u8; 4] = [20, 70, 170, 255];
 const TEMPORARY_BLUE: [u8; 4] = [0, 122, 204, 255];
 /// Réseaux de plomberie (S09.2/REQ-09) : eau froide en bleu continu, eau chaude en rouge
 /// tireté, évacuation en brun épais.
-const PIPE_COLD: [u8; 4] = [0, 90, 200, 255];
-const PIPE_HOT: [u8; 4] = [200, 30, 30, 255];
-const PIPE_WASTE: [u8; 4] = [120, 80, 40, 255];
+pub const PIPE_COLD: [u8; 4] = [0, 90, 200, 255];
+pub const PIPE_HOT: [u8; 4] = [200, 30, 30, 255];
+pub const PIPE_WASTE: [u8; 4] = [120, 80, 40, 255];
 
 /// Meubles de cuisine (S10.1) : meubles posés au sol en trait continu, meubles hauts en tireté.
 const CABINET_GREY: [u8; 4] = [60, 60, 60, 255];

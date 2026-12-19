@@ -99,3 +99,16 @@ tool-elec-earth-electrode = Earth electrode
 ## Active tool (S14.10)
 tool-set-summary = Activates an application tool with its parameters, checked against its command's schema; shared by the interface, the command line and the assistant.
 tool-get-summary = The application's active tool, its command and its parameters.
+
+# Fixtures and networks (S24.9)
+tool-plumb-network = Network
+tool-plumb-basin = Countertop basin
+tool-plumb-shower-tray = Shower tray
+tool-plumb-bathtub = Bathtub
+tool-plumb-wall-hung-wc = Wall-hung WC
+tool-plumb-bidet = Bidet
+tool-plumb-sink = Sink
+tool-plumb-washing-machine = Washing machine
+tool-plumb-dishwasher = Dishwasher
+tool-plumb-water-heater = Water heater
+tool-plumb-outdoor-tap = Outdoor tap

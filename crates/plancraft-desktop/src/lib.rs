@@ -18,6 +18,7 @@ pub mod layout;
 pub mod log;
 pub mod palette;
 pub mod phase;
+pub mod plumb_ui;
 pub mod replace;
 
 use std::collections::BTreeMap;
@@ -265,12 +266,27 @@ pub struct Overlay {
     pub preview: Vec<[f64; 2]>,
     pub selection_rgba: [u8; 4],
     pub preview_rgba: [u8; 4],
+    /// Défauts du réseau de plomberie (S24.9/REQ-10, REQ-11), en pixels, libellé traduit.
+    pub issues: Vec<OverlayIssue>,
+    pub issues_rgba: [u8; 4],
+    /// Pastilles des sanitaires raccordés (S24.9/REQ-09), en pixels.
+    pub marks: Vec<[f64; 2]>,
+    pub marks_rgba: [u8; 4],
     /// Liaisons électriques en arcs, outil Liaison actif (S24.8/REQ-07).
     pub links: Vec<Vec<[f64; 2]>>,
     pub links_rgba: [u8; 4],
     /// Accroche proposée d'un appareil, à tracer en tireté (S24.8/REQ-03) ; vide sans
     /// proposition.
     pub suggestion: Vec<[f64; 2]>,
+}
+
+/// Défaut d'un segment de réseau tracé par-dessus la vue.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct OverlayIssue {
+    pub points: Vec<[f64; 2]>,
+    pub label: String,
+    /// Contre-pente : couleur d'erreur, trait épais.
+    pub error: bool,
 }
 
 impl Desktop {
@@ -783,6 +799,11 @@ impl Desktop {
             }
             gesture::Step::Call(fills) => {
                 params.extend(fills);
+                // S24.9 : sanitaire dos au mur et tourné ; réseau en 3D (pente, raccords).
+                if let Tool::Gesture(t) = &self.tool {
+                    let (rotation, extra) = (t.rotation_deg, t.extra.clone());
+                    self.plumb_input(command, &mut params, rotation, &extra);
+                }
                 // S24.8/REQ-02 : appareil mural cliqué près d'un mur, accroché à ce mur.
                 if command == elec_ui::PLACE && !params.contains_key("wall_id") {
                     if let Some(wall) = self.elec_attach(&params) {
@@ -973,6 +994,8 @@ impl Desktop {
             Tool::Link(_) => Some("gesture-hint-elec-link".to_owned()),
             _ => None,
         };
+        let mut fields = fields;
+        fields.extend(self.plumb_fields());
         Some(commandbar::CommandBar {
             icon: declared.map(|(_, t)| t.icon.clone()),
             trade: declared.map(|(_, t)| t.trade.clone()),
@@ -995,6 +1018,9 @@ impl Desktop {
     /// traduite ; `null` rend la valeur de l'outil.
     pub fn set_tool_param(&mut self, name: &str, value: Value) -> Result<(), UiError> {
         self.sync_tool();
+        if self.set_plumb_param(name, &value)? {
+            return Ok(());
+        }
         let Some(at) = self.ws().active_tool.clone() else {
             return Err(self.ui_error("tool_not_found", "commandbar-no-tool", json!({})));
         };
@@ -1311,10 +1337,12 @@ impl Desktop {
                 self.tool_event(ev)?;
             }
             (Tool::Gesture(_), Pointer::Move(_)) => {
+                let world = self.plumb_snap(world);
                 self.gesture_input(gesture::Input::Move(world), None)?;
             }
             (Tool::Gesture(t), Pointer::Click(_)) => {
                 let host = t.host;
+                let world = self.plumb_snap(world);
                 let hit = self.pick(px);
                 let host_hit = match host {
                     Some(h) => self.host_hit(px, world, h),
@@ -1566,6 +1594,18 @@ impl Desktop {
             }
             return Ok(());
         }
+        if let Tool::Gesture(t) = &mut self.tool {
+            // S24.9/REQ-03 : R tourne le sanitaire posé.
+            if t.command == plumb_ui::FIXTURE && matches!(key, "r" | "R") {
+                let step = if key == "r" {
+                    plumb_ui::ROTATE_STEP_DEG
+                } else {
+                    360.0 - plumb_ui::ROTATE_STEP_DEG
+                };
+                t.rotation_deg = (t.rotation_deg + step) % 360.0;
+                return Ok(());
+            }
+        }
         if let Tool::Gesture(t) = &self.tool {
             if key == "Escape" && t.points().is_empty() && t.typed().is_empty() {
                 self.select_tool();
@@ -1681,6 +1721,13 @@ impl Desktop {
         };
         let links = self.link_arcs();
         let suggestion = self.elec_suggestion();
+        let preview = if preview.is_empty() {
+            self.fixture_preview()
+        } else {
+            preview
+        };
+        let preview_color = self.preview_color();
+        let plumb = self.plumb_view().unwrap_or_default();
         let ws = self.workspace.clone();
         let ws = ws.lock().unwrap_or_else(|e| e.into_inner());
         let renderer = self.renderer()?;
@@ -1696,9 +1743,16 @@ impl Desktop {
         for arc in &links {
             frame.draw_line(arc, 2.0, elec_ui::link_rgba());
         }
+        for issue in &plumb.issues {
+            let width = if issue.error { 5.0 } else { 3.0 };
+            frame.draw_line(&issue.points, width, plumb_ui::issue_rgba());
+        }
+        for c in &plumb.connected {
+            frame.draw_dot(*c, 5.0, plumb_ui::mark_rgba());
+        }
         frame.draw_selection(&selection);
         if preview.len() >= 2 {
-            frame.draw_preview(&preview);
+            frame.draw_preview_rgba(&preview, preview_color);
         }
         if let Some(s) = suggestion {
             frame.draw_dashed(&s, interactive::preview_rgba());
@@ -1741,6 +1795,13 @@ impl Desktop {
         };
         let links = self.link_arcs();
         let suggestion = self.elec_suggestion();
+        let preview = if preview.is_empty() {
+            self.fixture_preview()
+        } else {
+            preview
+        };
+        let preview_color = self.preview_color();
+        let plumb = self.plumb_view().unwrap_or_default();
         let mut canvas = self.canvas.take().ok_or_else(|| UiError {
             code: "render_unavailable".into(),
             message: i18n::translate(&self.lang, "error-render-unavailable", &Default::default()),
@@ -1772,7 +1833,19 @@ impl Desktop {
                 Vec::new()
             },
             selection_rgba: interactive::selection_rgba(),
-            preview_rgba: interactive::preview_rgba(),
+            preview_rgba: preview_color,
+            issues: plumb
+                .issues
+                .iter()
+                .map(|i| OverlayIssue {
+                    points: screen(&i.points),
+                    label: i.label.clone(),
+                    error: i.error,
+                })
+                .collect(),
+            issues_rgba: plumb_ui::issue_rgba(),
+            marks: screen(&plumb.connected),
+            marks_rgba: plumb_ui::mark_rgba(),
             links: links.iter().map(|l| screen(l)).collect(),
             links_rgba: elec_ui::link_rgba(),
             suggestion: suggestion.map(|s| screen(&s)).unwrap_or_default(),

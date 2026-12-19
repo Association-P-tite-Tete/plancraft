@@ -177,6 +177,30 @@ const fn with(mut t: ToolSpec, defaults: &'static str) -> ToolSpec {
     t
 }
 
+/// Outil d'un type de sanitaire (S24.9/REQ-01) : `plumb.fixture.place` avec sa sorte, geste
+/// `point`, palette avancée.
+const fn plumb(
+    id: &'static str,
+    defaults: &'static str,
+    icon: &'static str,
+    rank: u32,
+) -> ToolSpec {
+    with(
+        by(
+            tool(
+                id,
+                "plumb.fixture.place",
+                "water",
+                icon,
+                rank,
+                Mode::Advanced,
+            ),
+            Gesture::Point,
+        ),
+        defaults,
+    )
+}
+
 /// Outil d'un type d'appareil électrique (S24.8/REQ-01) : `elec.place` avec sa sorte, geste
 /// `point`, palette avancée.
 const fn elec(id: &'static str, defaults: &'static str, icon: &'static str, rank: u32) -> ToolSpec {
@@ -538,6 +562,60 @@ pub const TOOLS: &[ToolSpec] = &[
             Point,
         ),
         r#"{"kind": "shower"}"#,
+    ),
+    // Outil Réseau (S24.9/REQ-04) : réseau, diamètre et pente choisis dans la barre.
+    key(
+        with(
+            by(
+                tool(
+                    "plumb-network",
+                    "plumb.pipe.create",
+                    "water",
+                    "drop",
+                    60,
+                    Advanced,
+                ),
+                Polyline,
+            ),
+            r#"{"network": "cold"}"#,
+        ),
+        "E",
+    ),
+    // Un outil par type de data/plumbing/fixtures.json (S24.9/REQ-01).
+    plumb("plumb-basin", r#"{"kind": "basin"}"#, "sink", 100),
+    plumb(
+        "plumb-shower-tray",
+        r#"{"kind": "shower_tray"}"#,
+        "shower",
+        101,
+    ),
+    plumb("plumb-bathtub", r#"{"kind": "bathtub"}"#, "shower", 102),
+    plumb(
+        "plumb-wall-hung-wc",
+        r#"{"kind": "wall_hung_wc"}"#,
+        "wc",
+        103,
+    ),
+    plumb("plumb-bidet", r#"{"kind": "bidet"}"#, "wc", 104),
+    plumb("plumb-sink", r#"{"kind": "sink"}"#, "sink", 105),
+    plumb(
+        "plumb-washing-machine",
+        r#"{"kind": "washing_machine"}"#,
+        "drop",
+        106,
+    ),
+    plumb("plumb-dishwasher", r#"{"kind": "dishwasher"}"#, "drop", 107),
+    plumb(
+        "plumb-water-heater",
+        r#"{"kind": "water_heater"}"#,
+        "drop",
+        108,
+    ),
+    plumb(
+        "plumb-outdoor-tap",
+        r#"{"kind": "outdoor_tap"}"#,
+        "drop",
+        109,
     ),
     // Cuisine et bains
     with(

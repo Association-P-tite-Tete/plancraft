@@ -1307,6 +1307,7 @@ entre de plus de 1 mm dans un mur est posé quand même, avec l'avertissement
 - En bref : entrée `{doc, level_id, kind, point: [x, y], rotation_deg?, width?, depth?, height?, wall_id?, fixture_id?}` ; dimensions en mm, par défaut celles du type ; sortie `{fixture_id, item_id, point, rotation_deg, size, room_id?, wall_id?, connections: [{kind, point, height}], warnings}` ; inverse : `object.restore`
 - Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found`, `invalid_input` (type inconnu, dimension nulle)
 - Story : S09.1
+- Interface (S24.9) : un outil `point` par type de `data/plumbing/fixtures.json` (`sink`, `wc`, `shower`, puis `plumb-<type>`) ; l'aperçu montre l'emprise de l'appareil, R la tourne de 90° (`rotation_deg`) ; un clic près d'un mur passe ce `wall_id`, dos au mur
 
 ## plumb.fixture.update
 
@@ -1357,6 +1358,7 @@ du niveau, ou du niveau au-dessus).
 - En bref : entrée `{doc, level_id, network, points: [[x, y, z]…], diameter_mm?, material?, pipe_id?}` ; au moins deux points distincts ; une évacuation sans diamètre reçoit le minimum du référentiel pour les appareils en amont ; sortie `{pipe_id, points, connected_to: [fixture_id], diameter_mm?, slope_pct?: [pente|null], crossings?: [{segment, kind: "wall"|"floor", element_id?, point}], warnings?}` ; inverse : `plumb.pipe.restore`
 - Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
 - Story : S09.2
+- Interface (S24.9) : outil Réseau `plumb-network` (raccourci E, polyligne) : réseau, diamètre (en mm), pente et hauteur de départ dans la barre ; la pente et la hauteur, réglages de l'outil seul, donnent le `z` de chaque point ; le curseur s'accroche aux raccords des sanitaires à moins de 100 mm et en prend la hauteur ; Entrée appelle la commande une fois ; les défauts de `plumb.check` sont tracés sur le plan
 
 ## plumb.pipe.update
 

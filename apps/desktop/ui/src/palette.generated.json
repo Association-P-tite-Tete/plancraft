@@ -480,6 +480,95 @@
           "id": "shower",
           "level": "simple",
           "rank": 50
+        },
+        {
+          "available": true,
+          "command": "plumb.pipe.create",
+          "icon": "drop",
+          "id": "plumb-network",
+          "level": "advanced",
+          "rank": 60,
+          "shortcut": "E"
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "icon": "sink",
+          "id": "plumb-basin",
+          "level": "advanced",
+          "rank": 100
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "icon": "shower",
+          "id": "plumb-shower-tray",
+          "level": "advanced",
+          "rank": 101
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "icon": "shower",
+          "id": "plumb-bathtub",
+          "level": "advanced",
+          "rank": 102
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "icon": "wc",
+          "id": "plumb-wall-hung-wc",
+          "level": "advanced",
+          "rank": 103
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "icon": "wc",
+          "id": "plumb-bidet",
+          "level": "advanced",
+          "rank": 104
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "icon": "sink",
+          "id": "plumb-sink",
+          "level": "advanced",
+          "rank": 105
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "icon": "drop",
+          "id": "plumb-washing-machine",
+          "level": "advanced",
+          "rank": 106
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "icon": "drop",
+          "id": "plumb-dishwasher",
+          "level": "advanced",
+          "rank": 107
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "icon": "drop",
+          "id": "plumb-water-heater",
+          "level": "advanced",
+          "rank": 108
+        },
+        {
+          "available": true,
+          "command": "plumb.fixture.place",
+          "icon": "drop",
+          "id": "plumb-outdoor-tap",
+          "level": "advanced",
+          "rank": 109
         }
       ]
     },

@@ -88,11 +88,22 @@ impl PlanFrame {
 
     /// Trace l'aperçu d'un outil (points en mm) par-dessus l'image.
     pub fn draw_preview(&mut self, points: &[Point]) {
+        self.draw_preview_rgba(points, preview_rgba());
+    }
+
+    /// Comme [`Self::draw_preview`], de couleur `rgba` (réseau de plomberie, S24.9/REQ-05).
+    pub fn draw_preview_rgba(&mut self, points: &[Point], rgba: [u8; 4]) {
         let px: Vec<[f64; 2]> = points.iter().map(|p| self.view.to_screen(*p)).collect();
-        draw_polyline(&mut self.image, &px, 2.0, preview_rgba());
+        draw_polyline(&mut self.image, &px, 2.0, rgba);
         for p in &px {
-            draw_disc(&mut self.image, *p, 3.0, preview_rgba());
+            draw_disc(&mut self.image, *p, 3.0, rgba);
         }
+    }
+
+    /// Pastille de rayon `r` pixels au point `p` (mm) : raccordement d'un sanitaire (S24.9).
+    pub fn draw_dot(&mut self, p: Point, r: f64, rgba: [u8; 4]) {
+        let c = self.view.to_screen(p);
+        draw_disc(&mut self.image, c, r, rgba);
     }
 }
 

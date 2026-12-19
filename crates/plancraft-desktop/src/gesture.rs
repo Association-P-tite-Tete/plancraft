@@ -73,6 +73,11 @@ pub struct GestureTool {
     /// Champ rempli par une longueur tapée avant le clic d'un geste `point` (S24.8/REQ-04 :
     /// hauteur de pose d'un appareil mural, suspension au plafond).
     pub typed_field: Option<&'static str>,
+    /// Rotation de l'objet posé (touche R, S24.9/REQ-03), en degrés.
+    pub rotation_deg: f64,
+    /// Réglages propres à l'outil, hors entrée de la commande (pente et hauteur de départ de
+    /// l'outil Réseau, S24.9/REQ-07).
+    pub extra: Map<String, Value>,
     points: Vec<Point>,
     cursor: Point,
     typed: String,
@@ -100,11 +105,18 @@ impl GestureTool {
             snap_tolerance: 50.0,
             close_tolerance: 50.0,
             typed_field: None,
+            rotation_deg: 0.0,
+            extra: Map::new(),
             points: Vec::new(),
             cursor: [0.0, 0.0],
             typed: String::new(),
             pending: false,
         }
+    }
+
+    /// Dernière position du curseur (accrochée), en mm.
+    pub fn cursor(&self) -> Point {
+        self.cursor
     }
 
     /// Points saisis du geste en cours.
