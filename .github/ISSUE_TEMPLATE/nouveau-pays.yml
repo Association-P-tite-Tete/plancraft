@@ -1,0 +1,51 @@
+name: Nouveau pays / New country
+description: Proposer le pack de règles d'un pays ou d'une région (guide docs/guides/ajouter-un-pays.md).
+title: "Pack de règles : <pays>"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci ! Lisez d'abord le guide [Ajouter un pays](https://github.com/Association-P-tite-Tete/plancraft/blob/main/docs/guides/ajouter-un-pays.md)
+        ([Add a country](https://github.com/Association-P-tite-Tete/plancraft/blob/main/docs/guides/add-a-country.md)).
+        Le gabarit est dans `data/rules/_template/`, un exemple complet dans `data/rules/xx/`.
+  - type: input
+    id: jurisdiction
+    attributes:
+      label: Code de la juridiction / Jurisdiction code
+      description: ISO 3166-1 alpha-2 pour un pays (BE), ISO 3166-2 pour une région (BE-BRU).
+      placeholder: BE
+    validations:
+      required: true
+  - type: input
+    id: languages
+    attributes:
+      label: Langues du pack / Pack languages
+      placeholder: fr, nl, en
+    validations:
+      required: true
+  - type: textarea
+    id: domains
+    attributes:
+      label: Domaines et règles / Domains and rules
+      description: Surfaces, escaliers, sécurité, électricité… et les règles prévues.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Textes officiels / Official texts
+      description: Nom, version, date, lien de chaque texte. Une norme payante se cite par sa référence seulement.
+    validations:
+      required: true
+  - type: input
+    id: reviewer
+    attributes:
+      label: Relecteur / Reviewer
+      description: Personne qui relira les règles sur les textes officiels (pas celle qui les saisit).
+  - type: checkboxes
+    id: cleanroom
+    attributes:
+      label: Clean-room
+      options:
+        - label: Résumés reformulés, aucune norme payante recopiée, aucun symbole calqué / Rephrased summaries, no paid standard copied, no traced symbol.
+          required: true
