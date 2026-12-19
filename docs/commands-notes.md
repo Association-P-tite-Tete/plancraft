@@ -2806,6 +2806,30 @@ la grille `0 0 32 32`, l'absence de texte et les couleurs (valeurs de `design/to
 - Erreur : `invalid_input` (style ou famille inconnus)
 - Story : S14.8
 
+# Domaine render : Rendus haute définition
+
+Images du moteur 3D seul (S06.5) : ombres portées, lumière ambiante et lissage des bords par
+multiéchantillonnage, rendu hors écran par tuiles, sans fenêtre (CLI, MCP). Aucun modèle
+génératif n'intervient : les fichiers ne portent aucune métadonnée d'IA. Une image produite ou
+retouchée plus tard par un modèle génératif devra porter le type de source IPTC
+(`Iptc4xmpExt:DigitalSourceType` = `trainedAlgorithmicMedia` ou
+`compositeWithTrainedAlgorithmicMedia`) dans son paquet XMP : `plancraft_render::hd::png_with_metadata`.
+
+## render.image
+
+- En bref : entrée `{doc, view_id?, camera?: {position, target, fov_deg?}, width_px, height_px, path, watermark?}` ; sortie `{path, width_px, height_px, ai_generated: false}` ; tâche longue par MCP
+- Sans `camera`, celle de la vue 3D (`3d` par défaut) ; les niveaux montrés sont ceux de la vue
+- Taille jusqu'à 7680 × 4320, paysage ou portrait ; `watermark: true` écrit « image non contractuelle » (langue du projet) dans le coin bas droit
+- Erreurs : `render_too_large`, `render_unavailable`, `write_failed`, `view_not_found`
+- Story : S06.5
+
+## render.panorama
+
+- En bref : entrée `{doc, position: [x, y], level_id?, height_mm?, width_px, path, view_id?}` ; sortie `{path, width_px, height_px, ai_generated: false}` ; tâche longue par MCP
+- Image équirectangulaire `width_px × width_px/2` (8192 au plus) : milieu de l'image vers `+Y` du plan, longitude croissante vers la droite ; œil à `height_mm` (1 600 par défaut) au-dessus du plancher du niveau (premier niveau par défaut)
+- Six faces de cube rendues avec un pixel de marge, rééchantillonnées en bilinéaire : pas de couture
+- Erreurs : `render_too_large`, `level_not_found`, `invalid_input` (largeur < 64), `render_unavailable`, `write_failed`
+- Story : S06.5
 
 # Domaine sketch : Esquisse par blocs de pièces
 

@@ -161,6 +161,7 @@ error-host-too-small = The { $width } mm appliance does not fit in a { $host_wid
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
 error-revision-description-required = The revision description is empty: describe the change.
 error-revision-scheme-locked = Sheet "{ $sheet_id }" already has revisions in another scheme.
+error-render-too-large = Render too large: { $width } × { $height } pixels requested, at most { $max_width } × { $max_height }.
 error-unknown-trade = Tool “{ $tool }” of command “{ $command }” declares an unknown trade: “{ $trade }”.
 error-unknown-icon = Tool “{ $tool }” of command “{ $command }” declares an icon missing from the manifest: “{ $icon }”.
 error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $command }”).

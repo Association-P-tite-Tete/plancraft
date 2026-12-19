@@ -160,6 +160,7 @@ error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble d
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
 error-revision-description-required = L'objet de la révision est vide : décrivez la modification.
 error-revision-scheme-locked = La feuille « { $sheet_id } » a déjà des indices dans une autre suite.
+error-render-too-large = Rendu trop grand : { $width } × { $height } pixels demandés, { $max_width } × { $max_height } au plus.
 error-unknown-trade = L'outil « { $tool } » de la commande « { $command } » déclare un métier inconnu : « { $trade } ».
 error-unknown-icon = L'outil « { $tool } » de la commande « { $command } » déclare une icône absente du manifeste : « { $icon } ».
 error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande « { $command } »).
