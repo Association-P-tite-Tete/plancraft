@@ -201,6 +201,8 @@
     "proposal.create": "simple",
     "proposal.discard": "simple",
     "proposal.preview": "simple",
+    "render.image": "simple",
+    "render.panorama": "simple",
     "roof.delete": "simple",
     "roof.edge.set": "simple",
     "roof.generate": "simple",
