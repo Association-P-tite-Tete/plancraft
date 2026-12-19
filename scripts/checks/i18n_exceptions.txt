@@ -39,3 +39,10 @@ crates/plancraft-commands/src/library.rs | {} : symbole de plan vide
 crates/plancraft-commands/src/library.rs | {} : taille nulle
 crates/plancraft-commands/src/library.rs | {} : vignette absente
 crates/plancraft-commands/src/library.rs | {} : « {key} » absent en {lang}
+
+# Identifiants et noms internes des styles d'un document DOCX/ODT (S11.5) : fixés par les
+# formats, reconnus par les traitements de texte, jamais affichés tels quels.
+crates/plancraft-commands/src/text_document.rs | Title
+crates/plancraft-commands/src/text_document.rs | Heading1
+crates/plancraft-commands/src/text_document.rs | Heading2
+crates/plancraft-commands/src/text_document.rs | Text body

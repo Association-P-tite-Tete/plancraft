@@ -1957,3 +1957,36 @@ fn s13_3_variantes_v47() {
     assert_eq!(back, p);
     assert_eq!(plancraft_model::variant::active(&back), main);
 }
+
+/// S11.5 : descriptif des travaux (format v48), relu à l'identique ; migration v47 → v48 sans
+/// réécriture.
+#[test]
+fn s11_5_descriptif_v48() {
+    use plancraft_model::{Description, DescriptionParagraph, DescriptionPhase, DescriptionRubric};
+    let v47 = json!({"levels": []});
+    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
+    let mut p = sample();
+    let level = p.levels[0].id;
+    p.description = Some(Description {
+        language: "fr".into(),
+        phase: DescriptionPhase::Projected,
+        paragraphs: vec![DescriptionParagraph {
+            paragraph_id: format!("{}/floor", id(60)),
+            level_id: level,
+            room_id: id(60),
+            rubric: DescriptionRubric::Floor,
+            text: "Sol : grès cérame.".into(),
+            generated: "Sol : Carrelage gris.".into(),
+            source: "0123456789abcdef".into(),
+            edited: true,
+            stale: true,
+        }],
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["description"]["paragraphs"][0]["rubric"], "floor");
+    let mut bad = v.clone();
+    bad["description"]["paragraphs"][0]["source"] = json!("xyz");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+}
