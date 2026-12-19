@@ -1,0 +1,8 @@
+# English catalogue, domain "dormer". Fluent format: key = text, variables { $name }.
+
+dormer-create-summary = Creates a dormer (gable, shed or reverse-slope) that cuts through a roof plane.
+dormer-update-summary = Changes a dormer: plane, kind, position, width, height, roof slope.
+dormer-delete-summary = Deletes a dormer; the plane is no longer cut.
+dormer-kind-gable = Gable dormer
+dormer-kind-shed = Shed dormer
+dormer-kind-reverse = Reverse-slope dormer
