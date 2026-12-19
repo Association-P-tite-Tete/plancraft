@@ -2019,8 +2019,8 @@ générée par `plancraft-cli docs formats` et contrôlée en CI (`--check`).
 
 ## io.formats.list
 
-- En bref : entrée `{direction?}` (`read` : formats lus, `write` : formats écrits, `both` : formats lus et écrits) ; sortie `{formats: [{id, name, version, direction, level, missing, extension, library, license, story, export_command?, export_input?}]}` ; lecture seule
-- `export_command` : commande qui écrit le format (`export.pdf`, `export.dxf`, `export.ifc`, `view.export`, `export.gltf`, `export.obj`) ; `export_input` : entrée qu'elle doit recevoir pour ce format (`{"format": "svg"}`). Le dialogue Exporter de l'interface (S24.16) en tire sa liste de formats et ses options (schéma de la commande)
+- En bref : entrée `{direction?}` (`read` : formats lus, `write` : formats écrits, `both` : formats lus et écrits) ; sortie `{formats: [{id, name, version, direction, level, missing, extension, library, license, story, export_command?, export_input?, export_extension?}]}` ; lecture seule
+- `export_command` : commande qui écrit le format (`export.pdf`, `export.dxf`, `export.ifc`, `view.export`, `export.gltf`, `export.obj`) ; `export_input` : entrée qu'elle doit recevoir pour ce format (`{"format": "svg"}`) ; `export_extension` : extension du fichier écrit (`.glb` pour glTF). Le dialogue Exporter de l'interface (S24.16) en tire sa liste de formats et ses options (schéma de la commande)
 - Story : S12.8, S24.16
 
 ## io.dwg.convert

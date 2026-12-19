@@ -87,6 +87,9 @@ fn req01_formats_de_l_application() {
     assert!(pdf.long_running);
     let svg = dialog.formats.iter().find(|f| f.id == "svg").unwrap();
     assert_eq!(svg.fixed["format"], "svg");
+    // Nom proposé : l'extension du fichier réellement écrit (glTF binaire).
+    let gltf = dialog.formats.iter().find(|f| f.id == "gltf").unwrap();
+    assert_eq!(gltf.extensions[0], ".glb");
 }
 
 /// REQ-02 : options du schéma hors `doc` et `path` ; DXF : version, format, niveau ou feuille.

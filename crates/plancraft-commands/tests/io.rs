@@ -68,4 +68,5 @@ fn s24_16_commande_d_export_par_format() {
     assert_eq!(by("svg")["export_input"], json!({ "format": "svg" }));
     assert_eq!(by("dwg")["export_input"], json!({ "format": "dwg" }));
     assert!(by("pdf_underlay").get("export_command").is_none());
+    assert_eq!(by("gltf")["export_extension"], ".glb");
 }

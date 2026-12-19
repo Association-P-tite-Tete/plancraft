@@ -166,6 +166,25 @@ fn label(lang: &str, key: &str, fallback: &str) -> String {
     }
 }
 
+/// Extensions d'un format listé, celle du fichier écrit par l'export en tête (REQ-04).
+fn extensions(f: &Value) -> Vec<String> {
+    let mut out: Vec<String> = f["export_extension"]
+        .as_str()
+        .map(str::to_owned)
+        .into_iter()
+        .collect();
+    for e in f["extension"]
+        .as_str()
+        .unwrap_or_default()
+        .split_whitespace()
+    {
+        if !out.iter().any(|o| o == e) {
+            out.push(e.to_owned());
+        }
+    }
+    out
+}
+
 /// Partie de clé d'une commande : `export.pdf` → `export-pdf`.
 fn key_part(command: &str) -> String {
     command.replace(['.', '_'], "-")
@@ -269,12 +288,7 @@ impl Desktop {
                     &format!("export-format-{id}"),
                     f["name"].as_str().unwrap_or(&id),
                 ),
-                extensions: f["extension"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .split_whitespace()
-                    .map(str::to_owned)
-                    .collect(),
+                extensions: extensions(f),
                 command: command.to_owned(),
                 sheets: schema["properties"].get(SHEETS).is_some(),
                 long_running: self.registry.is_long_running(command),

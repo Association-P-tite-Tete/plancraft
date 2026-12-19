@@ -104,6 +104,13 @@
               "null"
             ]
           },
+          "export_extension": {
+            "description": "Extension du fichier écrit par l'export (`.glb` pour glTF), point compris.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "export_input": {
             "description": "Entrée imposée à cette commande pour ce format (`{\"format\": \"svg\"}` pour `view.export`)."
           },
