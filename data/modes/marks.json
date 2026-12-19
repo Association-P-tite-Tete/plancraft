@@ -24,6 +24,7 @@
     "command.describe": "simple",
     "command.list": "simple",
     "command.sequence": "simple",
+    "decency.check": "advanced",
     "dimension.auto": "simple",
     "dimension.auto_style": "simple",
     "dimension.create": "advanced",

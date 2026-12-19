@@ -42,6 +42,7 @@ mod builtin;
 pub mod ceiling;
 mod command;
 pub mod confirm;
+pub mod decency;
 pub mod describe;
 pub mod dimension;
 pub mod dxf;

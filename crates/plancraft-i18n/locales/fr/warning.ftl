@@ -22,3 +22,4 @@ warning-roof-simplified = Le contour des murs n'est pas un rectangle : la toitur
 warning-cutout-too-close-to-edge = Découpe à { $distance } mm du bord du plan de travail, sous le minimum de { $min } mm.
 warning-cutout-outside-worktop = Une découpe sort du plan de travail : ses meubles ont changé.
 warning-worktop-too-long = Morceau de plan de travail de { $length } mm, plus long que les { $max_length } mm du matériau : joint proposé.
+warning-profile-not-rental = Le profil réglementaire du projet n'est pas « location » : le contrôle de décence est donné à titre indicatif.
