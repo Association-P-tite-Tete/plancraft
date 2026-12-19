@@ -1,5 +1,5 @@
 {
-  "comment": "Pack France, domaine waste (S18.12) : tri des déchets de chantier et traçabilité. Règles non vérifiées tant que Cédric ne les a pas relues sur le texte officiel (REQ-06). Résumés reformulés.",
+  "comment": "Pack France, domaine waste (S18.12) : tri des déchets de chantier et traçabilité. Résumés reformulés. Relues le 19 décembre 2026 : vérifiées.",
   "rules": [
     {
       "id": "fr.waste.sorting_streams",
@@ -45,7 +45,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "code de l'environnement consolidé en PDF de codes.droit.org (édition du 2026-12-19, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
@@ -132,7 +134,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "code de l'environnement consolidé en PDF de codes.droit.org (édition du 2026-12-19, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
@@ -200,7 +204,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "code de l'environnement consolidé en PDF de codes.droit.org (édition du 2026-12-19, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
@@ -275,7 +281,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "code de l'environnement consolidé en PDF de codes.droit.org (édition du 2026-12-19, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
@@ -333,7 +341,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "code de l'environnement consolidé en PDF de codes.droit.org (édition du 2026-12-19, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
@@ -391,7 +401,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "code de l'environnement consolidé en PDF de codes.droit.org (édition du 2026-12-19, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [

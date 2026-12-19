@@ -6,7 +6,7 @@ use plancraft_rules::{Referential, Status};
 /// sous 10 m³ de déchets sur tout le chantier.)
 fn must_sort(r: &Referential, date: &str, storage_area_m2: f64, total_volume_m3: f64) -> bool {
     let rule = r.get("fr.waste.sorting_exemptions", date).unwrap();
-    assert_eq!(rule.version.status, Status::Unverified);
+    assert_eq!(rule.version.status, Status::Verified);
     let area = rule.number("min_storage_area").unwrap();
     let volume = rule.number("min_total_volume").unwrap();
     storage_area_m2 >= area && total_volume_m3 >= volume
