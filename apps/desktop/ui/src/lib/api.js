@@ -27,5 +27,6 @@ export const api = {
   library: (query, category) => backend.call("ui_library", { query, category }),
   blocks: () => backend.call("ui_blocks"),
   saveBlock: (name) => backend.call("ui_save_block", { name }),
+  replaceAll: (target, scope) => backend.call("ui_replace_all", { target, scope }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };

@@ -495,3 +495,67 @@ fn s14_7_theme_sans_recharger() {
     // Nouvelle session : thème conservé.
     assert_eq!(app(&dir).status().theme, "dark");
 }
+
+/// S14.6 : « Remplacer partout » depuis la sélection, puis annulation en une fois.
+#[test]
+fn s14_6_remplacer_partout_depuis_la_selection() {
+    let _g = gpu();
+    let dir = Dir::new("remplacer");
+    let mut d = app(&dir);
+    draw_wall(&mut d);
+    let doc = d.doc().unwrap().to_owned();
+    let wall = walls(&mut d)[0]["wall_id"].as_str().unwrap().to_owned();
+    let mut doors = Vec::new();
+    for offset in [400.0, 1600.0, 2800.0] {
+        let out = d
+            .execute(
+                "door.place",
+                json!({"doc": doc, "wall_id": wall, "offset": offset, "width": 830,
+                       "height": 2040, "kind": "swing", "hinge_side": "end", "opens_to": "left"}),
+            )
+            .expect("door.place");
+        doors.push(out["opening_id"].as_str().unwrap().to_owned());
+    }
+    d.execute(
+        "door.place",
+        json!({"doc": doc, "wall_id": wall, "offset": 3500.0, "width": 730,
+              "height": 2040, "kind": "swing", "hinge_side": "end", "opens_to": "left"}),
+    )
+    .ok();
+    d.execute(
+        "selection.set",
+        json!({"doc": doc, "object_ids": [doors[0]]}),
+    )
+    .unwrap();
+
+    let opts = d.replace_options().unwrap().expect("options");
+    assert_eq!(opts.category, "door");
+    assert_eq!(opts.count, 3);
+    assert_eq!(opts.source.model_id, "opening:swing:830x2040");
+    assert_eq!(opts.source.name, "Battante 830 × 2040");
+
+    let out = d.replace_all("opening:swing:930x2040", "project").unwrap();
+    assert_eq!(out["replaced"], 3);
+    let widths = |d: &mut Desktop| {
+        let out = d.execute("opening.list", json!({ "doc": doc })).unwrap();
+        out["openings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|o| doors.iter().any(|id| o["opening_id"] == *id))
+            .map(|o| o["width"].as_f64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(widths(&mut d), vec![930.0; 3]);
+    d.undo().unwrap();
+    assert_eq!(widths(&mut d), vec![830.0; 3]);
+
+    // Sans sélection : rien à proposer, et une erreur traduite.
+    d.execute("selection.set", json!({"doc": doc, "object_ids": []}))
+        .unwrap();
+    assert!(d.replace_options().unwrap().is_none());
+    let e = d
+        .replace_all("opening:swing:930x2040", "project")
+        .unwrap_err();
+    assert_eq!(e.message, "Sélectionner un objet ou une ouverture.");
+}
