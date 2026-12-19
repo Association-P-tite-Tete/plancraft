@@ -14,3 +14,6 @@ opening-kind-tilt-turn = Tilt and turn
 opening-kind-sliding = Sliding window
 opening-kind-fixed = Fixed light
 opening-kind-french-door = French door
+
+# Thermal properties (S19.3)
+opening-set-thermal-summary = Records the Uw coefficient and Sw solar factor of windows or French windows.

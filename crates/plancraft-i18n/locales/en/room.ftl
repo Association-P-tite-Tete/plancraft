@@ -34,3 +34,6 @@ room-count =
         [one] { $count } room
        *[other] { $count } rooms
     }
+
+# Thermal properties (S19.3)
+room-set-heated-summary = Sets whether rooms are heated.
