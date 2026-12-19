@@ -5,9 +5,14 @@
 //! Plans de travail (S10.2) : contour et découpes (catégorie `worktop`), joints en tireté
 //! (`worktop_joint`), crédence le long des murs (`worktop`). Un évier porte en plus le contour de
 //! sa cuve, une plaque ses quatre foyers.
+//!
+//! Électroménager (S10.3) hors plan de travail : contour (catégorie `appliance`, en tireté
+//! `appliance_wall` pour un appareil en hauteur) et repère du type (diagonale du froid, croix du
+//! lave-vaisselle, cadre intérieur du four et du micro-ondes). Plaque et évier posés sur un plan
+//! sont dessinés par leur découpe.
 
-use plancraft_commands::{kitchen, worktop};
-use plancraft_model::{CabinetKind, CutoutKind, Level, WallType};
+use plancraft_commands::{appliance, kitchen, worktop};
+use plancraft_model::{ApplianceKind, CabinetKind, CutoutKind, Level, WallType};
 
 use crate::model::fingerprint;
 use crate::scene::{Item, Point, Shape};
@@ -149,4 +154,59 @@ pub fn worktop_items(level: &Level, types: &[WallType]) -> Vec<Item> {
             stroke: true,
         })
         .collect()
+}
+
+/// Traits d'un appareil (hors plan de travail), en mm du niveau.
+pub fn appliance_strokes(a: &plancraft_model::Appliance) -> Vec<Vec<Point>> {
+    let f = appliance::footprint(a);
+    let mut out = vec![vec![f[0], f[1], f[2], f[3], f[0]]];
+    match a.kind {
+        ApplianceKind::Fridge | ApplianceKind::Freezer => out.push(vec![f[0], f[2]]),
+        ApplianceKind::Dishwasher | ApplianceKind::Hood => {
+            out.push(vec![f[0], f[2]]);
+            out.push(vec![f[1], f[3]]);
+        }
+        ApplianceKind::Oven | ApplianceKind::Microwave => {
+            let (w, d) = (a.width / 2.0, a.depth / 2.0);
+            let k = 40.0_f64.min(w / 3.0).min(d / 3.0);
+            let r = [
+                [-w + k, -d + k],
+                [w - k, -d + k],
+                [w - k, d - k],
+                [-w + k, d - k],
+            ]
+            .map(|q| appliance::to_level_a(a, q));
+            out.push(closed(&r));
+        }
+        ApplianceKind::Hob | ApplianceKind::Sink => {
+            let r = (a.width.min(a.depth) / 4.0) * 0.7;
+            out.push(circle(a.point, r, 24));
+        }
+    }
+    out
+}
+
+/// Éléments de scène de l'électroménager d'un niveau (hors plan de travail).
+pub fn appliance_items(level: &Level) -> Vec<Item> {
+    let mut out = Vec::new();
+    for a in level.appliances.iter().filter(|a| a.worktop_id.is_none()) {
+        let category = if a.kind == ApplianceKind::Hood || a.elevation >= 1000.0 {
+            "appliance_wall"
+        } else {
+            "appliance"
+        };
+        for stroke in appliance_strokes(a) {
+            out.push(Item {
+                text: None,
+                object_id: a.id,
+                level_id: level.id,
+                category: category.into(),
+                version: fingerprint(&stroke),
+                shape: Shape::Polyline(stroke),
+                layers: Vec::new(),
+                stroke: true,
+            });
+        }
+    }
+    out
 }

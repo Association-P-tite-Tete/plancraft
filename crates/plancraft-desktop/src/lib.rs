@@ -41,6 +41,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "inspector-",
     "dialog-unsaved-",
     "tool-",
+    "icon-",
     "status-",
     "log-",
     "panel-library-",

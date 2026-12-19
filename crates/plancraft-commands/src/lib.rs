@@ -35,6 +35,7 @@
 //! ```
 
 pub mod annotation;
+pub mod appliance;
 pub mod autosave;
 pub mod block;
 mod builtin;
@@ -56,6 +57,7 @@ pub mod fs;
 pub mod history;
 pub mod i18n;
 pub mod i18n_catalog;
+pub mod icon;
 pub mod imported;
 pub mod io;
 pub mod kitchen;
@@ -81,6 +83,7 @@ pub mod project;
 pub mod proposal;
 mod registry;
 pub mod regulatory;
+pub mod roof;
 pub mod room;
 pub mod room_label;
 pub mod rules;
@@ -102,6 +105,7 @@ pub mod template;
 pub mod testing;
 pub mod theme;
 pub mod titleblock;
+pub mod trace;
 pub mod underlay;
 pub mod view;
 pub mod view3d;

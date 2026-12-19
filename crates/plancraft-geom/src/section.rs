@@ -155,6 +155,7 @@ pub fn drawing(
         let mut edges = Vec::new();
         for level in &p.levels {
             elevation::walls(p, level, &frame, &mut faces, &mut edges);
+            elevation::roofs(p, level, &frame, &mut faces, &mut edges);
             slabs(p, level, &frame, &mut faces, &mut edges);
         }
         for st in stairs {
@@ -256,6 +257,17 @@ impl Cut {
             thickness: (r[2] - r[0]).min(r[3] - r[1]),
         });
     }
+
+    /// Partie coupée convexe quelconque `[u, z]` (pan de toiture, pignon).
+    fn polygon_part(&mut self, polygon: Vec<Point>, thickness: f64, object_id: ProjectId) {
+        self.occluders.push(polygon.clone());
+        self.parts.push(CutPart {
+            polygon,
+            material_id: None,
+            object_id,
+            thickness,
+        });
+    }
 }
 
 /// Parties coupées le long du segment `a → b` et leurs contours en trait fort.
@@ -313,7 +325,88 @@ fn cut_parts(p: &Project, a: Point, b: Point, frame: &Frame, stairs: &[StairSoli
     for st in stairs {
         stair(st, a, b, &span, &mut cut);
     }
+    for level in &p.levels {
+        roofs(p, level, a, b, frame, &mut cut);
+    }
     cut
+}
+
+/// Toitures coupées d'un niveau (S15.4/REQ-09) : chaque pan traversé donne une bande inclinée
+/// de l'épaisseur du complexe ; chaque mur pignon traversé, sa partie au-dessus du mur.
+fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mut Cut) {
+    for g in crate::roof::level_roofs(p, level) {
+        let vt = g.vertical_thickness;
+        let thickness = vt * g.pitch_deg.to_radians().cos();
+        for (i, pan) in g.pans.iter().enumerate() {
+            for iv in inside_intervals(a, b, std::slice::from_ref(&pan.outline)) {
+                let (mut q0, mut q1) = (lerp2(a, b, iv[0]), lerp2(a, b, iv[1]));
+                let (mut u0, mut u1) = (dot(q0, frame.r), dot(q1, frame.r));
+                if u1 < u0 {
+                    std::mem::swap(&mut q0, &mut q1);
+                    std::mem::swap(&mut u0, &mut u1);
+                }
+                if u1 - u0 < MIN_PART {
+                    continue;
+                }
+                let (t0, t1) = (pan.top(q0), pan.top(q1));
+                let poly = vec![[u0, t0 - vt], [u1, t1 - vt], [u1, t1], [u0, t0]];
+                // Pas de trait au joint de deux pans (faîtage, arêtier).
+                let joint = |q: Point| {
+                    g.pans
+                        .iter()
+                        .enumerate()
+                        .any(|(j, o)| j != i && crate::roof::contains(&o.outline, q))
+                };
+                let (j0, j1) = (joint(q0), joint(q1));
+                for (k, (pa, pb)) in [(0, 1), (1, 2), (2, 3), (3, 0)].into_iter().enumerate() {
+                    if (k == 1 && j1) || (k == 3 && j0) {
+                        continue;
+                    }
+                    out.lines.push(Line {
+                        a: poly[pa],
+                        b: poly[pb],
+                        kind: LineKind::Cut,
+                        object_id: Some(g.roof_id),
+                    });
+                }
+                out.polygon_part(poly, thickness, g.roof_id);
+            }
+        }
+        for gb in &g.gables {
+            let f = &gb.frame;
+            let Some(w) = level.walls.iter().find(|w| w.id == gb.wall_id) else {
+                continue;
+            };
+            let body = f.rect(0.0, w.length(), f.lo, f.hi);
+            for iv in inside_intervals(a, b, std::slice::from_ref(&body)) {
+                let (mut q0, mut q1) = (lerp2(a, b, iv[0]), lerp2(a, b, iv[1]));
+                let (mut u0, mut u1) = (dot(q0, frame.r), dot(q1, frame.r));
+                if u1 < u0 {
+                    std::mem::swap(&mut q0, &mut q1);
+                    std::mem::swap(&mut u0, &mut u1);
+                }
+                if u1 - u0 < MIN_PART {
+                    continue;
+                }
+                let t_of = |q: Point| dot(sub(q, f.origin), f.d);
+                let (z0, z1) = (gb.top_at(t_of(q0)), gb.top_at(t_of(q1)));
+                if z0.max(z1) <= gb.base + MIN_PART {
+                    continue;
+                }
+                let poly = vec![[u0, gb.base], [u1, gb.base], [u1, z1], [u0, z0]];
+                let n = poly.len();
+                for k in 0..n {
+                    out.lines.push(Line {
+                        a: poly[k],
+                        b: poly[(k + 1) % n],
+                        kind: LineKind::Cut,
+                        object_id: Some(gb.wall_id),
+                    });
+                }
+                out.polygon_part(poly, u1 - u0, gb.wall_id);
+            }
+        }
+    }
 }
 
 /// Murs coupés d'un niveau : couches, ouvertures percées, vitrage des fenêtres.

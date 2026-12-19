@@ -1,0 +1,335 @@
+//! Tests de la story S10.3 : électroménager et contrôles d'ergonomie (tableau « Vérification »).
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use plancraft_commands::{registry, CommandError, Env, Registry, Workspace};
+use serde_json::{json, Value};
+
+struct TestEnv(AtomicU64);
+impl Env for TestEnv {
+    fn now_millis(&self) -> i64 {
+        1_796_651_100_000
+    }
+    fn random_bytes(&self) -> [u8; 10] {
+        let mut b = [0u8; 10];
+        b[2..].copy_from_slice(&self.0.fetch_add(1, Ordering::SeqCst).to_be_bytes());
+        b
+    }
+}
+
+struct T {
+    reg: Registry<Workspace>,
+    ws: Workspace,
+    doc: String,
+    l0: String,
+    /// Murs (bas, droite, haut, gauche) de la pièce intérieure 3470 × 2500 : faces intérieures
+    /// en y = 0, x = 3470, y = 2500, x = 0. Le long du mur du bas, la face intérieure va de
+    /// x = 0 (offset 100) à x = 3470 ; le long du mur de gauche, tracé de haut en bas depuis
+    /// y = 2600.
+    walls: Vec<String>,
+}
+
+impl T {
+    fn new() -> Self {
+        let reg = registry();
+        let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+        let doc = reg
+            .execute("project.new", json!({"name": "Cuisine"}), &mut ws)
+            .unwrap()
+            .output["doc"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let l0 = ws.docs[&doc].project.levels[0].id.to_string();
+        let mut t = Self {
+            reg,
+            ws,
+            doc,
+            l0: l0.clone(),
+            walls: Vec::new(),
+        };
+        let out = t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[-100, -100], [3570, -100], [3570, 2600], [-100, 2600]], "closed": true, "thickness": 200}),
+        );
+        t.walls = out["wall_ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_owned())
+            .collect();
+        t
+    }
+    fn exec(&mut self, name: &str, mut input: Value) -> Result<Value, CommandError> {
+        input["doc"] = self.doc.clone().into();
+        self.reg
+            .execute(name, input, &mut self.ws)
+            .map(|o| o.output)
+    }
+    fn run(&mut self, name: &str, input: Value) -> Value {
+        self.exec(name, input)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+    }
+    /// Meuble posé sur la face intérieure du mur `wall`, bord à `offset` le long du tracé.
+    fn on_wall(&mut self, wall: usize, kind: &str, width: f64, offset: f64) -> Value {
+        let w = self.walls[wall].clone();
+        let l0 = self.l0.clone();
+        self.run(
+            "kitchen.cabinet.place",
+            json!({"level_id": l0, "kind": kind, "width_mm": width, "wall_id": w, "side": "left", "offset": offset}),
+        )["cabinet_id"]
+            .clone()
+    }
+    /// Quatre meubles bas de 60 sur le mur du bas, de x = 0 à x = 2400.
+    fn four(&mut self) -> Vec<Value> {
+        (0..4)
+            .map(|i| self.on_wall(0, "base", 600.0, 100.0 + 600.0 * i as f64))
+            .collect()
+    }
+}
+
+impl T {
+    fn place(&mut self, input: Value) -> Result<Value, CommandError> {
+        self.exec("kitchen.appliance.place", input)
+    }
+    fn free(&mut self, kind: &str, point: [f64; 2], rotation: f64) -> Value {
+        let l0 = self.l0.clone();
+        self.place(json!({"kind": kind, "level_id": l0, "point": point, "rotation_deg": rotation}))
+            .unwrap()["appliance_id"]
+            .clone()
+    }
+    fn cabinet_at(&mut self, point: [f64; 2], rotation: f64) -> Value {
+        let l0 = self.l0.clone();
+        self.run(
+            "kitchen.cabinet.place",
+            json!({"level_id": l0, "kind": "base", "width_mm": 600, "point": point, "rotation_deg": rotation}),
+        )["cabinet_id"]
+            .clone()
+    }
+    fn appliances(&mut self) -> Vec<Value> {
+        self.run("kitchen.list", json!({}))["appliances"]
+            .as_array()
+            .unwrap()
+            .clone()
+    }
+    fn check(&mut self, extra: Value) -> Value {
+        self.run("kitchen.check", extra)
+    }
+}
+
+fn of_kind<'a>(issues: &'a Value, kind: &str) -> Vec<&'a Value> {
+    issues["issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["kind"] == kind)
+        .collect()
+}
+
+/// REQ-01 : four dans une colonne : appareil hébergé, à la hauteur de pose d'une colonne ; il
+/// suit son meuble et redevient libre si le meuble disparaît.
+#[test]
+fn req01_four_dans_colonne() {
+    let mut t = T::new();
+    let col = t.on_wall(0, "tall", 600.0, 100.0);
+    let out = t
+        .place(json!({"kind": "oven", "host_cabinet_id": col}))
+        .unwrap();
+    assert_eq!(out["elevation"], 900.0, "{out}");
+    let a = &t.appliances()[0];
+    assert_eq!(a["host_cabinet_id"], col);
+    assert_eq!(a["name"], "Four");
+    t.run(
+        "kitchen.cabinet.update",
+        json!({"cabinet_id": col, "wall_id": t.walls[0].clone(), "side": "left", "offset": 1100}),
+    );
+    let a = &t.appliances()[0];
+    assert!(
+        (a["point"][0].as_f64().unwrap() - 1300.0).abs() < 0.1,
+        "{a}"
+    );
+    t.run("kitchen.cabinet.delete", json!({"cabinet_id": col}));
+    assert!(t.appliances()[0].get("host_cabinet_id").is_none());
+    t.run("history.undo", json!({}));
+    assert_eq!(t.appliances()[0]["host_cabinet_id"], col);
+}
+
+/// REQ-02 : chaque type est accepté.
+#[test]
+fn req02_types() {
+    let mut t = T::new();
+    let kinds = [
+        "hob",
+        "oven",
+        "microwave",
+        "hood",
+        "fridge",
+        "freezer",
+        "dishwasher",
+        "sink",
+    ];
+    for (i, k) in kinds.iter().enumerate() {
+        t.free(k, [800.0 * i as f64, 6000.0], 0.0);
+    }
+    let list = t.appliances();
+    assert_eq!(list.len(), kinds.len());
+    let hood = list.iter().find(|a| a["kind"] == "hood").unwrap();
+    assert_eq!(hood["elevation"], 1650.0);
+}
+
+/// REQ-03 : lave-vaisselle de 60 dans un meuble de 45 : `host_too_small`.
+#[test]
+fn req03_encastrement() {
+    let mut t = T::new();
+    let narrow = t.on_wall(0, "base", 450.0, 100.0);
+    let e = t
+        .place(json!({"kind": "dishwasher", "host_cabinet_id": narrow}))
+        .unwrap_err();
+    assert_eq!(e.code, "host_too_small");
+    let wide = t.on_wall(0, "base", 600.0, 600.0);
+    let out = t
+        .place(json!({"kind": "dishwasher", "host_cabinet_id": wide}))
+        .unwrap();
+    assert_eq!(out["elevation"], 0.0, "au sol : {out}");
+}
+
+/// REQ-04 : plaque sur le plan de travail : découpe créée, retirée avec l'appareil.
+#[test]
+fn req04_decoupe_liee() {
+    let mut t = T::new();
+    let ids = t.four();
+    let wt = t.run("kitchen.worktop.create", json!({"cabinet_ids": ids}))["worktop_id"].clone();
+    let out = t
+        .place(json!({"kind": "hob", "worktop_id": wt, "point": [600, 310]}))
+        .unwrap();
+    let cut = out["cutout_id"].clone();
+    assert!(cut.is_string(), "{out}");
+    assert_eq!(out["elevation"], 908.0, "dessus du plan : {out}");
+    let w = &t.run("kitchen.list", json!({}))["worktops"][0];
+    assert_eq!(w["cutouts"][0]["cutout_id"], cut);
+    assert_eq!(w["cutouts"][0]["kind"], "hob");
+    assert_eq!(w["cutouts"][0]["width"], 560.0);
+    // Évier sans position : au-dessus d'un meuble libre.
+    let sink = t.place(json!({"kind": "sink", "worktop_id": wt})).unwrap();
+    assert!(sink["cutout_id"].is_string(), "{sink}");
+    let id = out["appliance_id"].clone();
+    t.run("kitchen.appliance.delete", json!({"appliance_id": id}));
+    let w = &t.run("kitchen.list", json!({}))["worktops"][0];
+    assert_eq!(w["cutouts"].as_array().unwrap().len(), 1);
+    t.run("history.undo", json!({}));
+    let w = &t.run("kitchen.list", json!({}))["worktops"][0];
+    assert_eq!(w["cutouts"].as_array().unwrap().len(), 2);
+    assert_eq!(t.appliances().len(), 2);
+    // Découpe hors du plan refusée.
+    let e = t
+        .place(json!({"kind": "hob", "worktop_id": wt, "point": [2300, 310]}))
+        .unwrap_err();
+    assert_eq!(e.code, "cutout_outside_worktop");
+}
+
+/// REQ-05 : besoins électriques et en eau.
+#[test]
+fn req05_besoins() {
+    let mut t = T::new();
+    t.free("hob", [0.0, 6000.0], 0.0);
+    t.free("sink", [1000.0, 6000.0], 0.0);
+    t.free("dishwasher", [2000.0, 6000.0], 0.0);
+    let list = t.appliances();
+    assert_eq!(list[0]["needs"]["electrical"]["device"], "hob");
+    assert_eq!(list[0]["needs"]["electrical"]["circuit"], "cooking");
+    assert!(list[0]["needs"].get("water").is_none());
+    assert_eq!(list[1]["needs"]["water"]["fixture"], "sink");
+    assert_eq!(list[2]["needs"]["electrical"]["device"], "dishwasher");
+    assert_eq!(list[2]["needs"]["water"]["fixture"], "dishwasher");
+}
+
+/// REQ-06, REQ-09 : îlot à 800 du linéaire, passage réglé à 900 : alerte `clearance`.
+#[test]
+fn req06_req09_degagement() {
+    let mut t = T::new();
+    t.four();
+    for x in [600.0, 1200.0, 1800.0] {
+        t.cabinet_at([x, 1700.0], 180.0);
+    }
+    let out = t.check(json!({"clearance_mm": 900}));
+    assert_eq!(out["category"], "ergonomics");
+    let c = of_kind(&out, "clearance");
+    assert!(!c.is_empty(), "{out}");
+    assert!(
+        c.iter()
+            .all(|i| i["value"] == 800.0 && i["expected"] == 900.0),
+        "{out}"
+    );
+    assert!(c.iter().all(|i| i["severity"] == "recommendation"));
+    let out = t.check(json!({"clearance_mm": 700}));
+    assert!(of_kind(&out, "clearance").is_empty(), "{out}");
+}
+
+/// REQ-07 : triangle de 7500 pour une plage 3600–6600 : alerte `triangle`.
+#[test]
+fn req07_triangle() {
+    let mut t = T::new();
+    let s = t.free("sink", [0.0, 5000.0], 0.0);
+    t.free("hob", [2500.0, 5000.0], 0.0);
+    let f = t.free("fridge", [1250.0, 5000.0 + 2_165.063_509_461_097], 0.0);
+    let out = t.check(json!({"triangle_range_mm": [3600, 6600]}));
+    let tr = of_kind(&out, "triangle");
+    assert_eq!(tr.len(), 1, "{out}");
+    assert_eq!(tr[0]["value"], 7500.0);
+    assert_eq!(tr[0]["expected"], json!([3600.0, 6600.0]));
+    assert_eq!(tr[0]["objects"].as_array().unwrap().len(), 3);
+    assert!(tr[0]["objects"].as_array().unwrap().contains(&s));
+    assert!(tr[0]["objects"].as_array().unwrap().contains(&f));
+    let out = t.check(json!({"triangle_range_mm": [3600, 8000]}));
+    assert!(of_kind(&out, "triangle").is_empty());
+}
+
+/// REQ-08 : lave-vaisselle face à une porte de meuble à 500 : alerte `door_clash`.
+#[test]
+fn req08_portes() {
+    let mut t = T::new();
+    let host = t.on_wall(0, "base", 600.0, 1300.0);
+    let dw = t
+        .place(json!({"kind": "dishwasher", "host_cabinet_id": host}))
+        .unwrap()["appliance_id"]
+        .clone();
+    let island = t.cabinet_at([1500.0, 1400.0], 180.0);
+    let out = t.check(json!({}));
+    let clash = of_kind(&out, "door_clash");
+    assert_eq!(clash.len(), 1, "{out}");
+    let objs = clash[0]["objects"].as_array().unwrap();
+    assert!(objs.contains(&dw) && objs.contains(&island), "{out}");
+    // Le meuble hôte ne compte pas : seule la porte de l'appareil s'ouvre.
+    assert!(!objs.contains(&host));
+    // Meuble reculé contre le mur du haut : plus de heurt.
+    t.run(
+        "kitchen.cabinet.update",
+        json!({"cabinet_id": island, "point": [1500, 2200]}),
+    );
+    assert!(of_kind(&t.check(json!({})), "door_clash").is_empty());
+}
+
+/// Contrôles d'entrée : un seul hôte, meuble inconnu, appareil inconnu.
+#[test]
+fn controles() {
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    let e = t.place(json!({"kind": "fridge"})).unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    let e = t
+        .place(json!({"kind": "fridge", "level_id": l0}))
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input", "point manquant");
+    let e = t
+        .place(json!({"kind": "oven", "host_cabinet_id": "0196a8f2-0000-7000-8000-00000000ffff"}))
+        .unwrap_err();
+    assert_eq!(e.code, "cabinet_not_found");
+    let e = t
+        .exec(
+            "kitchen.appliance.delete",
+            json!({"appliance_id": "0196a8f2-0000-7000-8000-00000000ffff"}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "appliance_not_found");
+}

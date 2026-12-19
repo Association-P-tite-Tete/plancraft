@@ -3730,6 +3730,7 @@ dependencies = [
  "plancraft-io",
  "plancraft-model",
  "plancraft-rules",
+ "plancraft-trace",
  "schemars 1.2.3",
  "serde",
  "serde_json",
@@ -3880,6 +3881,16 @@ dependencies = [
  "schemars 1.2.3",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "plancraft-trace"
+version = "0.0.1"
+dependencies = [
+ "plancraft-geom",
+ "plancraft-model",
+ "schemars 1.2.3",
+ "serde",
 ]
 
 [[package]]
