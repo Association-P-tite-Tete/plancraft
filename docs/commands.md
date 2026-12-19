@@ -56,9 +56,10 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
+| Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
 | Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.model`](#importmodel) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
-| Cuisine (`kitchen.*`) | [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
+| Cuisine (`kitchen.*`) | [`kitchen.appliance.delete`](#kitchenappliancedelete), [`kitchen.appliance.place`](#kitchenapplianceplace), [`kitchen.appliance.restore`](#kitchenappliancerestore), [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.check`](#kitchencheck), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
@@ -68,6 +69,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
 | Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore) |
 | Modes simple et avancé (`mode.*`) | [`mode.get`](#modeget), [`mode.set`](#modeset) |
+| Modèle (`model.*`) | [`model.compare`](#modelcompare) |
 | Objets (`object.*`) | [`object.delete`](#objectdelete), [`object.get`](#objectget), [`object.move`](#objectmove), [`object.resize`](#objectresize), [`object.restore`](#objectrestore), [`object.rotate`](#objectrotate), [`object.set_layer`](#objectset_layer), [`object.update`](#objectupdate) |
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
@@ -77,6 +79,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
+| Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.generate`](#roofgenerate), [`roof.list`](#rooflist), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist), [`rules.packs.list`](#rulespackslist), [`rules.packs.load`](#rulespacksload) |
@@ -93,7 +96,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
-| Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.import`](#underlayimport), [`underlay.update`](#underlayupdate) |
+| Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
@@ -2557,6 +2560,73 @@ Erreurs : `command_not_found`, `invalid_input`, `unknown_language`.
 
 Schéma : [`commands/i18n.catalog.schema.json`](commands/i18n.catalog.schema.json)
 
+## Jeu d'icônes (`icon.*`)
+
+Jeu d'icônes de l'application : `assets/icons` (règles de dessin dans `assets/icons/README.md`),
+décrit par `assets/icons/manifest.json`, embarqué à la compilation. Les interfaces chargent une
+icône par identifiant (composant `apps/shared/ui/Icon.svelte`) et lisent son nom dans la clé de
+traduction `icon-<id>-name`. Le contrôle `scripts/checks/icons_lint.py` vérifie en CI le manifeste,
+la grille `0 0 32 32`, l'absence de texte et les couleurs (valeurs de `design/tokens.json`).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `icon.list` | read | Liste les icônes du jeu de l'application : identifiant, style (calque, pastille, volume), fichier, famille et couleur d'accent ; filtre possible par style ou famille. |
+
+### `icon.list`
+
+**read** : Liste les icônes du jeu de l'application : identifiant, style (calque, pastille, volume), fichier, famille et couleur d'accent ; filtre possible par style ou famille.
+
+- En bref : entrée `{style?, family?}` (`style` = `calque`, `pastille` ou `volume` ; `family` telle qu'écrite dans le manifeste) ; sortie `{icons: [{id, style, file, family, accent}]}` dans l'ordre du manifeste ; lecture seule
+- Le libellé français du manifeste n'est pas renvoyé : le nom affiché vient de la clé `icon-<id>-name` de la langue choisie
+- Erreur : `invalid_input` (style ou famille inconnus)
+- Story : S14.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `family` | texte ou `null` | non | Seulement cette famille (telle qu'écrite dans le manifeste). |
+| `style` | `calque`, `pastille`, `volume` ou `null` | non | Seulement ce style. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `icons` | tableau de Icon | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command icon.list '{"family":"Eau"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "icons": [
+    {
+      "accent": "#0B6BCB",
+      "family": "Eau",
+      "file": "outils/drop.svg",
+      "id": "drop",
+      "style": "calque"
+    },
+    {
+      "accent": "#0B6BCB",
+      "family": "Eau",
+      "file": "outils/drain.svg",
+      "id": "drain",
+      "style": "calque"
+    }
+  ]
+}
+```
+
+Schéma : [`commands/icon.list.schema.json`](commands/icon.list.schema.json)
+
 ## Imports (`import.*`)
 
 Fichiers d'autres logiciels posés dans le projet ouvert.
@@ -2739,11 +2809,15 @@ façades générés.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `kitchen.appliance.delete` | write | Supprime un appareil électroménager et sa découpe. |
+| `kitchen.appliance.place` | write | Pose un appareil électroménager dans un meuble, sur le plan de travail (avec sa découpe) ou librement. |
+| `kitchen.appliance.restore` | write | Rétablit l'électroménager d'un niveau (annulation). |
 | `kitchen.backsplash.create` | write | Pose une crédence le long des bords du plan de travail contre les murs, jusqu'aux meubles hauts ou à la hauteur donnée. |
 | `kitchen.backsplash.delete` | write | Retire la crédence d'un plan de travail. |
 | `kitchen.cabinet.delete` | write | Supprime un meuble de cuisine. |
 | `kitchen.cabinet.place` | write | Pose un meuble de cuisine (bas, haut, colonne, angle, sous évier, à tiroirs, fileur) d'une largeur standard ou libre ; près d'un mur, il s'y adosse et se colle au meuble voisin. |
 | `kitchen.cabinet.update` | write | Modifie un meuble de cuisine : type, dimensions, façades, position. |
+| `kitchen.check` | read | Contrôle l'ergonomie de la cuisine : passages devant les meubles, triangle évier, plaque, réfrigérateur et portes qui se heurtent. Recommandations, pas des règles. |
 | `kitchen.cutout.add` | write | Perce un plan de travail pour un évier, une plaque ou un autre encastré ; signale une découpe trop près du bord. |
 | `kitchen.cutout.delete` | write | Retire une découpe d'un plan de travail. |
 | `kitchen.list` | read | Liste les meubles de cuisine avec leur type, leurs dimensions, leurs façades et leurs conflits, ainsi que les largeurs standard et les styles. |
@@ -2753,6 +2827,95 @@ façades générés.
 | `kitchen.worktop.delete` | write | Supprime un plan de travail avec ses découpes et sa crédence. |
 | `kitchen.worktop.restore` | write | Rétablit les plans de travail d'un niveau (annulation). |
 | `kitchen.worktop.update` | write | Modifie un plan de travail : meubles couverts, épaisseur, débords, matériau, longueur maximale, distance minimale des découpes. |
+
+### `kitchen.appliance.delete`
+
+**write** : Supprime un appareil électroménager et sa découpe.
+
+- En bref : entrée `{doc, appliance_id}` ; retire l'appareil et sa découpe liée ; sortie `{}` ; inverse : `kitchen.appliance.restore`
+- Erreurs : `doc_not_found`, `appliance_not_found`
+- Story : S10.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `appliance_id` | texte | oui |  |
+| `doc` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `appliance_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/kitchen.appliance.delete.schema.json`](commands/kitchen.appliance.delete.schema.json)
+
+### `kitchen.appliance.place`
+
+**write** : Pose un appareil électroménager dans un meuble, sur le plan de travail (avec sa découpe) ou librement.
+
+- En bref : entrée `{doc, kind, host_cabinet_id? | worktop_id? | level_id?, point?, rotation_deg?, width?, depth?, height?, elevation?, appliance_id?, cutout_id?}` ; un seul hôte : meuble (encastrement), plan de travail (`point` = centre, sinon au-dessus du meuble sous évier ou du premier meuble où la découpe tient) ou niveau (pose libre, `point` obligatoire) ; sortie `{appliance_id, cutout_id?, point, rotation_deg, elevation, warnings}` ; `warnings` = avertissements de la découpe ; inverse : `kitchen.appliance.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `cabinet_not_found`, `worktop_not_found`, `host_too_small` (meuble plus étroit que l'appareil, ou fileur), `cutout_outside_worktop`, `invalid_input`
+- Story : S10.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `appliance_id` | texte ou `null` | non | Identifiants imposés (rejeu de l'historique). |
+| `cutout_id` | texte ou `null` | non |  |
+| `depth` | nombre ou `null` | non |  |
+| `doc` | texte | oui |  |
+| `elevation` | nombre ou `null` | non | Hauteur du dessous en pose libre ; par défaut celle du type (hotte : 1650). |
+| `height` | nombre ou `null` | non |  |
+| `host_cabinet_id` | texte ou `null` | non | Meuble hôte (encastrement). |
+| `kind` | `oven`, `microwave` ou `hob` ou `hood` ou `fridge` ou `freezer` ou `dishwasher` ou `sink` | oui | `hob`, `oven`, `microwave`, `hood`, `fridge`, `freezer`, `dishwasher` ou `sink`. |
+| `level_id` | texte ou `null` | non | Niveau d'un appareil posé librement. |
+| `point` | tableau de nombre ou `null` | non | Centre de l'emprise en mm du niveau (pose libre, ou sur le plan de travail). |
+| `rotation_deg` | nombre ou `null` | non | Orientation en pose libre (0 : le devant regarde vers +y). |
+| `width` | nombre ou `null` | non |  |
+| `worktop_id` | texte ou `null` | non | Plan de travail qui porte l'appareil (plaque, évier) ; `point` en donne le centre, sinon au-dessus d'un meuble couvert libre (le meuble sous évier pour un évier). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `appliance_id` | texte | oui |  |
+| `cutout_id` | texte ou `null` | non | Découpe créée dans le plan de travail (plaque, évier). |
+| `elevation` | nombre | oui |  |
+| `point` | tableau de nombre | oui |  |
+| `rotation_deg` | nombre | oui |  |
+| `warnings` | tableau de WorktopWarning | oui | Avertissements de la découpe (`cutout_too_close_to_edge`). |
+
+Erreurs : `cabinet_not_found`, `command_not_found`, `cutout_outside_worktop`, `doc_not_found`, `host_too_small`, `invalid_input`, `level_not_found`, `worktop_not_found`.
+
+Schéma : [`commands/kitchen.appliance.place.schema.json`](commands/kitchen.appliance.place.schema.json)
+
+### `kitchen.appliance.restore`
+
+**write** : Rétablit l'électroménager d'un niveau (annulation).
+
+- En bref : entrée `{doc, level_id, appliances, worktops?}` ; remet l'électroménager du niveau (et ses plans de travail si donnés) tel quel ; annulation commune ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S10.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `appliances` | tableau de Appliance | oui | Appareils du niveau, tels quels. |
+| `doc` | texte | oui |  |
+| `level_id` | texte | oui |  |
+| `worktops` | tableau de Worktop ou `null` | non | Plans de travail du niveau (découpes liées), s'il faut les remettre aussi. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/kitchen.appliance.restore.schema.json`](commands/kitchen.appliance.restore.schema.json)
 
 ### `kitchen.backsplash.create`
 
@@ -2792,6 +2955,16 @@ Schéma : [`commands/kitchen.backsplash.create.schema.json`](commands/kitchen.ba
 - En bref : entrée `{doc, worktop_id}` ; retire la crédence du plan ; sortie `{}` ; inverse : `kitchen.worktop.restore`
 - Erreurs : `doc_not_found`, `worktop_not_found`
 - Story : S10.2
+
+Électroménager (S10.3). Un appareil (format v45, `levels[].appliances`) est une boîte
+paramétrique : `hob` (plaque), `oven`, `microwave`, `hood` (hotte), `fridge`, `freezer`,
+`dishwasher`, `sink` (évier). Il est encastré dans un meuble (il en suit la position ; posé au
+nu des façades, sur le socle d'un meuble bas, à 900 mm dans une colonne pour un four ; un
+lave-vaisselle est posé au sol), posé sur un plan de travail (plaque et évier y percent leur
+découpe liée) ou posé librement. Dimensions, pose, découpe, porte (battante ou abattante, avec
+son débattement) et besoins électriques (`device`, `circuit`, `height`) et en eau (`fixture`)
+dans `data/kitchen/appliances.json` : valeurs courantes décrites par le projet. Plan : contour et
+repère du type (hotte en tireté) ; 3D : pavé, façade seule pour un appareil encastré.
 
 Entrée :
 
@@ -2914,6 +3087,34 @@ Erreurs : `cabinet_not_found`, `command_not_found`, `doc_not_found`, `invalid_in
 
 Schéma : [`commands/kitchen.cabinet.update.schema.json`](commands/kitchen.cabinet.update.schema.json)
 
+### `kitchen.check`
+
+**read** : Contrôle l'ergonomie de la cuisine : passages devant les meubles, triangle évier, plaque, réfrigérateur et portes qui se heurtent. Recommandations, pas des règles.
+
+- En bref : entrée `{doc, level_id?, clearance_mm?, triangle_range_mm?: [min, max]}` ; recommandations d'ergonomie, pas des règles : passage devant chaque meuble posé au sol ou appareil debout jusqu'à l'obstacle le plus proche (meuble, appareil, mur) inférieur à `clearance_mm` (900 par défaut, mesuré entre façades) ; périmètre évier–plaque–réfrigérateur hors de `triangle_range_mm` (3600 à 6600 par défaut) ; débattements de portes de meubles ou d'appareils qui se recouvrent en plan et en hauteur (la porte d'un meuble qui encastre un appareil ne compte pas) ; sortie `{issues: [{kind: "clearance"|"triangle"|"door_clash", value, expected, objects, level_id, severity: "recommendation"}], category: "ergonomics"}`
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
+- Story : S10.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `clearance_mm` | nombre ou `null` | non | Passage minimal devant les meubles, en mm (900 par défaut). |
+| `doc` | texte | oui |  |
+| `level_id` | texte ou `null` | non |  |
+| `triangle_range_mm` | tableau de nombre ou `null` | non | Plage du périmètre évier–plaque–réfrigérateur, en mm (3600 à 6600 par défaut). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `category` | texte | oui | Toujours `ergonomics` : distinct des contrôles réglementaires (`rules.check`). |
+| `issues` | tableau de Issue | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/kitchen.check.schema.json`](commands/kitchen.check.schema.json)
+
 ### `kitchen.cutout.add`
 
 **write** : Perce un plan de travail pour un évier, une plaque ou un autre encastré ; signale une découpe trop près du bord.
@@ -2974,9 +3175,9 @@ Schéma : [`commands/kitchen.cutout.delete.schema.json`](commands/kitchen.cutout
 
 **read** : Liste les meubles de cuisine avec leur type, leurs dimensions, leurs façades et leurs conflits, ainsi que les largeurs standard et les styles.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{cabinets: [{cabinet_id, level_id, kind, name, width, height, depth, elevation, point, rotation_deg, wall_id?, side?, offset?, fronts, run_id?, conflicts?}], worktops: [{worktop_id, level_id, cabinet_ids, thickness, front_overhang, side_overhangs, material_id?, max_length, min_cutout_edge, top, polygons, joints, cutouts: [{cutout_id, kind, center, width, depth, rotation_deg, polygon}], backsplash?: {backsplash_id, height, height_set?, thickness, material_id?, segments}, warnings?}], worktop_materials: [{id, name, thickness, max_length}], standard_widths, styles}` ; `name` = nom du type dans la langue du projet ; `offset` = bord du meuble le plus proche du départ de son mur ; contour, joints, découpes et crédence des plans de travail calculés à la lecture
+- En bref : entrée `{doc, level_id?}` ; sortie `{cabinets: [{cabinet_id, level_id, kind, name, width, height, depth, elevation, point, rotation_deg, wall_id?, side?, offset?, fronts, run_id?, conflicts?}], worktops: [{worktop_id, level_id, cabinet_ids, thickness, front_overhang, side_overhangs, material_id?, max_length, min_cutout_edge, top, polygons, joints, cutouts: [{cutout_id, kind, center, width, depth, rotation_deg, polygon}], backsplash?: {backsplash_id, height, height_set?, thickness, material_id?, segments}, warnings?}], worktop_materials: [{id, name, thickness, max_length}], appliances: [{appliance_id, level_id, kind, name, point, rotation_deg, width, depth, height, elevation, host_cabinet_id?, worktop_id?, cutout_id?, needs: {electrical?: {device, circuit, height}, water?: {fixture}}}], standard_widths, styles}` ; `name` = nom du type dans la langue du projet ; `offset` = bord du meuble le plus proche du départ de son mur ; contour, joints, découpes et crédence des plans de travail calculés à la lecture
 - Erreurs : `doc_not_found`, `level_not_found`
-- Story : S10.1, S10.2
+- Story : S10.1, S10.2, S10.3
 
 Plans de travail (S10.2). Un plan de travail (format v43, `levels[].worktops`) garde ses réglages
 et la liste des meubles bas qu'il couvre ; son contour se calcule à la lecture : union des emprises
@@ -3009,6 +3210,7 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `appliances` | tableau de ListedAppliance | oui | Électroménager (S10.3), avec ses besoins électriques et en eau. |
 | `cabinets` | tableau de ListedCabinet | oui |  |
 | `standard_widths` | tableau de nombre | oui | Largeurs standard (REQ-03). |
 | `styles` | tableau de Style | oui | Styles de cuisine. |
@@ -3412,6 +3614,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `appliances` | tableau de Appliance ou `null` | non | Électroménager (S10.3), pour rétablir un niveau supprimé. |
 | `cabinets` | tableau de Cabinet ou `null` | non | Meubles de cuisine (S10.1), pour rétablir un niveau supprimé. |
 | `doc` | texte | oui | Document visé. |
 | `electrical_devices` | tableau de ElecDevice ou `null` | non | Appareils électriques (S08.1), pour rétablir un niveau supprimé. |
@@ -3422,6 +3625,7 @@ Entrée :
 | `name` | texte | oui | Nom, unique dans le projet (`R+1`). |
 | `objects` | tableau de PlacedObject ou `null` | non | Objets de bibliothèque (S14.4), pour rétablir un niveau supprimé. |
 | `pipes` | tableau de Pipe ou `null` | non | Tronçons de plomberie (S09.2), pour rétablir un niveau supprimé. |
+| `roofs` | tableau de Roof ou `null` | non | Toitures (S15.4), pour rétablir un niveau supprimé. |
 | `room_counter` | entier ou `null` (min 0) | non | Compteur de pièces à remettre (annulation de `level.delete`). |
 | `rooms` | tableau de Room ou `null` | non | Pièces à remettre sur le niveau (annulation de `level.delete`). |
 | `slab_openings` | tableau de SlabOpening ou `null` | non | Trémies à remettre (annulation de `level.delete`). |
@@ -4274,6 +4478,45 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/mode.set.schema.json`](commands/mode.set.schema.json)
+
+## Modèle (`model.*`)
+
+Contrôles qui portent sur le modèle entier.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `model.compare` | read | Compare le projet à un projet de référence : murs et ouvertures appariés, écart de position de chacun et éléments sans correspondant. |
+
+### `model.compare`
+
+**read** : Compare le projet à un projet de référence : murs et ouvertures appariés, écart de position de chacun et éléments sans correspondant.
+
+- En bref : entrée `{doc, reference_path, level_id?}` ; sortie `{pairs: [{object_id, reference_id, kind, max_deviation_mm, height_deviation_mm?}], unmatched: {ours, reference}, max_deviation_mm}` ; lecture seule
+- Compare les murs et les ouvertures d'un niveau (le premier par défaut) à ceux d'un projet de référence (`.plancraft` ou `project.json`) : niveau homologue par altitude, sinon par rang
+- Murs appariés s'ils sont parallèles (5°), proches (écart latéral au plus l'épaisseur) et se recouvrent d'au moins la moitié du plus court ; écart = plus grand écart des extrémités d'axe ou d'épaisseur. Ouvertures : même famille (porte ou fenêtre), centres à moins d'une largeur ; écart = distance des centres ou différence de largeur ; écart de hauteur à part
+- Sert à mesurer un décalque (banc `tests/eval/trace/`) ou deux variantes d'un projet
+- Erreurs : `file_not_found`, `file_corrupted`, `schema_too_new`, `invalid_project`, `level_not_found`, `io_error`
+- Story : S13.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Niveau du document à comparer ; par défaut tous (le niveau de référence est celui de même altitude, sinon de même rang). |
+| `reference_path` | texte | oui | Projet de référence : archive `.plancraft` ou `project.json` de l'hôte. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `max_deviation_mm` | nombre | oui | Plus grand écart des paires, en mm (0 sans paire). |
+| `pairs` | tableau de ComparedPair | oui |  |
+| `unmatched` | Unmatched | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `file_corrupted`, `file_not_found`, `invalid_input`, `invalid_project`, `io_error`, `level_not_found`, `schema_too_new`.
+
+Schéma : [`commands/model.compare.schema.json`](commands/model.compare.schema.json)
 
 ## Objets (`object.*`)
 
@@ -5925,6 +6168,165 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `proposal_not_found`, `render_unavailable`, `view_not_found`.
 
 Schéma : [`commands/proposal.preview.schema.json`](commands/proposal.preview.schema.json)
+
+## Toitures (`roof.*`)
+
+Toitures simples à deux ou quatre pans posées sur les murs extérieurs (hors cloisons) d'un niveau.
+Seuls les paramètres sont enregistrés (`Level.roofs`) ; pans, faîtage et pignons sont recalculés
+depuis les murs à chaque lecture : la toiture suit les murs qui bougent et la hauteur des pignons
+n'est jamais écrite dans les murs. Rendu en 3D (catégorie `roof`), en façade et en coupe.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `roof.delete` | write | Supprime une toiture ; les murs pignons reprennent leur hauteur. |
+| `roof.generate` | write | Génère une toiture à deux ou quatre pans sur les murs extérieurs d'un niveau : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant. |
+| `roof.list` | read | Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face. |
+| `roof.restore` | write | Rétablit les toitures d'un niveau (annulation). |
+| `roof.update` | write | Modifie une toiture : forme, pente, direction du faîtage, débords, épaisseur, hauteur de base. |
+
+### `roof.delete`
+
+**write** : Supprime une toiture ; les murs pignons reprennent leur hauteur.
+
+- En bref : entrée `{doc, roof_id}` ; sortie `{}` ; les murs pignons reprennent leur hauteur ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`
+- Story : S15.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `roof_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `roof_not_found`.
+
+Schéma : [`commands/roof.delete.schema.json`](commands/roof.delete.schema.json)
+
+### `roof.generate`
+
+**write** : Génère une toiture à deux ou quatre pans sur les murs extérieurs d'un niveau : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant.
+
+- En bref : entrée `{doc, level_id, shape: "gable"|"hip", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, roof_id?}` (défauts : 35°, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified` ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- La pente se donne en degrés ou en pourcentage, jamais les deux ; l'épaisseur se mesure perpendiculairement au pan ; la sous-face passe par la face extérieure des murs à la hauteur de base
+- Erreurs : `doc_not_found`, `level_not_found`, `no_exterior_walls`, `invalid_input` (pente hors de 1 à 80°, deux pentes, débord négatif, épaisseur sous 1 mm, hauteur de base non positive)
+- Story : S15.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `base_height` | nombre ou `null` | non | Hauteur de la sous-face au droit de la face extérieure des murs, en mm depuis le dessus du plancher ; par défaut le haut du plus haut mur extérieur. |
+| `doc` | texte | oui | Document visé. |
+| `eave_overhang` | nombre ou `null` | non | Débord d'égout en mm (400 par défaut). |
+| `level_id` | texte | oui | Niveau dont les murs extérieurs portent la toiture. |
+| `pitch_deg` | nombre ou `null` | non | Pente en degrés (35 par défaut). |
+| `pitch_pct` | nombre ou `null` | non | Pente en pourcentage, à la place de `pitch_deg`. |
+| `ridge_direction_deg` | nombre ou `null` | non | Direction du faîtage en degrés (trigonométrique depuis +x) ; par défaut parallèle au plus grand côté. |
+| `roof_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `shape` | `gable`, `hip` | oui | `gable` (deux pans) ou `hip` (quatre pans). |
+| `thickness` | nombre ou `null` | non | Épaisseur du complexe en mm, perpendiculaire au pan (250 par défaut). |
+| `verge_overhang` | nombre ou `null` | non | Débord de rive en mm (200 par défaut ; deux pans seulement). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `roof_id` | texte | oui |  |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `no_exterior_walls`.
+
+Schéma : [`commands/roof.generate.schema.json`](commands/roof.generate.schema.json)
+
+### `roof.list`
+
+**read** : Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{roofs: [{roof_id, level_id, roof, computed?, error?}]}` ; `computed` = `{rectangle, pans: [{outline, heights}], ridge, eave_z, vertical_thickness, gables: [{wall_id, base, top}], ceiling_planes, warnings}` ; `error` = `no_exterior_walls` quand les murs extérieurs ont disparu
+- `ceiling_planes` se passe tel quel à `ceiling.set` (`planes`) pour dériver le plafond rampant des combles de la sous-face (S04.4)
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S15.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Niveau ; par défaut tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `roofs` | tableau de ListedRoof | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/roof.list.schema.json`](commands/roof.list.schema.json)
+
+### `roof.restore`
+
+**write** : Rétablit les toitures d'un niveau (annulation).
+
+- En bref : entrée `{doc, level_id, roofs}` ; remet les toitures du niveau telles quelles (annulation commune des commandes `roof.*`) ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S15.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui |  |
+| `roofs` | tableau de Roof | oui | Toitures du niveau, telles quelles. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/roof.restore.schema.json`](commands/roof.restore.schema.json)
+
+### `roof.update`
+
+**write** : Modifie une toiture : forme, pente, direction du faîtage, débords, épaisseur, hauteur de base.
+
+- En bref : entrée `{doc, roof_id, shape?, pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, reset?: ["ridge_direction"|"base_height"]}` ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `no_exterior_walls`, `invalid_input`
+- Story : S15.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `base_height` | nombre ou `null` | non |  |
+| `doc` | texte | oui | Document visé. |
+| `eave_overhang` | nombre ou `null` | non |  |
+| `pitch_deg` | nombre ou `null` | non |  |
+| `pitch_pct` | nombre ou `null` | non |  |
+| `reset` | tableau de `ridge_direction`, `base_height` | non | Paramètres à rendre automatiques : `ridge_direction`, `base_height`. |
+| `ridge_direction_deg` | nombre ou `null` | non |  |
+| `roof_id` | texte | oui |  |
+| `shape` | `gable`, `hip` ou `null` | non |  |
+| `thickness` | nombre ou `null` | non |  |
+| `verge_overhang` | nombre ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `roof_id` | texte | oui |  |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
+
+Schéma : [`commands/roof.update.schema.json`](commands/roof.update.schema.json)
 
 ## Pièces (`room.*`)
 
@@ -8315,7 +8717,9 @@ de PDF y est rasterisée à la finesse du zoom.
 | --- | --- | --- |
 | `underlay.calibrate` | write | Cale un calque de fond : deux points de l'image et leur distance réelle donnent l'échelle ; un angle et une ancre l'orientent et le placent. |
 | `underlay.delete` | write | Supprime un calque de fond. |
+| `underlay.detect_lines` | read | Détecte les segments rectilignes d'un calque de fond calé et les regroupe en murs probables (axe, épaisseur), en mm du projet. |
 | `underlay.import` | write | Pose une image (PNG, JPEG, TIFF, WebP) ou une page de PDF comme calque de fond d'un niveau, à décalquer. |
+| `underlay.read_dimensions` | read | Lit les textes de cote d'une page de PDF vectoriel : texte, valeur en mm et position. |
 | `underlay.update` | write | Règle l'opacité, le verrou, la visibilité ou la position d'un calque de fond. |
 
 ### `underlay.calibrate`
@@ -8373,6 +8777,38 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `underlay_not_f
 
 Schéma : [`commands/underlay.delete.schema.json`](commands/underlay.delete.schema.json)
 
+### `underlay.detect_lines`
+
+**read** : Détecte les segments rectilignes d'un calque de fond calé et les regroupe en murs probables (axe, épaisseur), en mm du projet.
+
+- En bref : entrée `{doc, underlay_id, min_length_mm?, angle_snap_deg?}` ; sortie `{source, segments: [{a, b, confidence, kind, width_mm}], wall_candidates: [{axis, thickness_mm, confidence}]}` ; lecture seule, rien n'est créé
+- Le calque doit être calé (`underlay.calibrate`, `mm_per_px` donné à l'import ou à `underlay.update`, ou fond DXF) : sinon `underlay_not_calibrated`. Coordonnées de sortie en mm dans le projet
+- `source` : `vector` (traits du DXF, ou du PDF vectoriel) ou `raster` (image ou PDF numérisé : détecteur de segments a contrario, d'après Grompone von Gioi et al., *LSD: a Line Segment Detector*, IPOL 2012). `kind` : `stroke` (trait fin, axe du trait) ou `edge` (bord d'une surface pleine, mur poché)
+- `min_length_mm` : longueur minimale (100 par défaut) ; `angle_snap_deg` : arrondit les directions au multiple donné (ex. 90 pour un plan orthogonal)
+- Murs candidats : paires de lignes parallèles se faisant face, épaisseur 40 à 700 mm, axes raccordés aux angles. Une aide : l'agent ou l'utilisateur vérifie avant `wall.create`
+- Story : S13.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_snap_deg` | nombre ou `null` (min 0.0, max 180.0) | non | Pas d'angle, en degrés (ex. 90 ou 45) : les segments presque orientés sur un multiple sont redressés (à moins de la moitié du pas, 5° au plus). |
+| `doc` | texte | oui | Document visé. |
+| `min_length_mm` | nombre ou `null` (min 0.0) | non | Longueur minimale des segments rendus, en mm (100 par défaut). |
+| `underlay_id` | texte | oui | Calque de fond calé (`underlay.calibrate`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `segments` | tableau de DetectedSegment | oui | Segments rectilignes, du plus long au plus court. |
+| `source` | `vector`, `raster` | oui |  |
+| `wall_candidates` | tableau de WallCandidateOut | oui | Paires de traits parallèles proches : murs probables, du plus sûr au moins sûr. |
+
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_underlay_file`, `underlay_not_calibrated`, `underlay_not_found`.
+
+Schéma : [`commands/underlay.detect_lines.schema.json`](commands/underlay.detect_lines.schema.json)
+
 ### `underlay.import`
 
 **write** : Pose une image (PNG, JPEG, TIFF, WebP) ou une page de PDF comme calque de fond d'un niveau, à décalquer.
@@ -8390,6 +8826,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `asset_id` | texte ou `null` | non | Ressource déjà chargée dans le document (empreinte SHA-256, `asset.add`). |
+| `calibrated` | booléen ou `null` | non | Calé à l'échelle (S13.1) ; par défaut : vrai si `mm_per_px` est donné. |
 | `doc` | texte | oui | Document visé. |
 | `level_id` | texte | oui | Niveau sous lequel poser le calque. |
 | `lines` | booléen ou `null` | non | Page de PDF vectorielle : importer aussi ses traits comme segments accrochables (REQ-12). |
@@ -8417,6 +8854,32 @@ Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_fo
 
 Schéma : [`commands/underlay.import.schema.json`](commands/underlay.import.schema.json)
 
+### `underlay.read_dimensions`
+
+**read** : Lit les textes de cote d'une page de PDF vectoriel : texte, valeur en mm et position.
+
+- En bref : entrée `{doc, underlay_id}` ; sortie `{dimensions: [{text, value_mm?, position, position_px, angle_deg}]}` ; lecture seule
+- PDF vectoriel seulement (textes de la page) : sinon `underlay_not_vector`. Pour une image, lire les cotes sur l'image elle-même
+- `value_mm` : `4,25` ou `4.25` sans unité = mètres ; `425 cm`, `4250 mm` ; exposant des centimètres `2,50⁵` = 2 505 mm ; un entier sans unité reste sans valeur (centimètres ou millimètres selon le plan)
+- Story : S13.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `underlay_id` | texte | oui | Calque de fond issu d'une page de PDF vectoriel. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dimensions` | tableau de ReadDimension | oui |  |
+
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_underlay_file`, `underlay_not_found`, `underlay_not_vector`.
+
+Schéma : [`commands/underlay.read_dimensions.schema.json`](commands/underlay.read_dimensions.schema.json)
+
 ### `underlay.update`
 
 **write** : Règle l'opacité, le verrou, la visibilité ou la position d'un calque de fond.
@@ -8430,6 +8893,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `calibrated` | booléen ou `null` | non | Calé à l'échelle (S13.1) ; par défaut, donner `mm_per_px` cale le calque. |
 | `doc` | texte | oui | Document visé. |
 | `layers` | objet ou `null` | non | Fond vectoriel (DXF, S12.4/REQ-08) : calques affichés (`true`) ou masqués (`false`), par nom. |
 | `locked` | booléen ou `null` | non | Verrou : un calque verrouillé ne se cale ni ne se déplace. |

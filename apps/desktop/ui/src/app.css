@@ -24,8 +24,5 @@ h2 { font-family: var(--font-title); font-size: 12px; text-transform: uppercase;
 .error { color: var(--warn); margin: 4px 10px; }
 .assistant { color: var(--ok); font-weight: 600; }
 code, .mono { font-family: var(--font-mono); }
-/* Thème sombre : l'encre des icônes devient claire, les teintes des métiers restent repérables. */
-:root[data-theme="dark"] .toolbar img { filter: invert(1) hue-rotate(180deg); }
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="system"] .toolbar img { filter: invert(1) hue-rotate(180deg); }
-}
+/* Thème sombre : l'encre des icônes suit le jeton `ink` (composant Icône, S14.8/REQ-07). */
+

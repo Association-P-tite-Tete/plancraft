@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Rétablit les toitures d'un niveau (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Roof": {
+        "additionalProperties": false,
+        "description": "Toiture simple d'un niveau (S15.4) : elle couvre le contour extérieur des murs du niveau\n(ou son rectangle englobant orienté s'il n'est pas rectangulaire). Longueurs en mm.",
+        "properties": {
+          "base_height": {
+            "description": "Hauteur de la sous-face des pans au droit de la face extérieure des murs, depuis le dessus\ndu plancher du niveau ; absente : hauteur du plus haut mur extérieur.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "eave_overhang": {
+            "description": "Débord d'égout : avancée des pans au-delà de la face extérieure des murs, à l'horizontale.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "pitch_deg": {
+            "description": "Pente de chaque pan, en degrés.",
+            "format": "double",
+            "maximum": 80.0,
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "ridge_direction_deg": {
+            "description": "Direction du faîtage en degrés (trigonométrique depuis +x) ; absente : parallèle au plus\ngrand côté.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "shape": {
+            "$ref": "#/$defs/RoofShape"
+          },
+          "thickness": {
+            "description": "Épaisseur du complexe de toiture, perpendiculaire au pan.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "verge_overhang": {
+            "description": "Débord de rive : avancée des pans au-delà des pignons (deux pans seulement).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "shape",
+          "pitch_deg",
+          "eave_overhang",
+          "verge_overhang",
+          "thickness"
+        ],
+        "type": "object"
+      },
+      "RoofShape": {
+        "description": "Forme d'une toiture simple (S15.4).",
+        "oneOf": [
+          {
+            "const": "gable",
+            "description": "Deux pans, faîtage dans la longueur, murs pignons aux deux bouts.",
+            "type": "string"
+          },
+          {
+            "const": "hip",
+            "description": "Quatre pans (croupes aux deux bouts), sans pignon.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "roofs": {
+        "description": "Toitures du niveau, telles quelles.",
+        "items": {
+          "$ref": "#/$defs/Roof"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "roofs"
+    ],
+    "title": "RestoreInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "roof.restore"
+}

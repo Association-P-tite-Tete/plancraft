@@ -221,6 +221,11 @@ pub fn after_mutation(before: &Workspace, after: &mut Workspace, inverse: Invers
         steps.push(step);
         target_doc = Some(doc);
     }
+    // Électroménager encastré qui suit son meuble (S10.3).
+    for (doc, step) in crate::appliance::sync(before, after) {
+        steps.push(step);
+        target_doc = Some(doc);
+    }
     // Phase active donnée aux objets créés (S16.2/REQ-02).
     for (doc, step) in crate::phase::assign(before, after) {
         steps.push(step);
