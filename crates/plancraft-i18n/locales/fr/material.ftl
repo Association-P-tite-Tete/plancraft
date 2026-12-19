@@ -54,3 +54,6 @@ material-apply-summary = Affecte un matériau à une face d'objet, un objet, une
 material-pick-summary = Pipette : renvoie le matériau effectif d'une face ou d'un objet et la cible dont il vient.
 material-restore-summary = Remet les matériaux et finitions du projet (annulation des commandes de matériaux).
 material-areas-summary = Renvoie la surface couverte par chaque matériau de finition (murs, sols, plafonds, planchers), pour les métrés.
+
+# Caractéristiques thermiques (S19.3)
+material-set-thermal-summary = Enregistre la conductivité thermique λ d'un matériau de couche, ou sa résistance R fournie.

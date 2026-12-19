@@ -1940,6 +1940,40 @@ fn s13_1_fond_cale_v46() {
     assert_eq!(u[2]["calibrated"], true);
 }
 
+/// S19.3 : données thermiques, champ facultatif ; un fichier v48 n'a rien à réécrire.
+#[test]
+fn s19_3_thermique_v49() {
+    let v48 = json!({"levels": []});
+    assert_eq!(plancraft_model::v48_to_v49(v48.clone()).unwrap(), v48);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p).unwrap().get("thermal").is_none(),
+        "vide omis"
+    );
+    p.thermal.materials.insert(
+        "mineral_wool".into(),
+        plancraft_model::MaterialThermal {
+            lambda_w_mk: Some(0.035),
+            r_m2k_w: None,
+        },
+    );
+    p.thermal.heated_rooms.insert(id(90), false);
+    p.thermal.openings.insert(
+        id(91),
+        plancraft_model::OpeningThermal {
+            uw: Some(1.3),
+            sw: Some(0.4),
+        },
+    );
+    let v = serde_json::to_value(&p).unwrap();
+    assert_eq!(
+        v["thermal"]["materials"]["mineral_wool"]["lambda_w_mk"],
+        0.035
+    );
+    let back: Project = serde_json::from_value(v).unwrap();
+    assert_eq!(back, p);
+}
+
 /// S19.1 : équipements de chauffage et de ventilation, champ facultatif ; un fichier v47 n'a
 /// rien à réécrire.
 #[test]

@@ -159,6 +159,9 @@ pub struct Project {
     /// le reste du projet est la variante courante.
     #[serde(default, skip_serializing_if = "crate::variant::Variants::is_empty")]
     pub variants: crate::variant::Variants,
+    /// Données thermiques (S19.3) : conductivités des matériaux, menuiseries, pièces chauffées.
+    #[serde(default, skip_serializing_if = "Thermal::is_empty")]
+    pub thermal: Thermal,
     /// Données d'outils tiers, conservées sans être interprétées.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extensions: Extensions,
@@ -2219,6 +2222,7 @@ impl Project {
             prices: Vec::new(),
             imported_items: Vec::new(),
             variants: crate::variant::Variants::default(),
+            thermal: Thermal::default(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
@@ -3258,6 +3262,57 @@ pub struct MaterialLicense {
     /// Adresse d'origine de la texture.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub source_url: String,
+}
+
+/// Caractéristiques thermiques d'un matériau de couche (S19.3/REQ-01) : conductivité, ou
+/// résistance fournie (qui prime, pour une couche d'épaisseur quelconque : bloc, lame d'air).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MaterialThermal {
+    /// Conductivité thermique λ, en W/(m·K).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub lambda_w_mk: Option<f64>,
+    /// Résistance thermique de la couche, en m²·K/W.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub r_m2k_w: Option<f64>,
+}
+
+/// Caractéristiques thermiques d'une menuiserie (S19.3/REQ-04).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpeningThermal {
+    /// Coefficient de transmission thermique Uw, en W/(m²·K).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub uw: Option<f64>,
+    /// Facteur solaire Sw, de 0 à 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub sw: Option<f64>,
+}
+
+/// Données thermiques du projet (S19.3).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Thermal {
+    /// Par identifiant de matériau (bibliothèque ou projet).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub materials: BTreeMap<String, MaterialThermal>,
+    /// Par identifiant d'ouverture.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub openings: BTreeMap<ProjectId, OpeningThermal>,
+    /// Pièces dont l'état chauffé est donné, par identifiant ; les autres suivent leur usage
+    /// (garage, cave, combles, véranda : non chauffés).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub heated_rooms: BTreeMap<ProjectId, bool>,
+}
+
+impl Thermal {
+    pub fn is_empty(&self) -> bool {
+        self.materials.is_empty() && self.openings.is_empty() && self.heated_rooms.is_empty()
+    }
 }
 
 /// Matériau propre au projet (S06.7/REQ-07).

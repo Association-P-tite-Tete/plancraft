@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Enregistre la conductivité thermique λ d'un matériau de couche, ou sa résistance R fournie.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "lambda_w_mk": {
+        "description": "Conductivité λ en W/(m·K) ; absente avec `r_m2k_w` absent : retire les données.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "material_id": {
+        "description": "Matériau de la bibliothèque ou du projet.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "r_m2k_w": {
+        "description": "Résistance fournie en m²·K/W ; prime sur λ.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "material_id"
+    ],
+    "title": "SetMaterialInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "material_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "material_id"
+    ],
+    "title": "SetMaterialOutput",
+    "type": "object"
+  },
+  "title": "material.set_thermal"
+}

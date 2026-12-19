@@ -14,3 +14,6 @@ opening-kind-tilt-turn = Oscillo-battant
 opening-kind-sliding = Fenêtre coulissante
 opening-kind-fixed = Châssis fixe
 opening-kind-french-door = Porte-fenêtre
+
+# Caractéristiques thermiques (S19.3)
+opening-set-thermal-summary = Enregistre le coefficient Uw et le facteur solaire Sw de fenêtres ou de portes-fenêtres.

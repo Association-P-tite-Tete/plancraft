@@ -105,6 +105,7 @@ pub mod takeoff_shape;
 pub mod template;
 pub mod testing;
 pub mod theme;
+pub mod thermal;
 pub mod titleblock;
 pub mod trace;
 pub mod underlay;

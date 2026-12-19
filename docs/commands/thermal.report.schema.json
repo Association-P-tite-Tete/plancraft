@@ -1,0 +1,380 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les parois déperditives (entre une pièce chauffée et l'extérieur ou une pièce non chauffée) avec leur surface, leur résistance R, leur coefficient U et leur orientation, et les menuiseries qu'elles portent avec Uw et Sw.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ReportInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Boundary": {
+        "description": "Ce qui borde une paroi déperditive du côté froid.",
+        "oneOf": [
+          {
+            "const": "exterior",
+            "description": "Aucune pièce : extérieur.",
+            "type": "string"
+          },
+          {
+            "const": "unheated",
+            "description": "Pièce non chauffée.",
+            "type": "string"
+          }
+        ]
+      },
+      "Layer": {
+        "description": "Couche d'une paroi : matériau et épaisseur en mm (matériau absent pour un mur sans type).",
+        "properties": {
+          "material_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "r_m2k_w": {
+            "description": "Résistance de la couche en m²·K/W ; absente sans λ ni R.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "thickness_mm": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "thickness_mm"
+        ],
+        "type": "object"
+      },
+      "OpeningKind": {
+        "description": "Type d'ouverture : portes (S03.4) et fenêtres (S03.5).",
+        "oneOf": [
+          {
+            "const": "swing",
+            "description": "Porte battante à un vantail.",
+            "type": "string"
+          },
+          {
+            "const": "double_swing",
+            "description": "Porte battante à deux vantaux égaux.",
+            "type": "string"
+          },
+          {
+            "const": "sliding_surface",
+            "description": "Porte coulissante en applique, le vantail glisse le long d'une face du mur.",
+            "type": "string"
+          },
+          {
+            "const": "pocket",
+            "description": "Porte à galandage, le vantail rentre dans un logement du mur.",
+            "type": "string"
+          },
+          {
+            "const": "single",
+            "description": "Fenêtre à un vantail (S03.5).",
+            "type": "string"
+          },
+          {
+            "const": "double",
+            "description": "Fenêtre à deux vantaux.",
+            "type": "string"
+          },
+          {
+            "const": "tilt_turn",
+            "description": "Fenêtre oscillo-battante (un vantail).",
+            "type": "string"
+          },
+          {
+            "const": "sliding",
+            "description": "Fenêtre coulissante (deux vantaux).",
+            "type": "string"
+          },
+          {
+            "const": "fixed",
+            "description": "Châssis fixe.",
+            "type": "string"
+          },
+          {
+            "const": "french_door",
+            "description": "Porte-fenêtre à deux vantaux, allège nulle.",
+            "type": "string"
+          }
+        ]
+      },
+      "ReportRoom": {
+        "properties": {
+          "heated": {
+            "type": "boolean"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id",
+          "level_id",
+          "heated"
+        ],
+        "type": "object"
+      },
+      "ReportWall": {
+        "description": "Portion de mur déperditive (REQ-06).",
+        "properties": {
+          "area_mm2": {
+            "description": "Surface nette (baies déduites), en mm².",
+            "format": "double",
+            "type": "number"
+          },
+          "boundary": {
+            "$ref": "#/$defs/Boundary"
+          },
+          "from": {
+            "description": "Portion le long du tracé, en mm depuis le départ du mur.",
+            "format": "double",
+            "type": "number"
+          },
+          "layers": {
+            "description": "Couches, de l'extérieur vers l'intérieur du mur (face droite vers face gauche).",
+            "items": {
+              "$ref": "#/$defs/Layer"
+            },
+            "type": "array"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "orientation_deg": {
+            "description": "Azimut de la face froide (du chauffé vers le froid), degrés depuis le nord, sens horaire.",
+            "format": "double",
+            "type": "number"
+          },
+          "other_room_id": {
+            "description": "Pièce non chauffée de l'autre côté.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "r_layers_m2k_w": {
+            "description": "Somme des résistances des couches, m²·K/W (absente si une donnée manque).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "r_m2k_w": {
+            "description": "Résistance totale, résistances superficielles comprises.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "room_id": {
+            "description": "Pièce chauffée.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "side": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face du mur côté chauffé."
+          },
+          "thermal_data_missing": {
+            "description": "Une couche n'a ni λ ni R (REQ-07).",
+            "type": "boolean"
+          },
+          "to": {
+            "format": "double",
+            "type": "number"
+          },
+          "u_w_m2k": {
+            "description": "Coefficient de transmission U = 1 / R, W/(m²·K).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall_id",
+          "level_id",
+          "side",
+          "room_id",
+          "boundary",
+          "from",
+          "to",
+          "area_mm2",
+          "layers",
+          "orientation_deg",
+          "thermal_data_missing"
+        ],
+        "type": "object"
+      },
+      "ReportWindow": {
+        "description": "Menuiserie d'une paroi déperditive (REQ-04).",
+        "properties": {
+          "area_mm2": {
+            "format": "double",
+            "type": "number"
+          },
+          "boundary": {
+            "$ref": "#/$defs/Boundary"
+          },
+          "kind": {
+            "$ref": "#/$defs/OpeningKind"
+          },
+          "opening_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "orientation_deg": {
+            "format": "double",
+            "type": "number"
+          },
+          "sw": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "thermal_data_missing": {
+            "description": "Uw absent.",
+            "type": "boolean"
+          },
+          "uw": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opening_id",
+          "wall_id",
+          "kind",
+          "area_mm2",
+          "boundary",
+          "orientation_deg",
+          "thermal_data_missing"
+        ],
+        "type": "object"
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      },
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "rooms": {
+        "description": "Pièces et leur état chauffé.",
+        "items": {
+          "$ref": "#/$defs/ReportRoom"
+        },
+        "type": "array"
+      },
+      "walls": {
+        "items": {
+          "$ref": "#/$defs/ReportWall"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "description": "`thermal_data_missing` (paroi ou menuiserie sans donnée).",
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      },
+      "windows": {
+        "items": {
+          "$ref": "#/$defs/ReportWindow"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "walls",
+      "windows",
+      "rooms",
+      "warnings"
+    ],
+    "title": "ReportOutput",
+    "type": "object"
+  },
+  "title": "thermal.report"
+}
