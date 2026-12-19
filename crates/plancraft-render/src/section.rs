@@ -54,6 +54,7 @@ pub fn section_scene(p: &Project, s: &Section) -> Result<(Scene, [f64; 4]), Comm
             LineKind::Visible => "elevation",
             LineKind::Cut => "elevation_cut",
             LineKind::Level => "level_mark",
+            LineKind::Hidden => "hidden",
         };
         items.push(item(
             l.object_id.unwrap_or_default(),
