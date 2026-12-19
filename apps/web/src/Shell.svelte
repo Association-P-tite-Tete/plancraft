@@ -65,7 +65,12 @@
   }
 
   const typing = (el) => el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA");
+  // Alt maintenu : accrochages suspendus (S24.18/REQ-07).
+  function alt(e) {
+    if (e.key === "Alt") act("web_snap_suspend", { on: e.type === "keydown" });
+  }
   function keydown(e) {
+    if (e.key === "Alt") return alt(e);
     const mod = e.ctrlKey || e.metaKey;
     if (mod && ["z", "y", "s", "o"].includes(e.key.toLowerCase())) {
       e.preventDefault();
@@ -93,9 +98,11 @@
     });
     ro.observe(host);
     window.addEventListener("keydown", keydown);
+    window.addEventListener("keyup", alt);
     return () => {
       ro.disconnect();
       window.removeEventListener("keydown", keydown);
+      window.removeEventListener("keyup", alt);
     };
   });
 

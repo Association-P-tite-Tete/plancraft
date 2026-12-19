@@ -168,6 +168,14 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                     self.shell.refresh();
                 }
             }
+            // Alt maintenu : accrochages suspendus (S24.18/REQ-07).
+            TaoEvent::KeyboardInput { event: k, .. } if k.logical_key == Key::Alt => {
+                drop(st);
+                self.shell
+                    .desktop()
+                    .set_snap_suspended(k.state == ElementState::Pressed);
+                self.shell.refresh();
+            }
             TaoEvent::KeyboardInput { event: k, .. } if k.state == ElementState::Pressed => {
                 drop(st);
                 let key = match &k.logical_key {
@@ -179,6 +187,8 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                     Key::ArrowRight => Some("ArrowRight".to_owned()),
                     Key::ArrowUp => Some("ArrowUp".to_owned()),
                     Key::ArrowDown => Some("ArrowDown".to_owned()),
+                    Key::F9 => Some("F9".to_owned()),
+                    Key::F10 => Some("F10".to_owned()),
                     other => other.to_text().map(str::to_owned),
                 };
                 if let Some(key) = key {

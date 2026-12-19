@@ -100,6 +100,7 @@ pub mod sheet;
 pub mod site;
 pub mod slab;
 pub mod slab_opening;
+pub mod snap;
 pub mod spreadsheet;
 pub mod stair;
 pub mod surface;
