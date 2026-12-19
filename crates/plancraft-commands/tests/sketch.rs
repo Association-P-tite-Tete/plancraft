@@ -145,6 +145,23 @@ fn req01_bloc_nomme() {
         )
         .unwrap_err();
     assert_eq!(e.code, "invalid_polygon");
+    // Nom fait d'espaces refusé, à la création comme à la modification.
+    let e = t
+        .exec(
+            "sketch.create",
+            json!({"level_id": l0, "name": "   ", "points": [[0, 0], [100, 0], [100, 100], [0, 100]]}),
+        )
+        .unwrap_err();
+    assert_eq!(
+        (e.code.as_str(), e.path.as_str()),
+        ("invalid_input", "/name")
+    );
+    let id = t.block("Séjour", "living", 0.0, 0.0, 5000.0, 4000.0);
+    let e = t
+        .exec("sketch.update", json!({"block_id": id, "name": " "}))
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    assert_eq!(t.blocks()[0]["name"], json!("Séjour"));
 }
 
 #[test]

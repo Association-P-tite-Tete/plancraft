@@ -30,6 +30,17 @@ fn block_not_found(id: ProjectId) -> CommandError {
         .at("/block_id")
 }
 
+/// Nom sans les espaces autour ; vide, il est refusé.
+fn block_name(name: &str) -> Result<String, CommandError> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(CommandError::new("invalid_input")
+            .param("reason", "empty_name")
+            .at("/name"));
+    }
+    Ok(name.to_owned())
+}
+
 fn invalid_polygon(path: &str) -> CommandError {
     CommandError::new("invalid_polygon").at(path)
 }
@@ -151,6 +162,7 @@ impl Mutation<Workspace> for SketchCreate {
         input: CreateBlockInput,
         ws: &mut Workspace,
     ) -> Result<Done<BlockOutput>, CommandError> {
+        let name = block_name(&input.name)?;
         let id = input.block_id.unwrap_or_else(|| ws.new_id());
         let p = &mut ws.doc_mut(&input.doc)?.project;
         if find(p, id).is_ok() {
@@ -164,7 +176,7 @@ impl Mutation<Workspace> for SketchCreate {
         let area_mm2 = geom::area(&points);
         level.sketch_blocks.push(SketchBlock {
             id,
-            name: input.name.trim().to_owned(),
+            name,
             polygon: points.clone(),
             usage: input.usage,
         });
@@ -235,6 +247,7 @@ impl Mutation<Workspace> for SketchUpdate {
     ) -> Result<Done<BlockOutput>, CommandError> {
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let (li, bi) = find(p, input.block_id)?;
+        let name = input.name.as_deref().map(block_name).transpose()?;
         let level = &mut p.levels[li];
         let points = match &input.points {
             Some(pts) => Some(place(level, Some(input.block_id), pts, input.snap)?),
@@ -245,8 +258,8 @@ impl Mutation<Workspace> for SketchUpdate {
         if let Some(pts) = points {
             b.polygon = pts;
         }
-        if let Some(n) = input.name {
-            b.name = n.trim().to_owned();
+        if let Some(n) = name {
+            b.name = n;
         }
         if let Some(u) = input.usage {
             b.usage = u;
