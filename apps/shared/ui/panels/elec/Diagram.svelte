@@ -18,6 +18,6 @@
 
 <style>
   svg { width: 100%; height: auto; background: var(--paper, #fff); }
-  line { stroke: var(--ink, #15202b); stroke-width: 0.25; }
-  text { fill: var(--ink, #15202b); font-family: var(--font-body, sans-serif); }
+  line { stroke: var(--ink); stroke-width: 0.25; }
+  text { fill: var(--ink); font-family: var(--font-body, sans-serif); }
 </style>
