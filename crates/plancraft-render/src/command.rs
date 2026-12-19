@@ -718,7 +718,8 @@ impl Query<Workspace> for View3dPick {
 }
 
 /// Registre complet : commandes du projet et `view.render`. Le navigateur a le même registre
-/// que le bureau (S14.22/REQ-08) : ses images passent par le rendu logiciel.
+/// que le bureau (S14.22/REQ-08), sauf [`DESKTOP_ONLY`] : ses images passent par le rendu
+/// logiciel.
 pub fn registry() -> Registry<Workspace> {
     let mut reg = plancraft_commands::registry();
     reg.register_query(ViewRender::new(Adapter::Auto))
@@ -728,6 +729,13 @@ pub fn registry() -> Registry<Workspace> {
         .expect("export.pdf valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
         .expect("view.export valide");
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        reg.register_query(crate::hd::RenderImage::new(Adapter::Auto))
+            .expect("render.image valide");
+        reg.register_query(crate::hd::RenderPanorama::new(Adapter::Auto))
+            .expect("render.panorama valide");
+    }
     reg.register_query(crate::dxf::ExportDxf)
         .expect("export.dxf valide");
     reg.register_query(crate::export3d::ExportGltf)
@@ -745,8 +753,9 @@ pub fn registry() -> Registry<Workspace> {
     reg
 }
 
-/// Requêtes du bureau absentes du navigateur : aucune depuis S14.22 (REQ-08).
-pub const DESKTOP_ONLY: &[&str] = &[];
+/// Requêtes du bureau absentes du navigateur : depuis S14.22 (REQ-08), seulement les rendus
+/// haute définition de S06.5 (ombres et tuiles du moteur 3D, sans rendu logiciel).
+pub const DESKTOP_ONLY: &[&str] = &["render.image", "render.panorama"];
 
 /// Taille des aperçus de validation (S02.7/REQ-02), en pixels.
 pub const PREVIEW_SIZE: [u32; 2] = [640, 480];

@@ -2,6 +2,7 @@
   "tools": {
     "select": null,
     "wall": "wall.create",
+    "partition": "partition.create",
     "place": "library.place",
     "dimension": "dimension.create",
     "section": "section.create",
@@ -10,15 +11,16 @@
   "profiles": {
     "simple": {
       "marks": ["simple"],
-      "tools": ["select", "wall", "place"],
+      "tools": ["select", "wall", "partition", "place"],
       "defaults": {
         "wall.create": { "alignment": "center" },
-        "wall.update": { "alignment": "center" }
+        "wall.update": { "alignment": "center" },
+        "partition.create": { "alignment": "center" }
       }
     },
     "advanced": {
       "marks": ["simple", "advanced"],
-      "tools": ["select", "wall", "place", "dimension", "section", "layer"],
+      "tools": ["select", "wall", "partition", "place", "dimension", "section", "layer"],
       "defaults": {}
     }
   }

@@ -140,7 +140,7 @@ fn req04_grille_et_fond_transparent() {
 
 #[test]
 fn req08_liste_du_bureau_complete_dans_le_navigateur() {
-    assert!(DESKTOP_ONLY.is_empty());
+    assert_eq!(DESKTOP_ONLY, ["render.image", "render.panorama"]);
     let names = registry().names();
     for n in [
         "export.pdf",
