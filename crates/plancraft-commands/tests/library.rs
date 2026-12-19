@@ -552,7 +552,10 @@ mod s22_9 {
         let bath = found(&out, "bathtub-170");
         assert_eq!(bath["name"], "Baignoire 170 × 75");
         assert_eq!(bath["matched_lang"], "en");
-        let out = query("library.search", json!({"query": "baignoire", "lang": "fr"}));
+        let out = query(
+            "library.search",
+            json!({"query": "baignoire", "lang": "fr"}),
+        );
         assert_eq!(found(&out, "bathtub-170")["matched_lang"], "fr");
         // Catégorie.
         let none = query(
