@@ -2150,6 +2150,13 @@
           },
           "type": "array"
         },
+        "sketch_blocks": {
+          "description": "Blocs de pièces de l'esquisse (S13.6) : contours intérieurs, à convertir en murs et\npièces par `sketch.convert`.",
+          "items": {
+            "$ref": "#/$defs/SketchBlock"
+          },
+          "type": "array"
+        },
         "slab_openings": {
           "description": "Trémies du niveau (S04.2) : elles percent toutes les couches de tous les planchers du\nniveau qu'elles recouvrent.",
           "items": {
@@ -4488,13 +4495,6 @@
       "additionalProperties": false,
       "description": "Terrain du projet (S20.1). Altitudes en mm dans le système de nivellement NGF (INV-8),\narrondies au millimètre.",
       "properties": {
-        "features": {
-          "description": "Éléments du terrain : accès, stationnement, clôtures, arbres, raccordements (S20.3).",
-          "items": {
-            "$ref": "#/$defs/SiteFeature"
-          },
-          "type": "array"
-        },
         "geo": {
           "anyOf": [
             {
@@ -4543,13 +4543,6 @@
           ],
           "description": "Parcelle ; une seule par projet (REQ-07)."
         },
-        "plans": {
-          "description": "Vues de plan de masse (S20.3).",
-          "items": {
-            "$ref": "#/$defs/SitePlan"
-          },
-          "type": "array"
-        },
         "reference_buildings": {
           "description": "Emprises des bâtiments existants importées comme contours de référence (S20.2).",
           "items": {
@@ -4560,26 +4553,20 @@
       },
       "type": "object"
     },
-    "SiteFeature": {
+    "SketchBlock": {
       "additionalProperties": false,
-      "description": "Élément du terrain (S20.3/REQ-04), dans le repère du plan.",
+      "description": "Bloc de pièce d'une esquisse (S13.6) : contour intérieur orthogonal d'une future pièce.",
       "properties": {
         "id": {
           "format": "uuid",
           "type": "string"
         },
-        "kind": {
-          "$ref": "#/$defs/SiteFeatureKind"
+        "name": {
+          "description": "Nom donné à la pièce (« Séjour »).",
+          "type": "string"
         },
-        "label": {
-          "description": "Texte affiché à côté du symbole.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "points": {
-          "description": "Un point (position) ou plusieurs (tracé, contour), en mm.",
+        "polygon": {
+          "description": "Contour intérieur `[x, y]` en mm, côtés horizontaux ou verticaux.",
           "items": {
             "items": {
               "format": "double",
@@ -4589,113 +4576,24 @@
             "minItems": 2,
             "type": "array"
           },
-          "minItems": 1,
           "type": "array"
         },
-        "rotation_deg": {
-          "description": "Orientation en degrés, sens trigonométrique depuis +X (accès, stationnement posé).",
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "size_mm": {
-          "description": "Taille en mm (diamètre d'un arbre).",
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "id",
-        "kind",
-        "points"
-      ],
-      "type": "object"
-    },
-    "SiteFeatureKind": {
-      "description": "Nature d'un élément du terrain (S20.3/REQ-04).",
-      "oneOf": [
-        {
-          "const": "access",
-          "description": "Accès au terrain depuis la voie : flèche au point donné, orientée par `rotation_deg`.",
-          "type": "string"
-        },
-        {
-          "const": "parking",
-          "description": "Place de stationnement : rectangle de 2,5 × 5 m au point donné, ou contour dessiné.",
-          "type": "string"
-        },
-        {
-          "const": "fence",
-          "description": "Clôture : ligne brisée.",
-          "type": "string"
-        },
-        {
-          "const": "tree",
-          "description": "Arbre : cercle de `size_mm` de diamètre (4 m par défaut).",
-          "type": "string"
-        },
-        {
-          "const": "water",
-          "description": "Raccordement à l'eau potable : point de branchement, ou tracé depuis le réseau.",
-          "type": "string"
-        },
-        {
-          "const": "electricity",
-          "description": "Raccordement à l'électricité.",
-          "type": "string"
-        },
-        {
-          "const": "sewer",
-          "description": "Raccordement à l'assainissement.",
-          "type": "string"
-        },
-        {
-          "const": "telecom",
-          "description": "Raccordement aux télécommunications.",
-          "type": "string"
-        },
-        {
-          "const": "gas",
-          "description": "Raccordement au gaz.",
-          "type": "string"
-        }
-      ]
-    },
-    "SitePlan": {
-      "additionalProperties": false,
-      "description": "Vue de plan de masse (S20.3) : parcelle, bâti projeté et existant, éléments du terrain,\naltitudes, nord ; retraits cotés sur demande.",
-      "properties": {
-        "id": {
-          "description": "Identifiant stable (sert d'identifiant de vue).",
-          "format": "uuid",
-          "type": "string"
-        },
-        "name": {
-          "description": "Nom affiché.",
-          "minLength": 1,
-          "type": "string"
-        },
-        "scale": {
-          "description": "Dénominateur de l'échelle (200 pour 1:200).",
-          "format": "uint32",
-          "maximum": 100000,
-          "minimum": 1,
-          "type": "integer"
-        },
-        "setbacks": {
-          "description": "Retraits aux limites cotés (`siteplan.setback_dims`), calculés à la lecture.",
-          "type": "boolean"
+        "usage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoomUsage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Usage donné à la pièce."
         }
       },
       "required": [
         "id",
         "name",
-        "scale"
+        "polygon"
       ],
       "type": "object"
     },

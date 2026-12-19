@@ -934,6 +934,10 @@ pub struct Level {
     /// débords et pignons sont recalculés depuis les murs à chaque lecture.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub roofs: Vec<Roof>,
+    /// Blocs de pièces de l'esquisse (S13.6) : contours intérieurs, à convertir en murs et
+    /// pièces par `sketch.convert`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sketch_blocks: Vec<SketchBlock>,
     /// Plans de travail du niveau (S10.2), avec leurs découpes et leur crédence.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub worktops: Vec<Worktop>,
@@ -2108,6 +2112,20 @@ pub enum RoomUsage {
     Other,
 }
 
+/// Bloc de pièce d'une esquisse (S13.6) : contour intérieur orthogonal d'une future pièce.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SketchBlock {
+    pub id: ProjectId,
+    /// Nom donné à la pièce (« Séjour »).
+    pub name: String,
+    /// Contour intérieur `[x, y]` en mm, côtés horizontaux ou verticaux.
+    pub polygon: Vec<[f64; 2]>,
+    /// Usage donné à la pièce.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<RoomUsage>,
+}
+
 /// État d'une pièce.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -2336,6 +2354,7 @@ impl Project {
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
+                sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
             }],

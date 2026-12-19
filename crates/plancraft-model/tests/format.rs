@@ -40,6 +40,7 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
         electrical_devices: Vec::new(),
@@ -63,6 +64,7 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
         electrical_devices: Vec::new(),
@@ -184,6 +186,7 @@ fn req05_aller_retour_par_proprietes() {
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
+                sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
                 electrical_devices: Vec::new(),
@@ -2047,12 +2050,31 @@ fn s15_1_toitures_par_pans_v49() {
     assert_eq!(plancraft_model::v48_to_v49(v48.clone()).unwrap(), v48);
 }
 
-/// S20.2 : parcelle importée (provenance, position géographique, bâtiments existants) relue à
-/// l'identique ; un fichier v48 n'a rien à réécrire.
+/// S13.6 : blocs d'esquisse (format v50), relus à l'identique ; un fichier v49 n'a rien à réécrire.
 #[test]
-fn s20_2_parcelle_importee_v50() {
-    let v49 = json!({"site": {"parcel": {"id": "x", "polygon": []}}});
+fn s13_6_esquisse_v50() {
+    use plancraft_model::{ProjectId, RoomUsage, SketchBlock};
+    let mut p = sample();
+    p.levels[0].sketch_blocks.push(SketchBlock {
+        id: ProjectId::from_u128(401),
+        name: "Séjour".into(),
+        polygon: vec![[0.0, 0.0], [5000.0, 0.0], [5000.0, 4000.0], [0.0, 4000.0]],
+        usage: Some(RoomUsage::Living),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["levels"][0]["sketch_blocks"][0]["usage"], "living");
+    let v49 = json!({"levels": []});
     assert_eq!(plancraft_model::v49_to_v50(v49.clone()).unwrap(), v49);
+}
+
+/// S20.2 : parcelle importée (provenance, position géographique, bâtiments existants) relue à
+/// l'identique ; un fichier v50 n'a rien à réécrire.
+#[test]
+fn s20_2_parcelle_importee_v51() {
+    let v50 = json!({"site": {"parcel": {"id": "x", "polygon": []}}});
+    assert_eq!(plancraft_model::v50_to_v51(v50.clone()).unwrap(), v50);
     let mut p = sample();
     p.site = plancraft_model::Site {
         parcel: Some(plancraft_model::Parcel {
@@ -2085,12 +2107,12 @@ fn s20_2_parcelle_importee_v50() {
     assert_eq!(v["site"]["parcel"]["source"]["contenance_m2"], json!(740.0));
 }
 
-/// S20.3 : éléments du terrain et vues de plan de masse relus à l'identique ; un fichier v48
+/// S20.3 : éléments du terrain et vues de plan de masse relus à l'identique ; un fichier v51
 /// n'a rien à réécrire.
 #[test]
-fn s20_3_plan_de_masse_v51() {
-    let v50 = json!({"site": {}});
-    assert_eq!(plancraft_model::v50_to_v51(v50.clone()).unwrap(), v50);
+fn s20_3_plan_de_masse_v52() {
+    let v51 = json!({"site": {}});
+    assert_eq!(plancraft_model::v51_to_v52(v51.clone()).unwrap(), v51);
     let mut p = sample();
     p.site.features = vec![plancraft_model::SiteFeature {
         id: plancraft_model::ProjectId::from_u128(93),
