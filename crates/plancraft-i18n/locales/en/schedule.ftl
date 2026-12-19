@@ -1,7 +1,7 @@
 # English catalogue, domain "schedule". Fluent format: key = text, variables { $name }.
 
 # Nomenclatures (S17.3)
-schedule-categories-summary = Lists the schedule categories (rooms, doors, windows, electrical devices, plumbing fixtures, furniture) and their properties.
+schedule-categories-summary = Lists the schedule categories (rooms, doors, windows, electrical devices, plumbing fixtures, furniture, appliances, heating and ventilation) and their properties.
 schedule-create-summary = Creates a schedule of one category of objects: chosen columns, sorting, level filter, grouping and numbering.
 schedule-update-summary = Changes a schedule: title, columns, sorting, grouping, levels or numbering.
 schedule-delete-summary = Deletes a schedule and its tables placed on sheets; object marks stay.
@@ -35,3 +35,14 @@ schedule-column-head-height = Head
 schedule-column-shutter = Shutter
 schedule-column-quantity = Gangs
 schedule-quantity = Quantity
+
+# Object schedules (S17.9)
+schedule-category-appliances = Appliances
+schedule-category-hvac = Heating and ventilation
+schedule-column-depth = Depth
+schedule-column-reference = Reference
+schedule-column-connections = Connections
+schedule-column-power = Power
+schedule-column-airflow = Airflow
+schedule-column-volume = Volume (l)
+schedule-outside-room = Outside rooms

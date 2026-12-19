@@ -14,8 +14,11 @@
 //! nomenclature passe (création, modification, renumérotation). Une suppression laisse un trou :
 //! seule `schedule.renumber` renumérote (décision du 2026-12-05).
 //!
-//! Sanitaires et meubles : catégories proposées, vides tant que le modèle n'a pas ces objets
-//! (E09, S14.4).
+//! Objets (S17.9) : meubles (objets de la bibliothèque et meubles de cuisine), sanitaires (avec
+//! leur type et leurs raccordements), électroménager (avec sa puissance) et équipements de
+//! chauffage et de ventilation (avec puissance et débit). Un sanitaire est un objet de la
+//! bibliothèque : il va en `plumbing`, jamais en `furniture` ; un évier de cuisine aussi. La pièce
+//! d'un objet est celle qui contient son point d'insertion, sinon « hors pièce ».
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -44,6 +47,10 @@ pub enum PropKind {
     Area,
     /// Nombre entier.
     Count,
+    /// Puissance en W.
+    Power,
+    /// Débit d'air en m³/h.
+    Airflow,
 }
 
 /// Propriété d'une catégorie.
@@ -111,7 +118,64 @@ const ELECTRICAL: &[Prop] = &[
     },
     t("room"),
 ];
-const OTHER: &[Prop] = &[t("mark"), t("level"), t("name"), t("kind"), t("room")];
+const fn n(key: &'static str, kind: PropKind) -> Prop {
+    Prop { key, kind }
+}
+
+/// Propriétés communes des objets (S17.9/REQ-05).
+const FURNITURE: &[Prop] = &[
+    t("mark"),
+    t("level"),
+    t("room"),
+    t("name"),
+    t("kind"),
+    l("width"),
+    l("depth"),
+    l("height"),
+    t("reference"),
+    n("quantity", PropKind::Count),
+];
+const PLUMBING: &[Prop] = &[
+    t("mark"),
+    t("level"),
+    t("room"),
+    t("name"),
+    t("kind"),
+    t("connections"),
+    l("width"),
+    l("depth"),
+    l("height"),
+    t("reference"),
+    n("quantity", PropKind::Count),
+];
+const APPLIANCES: &[Prop] = &[
+    t("mark"),
+    t("level"),
+    t("room"),
+    t("name"),
+    t("kind"),
+    n("power", PropKind::Power),
+    l("width"),
+    l("depth"),
+    l("height"),
+    t("reference"),
+    n("quantity", PropKind::Count),
+];
+const HVAC: &[Prop] = &[
+    t("mark"),
+    t("level"),
+    t("room"),
+    t("name"),
+    t("kind"),
+    n("power", PropKind::Power),
+    n("airflow", PropKind::Airflow),
+    n("volume", PropKind::Count),
+    l("width"),
+    l("depth"),
+    l("height"),
+    t("reference"),
+    n("quantity", PropKind::Count),
+];
 
 /// Propriétés d'une catégorie (REQ-03), dans l'ordre proposé.
 pub fn properties(c: ScheduleCategory) -> &'static [Prop] {
@@ -120,7 +184,10 @@ pub fn properties(c: ScheduleCategory) -> &'static [Prop] {
         ScheduleCategory::Doors => DOORS,
         ScheduleCategory::Windows => WINDOWS,
         ScheduleCategory::Electrical => ELECTRICAL,
-        ScheduleCategory::Plumbing | ScheduleCategory::Furniture => OTHER,
+        ScheduleCategory::Plumbing => PLUMBING,
+        ScheduleCategory::Furniture => FURNITURE,
+        ScheduleCategory::Appliances => APPLIANCES,
+        ScheduleCategory::Hvac => HVAC,
     }
 }
 
@@ -131,9 +198,14 @@ pub fn default_columns(c: ScheduleCategory) -> &'static [&'static str] {
         ScheduleCategory::Doors => &["mark", "level", "kind", "width", "height", "hinge_side"],
         ScheduleCategory::Windows => &["mark", "level", "kind", "width", "height", "sill"],
         ScheduleCategory::Electrical => &["mark", "level", "kind", "room", "quantity"],
-        ScheduleCategory::Plumbing | ScheduleCategory::Furniture => {
-            &["mark", "level", "name", "kind"]
-        }
+        ScheduleCategory::Plumbing => &["mark", "level", "room", "kind", "connections", "quantity"],
+        ScheduleCategory::Furniture => &[
+            "mark", "level", "room", "name", "width", "depth", "height", "quantity",
+        ],
+        ScheduleCategory::Appliances => &["mark", "level", "room", "kind", "power", "quantity"],
+        ScheduleCategory::Hvac => &[
+            "mark", "level", "room", "kind", "power", "airflow", "quantity",
+        ],
     }
 }
 
@@ -396,11 +468,219 @@ fn objects<'a>(p: &'a Project, c: ScheduleCategory, lang: &str) -> Vec<Obj<'a>> 
                     out.push(o);
                 }
             }
-            // Pas encore d'objets de ces catégories dans le modèle (E09, S14.4).
-            ScheduleCategory::Plumbing | ScheduleCategory::Furniture => {}
+            ScheduleCategory::Plumbing
+            | ScheduleCategory::Furniture
+            | ScheduleCategory::Appliances
+            | ScheduleCategory::Hvac => {
+                for item in things(p, level, c, lang) {
+                    let mut o = base(item.id, [item.at[0], item.at[1] + MARK_OFFSET]);
+                    let room = room_at(level, item.at)
+                        .map(|r| room_name(level, Some(r)))
+                        .unwrap_or_else(|| tr(lang, "schedule-outside-room"));
+                    o.cells.insert("room", text(room));
+                    o.cells.insert("name", text(item.name));
+                    o.cells.insert("kind", text(item.kind));
+                    o.cells.insert("reference", text(item.reference));
+                    o.cells.insert("width", len(item.size[0]));
+                    o.cells.insert("depth", len(item.size[1]));
+                    o.cells.insert("height", len(item.size[2]));
+                    o.cells.insert("quantity", Cell::Num(1.0, "1".into()));
+                    if let Some(c) = item.connections {
+                        o.cells.insert("connections", text(c));
+                    }
+                    for (key, v) in [
+                        ("power", item.power_w),
+                        ("airflow", item.airflow_m3h),
+                        ("volume", item.volume_l),
+                    ] {
+                        let cell = match v {
+                            Some(v) => Cell::Num(v, decimal(v, 0, lang)),
+                            None => Cell::Text(String::new()),
+                        };
+                        o.cells.insert(key, cell);
+                    }
+                    out.push(o);
+                }
+            }
         }
     }
     out
+}
+
+/// Objet posé d'une catégorie d'objets (S17.9), lu dans le modèle.
+struct Thing {
+    id: ProjectId,
+    /// Point d'insertion en plan.
+    at: [f64; 2],
+    name: String,
+    kind: String,
+    /// Article du catalogue ou type paramétrique.
+    reference: String,
+    /// Largeur, profondeur, hauteur posées, en mm.
+    size: [f64; 3],
+    connections: Option<String>,
+    power_w: Option<f64>,
+    airflow_m3h: Option<f64>,
+    volume_l: Option<f64>,
+}
+
+impl Thing {
+    fn new(id: ProjectId, at: [f64; 2], size: [f64; 3]) -> Self {
+        Thing {
+            id,
+            at,
+            name: String::new(),
+            kind: String::new(),
+            reference: String::new(),
+            size,
+            connections: None,
+            power_w: None,
+            airflow_m3h: None,
+            volume_l: None,
+        }
+    }
+}
+
+/// Pièce qui contient `at` (S17.9/REQ-08).
+fn room_at(level: &Level, at: [f64; 2]) -> Option<ProjectId> {
+    level
+        .rooms
+        .iter()
+        .find(|r| plancraft_geom::ceiling::contains(&r.polygon, at))
+        .map(|r| r.id)
+}
+
+/// Objets d'un niveau pour les catégories d'objets (S17.9).
+fn things(p: &Project, level: &Level, c: ScheduleCategory, lang: &str) -> Vec<Thing> {
+    let mut out = Vec::new();
+    match c {
+        ScheduleCategory::Furniture => {
+            // Objets de la bibliothèque qui ne sont pas des sanitaires (REQ-01).
+            for o in &level.objects {
+                if crate::plumbing::fixture_of(o).is_some() {
+                    continue;
+                }
+                let mut x = Thing::new(o.id, o.point, o.size);
+                x.name = crate::library::name(lang, &o.item_id);
+                x.kind = crate::library::item(&o.item_id)
+                    .map(|i| {
+                        tr_or(
+                            lang,
+                            &format!("library-category-{}", i.category),
+                            &i.category,
+                        )
+                    })
+                    .or_else(|| {
+                        p.imported_items
+                            .iter()
+                            .find(|i| i.id == o.item_id)
+                            .map(|i| {
+                                tr_or(
+                                    lang,
+                                    &format!("library-category-{}", i.category),
+                                    &i.category,
+                                )
+                            })
+                    })
+                    .unwrap_or_default();
+                x.reference = o.item_id.clone();
+                out.push(x);
+            }
+            // Meubles de cuisine paramétriques.
+            for k in &level.cabinets {
+                let mut x = Thing::new(k.id, k.point, [k.width, k.depth, k.height]);
+                x.name = enum_label(lang, "kitchen-cabinet-kind", &k.kind);
+                x.kind = x.name.clone();
+                x.reference = format!("cabinet-{}", serde_label(&k.kind));
+                out.push(x);
+            }
+        }
+        ScheduleCategory::Plumbing => {
+            for o in &level.objects {
+                let Some(f) = crate::plumbing::fixture_of(o) else {
+                    continue;
+                };
+                let mut x = Thing::new(o.id, o.point, o.size);
+                x.name = crate::library::name(lang, &o.item_id);
+                x.kind = tr(lang, &format!("plumb-fixture-kind-{}", f.kind.name()));
+                x.reference = o.item_id.clone();
+                x.connections = Some(
+                    f.connections
+                        .iter()
+                        .map(|c| enum_label(lang, "plumb-connection", &c.kind))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                );
+                out.push(x);
+            }
+            // Évier de cuisine posé comme appareil (S10.3).
+            for a in level
+                .appliances
+                .iter()
+                .filter(|a| a.kind == plancraft_model::ApplianceKind::Sink)
+            {
+                let f = crate::plumbing::spec(crate::plumbing::FixtureKind::Sink);
+                let mut x = Thing::new(a.id, a.point, [a.width, a.depth, a.height]);
+                x.name = enum_label(lang, "kitchen-appliance-kind", &a.kind);
+                x.kind = tr(lang, &format!("plumb-fixture-kind-{}", f.kind.name()));
+                x.reference = "appliance-sink".into();
+                x.connections = Some(
+                    f.connections
+                        .iter()
+                        .map(|c| enum_label(lang, "plumb-connection", &c.kind))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                );
+                out.push(x);
+            }
+        }
+        ScheduleCategory::Appliances => {
+            // L'évier de cuisine est un sanitaire : il va en `plumbing`.
+            for a in level
+                .appliances
+                .iter()
+                .filter(|a| a.kind != plancraft_model::ApplianceKind::Sink)
+            {
+                let mut x = Thing::new(a.id, a.point, [a.width, a.depth, a.height]);
+                x.name = enum_label(lang, "kitchen-appliance-kind", &a.kind);
+                x.kind = x.name.clone();
+                x.reference = format!("appliance-{}", serde_label(&a.kind));
+                x.power_w = a.power_w;
+                out.push(x);
+            }
+        }
+        ScheduleCategory::Hvac => {
+            for e in &level.hvac {
+                let mut x = Thing::new(e.id, e.point, e.size);
+                x.name = enum_label(lang, "hvac-type", &e.kind);
+                x.kind = x.name.clone();
+                x.reference = format!("hvac-{}", serde_label(&e.kind));
+                x.power_w = e.power_w;
+                x.airflow_m3h = e.airflow_m3h;
+                x.volume_l = e.volume_l;
+                out.push(x);
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+/// Valeur `snake_case` d'une énumération.
+fn serde_label<T: Serialize>(v: &T) -> String {
+    serde_json::to_value(v)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+/// Traduction de `key`, sinon `raw`.
+fn tr_or(lang: &str, key: &str, raw: &str) -> String {
+    if crate::i18n::has_key(lang, key) || crate::i18n::has_key(crate::i18n::DEFAULT_LANG, key) {
+        tr(lang, key)
+    } else {
+        raw.to_owned()
+    }
 }
 
 /// Surface à deux décimales fixes.
@@ -611,10 +891,18 @@ fn column_label(p: &Project, c: ScheduleCategory, col: &ScheduleColumn, lang: &s
     if let Some(l) = &col.label {
         return l.clone();
     }
-    let base = tr(lang, &format!("schedule-column-{}", dashed(&col.prop)));
+    // Les appareils électriques comptent des postes ; les objets, une quantité (S17.9).
+    let key = if col.prop == "quantity" && c != ScheduleCategory::Electrical {
+        "schedule-quantity".to_owned()
+    } else {
+        format!("schedule-column-{}", dashed(&col.prop))
+    };
+    let base = tr(lang, &key);
     match prop(c, &col.prop).map(|p| p.kind) {
         Some(PropKind::Length) => format!("{base} ({})", unit_suffix(p.display_units.length)),
         Some(PropKind::Area) => format!("{base} (m²)"),
+        Some(PropKind::Power) => format!("{base} (W)"),
+        Some(PropKind::Airflow) => format!("{base} (m³/h)"),
         _ => base,
     }
 }
@@ -685,16 +973,25 @@ pub fn compute(p: &Project, s: &Schedule) -> Table {
         let mark = marks.get(&o.id).cloned().filter(|m| !m.is_empty());
         if s.group {
             // REQ-05 : mêmes valeurs affichées, hors repère.
+            // La quantité s'additionne (S17.9/REQ-06).
             let same = |r: &TableRow| {
                 cols.iter()
                     .zip(r.values.iter().zip(&values))
-                    .all(|(c, (a, b))| c.prop == "mark" || a == b)
+                    .all(|(c, (a, b))| c.prop == "mark" || c.prop == "quantity" || a == b)
             };
             if let Some(r) = rows.iter_mut().find(|r| same(r)) {
                 r.quantity += 1;
                 r.object_ids.push(o.id);
                 r.mark = None;
+                let own = match o.cells.get("quantity") {
+                    Some(Cell::Num(q, _)) => *q,
+                    _ => 1.0,
+                };
                 for (c, v) in cols.iter().zip(r.values.iter_mut()) {
+                    if c.prop == "quantity" {
+                        let total = v.parse::<f64>().unwrap_or(0.0) + own;
+                        *v = decimal(total, 0, &lang);
+                    }
                     if c.prop == "mark" {
                         if let Some(m) = &mark {
                             if v.is_empty() {
@@ -940,7 +1237,7 @@ impl Query<Workspace> for ScheduleCategories {
 pub struct CreateInput {
     /// Document visé.
     pub doc: String,
-    /// `rooms`, `doors`, `windows`, `electrical`, `plumbing` ou `furniture`.
+    /// `rooms`, `doors`, `windows`, `electrical`, `plumbing`, `furniture`, `appliances` ou `hvac`.
     pub category: String,
     /// Titre ; par défaut le nom de la catégorie.
     #[serde(default, skip_serializing_if = "Option::is_none")]
