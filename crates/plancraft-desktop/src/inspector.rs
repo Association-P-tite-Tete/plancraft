@@ -61,6 +61,9 @@ pub struct Form {
     pub fields: Vec<Field>,
     /// Une propriété avancée, masquée en mode simple, a une valeur particulière (S14.3/REQ-09).
     pub advanced_hint: bool,
+    /// État de phase de l'objet (`kept`, `demolished`, `new`) ; absent pour un objet sans
+    /// phase (S14.12/REQ-06).
+    pub phase: Option<&'static str>,
 }
 
 /// Propriété d'identification : le champ obligatoire autre que `doc`.
