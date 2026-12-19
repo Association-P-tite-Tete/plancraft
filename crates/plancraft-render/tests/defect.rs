@@ -1,0 +1,323 @@
+//! S21.3 : photos et désordres placés dans le plan (repère numéroté, photos dans le paquet,
+//! ouverture, flèche de prise de vue, rapport de visite, retrait du GPS, image refusée).
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use hayro_syntax::Pdf;
+use plancraft_commands::{CommandError, Env, IoError, Registry, Workspace};
+use plancraft_io::underlay::{encode_image, Kind, Raster};
+use plancraft_render::command::registry;
+use plancraft_render::Shape;
+use serde_json::{json, Value};
+
+/// Instant fixe, aléa compté, fichiers en mémoire.
+struct TestEnv {
+    ids: AtomicU64,
+    files: Mutex<BTreeMap<String, Vec<u8>>>,
+}
+impl Env for TestEnv {
+    fn now_millis(&self) -> i64 {
+        1_797_156_000_000
+    }
+    fn random_bytes(&self) -> [u8; 10] {
+        let mut b = [0u8; 10];
+        b[2..].copy_from_slice(&self.ids.fetch_add(1, Ordering::SeqCst).to_be_bytes());
+        b
+    }
+    fn read_file(&self, path: &str) -> Result<Vec<u8>, IoError> {
+        self.files
+            .lock()
+            .unwrap()
+            .get(path)
+            .cloned()
+            .ok_or_else(|| IoError {
+                code: "file_not_found",
+                path: path.into(),
+                detail: String::new(),
+            })
+    }
+    fn write_file_atomic(&self, path: &str, bytes: &[u8]) -> Result<(), IoError> {
+        self.files
+            .lock()
+            .unwrap()
+            .insert(path.to_owned(), bytes.to_vec());
+        Ok(())
+    }
+}
+
+struct T {
+    reg: Registry<Workspace>,
+    env: Arc<TestEnv>,
+    ws: Workspace,
+    doc: String,
+    level: String,
+}
+
+/// Photo JPEG `w × h` d'une teinte ; avec `gps`, un segment EXIF de position après SOI.
+fn photo(shade: u8, gps: Option<(f64, f64)>) -> Vec<u8> {
+    let raster = Raster {
+        width: 16,
+        height: 12,
+        rgba: [shade, 100, 50, 255].repeat(16 * 12),
+    };
+    let jpeg = encode_image(&raster, Kind::Jpeg);
+    match gps {
+        None => jpeg,
+        Some((lat, lon)) => {
+            let mut out = jpeg[..2].to_vec();
+            out.extend(plancraft_io::photo::exif_gps_segment(lat, lon));
+            out.extend(&jpeg[2..]);
+            out
+        }
+    }
+}
+
+impl T {
+    fn new() -> Self {
+        let reg = registry();
+        let env = Arc::new(TestEnv {
+            ids: AtomicU64::new(1),
+            files: Mutex::new(BTreeMap::new()),
+        });
+        let mut ws = Workspace::new(env.clone());
+        let doc = reg
+            .execute("project.new", json!({"name": "Visite"}), &mut ws)
+            .unwrap()
+            .output["doc"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let level = ws.docs[&doc].project.levels[0].id.to_string();
+        Self {
+            reg,
+            env,
+            ws,
+            doc,
+            level,
+        }
+    }
+
+    fn file(&self, path: &str, bytes: Vec<u8>) {
+        self.env.files.lock().unwrap().insert(path.into(), bytes);
+    }
+
+    fn run(&mut self, name: &str, mut input: Value) -> Result<Value, CommandError> {
+        if input.get("doc").is_none() {
+            input["doc"] = self.doc.clone().into();
+        }
+        self.reg
+            .execute(name, input, &mut self.ws)
+            .map(|o| o.output)
+    }
+
+    fn ok(&mut self, name: &str, input: Value) -> Value {
+        self.run(name, input)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+    }
+
+    fn project(&self) -> &plancraft_model::Project {
+        &self.ws.docs[&self.doc].project
+    }
+}
+
+#[test]
+fn req01_repere_numerote() {
+    let mut t = T::new();
+    let out = t.ok(
+        "defect.add",
+        json!({"level_id": t.level, "position": [1500.0, 2000.0], "kind": "crack",
+               "severity": 2, "comment": "  Fissure en escalier sous l'appui  "}),
+    );
+    assert_eq!(out["number"], 1);
+    let d = &t.project().defects[0];
+    assert_eq!(d.number, 1);
+    assert_eq!(d.position, [1500.0, 2000.0]);
+    assert_eq!(d.severity, 2);
+    assert_eq!(
+        d.comment.as_deref(),
+        Some("Fissure en escalier sous l'appui")
+    );
+    // Numéro suivant le plus grand : le dernier retiré est repris, les autres restent.
+    let second = t.ok(
+        "defect.add",
+        json!({"level_id": t.level, "position": [0.0, 0.0], "kind": "damp", "severity": 1}),
+    );
+    assert_eq!(second["number"], 2);
+    t.ok("defect.delete", json!({"defect_id": second["defect_id"]}));
+    let third = t.ok(
+        "defect.add",
+        json!({"level_id": t.level, "position": [0.0, 0.0], "kind": "damp", "severity": 3}),
+    );
+    assert_eq!(third["number"], 2);
+    // Gravité hors de 1 à 3 refusée.
+    let e = t
+        .run(
+            "defect.add",
+            json!({"level_id": t.level, "position": [0.0, 0.0], "kind": "damp", "severity": 4}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    // Annulation : le repère disparaît.
+    t.ok("history.undo", json!({}));
+    assert_eq!(t.project().defects.len(), 1);
+}
+
+#[test]
+fn req02_req03_photos_jointes_et_ouverture() {
+    let mut t = T::new();
+    t.file("/visite/p1.jpg", photo(200, None));
+    t.file("/visite/p2.jpg", photo(30, None));
+    let out = t.ok(
+        "defect.add",
+        json!({"level_id": t.level, "position": [0.0, 0.0], "kind": "damp", "severity": 2,
+               "comment": "Traces sous la fenêtre",
+               "photos": ["/visite/p1.jpg", "/visite/p2.jpg"]}),
+    );
+    let ids: Vec<String> = serde_json::from_value(out["photos"].clone()).unwrap();
+    assert_eq!(ids.len(), 2);
+    let d = &t.ws.docs[&t.doc];
+    for id in &ids {
+        assert_eq!(d.project.assets[id].media_type, "image/jpeg");
+        assert!(d.assets.contains_key(id), "octets dans le paquet");
+    }
+    // Ouverture d'un repère : photos et commentaire.
+    let list = t.ok("defect.list", json!({}));
+    let shown = &list["defects"][0];
+    assert_eq!(shown["comment"], "Traces sous la fenêtre");
+    assert_eq!(shown["kind_label"], "Humidité");
+    assert_eq!(shown["photos"][1]["name"], "p2.jpg");
+    // Une photo de plus, puis retrait de la première.
+    t.file("/visite/p3.jpg", photo(90, None));
+    let id = out["defect_id"].clone();
+    t.ok(
+        "defect.update",
+        json!({"defect_id": id, "add_photos": ["/visite/p3.jpg"], "remove_photos": [ids[0]]}),
+    );
+    assert_eq!(t.project().defects[0].photos.len(), 2);
+    t.ok("history.undo", json!({}));
+    assert_eq!(t.project().defects[0].photos, ids);
+    // Désordre inconnu.
+    let e = t
+        .run(
+            "defect.update",
+            json!({"defect_id": "00000000-0000-7000-8000-000000000000", "severity": 1}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "defect_not_found");
+}
+
+#[test]
+fn req04_fleche_de_prise_de_vue() {
+    let mut t = T::new();
+    t.ok(
+        "defect.add",
+        json!({"level_id": t.level, "position": [1000.0, 1000.0], "kind": "crack",
+               "severity": 1, "view_dir_deg": 90.0}),
+    );
+    let items = plancraft_render::defect::plan_items(t.project(), 50);
+    let head = items
+        .iter()
+        .find(|it| it.category == plancraft_render::defect::MARK)
+        .expect("pointe de flèche");
+    let Shape::Polygon(pts) = &head.shape else {
+        panic!("pointe pleine attendue")
+    };
+    // 90° : flèche vers +Y, pointe au-dessus du repère.
+    assert!((pts[0][0] - 1000.0).abs() < 1e-6, "{pts:?}");
+    assert!(pts[0][1] > 1000.0 + plancraft_render::defect::RADIUS_MM * 50.0);
+    // Numéro écrit, sélectionnable.
+    assert!(items.iter().any(|it| it.text.as_deref() == Some("1")));
+    // Sans direction : pas de flèche.
+    let id = t.project().defects[0].id.to_string();
+    t.ok(
+        "defect.update",
+        json!({"defect_id": id, "view_dir_deg": null}),
+    );
+    let items = plancraft_render::defect::plan_items(t.project(), 50);
+    assert!(!items
+        .iter()
+        .any(|it| it.category == plancraft_render::defect::MARK));
+}
+
+fn pdf_text(bytes: &[u8], name: &str) -> Option<String> {
+    let path = std::env::temp_dir().join(format!("plancraft-s21-3-{name}.pdf"));
+    std::fs::write(&path, bytes).unwrap();
+    std::process::Command::new("pdftotext")
+        .arg(&path)
+        .arg("-")
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
+#[test]
+fn req05_req06_rapport_de_visite_sans_gps() {
+    let mut t = T::new();
+    t.file("/visite/gps.jpg", photo(120, Some((47.322, 5.0415))));
+    for (i, kind) in ["crack", "damp", "alignment"].iter().enumerate() {
+        t.ok(
+            "defect.add",
+            json!({"level_id": t.level, "position": [1000.0 * i as f64, 500.0], "kind": kind,
+                   "severity": 1 + i, "comment": format!("Constat {}", i + 1),
+                   "photos": ["/visite/gps.jpg"], "view_dir_deg": 45.0}),
+        );
+    }
+    let out = t.ok("visit.report", json!({"path": "/visite/rapport.pdf"}));
+    // Plan repéré puis trois fiches.
+    assert_eq!(out["pages"], 4);
+    let bytes = t.env.files.lock().unwrap()["/visite/rapport.pdf"].clone();
+    assert_eq!(Pdf::new(bytes.clone()).unwrap().pages().len(), 4);
+    // Les photos ne sont reprises que par leurs pixels : aucun segment EXIF dans le PDF.
+    assert!(!bytes.windows(6).any(|w| w == b"Exif\0\0"));
+    if let Some(text) = pdf_text(&bytes, "sans-gps") {
+        for want in ["Désordre n° 1", "Désordre n° 3", "Fissure", "Constat 2"] {
+            assert!(text.contains(want), "{want} absent : {text}");
+        }
+        assert!(!text.contains("GPS"), "{text}");
+    }
+    // Sur demande, la position est écrite sur les fiches.
+    t.ok(
+        "visit.report",
+        json!({"path": "/visite/gps.pdf", "keep_gps": true}),
+    );
+    let bytes = t.env.files.lock().unwrap()["/visite/gps.pdf"].clone();
+    if let Some(text) = pdf_text(&bytes, "gps") {
+        assert!(text.contains("47.322000"), "{text}");
+    }
+}
+
+#[test]
+fn req07_fichier_non_image_refuse() {
+    let mut t = T::new();
+    t.file("/visite/notes.txt", b"pas une image".to_vec());
+    let e = t
+        .run(
+            "defect.add",
+            json!({"level_id": t.level, "position": [0.0, 0.0], "kind": "other",
+                   "severity": 1, "photos": ["/visite/notes.txt"]}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "unsupported_image");
+    assert_eq!(e.path, "/photos/0");
+    assert!(t.project().defects.is_empty());
+}
+
+#[test]
+fn rejeu_sans_relire_les_photos() {
+    let mut t = T::new();
+    t.file("/visite/p.jpg", photo(10, None));
+    t.ok(
+        "defect.add",
+        json!({"level_id": t.level, "position": [0.0, 0.0], "kind": "wood", "severity": 3,
+               "photos": ["/visite/p.jpg"]}),
+    );
+    // Le fichier n'existe plus : refaire après annulation passe par la ressource.
+    t.env.files.lock().unwrap().remove("/visite/p.jpg");
+    t.ok("history.undo", json!({}));
+    assert!(t.project().defects.is_empty());
+    t.ok("history.redo", json!({}));
+    assert_eq!(t.project().defects[0].photos.len(), 1);
+}

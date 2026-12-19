@@ -120,3 +120,5 @@ error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
 error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
+error-defect-not-found = Defect "{ $defect_id }" does not exist.
+error-unsupported-image = The file "{ $path }" is not a recognised image (PNG, JPEG, WebP, TIFF).
