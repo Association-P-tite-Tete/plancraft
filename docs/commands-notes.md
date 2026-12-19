@@ -865,6 +865,12 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 - En bref : entrée `{doc, angle_deg}` (-360 à 360) ; sortie `{angle_deg}` dans `[0, 360)` ; inverse : `site.restore`
 - Story : S20.1
 
+## site.set_location
+
+- En bref : entrée `{doc, lat, lon, timezone?}` ; sortie `{lat, lon, timezone}` ; inverse : `site.restore`
+- Position arrondie au millionième de degré. Fuseau IANA ; absent : déduit du lieu pour la France métropolitaine et l'outre-mer, sinon fuseau théorique de la longitude (`Etc/GMT±n`, sans heure d'été) : donner le fuseau réel hors de France. Latitude hors de -90 à 90, longitude hors de -180 à 180 ou fuseau inconnu : `invalid_location`. Le nord du projet ne change pas.
+- Story : S06.8
+
 ## site.set_altitude
 
 - En bref : entrée `{doc, ground_ngf_m?: m|null, level0_ngf_m?: m|null}` ; sortie `{ground_ngf_m, level0_ngf_m}` ; inverse : `site.restore`
@@ -881,6 +887,91 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 - En bref : entrée `{doc}` ; sortie `{parcel: {id, polygon, area_mm2, perimeter_mm, area_m2, perimeter_m}|null, north_deg, ground_ngf_m, level0_ngf_m}` ; lecture seule
 - `area_m2` et `perimeter_m` arrondis à 0,01 (affichage, REQ-04).
 - Story : S20.1
+
+## site.parcel.import_cadastre
+
+- En bref : entrée `{doc, parcel_id, buildings?: bool}` (identifiant cadastral à 14 caractères donné par `cadastre.search`) ; sortie `{parcel_id, area_mm2, source, geo, buildings, north_deg}` ; inverse : `site.restore`
+- Remplace la parcelle par son contour officiel du plan cadastral (service WFS de la Géoplateforme de l'IGN, données PCI Express sous Licence Ouverte Etalab 2.0). Coordonnées projetées en Lambert-93 (EPSG:2154 ; outre-mer : UTM, EPSG:5490, 2972, 2975, 4471), puis ramenées au repère du plan en mm autour d'une origine arrondie au mètre, enregistrée dans `site.geo` (gardée si le plan est déjà placé dans la même projection).
+- `area_mm2` : surface du contour ; `source.contenance_m2` : contenance cadastrale (surface fiscale), qui peut en différer. `source` donne aussi la référence, le millésime (`vintage`, édition des données publiée par le service, `null` si illisible), la date d'import et la licence.
+- `buildings: true` : emprises des bâtiments existants qui recouvrent la parcelle d'au moins 1 m², enregistrées comme contours de référence (`site.reference_buildings`, nature `hard` ou `light`) et tracées avec la parcelle ; sans l'option, les contours de référence précédents sont retirés.
+- Nord : posé d'après la convergence des méridiens au centre de la parcelle si le nord du projet n'est pas encore réglé (`north_deg` de la sortie), inchangé sinon (`north_deg: null`).
+- Service injoignable, délai dépassé ou réponse illisible : `cadastre_unreachable` (`service`), projet inchangé ; parcelle inconnue : `parcel_not_found`. Commande longue (tâche MCP).
+- L'historique enregistre le résultat lu : annuler puis rétablir, ou rejouer l'historique, ne refait aucune requête.
+- Story : S20.2
+
+## site.feature.place
+
+- En bref : entrée `{doc, kind, position?: [x, y], points?: [[x, y]…], props?: {rotation_deg?, size_mm?, label?}}` ; sortie `{feature_id}` ; inverse : `site.restore`
+- `kind` : `access` (flèche dont la pointe est à `position`, orientée par `rotation_deg`), `parking` (rectangle de 2,5 × 5 m centré sur `position`, ou contour `points` de 3 sommets ou plus), `fence` (ligne brisée `points`), `tree` (cercle de `size_mm`, 4 m par défaut), raccordements `water`, `electricity`, `sewer`, `telecom`, `gas` (point de branchement `position`, ou tracé `points` depuis le réseau : symbole au premier point, sigle du réseau). Exactement un de `position` ou `points` (`invalid_input` sinon).
+- Story : S20.3
+
+## site.feature.delete
+
+- En bref : entrée `{doc, feature_id}` ; sortie `{}` ; inverse : `site.restore` ; élément inconnu : `feature_not_found`
+- Story : S20.3
+
+# Domaine siteplan : Plan de masse
+
+Plan de masse (S20.3) : vue de la parcelle avec le bâti projeté (emprise au sol après travaux,
+murs et pièces fermées de tous les niveaux, en aplat), le bâti existant (emprise avant travaux
+si elle diffère, bâtiments importés du cadastre, en tirets), les éléments du terrain, l'altitude
+du terrain naturel et celle du niveau 0 (mètres NGF), la flèche nord (nord en haut tant qu'il
+n'est pas réglé). Symboles et textes ont une taille fixe sur le papier (textes de 2,5 mm). Son
+identifiant sert de vue : `view.render`, fenêtre de feuille (`viewport.add`) à son échelle.
+Rangé dans le terrain : toutes les commandes s'annulent par `site.restore`. Sans parcelle :
+`parcel_missing`.
+
+## siteplan.create
+
+- En bref : entrée `{doc, scale?, name?}` (1/200 par défaut, 1/500 proposé, toute échelle de 1 à 100 000) ; sortie `{view_id, scale}` ; inverse : `site.restore`
+- Nom par défaut « Plan de masse », numéroté s'il est pris.
+- Story : S20.3
+
+## siteplan.delete
+
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `site.restore`
+- Story : S20.3
+
+## siteplan.setback_dims
+
+- En bref : entrée `{doc, view_id}` ; sortie `{dimensions: [{facade, boundary, facing, distance_mm, from, to}]}` ; inverse : `site.restore`
+- Une cote par limite (côté `boundary` de la parcelle) : plus courte distance entre ce côté et une arête (`facade`) de l'emprise du bâti projeté, au millimètre, du point `from` de la façade au point `to` de la limite. `facing` : orientation de la limite vue de la parcelle (`N`, `NE`… d'après le nord du projet). Les cotes sont recalculées à chaque rendu ; sans bâti, aucune.
+- Story : S20.3
+
+# Domaine sun : Ensoleillement
+
+Soleil du projet (S06.8) : position calculée par l'algorithme public de la NOAA (d'après
+J. Meeus), à moins de 0,5° de l'algorithme SPA du NREL, réfraction comprise, pour la position
+réglée par `site.set_location`. Azimut compté depuis le nord géographique dans le sens horaire ;
+sur le plan, le nord du projet (`site.set_north`) s'y ajoute. Sans position : `location_missing`.
+Hors périmètre : masques lointains (relief, immeubles voisins), apports solaires.
+
+## sun.set
+
+- En bref : entrée `{doc, datetime}` ; sortie `{datetime, azimuth_deg, elevation_deg, plan_bearing_deg, warnings}` ; inverse : `site.restore`
+- `datetime` : heure locale du fuseau du projet `AAAA-MM-JJTHH:MM[:SS]`, ou avec décalage (`…Z`, `…+02:00`) convertie en heure locale ; une heure sautée au passage à l'heure d'été est prise une heure plus tard. La vue 3D prend alors la lumière et les ombres du soleil à cet instant ; ombres longues comprises quand il est bas.
+- Soleil sous l'horizon : avertissement `sun_below_horizon` et éclairage de nuit (ambiant seul, sans ombre).
+- Story : S06.8
+
+## sun.study
+
+- En bref : entrée `{doc, date, from, to, step_min, camera?, dir, width_px?, height_px?}` ; sortie `{images: [{time, path, azimuth_deg, elevation_deg}]}` ; lecture seule, tâche longue
+- Une image PNG par pas de `from` à `to` compris (heures locales `HH:MM`), vue par la caméra de la vue 3D `camera` (`3d` par défaut), 1280 × 720 pixels par défaut ; 200 images au plus. Fichiers `sun-AAAA-MM-JJ-HHMM.png` dans le dossier `dir`, qui doit exister (sinon `write_failed`). Le réglage de `sun.set` n'est pas modifié.
+- Story : S06.8
+
+# Domaine cadastre : Cadastre
+
+Recherche dans le plan cadastral ouvert français (S20.2), par des services publics sans clé
+d'API : géocodage de la Base Adresse Nationale et parcelles du PCI Express, servis par la
+Géoplateforme de l'IGN (Licence Ouverte Etalab 2.0). Les requêtes passent par l'hôte ; sans
+réseau, `cadastre_unreachable`.
+
+## cadastre.search
+
+- En bref : entrée `{query: "adresse" | "identifiant cadastral" | {insee, section, number}}` ; sortie `{parcels: [{id, address, city, section, number, area_m2, distance_m?}]}` ; lecture seule
+- Adresse : géocodée, puis jusqu'à 5 parcelles les plus proches du point trouvé, de la plus proche à la plus lointaine (`distance_m`), avec l'adresse trouvée. Identifiant cadastral à 14 caractères (espaces et minuscules tolérés) ou référence décomposée : la parcelle elle-même ; section complétée à 2 caractères, numéro à 4 chiffres.
+- `area_m2` : contenance cadastrale. Aucune parcelle : `parcel_not_found` ; service injoignable : `cadastre_unreachable`.
+- Story : S20.2
 
 # Domaine slab_opening : Trémies
 
@@ -2702,7 +2793,15 @@ de style des interfaces en sont générées à la construction (`apps/shared/tok
 Toitures simples à deux ou quatre pans posées sur les murs extérieurs (hors cloisons) d'un niveau.
 Seuls les paramètres sont enregistrés (`Level.roofs`) ; pans, faîtage et pignons sont recalculés
 depuis les murs à chaque lecture : la toiture suit les murs qui bougent et la hauteur des pignons
-n'est jamais écrite dans les murs. Rendu en 3D (catégorie `roof`), en façade et en coupe.
+n'est jamais écrite dans les murs. Rendu en 3D (catégorie `roof`), en façade, en coupe et en plan
+(traits tiretés au-dessus de la coupe ; plan de toiture : style `toiture`).
+
+Toitures par pans (S15.1) : le premier `roof.edge.set` ou `roof.plane.update` fait suivre à la
+toiture le vrai contour des murs (plan en L ou en T), un réglage par côté (`Roof.edges`). Les côtés
+se numérotent depuis le sommet le plus bas puis le plus à gauche, sens trigonométrique, de la même
+façon en toiture simple ; le pan `plane_id` est celui que porte le côté de même numéro. Le dessus
+est le squelette droit pondéré du contour élargi des débords (une vitesse par pente, les pignons
+immobiles) : faîtages, arêtiers et noues en découlent.
 
 ## roof.generate
 
@@ -2732,10 +2831,63 @@ n'est jamais écrite dans les murs. Rendu en 3D (catégorie `roof`), en façade 
 
 ## roof.list
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{roofs: [{roof_id, level_id, roof, computed?, error?}]}` ; `computed` = `{rectangle, pans: [{outline, heights}], ridge, eave_z, vertical_thickness, gables: [{wall_id, base, top}], ceiling_planes, warnings}` ; `error` = `no_exterior_walls` quand les murs extérieurs ont disparu
+- En bref : entrée `{doc, level_id?}` ; sortie `{roofs: [{roof_id, level_id, roof, computed?, error?}]}` ; `computed` = `{rectangle, edges: [{segment, kind, slope_deg, eave_overhang, verge_overhang}], pans: [{plane_id, slope_deg, pieces: [{outline, heights}]}], lines: [{kind, a, b}], dormers: [{id, footprint}], windows: [{id, footprint}], ridge, eave_z, vertical_thickness, gables: [{wall_id, base, top}], ceiling_planes, warnings}` ; `error` = `no_exterior_walls` quand les murs extérieurs ont disparu
+- `lines.kind` : `ridge` (faîtage), `hip` (arêtier), `valley` (noue), `rake` (rive), `eave` (égout) ; avertissements `dormer_out_of_plane` et `opening_out_of_plane` quand une lucarne ou une fenêtre sort de son pan après un changement (elle n'est plus dessinée)
 - `ceiling_planes` se passe tel quel à `ceiling.set` (`planes`) pour dériver le plafond rampant des combles de la sous-face (S04.4)
 - Erreurs : `doc_not_found`, `level_not_found`
-- Story : S15.4
+- Story : S15.4, S15.1
+
+## roof.edge.set
+
+- En bref : entrée `{doc, roof_id, edge_index, kind: "eave"|"gable"|"hip"}` ; fait du côté un égout, un pignon (vertical, mur prolongé) ou une croupe ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `edge_not_found`, `no_exterior_walls`
+- Story : S15.1
+
+## roof.plane.update
+
+- En bref : entrée `{doc, roof_id, plane_id, slope_deg?, eave_overhang_mm?, verge_overhang_mm?}` ; pente du pan (plus de 0, au plus 75°), débord d'égout, débord de rive aux pignons voisins (le plus grand réglé l'emporte) ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- Les égouts restent à la même altitude au droit des murs quelles que soient les pentes ; le pan plat (0°) est hors périmètre
+- Erreurs : `doc_not_found`, `roof_not_found`, `edge_not_found`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- Story : S15.1
+
+# Domaine dormer : Lucarnes
+
+Lucarnes posées sur un pan de toiture, qu'elles percent (S15.1). La position est le milieu du pied
+de la façade, en plan ; la façade est verticale, parallèle à l'égout du pan.
+
+## dormer.create
+
+- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse", position: [x, y], width_mm, height_mm, slope_deg?, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse) ; sortie `{dormer_id}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- Story : S15.1
+
+## dormer.update
+
+- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?}` ; sortie `{dormer_id}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- Story : S15.1
+
+## dormer.delete
+
+- En bref : entrée `{doc, dormer_id}` ; sortie `{}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `dormer_not_found`
+- Story : S15.1
+
+# Domaine roof_window : Fenêtres de toit
+
+Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
+
+## roof_window.place
+
+- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, window_id?}` ; `position` = centre en plan, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
+- Story : S15.1
+
+## roof_window.delete
+
+- En bref : entrée `{doc, window_id}` ; sortie `{}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `opening_not_found`
+- Story : S15.1
 
 
 # Domaine icon : Jeu d'icônes

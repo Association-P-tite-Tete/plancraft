@@ -927,6 +927,84 @@
       ],
       "type": "object"
     },
+    "Dormer": {
+      "additionalProperties": false,
+      "description": "Lucarne (S15.1) : façade verticale parallèle à l'égout du pan, posée sur le pan.",
+      "properties": {
+        "height": {
+          "description": "Hauteur de la façade au-dessus du pan, en mm.",
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/DormerKind"
+        },
+        "plane": {
+          "description": "Pan percé : rang du côté de la toiture qui le porte.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "position": {
+          "description": "Milieu du pied de la façade, en plan `[x, y]` (mm).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "slope_deg": {
+          "description": "Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine), un tiers de celle du\npan (rampante), 15° (chien-assis).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "width": {
+          "description": "Largeur de la façade, en mm.",
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "plane",
+        "kind",
+        "position",
+        "width",
+        "height"
+      ],
+      "type": "object"
+    },
+    "DormerKind": {
+      "description": "Forme d'une lucarne (S15.1).",
+      "oneOf": [
+        {
+          "const": "gable",
+          "description": "Jacobine : toit à deux pans, faîtage perpendiculaire à l'égout, pignon en façade.",
+          "type": "string"
+        },
+        {
+          "const": "shed",
+          "description": "Rampante : toit à un pan dans le sens du pan, moins pentu.",
+          "type": "string"
+        },
+        {
+          "const": "reverse",
+          "description": "Chien-assis : toit à un pan en pente inverse de celle du toit.",
+          "type": "string"
+        }
+      ]
+    },
     "DrawingLayer": {
       "additionalProperties": false,
       "description": "Calque du projet (S01.5). La visibilité dépend de la vue (rangée dans la vue) ; le verrou\nvaut pour tout le projet.",
@@ -1606,6 +1684,31 @@
         "pull"
       ],
       "type": "string"
+    },
+    "GeoReference": {
+      "additionalProperties": false,
+      "description": "Position géographique du repère du plan (S20.2/REQ-03).",
+      "properties": {
+        "crs": {
+          "description": "Système de coordonnées projetées, `EPSG:nnnn` (Lambert-93 : `EPSG:2154`).",
+          "type": "string"
+        },
+        "origin": {
+          "description": "Coordonnées de l'origine du plan dans ce système, en mm (arrondies au mètre) : un point\n`(x, y)` du plan est à `origin + (x, y)` ; +Y vers le nord du quadrillage.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "crs",
+        "origin"
+      ],
+      "type": "object"
     },
     "Guard": {
       "additionalProperties": false,
@@ -2336,6 +2439,37 @@
       ],
       "type": "object"
     },
+    "Location": {
+      "additionalProperties": false,
+      "description": "Position géographique du projet (S06.8/REQ-01).",
+      "properties": {
+        "lat": {
+          "description": "Latitude en degrés (nord positif).",
+          "format": "double",
+          "maximum": 90.0,
+          "minimum": -90.0,
+          "type": "number"
+        },
+        "lon": {
+          "description": "Longitude en degrés (est positif).",
+          "format": "double",
+          "maximum": 180.0,
+          "minimum": -180.0,
+          "type": "number"
+        },
+        "timezone": {
+          "description": "Fuseau horaire IANA, par exemple `Europe/Paris`.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "lat",
+        "lon",
+        "timezone"
+      ],
+      "type": "object"
+    },
     "Lot": {
       "additionalProperties": false,
       "description": "Lot (S05.5) : groupe de pièces d'un ou de plusieurs niveaux, vendu ou décrit ensemble.",
@@ -2888,11 +3022,71 @@
           },
           "minItems": 3,
           "type": "array"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParcelSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Provenance d'une parcelle importée d'un cadastre (S20.2) ; absente si dessinée."
         }
       },
       "required": [
         "id",
         "polygon"
+      ],
+      "type": "object"
+    },
+    "ParcelSource": {
+      "additionalProperties": false,
+      "description": "Provenance d'une parcelle importée (S20.2/REQ-05).",
+      "properties": {
+        "contenance_m2": {
+          "description": "Contenance cadastrale (surface fiscale) en m², distincte de la surface du contour.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "dataset": {
+          "description": "Jeu de données lu.",
+          "type": "string"
+        },
+        "imported_on": {
+          "description": "Date de l'import, `AAAA-MM-JJ` (UTC).",
+          "type": "string"
+        },
+        "licence": {
+          "description": "Licence des données.",
+          "type": "string"
+        },
+        "provider": {
+          "description": "Fournisseur de données : `fr-cadastre` (plan cadastral français, IGN).",
+          "type": "string"
+        },
+        "reference": {
+          "description": "Référence de la parcelle chez le fournisseur (identifiant cadastral à 14 caractères).",
+          "type": "string"
+        },
+        "vintage": {
+          "description": "Millésime (édition) des données, `AAAA-MM-JJ`, s'il est publié.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "provider",
+        "reference",
+        "dataset",
+        "imported_on",
+        "licence"
       ],
       "type": "object"
     },
@@ -3335,6 +3529,35 @@
       ],
       "type": "string"
     },
+    "ReferenceBuilding": {
+      "additionalProperties": false,
+      "description": "Emprise d'un bâtiment existant, contour de référence importé (S20.2/REQ-04).",
+      "properties": {
+        "kind": {
+          "description": "Nature selon la source : `hard` (bâti en dur) ou `light` (construction légère).",
+          "type": "string"
+        },
+        "polygon": {
+          "description": "Contour `[[x, y]…]` en mm dans le repère du plan, sans répéter le premier point.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "polygon",
+        "kind"
+      ],
+      "type": "object"
+    },
     "Regulatory": {
       "additionalProperties": false,
       "description": "Réglages réglementaires du projet (S18.9).",
@@ -3424,11 +3647,25 @@
             "null"
           ]
         },
+        "dormers": {
+          "description": "Lucarnes (S15.1).",
+          "items": {
+            "$ref": "#/$defs/Dormer"
+          },
+          "type": "array"
+        },
         "eave_overhang": {
           "description": "Débord d'égout : avancée des pans au-delà de la face extérieure des murs, à l'horizontale.",
           "format": "double",
           "minimum": 0.0,
           "type": "number"
+        },
+        "edges": {
+          "description": "Réglages par côté (S15.1) : présents, la toiture suit le vrai contour des murs (plan en L,\nen T…) au lieu de son rectangle englobant, un côté par entrée, dans l'ordre du contour\n(sens trigonométrique, depuis le sommet le plus bas puis le plus à gauche).",
+          "items": {
+            "$ref": "#/$defs/RoofEdge"
+          },
+          "type": "array"
         },
         "id": {
           "description": "Identifiant stable (UUID v7).",
@@ -3464,6 +3701,13 @@
           "format": "double",
           "minimum": 0.0,
           "type": "number"
+        },
+        "windows": {
+          "description": "Fenêtres de toit (S15.1).",
+          "items": {
+            "$ref": "#/$defs/RoofWindow"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -3475,6 +3719,63 @@
         "thickness"
       ],
       "type": "object"
+    },
+    "RoofEdge": {
+      "additionalProperties": false,
+      "description": "Réglages d'un côté de toiture et de son pan (S15.1) ; absent : valeur de la toiture.",
+      "properties": {
+        "eave_overhang": {
+          "description": "Débord d'égout du pan, en mm.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/RoofEdgeKind"
+        },
+        "slope_deg": {
+          "description": "Pente du pan, en degrés.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "verge_overhang": {
+          "description": "Débord de rive du pan au-delà des pignons voisins, en mm.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "RoofEdgeKind": {
+      "description": "Type d'un côté de toiture (S15.1).",
+      "oneOf": [
+        {
+          "const": "eave",
+          "description": "Égout : le pan monte depuis ce côté.",
+          "type": "string"
+        },
+        {
+          "const": "gable",
+          "description": "Pignon : le mur monte jusqu'au rampant, pas de pan.",
+          "type": "string"
+        },
+        {
+          "const": "hip",
+          "description": "Croupe : pan d'about, comme un égout sur un petit côté.",
+          "type": "string"
+        }
+      ]
     },
     "RoofShape": {
       "description": "Forme d'une toiture simple (S15.4).",
@@ -3490,6 +3791,52 @@
           "type": "string"
         }
       ]
+    },
+    "RoofWindow": {
+      "additionalProperties": false,
+      "description": "Fenêtre de toit (S15.1) : châssis dans le plan du pan.",
+      "properties": {
+        "height": {
+          "description": "Hauteur dans la pente, en mm.",
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "plane": {
+          "description": "Pan percé : rang du côté de la toiture qui le porte.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "position": {
+          "description": "Centre de la fenêtre, en plan `[x, y]` (mm).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "width": {
+          "description": "Largeur le long de l'égout, en mm.",
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "plane",
+        "position",
+        "width",
+        "height"
+      ],
+      "type": "object"
     },
     "Room": {
       "additionalProperties": false,
@@ -4172,6 +4519,24 @@
       "additionalProperties": false,
       "description": "Terrain du projet (S20.1). Altitudes en mm dans le système de nivellement NGF (INV-8),\narrondies au millimètre.",
       "properties": {
+        "features": {
+          "description": "Éléments du terrain : accès, stationnement, clôtures, arbres, raccordements (S20.3).",
+          "items": {
+            "$ref": "#/$defs/SiteFeature"
+          },
+          "type": "array"
+        },
+        "geo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeoReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Position géographique du plan (S20.2), posée par un import depuis un cadastre."
+        },
         "ground_ngf": {
           "description": "Altitude du terrain naturel, en mm NGF.",
           "format": "double",
@@ -4187,6 +4552,17 @@
             "number",
             "null"
           ]
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Position géographique du projet pour le calcul du soleil (S06.8)."
         },
         "north_deg": {
           "description": "Direction du nord en plan, en degrés dans `[0, 360)`, comptés dans le sens horaire depuis\nl'axe +Y du plan (haut de la feuille) : 0 = nord en haut, 90 = nord à droite.",
@@ -4208,8 +4584,172 @@
             }
           ],
           "description": "Parcelle ; une seule par projet (REQ-07)."
+        },
+        "plans": {
+          "description": "Vues de plan de masse (S20.3).",
+          "items": {
+            "$ref": "#/$defs/SitePlan"
+          },
+          "type": "array"
+        },
+        "reference_buildings": {
+          "description": "Emprises des bâtiments existants importées comme contours de référence (S20.2).",
+          "items": {
+            "$ref": "#/$defs/ReferenceBuilding"
+          },
+          "type": "array"
+        },
+        "sun": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SunSetting"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Instant d'ensoleillement montré en 3D (S06.8) ; absent : lumière par défaut."
         }
       },
+      "type": "object"
+    },
+    "SiteFeature": {
+      "additionalProperties": false,
+      "description": "Élément du terrain (S20.3/REQ-04), dans le repère du plan.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/SiteFeatureKind"
+        },
+        "label": {
+          "description": "Texte affiché à côté du symbole.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "points": {
+          "description": "Un point (position) ou plusieurs (tracé, contour), en mm.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "rotation_deg": {
+          "description": "Orientation en degrés, sens trigonométrique depuis +X (accès, stationnement posé).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "size_mm": {
+          "description": "Taille en mm (diamètre d'un arbre).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "points"
+      ],
+      "type": "object"
+    },
+    "SiteFeatureKind": {
+      "description": "Nature d'un élément du terrain (S20.3/REQ-04).",
+      "oneOf": [
+        {
+          "const": "access",
+          "description": "Accès au terrain depuis la voie : flèche au point donné, orientée par `rotation_deg`.",
+          "type": "string"
+        },
+        {
+          "const": "parking",
+          "description": "Place de stationnement : rectangle de 2,5 × 5 m au point donné, ou contour dessiné.",
+          "type": "string"
+        },
+        {
+          "const": "fence",
+          "description": "Clôture : ligne brisée.",
+          "type": "string"
+        },
+        {
+          "const": "tree",
+          "description": "Arbre : cercle de `size_mm` de diamètre (4 m par défaut).",
+          "type": "string"
+        },
+        {
+          "const": "water",
+          "description": "Raccordement à l'eau potable : point de branchement, ou tracé depuis le réseau.",
+          "type": "string"
+        },
+        {
+          "const": "electricity",
+          "description": "Raccordement à l'électricité.",
+          "type": "string"
+        },
+        {
+          "const": "sewer",
+          "description": "Raccordement à l'assainissement.",
+          "type": "string"
+        },
+        {
+          "const": "telecom",
+          "description": "Raccordement aux télécommunications.",
+          "type": "string"
+        },
+        {
+          "const": "gas",
+          "description": "Raccordement au gaz.",
+          "type": "string"
+        }
+      ]
+    },
+    "SitePlan": {
+      "additionalProperties": false,
+      "description": "Vue de plan de masse (S20.3) : parcelle, bâti projeté et existant, éléments du terrain,\naltitudes, nord ; retraits cotés sur demande.",
+      "properties": {
+        "id": {
+          "description": "Identifiant stable (sert d'identifiant de vue).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "description": "Nom affiché.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "scale": {
+          "description": "Dénominateur de l'échelle (200 pour 1:200).",
+          "format": "uint32",
+          "maximum": 100000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "setbacks": {
+          "description": "Retraits aux limites cotés (`siteplan.setback_dims`), calculés à la lecture.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "scale"
+      ],
       "type": "object"
     },
     "Slab": {
@@ -4488,6 +5028,21 @@
           "type": "string"
         }
       ]
+    },
+    "SunSetting": {
+      "additionalProperties": false,
+      "description": "Instant d'ensoleillement (S06.8/REQ-03).",
+      "properties": {
+        "datetime": {
+          "description": "Date et heure locales au fuseau du projet, `AAAA-MM-JJTHH:MM[:SS]`.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "datetime"
+      ],
+      "type": "object"
     },
     "TakeoffShape": {
       "additionalProperties": false,

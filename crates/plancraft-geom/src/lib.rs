@@ -20,13 +20,17 @@ pub mod annotation;
 pub mod ceiling;
 pub mod dimension;
 pub mod elevation;
+pub mod geo;
 pub mod label;
 pub mod roof;
+pub mod roof_skeleton;
 pub mod rooms;
 pub mod section;
 pub mod site;
+pub mod siteplan;
 pub mod slabs;
 pub mod stairs;
+pub mod sun;
 pub mod temporary;
 pub mod view3d;
 

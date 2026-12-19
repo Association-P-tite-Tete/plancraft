@@ -84,7 +84,15 @@ error-invalid-continuation = La reprise de la demande de validation est invalide
 error-project-changed = Le projet a changé depuis la demande de validation : une nouvelle demande est posée.
 error-test-failure = Échec simulé à l'étape { $step }.
 error-parcel-not-closed = Le contour saisi par cotes ne se referme pas : écart de { $gap_mm } mm (tolérance { $tolerance_mm } mm).
-error-parcel-not-found = Le projet n'a pas de parcelle.
+error-parcel-not-found = { $source ->
+    [cadastre] Aucune parcelle du cadastre ne correspond à « { $query } ».
+   *[other] Le projet n'a pas de parcelle.
+}
+error-parcel-missing = Le projet n'a pas de parcelle : dessinez-la ou importez-la du cadastre avant le plan de masse.
+error-invalid-location = Position invalide ({ $field }) : latitude de -90 à 90°, longitude de -180 à 180°, fuseau horaire IANA connu (par exemple Europe/Paris).
+error-location-missing = Le projet n'est pas placé sur la carte : donnez sa latitude et sa longitude avant de régler le soleil.
+error-feature-not-found = L'élément de terrain « { $feature_id } » n'existe pas.
+error-cadastre-unreachable = Le service du cadastre ({ $service }) ne répond pas : vérifiez la connexion à Internet, puis réessayez.
 error-invalid-length = Valeur « { $text } » illisible : tape une longueur positive ou un calcul simple, par exemple 350-7 ou 120/2.
 error-phase-not-applicable = L'objet « { $object_id } » ne porte pas de phase ici : une pièce suit ses murs, un plancher lié au niveau ou à une pièce ne se supprime pas.
 error-device-not-found = L'appareil électrique « { $device_id } » n'existe pas.
@@ -145,6 +153,11 @@ error-block-not-found = Bloc introuvable : { $block_id }.
 error-invalid-block = Fichier de bloc invalide ({ $detail }).
 error-roof-not-found = La toiture « { $roof_id } » n'existe pas.
 error-no-exterior-walls = Le niveau « { $level_id } » n'a aucun mur extérieur pour porter une toiture.
+error-invalid-slope = La pente d'un pan doit être supérieure à 0° et au plus de 75°.
+error-edge-not-found = La toiture n'a pas de côté numéro { $edge_index }.
+error-dormer-not-found = La lucarne « { $dormer_id } » n'existe pas.
+error-dormer-out-of-plane = La lucarne « { $dormer_id } » sort de son pan de toiture.
+error-opening-out-of-plane = La fenêtre de toit « { $opening_id } » sort de son pan de toiture.
 error-worktop-not-found = Le plan de travail « { $worktop_id } » n'existe pas.
 error-cutout-not-found = La découpe « { $cutout_id } » n'existe pas.
 error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop_id } ».

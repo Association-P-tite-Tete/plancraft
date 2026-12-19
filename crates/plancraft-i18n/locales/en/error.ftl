@@ -55,7 +55,15 @@ error-invalid-continuation = The confirmation continuation is invalid or was alt
 error-project-changed = The project changed since the confirmation request: a new request is issued.
 error-test-failure = Simulated failure at step { $step }.
 error-parcel-not-closed = The outline entered as lengths does not close: gap of { $gap_mm } mm (tolerance { $tolerance_mm } mm).
-error-parcel-not-found = The project has no parcel.
+error-parcel-not-found = { $source ->
+    [cadastre] No cadastral parcel matches “{ $query }”.
+   *[other] The project has no parcel.
+}
+error-parcel-missing = The project has no parcel: draw it or import it from the cadastre before the site plan.
+error-invalid-location = Invalid location ({ $field }): latitude from -90 to 90°, longitude from -180 to 180°, known IANA time zone (for example Europe/Paris).
+error-location-missing = The project is not placed on the map: give its latitude and longitude before setting the sun.
+error-feature-not-found = Site element “{ $feature_id }” does not exist.
+error-cadastre-unreachable = The cadastre service ({ $service }) is not responding: check the Internet connection, then try again.
 error-invalid-length = Cannot read “{ $text }”: type a positive length or a simple calculation, such as 350-7 or 120/2.
 error-phase-not-applicable = Object "{ $object_id }" has no phase here: a room follows its walls, and a floor tied to a level or a room cannot be deleted.
 error-device-not-found = Electrical device "{ $device_id }" does not exist.
@@ -117,6 +125,11 @@ error-block-not-found = Block not found: { $block_id }.
 error-invalid-block = Invalid block file ({ $detail }).
 error-roof-not-found = Roof "{ $roof_id }" does not exist.
 error-no-exterior-walls = Level "{ $level_id }" has no exterior wall to carry a roof.
+error-invalid-slope = A roof plane slope must be above 0° and at most 75°.
+error-edge-not-found = The roof has no side number { $edge_index }.
+error-dormer-not-found = Dormer "{ $dormer_id }" does not exist.
+error-dormer-out-of-plane = Dormer "{ $dormer_id }" goes beyond its roof plane.
+error-opening-out-of-plane = Roof window "{ $opening_id }" goes beyond its roof plane.
 error-worktop-not-found = Worktop "{ $worktop_id }" does not exist.
 error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
 error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".

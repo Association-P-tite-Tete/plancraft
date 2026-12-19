@@ -980,6 +980,96 @@ pub struct Roof {
     /// du plancher du niveau ; absente : hauteur du plus haut mur extérieur.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_height: Option<f64>,
+    /// Réglages par côté (S15.1) : présents, la toiture suit le vrai contour des murs (plan en L,
+    /// en T…) au lieu de son rectangle englobant, un côté par entrée, dans l'ordre du contour
+    /// (sens trigonométrique, depuis le sommet le plus bas puis le plus à gauche).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edges: Vec<RoofEdge>,
+    /// Lucarnes (S15.1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dormers: Vec<Dormer>,
+    /// Fenêtres de toit (S15.1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub windows: Vec<RoofWindow>,
+}
+
+/// Type d'un côté de toiture (S15.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoofEdgeKind {
+    /// Égout : le pan monte depuis ce côté.
+    Eave,
+    /// Pignon : le mur monte jusqu'au rampant, pas de pan.
+    Gable,
+    /// Croupe : pan d'about, comme un égout sur un petit côté.
+    Hip,
+}
+
+/// Réglages d'un côté de toiture et de son pan (S15.1) ; absent : valeur de la toiture.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofEdge {
+    pub kind: RoofEdgeKind,
+    /// Pente du pan, en degrés.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_deg: Option<f64>,
+    /// Débord d'égout du pan, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eave_overhang: Option<f64>,
+    /// Débord de rive du pan au-delà des pignons voisins, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verge_overhang: Option<f64>,
+}
+
+/// Forme d'une lucarne (S15.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DormerKind {
+    /// Jacobine : toit à deux pans, faîtage perpendiculaire à l'égout, pignon en façade.
+    Gable,
+    /// Rampante : toit à un pan dans le sens du pan, moins pentu.
+    Shed,
+    /// Chien-assis : toit à un pan en pente inverse de celle du toit.
+    Reverse,
+}
+
+/// Lucarne (S15.1) : façade verticale parallèle à l'égout du pan, posée sur le pan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Dormer {
+    pub id: ProjectId,
+    /// Pan percé : rang du côté de la toiture qui le porte.
+    pub plane: u32,
+    pub kind: DormerKind,
+    /// Milieu du pied de la façade, en plan `[x, y]` (mm).
+    pub position: [f64; 2],
+    /// Largeur de la façade, en mm.
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    /// Hauteur de la façade au-dessus du pan, en mm.
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
+    /// Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine), un tiers de celle du
+    /// pan (rampante), 15° (chien-assis).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_deg: Option<f64>,
+}
+
+/// Fenêtre de toit (S15.1) : châssis dans le plan du pan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RoofWindow {
+    pub id: ProjectId,
+    /// Pan percé : rang du côté de la toiture qui le porte.
+    pub plane: u32,
+    /// Centre de la fenêtre, en plan `[x, y]` (mm).
+    pub position: [f64; 2],
+    /// Largeur le long de l'égout, en mm.
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    /// Hauteur dans la pente, en mm.
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
 }
 
 /// Forme de métré (S17.2) : polygone fermé (surface en m²) ou polyligne ouverte (longueur en ml,
@@ -2457,6 +2547,53 @@ pub struct Parcel {
     /// côté qui en recoupe un autre.
     #[schemars(length(min = 3))]
     pub polygon: Vec<[f64; 2]>,
+    /// Provenance d'une parcelle importée d'un cadastre (S20.2) ; absente si dessinée.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<ParcelSource>,
+}
+
+/// Provenance d'une parcelle importée (S20.2/REQ-05).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParcelSource {
+    /// Fournisseur de données : `fr-cadastre` (plan cadastral français, IGN).
+    pub provider: String,
+    /// Référence de la parcelle chez le fournisseur (identifiant cadastral à 14 caractères).
+    pub reference: String,
+    /// Jeu de données lu.
+    pub dataset: String,
+    /// Millésime (édition) des données, `AAAA-MM-JJ`, s'il est publié.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vintage: Option<String>,
+    /// Date de l'import, `AAAA-MM-JJ` (UTC).
+    pub imported_on: String,
+    /// Licence des données.
+    pub licence: String,
+    /// Contenance cadastrale (surface fiscale) en m², distincte de la surface du contour.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contenance_m2: Option<f64>,
+}
+
+/// Position géographique du repère du plan (S20.2/REQ-03).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GeoReference {
+    /// Système de coordonnées projetées, `EPSG:nnnn` (Lambert-93 : `EPSG:2154`).
+    pub crs: String,
+    /// Coordonnées de l'origine du plan dans ce système, en mm (arrondies au mètre) : un point
+    /// `(x, y)` du plan est à `origin + (x, y)` ; +Y vers le nord du quadrillage.
+    pub origin: [f64; 2],
+}
+
+/// Emprise d'un bâtiment existant, contour de référence importé (S20.2/REQ-04).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReferenceBuilding {
+    /// Contour `[[x, y]…]` en mm dans le repère du plan, sans répéter le premier point.
+    #[schemars(length(min = 3))]
+    pub polygon: Vec<[f64; 2]>,
+    /// Nature selon la source : `hard` (bâti en dur) ou `light` (construction légère).
+    pub kind: String,
 }
 
 /// Terrain du projet (S20.1). Altitudes en mm dans le système de nivellement NGF (INV-8),
@@ -2478,6 +2615,120 @@ pub struct Site {
     /// Altitude NGF du niveau 0 de la maison (altitude 0 du modèle), en mm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level0_ngf: Option<f64>,
+    /// Position géographique du plan (S20.2), posée par un import depuis un cadastre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub geo: Option<GeoReference>,
+    /// Emprises des bâtiments existants importées comme contours de référence (S20.2).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reference_buildings: Vec<ReferenceBuilding>,
+    /// Éléments du terrain : accès, stationnement, clôtures, arbres, raccordements (S20.3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub features: Vec<SiteFeature>,
+    /// Vues de plan de masse (S20.3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plans: Vec<SitePlan>,
+    /// Position géographique du projet pour le calcul du soleil (S06.8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub location: Option<Location>,
+    /// Instant d'ensoleillement montré en 3D (S06.8) ; absent : lumière par défaut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sun: Option<SunSetting>,
+}
+
+/// Position géographique du projet (S06.8/REQ-01).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Location {
+    /// Latitude en degrés (nord positif).
+    #[schemars(range(min = -90.0, max = 90.0))]
+    pub lat: f64,
+    /// Longitude en degrés (est positif).
+    #[schemars(range(min = -180.0, max = 180.0))]
+    pub lon: f64,
+    /// Fuseau horaire IANA, par exemple `Europe/Paris`.
+    #[schemars(length(min = 1))]
+    pub timezone: String,
+}
+
+/// Instant d'ensoleillement (S06.8/REQ-03).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SunSetting {
+    /// Date et heure locales au fuseau du projet, `AAAA-MM-JJTHH:MM[:SS]`.
+    #[schemars(length(min = 1))]
+    pub datetime: String,
+}
+
+/// Nature d'un élément du terrain (S20.3/REQ-04).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SiteFeatureKind {
+    /// Accès au terrain depuis la voie : flèche au point donné, orientée par `rotation_deg`.
+    Access,
+    /// Place de stationnement : rectangle de 2,5 × 5 m au point donné, ou contour dessiné.
+    Parking,
+    /// Clôture : ligne brisée.
+    Fence,
+    /// Arbre : cercle de `size_mm` de diamètre (4 m par défaut).
+    Tree,
+    /// Raccordement à l'eau potable : point de branchement, ou tracé depuis le réseau.
+    Water,
+    /// Raccordement à l'électricité.
+    Electricity,
+    /// Raccordement à l'assainissement.
+    Sewer,
+    /// Raccordement aux télécommunications.
+    Telecom,
+    /// Raccordement au gaz.
+    Gas,
+}
+
+impl SiteFeatureKind {
+    /// Raccordement à un réseau.
+    pub fn is_connection(self) -> bool {
+        matches!(
+            self,
+            Self::Water | Self::Electricity | Self::Sewer | Self::Telecom | Self::Gas
+        )
+    }
+}
+
+/// Élément du terrain (S20.3/REQ-04), dans le repère du plan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SiteFeature {
+    pub id: ProjectId,
+    pub kind: SiteFeatureKind,
+    /// Un point (position) ou plusieurs (tracé, contour), en mm.
+    #[schemars(length(min = 1))]
+    pub points: Vec<[f64; 2]>,
+    /// Orientation en degrés, sens trigonométrique depuis +X (accès, stationnement posé).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation_deg: Option<f64>,
+    /// Taille en mm (diamètre d'un arbre).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_mm: Option<f64>,
+    /// Texte affiché à côté du symbole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
+/// Vue de plan de masse (S20.3) : parcelle, bâti projeté et existant, éléments du terrain,
+/// altitudes, nord ; retraits cotés sur demande.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SitePlan {
+    /// Identifiant stable (sert d'identifiant de vue).
+    pub id: ProjectId,
+    /// Nom affiché.
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Dénominateur de l'échelle (200 pour 1:200).
+    #[schemars(range(min = 1, max = 100_000))]
+    pub scale: u32,
+    /// Retraits aux limites cotés (`siteplan.setback_dims`), calculés à la lecture.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub setbacks: bool,
 }
 
 impl Site {

@@ -71,6 +71,11 @@ pub trait Env: Send + Sync {
         let _ = (bytes, to);
         Err(crate::dxf::converter_missing())
     }
+    /// Lit une ressource d'un service public en ligne (requête GET, `https` seulement, sans
+    /// clé ni identifiant : S20.2/REQ-06). Sans accès au réseau fourni par l'hôte : `io_error`.
+    fn http_get(&self, url: &str) -> Result<Vec<u8>, IoError> {
+        Err(IoError::unsupported(url))
+    }
 }
 
 /// Clé du stockage de l'application acceptée : relative, sans `..`, `\` ni `:`.
@@ -318,6 +323,10 @@ impl Env for SystemEnv {
             .filter(|p| !p.as_os_str().is_empty())
             .ok_or_else(crate::dxf::converter_missing)?;
         crate::dxf::run_converter(&program, bytes, to, crate::dxf::CONVERTER_TIMEOUT)
+    }
+
+    fn http_get(&self, url: &str) -> Result<Vec<u8>, IoError> {
+        crate::http::get(url)
     }
 
     fn random_bytes(&self) -> [u8; 10] {
@@ -750,6 +759,9 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::sheet::register(reg)?;
     crate::titleblock::register(reg)?;
     crate::site::register(reg)?;
+    crate::cadastre::register(reg)?;
+    crate::siteplan::register(reg)?;
+    crate::sun::register(reg)?;
     crate::dimension::register(reg)?;
     crate::annotation::register(reg)?;
     crate::notes::register(reg)?;
