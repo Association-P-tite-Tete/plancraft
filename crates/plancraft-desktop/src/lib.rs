@@ -8,6 +8,7 @@
 //! - Un seul document par fenêtre.
 
 pub mod inspector;
+pub mod journal;
 pub mod lang;
 pub mod log;
 
@@ -32,6 +33,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::inspector::Form;
+use crate::journal::JournalRow;
 use crate::log::{CommandLog, LogEntry, LogOrigin};
 
 /// Vue plan du document affichée au centre.
@@ -46,6 +48,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "dialog-unsaved-",
     "tool-",
     "icon-",
+    "journal-",
     "status-",
     "log-",
     "panel-library-",
@@ -155,6 +158,9 @@ pub struct Status {
     /// Nombre d'assistants connectés par `mcp --connect` (indicateur « assistant connecté »).
     pub assistants: usize,
     pub log_len: usize,
+    /// Opérations de l'historique (journal, S14.11) et nombre d'appliquées.
+    pub history_len: usize,
+    pub history_applied: usize,
     /// Mode d'interface : `simple` ou `advanced` (S14.3).
     pub mode: &'static str,
     /// Outils visibles dans ce mode, dans l'ordre de la barre (S14.3/REQ-03).
@@ -187,6 +193,10 @@ pub struct Desktop {
     env: Arc<dyn Env>,
     /// Nature de chaque commande (`read`, `write`, `session`…), lue une fois au démarrage.
     kinds: BTreeMap<String, String>,
+    /// Clé du résumé de chaque commande (journal, S14.11).
+    summaries: BTreeMap<String, String>,
+    /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
+    hover: Vec<ProjectId>,
 }
 
 /// Tracés par-dessus la vue du navigateur (S14.2), en pixels du canevas.
@@ -210,21 +220,31 @@ impl Desktop {
     pub fn with_adapter(env: Arc<dyn Env>, lang: &str, adapter: Adapter) -> Self {
         let registry = plancraft_render::command::registry();
         let mut probe = Workspace::new(env.clone());
-        let kinds = registry
+        let described: Vec<(String, Value)> = registry
             .names()
             .into_iter()
             .filter_map(|name| {
                 let d = registry
                     .execute("command.describe", json!({ "name": name }), &mut probe)
                     .ok()?;
-                Some((name.to_owned(), d.output["kind"].as_str()?.to_owned()))
+                Some((name.to_owned(), d.output))
             })
             .collect();
+        let field = |key: &str| -> BTreeMap<String, String> {
+            described
+                .iter()
+                .filter_map(|(name, d)| Some((name.clone(), d[key].as_str()?.to_owned())))
+                .collect()
+        };
+        let kinds = field("kind");
+        let summaries = field("summary_key");
         Self {
             registry: Arc::new(registry),
             workspace: Arc::new(Mutex::new(Workspace::new(env.clone()))),
             env,
             kinds,
+            summaries,
+            hover: Vec::new(),
             lang: lang.to_owned(),
             doc: None,
             log: Arc::default(),
@@ -875,7 +895,8 @@ impl Desktop {
             return Ok(None);
         };
         let viewport = self.viewport;
-        let selection = self.selected_ids();
+        let mut selection = self.selected_ids();
+        selection.extend(self.hover.iter().copied());
         let preview = match &self.tool {
             Tool::Wall(t) => t.preview(),
             Tool::Place(t) => t.preview(),
@@ -1069,6 +1090,79 @@ impl Desktop {
         self.log.lock().unwrap_or_else(|e| e.into_inner()).len()
     }
 
+    /// Opérations de l'historique du document affiché, annulées comprises (S14.11).
+    pub fn history_len(&self) -> usize {
+        let Some(doc) = &self.doc else {
+            return 0;
+        };
+        self.ws().doc(doc).map(|d| d.history.len()).unwrap_or(0)
+    }
+
+    /// Opérations appliquées (les suivantes sont annulées).
+    pub fn history_applied(&self) -> usize {
+        let Some(doc) = &self.doc else {
+            return 0;
+        };
+        self.ws().doc(doc).map(|d| d.history.applied()).unwrap_or(0)
+    }
+
+    fn history_ops(&self) -> Vec<plancraft_commands::history::Op> {
+        let Some(doc) = &self.doc else {
+            return Vec::new();
+        };
+        let ws = self.ws();
+        ws.doc(doc)
+            .and_then(|d| d.history.ops(ws.env()))
+            .unwrap_or_default()
+    }
+
+    /// Résumé traduit d'une commande, pour le journal.
+    fn command_summary(&self, command: &str) -> String {
+        match self.summaries.get(command) {
+            Some(key) => {
+                journal::short_summary(&i18n::translate(&self.lang, key, &Default::default()))
+            }
+            None => command.to_owned(),
+        }
+    }
+
+    /// Lignes `from..to` du journal, la plus récente en tête (REQ-01, REQ-07 : seules les
+    /// lignes visibles sont demandées).
+    pub fn journal_rows(&self, from: usize, to: usize) -> Vec<JournalRow> {
+        let ops = self.history_ops();
+        let n = ops.len();
+        (from.min(n)..to.min(n))
+            .map(|i| journal::row(&ops[n - 1 - i], |c| self.command_summary(c)))
+            .collect()
+    }
+
+    /// Revient à l'opération `op_id` : annule toutes les plus récentes (REQ-04, « Revenir ici »).
+    pub fn undo_to(&mut self, op_id: &str) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        self.hover.clear();
+        self.execute("history.undo", json!({ "doc": doc, "to": op_id }))
+    }
+
+    /// Survol d'une opération du journal : ses objets sont surlignés dans la vue (REQ-06) ;
+    /// `None` retire le surlignage. Rend les objets surlignés.
+    pub fn hover_op(&mut self, op_id: Option<&str>) -> Vec<ProjectId> {
+        self.hover = match op_id {
+            Some(id) => self
+                .history_ops()
+                .iter()
+                .find(|o| o.op_id == id)
+                .map(journal::cited_ids)
+                .unwrap_or_default(),
+            None => Vec::new(),
+        };
+        self.hover.clone()
+    }
+
+    /// Objets surlignés par le survol du journal.
+    pub fn hovered(&self) -> &[ProjectId] {
+        &self.hover
+    }
+
     /// Barre d'état.
     pub fn status(&self) -> Status {
         let v = self.view();
@@ -1097,6 +1191,8 @@ impl Desktop {
             },
             assistants: self.assistants.load(Ordering::SeqCst),
             log_len: self.log_len(),
+            history_len: self.history_len(),
+            history_applied: self.history_applied(),
             mode: self.mode().name(),
             tools: plancraft_commands::mode::profile(self.mode()).tools,
             theme: plancraft_commands::theme::current(&self.ws()).name(),
