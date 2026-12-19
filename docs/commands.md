@@ -8141,6 +8141,7 @@ Schéma : [`commands/site.feature.place.schema.json`](commands/site.feature.plac
 
 - En bref : entrée `{doc}` ; sortie `{parcel: {id, polygon, area_mm2, perimeter_mm, area_m2, perimeter_m}|null, north_deg, ground_ngf_m, level0_ngf_m}` ; lecture seule
 - `area_m2` et `perimeter_m` arrondis à 0,01 (affichage, REQ-04).
+- `parcel.source` : provenance d'une parcelle importée du cadastre (référence, millésime, contenance), absente pour un contour saisi à la main (S24.15, panneau Terrain).
 - Story : S20.1
 
 Entrée :
@@ -9824,6 +9825,16 @@ Sortie de la commande :
       "name": "Journal",
       "refresh": [
         "history.list"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "site",
+      "icon": "metier-terrain",
+      "id": "site",
+      "name": "Terrain",
+      "refresh": [
+        "site.get"
       ],
       "slot": "right"
     }

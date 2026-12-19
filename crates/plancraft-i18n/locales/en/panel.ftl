@@ -33,3 +33,6 @@ panel-phases-name = Phases
 panel-empty = No project open
 panel-close = Close panel
 menu-view-panels = Panels
+
+# Site panel (S24.15)
+panel-site-name = Site

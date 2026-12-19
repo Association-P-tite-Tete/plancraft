@@ -520,7 +520,8 @@ fn s14_9_rail_et_palette() {
             "water",
             "kitchen_bath",
             "dimensions",
-            "layout"
+            "layout",
+            "site"
         ]
     );
     assert_eq!(rail[0].icon, "metier-structure");

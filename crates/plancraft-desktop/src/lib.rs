@@ -68,6 +68,11 @@ pub const UI_PREFIXES: &[&str] = &[
     "gesture-",
     "replace_all-",
     "web-",
+    "site-panel-",
+    "site-north",
+    "site-altitude-",
+    "panel-site-",
+    "panel-empty",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).

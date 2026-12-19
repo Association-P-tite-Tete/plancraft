@@ -65,3 +65,15 @@ tool-sheet = Feuille
 ## Outil actif (S14.10)
 tool-set-summary = Active un outil de l'application avec ses paramètres, validés contre le schéma de sa commande ; partagé par l'interface, la ligne de commande et l'assistant.
 tool-get-summary = Outil actif de l'application, sa commande et ses paramètres.
+
+# Outils du métier Terrain (S24.15)
+tool-site-parcel = Contour de la parcelle
+tool-site-access = Accès
+tool-site-parking = Stationnement
+tool-site-fence = Clôture
+tool-site-tree = Arbre
+tool-site-water = Raccordement eau
+tool-site-electricity = Raccordement électricité
+tool-site-sewer = Assainissement
+tool-site-telecom = Télécoms
+tool-site-gas = Gaz

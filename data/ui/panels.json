@@ -36,6 +36,15 @@
       "mode": "advanced",
       "open": false,
       "refresh": ["phase.list"]
+    },
+    {
+      "id": "site",
+      "component": "site",
+      "icon": "metier-terrain",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["site.get"]
     }
   ]
 }

@@ -65,3 +65,15 @@ tool-sheet = Sheet
 ## Active tool (S14.10)
 tool-set-summary = Activates an application tool with its parameters, checked against its command's schema; shared by the interface, the command line and the assistant.
 tool-get-summary = The application's active tool, its command and its parameters.
+
+# Site trade tools (S24.15)
+tool-site-parcel = Parcel outline
+tool-site-access = Access
+tool-site-parking = Parking
+tool-site-fence = Fence
+tool-site-tree = Tree
+tool-site-water = Water connection
+tool-site-electricity = Electricity connection
+tool-site-sewer = Sewer
+tool-site-telecom = Telecoms
+tool-site-gas = Gas

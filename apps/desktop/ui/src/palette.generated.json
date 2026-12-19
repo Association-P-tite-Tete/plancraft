@@ -316,6 +316,92 @@
           "rank": 10
         }
       ]
+    },
+    {
+      "icon": "metier-terrain",
+      "id": "site",
+      "tools": [
+        {
+          "available": true,
+          "command": "site.parcel.set",
+          "icon": "site-parcel",
+          "id": "site-parcel",
+          "level": "simple",
+          "rank": 5
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-access",
+          "id": "site-access",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-parking",
+          "id": "site-parking",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-fence",
+          "id": "site-fence",
+          "level": "simple",
+          "rank": 30
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-tree",
+          "id": "site-tree",
+          "level": "simple",
+          "rank": 40
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-water",
+          "id": "site-water",
+          "level": "simple",
+          "rank": 50
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-electricity",
+          "id": "site-electricity",
+          "level": "simple",
+          "rank": 60
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-sewer",
+          "id": "site-sewer",
+          "level": "simple",
+          "rank": 70
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-telecom",
+          "id": "site-telecom",
+          "level": "simple",
+          "rank": 80
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-gas",
+          "id": "site-gas",
+          "level": "simple",
+          "rank": 90
+        }
+      ]
     }
   ],
   "simple": [
@@ -530,6 +616,92 @@
           "id": "measure",
           "level": "simple",
           "rank": 20
+        }
+      ]
+    },
+    {
+      "icon": "metier-terrain",
+      "id": "site",
+      "tools": [
+        {
+          "available": true,
+          "command": "site.parcel.set",
+          "icon": "site-parcel",
+          "id": "site-parcel",
+          "level": "simple",
+          "rank": 5
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-access",
+          "id": "site-access",
+          "level": "simple",
+          "rank": 10
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-parking",
+          "id": "site-parking",
+          "level": "simple",
+          "rank": 20
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-fence",
+          "id": "site-fence",
+          "level": "simple",
+          "rank": 30
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-tree",
+          "id": "site-tree",
+          "level": "simple",
+          "rank": 40
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-water",
+          "id": "site-water",
+          "level": "simple",
+          "rank": 50
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-electricity",
+          "id": "site-electricity",
+          "level": "simple",
+          "rank": 60
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-sewer",
+          "id": "site-sewer",
+          "level": "simple",
+          "rank": 70
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-telecom",
+          "id": "site-telecom",
+          "level": "simple",
+          "rank": 80
+        },
+        {
+          "available": true,
+          "command": "site.feature.place",
+          "icon": "site-gas",
+          "id": "site-gas",
+          "level": "simple",
+          "rank": 90
         }
       ]
     }
