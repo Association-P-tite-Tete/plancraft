@@ -1,0 +1,32 @@
+# Tabouret (assise et quatre pieds), écrit à la main pour le corpus PlanCraft (MIT).
+# Indices négatifs (relatifs), plusieurs groupes, sans fichier MTL ni normales.
+o assise
+v 0 0.45 0
+v 0.4 0.45 0
+v 0.4 0.45 0.4
+v 0 0.45 0.4
+f -4 -3 -2 -1
+o pied-1
+v 0.02 0 0.02
+v 0.06 0 0.02
+v 0.06 0.45 0.02
+v 0.02 0.45 0.02
+f -4 -3 -2 -1
+o pied-2
+v 0.34 0 0.02
+v 0.38 0 0.02
+v 0.38 0.45 0.02
+v 0.34 0.45 0.02
+f -4 -3 -2 -1
+o pied-3
+v 0.34 0 0.38
+v 0.38 0 0.38
+v 0.38 0.45 0.38
+v 0.34 0.45 0.38
+f -4 -3 -2 -1
+o pied-4
+v 0.02 0 0.38
+v 0.06 0 0.38
+v 0.06 0.45 0.38
+v 0.02 0.45 0.38
+f -4 -3 -2 -1

@@ -374,6 +374,7 @@ fn s03_1_migration_v2_vers_v3_preferences_et_murs() {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        niches: Vec::new(),
     });
     let bytes = write_project(&p);
     let text = String::from_utf8(bytes.clone()).unwrap();
@@ -1958,13 +1959,27 @@ fn s13_3_variantes_v47() {
     assert_eq!(plancraft_model::variant::active(&back), main);
 }
 
-/// S11.5 : descriptif des travaux (format v48), relu à l'identique ; migration v47 → v48 sans
-/// réécriture.
+/// S03.6 : ouvertures libres, hauts cintrés, linteaux et niches ; champs facultatifs, un fichier
+/// v47 n'a rien à réécrire.
 #[test]
-fn s11_5_descriptif_v48() {
-    use plancraft_model::{Description, DescriptionParagraph, DescriptionPhase, DescriptionRubric};
+fn s03_6_ouvertures_libres_v48() {
     let v47 = json!({"levels": []});
     assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
+    let a = plancraft_model::Arch { rise: 300.0 };
+    assert!((a.radius(1200.0) - 750.0).abs() < 1e-9);
+    // Plein cintre : demi-disque.
+    let half = plancraft_model::Arch { rise: 600.0 };
+    let disc = std::f64::consts::PI * 600.0 * 600.0 / 2.0;
+    assert!((half.segment_area(1200.0) - disc).abs() < 1e-6);
+}
+
+/// S11.5 : descriptif des travaux (format v49), relu à l'identique ; migration v48 → v49 sans
+/// réécriture.
+#[test]
+fn s11_5_descriptif_v49() {
+    use plancraft_model::{Description, DescriptionParagraph, DescriptionPhase, DescriptionRubric};
+    let v48 = json!({"levels": []});
+    assert_eq!(plancraft_model::v48_to_v49(v48.clone()).unwrap(), v48);
     let mut p = sample();
     let level = p.levels[0].id;
     p.description = Some(Description {
