@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie une niche (face, position, cotes, profondeur).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "niche_not_found",
+    "niche_too_deep",
+    "opening_out_of_wall",
+    "opening_overlap"
+  ],
+  "input": {
+    "$defs": {
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "depth": {
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "height": {
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "niche_id": {
+        "description": "Niche à modifier.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "offset": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "side": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/WallSide"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "sill": {
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "width": {
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "niche_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "niche_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "niche_id"
+    ],
+    "title": "PlaceOutput",
+    "type": "object"
+  },
+  "title": "niche.update"
+}
