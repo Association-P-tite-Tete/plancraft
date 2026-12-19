@@ -25,6 +25,7 @@ pub mod roof;
 pub mod rooms;
 pub mod section;
 pub mod site;
+pub mod sketch;
 pub mod slabs;
 pub mod stairs;
 pub mod temporary;
