@@ -344,7 +344,14 @@ jobs:
         env:
           PLANCRAFT_BROWSERS: chromium,firefox,webkit
           PLANCRAFT_FIREFOX_HEADED: "1"
+          PLANCRAFT_E2E: skip
         run: xvfb-run -a npx playwright test
+      - name: Page construite pour le scénario de bout en bout
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web/dist
+          retention-days: 1
       # Guide utilisateur (S25.5/REQ-03, REQ-05) : captures produites ci-dessus par le projet
       # Playwright « captures », puis site construit avec le guide en deux langues.
       - name: Guide utilisateur avec captures
@@ -384,17 +391,65 @@ jobs:
           git push origin "HEAD:refs/heads/$HEAD_REF"
           echo "Captures commitées sur $HEAD_REF" >> "$GITHUB_STEP_SUMMARY"
 
+  # Scénario de bout en bout (S26.3) : une maison dessinée à la souris jusqu'au PDF A3, un job par
+  # navigateur (REQ-09), trace et capture jointes en échec (REQ-10), moins de 3 minutes (REQ-11).
+  e2e:
+    needs: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    name: e2e (${{ matrix.browser }})
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web/dist
+      - name: Navigateur
+        working-directory: apps/web
+        run: |
+          npm ci
+          npx playwright install --with-deps ${{ matrix.browser }}
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+      - name: Scénario de bout en bout (REQ-01 à REQ-08)
+        working-directory: apps/web
+        env:
+          PLANCRAFT_BROWSERS: ${{ matrix.browser }}
+          PLANCRAFT_FIREFOX_HEADED: "1"
+          PLANCRAFT_E2E: only
+        run: |
+          start=$(date +%s)
+          xvfb-run -a npx playwright test
+          took=$(( $(date +%s) - start ))
+          echo "Scénario ${{ matrix.browser }} : ${took} s" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$took" -lt 180
+      - name: Trace et capture de l'échec (REQ-10)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-${{ matrix.browser }}-trace
+          path: apps/web/test-results
+          retention-days: 14
+
   # Contrôle obligatoire de la branche protégée (REQ-09) : le ruleset exige un contrôle nommé « rust ».
   # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.
   rust:
     if: always()
-    needs: [build, wasm32, ifc, dxf, gltf, pdf, interop, desktop, web]
+    needs: [build, wasm32, ifc, dxf, gltf, pdf, interop, desktop, web, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Résultat des jobs Rust
         run: |
-          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, dxf: ${{ needs.dxf.result }}, gltf: ${{ needs.gltf.result }}, pdf: ${{ needs.pdf.result }}, interop: ${{ needs.interop.result }}, desktop: ${{ needs.desktop.result }}, web: ${{ needs.web.result }}"
-          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.dxf.result }}" = "success" && test "${{ needs.gltf.result }}" = "success" && test "${{ needs.pdf.result }}" = "success" && test "${{ needs.interop.result }}" = "success" && test "${{ needs.desktop.result }}" = "success" && test "${{ needs.web.result }}" = "success"
+          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, dxf: ${{ needs.dxf.result }}, gltf: ${{ needs.gltf.result }}, pdf: ${{ needs.pdf.result }}, interop: ${{ needs.interop.result }}, desktop: ${{ needs.desktop.result }}, web: ${{ needs.web.result }}, e2e: ${{ needs.e2e.result }}"
+          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.dxf.result }}" = "success" && test "${{ needs.gltf.result }}" = "success" && test "${{ needs.pdf.result }}" = "success" && test "${{ needs.interop.result }}" = "success" && test "${{ needs.desktop.result }}" = "success" && test "${{ needs.web.result }}" = "success" && test "${{ needs.e2e.result }}" = "success"
 
   stories:
     runs-on: ubuntu-latest
