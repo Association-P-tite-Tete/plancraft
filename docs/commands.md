@@ -52,7 +52,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Électricité (`elec.*`) | [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
-| Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf) |
+| Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf), [`export.print3d`](#exportprint3d) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
@@ -2104,6 +2104,7 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 | `export.ifc` | read | Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces). |
 | `export.obj` | read | Exporte la maison en 3D au format OBJ, avec son fichier de matériaux MTL et ses textures, en mètres. |
 | `export.pdf` | read | Exporte des feuilles en PDF vectoriel, une page par feuille, à l'échelle exacte (polices intégrées, PDF/A-2b en option). |
+| `export.print3d` | read | Exporte une maquette imprimable de la maison en STL binaire ou en 3MF, à l'échelle choisie : un objet fermé par niveau et par toiture, parois trop fines épaissies et signalées. |
 
 ### `export.dxf`
 
@@ -2281,6 +2282,42 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `sheet_not_found`.
 
 Schéma : [`commands/export.pdf.schema.json`](commands/export.pdf.schema.json)
+
+### `export.print3d`
+
+**read** : Exporte une maquette imprimable de la maison en STL binaire ou en 3MF, à l'échelle choisie : un objet fermé par niveau et par toiture, parois trop fines épaissies et signalées.
+
+- En bref : entrée `{doc, path, format: "stl"|"3mf", scale, min_wall_mm?, levels?}` ; sortie `{path, objects: [{name, level_id, kind, triangles, size_mm}], warnings?}` ; lecture seule, tâche longue par MCP
+- Un objet par niveau (murs percés de leurs baies et niches, planchers sans leurs trémies) et un par toiture (pans et pignons) : `kind` vaut `level` ou `roof` ; chaque objet est un maillage fermé et orienté, uni par booléens 3D (Manifold)
+- `scale` : dénominateur de l'échelle (100 pour le 1:100) ; coordonnées en mm de maquette depuis le coin bas de l'ensemble, les niveaux restent superposables
+- `min_wall_mm` (1 mm par défaut) : un mur ou un plancher plus fin à l'échelle est épaissi ; avertissement `{code: "thickened", object_id, from_mm, to_mm}`
+- STL binaire : tous les objets dans un même fichier ; 3MF : un objet nommé par élément, unité millimètre
+- Application de bureau seulement (absente du navigateur)
+- Erreurs : `level_not_found`, `invalid_input` (échelle nulle ou négative, épaisseur minimale négative), `io_error`
+- Story : S12.17
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `format` | `stl`, `3mf` | oui |  |
+| `levels` | tableau de texte ou `null` | non | Niveaux exportés ; par défaut tous. |
+| `min_wall_mm` | nombre ou `null` | non | Épaisseur imprimable minimale, en mm de maquette ; 1 mm par défaut. Une paroi plus fine est épaissie et signalée. |
+| `path` | texte | oui | Fichier écrit (`.stl` ou `.3mf`). |
+| `scale` | nombre | oui | Échelle de maquette : 100 pour le 1:100. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `objects` | tableau de Print3dObject | oui |  |
+| `path` | texte | oui |  |
+| `warnings` | tableau de Print3dWarning | non |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `level_not_found`.
+
+Schéma : [`commands/export.print3d.schema.json`](commands/export.print3d.schema.json)
 
 ## Types de planchers (`floortype.*`)
 

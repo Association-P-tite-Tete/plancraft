@@ -390,7 +390,7 @@ const ARCH_SLICES: usize = 8;
 
 /// Découpes d'un mur `(bande en plan, bas, haut)` : baies sur toute l'épaisseur (un haut cintré
 /// en tranches de largeur décroissante), niches depuis leur face.
-fn wall_cuts(f: &WallFrame, w: &plancraft_model::Wall) -> Vec<(Region, f64, f64)> {
+pub(crate) fn wall_cuts(f: &WallFrame, w: &plancraft_model::Wall) -> Vec<(Region, f64, f64)> {
     let mut cuts = Vec::new();
     for o in &w.openings {
         let [s, e] = o.span();

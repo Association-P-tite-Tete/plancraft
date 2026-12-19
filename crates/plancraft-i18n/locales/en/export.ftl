@@ -34,3 +34,6 @@ export-dxf-summary = Exports a view (in real mm) or a sheet (in paper mm) to DXF
 # 3D export (S12.5)
 export-gltf-summary = Exports the house in 3D as binary glTF 2.0 (.glb): nodes per level and category, in metres, PBR materials and textures.
 export-obj-summary = Exports the house in 3D as OBJ, with its MTL material file and its textures, in metres.
+# Printable model (S12.17)
+export-print3d-summary = Exports a printable scale model of the house as binary STL or 3MF, at the chosen scale: one closed object per level and per roof, walls too thin to print thickened and reported.
+export-print3d-roof-name = { $level } - roof

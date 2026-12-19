@@ -288,6 +288,22 @@ pub fn formats() -> Vec<Format> {
             license: "MIT",
             story: "S12.5",
         },
+        Format {
+            id: "print3d",
+            name: "Maquette imprimable (STL, 3MF)",
+            version: "STL binaire ; 3MF Core 1.3".into(),
+            direction: Write,
+            level: Level::Partial,
+            missing: vec![
+                "murs, baies, niches, planchers et toitures seulement : ni escaliers, ni menuiseries, ni mobilier",
+                "STL : tous les objets dans un seul fichier, sans noms",
+                "application de bureau seulement (booléens natifs)",
+            ],
+            extension: ".stl .3mf",
+            library: "manifold3d (booléens) ; écrivains du projet",
+            license: "MIT OR Apache-2.0",
+            story: "S12.17",
+        },
         planned(
             "sh3d",
             "Projet au format ouvert SH3D",
