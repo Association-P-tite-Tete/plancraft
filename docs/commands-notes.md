@@ -1042,6 +1042,7 @@ projet en a plusieurs (`2.C3`).
 - En bref : entrée `{doc, level_id, kind, point: [x, y], height?, suspension?, quantity?, wall_id?, rotation_deg?, device_id?}` ; `height` (appareil mural) en mm au-dessus du sol fini, par défaut celle du type ; `suspension` (appareil au plafond) en mm sous le plafond, 0 par défaut ; sortie `{device_id, room_id?, wall_id?, snap, suggested_wall_id?, suggested_point?, point, height, warnings}` ; `snap` = `attached` (collé, à moins de 200 mm ou mur imposé), `suggested` (libre, face proposée entre 200 et 500 mm) ou `free` ; `point` = point posé (sur la face du mur si accroché) ; `height` = hauteur posée (au plafond : plafond au point moins la suspension) ; `warnings` porte `elec_outside_room` si l'appareil n'est dans aucune pièce (il est posé quand même) ; inverse : `elec.restore`
 - Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found` (mur imposé absent du niveau), `invalid_input` (type inconnu, hauteur négative, quantité nulle, `wall_id` ou `height` pour un appareil au plafond, `suspension` pour un appareil mural ou plus grande que la hauteur du plafond au point)
 - Story : S08.1
+- Interface (S24.8) : un outil `point` par type d'appareil de `data/elec/devices.json` (`outlet`, `switch`, `light`, puis `elec-<type>`) ; un clic à moins de 200 mm d'un mur passe ce `wall_id`, entre 200 et 500 mm l'aperçu montre l'accroche proposée en tireté ; une longueur tapée avant le clic donne `height` (mural) ou `suspension` (plafond)
 
 ## elec.update
 
@@ -1072,6 +1073,7 @@ projet en a plusieurs (`2.C3`).
 - En bref : entrée `{doc, control_id, target_ids, link_ids?}` ; relie la commande à chaque point ; une paire déjà reliée reprend sa liaison ; sortie `{link_ids, assembly}` ; `assembly` = montage des points (`simple`, `two_way` ou `impulse`, le plus complet s'ils diffèrent) ; tout ou rien : une cible refusée n'en relie aucune ; inverse : `elec.link_restore`
 - Erreurs : `doc_not_found`, `device_not_found`, `elec_link_incompatible` (l'appareil ne commande pas, la cible n'est pas commandable, ou bouton-poussoir mêlé à d'autres commandes sur un même point), `invalid_input`
 - Story : S08.2
+- Interface (S24.8) : outil Liaison `elec-link` (raccourci L) : la commande cliquée, puis ses points, Entrée appelle `elec.link` une fois ; refusée, la commande reste choisie ; les liaisons du niveau sont tracées en arcs tant que l'outil est actif
 
 ## elec.unlink
 

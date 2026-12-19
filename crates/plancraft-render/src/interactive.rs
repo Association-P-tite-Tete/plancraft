@@ -70,6 +70,22 @@ impl PlanFrame {
         }
     }
 
+    /// Trace une ligne brisée (mm) par-dessus l'image, de couleur `rgba` (liaisons électriques,
+    /// S24.8/REQ-07).
+    pub fn draw_line(&mut self, points: &[Point], width: f64, rgba: [u8; 4]) {
+        let px: Vec<[f64; 2]> = points.iter().map(|p| self.view.to_screen(*p)).collect();
+        draw_polyline(&mut self.image, &px, width, rgba);
+    }
+
+    /// Trace en tireté (traits de 8 px, vides de 6 px) une ligne brisée en mm : accroche
+    /// proposée d'un appareil (S24.8/REQ-03).
+    pub fn draw_dashed(&mut self, points: &[Point], rgba: [u8; 4]) {
+        let px: Vec<[f64; 2]> = points.iter().map(|p| self.view.to_screen(*p)).collect();
+        for dash in dashes(&px, DASH_PX, GAP_PX) {
+            draw_polyline(&mut self.image, &dash, 2.0, rgba);
+        }
+    }
+
     /// Trace l'aperçu d'un outil (points en mm) par-dessus l'image.
     pub fn draw_preview(&mut self, points: &[Point]) {
         let px: Vec<[f64; 2]> = points.iter().map(|p| self.view.to_screen(*p)).collect();
@@ -155,6 +171,53 @@ pub fn pick(renderer: &mut PlanRenderer, frame: &PlanFrame, px: [f64; 2]) -> Opt
         .pick(&frame.scene, &frame.view, frame.level, px)
         .map(|i| frame.scene.items[i].object_id)
         .filter(|id| !id.is_nil())
+}
+
+/// Trait d'un tireté, en pixels.
+pub const DASH_PX: f64 = 8.0;
+/// Vide d'un tireté, en pixels.
+pub const GAP_PX: f64 = 6.0;
+
+/// Découpe une ligne brisée en traits de `dash` séparés de vides de `gap` (pixels).
+pub fn dashes(points: &[[f64; 2]], dash: f64, gap: f64) -> Vec<Vec<[f64; 2]>> {
+    let mut out = Vec::new();
+    let mut cur: Vec<[f64; 2]> = Vec::new();
+    // Position dans le motif trait + vide.
+    let mut phase = 0.0;
+    for w in points.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let len = (b[0] - a[0]).hypot(b[1] - a[1]);
+        let mut t = 0.0;
+        while t < len {
+            let on = phase < dash;
+            let left = if on { dash - phase } else { dash + gap - phase };
+            let step = left.min(len - t);
+            let p = |s: f64| {
+                [
+                    a[0] + (b[0] - a[0]) * s / len,
+                    a[1] + (b[1] - a[1]) * s / len,
+                ]
+            };
+            if on {
+                if cur.is_empty() {
+                    cur.push(p(t));
+                }
+                cur.push(p(t + step));
+            }
+            t += step;
+            phase += step;
+            if phase >= dash && on && !cur.is_empty() {
+                out.push(std::mem::take(&mut cur));
+            }
+            if phase >= dash + gap {
+                phase = 0.0;
+            }
+        }
+    }
+    if cur.len() >= 2 {
+        out.push(cur);
+    }
+    out
 }
 
 /// Ligne brisée d'épaisseur `width` pixels.

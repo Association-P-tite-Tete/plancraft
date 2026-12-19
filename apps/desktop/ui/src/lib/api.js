@@ -30,6 +30,8 @@ export const api = {
   journalRows: (from, to) => backend.call("ui_journal_rows", { from, to }),
   undoTo: (opId) => backend.call("ui_undo_to", { opId }),
   hoverOp: (opId) => backend.call("ui_hover_op", { opId }),
+  /** Surligne des objets dans la vue (survol d'un circuit du panneau Tableau, S24.8). */
+  hoverIds: (ids) => backend.call("ui_hover_ids", { ids }),
   action: (name) => backend.call("ui_action", { name }),
   library: (query, category) => backend.call("ui_library", { query, category }),
   thumbnail: (itemId, size) => backend.call("ui_thumbnail", { itemId, size }),

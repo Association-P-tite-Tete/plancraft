@@ -33,3 +33,16 @@ panel-phases-name = Phases
 panel-empty = No project open
 panel-close = Close panel
 menu-view-panels = Panels
+
+# Distribution board panel (S24.8)
+panel-elec-name = Board
+panel-elec-empty = No distribution board in the project.
+panel-elec-place-panel = Place a board
+panel-elec-diagram = Diagram
+panel-elec-no-rcd = Without RCD
+panel-elec-devices = { $count } device(s)
+panel-elec-assign = Assign selection
+panel-elec-unassign = Remove from circuit
+panel-elec-new-circuit = New circuit
+panel-elec-no-selection = First select electrical devices in the view.
+panel-elec-moved = { $count } device(s) moved from their previous circuit.

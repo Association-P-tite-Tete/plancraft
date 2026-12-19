@@ -5,3 +5,4 @@ gesture-hint-next = Point suivant
 gesture-hint-close = Fermer le contour
 gesture-host-missing = Cliquer sur un objet hôte pour poser cet outil.
 gesture-polygon-invalid = Contour impossible à fermer : au moins 3 sommets, sans recoupement.
+gesture-hint-elec-link = Cliquer la commande, puis les points qu'elle pilote ; Entrée pour relier.

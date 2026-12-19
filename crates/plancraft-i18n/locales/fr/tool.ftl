@@ -62,6 +62,40 @@ tool-section = Coupe
 tool-elevation = Élévation
 tool-sheet = Feuille
 
+# Appareils électriques (S24.8)
+tool-elec-double-switch = Interrupteur double allumage
+tool-elec-two-way-switch = Va-et-vient
+tool-elec-intermediate-switch = Permutateur
+tool-elec-pilot-light-switch = Interrupteur à voyant lumineux
+tool-elec-push-button = Bouton-poussoir
+tool-elec-dimmer = Variateur
+tool-elec-shutter-control = Commande de volet roulant
+tool-elec-wall-light = Applique
+tool-elec-spotlight = Spot encastré / projecteur
+tool-elec-batten-light = Réglette / tube lumineux
+tool-elec-waterproof-light = Luminaire étanche
+tool-elec-switched-socket = Prise commandée
+tool-elec-waterproof-socket = Prise étanche
+tool-elec-rj45 = Prise RJ45
+tool-elec-tv-socket = Prise TV / antenne
+tool-elec-usb-socket = Prise chargeur USB
+tool-elec-cable-outlet = Sortie de câble
+tool-elec-socket32a = Prise 32 A
+tool-elec-hob = Plaque de cuisson
+tool-elec-oven = Four
+tool-elec-washing-machine = Lave-linge
+tool-elec-dishwasher = Lave-vaisselle
+tool-elec-dryer = Sèche-linge
+tool-elec-water-heater = Chauffe-eau
+tool-elec-heating-outlet = Sortie de câble chauffage
+tool-elec-ev-charger = Recharge de véhicule électrique
+tool-elec-distribution-board = Tableau électrique
+tool-elec-communication-box = Coffret de communication
+tool-elec-junction-box = Boîte de dérivation
+tool-elec-ventilation = Bouche ou groupe VMC
+tool-elec-smoke-detector = Détecteur de fumée
+tool-elec-earth-electrode = Prise de terre
+
 ## Outil actif (S14.10)
 tool-set-summary = Active un outil de l'application avec ses paramètres, validés contre le schéma de sa commande ; partagé par l'interface, la ligne de commande et l'assistant.
 tool-get-summary = Outil actif de l'application, sa commande et ses paramètres.

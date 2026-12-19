@@ -320,6 +320,13 @@ fn ui_hover_op(shell: tauri::State<'_, Arc<Shell>>, op_id: Option<String>) {
     shell.dirty.store(true, Ordering::SeqCst);
 }
 
+/// Survol d'un circuit du panneau Tableau : ses appareils sont surlignés (S24.8/REQ-13).
+#[tauri::command]
+fn ui_hover_ids(shell: tauri::State<'_, Arc<Shell>>, ids: Vec<plancraft_model::ProjectId>) {
+    shell.desktop().hover_ids(ids);
+    shell.dirty.store(true, Ordering::SeqCst);
+}
+
 /// Catalogue de la bibliothèque pour le panneau (S14.4) : une catégorie, ou une recherche.
 #[tauri::command]
 fn ui_library(
@@ -441,6 +448,7 @@ fn main() {
             ui_journal_rows,
             ui_undo_to,
             ui_hover_op,
+            ui_hover_ids,
             ui_library,
             ui_thumbnail,
             ui_blocks,

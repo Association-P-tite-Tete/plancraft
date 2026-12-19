@@ -37,9 +37,10 @@ describe("rail des métiers (S14.9)", () => {
     await waitFor(() => expect(container.querySelector("[data-trade=electricity]")).toBeTruthy());
     await fireEvent.click(container.querySelector("[data-trade=electricity]"));
     expect(container.querySelector("[data-palette]").dataset.palette).toBe("electricity");
-    expect(ids(container.querySelectorAll("[data-palette] [data-tool]"), "data-tool")).toEqual([
-      "outlet", "switch", "light", "panel", "circuit",
-    ]);
+    const elec = ids(container.querySelectorAll("[data-palette] [data-tool]"), "data-tool");
+    expect(elec.slice(0, 6)).toEqual(["outlet", "switch", "light", "panel", "elec-link", "circuit"]);
+    // S24.8/REQ-01 : puis un outil par type d'appareil.
+    expect(elec.slice(6).every((id) => id.startsWith("elec-"))).toBe(true);
     expect(container.querySelector("[data-tool=outlet] [data-icon=outlet] svg")).toBeTruthy();
     await fireEvent.click(container.querySelector("[data-trade=structure]"));
     expect(container.querySelector("[data-tool=wall] kbd").textContent).toBe("M");

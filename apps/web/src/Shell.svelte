@@ -116,8 +116,14 @@
       for (const p of pts.slice(1)) g.lineTo(p[0], p[1]);
       g.stroke();
     };
+    // Liaisons électriques en arcs, outil Liaison actif (S24.8/REQ-07).
+    for (const l of o.links ?? []) line(l, 2, rgba(o.links_rgba));
     for (const l of o.selection) line(l, 3, rgba(o.selection_rgba));
     line(o.preview, 2, rgba(o.preview_rgba));
+    // Accroche proposée d'un appareil, en tireté (S24.8/REQ-03).
+    g.setLineDash([8, 6]);
+    line(o.suggestion ?? [], 2, rgba(o.preview_rgba));
+    g.setLineDash([]);
     g.fillStyle = rgba(o.preview_rgba);
     for (const p of o.preview) {
       g.beginPath();

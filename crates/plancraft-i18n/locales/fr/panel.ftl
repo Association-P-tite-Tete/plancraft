@@ -33,3 +33,16 @@ panel-phases-name = Phases
 panel-empty = Aucun projet ouvert
 panel-close = Fermer le panneau
 menu-view-panels = Panneaux
+
+# Panneau Tableau (S24.8)
+panel-elec-name = Tableau
+panel-elec-empty = Aucun tableau électrique dans le projet.
+panel-elec-place-panel = Poser un tableau
+panel-elec-diagram = Schéma
+panel-elec-no-rcd = Sans différentiel
+panel-elec-devices = { $count } appareil(s)
+panel-elec-assign = Affecter la sélection
+panel-elec-unassign = Retirer du circuit
+panel-elec-new-circuit = Nouveau circuit
+panel-elec-no-selection = Sélectionne d'abord des appareils électriques dans la vue.
+panel-elec-moved = { $count } appareil(s) retiré(s) de leur ancien circuit.
