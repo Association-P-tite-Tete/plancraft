@@ -363,11 +363,18 @@ fn req11_message_francais() {
 fn req12_repli_francais() {
     let (reg, _) = registry();
     let e = err(&reg, "test.echo", json!({"text": 42}));
+    // Clé absente en anglais : texte français (les erreurs sont toutes traduites depuis S26.5,
+    // le repli se vérifie sur un avertissement).
+    let fr_only = "warning-archive-failed";
     assert!(
-        !i18n::has_key("en", &e.message_key),
+        !i18n::has_key("en", fr_only),
         "le test suppose la clé absente en anglais"
     );
-    assert_eq!(e.message("en"), e.message("fr"));
+    let args = serde_json::Map::new();
+    assert_eq!(
+        i18n::translate("en", fr_only, &args),
+        i18n::translate("fr", fr_only, &args)
+    );
     // Langue inconnue : français aussi ; clé traduite : anglais
     assert_eq!(e.message("xx"), e.message("fr"));
     let nf = err(&reg, "nope.nope", json!({}));

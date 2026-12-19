@@ -46,6 +46,11 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 - En bref : entrée `{}` ; sortie `{commands: [{name, kind, summary_key}]}` triées par nom
 - Story : S02.1
 
+## command.audit
+
+- En bref : entrée `{names?, checks?}` ; sortie `{commands: [{name, missing: [{check, detail, excepted}]}], total, failing}` ; contrôles `example`, `example_run` (sortie validée contre le schéma), `error_key` et `summary` (fr, en), `mode` (`data/modes/marks.json`), `inverse` (exemple puis inverse : projet identique) ; manques admis listés dans `data/registry/audit_exceptions.json` (raison et story de suivi obligatoires) ; `plancraft docs audit --check` échoue en CI sur tout manque hors exceptions
+- Story : S26.5
+
 ## command.describe
 
 - En bref : entrée `{name}` ; sortie `{name, kind, summary_key, input_schema, output_schema, errors, long_running, examples, confirms}` ; `confirms` : points de validation `{id, question_key, choices: [{id, label_key}], default, preview}` (S02.7)

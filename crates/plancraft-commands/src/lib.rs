@@ -36,6 +36,7 @@
 
 pub mod annotation;
 pub mod appliance;
+pub mod audit;
 pub mod autosave;
 pub mod block;
 mod builtin;

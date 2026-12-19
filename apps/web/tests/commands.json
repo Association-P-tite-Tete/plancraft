@@ -21,6 +21,7 @@
     "ceiling.below",
     "ceiling.height_at",
     "ceiling.set",
+    "command.audit",
     "command.describe",
     "command.list",
     "command.sequence",
