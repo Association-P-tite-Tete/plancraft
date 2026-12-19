@@ -14,3 +14,5 @@ opening-kind-tilt-turn = Tilt and turn
 opening-kind-sliding = Sliding window
 opening-kind-fixed = Fixed light
 opening-kind-french-door = French door
+opening-kind-free = Free opening
+opening-free-place-summary = Cuts a free opening without joinery (rectangular or arched), with an optional lintel.
