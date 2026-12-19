@@ -19,7 +19,10 @@ from story_ready import check_story_file
 def read_diff(base, head):
     """Renvoie [{path, status, binary, added: [lignes ajoutées]}] entre base et head."""
     def git(*a):
-        return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        # Fichiers non UTF-8 (ex. DXF en Latin-1 du corpus S12.9) : octets invalides remplacés.
+        return subprocess.run(
+            ["git", *a], cwd=ROOT, capture_output=True, text=True, errors="replace", check=True
+        ).stdout
 
     files = {}
     for line in git("diff", "--numstat", "--no-renames", f"{base}...{head}").splitlines():
