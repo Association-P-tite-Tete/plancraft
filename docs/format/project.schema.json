@@ -1470,6 +1470,27 @@
         }
       ]
     },
+    "Entry": {
+      "description": "Différence d'une entrée avec la principale.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "L'entrée vaut cette valeur dans la variante.",
+          "properties": {
+            "set": true
+          },
+          "required": [
+            "set"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "removed",
+          "description": "L'entrée n'existe pas dans la variante (élément supprimé, champ absent).",
+          "type": "string"
+        }
+      ]
+    },
     "Finishes": {
       "additionalProperties": false,
       "description": "Affectations de finitions (S06.7/REQ-03, REQ-04), du moins au plus précis. Les matériaux\nsont désignés par leur identifiant (bibliothèque ou projet).",
@@ -4677,6 +4698,68 @@
         }
       ]
     },
+    "Variant": {
+      "additionalProperties": false,
+      "description": "Variante autre que la principale.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "description": "Nom affiché (« B — cuisine ouverte »).",
+          "type": "string"
+        },
+        "overrides": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Entry"
+          },
+          "description": "Différences avec la principale, par chemin d'entrée ; vide tant que la variante est\ncourante (ses différences sont alors dans le corps du projet).",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Variants": {
+      "additionalProperties": false,
+      "description": "Variantes du projet.",
+      "properties": {
+        "active": {
+          "description": "Variante courante, montrée et éditée ; absente : la principale.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "list": {
+          "description": "Autres variantes, dans l'ordre de création.",
+          "items": {
+            "$ref": "#/$defs/Variant"
+          },
+          "type": "array"
+        },
+        "main_name": {
+          "description": "Nom de la variante principale ; absent : nom par défaut dans la langue de l'interface.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "main_patch": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Entry"
+          },
+          "description": "Version principale des entrées modifiées par la variante courante (vide si la courante\nest la principale).",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
     "VectorLayer": {
       "description": "Calque d'un fond vectoriel.",
       "properties": {
@@ -5399,6 +5482,10 @@
     "site": {
       "$ref": "#/$defs/Site",
       "description": "Terrain du projet (S20.1) : contour de la parcelle, nord, altitudes NGF ; absent : aucun\nterrain saisi."
+    },
+    "variants": {
+      "$ref": "#/$defs/Variants",
+      "description": "Variantes d'aménagement (S13.3) : différences des autres variantes avec la principale ;\nle reste du projet est la variante courante."
     },
     "views": {
       "description": "Vues enregistrées (S06.6) : niveau, calques visibles, phase, échelle, style et cadrage,\nréappliqués à la demande ; elles dessinent toujours l'état courant du modèle (REQ-07).",

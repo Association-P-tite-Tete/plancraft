@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Compare des variantes : surfaces, nombre de pièces, coût estimé et image du plan au même cadrage.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_project",
+    "level_not_found",
+    "variant_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "height": {
+        "default": null,
+        "description": "Hauteur de chaque image (480 par défaut).",
+        "format": "uint32",
+        "maximum": 2048,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "default": null,
+        "description": "Niveau montré ; par défaut le premier.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "variant_ids": {
+        "description": "Variantes à comparer (2 à 10 ; l'identifiant du projet désigne la principale).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "maxItems": 10,
+        "minItems": 1,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "width": {
+        "default": null,
+        "description": "Largeur de chaque image (640 par défaut).",
+        "format": "uint32",
+        "maximum": 2048,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "variant_ids"
+    ],
+    "title": "CompareInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "VariantFigures": {
+        "properties": {
+          "estimate_ht_cents": {
+            "description": "Coût estimé hors taxes (S17.4), sans marge ; absent si aucun prix ne s'applique.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "floor_mm2": {
+            "description": "Surface de plancher des pièces, état projeté.",
+            "format": "double",
+            "type": "number"
+          },
+          "habitable_mm2": {
+            "description": "Surface habitable selon la règle du pays (S05.2), état projeté ; absente sans règle.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "plan_png": {
+            "description": "Plan du niveau en PNG base64, au même cadrage pour toutes les variantes ; absent si\naucun moteur de rendu n'est disponible (voir `warnings`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rooms": {
+            "description": "Nombre de pièces, tous niveaux.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "variant_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant_id",
+          "name",
+          "floor_mm2",
+          "rooms"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "variants": {
+        "items": {
+          "$ref": "#/$defs/VariantFigures"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "description": "`render_unavailable` : pas d'images sur cette machine.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "variants",
+      "warnings"
+    ],
+    "title": "CompareOutput",
+    "type": "object"
+  },
+  "title": "variant.compare"
+}

@@ -1940,9 +1940,30 @@ fn s13_1_fond_cale_v46() {
     assert_eq!(u[2]["calibrated"], true);
 }
 
-/// S13.6 : blocs d'esquisse (format v47), relus à l'identique ; un fichier v46 n'a rien à réécrire.
+/// S13.3 : variantes d'aménagement, champ facultatif ; un fichier v46 n'a rien à réécrire.
 #[test]
-fn s13_6_esquisse_v47() {
+fn s13_3_variantes_v47() {
+    let v46 = json!({"levels": []});
+    assert_eq!(plancraft_model::v46_to_v47(v46.clone()).unwrap(), v46);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p).unwrap().get("variants").is_none(),
+        "vide omis"
+    );
+    let main = p.id;
+    p.variants.list.push(plancraft_model::variant::Variant {
+        id: id(70),
+        name: "B".into(),
+        overrides: Default::default(),
+    });
+    let back: Project = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
+    assert_eq!(back, p);
+    assert_eq!(plancraft_model::variant::active(&back), main);
+}
+
+/// S13.6 : blocs d'esquisse (format v48), relus à l'identique ; un fichier v47 n'a rien à réécrire.
+#[test]
+fn s13_6_esquisse_v48() {
     use plancraft_model::{ProjectId, RoomUsage, SketchBlock};
     let mut p = sample();
     p.levels[0].sketch_blocks.push(SketchBlock {
@@ -1955,6 +1976,6 @@ fn s13_6_esquisse_v47() {
     assert_eq!(read_project(&bytes).unwrap(), p);
     let v: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(v["levels"][0]["sketch_blocks"][0]["usage"], "living");
-    let v46 = json!({"levels": []});
-    assert_eq!(plancraft_model::v46_to_v47(v46.clone()).unwrap(), v46);
+    let v47 = json!({"levels": []});
+    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
 }

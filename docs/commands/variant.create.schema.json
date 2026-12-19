@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée une variante d'aménagement à partir de la variante courante (ou d'une autre, ou d'une proposition), sans toucher la courante.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "proposal_not_found",
+    "too_many_variants",
+    "variant_name_taken",
+    "variant_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Entry": {
+        "description": "Différence d'une entrée avec la principale.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "L'entrée vaut cette valeur dans la variante.",
+            "properties": {
+              "set": true
+            },
+            "required": [
+              "set"
+            ],
+            "type": "object"
+          },
+          {
+            "const": "removed",
+            "description": "L'entrée n'existe pas dans la variante (élément supprimé, champ absent).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "from": {
+        "description": "Variante de départ ; par défaut la variante courante (REQ-01).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "name": {
+        "description": "Nom affiché (« B — cuisine ouverte »).",
+        "minLength": 1,
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "overrides": {
+        "additionalProperties": {
+          "$ref": "#/$defs/Entry"
+        },
+        "description": "Différences imposées avec la principale (rejeu d'une variante créée d'une proposition).",
+        "type": [
+          "object",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "proposal_id": {
+        "description": "Proposition de l'assistant (S13.2) : la variante est la variante de départ avec la\nproposition appliquée ; la variante courante n'est pas touchée (REQ-06).",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "variant_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "name"
+    ],
+    "title": "CreateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "changes": {
+        "description": "Nombre d'entrées (éléments ou réglages) qui diffèrent de la principale.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "variant_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "variant_id",
+      "changes"
+    ],
+    "title": "CreateOutput",
+    "type": "object"
+  },
+  "title": "variant.create"
+}

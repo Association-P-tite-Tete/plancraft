@@ -98,6 +98,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
+| Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
@@ -9099,6 +9100,187 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `underlay_layer_not_found`, `underlay_locked`, `underlay_not_found`.
 
 Schéma : [`commands/underlay.update.schema.json`](commands/underlay.update.schema.json)
+
+## Variantes d'aménagement (`variant.*`)
+
+Options A/B/C d'un même projet (cuisine ouverte ou fermée…), sans le dupliquer. La variante
+principale est le projet lui-même : son identifiant est celui du projet. Une autre variante ne
+garde que ses différences avec la principale, élément par élément (mur, ouverture, pièce, tout
+objet à identifiant rangé dans une liste), le reste champ par champ. Une modification de la
+principale passe dans les autres variantes, sauf aux éléments qu'elles ont modifiés (décision
+de Cédric, 2026-12-05). Toutes les commandes éditent la variante courante. Ressources, dates et
+identifiant du projet sont communs. 10 variantes au plus, principale comprise.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `variant.compare` | read | Compare des variantes : surfaces, nombre de pièces, coût estimé et image du plan au même cadrage. |
+| `variant.create` | write | Crée une variante d'aménagement à partir de la variante courante (ou d'une autre, ou d'une proposition), sans toucher la courante. |
+| `variant.delete` | write | Supprime une variante ; si c'est la courante, bascule d'abord sur la principale. |
+| `variant.list` | read | Liste les variantes du projet, la principale en tête, avec la courante et le nombre de différences. |
+| `variant.restore` | write | Remet une variante supprimée (annulation de variant.delete). |
+| `variant.switch` | write | Bascule sur une variante : elle devient celle qui est montrée et éditée. |
+
+### `variant.compare`
+
+**read** : Compare des variantes : surfaces, nombre de pièces, coût estimé et image du plan au même cadrage.
+
+- En bref : entrée `{doc, variant_ids, level_id?, width?, height?}` ; sortie `{variants: [{variant_id, name, habitable_mm2?, floor_mm2, rooms, estimate_ht_cents?, plan_png?}], warnings}` ; lecture seule
+- Surfaces de l'état projeté (`surface.report`), pièces de tous les niveaux, coût hors taxes sans marge (`estimate.build`, absent sans prix), plan du niveau (le premier par défaut) en PNG base64 au même cadrage pour toutes les variantes, 640 × 480 par défaut
+- Sans moteur de rendu : indicateurs seuls, `warnings: ["render_unavailable"]`
+- Story : S13.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `height` | entier ou `null` (min 1, max 2048) | non | Hauteur de chaque image (480 par défaut). |
+| `level_id` | texte ou `null` | non | Niveau montré ; par défaut le premier. |
+| `variant_ids` | tableau de texte | oui | Variantes à comparer (2 à 10 ; l'identifiant du projet désigne la principale). |
+| `width` | entier ou `null` (min 1, max 2048) | non | Largeur de chaque image (640 par défaut). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `variants` | tableau de VariantFigures | oui |  |
+| `warnings` | tableau de texte | oui | `render_unavailable` : pas d'images sur cette machine. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_project`, `level_not_found`, `variant_not_found`.
+
+Schéma : [`commands/variant.compare.schema.json`](commands/variant.compare.schema.json)
+
+### `variant.create`
+
+**write** : Crée une variante d'aménagement à partir de la variante courante (ou d'une autre, ou d'une proposition), sans toucher la courante.
+
+- En bref : entrée `{doc, name, from?, proposal_id?, variant_id?, overrides?}` ; sortie `{variant_id, changes}` ; inverse : `variant.delete`
+- Part de la variante courante, ou de `from` ; ne bascule pas : `variant.switch` ensuite
+- `proposal_id` (S13.2) : la variante est la variante courante avec la proposition appliquée ; la courante ne change pas. L'historique enregistre les différences obtenues (`overrides`), pas la proposition, qui est un état de session
+- `changes` : nombre d'entrées qui diffèrent de la principale
+- Erreurs : `too_many_variants` (`max`), `variant_name_taken`, `variant_not_found` (`from`), `proposal_not_found`
+- Story : S13.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `from` | texte ou `null` | non | Variante de départ ; par défaut la variante courante (REQ-01). |
+| `name` | texte | oui | Nom affiché (« B — cuisine ouverte »). |
+| `overrides` | objet ou `null` | non | Différences imposées avec la principale (rejeu d'une variante créée d'une proposition). |
+| `proposal_id` | texte ou `null` | non | Proposition de l'assistant (S13.2) : la variante est la variante de départ avec la proposition appliquée ; la variante courante n'est pas touchée (REQ-06). |
+| `variant_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `changes` | entier (min 0) | oui | Nombre d'entrées (éléments ou réglages) qui diffèrent de la principale. |
+| `variant_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `proposal_not_found`, `too_many_variants`, `variant_name_taken`, `variant_not_found`.
+
+Schéma : [`commands/variant.create.schema.json`](commands/variant.create.schema.json)
+
+### `variant.delete`
+
+**write** : Supprime une variante ; si c'est la courante, bascule d'abord sur la principale.
+
+- En bref : entrée `{doc, variant_id}` ; sortie `{}` ; inverse : `variant.restore`
+- Variante courante : bascule d'abord sur la principale. La principale ne se supprime pas (`cannot_delete_main`)
+- Story : S13.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `variant_id` | texte | oui | Variante à supprimer (pas la principale). |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `cannot_delete_main`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_project`, `variant_not_found`.
+
+Schéma : [`commands/variant.delete.schema.json`](commands/variant.delete.schema.json)
+
+### `variant.list`
+
+**read** : Liste les variantes du projet, la principale en tête, avec la courante et le nombre de différences.
+
+- En bref : entrée `{doc}` ; sortie `{variants: [{variant_id, name, main, active, changes}]}` ; lecture seule
+- La principale en tête (nom « Principale » dans la langue du projet si aucun nom n'est donné)
+- Story : S13.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `variants` | tableau de VariantInfo | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/variant.list.schema.json`](commands/variant.list.schema.json)
+
+### `variant.restore`
+
+**write** : Remet une variante supprimée (annulation de variant.delete).
+
+- En bref : entrée `{doc, variant, index, activate}` ; sortie `{variant_id}` ; inverse : `variant.delete`
+- Annulation de `variant.delete` : remet la variante avec ses différences, à son rang, et la remet courante si elle l'était
+- Story : S13.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `activate` | booléen | non | La remettre courante. |
+| `doc` | texte | oui | Document visé. |
+| `index` | entier (min 0) | oui | Rang dans la liste des variantes. |
+| `variant` | Variant | oui | Variante supprimée, avec ses différences. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `variant_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_project`.
+
+Schéma : [`commands/variant.restore.schema.json`](commands/variant.restore.schema.json)
+
+### `variant.switch`
+
+**write** : Bascule sur une variante : elle devient celle qui est montrée et éditée.
+
+- En bref : entrée `{doc, variant_id}` ; sortie `{variant_id}` ; inverse : `variant.switch` vers la variante d'avant
+- La variante devient celle qui est montrée et éditée ; les pièces et planchers sont recalculés si ses murs diffèrent
+- Story : S13.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `variant_id` | texte | oui | Variante à montrer et éditer (identifiant du projet : la principale). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `variant_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_project`, `variant_not_found`.
+
+Schéma : [`commands/variant.switch.schema.json`](commands/variant.switch.schema.json)
 
 ## Vue (`view.*`)
 
