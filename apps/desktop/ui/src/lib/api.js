@@ -21,6 +21,7 @@ export const api = {
   setTool: (name) => backend.call("ui_set_tool", { name }),
   setToolParam: (name, value) => backend.call("ui_set_tool_param", { name, value }),
   typeLength: (text) => backend.call("ui_type_length", { text }),
+  applyTool: () => backend.call("ui_apply_tool"),
   setMode: (mode) => backend.call("ui_set_mode", { mode }),
   setLevel: (levelId) => backend.call("ui_set_level", { levelId }),
   setViewPhase: (phase) => backend.call("ui_set_view_phase", { phase }),

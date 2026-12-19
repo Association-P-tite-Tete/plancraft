@@ -762,6 +762,107 @@ fn s14_10_barre_de_l_interface_a_jour() {
     );
 }
 
+/// Outils de bureau des stories livrées : plan de travail, crédence, découpe (S10.2) et toiture
+/// (S15.4), exécutés depuis la palette avec le contexte tiré du schéma de leur commande.
+#[test]
+fn outils_cuisine_et_toiture() {
+    let _g = gpu();
+    let dir = Dir::new("outils-bureau");
+    let mut d = app(&dir);
+    d.new_project("Cuisine").unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    let level = d.levels().unwrap()["active"].clone();
+    // Pièce de 4 × 3 m tracée par commande.
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "closed": true,
+                "points": [[0.0, 0.0], [4000.0, 0.0], [4000.0, 3000.0], [0.0, 3000.0]] }),
+    )
+    .unwrap();
+    let mut cabinets = Vec::new();
+    for x in [400.0, 1000.0] {
+        let out = d
+            .execute(
+                "kitchen.cabinet.place",
+                json!({ "doc": doc, "level_id": level, "kind": "base", "width_mm": 600.0,
+                        "point": [x, 400.0] }),
+            )
+            .unwrap();
+        cabinets.push(out["cabinet_id"].clone());
+    }
+    let palette = d.status().palette;
+    let kitchen = palette.iter().find(|t| t.id == "kitchen_bath").unwrap();
+    for id in ["worktop", "cutout", "backsplash"] {
+        let t = kitchen.tools.iter().find(|t| t.id == id).unwrap();
+        assert!(t.available, "{id}");
+    }
+
+    // Plan de travail : sans meuble sélectionné, message clair ; puis sur la sélection.
+    d.set_tool("worktop").unwrap();
+    let bar = d.status().command_bar.unwrap();
+    assert_eq!(bar.command.as_deref(), Some("kitchen.worktop.create"));
+    assert_eq!(bar.apply, Some(true));
+    assert!(bar.fields.iter().any(|f| f.name == "thickness_mm"));
+    let err = d.apply_tool().unwrap_err();
+    assert_eq!(err.code, "selection_required");
+    assert!(err.message.contains("Meuble de cuisine"), "{}", err.message);
+    d.execute(
+        "selection.set",
+        json!({ "doc": doc, "object_ids": cabinets, "mode": "replace" }),
+    )
+    .unwrap();
+    d.set_tool_param("thickness_mm", json!("4 cm")).unwrap();
+    d.key("Enter").unwrap();
+    assert_eq!(d.status().tool, "select");
+    let sel = d.selection().unwrap().selection;
+    assert_eq!(sel.len(), 1);
+    assert_eq!(sel[0].category, "worktop");
+    let worktop = sel[0].id;
+    let list = d.execute("kitchen.list", json!({ "doc": doc })).unwrap();
+    assert!(
+        list.to_string().contains("40.0"),
+        "épaisseur 40 mm : {list}"
+    );
+
+    // Crédence : sur le plan de travail sélectionné.
+    d.set_tool("backsplash").unwrap();
+    d.apply_tool().unwrap();
+
+    // Découpe : un clic sur le plan de travail pose un évier de la taille de la barre.
+    d.set_tool("cutout").unwrap();
+    assert_eq!(d.status().command_bar.unwrap().apply, Some(false));
+    assert_eq!(d.apply_tool().unwrap_err().code, "point_required");
+    let _ = render(&mut d);
+    // Centre du plan de travail, lu dans son contour.
+    let list = d.execute("kitchen.list", json!({ "doc": doc })).unwrap();
+    let poly = list["worktops"][0]["polygons"][0]
+        .as_array()
+        .unwrap()
+        .clone();
+    let n = poly.len() as f64;
+    let c = |i: usize| poly.iter().map(|p| p[i].as_f64().unwrap()).sum::<f64>() / n;
+    let px = d.to_screen([c(0), c(1)]).unwrap();
+    d.pointer(Pointer::Click(px)).unwrap();
+    assert_eq!(
+        d.status().tool,
+        "cutout",
+        "outil gardé pour la découpe suivante"
+    );
+    let list = d.execute("kitchen.list", json!({ "doc": doc })).unwrap();
+    let text = list.to_string();
+    assert!(text.contains(&worktop.to_string()));
+    assert!(text.contains("\"sink\""), "découpe d'évier : {text}");
+
+    // Toiture : sur le niveau actif, deux pans par défaut, pente choisie dans la barre.
+    d.set_tool("roof").unwrap();
+    d.set_tool_param("pitch_deg", json!("35")).unwrap();
+    d.apply_tool().unwrap();
+    let roofs = d.execute("roof.list", json!({ "doc": doc })).unwrap();
+    let text = roofs.to_string();
+    assert!(text.contains("gable") && text.contains("35"), "{text}");
+    assert_eq!(d.selection().unwrap().selection[0].category, "roof");
+}
+
 /// S13.3/REQ-05 : sélecteur de variante et comparaison de 2 à 4 variantes côte à côte.
 #[test]
 fn s13_3_variantes_dans_l_interface() {
