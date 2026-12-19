@@ -1289,6 +1289,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(KitchenList)?;
     crate::worktop::register(reg)?;
     crate::appliance::register(reg)?;
+    crate::kitchen_services::register(reg)?;
     Ok(())
 }
 
