@@ -82,6 +82,7 @@
     "icon.list",
     "import.dxf",
     "import.model",
+    "import.sh3d",
     "io.dwg.convert",
     "io.formats.list",
     "kitchen.appliance.delete",

@@ -84,6 +84,7 @@
     "icon.list": "simple",
     "import.dxf": "advanced",
     "import.model": "simple",
+    "import.sh3d": "simple",
     "io.dwg.convert": "simple",
     "io.formats.list": "simple",
     "kitchen.appliance.delete": "simple",

@@ -51,6 +51,9 @@ fait les conversions par des outils indépendants.
 | `obj/cube-quadrangles.obj` | MIT | Projet PlanCraft | écrit à la main : faces à quatre sommets, normales, coordonnées de texture |
 | `obj/cube-quadrangles.mtl` | MIT | Projet PlanCraft | écrit à la main : matériau du cube |
 | `obj/tabouret-indices-negatifs.obj` | MIT | Projet PlanCraft | écrit à la main : indices négatifs, plusieurs objets, sans MTL |
+| `sh3d/maison-deux-niveaux.sh3d` | MIT | Projet PlanCraft | écrit par l'équipe : `tools/make_sh3d.py` |
+| `sh3d/studio-sans-niveau.sh3d` | MIT | Projet PlanCraft | écrit par l'équipe : `tools/make_sh3d.py` |
+| `sh3d/atelier-mur-courbe.sh3d` | MIT | Projet PlanCraft | écrit par l'équipe : `tools/make_sh3d.py` |
 
 Outils de production (non lus comme corpus) : `tools/make_corpus.sh` et
 `tools/plan-maison-plain-pied.svg` (plan exporté par `view.export`, MIT).

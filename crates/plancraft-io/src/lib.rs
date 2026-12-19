@@ -10,6 +10,7 @@ pub mod dxf;
 pub mod ifc;
 pub mod mesh;
 pub mod registry;
+pub mod sh3d;
 pub mod underlay;
 
 pub use registry::{filtered, formats, markdown, Direction, Format, Level};

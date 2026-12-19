@@ -95,6 +95,7 @@ pub mod saved_view;
 pub mod schedule;
 pub mod section;
 pub mod selection;
+pub mod sh3d;
 pub mod sheet;
 pub mod site;
 pub mod slab;
