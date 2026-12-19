@@ -272,6 +272,12 @@ fn s10_2_cuisine_en_l() {
 /// plaque posés sur le plan, lave-vaisselle encastré, réfrigérateur debout contre le mur de
 /// droite, hotte au-dessus de la plaque.
 fn cuisine_equipee() -> Project {
+    equipee(false)
+}
+
+/// Cuisine équipée ; `services` : points électriques et d'eau créés, prises de plan de travail
+/// et élévations de cuisine (S10.4).
+fn equipee(services: bool) -> Project {
     let reg = plancraft_render::command::registry();
     let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
     let run = |name: &str, input: Value, ws: &mut Workspace| {
@@ -329,6 +335,18 @@ fn cuisine_equipee() -> Project {
         json!({"doc": doc, "kind": "fridge", "level_id": l0, "point": [3145, 1500], "rotation_deg": 90}),
         &mut ws,
     );
+    if services {
+        run(
+            "kitchen.services.sync",
+            json!({"doc": doc, "level_id": l0, "create": true, "worktop_outlets": 2}),
+            &mut ws,
+        );
+        run(
+            "kitchen.elevations",
+            json!({"doc": doc, "level_id": l0}),
+            &mut ws,
+        );
+    }
     ws.docs[&doc].project.clone()
 }
 
@@ -380,4 +398,44 @@ fn s10_3_cuisine_equipee() {
     };
     let img = r.render_3d_with(&p, &View3d::default(), &cam, [640, 480], false);
     reference(&img, "s10-3-3d");
+}
+
+/// Vérification de la story S10.4 : élévation cotée du mur de l'évier, avec les prises, les
+/// sorties et les arrivées d'eau reportées et cotées.
+#[test]
+fn s10_4_elevation_cuisine() {
+    let p = equipee(true);
+    let e = p
+        .elevations
+        .iter()
+        .find(|e| e.wall_id == Some(p.levels[0].walls[0].id))
+        .expect("élévation du mur de l'évier");
+    let (scene, bbox) = plancraft_render::elevation::elevation_scene(&p, e).unwrap();
+    // Chaque point de service du mur a sa cote de hauteur.
+    let dims = plancraft_commands::dimension::compute(
+        &p,
+        plancraft_commands::dimension::Target::Elevation(e.id),
+    )
+    .unwrap();
+    let service = dims
+        .dimensions
+        .iter()
+        .filter(|d| d.kind == plancraft_geom::dimension::DimensionKind::ServiceHeight)
+        .count();
+    assert!(service >= 4, "{service}");
+    assert!(dims.dimensions.iter().any(|d| d.kind
+        == plancraft_geom::dimension::DimensionKind::ServiceHeight
+        && (d.value - 1100.0).abs() < 0.5));
+    let mut r = renderer!();
+    let mut v = PlanView {
+        viewport: [1200, 700],
+        grid: false,
+        scale: e.scale,
+        level_id: Some(e.id),
+        ..PlanView::default()
+    };
+    let m = 400.0;
+    v.fit([bbox[0] - m, bbox[1] - m, bbox[2] + m, bbox[3] + m]);
+    let img = r.render(&scene, &v, Some(e.id));
+    reference(&img, "s10-4-elevation");
 }
