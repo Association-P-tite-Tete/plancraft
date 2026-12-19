@@ -374,6 +374,7 @@ fn s03_1_migration_v2_vers_v3_preferences_et_murs() {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        niches: Vec::new(),
     });
     let bytes = write_project(&p);
     let text = String::from_utf8(bytes.clone()).unwrap();
@@ -1960,12 +1961,26 @@ fn s13_3_variantes_v47() {
     assert_eq!(plancraft_model::variant::active(&back), main);
 }
 
-/// S20.2 : parcelle importée (provenance, position géographique, bâtiments existants) relue à
-/// l'identique ; un fichier v47 n'a rien à réécrire.
+/// S03.6 : ouvertures libres, hauts cintrés, linteaux et niches ; champs facultatifs, un fichier
+/// v47 n'a rien à réécrire.
 #[test]
-fn s20_2_parcelle_importee_v48() {
-    let v47 = json!({"site": {"parcel": {"id": "x", "polygon": []}}});
+fn s03_6_ouvertures_libres_v48() {
+    let v47 = json!({"levels": []});
     assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
+    let a = plancraft_model::Arch { rise: 300.0 };
+    assert!((a.radius(1200.0) - 750.0).abs() < 1e-9);
+    // Plein cintre : demi-disque.
+    let half = plancraft_model::Arch { rise: 600.0 };
+    let disc = std::f64::consts::PI * 600.0 * 600.0 / 2.0;
+    assert!((half.segment_area(1200.0) - disc).abs() < 1e-6);
+}
+
+/// S20.2 : parcelle importée (provenance, position géographique, bâtiments existants) relue à
+/// l'identique ; un fichier v48 n'a rien à réécrire.
+#[test]
+fn s20_2_parcelle_importee_v49() {
+    let v48 = json!({"site": {"parcel": {"id": "x", "polygon": []}}});
+    assert_eq!(plancraft_model::v48_to_v49(v48.clone()).unwrap(), v48);
     let mut p = sample();
     p.site = plancraft_model::Site {
         parcel: Some(plancraft_model::Parcel {
@@ -2001,9 +2016,9 @@ fn s20_2_parcelle_importee_v48() {
 /// S20.3 : éléments du terrain et vues de plan de masse relus à l'identique ; un fichier v48
 /// n'a rien à réécrire.
 #[test]
-fn s20_3_plan_de_masse_v49() {
-    let v48 = json!({"site": {}});
-    assert_eq!(plancraft_model::v48_to_v49(v48.clone()).unwrap(), v48);
+fn s20_3_plan_de_masse_v50() {
+    let v49 = json!({"site": {}});
+    assert_eq!(plancraft_model::v49_to_v50(v49.clone()).unwrap(), v49);
     let mut p = sample();
     p.site.features = vec![plancraft_model::SiteFeature {
         id: plancraft_model::ProjectId::from_u128(93),

@@ -148,6 +148,7 @@ fn level_regions(p: &Project, level: &Level) -> (Region, Region) {
         .iter()
         .map(|w| Wall {
             openings: Vec::new(),
+            niches: Vec::new(),
             ..w.clone()
         })
         .collect();
