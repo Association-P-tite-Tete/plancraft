@@ -11,6 +11,7 @@ pub mod inspector;
 pub mod journal;
 pub mod lang;
 pub mod log;
+pub mod phase;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -44,6 +45,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "dialog-unsaved-",
     "tool-",
     "icon-",
+    "legend-phase-",
     "journal-",
     "status-",
     "log-",
@@ -162,6 +164,11 @@ pub struct Status {
     pub tools: Vec<String>,
     /// Thème choisi : `light`, `dark` ou `system` (S14.7) ; posé sur la racine des panneaux.
     pub theme: &'static str,
+    /// Légende des phases et phase de la vue plan (S14.12) ; absente sans projet.
+    pub phases: Option<phase::Phases>,
+    /// État que portera l'objet créé par l'outil actif (S14.12/REQ-05) ; absent pour la
+    /// sélection.
+    pub tool_state: Option<&'static str>,
 }
 
 /// L'application : espace de travail, document affiché, outil, journal, rendu.
@@ -956,7 +963,9 @@ impl Desktop {
         let advanced_hint = hidden
             .iter()
             .any(|f| !f.value.is_null() && defaults.and_then(|d| d.get(&f.name)) != Some(&f.value));
+        let phase = self.object_state(first.id);
         Ok(Some(Form {
+            phase,
             object_id: first.id.to_string(),
             category: first.category.clone(),
             command: command.clone(),
@@ -976,6 +985,40 @@ impl Desktop {
         })?;
         let input = inspector::update_input(&doc, &form, field, value);
         self.execute(&form.command, input)
+    }
+
+    /// Légende des phases du projet affiché et phase de la vue plan (S14.12/REQ-01, REQ-03).
+    pub fn phases(&self) -> Option<phase::Phases> {
+        let doc = self.doc.as_ref()?;
+        let ws = self.ws();
+        let p = &ws.doc(doc).ok()?.project;
+        let view = plancraft_commands::view::view(&ws, doc, PLAN_VIEW)
+            .ok()
+            .and_then(|v| v.phase);
+        Some(phase::legend(p, view))
+    }
+
+    fn created_state(&self) -> Option<&'static str> {
+        let doc = self.doc.as_ref()?;
+        let ws = self.ws();
+        Some(phase::created_state(&ws.doc(doc).ok()?.project).as_str())
+    }
+
+    /// État de phase d'un objet du projet affiché (inspecteur, S14.12/REQ-06).
+    fn object_state(&self, id: ProjectId) -> Option<&'static str> {
+        let doc = self.doc.as_ref()?;
+        let ws = self.ws();
+        plancraft_commands::phase::state_of(&ws.doc(doc).ok()?.project, id).map(|s| s.as_str())
+    }
+
+    /// Phase montrée par la vue plan (S14.12/REQ-04) : `existing`, `demolition`, `project`,
+    /// `overlay`, ou `None` pour tout montrer sans code de phase ; par `phase.view`.
+    pub fn set_view_phase(&mut self, phase: Option<&str>) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute(
+            "phase.view",
+            json!({ "doc": doc, "view_id": PLAN_VIEW, "phase": phase }),
+        )
     }
 
     /// Lignes `from..to` du journal (liste virtualisée, REQ-13).
@@ -1065,6 +1108,13 @@ impl Desktop {
 
     /// Barre d'état.
     pub fn status(&self) -> Status {
+        // Calculés avant la construction : le verrou pris pour le thème vit jusqu'à la fin de
+        // l'expression.
+        let phases = self.phases();
+        let tool_state = match self.tool {
+            Tool::Select => None,
+            Tool::Wall(_) | Tool::Place(_) => self.created_state(),
+        };
         let v = self.view();
         let (project, path) = match &self.doc {
             Some(doc) => {
@@ -1096,6 +1146,8 @@ impl Desktop {
             mode: self.mode().name(),
             tools: plancraft_commands::mode::profile(self.mode()).tools,
             theme: plancraft_commands::theme::current(&self.ws()).name(),
+            phases,
+            tool_state,
         }
     }
 
