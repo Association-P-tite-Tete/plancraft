@@ -129,3 +129,4 @@ error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $comma
 error-tool-not-found = No tool “{ $tool }” in the registry.
 error-tool-gesture-invalid = The “{ $gesture }” gesture of tool “{ $tool }” does not find its fields in command “{ $command }”.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+error-nothing-to-freeze = Nothing to freeze: no code in use has a price in your library.

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Fige les prix : copie dans le projet, datés du jour, les prix de la bibliothèque des codes utilisés par l'estimation, en une seule opération annulable.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "io_error",
+    "nothing_to_freeze"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Prix d'un bordereau par code.",
+    "properties": {
+      "codes": {
+        "description": "Codes à figer ; absents : tous les codes des lignes de `estimate.build`.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "FreezeInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Frozen": {
+        "description": "Prix copié dans le projet.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "copied_on": {
+            "description": "Date de copie (`AAAA-MM-JJ`).",
+            "type": "string"
+          },
+          "unit_price_cents": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "unit_price_cents",
+          "copied_on"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "frozen": {
+        "items": {
+          "$ref": "#/$defs/Frozen"
+        },
+        "type": "array"
+      },
+      "skipped": {
+        "description": "Codes sans prix dans la bibliothèque de l'utilisateur, laissés tels quels.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "frozen",
+      "skipped"
+    ],
+    "title": "FreezeOutput",
+    "type": "object"
+  },
+  "title": "pricebook.freeze"
+}

@@ -36,6 +36,15 @@
       "mode": "advanced",
       "open": false,
       "refresh": ["phase.list"]
+    },
+    {
+      "id": "takeoff",
+      "component": "takeoff",
+      "icon": "table",
+      "slot": "bottom",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["takeoff.compute", "estimate.build"]
     }
   ]
 }
