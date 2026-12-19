@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Rend la vignette en volume d'un objet de la bibliothèque (PNG de 64, 128 ou 256 px) et sa provenance : icône dessinée, modèle 3D ou vignette générique de la catégorie.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "item_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "item_id": {
+        "description": "Objet de la bibliothèque.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "size_px": {
+        "description": "Côté de l'image en pixels : 64, 128 (défaut) ou 256.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "item_id"
+    ],
+    "title": "ThumbnailInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Source": {
+        "description": "Provenance d'une vignette.",
+        "oneOf": [
+          {
+            "const": "drawn",
+            "description": "Icône dessinée de `assets/icons/objets`.",
+            "type": "string"
+          },
+          {
+            "const": "model",
+            "description": "Rendue depuis le modèle 3D de l'objet.",
+            "type": "string"
+          },
+          {
+            "const": "generic",
+            "description": "Vignette générique de la catégorie.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "item_id": {
+        "type": "string"
+      },
+      "png_base64": {
+        "description": "Image PNG carrée, fond transparent, en base64.",
+        "type": "string"
+      },
+      "source": {
+        "$ref": "#/$defs/Source",
+        "description": "`drawn` : icône dessinée ; `model` : rendue depuis le modèle ; `generic` : vignette de la\ncatégorie."
+      }
+    },
+    "required": [
+      "item_id",
+      "png_base64",
+      "source"
+    ],
+    "title": "ThumbnailOutput",
+    "type": "object"
+  },
+  "title": "library.thumbnail"
+}
