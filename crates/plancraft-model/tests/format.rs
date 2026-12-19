@@ -1936,3 +1936,22 @@ fn s13_1_fond_cale_v46() {
     assert_eq!(u[1]["calibrated"], true);
     assert_eq!(u[2]["calibrated"], true);
 }
+
+/// S05.8 : pondération des surfaces (format v47) relue à l'identique ; absente si vide.
+#[test]
+fn s05_8_ponderation_v47() {
+    use plancraft_model::{ProjectId, RoomUsage};
+    let mut p = sample();
+    assert!(serde_json::from_slice::<Value>(&write_project(&p))
+        .unwrap()
+        .get("weighting")
+        .is_none());
+    p.weighting.room_types.insert(RoomUsage::Cellar, 0.4);
+    p.weighting.lots.insert(ProjectId::from_u128(77), 1.05);
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["weighting"]["room_types"]["cellar"], 0.4);
+    let v46 = json!({"levels": []});
+    assert_eq!(plancraft_model::v46_to_v47(v46.clone()).unwrap(), v46);
+}

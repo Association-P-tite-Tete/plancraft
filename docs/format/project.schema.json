@@ -5014,6 +5014,104 @@
       ],
       "type": "object"
     },
+    "Weighting": {
+      "additionalProperties": false,
+      "description": "Pondération des surfaces d'un projet (S05.8).",
+      "properties": {
+        "lots": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "Coefficient de situation par lot (étage, orientation, vue), 1 par défaut.",
+          "type": "object"
+        },
+        "room_types": {
+          "additionalProperties": false,
+          "description": "Coefficient par usage de pièce (cave 0,5…), qui remplace la valeur fournie.",
+          "properties": {
+            "attic": {
+              "format": "double",
+              "type": "number"
+            },
+            "bathroom": {
+              "format": "double",
+              "type": "number"
+            },
+            "bedroom": {
+              "format": "double",
+              "type": "number"
+            },
+            "cellar": {
+              "format": "double",
+              "type": "number"
+            },
+            "dining": {
+              "format": "double",
+              "type": "number"
+            },
+            "dressing": {
+              "format": "double",
+              "type": "number"
+            },
+            "entrance": {
+              "format": "double",
+              "type": "number"
+            },
+            "garage": {
+              "format": "double",
+              "type": "number"
+            },
+            "hallway": {
+              "format": "double",
+              "type": "number"
+            },
+            "kitchen": {
+              "format": "double",
+              "type": "number"
+            },
+            "laundry": {
+              "format": "double",
+              "type": "number"
+            },
+            "living": {
+              "format": "double",
+              "type": "number"
+            },
+            "office": {
+              "format": "double",
+              "type": "number"
+            },
+            "other": {
+              "format": "double",
+              "type": "number"
+            },
+            "shower_room": {
+              "format": "double",
+              "type": "number"
+            },
+            "storage": {
+              "format": "double",
+              "type": "number"
+            },
+            "technical_room": {
+              "format": "double",
+              "type": "number"
+            },
+            "veranda": {
+              "format": "double",
+              "type": "number"
+            },
+            "wc": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
     "WindowSetting": {
       "description": "Position de la menuiserie d'une fenêtre dans l'épaisseur du mur (S03.5/REQ-09). L'intérieur\nest la face gauche du tracé, l'extérieur la face droite.",
       "oneOf": [
@@ -5362,6 +5460,10 @@
         "$ref": "#/$defs/WallType"
       },
       "type": "array"
+    },
+    "weighting": {
+      "$ref": "#/$defs/Weighting",
+      "description": "Pondération des surfaces (S05.8) : coefficients propres au projet par usage de pièce et\ncoefficients de situation par lot ; ce qui n'y est pas vient des valeurs indicatives\nfournies (`data/lots/weighting.json`)."
     }
   },
   "required": [
