@@ -20,6 +20,7 @@ pub mod annotation;
 pub mod ceiling;
 pub mod dimension;
 pub mod elevation;
+pub mod geo;
 pub mod label;
 pub mod roof;
 pub mod roof_skeleton;
