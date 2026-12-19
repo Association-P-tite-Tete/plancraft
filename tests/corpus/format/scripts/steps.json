@@ -1227,6 +1227,36 @@
     "edge_index": 3,
     "kind": "hip"
    }
+  },
+  {
+   "since": 50,
+   "id": "sk",
+   "command": "sketch.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l1.level_id",
+    "name": "Chambre",
+    "usage": "bedroom",
+    "snap": 0,
+    "points": [
+     [
+      500,
+      500
+     ],
+     [
+      3500,
+      500
+     ],
+     [
+      3500,
+      3500
+     ],
+     [
+      500,
+      3500
+     ]
+    ]
+   }
   }
  ]
 }

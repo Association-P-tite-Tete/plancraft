@@ -180,6 +180,9 @@
    "levels[].roofs[].dormers",
    "levels[].roofs[].edges",
    "levels[].roofs[].windows"
+  ],
+  "v50": [
+   "levels[].sketch_blocks"
   ]
  },
  "exempt": {
