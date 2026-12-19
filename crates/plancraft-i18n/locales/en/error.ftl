@@ -121,3 +121,4 @@ error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id 
 error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was undone.
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
+error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.

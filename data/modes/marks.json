@@ -138,6 +138,7 @@
     "object.get": "simple",
     "object.move": "simple",
     "object.resize": "simple",
+    "object.replace_all": "simple",
     "object.restore": "simple",
     "object.rotate": "simple",
     "object.set_layer": "advanced",

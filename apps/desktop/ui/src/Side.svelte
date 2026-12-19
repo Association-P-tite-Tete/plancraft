@@ -4,6 +4,7 @@
   import Inspector from "./Inspector.svelte";
   import Library from "./Library.svelte";
   import Log from "./Log.svelte";
+  import ReplaceAll from "./ReplaceAll.svelte";
   import Journal from "../../../shared/ui/journal/Journal.svelte";
   import { api } from "./lib/api.js";
   let { state: app, t, run } = $props();
@@ -15,6 +16,7 @@
 <section class="inspector" aria-label={t("inspector-title")}>
   <h2>{t("inspector-title")}</h2>
   <Inspector form={app.inspector} selected={app.selection_count} {t} {run} />
+  <ReplaceAll options={app.replace} {t} {run} />
 </section>
 <section class="library" aria-label={t("panel-library-title")}>
   <h2>{t("panel-library-title")}</h2>
