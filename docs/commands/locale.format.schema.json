@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "locale-format-summary",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "invalid_value",
+    "unknown_locale"
+  ],
+  "input": {
+    "$defs": {
+      "FormatDateStyle": {
+        "description": "Style d'une date.",
+        "enum": [
+          "short",
+          "long"
+        ],
+        "type": "string"
+      },
+      "FormatKind": {
+        "description": "Nature de la valeur à écrire.",
+        "enum": [
+          "number",
+          "date",
+          "currency"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "currency": {
+        "description": "Devise ISO 4217 (`EUR`), obligatoire pour `currency`.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "kind": {
+        "$ref": "#/$defs/FormatKind",
+        "description": "`number`, `date` ou `currency`.",
+        "x-plancraft-mode": "simple"
+      },
+      "locale": {
+        "description": "Locale BCP 47 (`fr-CH`) d'une langue livrée (`fr`, `en`).",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "style": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/FormatDateStyle"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Style d'une date : `short` (par défaut) ou `long`.",
+        "x-plancraft-mode": "simple"
+      },
+      "value": {
+        "description": "Valeur neutre : nombre JSON ou texte décimal (`\"1234.50\"`) ; date ISO 8601 (`2026-12-05`).",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "locale",
+      "kind",
+      "value"
+    ],
+    "title": "FormatInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie de `locale.format`.",
+    "properties": {
+      "text": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "text"
+    ],
+    "title": "FormatOutput",
+    "type": "object"
+  },
+  "title": "locale.format"
+}

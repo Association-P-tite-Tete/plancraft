@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "locale-parse-summary",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "invalid_value",
+    "unknown_locale"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "locale": {
+        "description": "Locale BCP 47 (`fr-FR`) d'une langue livrée.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "text": {
+        "description": "Nombre saisi (`2,5`, `1 234,5`).",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "locale",
+      "text"
+    ],
+    "title": "ParseInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie de `locale.parse`.",
+    "properties": {
+      "value": {
+        "description": "Nombre lu, forme neutre exacte (`2.5`).",
+        "type": "string"
+      }
+    },
+    "required": [
+      "value"
+    ],
+    "title": "ParseOutput",
+    "type": "object"
+  },
+  "title": "locale.parse"
+}
