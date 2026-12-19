@@ -71,11 +71,41 @@
           }
         ]
       },
-      "Format": {
-        "description": "Format déclaré (REQ-01, REQ-02, REQ-05).",
+      "Level": {
+        "description": "Niveau de prise en charge (REQ-02).",
+        "oneOf": [
+          {
+            "const": "complete",
+            "description": "Tout ce que le format sait porter et que le modèle connaît est échangé.",
+            "type": "string"
+          },
+          {
+            "const": "partial",
+            "description": "Une partie seulement : voir `missing`.",
+            "type": "string"
+          },
+          {
+            "const": "planned",
+            "description": "Pas encore livré : la story qui le fera est citée.",
+            "type": "string"
+          }
+        ]
+      },
+      "ListedFormat": {
+        "description": "Format déclaré et commande qui l'écrit (S24.16/REQ-01).",
         "properties": {
           "direction": {
             "$ref": "#/$defs/Direction"
+          },
+          "export_command": {
+            "description": "Commande d'export qui écrit ce format, s'il y en a une (`export.pdf`…).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "export_input": {
+            "description": "Entrée imposée à cette commande pour ce format (`{\"format\": \"svg\"}` pour `view.export`)."
           },
           "extension": {
             "description": "Extensions de fichier, point compris.",
@@ -128,33 +158,13 @@
           "story"
         ],
         "type": "object"
-      },
-      "Level": {
-        "description": "Niveau de prise en charge (REQ-02).",
-        "oneOf": [
-          {
-            "const": "complete",
-            "description": "Tout ce que le format sait porter et que le modèle connaît est échangé.",
-            "type": "string"
-          },
-          {
-            "const": "partial",
-            "description": "Une partie seulement : voir `missing`.",
-            "type": "string"
-          },
-          {
-            "const": "planned",
-            "description": "Pas encore livré : la story qui le fera est citée.",
-            "type": "string"
-          }
-        ]
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
       "formats": {
         "items": {
-          "$ref": "#/$defs/Format"
+          "$ref": "#/$defs/ListedFormat"
         },
         "type": "array"
       }

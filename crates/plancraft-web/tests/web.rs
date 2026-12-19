@@ -194,3 +194,37 @@ fn s24_2_req05_meme_appel_generique() {
     assert_eq!(state["panels"][0]["id"], "inspector");
     assert_eq!(state["layout"]["active"]["right"], "inspector");
 }
+
+/// S24.16/REQ-01, REQ-05 : le dialogue Exporter du navigateur liste les formats de ses
+/// commandes et écrit le fichier dans le cœur, que la page télécharge.
+#[test]
+fn s24_16_exporter_dans_le_navigateur() {
+    let mut app = App::new("fr");
+    app.call("ui_action", &json!({ "name": "new" })).unwrap();
+    let dialog = app.call("ui_export_dialog", &json!({})).unwrap();
+    let ids: Vec<&str> = dialog["formats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f["id"].as_str())
+        .collect();
+    assert!(ids.contains(&"gltf"), "{ids:?}");
+    let path = "/export/projet.glb";
+    let status = app
+        .call(
+            "ui_export_start",
+            &json!({ "request": { "format": "gltf", "path": path, "options": {} } }),
+        )
+        .unwrap();
+    // Dans le navigateur l'export se fait tout de suite ; hors navigateur (cet essai), en tâche.
+    let mut state = status["state"].clone();
+    for _ in 0..600 {
+        if state != "running" {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        state = app.call("ui_export_status", &json!({})).unwrap()["state"].clone();
+    }
+    assert_eq!(state, "done");
+    assert!(app.file(path).is_some_and(|b| b.starts_with(b"glTF")));
+}

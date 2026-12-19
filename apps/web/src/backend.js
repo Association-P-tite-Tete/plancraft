@@ -4,14 +4,27 @@
 // vue. Ouvrir et enregistrer passent par la page (`files`), le reste par le cœur.
 
 /** Appels sans effet sur l'état : ni rafraîchissement des panneaux, ni nouvelle image. */
-const READS = new Set(["ui_state", "ui_log_rows", "ui_journal_rows", "ui_library", "ui_blocks"]);
+const READS = new Set([
+  "ui_state",
+  "ui_log_rows",
+  "ui_journal_rows",
+  "ui_library",
+  "ui_blocks",
+  "ui_export_dialog",
+  "ui_export_status",
+  "ui_export_cancel",
+]);
 
 /** Actions des boutons qui demandent un fichier : traitées par la page. */
 const FILE_ACTIONS = new Set(["open", "save", "save_as", "close"]);
 
+/** Dialogues ouverts par la page (S24.16) : Exporter, Imprimer. */
+const DIALOGS = new Set(["export", "print"]);
+
 /**
  * @param {{ call(name: string, args: string): string }} app cœur WebAssembly
- * @param {{ redraw(): void, file(action: string): Promise<unknown>, error?(e: unknown): void }} page
+ * @param {{ redraw(): void, file(action: string): Promise<unknown>, dialog?(name: string | null): void,
+ *   exportFile?(request: object): object, print?(sheetIds: string[] | null): unknown }} page
  */
 export function webBackend(app, page) {
   const listeners = new Set();
@@ -42,6 +55,20 @@ export function webBackend(app, page) {
   }
 
   async function call(name, args) {
+    // Dialogue Exporter et imprimer (S24.16) : ouvert, fermé, fichier et impression par la page.
+    if (name === "ui_action" && DIALOGS.has(args?.name)) {
+      page.dialog?.(args.name);
+      return null;
+    }
+    if (name === "ui_close_dialog") {
+      page.dialog?.(null);
+      return null;
+    }
+    if (name === "ui_export") return page.exportFile(args.request);
+    if (name === "ui_print") {
+      page.print(args?.sheetIds ?? null);
+      return null;
+    }
     if (name === "ui_action" && FILE_ACTIONS.has(args?.name)) {
       const out = await page.file(args.name);
       changed();

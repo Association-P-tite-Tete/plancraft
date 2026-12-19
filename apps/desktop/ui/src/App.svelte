@@ -1,11 +1,12 @@
 <script>
   // Panneau affiché dans cette webview : barre d'outils, panneau latéral ou barre d'état.
   import { onMount } from "svelte";
-  import { api } from "./lib/api.js";
+  import { api, exporter } from "./lib/api.js";
   import { translator } from "./lib/i18n.js";
   import Toolbar from "./Toolbar.svelte";
   import Rail from "../../../shared/ui/rail/Rail.svelte";
   import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
+  import ExportDialog from "../../../shared/ui/export/ExportDialog.svelte";
   import Side from "./Side.svelte";
   import StatusBar from "./StatusBar.svelte";
   import "./app.css";
@@ -49,7 +50,9 @@
 
 {#if state}
   <div class="panel {panel}" data-panel={panel} lang={state.lang}>
-    {#if panel === "toolbar"}
+    {#if panel === "export" || panel === "print"}
+      <ExportDialog {exporter} {t} mode={panel} />
+    {:else if panel === "toolbar"}
       <Toolbar {state} {t} {run} />
     {:else if panel === "rail"}
       <Rail

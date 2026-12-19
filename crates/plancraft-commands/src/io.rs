@@ -22,7 +22,53 @@ pub struct FormatsInput {
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct FormatsOutput {
-    pub formats: Vec<Format>,
+    pub formats: Vec<ListedFormat>,
+}
+
+/// Format déclaré et commande qui l'écrit (S24.16/REQ-01).
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedFormat {
+    #[serde(flatten)]
+    pub format: Format,
+    /// Commande d'export qui écrit ce format, s'il y en a une (`export.pdf`…).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub export_command: Option<&'static str>,
+    /// Entrée imposée à cette commande pour ce format (`{"format": "svg"}` pour `view.export`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub export_input: Option<serde_json::Value>,
+}
+
+/// Format écrit, commande qui l'écrit et entrée (champ, valeur) qui choisit ce format.
+pub type ExportOf = (
+    &'static str,
+    &'static str,
+    Option<(&'static str, &'static str)>,
+);
+
+/// Commande d'export de chaque format écrit et l'entrée qui choisit ce format (S24.16).
+pub const EXPORTS: &[ExportOf] = &[
+    ("pdf", "export.pdf", None),
+    ("dxf", "export.dxf", Some(("format", "dxf"))),
+    ("dwg", "export.dxf", Some(("format", "dwg"))),
+    ("ifc4", "export.ifc", None),
+    ("svg", "view.export", Some(("format", "svg"))),
+    ("png_view", "view.export", Some(("format", "png"))),
+    ("gltf", "export.gltf", None),
+    ("obj", "export.obj", None),
+];
+
+fn listed(format: Format) -> ListedFormat {
+    let export = EXPORTS
+        .iter()
+        .find(|(id, ..)| *id == format.id)
+        .filter(|_| format.direction.covers(Direction::Write));
+    ListedFormat {
+        export_command: export.map(|(_, c, _)| *c),
+        export_input: export
+            .and_then(|(.., i)| *i)
+            .map(|(k, v)| serde_json::json!({ k: v })),
+        format,
+    }
 }
 
 /// `io.formats.list` : formats lus et écrits, version, niveau, manques, bibliothèque, licence
@@ -39,7 +85,10 @@ impl CommandInfo for IoFormatsList {
 impl Query<Workspace> for IoFormatsList {
     fn run(&self, input: FormatsInput, _ws: &Workspace) -> Result<FormatsOutput, CommandError> {
         Ok(FormatsOutput {
-            formats: plancraft_io::filtered(input.direction),
+            formats: plancraft_io::filtered(input.direction)
+                .into_iter()
+                .map(listed)
+                .collect(),
         })
     }
 }

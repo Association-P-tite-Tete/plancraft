@@ -8,6 +8,7 @@
 //! - Un seul document par fenêtre.
 
 pub mod commandbar;
+pub mod export;
 pub mod gesture;
 pub mod handles;
 pub mod inspector;
@@ -68,6 +69,11 @@ pub const UI_PREFIXES: &[&str] = &[
     "gesture-",
     "replace_all-",
     "web-",
+    "export-dialog-",
+    "export-format-",
+    "export-option-",
+    "export-value-",
+    "print-dialog-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
@@ -245,6 +251,8 @@ pub struct Desktop {
     summaries: BTreeMap<String, String>,
     /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
     hover: Vec<ProjectId>,
+    /// Export en cours ou dernier export du dialogue Exporter (S24.16).
+    export: Arc<export::ExportJob>,
 }
 
 /// Tracés par-dessus la vue du navigateur (S14.2), en pixels du canevas.
@@ -293,6 +301,7 @@ impl Desktop {
             kinds,
             summaries,
             hover: Vec::new(),
+            export: Arc::default(),
             lang: lang.to_owned(),
             doc: None,
             log: Arc::default(),

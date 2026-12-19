@@ -6,6 +6,7 @@ import { mount, tick } from "svelte";
 import init, { PlanCraft, openRenderer } from "../pkg/plancraft_web.js";
 import { setBackend } from "../../desktop/ui/src/lib/api.js";
 import { webBackend } from "./backend.js";
+import { pagePrinter } from "./print.js";
 import { pageFiles } from "./files.js";
 import * as storage from "./storage.js";
 import Shell from "./Shell.svelte";
@@ -26,11 +27,26 @@ async function start() {
       }
     });
   };
-  const props = $state({ backend: null, strings: {}, gpu: null, files: null, projects: [], onopenstored: null });
+  const props = $state({
+    backend: null,
+    strings: {},
+    gpu: null,
+    files: null,
+    projects: [],
+    onopenstored: null,
+    dialog: null,
+  });
   const files = pageFiles(app, () => props.backend, storage, async () => {
     props.projects = await storage.list();
   });
-  props.backend = webBackend(app, { redraw, file: files.run });
+  const printer = pagePrinter(app, (name, args) => props.backend.raw(name, args));
+  props.backend = webBackend(app, {
+    redraw,
+    file: files.run,
+    dialog: (name) => (props.dialog = name),
+    exportFile: printer.exportFile,
+    print: printer.print,
+  });
   props.files = files.run;
   props.onopenstored = (name) => files.openStored(name).then(() => props.backend.changed());
   setBackend(props.backend);

@@ -39,3 +39,5 @@ crates/plancraft-commands/src/library.rs | {} : symbole de plan vide
 crates/plancraft-commands/src/library.rs | {} : taille nulle
 crates/plancraft-commands/src/library.rs | {} : vignette absente
 crates/plancraft-commands/src/library.rs | {} : « {key} » absent en {lang}
+# S24.16 : commande PowerShell de l'impression Windows, pas un texte affiché
+crates/plancraft-desktop/src/export.rs | Start-Process -FilePath '{}' -Verb Print

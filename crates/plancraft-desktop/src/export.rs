@@ -1,0 +1,606 @@
+//! Dialogue Exporter et imprimer (S24.16). Aucune commande nouvelle (INV-1) : les formats
+//! viennent de `io.formats.list`, les options du schéma d'entrée de la commande d'export de
+//! chaque format ; le dialogue appelle cette commande. Un export long tourne sur une copie de
+//! l'espace de travail, hors du fil de l'interface, avec progression et annulation (S02.6).
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use plancraft_commands::{i18n, CommandError, Env, Origin, Progress};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+
+use crate::inspector::{self, FieldKind};
+use crate::log::LogOrigin;
+use crate::{Desktop, UiError};
+
+/// Champs jamais montrés en option : document et chemin (posés par le dialogue), feuilles
+/// (cases à cocher à part, REQ-03), vue (celle de l'application).
+const HIDDEN: &[&str] = &["doc", "path", "sheet_ids", "view_id"];
+/// Champ des feuilles exportées (REQ-03).
+pub const SHEETS: &str = "sheet_ids";
+/// Dossier des options retenues par projet, dans le stockage de l'application (REQ-11).
+const MEMORY_DIR: &str = "export";
+
+/// Option d'export, générée depuis le schéma de la commande (REQ-02).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ExportOption {
+    pub name: String,
+    /// Libellé traduit (`export-option-<commande>-<champ>`), sinon description du schéma.
+    pub label: String,
+    pub kind: FieldKind,
+    /// Choix d'une liste fermée, libellés traduits (`export-value-<valeur>`).
+    pub choices: Vec<ExportChoice>,
+    /// Valeur de départ : option retenue, sinon défaut du schéma ou premier choix obligatoire.
+    pub value: Value,
+    pub minimum: Option<f64>,
+    pub maximum: Option<f64>,
+    pub required: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ExportChoice {
+    pub value: Value,
+    pub label: String,
+}
+
+/// Format proposé par le dialogue (REQ-01).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ExportFormat {
+    pub id: String,
+    pub name: String,
+    /// Extensions, point compris ; la première nomme le fichier proposé.
+    pub extensions: Vec<String>,
+    pub command: String,
+    /// Entrée imposée par le format (`{"format": "svg"}`).
+    pub fixed: Map<String, Value>,
+    pub options: Vec<ExportOption>,
+    /// La commande accepte `sheet_ids` : cases des feuilles (REQ-03).
+    pub sheets: bool,
+    /// Tâche longue : progression et bouton Annuler (REQ-06).
+    pub long_running: bool,
+}
+
+/// Feuille à cocher (REQ-03).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ExportSheet {
+    pub sheet_id: String,
+    pub name: String,
+}
+
+/// Contenu du dialogue : formats, feuilles, choix retenus, nom de fichier proposé.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ExportDialog {
+    pub formats: Vec<ExportFormat>,
+    pub sheets: Vec<ExportSheet>,
+    /// Format retenu au dernier export réussi de ce projet (REQ-11).
+    pub format: Option<String>,
+    /// Nom de fichier sans extension : nom du projet (REQ-04).
+    pub file_stem: String,
+    /// L'impression est possible : `export.pdf` est dans l'application (REQ-09, REQ-10).
+    pub can_print: bool,
+}
+
+/// Demande d'export validée par l'utilisateur.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExportRequest {
+    pub format: String,
+    pub path: String,
+    #[serde(default)]
+    pub options: Map<String, Value>,
+    /// Feuilles cochées ; absent : toutes (ou le format n'en a pas).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sheet_ids: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ExportState {
+    #[default]
+    Idle,
+    Running,
+    Done,
+    Failed,
+    Cancelled,
+}
+
+/// Avancement de l'export en cours ou du dernier export (REQ-06 à REQ-08).
+#[derive(Debug, Clone, PartialEq, Serialize, Default)]
+pub struct ExportStatus {
+    pub state: ExportState,
+    pub format: Option<String>,
+    pub path: Option<String>,
+    pub percent: u8,
+    /// Étape traduite.
+    pub message: String,
+    /// Sortie de la commande, une fois l'export réussi.
+    pub output: Value,
+    /// Erreur traduite (REQ-08) ; `cancelled` après une annulation (REQ-07).
+    pub error: Option<UiError>,
+    /// L'export peut être annulé (tâche longue en cours).
+    pub cancellable: bool,
+}
+
+/// Export en cours : progression publiée par la commande et jeton d'annulation.
+#[derive(Default)]
+pub struct ExportJob {
+    status: Mutex<ExportStatus>,
+    cancel: AtomicBool,
+    lang: Mutex<String>,
+    /// Pause après chaque étape publiée (essais de l'annulation), en millisecondes.
+    throttle_ms: std::sync::atomic::AtomicU64,
+}
+
+impl ExportJob {
+    fn status(&self) -> std::sync::MutexGuard<'_, ExportStatus> {
+        self.status.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+impl Progress for ExportJob {
+    fn report(&self, percent: u8, message_key: &str) {
+        let lang = self.lang.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        {
+            let mut s = self.status();
+            s.percent = percent;
+            s.message = i18n::translate(&lang, message_key, &Map::new());
+        }
+        let ms = self.throttle_ms.load(Ordering::SeqCst);
+        if ms > 0 {
+            #[cfg(not(target_arch = "wasm32"))]
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        }
+    }
+
+    fn is_cancelled(&self) -> bool {
+        self.cancel.load(Ordering::SeqCst)
+    }
+}
+
+/// Texte de `key` dans `lang` s'il existe (ou en français), sinon `fallback`.
+fn label(lang: &str, key: &str, fallback: &str) -> String {
+    if i18n::has_key(lang, key) || i18n::has_key("fr", key) {
+        i18n::translate(lang, key, &Map::new())
+    } else {
+        fallback.to_owned()
+    }
+}
+
+/// Partie de clé d'une commande : `export.pdf` → `export-pdf`.
+fn key_part(command: &str) -> String {
+    command.replace(['.', '_'], "-")
+}
+
+fn translated(lang: &str, e: &CommandError) -> UiError {
+    UiError {
+        code: e.code.clone(),
+        message: i18n::translate(lang, &e.message_key, &e.params),
+        path: (!e.path.is_empty()).then(|| e.path.clone()),
+    }
+}
+
+/// Options retenues pour un projet (REQ-11).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Remembered {
+    pub format: Option<String>,
+    /// Options par format.
+    #[serde(default)]
+    pub options: Map<String, Value>,
+}
+
+fn memory_key(project_id: &str) -> String {
+    format!("{MEMORY_DIR}/{project_id}.json")
+}
+
+fn remembered(env: &dyn Env, project_id: &str) -> Remembered {
+    env.data_read(&memory_key(project_id))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+fn remember(env: &dyn Env, project_id: &str, req: &ExportRequest) {
+    let mut r = remembered(env, project_id);
+    r.format = Some(req.format.clone());
+    r.options
+        .insert(req.format.clone(), Value::Object(req.options.clone()));
+    if let Ok(bytes) = serde_json::to_vec_pretty(&r) {
+        let _ = env.data_write(&memory_key(project_id), &bytes);
+    }
+}
+
+impl Desktop {
+    /// Identifiant du projet affiché (clé des options retenues).
+    fn project_id(&self) -> Option<String> {
+        let doc = self.doc.as_ref()?;
+        Some(self.ws().doc(doc).ok()?.project.id.to_string())
+    }
+
+    /// Formats, options, feuilles et choix retenus du dialogue (REQ-01 à REQ-03, REQ-11).
+    pub fn export_dialog(&mut self) -> Result<ExportDialog, UiError> {
+        let doc = self.doc_or_err()?;
+        let memory = self
+            .project_id()
+            .map(|id| remembered(self.env.as_ref(), &id))
+            .unwrap_or_default();
+        let listed = self.execute("io.formats.list", json!({ "direction": "write" }))?;
+        let sheets: Vec<ExportSheet> = self
+            .execute("sheet.list", json!({ "doc": doc }))
+            .ok()
+            .and_then(|o| o["sheets"].as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|s| {
+                Some(ExportSheet {
+                    sheet_id: s["sheet_id"].as_str()?.to_owned(),
+                    name: s["name"].as_str().unwrap_or_default().to_owned(),
+                })
+            })
+            .collect();
+        let levels: Vec<(String, String)> = self
+            .levels()
+            .ok()
+            .and_then(|l| l["levels"].as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|l| {
+                Some((
+                    l["level_id"].as_str()?.to_owned(),
+                    l["name"].as_str().unwrap_or_default().to_owned(),
+                ))
+            })
+            .collect();
+        let mut formats = Vec::new();
+        for f in listed["formats"].as_array().into_iter().flatten() {
+            let Some(command) = f["export_command"].as_str() else {
+                continue;
+            };
+            // REQ-01 : seulement les commandes de cette application (navigateur sans S14.22).
+            let Ok(schema) = self.registry.input_schema(command) else {
+                continue;
+            };
+            let id = f["id"].as_str().unwrap_or_default().to_owned();
+            let fixed = f["export_input"].as_object().cloned().unwrap_or_default();
+            let kept = memory.options.get(&id).and_then(Value::as_object);
+            let options = self.export_options(command, schema, &fixed, kept, &sheets, &levels);
+            formats.push(ExportFormat {
+                name: label(
+                    &self.lang,
+                    &format!("export-format-{id}"),
+                    f["name"].as_str().unwrap_or(&id),
+                ),
+                extensions: f["extension"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .split_whitespace()
+                    .map(str::to_owned)
+                    .collect(),
+                command: command.to_owned(),
+                sheets: schema["properties"].get(SHEETS).is_some(),
+                long_running: self.registry.is_long_running(command),
+                fixed,
+                options,
+                id,
+            });
+        }
+        let file_stem = self
+            .status()
+            .project
+            .filter(|p| !p.trim().is_empty())
+            .unwrap_or_else(|| "PlanCraft".into());
+        Ok(ExportDialog {
+            format: memory.format.filter(|m| formats.iter().any(|f| &f.id == m)),
+            can_print: self.registry.input_schema("export.pdf").is_ok(),
+            formats,
+            sheets,
+            file_stem,
+        })
+    }
+
+    fn export_options(
+        &self,
+        command: &str,
+        schema: &Value,
+        fixed: &Map<String, Value>,
+        kept: Option<&Map<String, Value>>,
+        sheets: &[ExportSheet],
+        levels: &[(String, String)],
+    ) -> Vec<ExportOption> {
+        let required: Vec<&str> = schema["required"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        let prefix = format!("export-option-{}", key_part(command));
+        // Sans `required`, l'inspecteur ne prend aucun champ pour l'identifiant de l'objet.
+        let mut open = schema.clone();
+        open["required"] = json!([]);
+        inspector::fields(&open, &Value::Null)
+            .into_iter()
+            .filter(|f| f.editable && !HIDDEN.contains(&f.name.as_str()))
+            .filter(|f| !fixed.contains_key(&f.name))
+            .filter_map(|f| {
+                // Identifiants : niveau et feuille se choisissent dans une liste ; les autres
+                // ne sont pas des options du dialogue.
+                let (kind, choices): (FieldKind, Vec<ExportChoice>) = match f.name.as_str() {
+                    "level_id" => (
+                        FieldKind::Choice,
+                        levels
+                            .iter()
+                            .map(|(id, name)| ExportChoice {
+                                value: json!(id),
+                                label: name.clone(),
+                            })
+                            .collect(),
+                    ),
+                    "sheet_id" => (
+                        FieldKind::Choice,
+                        sheets
+                            .iter()
+                            .map(|s| ExportChoice {
+                                value: json!(s.sheet_id),
+                                label: s.name.clone(),
+                            })
+                            .collect(),
+                    ),
+                    n if n.ends_with("_id") => return None,
+                    _ => (
+                        f.kind.clone(),
+                        f.choices
+                            .iter()
+                            .map(|c| {
+                                let v = c
+                                    .value
+                                    .as_str()
+                                    .map(str::to_owned)
+                                    .unwrap_or_else(|| c.value.to_string());
+                                let fallback = if c.description.is_empty() {
+                                    v.clone()
+                                } else {
+                                    c.description.clone()
+                                };
+                                ExportChoice {
+                                    value: c.value.clone(),
+                                    label: label(
+                                        &self.lang,
+                                        &format!("export-value-{}", key_part(&v)),
+                                        &fallback,
+                                    ),
+                                }
+                            })
+                            .collect(),
+                    ),
+                };
+                let required = required.contains(&f.name.as_str());
+                let default = schema["properties"][&f.name].get("default").cloned();
+                let value = kept
+                    .and_then(|k| k.get(&f.name).cloned())
+                    .or(default)
+                    .or_else(|| {
+                        (required && kind == FieldKind::Choice)
+                            .then(|| choices.first().map(|c: &ExportChoice| c.value.clone()))
+                            .flatten()
+                    })
+                    .unwrap_or(Value::Null);
+                Some(ExportOption {
+                    label: label(
+                        &self.lang,
+                        &format!("{prefix}-{}", key_part(&f.name)),
+                        &f.description,
+                    ),
+                    name: f.name,
+                    kind,
+                    choices,
+                    value,
+                    minimum: f.minimum,
+                    maximum: f.maximum,
+                    required,
+                })
+            })
+            .collect()
+    }
+
+    /// Entrée de la commande d'export : options saisies (vides retirées), entrée imposée par le
+    /// format, feuilles cochées, document et chemin.
+    fn export_input(&mut self, req: &ExportRequest) -> Result<(ExportFormat, Value), UiError> {
+        let doc = self.doc_or_err()?;
+        let format = self
+            .export_dialog()?
+            .formats
+            .into_iter()
+            .find(|f| f.id == req.format)
+            .ok_or_else(|| {
+                self.ui_error(
+                    "format_not_supported",
+                    "export-dialog-unknown-format",
+                    json!({ "format": req.format }),
+                )
+            })?;
+        let mut input: Map<String, Value> = req
+            .options
+            .iter()
+            .filter(|(k, v)| {
+                !v.is_null() && v.as_str() != Some("") && !HIDDEN.contains(&k.as_str())
+            })
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        input.extend(format.fixed.clone());
+        if format.sheets {
+            if let Some(ids) = &req.sheet_ids {
+                input.insert(SHEETS.into(), json!(ids));
+            }
+        }
+        input.insert("doc".into(), json!(doc));
+        input.insert("path".into(), json!(req.path));
+        Ok((format, Value::Object(input)))
+    }
+
+    /// Lance l'export (REQ-04, REQ-05) : une tâche longue tourne sur une copie de l'espace de
+    /// travail, hors du fil de l'interface (REQ-06) ; dans le navigateur, sans fils, l'export
+    /// se fait tout de suite. L'état se lit par [`Desktop::export_status`].
+    pub fn export_start(&mut self, req: ExportRequest) -> Result<ExportStatus, UiError> {
+        if self.export.status().state == ExportState::Running {
+            return Err(self.ui_error("export_running", "export-dialog-running", json!({})));
+        }
+        let (format, input) = self.export_input(&req)?;
+        let job = self.export.clone();
+        job.cancel.store(false, Ordering::SeqCst);
+        *job.lang.lock().unwrap_or_else(|e| e.into_inner()) = self.lang.clone();
+        *job.status() = ExportStatus {
+            state: ExportState::Running,
+            format: Some(req.format.clone()),
+            path: Some(req.path.clone()),
+            cancellable: format.long_running,
+            ..Default::default()
+        };
+        let mut ws = self.ws().clone();
+        ws.set_progress(Some(job.clone() as Arc<dyn Progress>));
+        let registry = self.registry.clone();
+        let log = self.log.clone();
+        let env = self.env.clone();
+        let lang = self.lang.clone();
+        let project_id = self.project_id();
+        let existed = file_exists(&req.path);
+        let command = format.command.clone();
+        let run = move || {
+            let result = registry
+                .execute_from(&command, input, &mut ws, Origin::Ui)
+                .map(|o| o.output);
+            log.lock().unwrap_or_else(|e| e.into_inner()).push(
+                &command,
+                LogOrigin::Ui,
+                result.as_ref().err().map(|e| e.code.clone()),
+            );
+            let mut s = job.status();
+            s.cancellable = false;
+            match result {
+                Ok(out) => {
+                    if let Some(id) = &project_id {
+                        remember(env.as_ref(), id, &req);
+                    }
+                    s.state = ExportState::Done;
+                    s.percent = 100;
+                    s.output = out;
+                }
+                Err(e) => {
+                    // REQ-07 : rien ne reste d'un export annulé (l'écriture est atomique ; un
+                    // fichier écrit juste avant l'annulation est retiré).
+                    if e.code == plancraft_commands::codes::CANCELLED && !existed {
+                        remove_file(&req.path);
+                    }
+                    s.state = if e.code == plancraft_commands::codes::CANCELLED {
+                        ExportState::Cancelled
+                    } else {
+                        ExportState::Failed
+                    };
+                    s.error = Some(translated(&lang, &e));
+                }
+            }
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        if format.long_running {
+            std::thread::spawn(run);
+            return Ok(self.export_status());
+        }
+        run();
+        Ok(self.export_status())
+    }
+
+    /// État de l'export en cours ou du dernier export.
+    pub fn export_status(&self) -> ExportStatus {
+        self.export.status().clone()
+    }
+
+    /// Demande l'arrêt de l'export en cours (REQ-07).
+    pub fn export_cancel(&self) {
+        if self.export.status().state == ExportState::Running {
+            self.export.cancel.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// Attend la fin de l'export en cours (essais, impression), au plus `timeout_ms`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn export_wait(&self, timeout_ms: u64) -> ExportStatus {
+        let start = std::time::Instant::now();
+        loop {
+            let s = self.export_status();
+            if s.state != ExportState::Running || start.elapsed().as_millis() as u64 >= timeout_ms {
+                return s;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+
+    /// Pause après chaque étape publiée par un export (essais de l'annulation seulement).
+    #[doc(hidden)]
+    pub fn export_throttle(&self, ms: u64) {
+        self.export.throttle_ms.store(ms, Ordering::SeqCst);
+    }
+
+    /// PDF des feuilles cochées pour l'impression (REQ-09, REQ-10) : toujours `export.pdf`,
+    /// jamais un rendu d'écran, pour imprimer le document livré. Rend la sortie de la commande.
+    pub fn print_pdf(
+        &mut self,
+        sheet_ids: Option<Vec<String>>,
+        path: &str,
+    ) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        let mut input = json!({ "doc": doc, "path": path });
+        if let Some(ids) = sheet_ids {
+            input[SHEETS] = json!(ids);
+        }
+        self.execute("export.pdf", input)
+    }
+}
+
+/// Programme et arguments qui confient le PDF `path` à l'impression du système (REQ-09) :
+/// Windows imprime par l'action « Imprimer » de l'application associée aux PDF ; macOS et Linux
+/// ouvrent le PDF dans la visionneuse du système, dont la commande Imprimer garde la taille réelle
+/// (REQ-12, rappelé par le dialogue). `os` : valeur de `std::env::consts::OS`.
+pub fn print_command(os: &str, path: &str) -> (&'static str, Vec<String>) {
+    match os {
+        "windows" => (
+            "powershell",
+            vec![
+                "-NoProfile".into(),
+                "-Command".into(),
+                format!(
+                    "Start-Process -FilePath '{}' -Verb Print",
+                    path.replace('\'', "''")
+                ),
+            ],
+        ),
+        "macos" => ("open", vec![path.to_owned()]),
+        _ => ("xdg-open", vec![path.to_owned()]),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn file_exists(path: &str) -> bool {
+    std::path::Path::new(path).exists()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn file_exists(_path: &str) -> bool {
+    true
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn remove_file(path: &str) {
+    let _ = std::fs::remove_file(path);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn remove_file(_path: &str) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cle_d_une_commande() {
+        assert_eq!(key_part("view.export"), "view-export");
+        assert_eq!(key_part("image_dpi"), "image-dpi");
+    }
+}

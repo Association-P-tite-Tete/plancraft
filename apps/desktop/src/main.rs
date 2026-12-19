@@ -8,6 +8,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actions;
+mod export;
 mod input;
 mod layout;
 #[cfg(target_os = "linux")]
@@ -370,6 +371,43 @@ fn ui_replace_all(
 }
 
 #[tauri::command]
+fn ui_export_dialog(
+    shell: tauri::State<'_, Arc<Shell>>,
+) -> Result<plancraft_desktop::export::ExportDialog, UiError> {
+    shell.desktop().export_dialog()
+}
+
+#[tauri::command]
+fn ui_export_status(
+    shell: tauri::State<'_, Arc<Shell>>,
+) -> plancraft_desktop::export::ExportStatus {
+    shell.desktop().export_status()
+}
+
+#[tauri::command]
+fn ui_export_cancel(shell: tauri::State<'_, Arc<Shell>>) {
+    shell.desktop().export_cancel();
+}
+
+#[tauri::command]
+async fn ui_export(
+    app: tauri::AppHandle,
+    request: Value,
+) -> Result<Option<plancraft_desktop::export::ExportStatus>, UiError> {
+    export::start(&app, request).await
+}
+
+#[tauri::command]
+async fn ui_print(app: tauri::AppHandle, sheet_ids: Option<Vec<String>>) -> Result<(), UiError> {
+    export::print(&app, sheet_ids)
+}
+
+#[tauri::command]
+fn ui_close_dialog(window: tauri::Window) {
+    let _ = window.close();
+}
+
+#[tauri::command]
 fn ui_action(app: tauri::AppHandle, name: String) {
     actions::run(&app, &name);
 }
@@ -447,7 +485,13 @@ fn main() {
             ui_save_block,
             ui_replace_all,
             ui_action,
-            ui_call
+            ui_call,
+            ui_export_dialog,
+            ui_export,
+            ui_export_status,
+            ui_export_cancel,
+            ui_print,
+            ui_close_dialog
         ])
         .setup(move |app| {
             let shell = setup_shell.clone();

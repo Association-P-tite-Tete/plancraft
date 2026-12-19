@@ -40,3 +40,16 @@ export const api = {
   call: (command, args = {}) => backend.call("ui_call", { command, args }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };
+
+/**
+ * Dialogue Exporter et imprimer (S24.16) : la coquille choisit le chemin (dialogue
+ * d'enregistrement du système, ou téléchargement dans le navigateur) et imprime.
+ */
+export const exporter = {
+  dialog: () => backend.call("ui_export_dialog"),
+  start: (request) => backend.call("ui_export", { request }),
+  status: () => backend.call("ui_export_status"),
+  cancel: () => backend.call("ui_export_cancel"),
+  print: (sheetIds) => backend.call("ui_print", { sheetIds }),
+  close: () => backend.call("ui_close_dialog"),
+};
