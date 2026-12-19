@@ -1,7 +1,6 @@
 # English catalogue, domain "tour". Fluent format: key = text, variables { $name }.
 
 # Sample project and guided tour (S25.6)
-sample-open-summary = Opens a copy of the bundled sample project (a single-storey house of about 90 m²), with no file path: saving it asks for a new path.
 tour-status-summary = Gives the state of the guided tour (new, done or skipped), whether to offer it at startup, and its steps.
 tour-set-summary = Records the state of the guided tour: done, skipped or to be offered again; a user preference, outside the project.
 tour-offer-title = First visit?

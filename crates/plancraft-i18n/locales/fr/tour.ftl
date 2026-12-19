@@ -1,7 +1,6 @@
 # Catalogue français (langue source), domaine « tour ». Format Fluent : clé = texte, variables { $nom }.
 
 # Projet d'exemple et visite guidée (S25.6)
-sample-open-summary = Ouvre une copie du projet d'exemple fourni (maison de plain-pied d'environ 90 m²), sans chemin de fichier : l'enregistrer demande un nouveau chemin.
 tour-status-summary = Donne l'état de la visite guidée (nouvelle, terminée ou passée), s'il faut la proposer au démarrage et ses étapes.
 tour-set-summary = Enregistre l'état de la visite guidée : terminée, passée ou à reproposer ; préférence de l'utilisateur, hors du projet.
 tour-offer-title = Première visite ?
