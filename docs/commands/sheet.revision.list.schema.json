@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne l'historique des indices de révision d'une feuille, du plus ancien au plus récent, et l'indice en cours.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "sheet_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "sheet_id": {
+        "description": "Feuille visée.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "sheet_id"
+    ],
+    "title": "RevisionListInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Revision": {
+        "additionalProperties": false,
+        "description": "Indice de révision d'une feuille (S11.2/REQ-06, S11.8).",
+        "properties": {
+          "author": {
+            "description": "Auteur de la modification (S11.8/REQ-01).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "description": "Date `AAAA-MM-JJ`.",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "type": "string"
+          },
+          "description": {
+            "description": "Objet de la modification.",
+            "type": "string"
+          },
+          "index": {
+            "description": "Indice : `A`, `B`… `Z`, puis `AA` ; ou `01`, `02`… selon la suite de la feuille.",
+            "pattern": "^([A-Z]+|[0-9]{2,})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "date",
+          "description"
+        ],
+        "type": "object"
+      },
+      "RevisionScheme": {
+        "description": "Suite des indices de révision d'une feuille (S11.8/REQ-02).",
+        "oneOf": [
+          {
+            "const": "letters",
+            "description": "`A`, `B`… `Z`, `AA`…",
+            "type": "string"
+          },
+          {
+            "const": "numbers",
+            "description": "`01`, `02`… `99`, `100`…",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "current": {
+        "description": "Dernier indice, affiché par le cartouche ; aucun sans révision.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "revisions": {
+        "description": "Indices du plus ancien au plus récent.",
+        "items": {
+          "$ref": "#/$defs/Revision"
+        },
+        "type": "array"
+      },
+      "scheme": {
+        "$ref": "#/$defs/RevisionScheme",
+        "description": "Suite des indices de la feuille."
+      }
+    },
+    "required": [
+      "revisions",
+      "scheme"
+    ],
+    "title": "RevisionListOutput",
+    "type": "object"
+  },
+  "title": "sheet.revision.list"
+}

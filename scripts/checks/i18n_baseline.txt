@@ -112,7 +112,6 @@ crates/plancraft-commands/src/template.rs | Maison individuelle
 crates/plancraft-commands/src/template.rs | SIRET attendu : 14 chiffres, clé valide
 crates/plancraft-commands/src/template.rs | adresse de courriel attendue
 crates/plancraft-commands/src/titleblock.rs | date AAAA-MM-JJ attendue
-crates/plancraft-commands/src/titleblock.rs | description vide
 crates/plancraft-commands/src/underlay.rs | identifiant déjà pris
 crates/plancraft-commands/src/underlay.rs | traits : seulement pour une page de PDF
 crates/plancraft-commands/src/underlay.rs | une source : path ou asset_id

@@ -2097,10 +2097,29 @@ de PDF y est rasterisée à la finesse du zoom.
 
 ## sheet.revision.add
 
-- En bref : entrée `{doc, sheet_id, description, date?}` ; sortie `{revision, date}` ; inverse : `sheet.restore` (retire l'indice)
-- Indices `A`, `B`… `Z`, puis `AA` ; date `AAAA-MM-JJ`, aujourd'hui par défaut (figée pour le rejeu)
+- En bref : entrée `{doc, sheet_ids, description, author?, date?, scheme?}` ; sortie `{revisions: [{sheet_id, index}], date}` ; inverse : `sheet.restore` (retire les indices de toutes les feuilles)
+- Le même indice (objet, auteur, date) est ajouté à chaque feuille de `sheet_ids` en une commande ; chaque feuille suit sa propre suite, donc les indices peuvent différer
+- Suites : `letters` (`A`, `B`… `Z`, puis `AA`, par défaut) ou `numbers` (`01`, `02`…) ; `scheme` n'est retenu que pour une feuille sans indice
+- Date `AAAA-MM-JJ`, aujourd'hui par défaut (figée pour le rejeu)
 - Le cartouche affiche le dernier indice et sa date
-- Story : S11.2
+- Erreurs : `revision_description_required` (objet vide), `revision_scheme_locked` (feuille déjà indicée dans l'autre suite), `sheet_not_found` (chemin `/sheet_ids/<i>`), `invalid_input` (date)
+- Stories : S11.2, S11.8
+
+## sheet.revision.list
+
+- En bref : entrée `{doc, sheet_id}` ; sortie `{revisions, scheme, current?}` ; lecture seule
+- Indices du plus ancien au plus récent, avec date, auteur et objet ; `current` = dernier indice
+- Erreurs : `sheet_not_found`
+- Story : S11.8
+
+## revision_table.place
+
+- En bref : entrée `{doc, sheet_id, position: [x, y], table_id?}` ; sortie `{table_id}` ; inverse : `sheet.restore` (retire la table)
+- `position` = coin haut gauche de la table, en mm papier ; la table fait 130 mm de large, une ligne de 6 mm par indice plus l'en-tête
+- En-tête puis indices du plus récent au plus ancien ; colonne auteur dès qu'un indice a un auteur ; redessinée depuis les indices à chaque lecture
+- Une feuille qui porte une table posée ne dessine plus le tableau au-dessus du cartouche
+- Erreurs : `sheet_not_found`, `invalid_input`
+- Story : S11.8
 
 ## export.pdf
 

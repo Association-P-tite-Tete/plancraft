@@ -120,3 +120,5 @@ error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
 error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
+error-revision-description-required = The revision description is empty: describe the change.
+error-revision-scheme-locked = Sheet "{ $sheet_id }" already has revisions in another scheme.

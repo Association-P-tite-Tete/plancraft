@@ -147,3 +147,5 @@ error-cutout-not-found = La découpe « { $cutout_id } » n'existe pas.
 error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop_id } ».
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
+error-revision-description-required = L'objet de la révision est vide : décrivez la modification.
+error-revision-scheme-locked = La feuille « { $sheet_id } » a déjà des indices dans une autre suite.

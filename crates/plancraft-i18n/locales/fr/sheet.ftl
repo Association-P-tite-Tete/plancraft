@@ -5,4 +5,5 @@ sheet-update-summary = Modifie le nom, le format, l'orientation, les marges ou l
 sheet-delete-summary = Supprime une feuille et ses fenêtres de vue.
 sheet-restore-summary = Remet les feuilles du projet (annulation des commandes de feuilles et de fenêtres de vue).
 sheet-list-summary = Liste les feuilles dans l'ordre de leur numéro, avec format, cadre et fenêtres de vue (échelle, centre, partie visible, rognage).
-sheet-revision-add-summary = Ajoute un indice (A, B, C…) avec sa date et sa description au tableau des indices d'une feuille.
+sheet-revision-add-summary = Ajoute à une ou plusieurs feuilles un indice de révision (A, B, C… ou 01, 02…) avec sa date, son auteur et l'objet de la modification.
+sheet-revision-list-summary = Donne l'historique des indices de révision d'une feuille, du plus ancien au plus récent, et l'indice en cours.
