@@ -19,6 +19,9 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-19 — S18.7 TVA des travaux et DPE (#375)
+- `fr.dpe.primary_energy_factor`, `fr.dpe.class_thresholds`, `fr.dpe.input_data`, `fr.tax.standard_rate`, `fr.tax.renovation_rate`, `fr.tax.energy_renovation_rate`, `fr.tax.client_statement` : ajoutées (CGI, arrêtés DPE, consultés le 2026-12-19) ; relues sans correction, `verified` le 2026-12-19 (Association P'tite Tête).
+
 ## 2026-12-17 — S08.3 circuits et tableau électrique (#321)
 - `fr.electrical.circuits` : ajoutée, deux versions (avant et depuis le 2025-09-01), `unverified`
   (relecture humaine à faire, norme non lue par l'IA).
