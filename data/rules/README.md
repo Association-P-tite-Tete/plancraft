@@ -22,6 +22,14 @@ passage, distance…) vient de ces fichiers, jamais du code (invariant INV-7).
   sans recompiler par la commande `rules.packs.load {"path": ".../<juridiction>"}` ;
   `rules.packs.list` liste les packs chargés.
 
+## Ajouter un pays (S23.10)
+
+Guide pas à pas : [`docs/guides/ajouter-un-pays.md`](../../docs/guides/ajouter-un-pays.md)
+([English](../../docs/guides/add-a-country.md)). `_template/` est le gabarit à copier (juridiction
+`XY` à remplacer) ; `xx/` est un pack d'exemple complet du pays fictif `XX`. Ces deux dossiers sont
+validés par la CI mais jamais embarqués ni chargés par défaut (`NOT_SHIPPED` dans
+`crates/plancraft-rules/src/lib.rs`).
+
 ## Héritage et surcharge
 
 Quand une règle manque dans un pack régional, la règle de même identifiant du pack parent
