@@ -201,6 +201,7 @@ fn req09_req11_attestation_pdf() {
     let path = std::env::temp_dir().join("plancraft-s05-6-attestation.pdf");
     std::fs::write(&path, &bytes).unwrap();
     if let Ok(o) = std::process::Command::new("pdftotext")
+        .args(["-enc", "UTF-8"])
         .arg(&path)
         .arg("-")
         .output()
