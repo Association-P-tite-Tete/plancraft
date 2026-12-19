@@ -35,6 +35,7 @@ tool-slab = Slab
 tool-shaft = Floor opening
 tool-stair = Stair
 tool-roof = Roof
+tool-renovation-demolish = Demolish
 tool-door = Door
 tool-window = Window
 tool-frenchdoor = French door

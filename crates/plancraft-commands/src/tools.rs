@@ -241,6 +241,15 @@ pub const TOOLS: &[ToolSpec] = &[
         tool("roof", "roof.generate", "structure", "roof", 70, Simple),
         r#"{"shape": "gable"}"#,
     ),
+    // Rénovation (S24.19) : un clic démolit l'élément existant visé, Entrée la sélection.
+    tool(
+        "renovation-demolish",
+        "phase.demolish",
+        "structure",
+        "ph-demo",
+        80,
+        Advanced,
+    ),
     // Ouvertures
     key(
         with(

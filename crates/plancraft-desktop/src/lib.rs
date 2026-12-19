@@ -16,6 +16,7 @@ pub mod lang;
 pub mod log;
 pub mod palette;
 pub mod phase;
+pub mod renovation;
 pub mod replace;
 
 use std::collections::BTreeMap;
@@ -65,6 +66,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "theme-",
     "commandbar-",
     "gesture-",
+    "renovation-",
     "replace_all-",
     "web-",
 ];
@@ -1009,7 +1011,80 @@ impl Desktop {
             return Err(self.ui_error("tool_not_found", "commandbar-no-tool", json!({})));
         };
         let t = t.clone();
+        if t.command == "phase.demolish" {
+            let ids: Vec<ProjectId> = self
+                .selection()
+                .map(|s| s.selection.iter().map(|o| o.id).collect())
+                .unwrap_or_default();
+            return self.demolish(&ids);
+        }
         self.run_apply(&t, None, None)
+    }
+
+    /// Outil Démolir (S24.19/REQ-01 à REQ-03) : `phase.demolish` sur les éléments existants
+    /// de `ids`, en une opération ; un élément neuf visé seul est refusé sans rien changer.
+    pub fn demolish(&mut self, ids: &[ProjectId]) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        if ids.is_empty() {
+            return Err(self.ui_error(
+                "selection_required",
+                "renovation-demolish-nothing",
+                json!({}),
+            ));
+        }
+        let targets = {
+            let ws = self.ws();
+            let p = &ws.doc(&doc).map_err(|e| self.error(&e))?.project;
+            renovation::demolishable(p, ids)
+        };
+        match targets {
+            Ok(ids) => self
+                .execute("phase.demolish", json!({ "doc": doc, "object_ids": ids }))
+                .map(|_| ()),
+            Err(id) => Err(self.ui_error(
+                "phase_not_applicable",
+                "renovation-demolish-new",
+                json!({ "object_id": id.to_string() }),
+            )),
+        }
+    }
+
+    /// Phase active de la saisie (S24.19/REQ-04) : `existing` ou `new`, par `project.set_info`.
+    pub fn set_active_phase(&mut self, phase: &str) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        if renovation::parse_phase(phase).is_none() {
+            return Err(self.ui_error("invalid_input", "renovation-phase-invalid", json!({})));
+        }
+        self.execute(
+            "project.set_info",
+            json!({ "doc": doc, "active_phase": phase }),
+        )
+        .map(|_| ())
+    }
+
+    /// Menu contextuel Marquer comme existant ou comme neuf (S24.19/REQ-06) : `phase.set` sur
+    /// la sélection.
+    pub fn mark_phase(&mut self, created: &str) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        if renovation::parse_phase(created).is_none() {
+            return Err(self.ui_error("invalid_input", "renovation-phase-invalid", json!({})));
+        }
+        let ids: Vec<ProjectId> = self
+            .selection()
+            .map(|s| s.selection.iter().map(|o| o.id).collect())
+            .unwrap_or_default();
+        if ids.is_empty() {
+            return Err(self.ui_error(
+                "selection_required",
+                "renovation-demolish-nothing",
+                json!({}),
+            ));
+        }
+        self.execute(
+            "phase.set",
+            json!({ "doc": doc, "object_ids": ids, "created": created }),
+        )
+        .map(|_| ())
     }
 
     /// Entrée de la commande de l'outil : paramètres, puis contexte tiré du schéma.
@@ -1238,6 +1313,16 @@ impl Desktop {
                 )?;
             }
             (Tool::Select | Tool::Apply(_), Pointer::Move(_)) => {}
+            (Tool::Apply(t), Pointer::Click(_)) if t.command == "phase.demolish" => {
+                // Démolir : un clic sur un élément le démolit (S24.19/REQ-01).
+                match self.pick(px) {
+                    Some(id) => self.demolish(&[id])?,
+                    None => {
+                        let doc = self.doc_or_err()?;
+                        self.execute("selection.set", json!({ "doc": doc, "object_ids": [] }))?;
+                    }
+                }
+            }
             (Tool::Apply(t), Pointer::Click(_)) => {
                 let t = t.clone();
                 if self.needs_point(t.command) {

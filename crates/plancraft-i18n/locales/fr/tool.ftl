@@ -35,6 +35,7 @@ tool-slab = Dalle
 tool-shaft = Trémie
 tool-stair = Escalier
 tool-roof = Toiture
+tool-renovation-demolish = Démolir
 tool-door = Porte
 tool-window = Fenêtre
 tool-frenchdoor = Porte-fenêtre

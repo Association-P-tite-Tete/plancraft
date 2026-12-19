@@ -61,6 +61,14 @@
           "id": "roof",
           "level": "simple",
           "rank": 70
+        },
+        {
+          "available": true,
+          "command": "phase.demolish",
+          "icon": "ph-demo",
+          "id": "renovation-demolish",
+          "level": "advanced",
+          "rank": 80
         }
       ]
     },
