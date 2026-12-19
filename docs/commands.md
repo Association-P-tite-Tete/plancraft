@@ -53,6 +53,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
 | Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf) |
+| Calepinage des sols (`floor.*`) | [`floor.layout.clear`](#floorlayoutclear), [`floor.layout.report`](#floorlayoutreport), [`floor.layout.restore`](#floorlayoutrestore), [`floor.layout.set`](#floorlayoutset) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
@@ -2281,6 +2282,118 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `sh
 
 Schéma : [`commands/export.pdf.schema.json`](commands/export.pdf.schema.json)
 
+## Calepinage des sols (`floor.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `floor.layout.clear` | write | Retire le calepinage du sol d'une pièce. |
+| `floor.layout.report` | read | Compte les éléments entiers et coupés, les chutes et la quantité à commander de chaque pièce calepinée, et signale les coupes trop étroites. |
+| `floor.layout.restore` | write | Remet le calepinage d'une pièce (annulation). |
+| `floor.layout.set` | write | Calepine le sol d'une pièce : format et joint, pose droite, décalée, diagonale ou à chevrons, origine et angle ; remplace le calepinage précédent. |
+
+### `floor.layout.clear`
+
+**write** : Retire le calepinage du sol d'une pièce.
+
+- En bref : entrée `{doc, room_id}` ; sortie `{}` ; inverse : `floor.layout.restore`
+- Story : S04.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `room_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `layout_not_found`.
+
+Schéma : [`commands/floor.layout.clear.schema.json`](commands/floor.layout.clear.schema.json)
+
+### `floor.layout.report`
+
+**read** : Compte les éléments entiers et coupés, les chutes et la quantité à commander de chaque pièce calepinée, et signale les coupes trop étroites.
+
+- En bref : entrée `{doc, room_id?}` ; sortie `{rooms: [{room_id, layout_id, material_id, full, cut, reused, waste_mm2, order_count, order_mm2, laid_mm2, small_cuts: [{width, at}]}]}` ; `order_count` = entiers + coupes qui ne viennent pas d'une chute ; avec `reuse_offcuts`, chaque coupe est prise dans la plus petite chute où elle tient (même sens, coupe en guillotine) ; `waste_mm2` = commandé moins posé (joints non posés) ; `small_cuts` = coupes plus étroites que `min_cut` (50 mm par défaut) ; le métré verse `floor_layout` en m² et en éléments
+- Story : S04.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `room_id` | texte ou `null` | non | Pièce seule ; par défaut toutes les pièces calepinées. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `rooms` | tableau de RoomReport | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/floor.layout.report.schema.json`](commands/floor.layout.report.schema.json)
+
+### `floor.layout.restore`
+
+**write** : Remet le calepinage d'une pièce (annulation).
+
+- En bref : entrée `{doc, level_id, layout}` ; remplace le calepinage de la pièce ou l'ajoute ; sert d'annulation ; sortie `{}`
+- Story : S04.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `layout` | FloorLayout | oui | Calepinage complet : remplace celui de sa pièce, ou est ajouté. |
+| `level_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/floor.layout.restore.schema.json`](commands/floor.layout.restore.schema.json)
+
+### `floor.layout.set`
+
+**write** : Calepine le sol d'une pièce : format et joint, pose droite, décalée, diagonale ou à chevrons, origine et angle ; remplace le calepinage précédent.
+
+- En bref : entrée `{doc, room_id, material_id, tile: {w, h}, joint?, pattern?: "straight" | "offset" | "diagonal" | "herringbone", offset_ratio?, origin?, angle_deg?, reuse_offcuts?, min_cut?, layout_id?}` ; un calepinage par pièce, remplacé s'il existe ; `origin` = coin d'un élément (par défaut un élément centré sur la pièce) ; `diagonal` ajoute 45° à l'angle ; `herringbone` pose des lames `w × h` à angle droit ; `offset_ratio` décale les rangées (0,5 par défaut) ; seuls les paramètres sont enregistrés, les éléments sont recalculés depuis le contour de la pièce ; dimension nulle, joint négatif ou décalage hors de [0, 1[ : `invalid_format` ; sortie `{layout_id}` ; inverse : `floor.layout.restore` (calepinage précédent) ou `floor.layout.clear`
+- Story : S04.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre ou `null` | non | Angle de pose en degrés. |
+| `doc` | texte | oui | Document visé. |
+| `joint` | nombre | non | Largeur du joint en mm. |
+| `layout_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut celui du calepinage remplacé, ou un nouveau. |
+| `material_id` | texte | oui |  |
+| `min_cut` | nombre ou `null` | non | Largeur sous laquelle une coupe est signalée, en mm (50 par défaut). |
+| `offset_ratio` | nombre ou `null` | non | Décalage des rangées en fraction de la longueur (pose décalée), 0,5 par défaut. |
+| `origin` | tableau de nombre ou `null` | non | Coin d'un élément en mm dans le repère du niveau ; par défaut un élément centré sur la pièce. |
+| `pattern` | `straight`, `offset`, `diagonal`, `herringbone` | non |  |
+| `reuse_offcuts` | booléen ou `null` | non | Réemploi des chutes. |
+| `room_id` | texte | oui |  |
+| `tile` | TileSize | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `layout_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_format`, `invalid_input`, `material_not_found`, `room_not_found`.
+
+Schéma : [`commands/floor.layout.set.schema.json`](commands/floor.layout.set.schema.json)
+
 ## Types de planchers (`floortype.*`)
 
 Un type de plancher est une liste de couches du **dessus vers le dessous** (revêtement, chape,
@@ -3620,6 +3733,7 @@ Entrée :
 | `doc` | texte | oui | Document visé. |
 | `electrical_devices` | tableau de ElecDevice ou `null` | non | Appareils électriques (S08.1), pour rétablir un niveau supprimé. |
 | `elevation` | nombre ou `null` | non | Altitude du dessus du plancher en mm ; par défaut, au-dessus du plus haut niveau. |
+| `floor_layouts` | tableau de FloorLayout ou `null` | non | Calepinages des sols (S04.5), pour rétablir un niveau supprimé. |
 | `floor_thickness` | nombre (min 0.0) | oui | Épaisseur du plancher en mm. |
 | `kind` | `cellar`, `basement`, `ground_floor`, `storey`, `attic` | oui | Type : `cellar` (cave), `basement` (sous-sol), `ground_floor` (rez-de-chaussée), `storey` (étage), `attic` (combles). |
 | `level_id` | texte ou `null` | non | Identifiant imposé (annulation d'une suppression, rejeu) ; par défaut un nouveau. |

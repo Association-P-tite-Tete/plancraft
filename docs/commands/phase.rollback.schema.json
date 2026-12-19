@@ -749,6 +749,88 @@
           }
         ]
       },
+      "FloorLayout": {
+        "additionalProperties": false,
+        "description": "Calepinage du sol d'une pièce (S04.5) : format et joint, motif, origine et angle de pose.",
+        "properties": {
+          "angle_deg": {
+            "description": "Angle de pose en degrés, sens trigonométrique.",
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "joint": {
+            "description": "Largeur du joint en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "material_id": {
+            "description": "Matériau posé (carrelage, parquet).",
+            "type": "string"
+          },
+          "min_cut": {
+            "description": "Largeur sous laquelle une coupe est signalée, en mm (50 par défaut).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "offset_ratio": {
+            "description": "Décalage des rangées en fraction de la longueur (pose décalée), 0,5 par défaut.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "origin": {
+            "description": "Coin d'un élément, en mm dans le repère du niveau ; absent : un élément centré sur la\npièce.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "pattern": {
+            "$ref": "#/$defs/LayoutPattern"
+          },
+          "reuse_offcuts": {
+            "description": "Réemploi des chutes pour les coupes suivantes.",
+            "type": "boolean"
+          },
+          "room_id": {
+            "description": "Pièce calepinée.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "tile": {
+            "description": "Longueur et largeur d'un élément en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "room_id",
+          "material_id",
+          "tile"
+        ],
+        "type": "object"
+      },
       "FrontKind": {
         "description": "Type d'une façade de meuble (S10.1).",
         "enum": [
@@ -809,6 +891,31 @@
           }
         ]
       },
+      "LayoutPattern": {
+        "description": "Motif de pose d'un calepinage (S04.5).",
+        "oneOf": [
+          {
+            "const": "straight",
+            "description": "Pose droite, joints alignés.",
+            "type": "string"
+          },
+          {
+            "const": "offset",
+            "description": "Rangées décalées d'une fraction de la longueur du carreau (`offset_ratio`).",
+            "type": "string"
+          },
+          {
+            "const": "diagonal",
+            "description": "Pose droite tournée de 45° en plus de l'angle de pose.",
+            "type": "string"
+          },
+          {
+            "const": "herringbone",
+            "description": "Chevrons à angle droit : lames alternées dans les deux sens.",
+            "type": "string"
+          }
+        ]
+      },
       "Level": {
         "additionalProperties": false,
         "description": "Niveau du projet. Un demi-niveau est un niveau ordinaire à altitude intermédiaire.",
@@ -838,6 +945,13 @@
             "description": "Altitude du dessus du plancher en millimètres (négative pour un niveau enterré).",
             "format": "double",
             "type": "number"
+          },
+          "floor_layouts": {
+            "description": "Calepinages des sols (S04.5), un par pièce : paramètres seuls, les carreaux sont\nrecalculés depuis le contour de la pièce à chaque lecture.",
+            "items": {
+              "$ref": "#/$defs/FloorLayout"
+            },
+            "type": "array"
           },
           "floor_thickness": {
             "description": "Épaisseur du plancher de ce niveau, en millimètres.",
