@@ -8,6 +8,8 @@
 /apps/web/dist/
 /apps/web/test-results/
 /apps/web/playwright-report/
+# Captures du guide utilisateur, produites par la CI (S25.5)
+/site/public/guide/captures/
 node_modules/
 .pnpm-store/
 *.wasm.map

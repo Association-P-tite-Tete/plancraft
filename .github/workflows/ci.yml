@@ -319,6 +319,16 @@ jobs:
           PLANCRAFT_BROWSERS: chromium,firefox,webkit
           PLANCRAFT_FIREFOX_HEADED: "1"
         run: xvfb-run -a npx playwright test
+      # Guide utilisateur (S25.5/REQ-03, REQ-05) : captures produites ci-dessus par le projet
+      # Playwright « captures », puis site construit avec le guide en deux langues.
+      - name: Guide utilisateur avec captures
+        working-directory: site
+        run: |
+          npm ci
+          npm run build
+          for f in dist/guide/index.html dist/en/guide/index.html dist/guide/captures/fr/murs.png dist/guide/captures/en/murs.png; do
+            test -f "$f" || { echo "::error::$f absent"; exit 1; }
+          done
 
   # Contrôle obligatoire de la branche protégée (REQ-09) : le ruleset exige un contrôle nommé « rust ».
   # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.
