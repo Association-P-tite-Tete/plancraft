@@ -1,0 +1,198 @@
+<script>
+  // Page de l'application navigateur (S14.2) : barre de fichiers, panneaux du bureau (barre
+  // d'outils, panneau latéral, barre d'état) autour de la vue plan dessinée dans un canevas.
+  import { onMount } from "svelte";
+  import App from "../../desktop/ui/src/App.svelte";
+  import { translator } from "../../desktop/ui/src/lib/i18n.js";
+
+  let { backend, strings, gpu, files, projects = [], onopenstored } = $props();
+  let t = $derived(translator(strings));
+
+  let host = $state();
+  let canvas = $state();
+  let overlay = $state();
+  let showStored = $state(false);
+  let error = $state(null);
+
+  /** Pas de la molette (comme le bureau) et tolérance d'un clic, en pixels. */
+  const WHEEL_STEP = 1.15;
+  const CLICK_SLOP = 4;
+
+  const dpr = () => window.devicePixelRatio || 1;
+  const at = (e) => [e.offsetX * dpr(), e.offsetY * dpr()];
+
+  function act(name, args) {
+    try {
+      error = null;
+      backend.call(name, args);
+    } catch (e) {
+      error = e?.message ?? String(e);
+    }
+  }
+
+  let down = null;
+  let panFrom = null;
+  function pointerdown(e) {
+    canvas.focus();
+    if (e.button === 0) down = [e.offsetX, e.offsetY];
+    else if (e.button === 1 || e.button === 2) panFrom = at(e);
+    canvas.setPointerCapture?.(e.pointerId);
+  }
+  function pointermove(e) {
+    const p = at(e);
+    if (panFrom) {
+      act("web_pan", { dx: p[0] - panFrom[0], dy: p[1] - panFrom[1] });
+      panFrom = p;
+      return;
+    }
+    act("web_pointer", { kind: "move", x: p[0], y: p[1] });
+  }
+  function pointerup(e) {
+    if (e.button === 0 && down && Math.hypot(e.offsetX - down[0], e.offsetY - down[1]) <= CLICK_SLOP) {
+      const p = at(e);
+      act("web_pointer", { kind: "click", x: p[0], y: p[1] });
+    }
+    down = null;
+    if (e.button === 1 || e.button === 2) panFrom = null;
+  }
+  function wheel(e) {
+    e.preventDefault();
+    const steps = -e.deltaY / (e.deltaMode === 1 ? 1 : 40);
+    if (steps === 0) return;
+    const p = at(e);
+    act("web_zoom", { factor: WHEEL_STEP ** steps, x: p[0], y: p[1] });
+  }
+
+  const typing = (el) => el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA");
+  function keydown(e) {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && ["z", "y", "s", "o"].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+      const k = e.key.toLowerCase();
+      if (k === "z") act("ui_action", { name: e.shiftKey ? "redo" : "undo" });
+      else if (k === "y") act("ui_action", { name: "redo" });
+      else if (k === "s") files("save");
+      else files("open");
+      return;
+    }
+    if (mod || e.altKey || typing(document.activeElement)) return;
+    act("web_key", { key: e.key });
+  }
+
+  onMount(() => {
+    const ro = new ResizeObserver(() => {
+      const r = host.getBoundingClientRect();
+      const w = Math.max(1, Math.round(r.width * dpr()));
+      const h = Math.max(1, Math.round(r.height * dpr()));
+      for (const c of [canvas, overlay]) {
+        c.width = w;
+        c.height = h;
+      }
+      act("web_resize", { width: w, height: h });
+    });
+    ro.observe(host);
+    window.addEventListener("keydown", keydown);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("keydown", keydown);
+    };
+  });
+
+  /** Tracés par-dessus la vue (sélection, aperçu de l'outil), rendus par le cœur. */
+  export function drawOverlay(o) {
+    const g = overlay?.getContext("2d");
+    if (!g) return;
+    g.clearRect(0, 0, overlay.width, overlay.height);
+    if (!o) return;
+    const rgba = (c) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${c[3] / 255})`;
+    const line = (pts, width, color) => {
+      if (pts.length < 2) return;
+      g.lineWidth = width;
+      g.strokeStyle = color;
+      g.lineJoin = "round";
+      g.beginPath();
+      g.moveTo(pts[0][0], pts[0][1]);
+      for (const p of pts.slice(1)) g.lineTo(p[0], p[1]);
+      g.stroke();
+    };
+    for (const l of o.selection) line(l, 3, rgba(o.selection_rgba));
+    line(o.preview, 2, rgba(o.preview_rgba));
+    g.fillStyle = rgba(o.preview_rgba);
+    for (const p of o.preview) {
+      g.beginPath();
+      g.arc(p[0], p[1], 3, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+
+  export function canvasElement() {
+    return canvas;
+  }
+</script>
+
+<div class="web" data-gpu={gpu ?? "none"}>
+  <header class="files" role="toolbar" aria-label={t("menu-file")}>
+    <button type="button" data-file="new" onclick={() => act("ui_action", { name: "new" })}>{t("menu-file-new")}</button>
+    <button type="button" data-file="open" onclick={() => files("open")}>{t("menu-file-open")}</button>
+    <button type="button" data-file="stored" onclick={() => (showStored = !showStored)} aria-expanded={showStored}>
+      {t("web-stored")}
+    </button>
+    <button type="button" data-file="save" onclick={() => files("save")}>{t("menu-file-save")}</button>
+    <button type="button" data-file="save_as" onclick={() => files("save_as")}>{t("menu-file-save_as")}</button>
+    <span class="spacer"></span>
+    <span class="local" title={t("web-local-hint")}>{t("web-local")}</span>
+  </header>
+  {#if showStored}
+    <ul class="stored" data-stored>
+      {#each projects as name (name)}
+        <li>
+          <button type="button" data-stored-project={name} onclick={() => { showStored = false; onopenstored(name); }}>{name}</button>
+        </li>
+      {:else}
+        <li class="muted">{t("web-stored-empty")}</li>
+      {/each}
+    </ul>
+  {/if}
+  <div class="toolbar"><App panel="toolbar" /></div>
+  <main bind:this={host} class="view">
+    {#if !gpu}
+      <p class="nogpu" role="alert" data-no-gpu>{t("web-no-gpu")}</p>
+    {/if}
+    <canvas
+      bind:this={canvas}
+      tabindex="0"
+      aria-label={t("web-view")}
+      onpointerdown={pointerdown}
+      onpointermove={pointermove}
+      onpointerup={pointerup}
+      onwheel={wheel}
+      oncontextmenu={(e) => e.preventDefault()}
+    ></canvas>
+    <canvas bind:this={overlay} class="overlay" aria-hidden="true"></canvas>
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+  </main>
+  <aside class="side"><App panel="side" /></aside>
+  <footer class="status"><App panel="status" /></footer>
+</div>
+
+<style>
+  .web {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    grid-template-rows: auto 44px 1fr 26px;
+    grid-template-areas: "files files" "toolbar toolbar" "view side" "status status";
+    height: 100vh;
+  }
+  .files { grid-area: files; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+  .local { font-size: 12px; color: var(--muted); }
+  .stored { position: absolute; top: 40px; left: 8px; z-index: 2; margin: 0; padding: 6px; list-style: none; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); min-width: 240px; }
+  .muted { color: var(--muted); padding: 4px 6px; }
+  .toolbar { grid-area: toolbar; }
+  .view { grid-area: view; position: relative; overflow: hidden; min-width: 0; min-height: 0; }
+  .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  .overlay { pointer-events: none; }
+  .nogpu { position: absolute; inset: auto 0 auto 0; top: 40%; text-align: center; z-index: 1; color: var(--warn); font-weight: 600; }
+  .side { grid-area: side; min-height: 0; overflow: hidden; }
+  .status { grid-area: status; }
+  .error { position: absolute; bottom: 4px; left: 8px; z-index: 1; }
+</style>

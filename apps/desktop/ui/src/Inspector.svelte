@@ -4,8 +4,12 @@
   // appelle cette commande ; aucune règle n'est vérifiée ici.
   import { api } from "./lib/api.js";
   import { label } from "./lib/i18n.js";
+  import PhaseSwatch from "../../../shared/ui/phase/PhaseSwatch.svelte";
 
-  let { form, selected = 0, t, run } = $props();
+  // `phases` : légende du projet ; l'état de l'objet s'affiche avec le même échantillon
+  // (S14.12/REQ-06).
+  let { form, selected = 0, phases = null, t, run } = $props();
+  let look = $derived(form?.phase ? phases?.states?.find((s) => s.state === form.phase) : null);
 
   function commit(field, raw) {
     let value = raw;
@@ -41,6 +45,11 @@
     {label(t, `inspector-category-${form.category}`, form.category)}
     {#if selected > 1}<span>({t("inspector-selected", { count: selected })})</span>{/if}
   </p>
+  {#if look}
+    <p class="phase" data-object-phase={look.state}>
+      <PhaseSwatch {look} />{t("legend-phase-state", { state: t(`legend-phase-${look.state}`) })}
+    </p>
+  {/if}
   {#if form.advanced_hint}
     <p class="hint" data-advanced-hint>{t("inspector-advanced-hint")}</p>
   {/if}
@@ -83,6 +92,7 @@
 {/if}
 
 <style>
+  .phase { display: flex; align-items: center; gap: 6px; margin: 4px 10px; }
   .empty, .what { margin: 4px 10px; color: var(--muted); }
   .what { color: var(--ink); font-weight: 600; }
   .hint { margin: 4px 10px; color: var(--muted); font-size: 12px; font-style: italic; }
