@@ -407,8 +407,19 @@ fn solid(stroke_mm: f64, color: [u8; 4], fill: Option<[u8; 4]>) -> CategoryStyle
     }
 }
 
-/// Styles fournis : `standard` (plan d'architecte, hachures) et `electricite` (fond gris clair,
-/// symboles électriques en noir).
+/// Trait au-dessus du plan de coupe (toiture vue en plan).
+const OVERHEAD: CategoryStyle = CategoryStyle {
+    stroke_mm: 0.18,
+    color: BLACK,
+    dash: Dash::Dashed {
+        on_mm: 6.0,
+        off_mm: 1.5,
+    },
+    fill: None,
+};
+
+/// Styles fournis : `standard` (plan d'architecte, hachures), `electricite` (fond gris clair,
+/// symboles électriques en noir), `plomberie`, `lots`, `takeoff` et `toiture` (plan de toiture).
 pub fn styles() -> Vec<Style> {
     let standard = Style {
         id: "standard",
@@ -435,6 +446,8 @@ pub fn styles() -> Vec<Style> {
             ("slab_opening", solid(0.25, BLACK, None)),
             ("guardrail", solid(0.8, BLACK, None)),
             ("stair", solid(0.25, BLACK, None)),
+            // Toitures (S15.1) : au-dessus du plan de coupe, en tirets fins.
+            ("roof", OVERHEAD),
             ("label", solid(0.35, LABEL_BLUE, None)),
             ("label_background", solid(0.0, WHITE, Some(WHITE))),
             // Élévations (S06.3) : arêtes vues, parties coupées, traits de niveau, repères.
@@ -531,6 +544,7 @@ pub fn styles() -> Vec<Style> {
             ("slab_opening", solid(0.18, LIGHT_GREY, None)),
             ("guardrail", solid(0.25, LIGHT_GREY, None)),
             ("stair", solid(0.18, LIGHT_GREY, None)),
+            ("roof", solid(0.18, LIGHT_GREY, None)),
             ("label", solid(0.35, LABEL_BLUE, None)),
             ("label_background", solid(0.0, WHITE, Some(WHITE))),
             ("dimension", solid(0.18, BLACK, None)),
@@ -618,7 +632,13 @@ pub fn styles() -> Vec<Style> {
     takeoff
         .categories
         .insert("takeoff_label", solid(0.25, TAKEOFF, None));
-    vec![standard, electricite, plomberie, lots, takeoff]
+    // Plan de toiture (S15.1/REQ-07) : le style électricité (fond grisé), toiture en trait plein
+    // noir.
+    let mut toiture = electricite.clone();
+    toiture.id = "toiture";
+    toiture.name = "Toiture";
+    toiture.categories.insert("roof", solid(0.35, BLACK, None));
+    vec![standard, electricite, plomberie, lots, takeoff, toiture]
 }
 
 /// Style d'identifiant `id`.
