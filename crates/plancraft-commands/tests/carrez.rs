@@ -149,13 +149,13 @@ fn req01_regle_du_referentiel() {
     t.lot("3", "dwelling", &[&r]);
     let out = t.report();
     assert_eq!(out["rule"]["id"], "fr.surface.carrez");
-    // Règle FR pas encore vérifiée : signalée.
-    assert_eq!(out["rule"]["verified"], false);
-    assert!(out["warnings"]
+    // Règle FR vérifiée sur le texte du décret (2026-12-19) : pas d'avertissement.
+    assert_eq!(out["rule"]["verified"], true);
+    assert!(!out["warnings"]
         .as_array()
         .unwrap()
         .iter()
-        .any(|w| w["code"] == "rule_unverified" && w["rule_id"] == "fr.surface.carrez"));
+        .any(|w| w["code"] == "rule_unverified"));
 }
 
 #[test]

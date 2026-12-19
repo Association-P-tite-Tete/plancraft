@@ -33,8 +33,8 @@ impl Env for TestEnv {
     }
 }
 
-/// Référentiel embarqué, règle Carrez marquée vérifiée (règle de test).
-fn verified() -> Referential {
+/// Référentiel embarqué, règle Carrez remise à « non vérifiée ».
+fn unverified() -> Referential {
     let mut files: Vec<(String, String)> = BUILTIN_FILES
         .iter()
         .map(|(n, t)| (n.to_string(), t.to_string()))
@@ -47,9 +47,10 @@ fn verified() -> Referential {
     for r in v["rules"].as_array_mut().unwrap() {
         if r["id"] == "fr.surface.carrez" {
             for ver in r["versions"].as_array_mut().unwrap() {
-                ver["status"] = json!("verified");
-                ver["verified_on"] = json!("2026-12-19");
-                ver["verified_by"] = json!("Test");
+                let o = ver.as_object_mut().unwrap();
+                o.insert("status".into(), json!("unverified"));
+                o.remove("verified_on");
+                o.remove("verified_by");
             }
         }
     }
@@ -167,6 +168,7 @@ fn input(lot: &str, path: &str) -> Value {
 #[test]
 fn req10_regle_non_verifiee_refusee() {
     let (mut t, lot, _) = setup();
+    t.ws.set_referential(unverified());
     let e = t
         .run("carrez.certificate", input(&lot, "/a.pdf"))
         .unwrap_err();
@@ -178,7 +180,6 @@ fn req10_regle_non_verifiee_refusee() {
 #[test]
 fn req09_req11_attestation_pdf() {
     let (mut t, lot, parking) = setup();
-    t.ws.set_referential(verified());
     let out = t.ok("carrez.certificate", input(&lot, "/sortie/lot-3.pdf"));
     assert_eq!(out["path"], "/sortie/lot-3.pdf");
     assert_eq!(out["pages"], 1);

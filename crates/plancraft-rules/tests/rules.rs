@@ -282,8 +282,8 @@ fn req12_pack_france() {
             Some("mm")
         );
     }
-    // Surface habitable relue sur R156-1 (S18.2) ; Carrez attend la relecture du décret
-    // n° 67-223.
+    // Surface habitable relue sur R156-1 (S18.2) ; Carrez relue sur le décret n° 67-223
+    // (S05.6).
     let habitable = r.find("FR", "surface", "habitable", "2026-12-09").unwrap();
     assert!(habitable.warning().is_none());
     assert_eq!(
@@ -291,7 +291,7 @@ fn req12_pack_france() {
         Some("Cédric Petitcuenot")
     );
     let carrez = r.find("FR", "surface", "carrez", "2026-12-09").unwrap();
-    assert!(carrez.warning().is_some());
+    assert!(carrez.warning().is_none());
     // Tolérance Carrez : version de 2014 relue, version antérieure non vérifiée.
     let t = "fr.surface.carrez_tolerance";
     assert!(r.get(t, "2026-12-09").unwrap().warning().is_none());
