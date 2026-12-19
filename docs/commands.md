@@ -49,7 +49,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
-| Électricité (`elec.*`) | [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
+| Électricité (`elec.*`) | [`elec.check`](#eleccheck), [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
 | Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf) |
@@ -1200,6 +1200,7 @@ projet en a plusieurs (`2.C3`).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `elec.check` | read | Contrôle l'installation électrique dessinée par rapport aux règles du pays à la date du projet : équipement des pièces, circuits spécialisés, points par circuit, protections. |
 | `elec.circuit.assign` | write | Rattache des appareils à un circuit ; un appareil déjà rattaché quitte son circuit. |
 | `elec.circuit.create` | write | Crée un circuit dans un tableau ; sans section ni calibre, ceux du référentiel pour l'usage du circuit. |
 | `elec.circuit.delete` | write | Supprime un circuit ; son numéro n'est pas redonné. |
@@ -1222,6 +1223,35 @@ projet en a plusieurs (`2.C3`).
 | `elec.restore` | write | Remet les appareils électriques d'un niveau tels qu'ils étaient (annulation). |
 | `elec.unlink` | write | Retire une liaison de commande. |
 | `elec.update` | write | Modifie le type, la position, la hauteur, la suspension ou la quantité d'un appareil électrique. |
+
+### `elec.check`
+
+**read** : Contrôle l'installation électrique dessinée par rapport aux règles du pays à la date du projet : équipement des pièces, circuits spécialisés, points par circuit, protections.
+
+- En bref : entrée `{doc, level_id?}` ; lecture seule ; sortie `{edition, date, rule_ids, findings: [{rule_id, room_id?, circuit_id?, device_id?, panel_id?, key, found, required, message_key}], warnings}` ; règles `<pays>.electrical.rooms`, `.dedicated`, `.circuits`, `.installation` dans la version en vigueur à la date de référence du projet ; `edition` = version de la source des règles par pièce ; clés : `sockets`, `worktop_sockets` (prises de cuisine dont l'axe est à 1 000 mm ou plus), `lights`, `controls`, `dedicated_circuit`, `dedicated_circuits`, `worktop_circuit`, `points_per_circuit`, `section`, `breaker`, `rcd_count`, `circuits_per_rcd`, `rcd_type`, `lighting_circuits` ; blocs de prises comptés selon l'édition ; `warnings` porte `rule_unverified` par règle non vérifiée, ou `rule_missing_for_country`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S08.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `level_id` | texte ou `null` | non | Niveau contrôlé ; absent : tout le projet. Avec un niveau, seuls ses pièces et ses tableaux sont contrôlés. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `date` | texte | oui | Date de référence du projet. |
+| `edition` | texte | oui | Version des règles par pièce appliquée (texte de la source), ou vide sans règle. |
+| `findings` | tableau de Finding | oui |  |
+| `rule_ids` | tableau de texte | oui | Règles lues. |
+| `warnings` | tableau de RuleWarning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/elec.check.schema.json`](commands/elec.check.schema.json)
 
 ### `elec.circuit.assign`
 

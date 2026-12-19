@@ -1123,6 +1123,12 @@ projet en a plusieurs (`2.C3`).
 - Erreurs : `doc_not_found`, `panel_not_found`
 - Story : S08.3
 
+## elec.check
+
+- En bref : entrée `{doc, level_id?}` ; lecture seule ; sortie `{edition, date, rule_ids, findings: [{rule_id, room_id?, circuit_id?, device_id?, panel_id?, key, found, required, message_key}], warnings}` ; règles `<pays>.electrical.rooms`, `.dedicated`, `.circuits`, `.installation` dans la version en vigueur à la date de référence du projet ; `edition` = version de la source des règles par pièce ; clés : `sockets`, `worktop_sockets` (prises de cuisine dont l'axe est à 1 000 mm ou plus), `lights`, `controls`, `dedicated_circuit`, `dedicated_circuits`, `worktop_circuit`, `points_per_circuit`, `section`, `breaker`, `rcd_count`, `circuits_per_rcd`, `rcd_type`, `lighting_circuits` ; blocs de prises comptés selon l'édition ; `warnings` porte `rule_unverified` par règle non vérifiée, ou `rule_missing_for_country`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S08.4
+
 # Domaine object : Objets
 
 Accès à un objet quelconque du projet par son identifiant, quelle que soit sa catégorie ;
