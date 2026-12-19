@@ -1,0 +1,454 @@
+{
+  "comment": "Pack France, domaine dpe (S18.7) : facteurs de conversion datés, seuils d'étiquettes et données d'entrée du DPE (méthode 3CL-DPE 2021). Pas de calcul du DPE (hors périmètre). Règles non vérifiées tant que Cédric ne les a pas relues (REQ-07). Résumés reformulés.",
+  "rules": [
+    {
+      "id": "fr.dpe.primary_energy_factor",
+      "country": "FR",
+      "domain": "dpe",
+      "summary": {
+        "fr": "Facteur de conversion de l'énergie finale (en kWh PCI) en énergie primaire utilisé par le DPE des logements : 2,3 pour l'électricité jusqu'au 31 décembre 2025, 1,9 en 2026, 1,7 à partir du 1er janvier 2027 ; 1 pour les autres énergies. Un DPE en cours de validité garde son étiquette ; une attestation de nouvelle étiquette peut être téléchargée gratuitement sur l'observatoire de l'ADEME.",
+        "en": "Final-to-primary energy conversion factor (kWh, net calorific value) used by the housing energy performance certificate (DPE): 2.3 for electricity until 31 December 2025, 1.9 in 2026, 1.7 from 1 January 2027; 1 for other energies. A DPE still valid keeps its label; a certificate of the new label can be downloaded free of charge from the ADEME observatory."
+      },
+      "versions": [
+        {
+          "valid_from": "2021-07-01",
+          "valid_until": "2026-01-01",
+          "parameters": {
+            "electricity": {
+              "value": 2.3
+            },
+            "other_energies": {
+              "value": 1
+            }
+          },
+          "source": {
+            "text": "Arrêté du 31 mars 2021 relatif au DPE des bâtiments à usage d'habitation en France métropolitaine",
+            "article": "annexe 3 (renvoi à l'annexe 3.2 de l'arrêté du 15 septembre 2006)",
+            "version": "version initiale en vigueur au 2021-07-01 ; valeur 2,3 confirmée par la notice du projet d'arrêté de 2025 (« de 2,3 à 1,9 »)",
+            "url": "https://rt-re-batiment.developpement-durable.gouv.fr/IMG/pdf/consolide_annexes_arrete_du_31_03_2021_relatif_au_dpe_habitation.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "annexes consolidées de l'arrêté publiées par le ministère (rt-re-batiment.developpement-durable.gouv.fr, PDF du 2021-10-25) ; notice du projet d'arrêté NOR ATDL2519132A (consultations-publiques.developpement-durable.gouv.fr)"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2026-01-01",
+          "valid_until": "2027-01-01",
+          "parameters": {
+            "electricity": {
+              "value": 1.9
+            },
+            "other_energies": {
+              "value": 1
+            }
+          },
+          "source": {
+            "text": "Arrêté du 13 août 2025 modifiant le facteur de conversion de l'énergie finale en énergie primaire de l'électricité relatif au DPE",
+            "article": "art. 1er (annexe 3 de l'arrêté du 31 mars 2021 remplacée)",
+            "version": "publié au JO du 26 août 2025, en vigueur le 2026-01-01 ; texte publié non lu, valeurs lues dans le projet soumis à consultation",
+            "url": "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000052134589",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "projet d'arrêté NOR ATDL2519132A (consultations-publiques.developpement-durable.gouv.fr) et communiqué du ministère ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2027-01-01",
+          "parameters": {
+            "electricity": {
+              "value": 1.7
+            },
+            "other_energies": {
+              "value": 1
+            }
+          },
+          "source": {
+            "text": "Arrêté du 19 août 2026 modifiant le facteur de conversion de l'énergie finale en énergie primaire de l'électricité relatif au DPE (NOR VLOL2617030A)",
+            "article": "art. 1er (annexe 3 de l'arrêté du 31 mars 2021 : « 1,9 » remplacé par « 1,7 ») et art. 5 (entrée en vigueur)",
+            "version": "publié au JO du 26 août 2026, en vigueur le 2027-01-01 (annoncé, à confirmer) ; abroge l'arrêté du 13 août 2025",
+            "url": "https://www.legifrance.gouv.fr/eli/arrete/2026/8/19/VLOL2617030A/jo/texte",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "projet d'arrêté soumis à consultation (consultations-publiques.developpement-durable.gouv.fr), fiche AIDA (aida.ineris.fr/node/46366) et communiqué du ministère du 2026-08-31 ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "dernier jour à 2,3",
+          "date": "2025-12-31",
+          "parameters": {
+            "electricity": 2.3,
+            "other_energies": 1
+          }
+        },
+        {
+          "name": "premier jour à 1,9 (seuil)",
+          "date": "2026-01-01",
+          "parameters": {
+            "electricity": 1.9
+          }
+        },
+        {
+          "name": "dernier jour à 1,9",
+          "date": "2026-12-31",
+          "parameters": {
+            "electricity": 1.9
+          }
+        },
+        {
+          "name": "premier jour à 1,7 (seuil, à confirmer)",
+          "date": "2027-01-01",
+          "parameters": {
+            "electricity": 1.7,
+            "other_energies": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.dpe.class_thresholds",
+      "country": "FR",
+      "domain": "dpe",
+      "summary": {
+        "fr": "Étiquette DPE d'un logement, de A à G, selon la consommation d'énergie primaire (CEP, kWh/m².an) et les émissions de gaz à effet de serre (EGES, kg éq. CO2/m².an) par m² de surface de référence, arrondies à l'entier inférieur : la classe est la plus mauvaise des deux. Bornes hautes exclues de A à F : 70, 110, 180, 250, 330, 420 en CEP et 6, 11, 30, 50, 70, 100 en EGES ; au-delà, G. Au-dessus de 800 m d'altitude en zones H1b, H1c et H2d, les bornes E et F passent à 390 et 500 en CEP, 80 et 110 en EGES. Depuis le 1er juillet 2024, un logement de 40 m² ou moins a ses propres bornes, données par m² de 8 à 40 m² (interpolation linéaire entre deux lignes, bornes de 8 m² en dessous).",
+        "en": "DPE label of a dwelling, A to G, from primary energy use (CEP, kWh/m².yr) and greenhouse gas emissions (EGES, kg CO2e/m².yr) per m² of reference area, rounded down: the class is the worse of the two. Upper bounds excluded from A to F: 70, 110, 180, 250, 330, 420 for CEP and 6, 11, 30, 50, 70, 100 for EGES; beyond, G. Above 800 m altitude in zones H1b, H1c and H2d, the E and F bounds become 390 and 500 for CEP, 80 and 110 for EGES. Since 1 July 2024, a dwelling of 40 m² or less has its own bounds, given per m² from 8 to 40 m² (linear interpolation between two rows, 8 m² bounds below)."
+      },
+      "versions": [
+        {
+          "valid_from": "2021-07-01",
+          "valid_until": "2024-07-01",
+          "parameters": {
+            "cep_limits": {
+              "value": [70, 110, 180, 250, 330, 420],
+              "unit": "kWh/(m2.an)"
+            },
+            "eges_limits": {
+              "value": [6, 11, 30, 50, 70, 100],
+              "unit": "kgCO2e/(m2.an)"
+            },
+            "altitude_min_m": {
+              "value": 800,
+              "unit": "m"
+            },
+            "altitude_zones": {
+              "value": [
+                "H1b",
+                "H1c",
+                "H2d"
+              ]
+            },
+            "altitude_cep_e": {
+              "value": 390,
+              "unit": "kWh/(m2.an)"
+            },
+            "altitude_eges_e": {
+              "value": 80,
+              "unit": "kgCO2e/(m2.an)"
+            },
+            "altitude_cep_f": {
+              "value": 500,
+              "unit": "kWh/(m2.an)"
+            },
+            "altitude_eges_f": {
+              "value": 110,
+              "unit": "kgCO2e/(m2.an)"
+            }
+          },
+          "source": {
+            "text": "Arrêté du 31 mars 2021 relatif au DPE des bâtiments à usage d'habitation en France métropolitaine",
+            "article": "annexe 5 (étiquettes énergie et climat)",
+            "version": "version consolidée publiée par le ministère le 2021-10-25 ; bornes en altitude ajoutées par l'arrêté du 8 octobre 2021 (date d'effet à confirmer)",
+            "url": "https://rt-re-batiment.developpement-durable.gouv.fr/IMG/pdf/consolide_annexes_arrete_du_31_03_2021_relatif_au_dpe_habitation.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "annexes consolidées de l'arrêté publiées par le ministère (rt-re-batiment.developpement-durable.gouv.fr, PDF du 2021-10-25)"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2024-07-01",
+          "parameters": {
+            "cep_limits": {
+              "value": [70, 110, 180, 250, 330, 420],
+              "unit": "kWh/(m2.an)"
+            },
+            "eges_limits": {
+              "value": [6, 11, 30, 50, 70, 100],
+              "unit": "kgCO2e/(m2.an)"
+            },
+            "altitude_min_m": {
+              "value": 800,
+              "unit": "m"
+            },
+            "altitude_zones": {
+              "value": [
+                "H1b",
+                "H1c",
+                "H2d"
+              ]
+            },
+            "altitude_cep_e": {
+              "value": 390,
+              "unit": "kWh/(m2.an)"
+            },
+            "altitude_eges_e": {
+              "value": 80,
+              "unit": "kgCO2e/(m2.an)"
+            },
+            "altitude_cep_f": {
+              "value": 500,
+              "unit": "kWh/(m2.an)"
+            },
+            "altitude_eges_f": {
+              "value": 110,
+              "unit": "kgCO2e/(m2.an)"
+            },
+            "small_surface_max_m2": {
+              "value": 40,
+              "unit": "m2"
+            },
+            "small_surface_min_m2": {
+              "value": 8,
+              "unit": "m2"
+            },
+            "small_surface_table": {
+              "value": [
+                [8, 146, 11, 186, 16, 386, 44, 505, 68, 622, 90, 739, 122],
+                [9, 134, 11, 174, 16, 355, 42, 464, 65, 574, 87, 685, 118],
+                [10, 124, 10, 164, 15, 329, 40, 428, 62, 533, 84, 640, 115],
+                [11, 117, 10, 157, 15, 311, 39, 403, 61, 503, 82, 607, 113],
+                [12, 112, 9, 152, 14, 296, 38, 381, 59, 478, 81, 578, 111],
+                [13, 108, 9, 148, 14, 283, 37, 363, 58, 456, 79, 554, 110],
+                [14, 104, 9, 144, 14, 273, 37, 348, 58, 437, 78, 532, 108],
+                [15, 100, 8, 140, 13, 263, 36, 333, 56, 421, 76, 514, 107],
+                [16, 97, 8, 137, 13, 255, 35, 325, 55, 412, 76, 504, 106],
+                [17, 95, 8, 135, 13, 248, 35, 318, 55, 404, 75, 496, 105],
+                [18, 92, 8, 132, 13, 241, 34, 311, 54, 397, 75, 489, 105],
+                [19, 90, 8, 130, 13, 235, 34, 305, 54, 390, 74, 482, 105],
+                [20, 88, 8, 128, 13, 230, 34, 300, 54, 385, 74, 476, 104],
+                [21, 87, 8, 127, 13, 225, 33, 295, 53, 380, 74, 471, 104],
+                [22, 85, 7, 125, 12, 221, 33, 291, 53, 375, 73, 466, 103],
+                [23, 84, 7, 124, 12, 217, 33, 287, 53, 371, 73, 462, 103],
+                [24, 82, 7, 122, 12, 214, 33, 284, 53, 367, 73, 458, 103],
+                [25, 81, 7, 121, 12, 210, 32, 280, 52, 363, 73, 454, 103],
+                [26, 80, 7, 120, 12, 207, 32, 277, 52, 360, 72, 451, 103],
+                [27, 79, 7, 119, 12, 204, 32, 274, 52, 357, 72, 447, 102],
+                [28, 78, 7, 118, 12, 202, 32, 272, 52, 354, 72, 444, 102],
+                [29, 77, 7, 117, 12, 199, 32, 269, 52, 351, 72, 442, 102],
+                [30, 76, 7, 116, 12, 197, 32, 267, 52, 349, 72, 439, 102],
+                [31, 76, 7, 116, 12, 195, 31, 265, 51, 346, 72, 437, 102],
+                [32, 75, 7, 115, 12, 193, 31, 263, 51, 344, 71, 434, 101],
+                [33, 74, 7, 114, 12, 191, 31, 261, 51, 342, 71, 432, 101],
+                [34, 74, 7, 114, 12, 189, 31, 259, 51, 340, 71, 430, 101],
+                [35, 73, 7, 113, 12, 188, 31, 258, 51, 338, 71, 428, 101],
+                [36, 72, 7, 112, 12, 186, 31, 256, 51, 337, 71, 427, 101],
+                [37, 72, 7, 112, 12, 185, 31, 255, 51, 335, 71, 425, 101],
+                [38, 71, 7, 111, 12, 183, 31, 253, 51, 333, 71, 423, 101],
+                [39, 71, 7, 111, 12, 182, 31, 252, 51, 332, 71, 422, 101],
+                [40, 70, 6, 110, 11, 180, 30, 250, 50, 330, 70, 420, 100]
+              ]
+            },
+            "small_surface_altitude_table": {
+              "value": [
+                [8, 682, 100, 819, 132],
+                [9, 634, 97, 765, 128],
+                [10, 593, 94, 720, 125],
+                [11, 563, 92, 687, 123],
+                [12, 538, 91, 658, 121],
+                [13, 516, 89, 634, 120],
+                [14, 497, 88, 612, 118],
+                [15, 481, 86, 594, 117],
+                [16, 472, 86, 584, 116],
+                [17, 464, 85, 576, 115],
+                [18, 457, 85, 569, 115],
+                [19, 450, 84, 562, 115],
+                [20, 445, 84, 556, 114],
+                [21, 440, 84, 551, 114],
+                [22, 435, 83, 546, 113],
+                [23, 431, 83, 542, 113],
+                [24, 427, 83, 538, 113],
+                [25, 423, 83, 534, 113],
+                [26, 420, 82, 531, 113],
+                [27, 417, 82, 527, 112],
+                [28, 414, 82, 524, 112],
+                [29, 411, 82, 522, 112],
+                [30, 409, 82, 519, 112],
+                [31, 406, 82, 517, 112],
+                [32, 404, 81, 514, 111],
+                [33, 402, 81, 512, 111],
+                [34, 400, 81, 510, 111],
+                [35, 398, 81, 508, 111],
+                [36, 397, 81, 507, 111],
+                [37, 395, 81, 505, 111],
+                [38, 393, 81, 503, 111],
+                [39, 392, 81, 502, 111],
+                [40, 390, 80, 500, 110]
+              ]
+            }
+          },
+          "source": {
+            "text": "Arrêté du 25 mars 2024 modifiant les seuils des étiquettes du DPE pour les logements de petites surfaces (NOR TREL2330369A)",
+            "article": "art. 1er, 3° et annexe 1 (nouvelle annexe 5 de l'arrêté du 31 mars 2021, § 1.2)",
+            "version": "JO du 20 avril 2024, texte 15 ; en vigueur le 2024-07-01",
+            "url": "https://www.legifrance.gouv.fr/eli/arrete/2024/3/25/TREL2330369A/jo/texte",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "fac-similé du JO du 20 avril 2024 (PDF repris par lesepl.fr) ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "avant les petites surfaces",
+          "date": "2024-06-30",
+          "parameters": {
+            "cep_limits": [70, 110, 180, 250, 330, 420],
+            "eges_limits": [6, 11, 30, 50, 70, 100],
+            "altitude_cep_f": 500
+          }
+        },
+        {
+          "name": "premier jour des petites surfaces (seuil)",
+          "date": "2024-07-01",
+          "parameters": {
+            "small_surface_max_m2": 40,
+            "small_surface_min_m2": 8,
+            "cep_limits": [70, 110, 180, 250, 330, 420]
+          }
+        },
+        {
+          "name": "aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "eges_limits": [6, 11, 30, 50, 70, 100],
+            "altitude_eges_e": 80,
+            "altitude_cep_e": 390
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.dpe.input_data",
+      "country": "FR",
+      "domain": "dpe",
+      "summary": {
+        "fr": "Données d'entrée de la méthode 3CL-DPE 2021 que le DPE d'un logement existant doit lister. Généralités : département, altitude, type de bien, année de construction, surface de référence du bien (et de l'immeuble pour un appartement), nombre de niveaux du logement et du bâtiment, hauteur moyenne sous plafond, nombre de logements. Enveloppe : murs, planchers bas, planchers hauts, baies, portes, ponts thermiques. Systèmes : ventilation, chauffage, eau chaude sanitaire, climatisation, production photovoltaïque le cas échéant. Chaque donnée indique son origine : mesure ou observation, document justificatif, donnée publique en ligne, ou à défaut valeur par défaut de la méthode ; une simple déclaration du propriétaire ne suffit pas.",
+        "en": "Input data of the 3CL-DPE 2021 method that the DPE of an existing dwelling must list. General: department, altitude, property type, construction year, reference area of the dwelling (and of the building for a flat), number of levels of the dwelling and of the building, mean ceiling height, number of dwellings. Envelope: walls, lower floors, upper floors, windows, doors, thermal bridges. Systems: ventilation, heating, domestic hot water, cooling, photovoltaic production if any. Each datum states its origin: measurement or observation, supporting document, public online data, or failing that the method's default value; an owner's statement alone is not enough."
+      },
+      "versions": [
+        {
+          "valid_from": "2021-07-01",
+          "parameters": {
+            "general": {
+              "value": [
+                "department",
+                "altitude",
+                "dwelling_type",
+                "construction_year",
+                "reference_area",
+                "building_reference_area",
+                "dwelling_levels",
+                "building_levels",
+                "mean_ceiling_height",
+                "building_dwellings"
+              ]
+            },
+            "envelope": {
+              "value": [
+                "walls",
+                "lower_floors",
+                "upper_floors",
+                "windows",
+                "doors",
+                "thermal_bridges"
+              ]
+            },
+            "systems": {
+              "value": [
+                "ventilation",
+                "heating",
+                "domestic_hot_water",
+                "cooling",
+                "photovoltaics"
+              ]
+            },
+            "origins": {
+              "value": [
+                "measured_or_observed",
+                "supporting_document",
+                "public_online_data",
+                "method_default"
+              ]
+            },
+            "owner_statement_alone_accepted": {
+              "value": false
+            }
+          },
+          "source": {
+            "text": "Arrêté du 31 mars 2021 relatif au DPE des bâtiments à usage d'habitation en France métropolitaine",
+            "article": "annexe 1, § 2.2 (descriptif technique exhaustif) et annexe 2, § 1 (origine des données d'entrée)",
+            "version": "version consolidée publiée par le ministère le 2021-10-25 ; « surface habitable » remplacée par « surface de référence » par l'arrêté du 25 mars 2024 (art. 1er, 4°)",
+            "url": "https://rt-re-batiment.developpement-durable.gouv.fr/IMG/pdf/consolide_annexes_arrete_du_31_03_2021_relatif_au_dpe_habitation.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "annexes consolidées de l'arrêté publiées par le ministère (rt-re-batiment.developpement-durable.gouv.fr, PDF du 2021-10-25) ; arrêté du 25 mars 2024 au JO du 20 avril 2024"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour (seuil)",
+          "date": "2021-07-01",
+          "parameters": {
+            "envelope": [
+              "walls",
+              "lower_floors",
+              "upper_floors",
+              "windows",
+              "doors",
+              "thermal_bridges"
+            ],
+            "systems": [
+              "ventilation",
+              "heating",
+              "domestic_hot_water",
+              "cooling",
+              "photovoltaics"
+            ]
+          }
+        },
+        {
+          "name": "généralités",
+          "date": "2026-12-19",
+          "parameters": {
+            "general": [
+              "department",
+              "altitude",
+              "dwelling_type",
+              "construction_year",
+              "reference_area",
+              "building_reference_area",
+              "dwelling_levels",
+              "building_levels",
+              "mean_ceiling_height",
+              "building_dwellings"
+            ],
+            "owner_statement_alone_accepted": false
+          }
+        },
+        {
+          "name": "origines des données",
+          "date": "2027-06-01",
+          "parameters": {
+            "origins": [
+              "measured_or_observed",
+              "supporting_document",
+              "public_online_data",
+              "method_default"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
