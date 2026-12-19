@@ -544,7 +544,8 @@ impl Pack {
                 return Err(bad(
                     &mfile,
                     &format!("/surface_methods/{i}/id"),
-                    format!("méthode {} déclarée deux fois", m.id),
+                    // Détail technique (code), le message vient de `invalid_pack`.
+                    format!("duplicate_surface_method:{}", m.id),
                 ));
             }
         }
@@ -558,7 +559,7 @@ impl Pack {
             return Err(bad(
                 &mfile,
                 "/surface_methods",
-                "une seule méthode par défaut".into(),
+                "multiple_default_surface_methods".into(),
             ));
         }
         let origin = origin_language(&country);
