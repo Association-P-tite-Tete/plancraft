@@ -290,6 +290,21 @@ impl Writer<'_> {
         rings: &[Vec<[f64; 2]>],
         [z0, depth]: [f64; 2],
     ) -> Option<Ref> {
+        self.void(id, name, host, place, rings, [z0, depth], "OPENING")
+    }
+
+    /// Vide dans un objet hôte, de type prédéfini `kind` (`OPENING` traversant, `RECESS` niche).
+    #[allow(clippy::too_many_arguments)]
+    fn void(
+        &mut self,
+        id: V,
+        name: &str,
+        host: Ref,
+        place: Ref,
+        rings: &[Vec<[f64; 2]>],
+        [z0, depth]: [f64; 2],
+        kind: &'static str,
+    ) -> Option<Ref> {
         let shape = self.extrusion(rings, z0, depth)?;
         let pl = self.local(Some(place), [0.0; 3]);
         let o = self.s.add(
@@ -303,7 +318,7 @@ impl Writer<'_> {
                 pl.into(),
                 shape.into(),
                 V::Null,
-                V::Enum("OPENING"),
+                V::Enum(kind),
             ],
         );
         self.s.add(
@@ -436,10 +451,36 @@ impl Writer<'_> {
             );
         }
         let frame = WallFrame::of(w, types);
-        for o in &w.openings {
+        for o in w.openings.iter().filter(|o| !o.kind.is_free()) {
             if let Some(f) = self.door_or_window(&frame, o, storey_place, wall) {
                 out.push(f);
             }
+        }
+        // Ouvertures libres et niches (S03.6) : vides du mur, sans remplissage. Le haut cintré
+        // est exporté par sa boîte englobante.
+        for o in w.openings.iter().filter(|o| o.kind.is_free()) {
+            let [a, b] = o.span();
+            let hole = vec![frame.rect(a, b, frame.lo - OPENING_MARGIN, frame.hi + OPENING_MARGIN)];
+            self.opening(
+                gid_of(o.id, "opening"),
+                "Ouverture",
+                wall,
+                storey_place,
+                &hole,
+                [o.sill, o.height],
+            );
+        }
+        for n in &w.niches {
+            let ring = plancraft_geom::niche_outline(w, types, n);
+            self.void(
+                gid(n.id),
+                "Niche",
+                wall,
+                storey_place,
+                &[ring],
+                [n.sill, n.height],
+                "RECESS",
+            );
         }
         // Doublages : pas d'équivalent pris en charge ici, exportés en proxys (REQ-11).
         if self.include.contains(&Category::Lining) {
