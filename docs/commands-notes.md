@@ -2630,6 +2630,33 @@ tel qu'au registre.
 - Les panneaux appellent le registre par `ui_call(command, args)` (bureau : commande Tauri ; navigateur : `app.call`), jamais par une fonction propre au panneau
 - Story : S24.2
 
+## ui.views.list
+
+- En bref : entrée `{doc}` ; sortie `{tabs: [{tab_id, kind, id?, title, pane}], split, ratio, active: {left, right?}}` ; lecture
+- `kind` : `plan`, `3d`, `section`, `elevation` ou `sheet` ; le plan du niveau actif est toujours le premier onglet et ne se ferme pas
+- Onglets de la session, sinon ceux gardés pour ce projet dans les données de l'utilisateur (`ui/tabs/<empreinte du chemin>.json`, projet enregistré seulement), sinon le plan seul ; un onglet dont la vue n'existe plus est retiré (REQ-12)
+- Story : S24.3
+
+## ui.views.open
+
+- En bref : entrée `{doc, view: {kind, id?}, pane?}` ; sortie `{tab_id, title}` ; hors historique (affichage)
+- Une vue déjà ouverte est activée sans second onglet ; `pane: "right"` l'ouvre dans la moitié droite et partage la zone de dessin
+- Erreurs : `view_not_found` (vue absente du projet, onglets inchangés) ; `invalid_input` (`/view/id` manquant pour une coupe, une élévation ou une feuille)
+- Les outils Coupe et Élévation de l'application ouvrent la vue créée par cette commande (REQ-09, REQ-10)
+- Story : S24.3
+
+## ui.views.close
+
+- En bref : entrée `{doc, tab_id}` ; sortie `{tabs}` (onglets restants) ; hors historique, le projet ne change pas
+- Erreurs : `tab_not_found` ; `tab_not_closable` (le plan)
+- Story : S24.3
+
+## ui.views.split
+
+- En bref : entrée `{doc, split, ratio?}` ; sortie `{split, ratio}` ; hors historique
+- `ratio` : part de la moitié gauche, ramenée entre 0,2 et 0,8 ; dans la moitié 3D, la souris pilote `view.3d.orbit` (sans historique)
+- Story : S24.3
+
 # Domaine block : Bibliothèque de l'utilisateur
 
 Un bloc est un mini-projet rangé hors de tout projet, dans le stockage de l'application

@@ -130,6 +130,7 @@ impl App {
                     "selection_count": selection_count,
                     "panels": d.panels().unwrap_or_default(),
                     "layout": d.layout().unwrap_or_default(),
+                    "views": d.views_state(),
                 })
             }
             // Appel générique d'un panneau (S24.2/REQ-04, REQ-05) : même entrée, même sortie et

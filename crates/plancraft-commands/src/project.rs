@@ -420,6 +420,8 @@ pub struct Workspace {
     pub history_limit: usize,
     /// Réglages de la sauvegarde automatique (S01.7).
     pub autosave: AutosaveSettings,
+    /// Onglets de vues de chaque document ouvert (S24.3), état de session.
+    pub ui_views: BTreeMap<String, crate::ui_views::ViewTabs>,
     next_doc: u64,
     env: Arc<dyn Env>,
     /// Progression de la commande longue en cours, branchée par l'appelant (S02.6).
@@ -445,6 +447,7 @@ impl Workspace {
             active_tool: None,
             history_limit: DEFAULT_HISTORY_LIMIT,
             autosave: AutosaveSettings::default(),
+            ui_views: BTreeMap::new(),
             next_doc: 1,
             env,
             progress: None,
@@ -738,6 +741,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::imported::register_commands(reg)?;
     crate::mode::register(reg)?;
     crate::ui_layout::register(reg)?;
+    crate::ui_views::register(reg)?;
     crate::theme::register(reg)?;
     crate::icon::register(reg)?;
     crate::block::register(reg)?;

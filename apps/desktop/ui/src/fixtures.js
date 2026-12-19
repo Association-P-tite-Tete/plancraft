@@ -2,6 +2,11 @@
 import panelsData from "../../../../data/ui/panels.json";
 import palettes from "./palette.generated.json";
 export const strings = {
+  "views-tab-plan": "Plan",
+  "views-tab-3d": "3D",
+  "views-split": "Partager la vue",
+  "views-close": "Fermer l'onglet",
+  "views-tabs": "Vues ouvertes",
   "app-level": "Niveau",
   "app-assistant-connected": "Assistant connecté",
   "app-toolbar": "Outils",
@@ -145,7 +150,22 @@ export function appState(over = {}) {
     selection_count: 1,
     panels: declaredPanels(),
     layout: defaultLayout(),
+    views: viewTabs(),
     ...over,
+  };
+}
+
+/** Onglets de vues (S24.3) : plan, 3D et une coupe, partagés plan | 3D. */
+export function viewTabs() {
+  return {
+    tabs: [
+      { tab_id: "plan", kind: "plan", title: "Plan", pane: "left" },
+      { tab_id: "3d", kind: "3d", id: "3d", title: "3D", pane: "right" },
+      { tab_id: "S1", kind: "section", id: "S1", title: "Coupe AA", pane: "left" },
+    ],
+    split: true,
+    ratio: 0.5,
+    active: { left: "plan", right: "3d" },
   };
 }
 
