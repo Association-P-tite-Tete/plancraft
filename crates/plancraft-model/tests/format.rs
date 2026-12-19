@@ -2025,3 +2025,23 @@ fn s20_3_plan_de_masse_v49() {
     assert_eq!(v["site"]["features"][0]["kind"], "water");
     assert_eq!(v["site"]["plans"][0]["setbacks"], true);
 }
+
+#[test]
+fn s06_8_ensoleillement_v50() {
+    let v49 = json!({"site": {}});
+    assert_eq!(plancraft_model::v49_to_v50(v49.clone()).unwrap(), v49);
+    let mut p = sample();
+    p.site.location = Some(plancraft_model::Location {
+        lat: 47.32,
+        lon: 5.04,
+        timezone: "Europe/Paris".into(),
+    });
+    p.site.sun = Some(plancraft_model::SunSetting {
+        datetime: "2026-06-21T14:00".into(),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["site"]["location"]["timezone"], "Europe/Paris");
+    assert_eq!(v["site"]["sun"]["datetime"], "2026-06-21T14:00");
+}

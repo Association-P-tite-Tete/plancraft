@@ -86,6 +86,8 @@ error-parcel-not-found = { $source ->
    *[other] Le projet n'a pas de parcelle.
 }
 error-parcel-missing = Le projet n'a pas de parcelle : dessinez-la ou importez-la du cadastre avant le plan de masse.
+error-invalid-location = Position invalide ({ $field }) : latitude de -90 à 90°, longitude de -180 à 180°, fuseau horaire IANA connu (par exemple Europe/Paris).
+error-location-missing = Le projet n'est pas placé sur la carte : donnez sa latitude et sa longitude avant de régler le soleil.
 error-feature-not-found = L'élément de terrain « { $feature_id } » n'existe pas.
 error-cadastre-unreachable = Le service du cadastre ({ $service }) ne répond pas : vérifiez la connexion à Internet, puis réessayez.
 error-invalid-length = Valeur « { $text } » illisible : tape une longueur positive ou un calcul simple, par exemple 350-7 ou 120/2.

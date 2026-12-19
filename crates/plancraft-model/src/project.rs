@@ -2399,6 +2399,36 @@ pub struct Site {
     /// Vues de plan de masse (S20.3).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub plans: Vec<SitePlan>,
+    /// Position géographique du projet pour le calcul du soleil (S06.8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub location: Option<Location>,
+    /// Instant d'ensoleillement montré en 3D (S06.8) ; absent : lumière par défaut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sun: Option<SunSetting>,
+}
+
+/// Position géographique du projet (S06.8/REQ-01).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Location {
+    /// Latitude en degrés (nord positif).
+    #[schemars(range(min = -90.0, max = 90.0))]
+    pub lat: f64,
+    /// Longitude en degrés (est positif).
+    #[schemars(range(min = -180.0, max = 180.0))]
+    pub lon: f64,
+    /// Fuseau horaire IANA, par exemple `Europe/Paris`.
+    #[schemars(length(min = 1))]
+    pub timezone: String,
+}
+
+/// Instant d'ensoleillement (S06.8/REQ-03).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SunSetting {
+    /// Date et heure locales au fuseau du projet, `AAAA-MM-JJTHH:MM[:SS]`.
+    #[schemars(length(min = 1))]
+    pub datetime: String,
 }
 
 /// Nature d'un élément du terrain (S20.3/REQ-04).
