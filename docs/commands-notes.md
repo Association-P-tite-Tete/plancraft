@@ -1057,6 +1057,12 @@ projet en a plusieurs (`2.C3`).
 - Erreurs : `doc_not_found`
 - Story : S19.3
 
+## thermal.check
+
+- En bref : entrée `{doc}` ; sortie `{zone, column, department, rule_ids, findings: [{rule_id, object_id, key, found, required}], warnings, data_missing}` ; département tiré du code postal de l'adresse du chantier (`info.site_address` ; 20000-20199 : 2A, 20200 et plus : 2B), zone par `fr.thermal.climate_zone`, colonne d'exigences `h1`, `h2` ou `h3` (H3 au-dessus de l'altitude de la règle, d'après `site.ground_ngf` : `h2`). Seuls les éléments neufs de la phase projetée sont contrôlés : mur neuf ou mur qui reçoit un doublage neuf, ouverture neuve. `wall_r` : R des couches de la portion (rapport thermique, sans résistances superficielles) sous le minimum de `fr.thermal.opaque_min_r` (`wall_ext_*` vers l'extérieur, `wall_unheated_*` vers un local non chauffé) ; `window_uw` : fenêtre ou porte-fenêtre de plus de la petite surface au-dessus de `window_uw_max` ; `door_ud` : porte au-dessus de `entrance_door_ud_max` (Ud donné comme `uw` par `opening.set_thermal`) ; `window_sw` : fenêtre neuve à volet dont Sw dépasse `solar_sw_max` (`solar_sw_max_north` pour une baie à 45° ou moins du nord). `data_missing` : éléments travaillés sans λ, R ou Uw. `warnings` porte `rule_unverified` par règle appliquée non vérifiée. Planchers et toitures pas encore contrôlés. Lecture seule.
+- Erreurs : `doc_not_found`, `climate_zone_unknown` (pas d'adresse de chantier, code postal hors métropole, ou juridiction sans table des zones)
+- Story : S19.4
+
 ## thermal.restore
 
 - En bref : entrée `{doc, thermal}` ; remet les données thermiques du projet telles quelles ; annulation commune de `material.set_thermal`, `opening.set_thermal` et `room.set_heated`

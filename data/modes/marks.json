@@ -271,6 +271,7 @@
     "template.save": "simple",
     "theme.get": "simple",
     "theme.set": "simple",
+    "thermal.check": "advanced",
     "thermal.report": "advanced",
     "thermal.restore": "simple",
     "titleblock.apply": "simple",

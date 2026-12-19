@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Contrôle les parois et menuiseries neuves ou modifiées de la phase projetée : R des murs isolés et Uw, Ud, Sw des menuiseries comparés aux exigences de la zone climatique du chantier.",
+  "errors": [
+    "climate_zone_unknown",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "CheckInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Finding": {
+        "description": "Écart d'un élément travaillé.",
+        "properties": {
+          "found": {
+            "format": "double",
+            "type": "number"
+          },
+          "key": {
+            "description": "`wall_r` (R trop faible), `window_uw`, `door_ud` (U trop fort), `window_sw` (Sw trop fort).",
+            "type": "string"
+          },
+          "object_id": {
+            "description": "Mur ou ouverture.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "required": {
+            "format": "double",
+            "type": "number"
+          },
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "object_id",
+          "key",
+          "found",
+          "required"
+        ],
+        "type": "object"
+      },
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "column": {
+        "description": "Colonne d'exigences appliquée : `h1`, `h2` ou `h3`.",
+        "type": "string"
+      },
+      "data_missing": {
+        "description": "Éléments travaillés qu'on n'a pas pu contrôler faute de λ, R ou Uw (S19.3).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "department": {
+        "type": "string"
+      },
+      "findings": {
+        "items": {
+          "$ref": "#/$defs/Finding"
+        },
+        "type": "array"
+      },
+      "rule_ids": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "description": "`rule_unverified` pour chaque règle appliquée non vérifiée.",
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      },
+      "zone": {
+        "description": "Zone climatique du département (`H1a`…`H3`).",
+        "type": "string"
+      }
+    },
+    "required": [
+      "zone",
+      "column",
+      "department",
+      "rule_ids",
+      "findings",
+      "warnings",
+      "data_missing"
+    ],
+    "title": "CheckOutput",
+    "type": "object"
+  },
+  "title": "thermal.check"
+}
