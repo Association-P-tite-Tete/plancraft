@@ -42,8 +42,17 @@ Chaque version GitHub contient, pour chaque fichier publié :
 
 - `*.sigstore.json` : signature sigstore sans clé, liée au workflow `release.yml` de ce dépôt ;
 - une attestation de provenance (SLSA) enregistrée par GitHub ;
-- `*.cdx.json` : la nomenclature logicielle (SBOM CycloneDX) de chaque crate ;
-- `SHA256SUMS` : les sommes de contrôle.
+- `*.cdx.json` : la nomenclature logicielle (SBOM CycloneDX) de chaque crate, et
+  `plancraft-desktop-<version>.cdx.json` pour l'application de bureau (dépendances Rust et npm) ;
+- `SHA256SUMS` : les sommes de contrôle de tous les fichiers.
+
+Fichiers publiés (S25.7) : archives de la CLI, installateurs de l'application de bureau (Windows
+`.msi` et `-setup.exe`, macOS `.dmg` universel, Linux `.deb` et `.AppImage`) et archive de
+l'application navigateur (`plancraft-web-<version>.tar.gz`, fichiers statiques à servir tels quels).
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing
+```
 
 Avec [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) :
 
@@ -61,8 +70,10 @@ gh attestation verify plancraft-cli-v0.1.0-x86_64-unknown-linux-gnu.tar.gz \
   --repo Association-P-tite-Tete/plancraft
 ```
 
-Les binaires de l'application de bureau seront en plus signés par les mécanismes des systèmes
-(Windows, macOS) quand elle sera publiée.
+Les installateurs Windows et macOS sont en plus signés par les mécanismes des systèmes
+(Authenticode ; signature Apple et notarisation) quand les certificats sont disponibles. Sinon, ils
+sont publiés non signés et les notes de la version le disent : Windows SmartScreen ou macOS
+Gatekeeper avertissent alors à l'ouverture, et l'intégrité se vérifie par sigstore comme ci-dessus.
 
 ## Dépendances
 
