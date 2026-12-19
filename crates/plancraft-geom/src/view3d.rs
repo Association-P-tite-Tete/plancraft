@@ -352,6 +352,7 @@ pub fn solid_walls(walls: &[Wall]) -> Vec<Wall> {
         .iter()
         .map(|w| Wall {
             openings: Vec::new(),
+            niches: Vec::new(),
             ..w.clone()
         })
         .collect()
