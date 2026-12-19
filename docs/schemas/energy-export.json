@@ -1,0 +1,500 @@
+{
+  "$defs": {
+    "Adjacent": {
+      "description": "Ce qui borde une paroi du côté froid.",
+      "oneOf": [
+        {
+          "const": "exterior",
+          "description": "Extérieur.",
+          "type": "string"
+        },
+        {
+          "const": "unheated",
+          "description": "Pièce non chauffée du modèle.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "Non décrit par le modèle (terre-plein, vide sanitaire, combles…).",
+          "type": "string"
+        }
+      ]
+    },
+    "ElementType": {
+      "description": "Type de paroi.",
+      "oneOf": [
+        {
+          "const": "wall",
+          "description": "Mur.",
+          "type": "string"
+        },
+        {
+          "const": "lower_floor",
+          "description": "Plancher bas d'une pièce chauffée du niveau le plus bas.",
+          "type": "string"
+        },
+        {
+          "const": "upper_floor",
+          "description": "Plafond d'une pièce chauffée du niveau le plus haut.",
+          "type": "string"
+        }
+      ]
+    },
+    "EnergyElement": {
+      "description": "Paroi déperditive (REQ-02 : type, surface, orientation, R ou U, local adjacent).",
+      "properties": {
+        "adjacent": {
+          "$ref": "#/$defs/Adjacent"
+        },
+        "adjacent_room_id": {
+          "description": "Pièce non chauffée de l'autre côté.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "area_m2": {
+          "description": "Surface nette, en m².",
+          "format": "double",
+          "type": "number"
+        },
+        "level_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "object_id": {
+          "description": "Mur (murs) ou pièce (planchers).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "orientation": {
+          "description": "Point cardinal de l'azimut (N, NE, E, SE, S, SO, O, NO) ; absent pour un plancher.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "orientation_deg": {
+          "description": "Azimut de la face froide, degrés depuis le nord, sens horaire ; absent pour un plancher.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "r_m2k_w": {
+          "description": "Résistance totale, m²·K/W ; absente si une couche n'a pas de donnée.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "room_id": {
+          "description": "Pièce chauffée.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/ElementType"
+        },
+        "u_w_m2k": {
+          "description": "U = 1 / R, W/(m²·K).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "object_id",
+        "level_id",
+        "room_id",
+        "area_m2",
+        "adjacent"
+      ],
+      "type": "object"
+    },
+    "EnergyGeneral": {
+      "description": "Généralités du bien.",
+      "properties": {
+        "altitude_m": {
+          "description": "Altitude du terrain, en m NGF.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "building_levels": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "department": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dwelling_levels": {
+          "description": "Niveaux qui ont au moins une pièce.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "heated_volume_m3": {
+          "description": "Volume des pièces chauffées, en m³.",
+          "format": "double",
+          "type": "number"
+        },
+        "mean_ceiling_height_m": {
+          "description": "Hauteur sous plafond moyenne pondérée par les surfaces, en m.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reference_area_m2": {
+          "description": "Surface habitable de l'état projeté, en m².",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "dwelling_levels",
+        "building_levels",
+        "heated_volume_m3"
+      ],
+      "type": "object"
+    },
+    "EnergyOpening": {
+      "description": "Menuiserie d'une paroi déperditive.",
+      "properties": {
+        "adjacent": {
+          "$ref": "#/$defs/Adjacent"
+        },
+        "area_m2": {
+          "format": "double",
+          "type": "number"
+        },
+        "kind": {
+          "$ref": "#/$defs/OpeningKind"
+        },
+        "opening_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "orientation": {
+          "type": "string"
+        },
+        "orientation_deg": {
+          "format": "double",
+          "type": "number"
+        },
+        "sw": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "uw": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "wall_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "opening_id",
+        "wall_id",
+        "kind",
+        "area_m2",
+        "orientation_deg",
+        "orientation",
+        "adjacent"
+      ],
+      "type": "object"
+    },
+    "EnergyRoom": {
+      "description": "Pièce et son volume.",
+      "properties": {
+        "area_m2": {
+          "format": "double",
+          "type": "number"
+        },
+        "heated": {
+          "type": "boolean"
+        },
+        "height_m": {
+          "description": "Hauteur sous plafond plat du niveau, en m.",
+          "format": "double",
+          "type": "number"
+        },
+        "level_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "room_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "volume_m3": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "room_id",
+        "name",
+        "level_id",
+        "heated",
+        "area_m2",
+        "height_m",
+        "volume_m3"
+      ],
+      "type": "object"
+    },
+    "EnergySystem": {
+      "description": "Équipement de chauffage, de ventilation ou d'eau chaude.",
+      "properties": {
+        "equipment_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/HvacKind"
+        },
+        "level_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "power_w": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "usage": {
+          "description": "Usage : `heating`, `ventilation` ou `domestic_hot_water`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "equipment_id",
+        "level_id",
+        "kind",
+        "usage"
+      ],
+      "type": "object"
+    },
+    "HvacKind": {
+      "description": "Type d'équipement de chauffage ou de ventilation (S19.1/REQ-02).",
+      "oneOf": [
+        {
+          "const": "radiator",
+          "description": "Radiateur (électrique ou à eau), sèche-serviettes.",
+          "type": "string"
+        },
+        {
+          "const": "underfloor_heating",
+          "description": "Plancher chauffant : zone au sol.",
+          "type": "string"
+        },
+        {
+          "const": "heat_pump_indoor",
+          "description": "Unité intérieure de pompe à chaleur (murale, console ou module hydraulique).",
+          "type": "string"
+        },
+        {
+          "const": "heat_pump_outdoor",
+          "description": "Unité extérieure de pompe à chaleur.",
+          "type": "string"
+        },
+        {
+          "const": "boiler",
+          "description": "Chaudière.",
+          "type": "string"
+        },
+        {
+          "const": "water_tank",
+          "description": "Ballon d'eau chaude (chauffe-eau, ballon thermodynamique).",
+          "type": "string"
+        },
+        {
+          "const": "ventilation_unit",
+          "description": "Caisson de ventilation mécanique contrôlée.",
+          "type": "string"
+        },
+        {
+          "const": "extract_vent",
+          "description": "Bouche d'extraction d'air.",
+          "type": "string"
+        },
+        {
+          "const": "air_inlet",
+          "description": "Entrée d'air (en menuiserie ou en mur).",
+          "type": "string"
+        }
+      ]
+    },
+    "OpeningKind": {
+      "description": "Type d'ouverture : portes (S03.4) et fenêtres (S03.5).",
+      "oneOf": [
+        {
+          "const": "swing",
+          "description": "Porte battante à un vantail.",
+          "type": "string"
+        },
+        {
+          "const": "double_swing",
+          "description": "Porte battante à deux vantaux égaux.",
+          "type": "string"
+        },
+        {
+          "const": "sliding_surface",
+          "description": "Porte coulissante en applique, le vantail glisse le long d'une face du mur.",
+          "type": "string"
+        },
+        {
+          "const": "pocket",
+          "description": "Porte à galandage, le vantail rentre dans un logement du mur.",
+          "type": "string"
+        },
+        {
+          "const": "single",
+          "description": "Fenêtre à un vantail (S03.5).",
+          "type": "string"
+        },
+        {
+          "const": "double",
+          "description": "Fenêtre à deux vantaux.",
+          "type": "string"
+        },
+        {
+          "const": "tilt_turn",
+          "description": "Fenêtre oscillo-battante (un vantail).",
+          "type": "string"
+        },
+        {
+          "const": "sliding",
+          "description": "Fenêtre coulissante (deux vantaux).",
+          "type": "string"
+        },
+        {
+          "const": "fixed",
+          "description": "Châssis fixe.",
+          "type": "string"
+        },
+        {
+          "const": "french_door",
+          "description": "Porte-fenêtre à deux vantaux, allège nulle.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Contenu du fichier exporté (JSON) ; son schéma est publié dans\n`docs/schemas/energy-export.json` (REQ-03).",
+  "properties": {
+    "elements": {
+      "items": {
+        "$ref": "#/$defs/EnergyElement"
+      },
+      "type": "array"
+    },
+    "format": {
+      "description": "Toujours `plancraft-energy-export`.",
+      "type": "string"
+    },
+    "general": {
+      "$ref": "#/$defs/EnergyGeneral"
+    },
+    "language": {
+      "description": "Langue des libellés.",
+      "type": "string"
+    },
+    "missing": {
+      "description": "Données attendues par la méthode DPE que le modèle ne fournit pas (REQ-05).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "notice": {
+      "description": "Mention : l'export n'est pas un diagnostic de performance énergétique (REQ-06).",
+      "type": "string"
+    },
+    "openings": {
+      "items": {
+        "$ref": "#/$defs/EnergyOpening"
+      },
+      "type": "array"
+    },
+    "project_name": {
+      "type": "string"
+    },
+    "reference_date": {
+      "description": "Date de référence du projet (`AAAA-MM-JJ`).",
+      "type": "string"
+    },
+    "rooms": {
+      "items": {
+        "$ref": "#/$defs/EnergyRoom"
+      },
+      "type": "array"
+    },
+    "rule_id": {
+      "description": "Règle qui liste les données attendues ; absente sans règle pour le pays.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "systems": {
+      "items": {
+        "$ref": "#/$defs/EnergySystem"
+      },
+      "type": "array"
+    },
+    "version": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "notice",
+    "language",
+    "reference_date",
+    "project_name",
+    "general",
+    "elements",
+    "openings",
+    "rooms",
+    "systems",
+    "missing"
+  ],
+  "title": "EnergyData",
+  "type": "object"
+}

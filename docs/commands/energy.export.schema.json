@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Exporte en JSON ou en XLSX les parois déperditives, menuiseries, pièces, volumes et systèmes du modèle, avec la liste des données attendues par la méthode DPE qui manquent au modèle. Ce n'est pas un diagnostic.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "write_failed"
+  ],
+  "input": {
+    "$defs": {
+      "EnergyFormat": {
+        "description": "Format du fichier.",
+        "enum": [
+          "json",
+          "xlsx"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "format": {
+        "$ref": "#/$defs/EnergyFormat",
+        "x-plancraft-mode": "simple"
+      },
+      "locale": {
+        "description": "Langue des libellés (`fr`, `en`) ; absente : celle des documents du projet.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier à écrire.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "path",
+      "format"
+    ],
+    "title": "ExportInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "missing": {
+        "description": "Données attendues par la méthode DPE absentes du modèle (REQ-05).",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "path": {
+        "type": "string"
+      },
+      "warnings": {
+        "description": "Avertissements des règles lues (`rule_unverified`).",
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "path",
+      "missing",
+      "warnings"
+    ],
+    "title": "ExportOutput",
+    "type": "object"
+  },
+  "title": "energy.export"
+}

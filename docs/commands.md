@@ -51,6 +51,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Électricité (`elec.*`) | [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
+| Energy (`energy.*`) | [`energy.export`](#energyexport) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
 | Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
@@ -2012,6 +2013,41 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
 
 Schéma : [`commands/elevation.update.schema.json`](commands/elevation.update.schema.json)
+
+## Energy (`energy.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `energy.export` | read | Exporte en JSON ou en XLSX les parois déperditives, menuiseries, pièces, volumes et systèmes du modèle, avec la liste des données attendues par la méthode DPE qui manquent au modèle. Ce n'est pas un diagnostic. |
+
+### `energy.export`
+
+**read** : Exporte en JSON ou en XLSX les parois déperditives, menuiseries, pièces, volumes et systèmes du modèle, avec la liste des données attendues par la méthode DPE qui manquent au modèle. Ce n'est pas un diagnostic.
+
+- En bref : entrée `{doc, path, format: "json"|"xlsx", locale?}` ; sortie `{path, missing, warnings}`. Écrit les données utiles au diagnostiqueur ou à l'auditeur : généralités (département, altitude, surface habitable projetée, niveaux, hauteur moyenne, volume chauffé), parois déperditives (`elements` : murs du rapport thermique avec surface nette, azimut et point cardinal de la face froide, R et U, local adjacent ; planchers bas et hauts des pièces chauffées des niveaux extrêmes, R absent et local `unknown`), menuiseries (Uw, Sw, orientation), pièces (surface, hauteur, volume, chauffée), systèmes (chauffage, ventilation, eau chaude d'après les équipements CVC). JSON conforme au schéma publié `docs/schemas/energy-export.json` (`format: plancraft-energy-export`, `version: 1`) ; XLSX en cinq feuilles. `missing` : données de la règle `fr.dpe.input_data` (groupes `general`, `envelope`, `systems`) que le modèle ne fournit pas ; aucun coefficient DPE dans le code. Le fichier porte la mention qu'il n'est pas un diagnostic. `warnings` : `rule_unverified`. Lecture seule.
+- Erreurs : `doc_not_found`, `write_failed`
+- Story : S19.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `format` | `json`, `xlsx` | oui |  |
+| `locale` | texte ou `null` | non | Langue des libellés (`fr`, `en`) ; absente : celle des documents du projet. |
+| `path` | texte | oui | Fichier à écrire. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `missing` | tableau de texte | oui | Données attendues par la méthode DPE absentes du modèle (REQ-05). |
+| `path` | texte | oui |  |
+| `warnings` | tableau de RuleWarning | oui | Avertissements des règles lues (`rule_unverified`). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `write_failed`.
+
+Schéma : [`commands/energy.export.schema.json`](commands/energy.export.schema.json)
 
 ## Estimate (`estimate.*`)
 
