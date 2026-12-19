@@ -885,6 +885,31 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 - `area_m2` et `perimeter_m` arrondis à 0,01 (affichage, REQ-04).
 - Story : S20.1
 
+## site.parcel.import_cadastre
+
+- En bref : entrée `{doc, parcel_id, buildings?: bool}` (identifiant cadastral à 14 caractères donné par `cadastre.search`) ; sortie `{parcel_id, area_mm2, source, geo, buildings, north_deg}` ; inverse : `site.restore`
+- Remplace la parcelle par son contour officiel du plan cadastral (service WFS de la Géoplateforme de l'IGN, données PCI Express sous Licence Ouverte Etalab 2.0). Coordonnées projetées en Lambert-93 (EPSG:2154 ; outre-mer : UTM, EPSG:5490, 2972, 2975, 4471), puis ramenées au repère du plan en mm autour d'une origine arrondie au mètre, enregistrée dans `site.geo` (gardée si le plan est déjà placé dans la même projection).
+- `area_mm2` : surface du contour ; `source.contenance_m2` : contenance cadastrale (surface fiscale), qui peut en différer. `source` donne aussi la référence, le millésime (`vintage`, édition des données publiée par le service, `null` si illisible), la date d'import et la licence.
+- `buildings: true` : emprises des bâtiments existants qui recouvrent la parcelle d'au moins 1 m², enregistrées comme contours de référence (`site.reference_buildings`, nature `hard` ou `light`) et tracées avec la parcelle ; sans l'option, les contours de référence précédents sont retirés.
+- Nord : posé d'après la convergence des méridiens au centre de la parcelle si le nord du projet n'est pas encore réglé (`north_deg` de la sortie), inchangé sinon (`north_deg: null`).
+- Service injoignable, délai dépassé ou réponse illisible : `cadastre_unreachable` (`service`), projet inchangé ; parcelle inconnue : `parcel_not_found`. Commande longue (tâche MCP).
+- L'historique enregistre le résultat lu : annuler puis rétablir, ou rejouer l'historique, ne refait aucune requête.
+- Story : S20.2
+
+# Domaine cadastre : Cadastre
+
+Recherche dans le plan cadastral ouvert français (S20.2), par des services publics sans clé
+d'API : géocodage de la Base Adresse Nationale et parcelles du PCI Express, servis par la
+Géoplateforme de l'IGN (Licence Ouverte Etalab 2.0). Les requêtes passent par l'hôte ; sans
+réseau, `cadastre_unreachable`.
+
+## cadastre.search
+
+- En bref : entrée `{query: "adresse" | "identifiant cadastral" | {insee, section, number}}` ; sortie `{parcels: [{id, address, city, section, number, area_m2, distance_m?}]}` ; lecture seule
+- Adresse : géocodée, puis jusqu'à 5 parcelles les plus proches du point trouvé, de la plus proche à la plus lointaine (`distance_m`), avec l'adresse trouvée. Identifiant cadastral à 14 caractères (espaces et minuscules tolérés) ou référence décomposée : la parcelle elle-même ; section complétée à 2 caractères, numéro à 4 chiffres.
+- `area_m2` : contenance cadastrale. Aucune parcelle : `parcel_not_found` ; service injoignable : `cadastre_unreachable`.
+- Story : S20.2
+
 # Domaine slab_opening : Trémies
 
 Trémie : vide percé dans les planchers d'un niveau (escalier, gaine, conduit, vide sur séjour).
@@ -2909,6 +2934,30 @@ la grille `0 0 32 32`, l'absence de texte et les couleurs (valeurs de `design/to
 - Erreur : `invalid_input` (style ou famille inconnus)
 - Story : S14.8
 
+# Domaine render : Rendus haute définition
+
+Images du moteur 3D seul (S06.5) : ombres portées, lumière ambiante et lissage des bords par
+multiéchantillonnage, rendu hors écran par tuiles, sans fenêtre (CLI, MCP). Aucun modèle
+génératif n'intervient : les fichiers ne portent aucune métadonnée d'IA. Une image produite ou
+retouchée plus tard par un modèle génératif devra porter le type de source IPTC
+(`Iptc4xmpExt:DigitalSourceType` = `trainedAlgorithmicMedia` ou
+`compositeWithTrainedAlgorithmicMedia`) dans son paquet XMP : `plancraft_render::hd::png_with_metadata`.
+
+## render.image
+
+- En bref : entrée `{doc, view_id?, camera?: {position, target, fov_deg?}, width_px, height_px, path, watermark?}` ; sortie `{path, width_px, height_px, ai_generated: false}` ; tâche longue par MCP
+- Sans `camera`, celle de la vue 3D (`3d` par défaut) ; les niveaux montrés sont ceux de la vue
+- Taille jusqu'à 7680 × 4320, paysage ou portrait ; `watermark: true` écrit « image non contractuelle » (langue du projet) dans le coin bas droit
+- Erreurs : `render_too_large`, `render_unavailable`, `write_failed`, `view_not_found`
+- Story : S06.5
+
+## render.panorama
+
+- En bref : entrée `{doc, position: [x, y], level_id?, height_mm?, width_px, path, view_id?}` ; sortie `{path, width_px, height_px, ai_generated: false}` ; tâche longue par MCP
+- Image équirectangulaire `width_px × width_px/2` (8192 au plus) : milieu de l'image vers `+Y` du plan, longitude croissante vers la droite ; œil à `height_mm` (1 600 par défaut) au-dessus du plancher du niveau (premier niveau par défaut)
+- Six faces de cube rendues avec un pixel de marge, rééchantillonnées en bilinéaire : pas de couture
+- Erreurs : `render_too_large`, `level_not_found`, `invalid_input` (largeur < 64), `render_unavailable`, `write_failed`
+- Story : S06.5
 
 # Domaine sketch : Esquisse par blocs de pièces
 

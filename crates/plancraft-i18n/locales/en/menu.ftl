@@ -17,3 +17,4 @@ menu-view-zoom_in = Zoom in
 menu-view-zoom_out = Zoom out
 menu-view-theme = Theme
 menu-view-panels = Panels
+menu-view-compare_variants = Compare variants

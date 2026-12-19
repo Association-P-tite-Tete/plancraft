@@ -41,11 +41,11 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Domaine | Commandes |
 | --- | --- |
 | Annotation (`annotation.*`) | [`annotation.delete`](#annotationdelete), [`annotation.leader`](#annotationleader), [`annotation.list`](#annotationlist), [`annotation.restore`](#annotationrestore), [`annotation.text`](#annotationtext), [`annotation.update`](#annotationupdate) |
-| Application (`app.*`) | [`app.language.get`](#applanguageget), [`app.language.set`](#applanguageset) |
 | Archives (`archive.*`) | [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
 | Bibliothèque de l'utilisateur (`block.*`) | [`block.delete`](#blockdelete), [`block.export`](#blockexport), [`block.import`](#blockimport), [`block.list`](#blocklist), [`block.place`](#blockplace), [`block.save`](#blocksave) |
+| Cadastre (`cadastre.*`) | [`cadastre.search`](#cadastresearch) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
@@ -80,11 +80,10 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
 | Plomberie (`plumb.*`) | [`plumb.check`](#plumbcheck), [`plumb.fixture.delete`](#plumbfixturedelete), [`plumb.fixture.list`](#plumbfixturelist), [`plumb.fixture.place`](#plumbfixtureplace), [`plumb.fixture.update`](#plumbfixtureupdate), [`plumb.pipe.create`](#plumbpipecreate), [`plumb.pipe.delete`](#plumbpipedelete), [`plumb.pipe.list`](#plumbpipelist), [`plumb.pipe.restore`](#plumbpiperestore), [`plumb.pipe.update`](#plumbpipeupdate) |
-| Préférences de l'application (`prefs.*`) | [`prefs.get`](#prefsget), [`prefs.reset`](#prefsreset), [`prefs.schema`](#prefsschema), [`prefs.set`](#prefsset) |
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
-| Projets récents (`recent.*`) | [`recent.forget`](#recentforget), [`recent.list`](#recentlist) |
+| Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
 | Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.list`](#rooflist), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
@@ -94,7 +93,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Sélection partagée (`selection.*`) | [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
 | Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.update`](#sheetupdate) |
-| Terrain (`site.*`) | [`site.get`](#siteget), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
+| Terrain (`site.*`) | [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
 | Esquisse par blocs de pièces (`sketch.*`) | [`sketch.convert`](#sketchconvert), [`sketch.create`](#sketchcreate), [`sketch.delete`](#sketchdelete), [`sketch.list`](#sketchlist), [`sketch.restore`](#sketchrestore), [`sketch.update`](#sketchupdate) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
@@ -301,95 +300,6 @@ Sortie :
 Erreurs : `annotation_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
 
 Schéma : [`commands/annotation.update.schema.json`](commands/annotation.update.schema.json)
-
-## Application (`app.*`)
-
-Réglages de l'application propres à l'utilisateur, gardés dans ses préférences et jamais dans le
-projet.
-
-| Commande | Nature | Résumé |
-| --- | --- | --- |
-| `app.language.get` | read | Donne la langue active de l'interface et les langues livrées. |
-| `app.language.set` | session | Change la langue de l'interface, appliquée tout de suite et gardée dans les préférences de l'utilisateur (jamais dans le projet). |
-
-### `app.language.get`
-
-**read** : Donne la langue active de l'interface et les langues livrées.
-
-- En bref : entrée `{}` ; sortie `{lang, available}` ; sans langue choisie, `lang` est la langue livrée la plus proche des langues du système (négociation `fluent-langneg`, `en-GB` → `en`), sinon le français
-- Story : S22.2
-
-Entrée :
-
-Aucun champ.
-
-Sortie :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `available` | tableau de texte | oui | Langues livrées. |
-| `lang` | texte | oui | Langue active de l'interface. |
-
-Erreurs : `command_not_found`, `invalid_input`.
-
-Exemple :
-
-```sh
-plancraft-cli run --command app.language.get '{}'
-```
-
-Sortie de la commande :
-
-```json
-{
-  "available": [
-    "en",
-    "fr"
-  ],
-  "lang": "fr"
-}
-```
-
-Schéma : [`commands/app.language.get.schema.json`](commands/app.language.get.schema.json)
-
-### `app.language.set`
-
-**session** : Change la langue de l'interface, appliquée tout de suite et gardée dans les préférences de l'utilisateur (jamais dans le projet).
-
-- En bref : entrée `{lang}` (langue livrée : `fr`, `en` ; casse indifférente) ; sortie `{lang}` ; hors historique (préférence `language` de l'utilisateur, `preferences/app.json`, S25.2) ; pour revenir en arrière, rappeler la commande avec la langue précédente
-- Les hôtes reprennent la langue tout de suite, sans redémarrer : textes des panneaux, menus, messages d'erreur, étiquettes du plan (cache vidé) ; la langue des documents produits ne change pas (S22.6)
-- Erreur : `unknown_language` (langue non livrée, la langue ne change pas)
-- Story : S22.2
-
-Entrée :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `lang` | texte | oui | Code de langue livrée (`fr`, `en`). |
-
-Sortie :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `lang` | texte | oui | Langue désormais active. |
-
-Erreurs : `command_not_found`, `invalid_input`, `unknown_language`.
-
-Exemple :
-
-```sh
-plancraft-cli run --command app.language.set '{"lang":"en"}'
-```
-
-Sortie de la commande :
-
-```json
-{
-  "lang": "en"
-}
-```
-
-Schéma : [`commands/app.language.set.schema.json`](commands/app.language.set.schema.json)
 
 ## Archives (`archive.*`)
 
@@ -751,6 +661,42 @@ Sortie :
 Erreurs : `asset_not_found`, `block_name_taken`, `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `object_not_found`.
 
 Schéma : [`commands/block.save.schema.json`](commands/block.save.schema.json)
+
+## Cadastre (`cadastre.*`)
+
+Recherche dans le plan cadastral ouvert français (S20.2), par des services publics sans clé
+d'API : géocodage de la Base Adresse Nationale et parcelles du PCI Express, servis par la
+Géoplateforme de l'IGN (Licence Ouverte Etalab 2.0). Les requêtes passent par l'hôte ; sans
+réseau, `cadastre_unreachable`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `cadastre.search` | read | Cherche les parcelles du cadastre d'une adresse ou d'une référence cadastrale (commune, section, numéro). |
+
+### `cadastre.search`
+
+**read** : Cherche les parcelles du cadastre d'une adresse ou d'une référence cadastrale (commune, section, numéro).
+
+- En bref : entrée `{query: "adresse" | "identifiant cadastral" | {insee, section, number}}` ; sortie `{parcels: [{id, address, city, section, number, area_m2, distance_m?}]}` ; lecture seule
+- Adresse : géocodée, puis jusqu'à 5 parcelles les plus proches du point trouvé, de la plus proche à la plus lointaine (`distance_m`), avec l'adresse trouvée. Identifiant cadastral à 14 caractères (espaces et minuscules tolérés) ou référence décomposée : la parcelle elle-même ; section complétée à 2 caractères, numéro à 4 chiffres.
+- `area_m2` : contenance cadastrale. Aucune parcelle : `parcel_not_found` ; service injoignable : `cadastre_unreachable`.
+- Story : S20.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `query` | texte ou ParcelReference | oui | Adresse postale, identifiant cadastral (`21231000AB0123`) ou `{insee, section, number}`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `parcels` | tableau de Candidate | oui | Parcelles candidates, la plus probable en premier. |
+
+Erreurs : `cadastre_unreachable`, `command_not_found`, `invalid_input`, `parcel_not_found`.
+
+Schéma : [`commands/cadastre.search.schema.json`](commands/cadastre.search.schema.json)
 
 ## Plafonds (`ceiling.*`)
 
@@ -6135,139 +6081,6 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `pipe_not_found
 
 Schéma : [`commands/plumb.pipe.update.schema.json`](commands/plumb.pipe.update.schema.json)
 
-## Préférences de l'application (`prefs.*`)
-
-Préférences du poste de travail (S25.2), décrites par un schéma unique et rangées dans
-`preferences/app.json` (`{version: 1, values}`) du stockage de l'application, jamais dans le
-projet. `mode.*`, `theme.*` et `app.language.*` lisent et écrivent les mêmes valeurs ; les anciens
-fichiers `preferences/mode.json`, `theme.json`, `language.json` sont repris une fois. Les hôtes
-appliquent au démarrage la sauvegarde automatique (`autosave.configure`). `prefs.set` et
-`prefs.reset` ne sont pas offertes aux agents MCP (outils absents, `command_not_found`) : un agent
-lit les préférences sans régler le poste.
-
-| Commande | Nature | Résumé |
-| --- | --- | --- |
-| `prefs.get` | read | Lit les préférences de l'application (toutes, ou les clés demandées), valeurs par défaut comprises. |
-| `prefs.reset` | session | Remet des préférences de l'application (ou toutes) à leur valeur par défaut. |
-| `prefs.schema` | read | Donne le schéma de toutes les préférences de l'application, avec leur valeur par défaut, leur libellé et leurs groupes. |
-| `prefs.set` | session | Enregistre des préférences de l'application, hors du projet ; une valeur hors schéma est refusée sans rien enregistrer. |
-
-### `prefs.get`
-
-**read** : Lit les préférences de l'application (toutes, ou les clés demandées), valeurs par défaut comprises.
-
-- En bref : entrée `{keys?}` ; sortie `{values, defaults}` ; `defaults` liste les clés qui ont leur valeur par défaut ; la langue par défaut est la langue livrée la plus proche du système
-- Erreur : `invalid_input` (clé inconnue)
-- Story : S25.2
-
-Entrée :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `country`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés voulues ; absentes : toutes. |
-
-Sortie :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `defaults` | tableau de texte | oui | Préférences qui ont leur valeur par défaut. |
-| `values` | objet | oui | Valeur de chaque préférence demandée. |
-
-Erreurs : `command_not_found`, `invalid_input`.
-
-Exemple :
-
-```sh
-plancraft-cli run --command prefs.get '{"keys":["units.length"]}'
-```
-
-Sortie de la commande :
-
-```json
-{
-  "defaults": [
-    "units.length"
-  ],
-  "values": {
-    "units.length": "mm"
-  }
-}
-```
-
-Schéma : [`commands/prefs.get.schema.json`](commands/prefs.get.schema.json)
-
-### `prefs.reset`
-
-**session** : Remet des préférences de l'application (ou toutes) à leur valeur par défaut.
-
-- En bref : entrée `{keys?}` (absentes ou vides : toutes) ; remet les clés à leur valeur par défaut ; sortie `{values, defaults}`
-- Erreurs : `invalid_input`, `storage_failed`
-- Story : S25.2
-
-Entrée :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `country`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés à remettre à leur valeur par défaut ; absentes ou vides : toutes. |
-
-Sortie :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `defaults` | tableau de texte | oui | Préférences qui ont leur valeur par défaut. |
-| `values` | objet | oui | Valeur de chaque préférence demandée. |
-
-Erreurs : `command_not_found`, `invalid_input`, `storage_failed`.
-
-Schéma : [`commands/prefs.reset.schema.json`](commands/prefs.reset.schema.json)
-
-### `prefs.schema`
-
-**read** : Donne le schéma de toutes les préférences de l'application, avec leur valeur par défaut, leur libellé et leurs groupes.
-
-- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 16 préférences (dont `country`, pays des nouveaux projets, S25.1), chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers
-- Story : S25.2
-
-Entrée :
-
-Aucun champ.
-
-Sortie :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `groups` | tableau de GroupOut | oui | Groupes de la fenêtre Préférences, dans l'ordre. |
-| `schema` | valeur JSON | oui | Schéma JSON de toutes les préférences : `default` et `x-plancraft-label` sur chacune. |
-
-Erreurs : `command_not_found`, `invalid_input`.
-
-Schéma : [`commands/prefs.schema.schema.json`](commands/prefs.schema.schema.json)
-
-### `prefs.set`
-
-**session** : Enregistre des préférences de l'application, hors du projet ; une valeur hors schéma est refusée sans rien enregistrer.
-
-- En bref : entrée `{values: {clé: valeur}}` ; sortie `{values, defaults}` des clés écrites ; hors historique et hors projet ; une valeur hors schéma refuse tout l'appel sans rien enregistrer ; mode, thème et langue s'appliquent tout de suite
-- Erreurs : `invalid_input`, `storage_failed` (stockage de l'application indisponible)
-- Story : S25.2
-
-Entrée :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `values` | PrefValues | oui | Valeurs à enregistrer, par clé. |
-
-Sortie :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `defaults` | tableau de texte | oui | Préférences qui ont leur valeur par défaut. |
-| `values` | objet | oui | Valeur de chaque préférence demandée. |
-
-Erreurs : `command_not_found`, `invalid_input`, `storage_failed`.
-
-Schéma : [`commands/prefs.set.schema.json`](commands/prefs.set.schema.json)
-
 ## Pricebook (`pricebook.*`)
 
 | Commande | Nature | Résumé |
@@ -6523,11 +6336,9 @@ Schéma : [`commands/project.get_locale.schema.json`](commands/project.get_local
 
 **session** : Crée un projet d'un niveau « RDC » et l'ouvre dans l'espace de travail.
 
-- En bref : entrée `{name, country?, language?, template_id?, levels?, units?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
-- `levels: {count, basement}` (S25.1) : `count` niveaux hors sol, rez-de-chaussée compris (1 à 5), étages ajoutés au-dessus (`R+1`, `R+2`… en français, `Floor 1`… en anglais) ; `basement: true` ajoute une `Cave` sous le rez-de-chaussée ; hauteurs reprises du rez-de-chaussée. `{count: 2, basement: true}` donne Cave, RDC, R+1.
-- `units: {length?, area?}` (S25.1) : unités d'affichage (`millimeter`, `centimeter`, `meter`, `foot_inch` ; `square_meter`, `square_foot`) ; le fichier garde des millimètres (INV-8).
-- Erreurs : `template_not_found`, `invalid_input` (niveaux hors de 1 à 5)
-- Story : S01.1, S01.6, S25.1
+- En bref : entrée `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
+- Erreurs : `template_not_found`
+- Story : S01.1, S01.6
 
 Entrée :
 
@@ -6535,10 +6346,8 @@ Entrée :
 | --- | --- | --- | --- |
 | `country` | texte ou `null` | non | Pays, code ISO 3166-1 alpha-2 (défaut `FR`). |
 | `language` | texte ou `null` | non | Langue des documents, BCP 47 (défaut : celle du pays). |
-| `levels` | NewLevels ou `null` | non | Niveaux à créer (S25.1/REQ-11) : niveaux hors sol, rez-de-chaussée compris, et cave. |
 | `name` | texte | oui | Nom du projet. |
 | `template_id` | texte ou `null` | non | Gabarit de départ (S01.6) : `maison-individuelle` ou identifiant d'un gabarit de l'utilisateur (`template.list`). |
-| `units` | NewUnits ou `null` | non | Unités d'affichage (S25.1/REQ-08) ; par défaut celles du pays. Le fichier garde des millimètres (INV-8). |
 
 Sortie :
 
@@ -6673,8 +6482,7 @@ Schéma : [`commands/project.restore_locale.schema.json`](commands/project.resto
 **session** : Enregistre le document dans un fichier .plancraft (écriture sûre).
 
 - En bref : entrée `{doc, path?}` (défaut : fichier du document) ; sortie `{path, bytes, warnings}` ; écriture dans un fichier temporaire puis renommage ; la version précédente du fichier devient une archive datée (`archive_failed` en avertissement si impossible) ; la récupération du projet est retirée
-- S25.1 : l'archive reçoit `thumbnail.png`, vignette du plan (rez-de-chaussée) de 256 × 192 pixels, et le projet passe en tête des projets récents (`recent.list`) ; `project.open` fait de même avec la vignette de l'archive
-- Story : S01.2, S25.1
+- Story : S01.2
 
 Entrée :
 
@@ -6889,80 +6697,89 @@ Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_inpu
 
 Schéma : [`commands/proposal.preview.schema.json`](commands/proposal.preview.schema.json)
 
-## Projets récents (`recent.*`)
+## Rendus haute définition (`render.*`)
 
-Projets récents du poste (S25.1), rangés dans `preferences/recent.json` du stockage de
-l'application (`{version: 1, items: [{path, name, opened_at}]}`), jamais dans le projet : un chemin
-récent est une donnée personnelle locale. `project.open` et `project.save` mettent le projet en
-tête, sans doublon ; au-delà de 20, le plus ancien sort. La vignette de chaque récent
-(`thumbnail.png` de l'archive, 256 × 192 pixels) est copiée sous `preferences/recent/`. Dans le
-navigateur, la page garde ces entrées dans le stockage local de l'origine et un récent existe s'il
-est parmi les projets gardés. La préférence `files.recent_max` (S25.2) règle seulement la longueur
-du menu Fichier > Récents ; l'écran d'accueil montre les 20.
+Images du moteur 3D seul (S06.5) : ombres portées, lumière ambiante et lissage des bords par
+multiéchantillonnage, rendu hors écran par tuiles, sans fenêtre (CLI, MCP). Aucun modèle
+génératif n'intervient : les fichiers ne portent aucune métadonnée d'IA. Une image produite ou
+retouchée plus tard par un modèle génératif devra porter le type de source IPTC
+(`Iptc4xmpExt:DigitalSourceType` = `trainedAlgorithmicMedia` ou
+`compositeWithTrainedAlgorithmicMedia`) dans son paquet XMP : `plancraft_render::hd::png_with_metadata`.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
-| `recent.forget` | session | Retire un chemin des projets récents du poste. |
-| `recent.list` | read | Liste les projets récents (au plus 20), du plus récent au plus ancien, avec leur vignette. |
+| `render.image` | read | Écrit une image PNG haute définition de la vue 3D (jusqu'à 7680 × 4320) depuis une caméra, avec ombres et lissage, sans modèle génératif. |
+| `render.panorama` | read | Écrit un panorama 360° équirectangulaire (2:1) vu depuis un point du plan. |
 
-### `recent.forget`
+### `render.image`
 
-**session** : Retire un chemin des projets récents du poste.
+**read** : Écrit une image PNG haute définition de la vue 3D (jusqu'à 7680 × 4320) depuis une caméra, avec ombres et lissage, sans modèle génératif.
 
-- En bref : entrée `{path}` ; sortie `{removed}` ; retire le chemin et sa vignette ; préférence du poste, offerte à l'interface et à la CLI mais pas aux agents MCP (`command_not_found`)
-- Erreurs : `invalid_input` (chemin vide), `storage_failed`
-- Story : S25.1
+- En bref : entrée `{doc, view_id?, camera?: {position, target, fov_deg?}, width_px, height_px, path, watermark?}` ; sortie `{path, width_px, height_px, ai_generated: false}` ; tâche longue par MCP
+- Sans `camera`, celle de la vue 3D (`3d` par défaut) ; les niveaux montrés sont ceux de la vue
+- Taille jusqu'à 7680 × 4320, paysage ou portrait ; `watermark: true` écrit « image non contractuelle » (langue du projet) dans le coin bas droit
+- Erreurs : `render_too_large`, `render_unavailable`, `write_failed`, `view_not_found`
+- Story : S06.5
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `path` | texte | oui | Chemin à retirer des récents. |
+| `camera` | CameraInput ou `null` | non |  |
+| `doc` | texte | oui | Document visé. |
+| `height_px` | entier (min 1) | oui |  |
+| `path` | texte | oui | Fichier `.png` écrit. |
+| `view_id` | texte ou `null` | non | Vue 3D d'où viennent la caméra (si `camera` est absent) et les niveaux montrés ; `3d` par défaut. |
+| `watermark` | booléen ou `null` | non | Mention « image non contractuelle » dans le coin bas droit. |
+| `width_px` | entier (min 1) | oui |  |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `removed` | booléen | oui | Le chemin était dans les récents. |
+| `ai_generated` | booléen | oui | Toujours faux : l'image vient du moteur 3D seul, sans modèle génératif. |
+| `height_px` | entier (min 0) | oui |  |
+| `path` | texte | oui |  |
+| `width_px` | entier (min 0) | oui |  |
 
-Erreurs : `command_not_found`, `invalid_input`, `storage_failed`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `render_too_large`, `render_unavailable`, `view_not_found`, `write_failed`.
 
-Schéma : [`commands/recent.forget.schema.json`](commands/recent.forget.schema.json)
+Schéma : [`commands/render.image.schema.json`](commands/render.image.schema.json)
 
-### `recent.list`
+### `render.panorama`
 
-**read** : Liste les projets récents (au plus 20), du plus récent au plus ancien, avec leur vignette.
+**read** : Écrit un panorama 360° équirectangulaire (2:1) vu depuis un point du plan.
 
-- En bref : entrée `{}` ; sortie `{items: [{path, name, opened_at, exists, thumbnail?}]}`, au plus 20, du plus récent au plus ancien ; `exists: false` quand le fichier n'est plus à son chemin ; `thumbnail` = PNG en base64
-- Story : S25.1
+- En bref : entrée `{doc, position: [x, y], level_id?, height_mm?, width_px, path, view_id?}` ; sortie `{path, width_px, height_px, ai_generated: false}` ; tâche longue par MCP
+- Image équirectangulaire `width_px × width_px/2` (8192 au plus) : milieu de l'image vers `+Y` du plan, longitude croissante vers la droite ; œil à `height_mm` (1 600 par défaut) au-dessus du plancher du niveau (premier niveau par défaut)
+- Six faces de cube rendues avec un pixel de marge, rééchantillonnées en bilinéaire : pas de couture
+- Erreurs : `render_too_large`, `level_not_found`, `invalid_input` (largeur < 64), `render_unavailable`, `write_failed`
+- Story : S06.5
 
 Entrée :
 
-Aucun champ.
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `height_mm` | nombre ou `null` | non | Hauteur de l'œil au-dessus du plancher, en mm ; celle de la vue 3D (1 600) par défaut. |
+| `level_id` | texte ou `null` | non | Niveau du point ; le premier niveau par défaut. |
+| `path` | texte | oui | Fichier `.png` écrit. |
+| `position` | tableau de nombre | oui | Point de vue en plan `[x, y]`, en mm. |
+| `view_id` | texte ou `null` | non | Vue 3D d'où viennent les niveaux montrés ; `3d` par défaut. |
+| `width_px` | entier (min 64) | oui | Largeur de l'image ; hauteur moitié (2:1). |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `items` | tableau de RecentItem | oui | Au plus 20 projets, du plus récent au plus ancien. |
+| `ai_generated` | booléen | oui | Toujours faux : l'image vient du moteur 3D seul. |
+| `height_px` | entier (min 0) | oui |  |
+| `path` | texte | oui |  |
+| `width_px` | entier (min 0) | oui |  |
 
-Erreurs : `command_not_found`, `invalid_input`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `render_too_large`, `render_unavailable`, `view_not_found`, `write_failed`.
 
-Exemple :
-
-```sh
-plancraft-cli run --command recent.list '{}'
-```
-
-Sortie de la commande :
-
-```json
-{
-  "items": []
-}
-```
-
-Schéma : [`commands/recent.list.schema.json`](commands/recent.list.schema.json)
+Schéma : [`commands/render.panorama.schema.json`](commands/render.panorama.schema.json)
 
 ## Toitures (`roof.*`)
 
@@ -8409,6 +8226,7 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `site.get` | read | Renvoie le terrain du projet : parcelle avec surface et périmètre, nord, altitudes NGF. |
+| `site.parcel.import_cadastre` | write | Crée ou remplace la parcelle du projet par son contour officiel du cadastre, avec en option les bâtiments existants ; place le plan dans sa position géographique. |
 | `site.parcel.set` | write | Crée ou remplace la parcelle du projet : contour dessiné ou saisi par cotes (longueurs et déviations à gauche). |
 | `site.parcel.update` | write | Déplace un sommet de la parcelle. |
 | `site.restore` | write | Remet le terrain du projet (annulation des commandes de terrain). |
@@ -8441,6 +8259,43 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/site.get.schema.json`](commands/site.get.schema.json)
+
+### `site.parcel.import_cadastre`
+
+**write** : Crée ou remplace la parcelle du projet par son contour officiel du cadastre, avec en option les bâtiments existants ; place le plan dans sa position géographique.
+
+- En bref : entrée `{doc, parcel_id, buildings?: bool}` (identifiant cadastral à 14 caractères donné par `cadastre.search`) ; sortie `{parcel_id, area_mm2, source, geo, buildings, north_deg}` ; inverse : `site.restore`
+- Remplace la parcelle par son contour officiel du plan cadastral (service WFS de la Géoplateforme de l'IGN, données PCI Express sous Licence Ouverte Etalab 2.0). Coordonnées projetées en Lambert-93 (EPSG:2154 ; outre-mer : UTM, EPSG:5490, 2972, 2975, 4471), puis ramenées au repère du plan en mm autour d'une origine arrondie au mètre, enregistrée dans `site.geo` (gardée si le plan est déjà placé dans la même projection).
+- `area_mm2` : surface du contour ; `source.contenance_m2` : contenance cadastrale (surface fiscale), qui peut en différer. `source` donne aussi la référence, le millésime (`vintage`, édition des données publiée par le service, `null` si illisible), la date d'import et la licence.
+- `buildings: true` : emprises des bâtiments existants qui recouvrent la parcelle d'au moins 1 m², enregistrées comme contours de référence (`site.reference_buildings`, nature `hard` ou `light`) et tracées avec la parcelle ; sans l'option, les contours de référence précédents sont retirés.
+- Nord : posé d'après la convergence des méridiens au centre de la parcelle si le nord du projet n'est pas encore réglé (`north_deg` de la sortie), inchangé sinon (`north_deg: null`).
+- Service injoignable, délai dépassé ou réponse illisible : `cadastre_unreachable` (`service`), projet inchangé ; parcelle inconnue : `parcel_not_found`. Commande longue (tâche MCP).
+- L'historique enregistre le résultat lu : annuler puis rétablir, ou rejouer l'historique, ne refait aucune requête.
+- Story : S20.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `buildings` | booléen | non | Importe aussi les emprises des bâtiments existants qui recouvrent la parcelle (REQ-04). |
+| `doc` | texte | oui | Document visé. |
+| `parcel_id` | texte | oui | Identifiant cadastral de la parcelle (14 caractères), donné par `cadastre.search`. |
+| `resolved` | Imported ou `null` | non | Réservé à l'historique : résultat déjà lu, rejoué sans requête. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Surface du contour en mm² (géométrique ; la contenance cadastrale est dans `source`). |
+| `buildings` | entier (min 0) | oui | Nombre d'emprises de bâtiments importées. |
+| `geo` | GeoReference | oui | Position géographique du plan. |
+| `north_deg` | nombre ou `null` | non | Nord posé par l'import (degrés), `null` si le nord du projet était déjà réglé. |
+| `parcel_id` | texte | oui | Identifiant de la parcelle dans le projet. |
+| `source` | ParcelSource | oui | Provenance : référence, millésime, date d'import, licence, contenance. |
+
+Erreurs : `cadastre_unreachable`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `parcel_not_found`.
+
+Schéma : [`commands/site.parcel.import_cadastre.schema.json`](commands/site.parcel.import_cadastre.schema.json)
 
 ### `site.parcel.set`
 
