@@ -2832,3 +2832,20 @@ désigne la bibliothèque de l'utilisateur (S14.5).
 - Les blocs gardent leurs dimensions intérieures : le contour extérieur devient la face intérieure des murs extérieurs (corps vers l'extérieur) ; deux blocs voisins sont écartés de l'épaisseur de la cloison, posée sur l'axe de l'écart ; les pièces détectées prennent le nom et l'usage de leur bloc ; les blocs convertis quittent l'esquisse ; les murs déjà présents ne changent pas
 - Erreurs : `doc_not_found`, `level_not_found`, `block_not_found`, `blocks_overlap` (paramètre `block_ids` : les blocs en cause), `invalid_polygon`, `walltype_not_found`, `wall_too_short`
 - Story : S13.6
+
+# Domaine help : Aide
+
+Le guide utilisateur (`docs/user/<langue>/`, S25.5) est embarqué dans l'application, converti en
+HTML à la construction : l'aide s'affiche sans réseau et un agent peut la lire.
+
+## help.topic
+
+- En bref : entrée `{id, language?}` ; `id` : `tool:<outil>`, `panel:<panneau>`, `command:<commande>` (première page du sommaire qui la cite), `help_id` du guide (`guide.walls`) ou nom de page (`murs`) ; sortie `{help_id, title, html, url, language}` ; page dans la langue demandée, sinon en français ; HTML sans script, libellés traduits, liens entre pages en `help:<help_id>`, captures intégrées, lien final vers `url` (guide en ligne)
+- Erreurs : `help_not_found`
+- Story : S25.4
+
+## help.search
+
+- En bref : entrée `{text, language?, limit?: 1..20}` (10 par défaut) ; sortie `{results: [{help_id, title, excerpt, score}]}` classées par score (occurrences des mots, titre × 3 ; accents et majuscules indifférents, début de mot) puis dans l'ordre du sommaire
+- Erreurs : `invalid_input` (texte vide, limite hors 1..20)
+- Story : S25.4

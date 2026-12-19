@@ -573,8 +573,8 @@ fn s14_9_palette_de_l_interface_a_jour() {
     use plancraft_commands::mode::Mode;
     let reg = plancraft_render::command::registry();
     let got = serde_json::to_string_pretty(&json!({
-        "advanced": plancraft_desktop::palette::palette(&reg, Mode::Advanced),
-        "simple": plancraft_desktop::palette::palette(&reg, Mode::Simple),
+        "advanced": plancraft_desktop::palette::palette(&reg, Mode::Advanced, "fr"),
+        "simple": plancraft_desktop::palette::palette(&reg, Mode::Simple, "fr"),
     }))
     .unwrap()
         + "\n";

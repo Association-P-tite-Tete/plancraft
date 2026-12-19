@@ -163,3 +163,4 @@ error-unknown-trade = Tool “{ $tool }” of command “{ $command }” declare
 error-unknown-icon = Tool “{ $tool }” of command “{ $command }” declares an icon missing from the manifest: “{ $icon }”.
 error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $command }”).
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+error-help-not-found = No help page for “{ $id }”.

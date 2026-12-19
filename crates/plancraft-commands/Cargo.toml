@@ -22,5 +22,9 @@ thiserror = "2.0.21"
 uuid = { version = "1.29.3", default-features = false, features = ["serde"] }
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
+# Guide utilisateur converti en HTML à la construction (S25.4), jamais lié au produit.
+[build-dependencies]
+pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
+
 [dev-dependencies]
 plancraft-model = { path = "../plancraft-model" }

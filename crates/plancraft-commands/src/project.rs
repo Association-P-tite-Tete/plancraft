@@ -763,7 +763,8 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::variant::register(reg)?;
     crate::dxf::register(reg)?;
     crate::selection::register(reg)?;
-    crate::history::register(reg)
+    crate::history::register(reg)?;
+    crate::help::register(reg)
 }
 
 /// Registre complet de PlanCraft : commandes intégrées et commandes métier.

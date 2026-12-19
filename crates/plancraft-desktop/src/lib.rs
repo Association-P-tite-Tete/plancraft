@@ -1358,7 +1358,7 @@ impl Desktop {
             history_applied: self.history_applied(),
             mode: self.mode().name(),
             tools: plancraft_commands::mode::profile(self.mode()).tools,
-            palette: palette::palette(&self.registry, self.mode()),
+            palette: palette::palette(&self.registry, self.mode(), &self.lang),
             theme: plancraft_commands::theme::current(&self.ws()).name(),
             phases,
             tool_state,

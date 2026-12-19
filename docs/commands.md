@@ -55,6 +55,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
 | Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
+| Aide (`help.*`) | [`help.search`](#helpsearch), [`help.topic`](#helptopic) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
@@ -2474,6 +2475,71 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/floortype.list.schema.json`](commands/floortype.list.schema.json)
+
+## Aide (`help.*`)
+
+Le guide utilisateur (`docs/user/<langue>/`, S25.5) est embarqué dans l'application, converti en
+HTML à la construction : l'aide s'affiche sans réseau et un agent peut la lire.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `help.search` | read | Cherche dans le guide embarqué et renvoie au plus 20 pages classées, avec un extrait. |
+| `help.topic` | read | Renvoie en HTML la page du guide d'un outil, d'un panneau, d'une commande ou d'un identifiant d'aide, dans la langue de l'interface (sinon en français). |
+
+### `help.search`
+
+**read** : Cherche dans le guide embarqué et renvoie au plus 20 pages classées, avec un extrait.
+
+- En bref : entrée `{text, language?, limit?: 1..20}` (10 par défaut) ; sortie `{results: [{help_id, title, excerpt, score}]}` classées par score (occurrences des mots, titre × 3 ; accents et majuscules indifférents, début de mot) puis dans l'ordre du sommaire
+- Erreurs : `invalid_input` (texte vide, limite hors 1..20)
+- Story : S25.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `language` | texte ou `null` | non | Langue des pages ; absente du guide : français. |
+| `limit` | entier (min 1, max 20) | non | Nombre de pages renvoyées au plus (1 à 20, 10 par défaut). |
+| `text` | texte | oui | Mots cherchés (accents et majuscules indifférents, début de mot). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `results` | tableau de SearchResult | oui | Pages classées par score décroissant, puis dans l'ordre du sommaire. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/help.search.schema.json`](commands/help.search.schema.json)
+
+### `help.topic`
+
+**read** : Renvoie en HTML la page du guide d'un outil, d'un panneau, d'une commande ou d'un identifiant d'aide, dans la langue de l'interface (sinon en français).
+
+- En bref : entrée `{id, language?}` ; `id` : `tool:<outil>`, `panel:<panneau>`, `command:<commande>` (première page du sommaire qui la cite), `help_id` du guide (`guide.walls`) ou nom de page (`murs`) ; sortie `{help_id, title, html, url, language}` ; page dans la langue demandée, sinon en français ; HTML sans script, libellés traduits, liens entre pages en `help:<help_id>`, captures intégrées, lien final vers `url` (guide en ligne)
+- Erreurs : `help_not_found`
+- Story : S25.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `id` | texte | oui | `tool:<outil>`, `panel:<panneau>`, `command:<commande>`, `help_id` du guide ou nom de page. |
+| `language` | texte ou `null` | non | Langue de l'interface (`fr`, `en`) ; page absente dans cette langue : français. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `help_id` | texte | oui |  |
+| `html` | texte | oui | Page en HTML, sans script, captures intégrées. |
+| `language` | texte | oui | Langue de la page renvoyée. |
+| `title` | texte | oui |  |
+| `url` | texte | oui | Même page dans le guide en ligne. |
+
+Erreurs : `command_not_found`, `help_not_found`, `invalid_input`.
+
+Schéma : [`commands/help.topic.schema.json`](commands/help.topic.schema.json)
 
 ## Historique (`history.*`)
 

@@ -72,6 +72,8 @@
     "floortype.create",
     "floortype.delete",
     "floortype.list",
+    "help.search",
+    "help.topic",
     "history.begin_group",
     "history.end_group",
     "history.list",

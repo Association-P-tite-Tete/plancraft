@@ -76,6 +76,8 @@
     "floortype.list": "simple",
     "history.begin_group": "simple",
     "history.end_group": "simple",
+    "help.search": "simple",
+    "help.topic": "simple",
     "history.list": "simple",
     "history.redo": "simple",
     "history.replay": "simple",
