@@ -257,6 +257,7 @@
     "stair.list",
     "stair.restore",
     "stair.update",
+    "structure.room_outline",
     "surface.report",
     "takeoff.compute",
     "takeoff.export",

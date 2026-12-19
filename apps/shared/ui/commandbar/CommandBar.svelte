@@ -128,6 +128,11 @@
         </label>
       {/if}
     </div>
+    {#if bar.note}
+      <span class="note" class:warning={bar.warning} data-note>{bar.note}</span>
+    {:else if bar.hint}
+      <span class="hint" data-gesture-hint>{t(bar.hint)}</span>
+    {/if}
     {#if bar.apply === true}
       <button type="button" class="chip apply" data-apply title={t("commandbar-apply-hint")} {disabled} onclick={() => apply(applyTool())}>
         {t("commandbar-apply")}
@@ -205,6 +210,8 @@
   .key { color: var(--muted); }
   .param input[type="text"] { width: 7em; }
   .hidden, .hint { color: var(--muted); font-style: italic; }
+  .note { font-variant-numeric: tabular-nums; }
+  .note.warning { color: var(--warn, #b42318); }
   .apply { font-weight: 600; border-color: var(--accent); }
   .command {
     font-family: var(--font-mono);

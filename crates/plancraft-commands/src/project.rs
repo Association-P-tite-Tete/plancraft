@@ -528,6 +528,11 @@ impl Workspace {
         self.env.as_ref()
     }
 
+    /// Espace de travail vide sur le même environnement : appels à blanc (S24.4/REQ-05).
+    pub fn scratch(&self) -> Workspace {
+        Workspace::new(self.env.clone())
+    }
+
     /// Ajoute un document et renvoie son identifiant (`doc-1`, `doc-2`…).
     pub fn insert(&mut self, mut doc: Document) -> String {
         Arc::make_mut(&mut doc.history).limit = self.history_limit;
@@ -746,6 +751,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::regulatory::register(reg)?;
     crate::elevation::register(reg)?;
     crate::section::register(reg)?;
+    crate::structure_ui::register(reg)?;
     crate::sheet::register(reg)?;
     crate::titleblock::register(reg)?;
     crate::site::register(reg)?;

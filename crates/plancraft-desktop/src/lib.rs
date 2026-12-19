@@ -17,6 +17,7 @@ pub mod log;
 pub mod palette;
 pub mod phase;
 pub mod replace;
+pub mod structure;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -65,6 +66,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "theme-",
     "commandbar-",
     "gesture-",
+    "structure-",
     "replace_all-",
     "web-",
 ];
@@ -244,6 +246,10 @@ pub struct Desktop {
     summaries: BTreeMap<String, String>,
     /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
     hover: Vec<ProjectId>,
+    /// Touche Maj enfoncée, donnée par la coquille (S24.5 : Maj+clic reprend un contour).
+    shift: bool,
+    /// Contrôle de l'escalier en aperçu (S24.5/REQ-08) : sortie de `stair.create` et `checks`.
+    stair_check: Option<Value>,
 }
 
 /// Tracés par-dessus la vue du navigateur (S14.2), en pixels du canevas.
@@ -292,6 +298,8 @@ impl Desktop {
             kinds,
             summaries,
             hover: Vec::new(),
+            shift: false,
+            stair_check: None,
             lang: lang.to_owned(),
             doc: None,
             log: Arc::default(),
@@ -670,7 +678,32 @@ impl Desktop {
         let shared = (name == active_tool::SELECT || palette::tool(&self.registry, name).is_some())
             .then_some(name);
         self.share_tool(shared.or(Some(active_tool::SELECT)));
+        self.share_stair_levels();
         Ok(())
+    }
+
+    /// Niveaux par défaut de l'escalier (S24.5/REQ-07) recopiés dans l'outil actif partagé :
+    /// la barre de commande et `tool.get` les montrent, un réglage de la barre les garde.
+    fn share_stair_levels(&mut self) {
+        let Tool::Gesture(t) = &self.tool else {
+            return;
+        };
+        if t.command != "stair.create" {
+            return;
+        }
+        let params = t.params.clone();
+        let shared = {
+            let mut ws = self.ws();
+            if let Some(at) = ws.active_tool.as_mut() {
+                for k in ["from_level_id", "to_level_id"] {
+                    if let Some(v) = params.get(k) {
+                        at.params.entry(k).or_insert_with(|| v.clone());
+                    }
+                }
+            }
+            ws.active_tool.clone()
+        };
+        self.shared_seen = shared;
     }
 
     /// Outil `name` conduit par son geste (S24.1) : geste, hôte et champs remplis déclarés au
@@ -700,6 +733,22 @@ impl Desktop {
         t.dims = dims;
         t.host = host;
         t.params = self.shared_params(name);
+        // S24.5/REQ-07 : escalier du niveau actif au niveau immédiatement supérieur.
+        if command == "stair.create" {
+            if let Some(level) = self.active_level() {
+                let upper = self
+                    .ws()
+                    .doc(&doc)
+                    .ok()
+                    .and_then(|d| structure::upper_level(&d.project, level));
+                t.params
+                    .entry("from_level_id")
+                    .or_insert_with(|| json!(level));
+                if let Some(u) = upper {
+                    t.params.entry("to_level_id").or_insert_with(|| json!(u));
+                }
+            }
+        }
         t.unit = self.length_unit();
         let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
         t.snap_tolerance = SNAP_PX / k;
@@ -759,30 +808,149 @@ impl Desktop {
             }
             gesture::Step::Call(fills) => {
                 params.extend(fills);
-                let call = ApplyTool {
-                    id,
-                    command,
-                    params,
-                };
-                let out = self
-                    .apply_input(&call, None, hit)
-                    .and_then(|input| self.execute(command, input));
-                if out.is_ok() {
-                    if let Tool::Gesture(t) = &mut self.tool {
-                        t.done();
-                    }
-                    // Nouveaux objets : nouvelles cibles d'accrochage.
-                    if let Ok(Some(fresh)) = self.gesture_tool(id) {
-                        if let Tool::Gesture(t) = &mut self.tool {
-                            t.snap_targets = fresh.snap_targets;
-                        }
-                    }
-                }
-                out.map(|_| ())
+                self.run_gesture_call(id, command, params, hit)
             }
         };
         self.publish_gesture();
         result
+    }
+
+    /// Appel unique de la commande d'un geste abouti (REQ-15), puis le geste repart de zéro.
+    fn run_gesture_call(
+        &mut self,
+        id: &'static str,
+        command: &'static str,
+        params: serde_json::Map<String, Value>,
+        hit: Option<ProjectId>,
+    ) -> Result<(), UiError> {
+        let call = ApplyTool {
+            id,
+            command,
+            params,
+        };
+        let out = self
+            .apply_input(&call, None, hit)
+            .and_then(|input| self.execute(command, input));
+        if out.is_ok() {
+            self.stair_check = None;
+            if let Tool::Gesture(t) = &mut self.tool {
+                t.done();
+            }
+            // Nouveaux objets : nouvelles cibles d'accrochage.
+            if let Ok(Some(fresh)) = self.gesture_tool(id) {
+                if let Tool::Gesture(t) = &mut self.tool {
+                    t.snap_targets = fresh.snap_targets;
+                }
+            }
+        }
+        out.map(|_| ())
+    }
+
+    /// Touche Maj enfoncée ou relâchée, donnée par la coquille (S24.5).
+    pub fn set_shift(&mut self, on: bool) {
+        self.shift = on;
+    }
+
+    /// Maj+clic avec un outil à contour du métier Structure (S24.5/REQ-02, REQ-03) : le contour
+    /// de la pièce fermée sous le point devient le polygone de l'outil, en une opération ; hors
+    /// d'une pièce, `structure-no-room` sans appel. `false` : pas un outil à contour.
+    fn outline_click(&mut self, world: [f64; 2]) -> Result<bool, UiError> {
+        let (id, command, fills, gesture) = match &self.tool {
+            Tool::Gesture(t) if structure::OUTLINE_COMMANDS.contains(&t.command) => {
+                (t.id, t.command, t.fills.clone(), t.gesture)
+            }
+            _ => return Ok(false),
+        };
+        let doc = self.doc_or_err()?;
+        let Some(level) = self.active_level() else {
+            return Ok(false);
+        };
+        let out = {
+            let mut ws = self.ws();
+            self.registry.execute(
+                "structure.room_outline",
+                json!({ "doc": doc, "level_id": level, "point": world }),
+                &mut ws,
+            )
+        };
+        let ring: Vec<[f64; 2]> = match out {
+            Ok(o) => serde_json::from_value(o.output["polygon"].clone()).unwrap_or_default(),
+            Err(e) if e.code == "structure_no_room" => {
+                return Err(self.ui_error("structure_no_room", "structure-no-room", json!({})));
+            }
+            Err(e) => return Err(self.error(&e)),
+        };
+        let points: Vec<Vec<f64>> = structure::counter_clockwise(ring)
+            .iter()
+            .map(|p| p.to_vec())
+            .collect();
+        let mut params = match &self.tool {
+            Tool::Gesture(t) => t.params.clone(),
+            _ => serde_json::Map::new(),
+        };
+        params.extend(gesture::fill(&fills, gesture, &points, None));
+        self.run_gesture_call(id, command, params, None)?;
+        self.publish_gesture();
+        Ok(true)
+    }
+
+    /// Contrôle de l'escalier en aperçu (S24.5/REQ-08) : sortie de `stair.create` (hauteur de
+    /// marche, giron…) et `checks` de `stair.check`, calculés sans rien poser.
+    pub fn stair_check(&self) -> Option<&Value> {
+        self.stair_check.as_ref()
+    }
+
+    /// Texte de la barre de commande pour l'escalier en aperçu : marche, giron, confort.
+    pub fn stair_summary(&self) -> Option<String> {
+        let c = self.stair_check.as_ref()?;
+        let unit = self.length_unit();
+        let len = |v: Option<f64>| {
+            v.map(|v| plancraft_commands::view::format_length(v, unit, &self.lang))
+                .unwrap_or_else(|| "–".into())
+        };
+        let mut args = serde_json::Map::new();
+        args.insert("riser".to_owned(), len(c["riser_height"].as_f64()).into());
+        args.insert("going".to_owned(), len(c["going"].as_f64()).into());
+        args.insert(
+            "blondel".to_owned(),
+            len(structure::value(c, "blondel")).into(),
+        );
+        Some(i18n::translate(&self.lang, "structure-stair-check", &args))
+    }
+
+    /// Recalcule le contrôle de l'escalier en aperçu : premier point posé, curseur comme
+    /// direction de montée (REQ-08).
+    fn update_stair_check(&mut self) {
+        let (id, command, params, fills, points) = match &self.tool {
+            Tool::Gesture(t) if t.command == "stair.create" && t.points().len() == 1 => {
+                let pts: Vec<Vec<f64>> = t.preview().iter().map(|p| p.to_vec()).collect();
+                (t.id, t.command, t.params.clone(), t.fills.clone(), pts)
+            }
+            _ => {
+                self.stair_check = None;
+                return;
+            }
+        };
+        if points.len() < 2 || points[0] == points[1] {
+            self.stair_check = None;
+            return;
+        }
+        let mut params = params;
+        params.extend(gesture::fill(
+            &fills,
+            plancraft_commands::tools::Gesture::Segment,
+            &points,
+            None,
+        ));
+        let call = ApplyTool {
+            id,
+            command,
+            params,
+        };
+        self.stair_check = self.apply_input(&call, None, None).ok().and_then(|input| {
+            let ws = self.ws();
+            plancraft_commands::structure_ui::stair_preview(&ws, &input).ok()
+        });
     }
 
     /// Recopie les points du geste dans l'outil actif partagé (`tool.get`, S24.1).
@@ -938,9 +1106,17 @@ impl Desktop {
             Tool::Select | Tool::Place(_) | Tool::Apply(_) => (false, String::new()),
         };
         let hint = match &self.tool {
+            // S24.5 : un outil à contour rappelle Maj+clic avant le premier point.
+            Tool::Gesture(t)
+                if t.points().is_empty() && structure::OUTLINE_COMMANDS.contains(&t.command) =>
+            {
+                Some("structure-hint-shift".to_owned())
+            }
             Tool::Gesture(t) => Some(t.hint().to_owned()),
             _ => None,
         };
+        let note = self.stair_summary();
+        let warning = self.stair_check.as_ref().is_some_and(structure::warns);
         Some(commandbar::CommandBar {
             icon: declared.map(|(_, t)| t.icon.clone()),
             trade: declared.map(|(_, t)| t.trade.clone()),
@@ -954,6 +1130,8 @@ impl Desktop {
             typed,
             apply,
             hint,
+            note,
+            warning,
         })
     }
 
@@ -1227,6 +1405,9 @@ impl Desktop {
                 }
             };
         }
+        if self.shift && matches!(event, Pointer::Click(_)) && self.outline_click(world)? {
+            return Ok(());
+        }
         match (&mut self.tool, event) {
             (Tool::Select, Pointer::Click(_)) => {
                 let hit = self.pick(px);
@@ -1263,6 +1444,17 @@ impl Desktop {
             }
             (Tool::Gesture(_), Pointer::Move(_)) => {
                 self.gesture_input(gesture::Input::Move(world), None)?;
+                self.update_stair_check();
+            }
+            (Tool::Gesture(t), Pointer::Click(_))
+                if t.command == "stair.create" && !t.params.contains_key("to_level_id") =>
+            {
+                // S24.5/REQ-14 : pas de niveau au-dessus, pas d'escalier.
+                return Err(self.ui_error(
+                    "structure_no_upper_level",
+                    "structure-no-upper-level",
+                    json!({}),
+                ));
             }
             (Tool::Gesture(t), Pointer::Click(_)) => {
                 let host = t.host;
@@ -1614,7 +1806,12 @@ impl Desktop {
         drop(ws);
         frame.draw_selection(&selection);
         if preview.len() >= 2 {
-            frame.draw_preview(&preview);
+            // S24.5/REQ-09 : escalier hors règle, aperçu en avertissement (pose possible).
+            if self.stair_check.as_ref().is_some_and(structure::warns) {
+                frame.draw_preview_with(&preview, structure::warn_rgba());
+            } else {
+                frame.draw_preview(&preview);
+            }
         }
         self.frame = Some(frame);
         Ok(self.frame.as_ref().map(|f| &f.image))
@@ -1679,7 +1876,11 @@ impl Desktop {
                 Vec::new()
             },
             selection_rgba: interactive::selection_rgba(),
-            preview_rgba: interactive::preview_rgba(),
+            preview_rgba: if self.stair_check.as_ref().is_some_and(structure::warns) {
+                structure::warn_rgba()
+            } else {
+                interactive::preview_rgba()
+            },
         };
         self.frame = Some(frame);
         Ok(Some(overlay))

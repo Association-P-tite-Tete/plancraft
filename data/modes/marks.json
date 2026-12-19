@@ -259,6 +259,7 @@
     "stair.delete": "simple",
     "stair.list": "simple",
     "stair.restore": "simple",
+    "structure.room_outline": "simple",
     "stair.update": "simple",
     "surface.report": "simple",
     "takeoff.compute": "simple",

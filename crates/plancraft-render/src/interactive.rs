@@ -72,10 +72,15 @@ impl PlanFrame {
 
     /// Trace l'aperçu d'un outil (points en mm) par-dessus l'image.
     pub fn draw_preview(&mut self, points: &[Point]) {
+        self.draw_preview_with(points, preview_rgba());
+    }
+
+    /// Comme [`PlanFrame::draw_preview`], dans la couleur `rgba` (avertissement, S24.5).
+    pub fn draw_preview_with(&mut self, points: &[Point], rgba: [u8; 4]) {
         let px: Vec<[f64; 2]> = points.iter().map(|p| self.view.to_screen(*p)).collect();
-        draw_polyline(&mut self.image, &px, 2.0, preview_rgba());
+        draw_polyline(&mut self.image, &px, 2.0, rgba);
         for p in &px {
-            draw_disc(&mut self.image, *p, 3.0, preview_rgba());
+            draw_disc(&mut self.image, *p, 3.0, rgba);
         }
     }
 }

@@ -47,6 +47,12 @@ pub struct CommandBar {
     /// Indication du geste en cours (S24.1) : clé `gesture-hint-*`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
+    /// Contrôle en cours, déjà traduit (S24.5 : marche, giron et confort de l'escalier).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// Le contrôle en cours avertit (S24.5/REQ-09).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub warning: bool,
 }
 
 /// Le champ est une longueur en mm : nombre dont la description du schéma le dit.

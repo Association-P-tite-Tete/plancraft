@@ -51,7 +51,7 @@
   function pointerup(e) {
     if (e.button === 0 && down && Math.hypot(e.offsetX - down[0], e.offsetY - down[1]) <= CLICK_SLOP) {
       const p = at(e);
-      act("web_pointer", { kind: "click", x: p[0], y: p[1] });
+      act("web_pointer", { kind: "click", x: p[0], y: p[1], shift: e.shiftKey });
     }
     down = null;
     if (e.button === 1 || e.button === 2) panFrom = null;
