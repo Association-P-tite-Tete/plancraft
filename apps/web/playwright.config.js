@@ -18,10 +18,20 @@ const all = {
 
 export default defineConfig({
   testDir: "tests",
+  // Scénario de bout en bout (S26.3) : job à part par navigateur en CI (PLANCRAFT_E2E=skip pour
+  // les autres essais, PLANCRAFT_E2E=only pour lui seul).
+  testIgnore: process.env.PLANCRAFT_E2E === "skip" ? ["**/e2e-*.spec.js"] : [],
+  testMatch: process.env.PLANCRAFT_E2E === "only" ? ["**/e2e-*.spec.js"] : ["**/*.spec.js"],
   timeout: 60_000,
   workers: 1,
   reporter: [["list"]],
-  use: { baseURL: "http://localhost:4173/", locale: "fr-FR", trace: "off" },
+  // En CI, trace et capture de l'écran gardées pour un essai en échec (S26.3/REQ-10).
+  use: {
+    baseURL: "http://localhost:4173/",
+    locale: "fr-FR",
+    trace: process.env.CI ? "retain-on-failure" : "off",
+    screenshot: process.env.CI ? "only-on-failure" : "off",
+  },
   projects: wanted.filter((n) => all[n]).map((name) => ({ name, use: { ...all[name] } })),
   webServer: {
     command: "npx vite preview --port 4173 --strictPort",

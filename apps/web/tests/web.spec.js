@@ -26,6 +26,20 @@ const walls = (page) =>
     return JSON.parse(p.app.call("web_execute", JSON.stringify({ name: "wall.list", input: { doc: p.doc() } }))).walls.length;
   });
 
+/**
+ * Requêtes vers l'extérieur de la page. Les fichiers de l'application elle-même (police chargée
+ * quand un texte s'en sert pour la première fois) ne sont pas des envois vers un serveur.
+ */
+function outgoing(page) {
+  const requests = [];
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    const own = url.origin === new URL(page.url()).origin && url.pathname.includes("/assets/");
+    if (!/^(blob|data):/.test(r.url()) && !own) requests.push(r.url());
+  });
+  return requests;
+}
+
 test("REQ-01, REQ-05 : chargée sans installation, vue dessinée par WebGPU ou WebGL2", async ({ page }) => {
   const ms = await start(page);
   test.info().annotations.push({ type: "chargement", description: `${ms} ms` });
@@ -54,10 +68,7 @@ test("REQ-02 : même registre que le bureau, exports compris (S14.22/REQ-08)", a
 
 test("REQ-03, REQ-04 : ouvrir, modifier, enregistrer sur le disque ; aucune requête réseau", async ({ page, browserName }) => {
   await start(page);
-  const requests = [];
-  page.on("request", (r) => {
-    if (!/^(blob|data):/.test(r.url())) requests.push(r.url());
-  });
+  const requests = outgoing(page);
   await page.evaluate(() => {
     const p = window.plancraft;
     const levels = p.backend.raw("ui_state").levels;
@@ -109,10 +120,7 @@ test("REQ-08 : relance sans réseau après un premier chargement", async ({ page
 
 test("S14.22 REQ-01, REQ-03 : export DXF et SVG depuis le menu, téléchargés sans réseau", async ({ page }) => {
   await start(page);
-  const requests = [];
-  page.on("request", (r) => {
-    if (!/^(blob|data):/.test(r.url())) requests.push(r.url());
-  });
+  const requests = outgoing(page);
   await page.evaluate(() => {
     const p = window.plancraft;
     const levels = p.backend.raw("ui_state").levels;

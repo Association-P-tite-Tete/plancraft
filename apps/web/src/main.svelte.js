@@ -16,6 +16,8 @@ async function start() {
   const app = new PlanCraft(navigator.language || "fr");
   let shell;
   let frame = 0;
+  // Images présentées : les essais attendent qu'il augmente plutôt qu'un délai fixe (S26.3).
+  let frames = 0;
   const redraw = () => {
     if (frame) return;
     frame = requestAnimationFrame(() => {
@@ -25,6 +27,7 @@ async function start() {
       } catch {
         shell?.drawOverlay(null);
       }
+      document.documentElement.dataset.frame = String(++frames);
     });
   };
   const props = $state({
@@ -47,7 +50,13 @@ async function start() {
     exportFile: printer.exportFile,
     print: printer.print,
   });
-  props.files = files.run;
+  // Boutons de fichiers de la page : les panneaux relisent l'état une fois le projet ouvert
+  // (nom du projet, niveaux), comme après un projet gardé dans le navigateur.
+  props.files = (action) =>
+    files.run(action).then((out) => {
+      props.backend.changed();
+      return out;
+    });
   props.onopenstored = (name) => files.openStored(name).then(() => props.backend.changed());
   setBackend(props.backend);
   props.strings = props.backend.raw("ui_state").strings;
