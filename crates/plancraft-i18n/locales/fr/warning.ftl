@@ -22,3 +22,5 @@ warning-roof-simplified = Le contour des murs n'est pas un rectangle : la toitur
 warning-cutout-too-close-to-edge = Découpe à { $distance } mm du bord du plan de travail, sous le minimum de { $min } mm.
 warning-cutout-outside-worktop = Une découpe sort du plan de travail : ses meubles ont changé.
 warning-worktop-too-long = Morceau de plan de travail de { $length } mm, plus long que les { $max_length } mm du matériau : joint proposé.
+warning-height-assumed = Pièce sans plafond défini : hauteur du niveau prise par défaut.
+warning-rule-missing-for-country = Aucune règle de surface habitable pour ce pays : surfaces au sol seulement.

@@ -36,6 +36,15 @@
       "mode": "advanced",
       "open": false,
       "refresh": ["phase.list"]
+    },
+    {
+      "id": "rooms",
+      "component": "rooms",
+      "icon": "metier-rooms",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["surface.report", "lot.report"]
     }
   ]
 }

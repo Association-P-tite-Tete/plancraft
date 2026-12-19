@@ -33,3 +33,21 @@ panel-phases-name = Phases
 panel-empty = No project open
 panel-close = Close panel
 menu-view-panels = Panels
+
+# Rooms, areas and lots panel (S24.7)
+panel-rooms-name = Rooms
+panel-rooms-tab-rooms = Rooms
+panel-rooms-name-col = Name
+panel-rooms-usage = Use
+panel-rooms-floor = Floor
+panel-rooms-habitable = Habitable
+panel-rooms-total = Level total
+panel-rooms-all-levels = All levels
+panel-rooms-phase = Phase
+panel-rooms-phase-existing = Existing
+panel-rooms-phase-projected = Proposed
+panel-rooms-empty = No closed room on this level: close the walls for a room to appear.
+panel-rooms-select-hint = Click: select and frame; double click: rename
+panel-lots-create = Create the lot ({ $count } room(s))
+rule-unverified-badge = unverified
+rule-unverified-badge-hint = Value computed with a rule not yet checked against the official text.

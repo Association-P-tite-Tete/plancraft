@@ -33,3 +33,21 @@ panel-phases-name = Phases
 panel-empty = Aucun projet ouvert
 panel-close = Fermer le panneau
 menu-view-panels = Panneaux
+
+# Panneau Pièces, surfaces et lots (S24.7)
+panel-rooms-name = Pièces
+panel-rooms-tab-rooms = Pièces
+panel-rooms-name-col = Nom
+panel-rooms-usage = Usage
+panel-rooms-floor = Au sol
+panel-rooms-habitable = Habitable
+panel-rooms-total = Total du niveau
+panel-rooms-all-levels = Tous les niveaux
+panel-rooms-phase = Phase
+panel-rooms-phase-existing = Existant
+panel-rooms-phase-projected = Projeté
+panel-rooms-empty = Aucune pièce fermée sur ce niveau : ferme les murs pour qu'une pièce apparaisse.
+panel-rooms-select-hint = Clic : sélectionner et cadrer ; double clic : renommer
+panel-lots-create = Créer le lot ({ $count } pièce(s))
+rule-unverified-badge = non vérifiée
+rule-unverified-badge-hint = Valeur calculée avec une règle pas encore vérifiée sur le texte officiel.

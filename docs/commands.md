@@ -9248,6 +9248,17 @@ Sortie de la commande :
         "history.list"
       ],
       "slot": "right"
+    },
+    {
+      "component": "rooms",
+      "icon": "metier-rooms",
+      "id": "rooms",
+      "name": "Pièces",
+      "refresh": [
+        "surface.report",
+        "lot.report"
+      ],
+      "slot": "right"
     }
   ]
 }
@@ -9965,7 +9976,7 @@ Schéma : [`commands/view.export.schema.json`](commands/view.export.schema.json)
 
 **session** : Cadre dans la vue tous les objets du niveau affiché.
 
-- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés ou tout le niveau affiché, avec 5 % de marge ; niveau vide : cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
+- En bref : entrée `{doc, view_id, object_ids?}` ; cadre les objets donnés (murs, pièces : S24.7) ou tout le niveau affiché, avec 5 % de marge ; niveau vide : cadre de 10 × 10 m autour de l'origine ; sortie `{view_id, bbox}`
 - Erreurs : `doc_not_found`, `view_not_found`, `object_not_found`
 - Story : S06.1
 
