@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Compare la surface créée par la partie neuve du projet aux seuils de la réglementation environnementale à la date de dépôt, et donne le régime applicable à l'extension.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "no_new_construction"
+  ],
+  "input": {
+    "$defs": {
+      "Building": {
+        "description": "Usage du bâtiment, pour la grille des seuils.",
+        "oneOf": [
+          {
+            "const": "house",
+            "description": "Maison individuelle.",
+            "type": "string"
+          },
+          {
+            "const": "other",
+            "description": "Logement collectif, bureaux, enseignement.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "building": {
+        "$ref": "#/$defs/Building",
+        "default": "house",
+        "description": "Usage du bâtiment ; absent : maison individuelle.",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ApplicabilityInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Building": {
+        "description": "Usage du bâtiment, pour la grille des seuils.",
+        "oneOf": [
+          {
+            "const": "house",
+            "description": "Maison individuelle.",
+            "type": "string"
+          },
+          {
+            "const": "other",
+            "description": "Logement collectif, bureaux, enseignement.",
+            "type": "string"
+          }
+        ]
+      },
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Régime applicable à la partie neuve (REQ-01).",
+    "properties": {
+      "building": {
+        "$ref": "#/$defs/Building"
+      },
+      "created_mm2": {
+        "description": "Surface créée (pièces neuves), en mm² : surface habitable, à défaut surface au sol.",
+        "format": "double",
+        "type": "number"
+      },
+      "existing_mm2": {
+        "description": "Surface des locaux existants avant travaux, en mm².",
+        "format": "double",
+        "type": "number"
+      },
+      "raised": {
+        "description": "Surélévation : toutes les pièces neuves au-dessus des niveaux existants.",
+        "type": "boolean"
+      },
+      "reference_date": {
+        "description": "Date de référence lue (`AAAA-MM-JJ`).",
+        "type": "string"
+      },
+      "regime_key": {
+        "description": "`means`, `intermediate`, `complete`, `rt2012`, ou `out_of_scope` sans règle à la date.",
+        "type": "string"
+      },
+      "rule_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "share": {
+        "description": "Part de la surface créée par rapport à l'existant ; absente sans existant.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "threshold_mm2": {
+        "description": "Seuil de la règle qui décide du régime, en mm² ; absent sans règle.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "created_mm2",
+      "existing_mm2",
+      "regime_key",
+      "building",
+      "raised",
+      "reference_date",
+      "warnings"
+    ],
+    "title": "ApplicabilityOutput",
+    "type": "object"
+  },
+  "title": "re2020.applicability"
+}

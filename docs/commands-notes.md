@@ -1069,6 +1069,18 @@ projet en a plusieurs (`2.C3`).
 - Erreurs : `doc_not_found`, `write_failed`
 - Story : S19.5
 
+## re2020.applicability
+
+- En bref : entrée `{doc, building?: "house"|"other"}` (maison individuelle par défaut ; `other` : logement collectif, bureaux, enseignement) ; sortie `{created_mm2, existing_mm2, share?, threshold_mm2?, regime_key, rule_id?, building, raised, reference_date, warnings}`. Partie neuve = pièces de l'état projeté absentes de l'état des lieux (les pièces n'ont pas de phase : déduites des murs de chaque état) ; surface créée = surface habitable de ces pièces, à défaut surface au sol ; existant = pièces fermées de l'état des lieux ; `raised` : toutes les pièces neuves au-dessus des niveaux existants (surélévation). Régime lu dans `fr.thermal_new.extension_regime` à la date de référence du projet (date de dépôt) : `means` (exigences de moyens), `intermediate` (Bbio, Ic construction, DH), `complete`, `rt2012` (2022), `out_of_scope` sans règle à la date ; `threshold_mm2` = seuil qui a décidé. `warnings` : `rule_unverified`. Lecture seule.
+- Erreurs : `doc_not_found`, `no_new_construction` (aucune pièce neuve)
+- Story : S19.6
+
+## re2020.export
+
+- En bref : entrée `{doc, path, format: "json"|"xlsx", building?, locale?}` ; sortie `{path}`. Écrit le régime (`applicability`, comme `re2020.applicability`) et la seule partie neuve : murs neufs, planchers des pièces neuves, menuiseries neuves avec surface, orientation, R ou U, local adjacent ; pièces neuves et volumes ; équipements neufs. JSON `format: plancraft-re2020-export` ; XLSX aux feuilles de `energy.export`, régime en tête. Mention : ce n'est pas une étude thermique. Lecture seule.
+- Erreurs : `doc_not_found`, `no_new_construction`, `write_failed`
+- Story : S19.6
+
 ## thermal.restore
 
 - En bref : entrée `{doc, thermal}` ; remet les données thermiques du projet telles quelles ; annulation commune de `material.set_thermal`, `opening.set_thermal` et `room.set_heated`

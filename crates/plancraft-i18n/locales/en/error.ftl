@@ -124,3 +124,4 @@ error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
 
 # Thermal check (S19.4)
 error-climate-zone-unknown = Unknown climate zone: enter the site postal code (metropolitan France).
+error-no-new-construction = The project has no new part: create rooms in the projected phase (phase "new").

@@ -81,6 +81,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
+| Re2020 (`re2020.*`) | [`re2020.applicability`](#re2020applicability), [`re2020.export`](#re2020export) |
 | Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.generate`](#roofgenerate), [`roof.list`](#rooflist), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.set_heated`](#roomset_heated), [`room.update`](#roomupdate) |
 | Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
@@ -6451,6 +6452,75 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `proposal_not_found`, `render_unavailable`, `view_not_found`.
 
 Schéma : [`commands/proposal.preview.schema.json`](commands/proposal.preview.schema.json)
+
+## Re2020 (`re2020.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `re2020.applicability` | read | Compare la surface créée par la partie neuve du projet aux seuils de la réglementation environnementale à la date de dépôt, et donne le régime applicable à l'extension. |
+| `re2020.export` | read | Exporte en JSON ou en XLSX surfaces, parois, menuiseries et orientations de la seule partie neuve, avec le régime applicable, pour le bureau d'études thermiques. Ce n'est pas une étude thermique. |
+
+### `re2020.applicability`
+
+**read** : Compare la surface créée par la partie neuve du projet aux seuils de la réglementation environnementale à la date de dépôt, et donne le régime applicable à l'extension.
+
+- En bref : entrée `{doc, building?: "house"|"other"}` (maison individuelle par défaut ; `other` : logement collectif, bureaux, enseignement) ; sortie `{created_mm2, existing_mm2, share?, threshold_mm2?, regime_key, rule_id?, building, raised, reference_date, warnings}`. Partie neuve = pièces de l'état projeté absentes de l'état des lieux (les pièces n'ont pas de phase : déduites des murs de chaque état) ; surface créée = surface habitable de ces pièces, à défaut surface au sol ; existant = pièces fermées de l'état des lieux ; `raised` : toutes les pièces neuves au-dessus des niveaux existants (surélévation). Régime lu dans `fr.thermal_new.extension_regime` à la date de référence du projet (date de dépôt) : `means` (exigences de moyens), `intermediate` (Bbio, Ic construction, DH), `complete`, `rt2012` (2022), `out_of_scope` sans règle à la date ; `threshold_mm2` = seuil qui a décidé. `warnings` : `rule_unverified`. Lecture seule.
+- Erreurs : `doc_not_found`, `no_new_construction` (aucune pièce neuve)
+- Story : S19.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `building` | `house`, `other` | non | Usage du bâtiment ; absent : maison individuelle. |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `building` | `house`, `other` | oui |  |
+| `created_mm2` | nombre | oui | Surface créée (pièces neuves), en mm² : surface habitable, à défaut surface au sol. |
+| `existing_mm2` | nombre | oui | Surface des locaux existants avant travaux, en mm². |
+| `raised` | booléen | oui | Surélévation : toutes les pièces neuves au-dessus des niveaux existants. |
+| `reference_date` | texte | oui | Date de référence lue (`AAAA-MM-JJ`). |
+| `regime_key` | texte | oui | `means`, `intermediate`, `complete`, `rt2012`, ou `out_of_scope` sans règle à la date. |
+| `rule_id` | texte ou `null` | non |  |
+| `share` | nombre ou `null` | non | Part de la surface créée par rapport à l'existant ; absente sans existant. |
+| `threshold_mm2` | nombre ou `null` | non | Seuil de la règle qui décide du régime, en mm² ; absent sans règle. |
+| `warnings` | tableau de RuleWarning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_new_construction`.
+
+Schéma : [`commands/re2020.applicability.schema.json`](commands/re2020.applicability.schema.json)
+
+### `re2020.export`
+
+**read** : Exporte en JSON ou en XLSX surfaces, parois, menuiseries et orientations de la seule partie neuve, avec le régime applicable, pour le bureau d'études thermiques. Ce n'est pas une étude thermique.
+
+- En bref : entrée `{doc, path, format: "json"|"xlsx", building?, locale?}` ; sortie `{path}`. Écrit le régime (`applicability`, comme `re2020.applicability`) et la seule partie neuve : murs neufs, planchers des pièces neuves, menuiseries neuves avec surface, orientation, R ou U, local adjacent ; pièces neuves et volumes ; équipements neufs. JSON `format: plancraft-re2020-export` ; XLSX aux feuilles de `energy.export`, régime en tête. Mention : ce n'est pas une étude thermique. Lecture seule.
+- Erreurs : `doc_not_found`, `no_new_construction`, `write_failed`
+- Story : S19.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `building` | `house`, `other` | non |  |
+| `doc` | texte | oui | Document visé. |
+| `format` | `json`, `xlsx` | oui |  |
+| `locale` | texte ou `null` | non | Langue des libellés (`fr`, `en`) ; absente : celle des documents du projet. |
+| `path` | texte | oui | Fichier à écrire. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `path` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_new_construction`, `write_failed`.
+
+Schéma : [`commands/re2020.export.schema.json`](commands/re2020.export.schema.json)
 
 ## Toitures (`roof.*`)
 

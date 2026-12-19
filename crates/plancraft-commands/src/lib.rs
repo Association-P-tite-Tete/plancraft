@@ -83,6 +83,7 @@ pub mod pricebook;
 pub mod progress;
 pub mod project;
 pub mod proposal;
+pub mod re2020;
 mod registry;
 pub mod regulatory;
 pub mod roof;
