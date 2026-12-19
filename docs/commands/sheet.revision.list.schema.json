@@ -29,7 +29,7 @@
     ],
     "title": "RevisionListInput",
     "type": "object",
-    "x-plancraft-mode": "simple"
+    "x-plancraft-mode": "advanced"
   },
   "kind": "read",
   "output": {
