@@ -23,6 +23,7 @@ pub mod dropceiling;
 pub mod elevation;
 pub mod label;
 pub mod roof;
+pub mod roof_skeleton;
 pub mod rooms;
 pub mod section;
 pub mod site;
