@@ -1940,10 +1940,31 @@ fn s13_1_fond_cale_v46() {
     assert_eq!(u[2]["calibrated"], true);
 }
 
-/// S15.1 : réglages par côté, lucarnes et fenêtres de toit (format v47), relus à l'identique ;
-/// une toiture simple n'écrit aucun de ces champs ; un fichier v46 n'a rien à réécrire.
+/// S13.3 : variantes d'aménagement, champ facultatif ; un fichier v46 n'a rien à réécrire.
 #[test]
-fn s15_1_toitures_par_pans_v47() {
+fn s13_3_variantes_v47() {
+    let v46 = json!({"levels": []});
+    assert_eq!(plancraft_model::v46_to_v47(v46.clone()).unwrap(), v46);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p).unwrap().get("variants").is_none(),
+        "vide omis"
+    );
+    let main = p.id;
+    p.variants.list.push(plancraft_model::variant::Variant {
+        id: id(70),
+        name: "B".into(),
+        overrides: Default::default(),
+    });
+    let back: Project = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
+    assert_eq!(back, p);
+    assert_eq!(plancraft_model::variant::active(&back), main);
+}
+
+/// S15.1 : réglages par côté, lucarnes et fenêtres de toit (format v48), relus à l'identique ;
+/// une toiture simple n'écrit aucun de ces champs ; un fichier v47 n'a rien à réécrire.
+#[test]
+fn s15_1_toitures_par_pans_v48() {
     use plancraft_model::{
         Dormer, DormerKind, ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow,
     };
@@ -2005,6 +2026,6 @@ fn s15_1_toitures_par_pans_v47() {
     assert_eq!(r["edges"][1]["kind"], "gable");
     assert_eq!(r["dormers"][0]["kind"], "shed");
     assert!(r["edges"][0].get("verge_overhang").is_none(), "absent omis");
-    let v46 = json!({"levels": []});
-    assert_eq!(plancraft_model::v46_to_v47(v46.clone()).unwrap(), v46);
+    let v47 = json!({"levels": []});
+    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
 }
