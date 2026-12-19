@@ -6,9 +6,9 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 
 | Format | Version | Sens | Niveau | Extension | Bibliothèque ou outil | Licence | Story |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Projet PlanCraft (`plancraft`) | conteneur 1, project.json 50 | lecture et écriture | complet | .plancraft | zip (archive ZIP) | MIT | S01.2 |
+| Projet PlanCraft (`plancraft`) | conteneur 1, project.json 51 | lecture et écriture | complet | .plancraft | zip (archive ZIP) | MIT | S01.2 |
 | Bloc de la bibliothèque utilisateur (`plancraft_block`) | bloc 1 | lecture et écriture | complet | .plancraft-block | zip (archive ZIP) | MIT | S14.5 |
-| Modèle du projet (JSON) (`project_json`) | 50 | lecture et écriture | complet | .json | serde_json | MIT OR Apache-2.0 | S01.1 |
+| Modèle du projet (JSON) (`project_json`) | 51 | lecture et écriture | complet | .json | serde_json | MIT OR Apache-2.0 | S01.1 |
 | Image PNG d'une vue (`png_view`) | PNG 1.2 | écriture | complet | .png | png | MIT OR Apache-2.0 | S02.4 |
 | SVG des vues (`svg`) | SVG 1.1 | écriture | complet | .svg | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.10 |
 | PDF vectoriel des planches (`pdf`) | PDF 1.7, PDF/A-2b | écriture | complet | .pdf | krilla | MIT OR Apache-2.0 | S11.3 |
@@ -22,7 +22,6 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 | OBJ (`obj`) | Wavefront OBJ et MTL | lecture et écriture | partiel | .obj .mtl | tobj (lecture) ; écrivain du projet | MIT | S12.5 |
 | Projet au format ouvert SH3D (`sh3d`) | format ouvert (archive ZIP et Home.xml) | lecture | prévu | .sh3d | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.6 |
 | Nuage de points E57 (`e57`) | ASTM E2807 | lecture | prévu | .e57 | e57 | MIT | S12.7 |
-| Annotations BCF (`bcf`) | BCF 3.0 | lecture et écriture | prévu | .bcf | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.11 |
 | Exigences d'information IDS (`ids`) | IDS 1.0 | lecture | prévu | .ids | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.12 |
 | USDZ (réalité augmentée) (`usdz`) | USDZ | écriture | prévu | .usdz | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.14 |
 

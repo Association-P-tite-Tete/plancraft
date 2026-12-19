@@ -324,16 +324,6 @@ pub fn formats() -> Vec<Format> {
             "S12.7",
         ),
         planned(
-            "bcf",
-            "Annotations BCF",
-            "BCF 3.0",
-            Both,
-            ".bcf",
-            OWN,
-            OWN_LICENSE,
-            "S12.11",
-        ),
-        planned(
             "ids",
             "Exigences d'information IDS",
             "IDS 1.0",
