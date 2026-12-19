@@ -11,8 +11,9 @@
 //!   dans le rapport (REQ-11).
 
 pub mod step;
+mod equipment;
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use plancraft_geom::{level_walls_uncut, slabs, wall_rectangle_typed, WallFrame};
 use plancraft_model::{
@@ -46,10 +47,15 @@ pub enum Category {
     Space,
     Stair,
     Lining,
+    Roof,
+    Furniture,
+    Sanitary,
+    Electrical,
+    Pipe,
 }
 
 impl Category {
-    pub const ALL: [Category; 7] = [
+    pub const ALL: [Category; 12] = [
         Category::Wall,
         Category::Slab,
         Category::Door,
@@ -57,6 +63,11 @@ impl Category {
         Category::Space,
         Category::Stair,
         Category::Lining,
+        Category::Roof,
+        Category::Furniture,
+        Category::Sanitary,
+        Category::Electrical,
+        Category::Pipe,
     ];
 }
 
@@ -86,6 +97,8 @@ pub struct Written {
     pub entities: usize,
     /// Objets exportés en `IfcBuildingElementProxy` (REQ-11).
     pub proxies: Vec<ProjectId>,
+    /// Objets écrits par catégorie (S12.19).
+    pub counts: BTreeMap<Category, usize>,
 }
 
 /// Identifiant de 128 bits dérivé de `id` et d'un suffixe (entités sans identifiant propre).
@@ -120,6 +133,7 @@ struct Writer<'a> {
     layer_sets: HashMap<ProjectId, Ref>,
     /// Matériaux déjà écrits.
     materials: HashMap<String, Ref>,
+    counts: BTreeMap<Category, usize>,
 }
 
 impl Writer<'_> {
@@ -470,6 +484,7 @@ impl Writer<'_> {
             ],
         );
         out.push(wall);
+        self.count(Category::Wall);
         if let Some(t) = w
             .walltype_id
             .and_then(|id| self.p.wall_types.iter().find(|t| t.id == id))
@@ -491,6 +506,11 @@ impl Writer<'_> {
         for o in w.openings.iter().filter(|o| !o.kind.is_free()) {
             if let Some(f) = self.door_or_window(&frame, o, storey_place, wall) {
                 out.push(f);
+                self.count(if o.kind.is_window() {
+                    Category::Window
+                } else {
+                    Category::Door
+                });
             }
         }
         // Ouvertures libres et niches (S03.6) : vides du mur, sans remplissage. Le haut cintré
@@ -519,12 +539,12 @@ impl Writer<'_> {
                 "RECESS",
             );
         }
-        // Doublages : pas d'équivalent pris en charge ici, exportés en proxys (REQ-11).
+        // Doublages : revêtements `CLADDING` (S12.19/REQ-03).
         if self.include.contains(&Category::Lining) {
             for l in &w.linings {
                 let pl = self.local(Some(storey_place), [0.0; 3]);
-                let proxy = self.s.add(
-                    "IFCBUILDINGELEMENTPROXY",
+                let covering = self.s.add(
+                    "IFCCOVERING",
                     vec![
                         gid(l.id),
                         V::Null,
@@ -534,11 +554,11 @@ impl Writer<'_> {
                         pl.into(),
                         V::Null,
                         V::Null,
-                        V::Enum("NOTDEFINED"),
+                        V::Enum("CLADDING"),
                     ],
                 );
-                out.push(proxy);
-                self.proxies.push(l.id);
+                out.push(covering);
+                self.count(Category::Lining);
             }
         }
     }
@@ -566,6 +586,7 @@ impl Writer<'_> {
             ],
         );
         out.push(r);
+        self.count(Category::Slab);
         // Trémies dont le centre est dans le plancher.
         for o in &level.slab_openings {
             let c = centroid(&o.polygon);
@@ -772,6 +793,7 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
         include,
         layer_sets: HashMap::new(),
         materials: HashMap::new(),
+        counts: BTreeMap::new(),
     };
     let site_place = w.local(None, [0.0; 3]);
     let site = w.s.add(
@@ -863,6 +885,29 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
                     ],
                 );
                 elements.push(r);
+                w.count(Category::Stair);
+            }
+        }
+        let mut spaces = Vec::new();
+        if include.contains(&Category::Space) {
+            for r in &level.rooms {
+                spaces.push((r, w.space(level, r, place)));
+            }
+            let refs_: Vec<Ref> = spaces.iter().map(|(_, s)| *s).collect();
+            w.rel_aggregates(gid_of(level.id, "spaces"), storey, &refs_);
+            w.counts.insert(Category::Space, spaces.len());
+        }
+        // Toitures, mobilier et équipements (S12.19) : rangés dans leur pièce, sinon l'étage.
+        let mut in_spaces: Vec<(ProjectId, Ref, Vec<Ref>)> =
+            spaces.iter().map(|(r, s)| (r.id, *s, Vec::new())).collect();
+        w.roofs(level, place, &mut elements);
+        for (at, item) in w.equipment(level, place) {
+            let room = spaces
+                .iter()
+                .position(|(r, _)| r.polygon.first().is_some_and(|ring| contains(ring, at)));
+            match room {
+                Some(i) => in_spaces[i].2.push(item),
+                None => elements.push(item),
             }
         }
         if !elements.is_empty() {
@@ -878,13 +923,20 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
                 ],
             );
         }
-        if include.contains(&Category::Space) {
-            let spaces: Vec<Ref> = level
-                .rooms
-                .iter()
-                .map(|r| w.space(level, r, place))
-                .collect();
-            w.rel_aggregates(gid_of(level.id, "spaces"), storey, &spaces);
+        for (room, space, items) in in_spaces {
+            if !items.is_empty() {
+                w.s.add(
+                    "IFCRELCONTAINEDINSPATIALSTRUCTURE",
+                    vec![
+                        gid_of(room, "contains"),
+                        V::Null,
+                        V::Null,
+                        V::Null,
+                        refs(&items),
+                        space.into(),
+                    ],
+                );
+            }
         }
         progress(i + 1, total);
     }
@@ -900,5 +952,6 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
         text,
         entities,
         proxies: w.proxies,
+        counts: w.counts,
     }
 }
