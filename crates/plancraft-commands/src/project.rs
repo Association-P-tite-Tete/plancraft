@@ -729,6 +729,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::thermal::register(reg)?;
     crate::thermal_check::register(reg)?;
     crate::ventilation::register(reg)?;
+    crate::energy::register(reg)?;
     crate::library::register(reg)?;
     crate::object::register(reg)?;
     crate::plumbing::register(reg)?;

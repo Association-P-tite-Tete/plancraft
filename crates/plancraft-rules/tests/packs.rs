@@ -88,11 +88,13 @@ fn req01_req02_manifeste_france_valide_et_complet() {
     assert!(m.languages.iter().any(|l| l == "fr"));
     for d in [
         "decence",
+        "dpe",
         "electrical",
         "plumbing",
         "safety",
         "stairs",
         "surface",
+        "tax",
     ] {
         assert!(m.domains.iter().any(|x| x == d), "{d}");
     }
@@ -209,6 +211,9 @@ fn req06_migration_france_identifiants_inchanges() {
     let ids: Vec<&str> = r.rules().map(|r| r.id.as_str()).collect();
     for id in [
         "fr.decence.main_room",
+        "fr.dpe.class_thresholds",
+        "fr.dpe.input_data",
+        "fr.dpe.primary_energy_factor",
         "fr.electrical.circuits",
         "fr.plumbing.waste_diameter",
         "fr.plumbing.waste_slope",
@@ -223,6 +228,10 @@ fn req06_migration_france_identifiants_inchanges() {
         "fr.surface.footprint",
         "fr.surface.habitable",
         "fr.surface.habitable_minimum",
+        "fr.tax.client_statement",
+        "fr.tax.energy_renovation_rate",
+        "fr.tax.renovation_rate",
+        "fr.tax.standard_rate",
         "fr.thermal.climate_zone",
         "fr.thermal.glazing",
         "fr.thermal.opaque_min_r",
@@ -234,7 +243,7 @@ fn req06_migration_france_identifiants_inchanges() {
     ] {
         assert!(ids.contains(&id), "{id}");
     }
-    assert_eq!(ids.len(), 23);
+    assert_eq!(ids.len(), 30);
 }
 
 #[test]
@@ -382,9 +391,9 @@ fn req09_packs_livres_valides_embarques_et_testes() {
 #[test]
 fn req10_nombre_de_regles_verifiees() {
     let fr = Referential::builtin().pack("FR").unwrap();
-    assert_eq!(fr.rules().len(), 23);
+    assert_eq!(fr.rules().len(), 30);
     let verified = fr.verified("2026-12-12");
-    assert!((1..23).contains(&verified), "{verified}");
+    assert!((1..30).contains(&verified), "{verified}");
     assert_eq!(test_pack("xx").verified("2026-12-12"), 0);
 }
 
@@ -419,6 +428,7 @@ fn s18_10_ventilation_gaz_detecteur() {
     assert_eq!(sd.version.source.article, "R142-2");
 }
 
+/// S18.11 : exigences thermiques par élément, menuiseries et zones climatiques, sourcées, datées,
 /// au moins trois cas ; tous les départements métropolitains ont une zone (REQ-03).
 #[test]
 fn s18_11_thermique_existant() {

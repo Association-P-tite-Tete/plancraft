@@ -1063,6 +1063,12 @@ projet en a plusieurs (`2.C3`).
 - Erreurs : `doc_not_found`, `climate_zone_unknown` (pas d'adresse de chantier, code postal hors métropole, ou juridiction sans table des zones)
 - Story : S19.4
 
+## energy.export
+
+- En bref : entrée `{doc, path, format: "json"|"xlsx", locale?}` ; sortie `{path, missing, warnings}`. Écrit les données utiles au diagnostiqueur ou à l'auditeur : généralités (département, altitude, surface habitable projetée, niveaux, hauteur moyenne, volume chauffé), parois déperditives (`elements` : murs du rapport thermique avec surface nette, azimut et point cardinal de la face froide, R et U, local adjacent ; planchers bas et hauts des pièces chauffées des niveaux extrêmes, R absent et local `unknown`), menuiseries (Uw, Sw, orientation), pièces (surface, hauteur, volume, chauffée), systèmes (chauffage, ventilation, eau chaude d'après les équipements CVC). JSON conforme au schéma publié `docs/schemas/energy-export.json` (`format: plancraft-energy-export`, `version: 1`) ; XLSX en cinq feuilles. `missing` : données de la règle `fr.dpe.input_data` (groupes `general`, `envelope`, `systems`) que le modèle ne fournit pas ; aucun coefficient DPE dans le code. Le fichier porte la mention qu'il n'est pas un diagnostic. `warnings` : `rule_unverified`. Lecture seule.
+- Erreurs : `doc_not_found`, `write_failed`
+- Story : S19.5
+
 ## thermal.restore
 
 - En bref : entrée `{doc, thermal}` ; remet les données thermiques du projet telles quelles ; annulation commune de `material.set_thermal`, `opening.set_thermal` et `room.set_heated`

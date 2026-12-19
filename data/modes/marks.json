@@ -272,6 +272,7 @@
     "theme.get": "simple",
     "theme.set": "simple",
     "thermal.check": "advanced",
+    "energy.export": "advanced",
     "thermal.report": "advanced",
     "thermal.restore": "simple",
     "titleblock.apply": "simple",
