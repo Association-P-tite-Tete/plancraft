@@ -11,6 +11,8 @@
 //! - Clé absente dans la langue demandée : texte français (langue source), clé journalisée
 //!   (REQ-05, [`missing_keys`]).
 
+pub mod format;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, OnceLock};
 
