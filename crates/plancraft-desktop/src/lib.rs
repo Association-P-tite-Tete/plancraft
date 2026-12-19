@@ -66,6 +66,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "theme-",
     "commandbar-",
     "gesture-",
+    "variant-",
     "replace_all-",
     "web-",
 ];
@@ -447,6 +448,50 @@ impl Desktop {
         let mut list = self.execute("level.list", json!({ "doc": doc }))?;
         list["active"] = json!(self.active_level());
         Ok(list)
+    }
+
+    /// Variantes du projet (S13.3/REQ-05) : `variant.list`, la courante marquée `active`.
+    pub fn variants(&mut self) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute("variant.list", json!({ "doc": doc }))
+    }
+
+    /// Montre et édite la variante `variant_id` (`variant.switch`, annulable). L'outil en cours
+    /// repart sur le niveau affiché.
+    pub fn switch_variant(&mut self, variant_id: &str) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute(
+            "variant.switch",
+            json!({ "doc": doc, "variant_id": variant_id }),
+        )?;
+        self.restart_tool();
+        Ok(())
+    }
+
+    /// Indicateurs et plans de deux à quatre variantes côte à côte (S13.3/REQ-05), au niveau
+    /// affiché : `variant.compare`.
+    pub fn compare_variants(
+        &mut self,
+        variant_ids: &[String],
+        width: u32,
+        height: u32,
+    ) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        if !(2..=4).contains(&variant_ids.len()) {
+            let mut params = serde_json::Map::new();
+            params.insert("count".to_owned(), json!(variant_ids.len()));
+            return Err(UiError {
+                code: "invalid_input".into(),
+                message: i18n::translate(&self.lang, "variant-compare-count", &params),
+                path: Some("/variant_ids".into()),
+            });
+        }
+        let mut input = json!({ "doc": doc, "variant_ids": variant_ids,
+                                "width": width, "height": height });
+        if let Some(level) = self.active_level() {
+            input["level_id"] = json!(level);
+        }
+        self.execute("variant.compare", input)
     }
 
     fn active_level(&self) -> Option<ProjectId> {
