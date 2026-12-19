@@ -784,6 +784,9 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
 pub fn registry() -> Registry<Workspace> {
     let mut reg = Registry::new();
     register(&mut reg).expect("commandes du projet valides");
+    // Outils de l'interface (S14.9) : une déclaration invalide arrête la construction.
+    reg.declare_tools(crate::tools::TOOLS)
+        .unwrap_or_else(|e| panic!("outils du registre invalides : {} {:?}", e.code, e.params));
     reg
 }
 

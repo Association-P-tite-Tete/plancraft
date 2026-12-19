@@ -1,6 +1,7 @@
 <script>
   // Page de l'application navigateur (S14.2) : barre de fichiers, panneaux du bureau (barre
-  // d'outils, panneau latéral, barre d'état) autour de la vue plan dessinée dans un canevas.
+  // d'outils, rail des métiers, panneau latéral, barre d'état) autour de la vue plan dessinée
+  // dans un canevas.
   import { onMount } from "svelte";
   import App from "../../desktop/ui/src/App.svelte";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
@@ -166,6 +167,7 @@
     </ul>
   {/if}
   <div class="toolbar"><App panel="toolbar" /></div>
+  <nav class="rail"><App panel="rail" /></nav>
   <main bind:this={host} class="view">
     {#if !gpu}
       <p class="nogpu" role="alert" data-no-gpu>{t("web-no-gpu")}</p>
@@ -196,9 +198,9 @@
 <style>
   .web {
     display: grid;
-    grid-template-columns: 1fr 320px;
+    grid-template-columns: 220px 1fr 320px;
     grid-template-rows: auto 44px 1fr 26px;
-    grid-template-areas: "files files" "toolbar toolbar" "view side" "status status";
+    grid-template-areas: "files files files" "toolbar toolbar toolbar" "rail view side" "status status status";
     height: 100vh;
   }
   .files { grid-area: files; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
@@ -206,6 +208,7 @@
   .stored { position: absolute; top: 40px; left: 8px; z-index: 2; margin: 0; padding: 6px; list-style: none; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); min-width: 240px; }
   .muted { color: var(--muted); padding: 4px 6px; }
   .toolbar { grid-area: toolbar; }
+  .rail { grid-area: rail; min-height: 0; overflow: auto; }
   .view { grid-area: view; position: relative; overflow: hidden; min-width: 0; min-height: 0; }
   .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
   .overlay { pointer-events: none; }

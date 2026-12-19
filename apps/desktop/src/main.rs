@@ -37,7 +37,7 @@ pub const MAIN: &str = "main";
 /// Fenêtre Préférences (S25.2).
 pub const PREFS: &str = "preferences";
 /// Panneaux (webviews enfants) et leur ancre dans `index.html`.
-pub const PANELS: [&str; 3] = ["toolbar", "side", "status"];
+pub const PANELS: [&str; 4] = ["toolbar", "rail", "side", "status"];
 
 /// État partagé par la boucle d'évènements, le fil de rendu et les panneaux.
 pub struct Shell {
@@ -189,6 +189,8 @@ struct UiState {
     levels: Option<Value>,
     inspector: Option<plancraft_desktop::inspector::Form>,
     selection_count: usize,
+    /// Variantes du projet (S13.3/REQ-05), pour le sélecteur et la comparaison.
+    variants: Option<Value>,
     /// « Remplacer partout » pour la sélection (S14.6).
     replace: Option<plancraft_desktop::replace::Options>,
 }
@@ -215,12 +217,38 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
             None
         },
         selection_count,
+        variants: if open { d.variants().ok() } else { None },
         replace: if open {
             d.replace_options().ok().flatten()
         } else {
             None
         },
     })
+}
+
+/// Montre et édite une autre variante (S13.3/REQ-05).
+#[tauri::command]
+fn ui_switch_variant(
+    shell: tauri::State<'_, Arc<Shell>>,
+    variant_id: String,
+) -> Result<(), String> {
+    shell.desktop().switch_variant(&variant_id).map_err(err)?;
+    shell.refresh();
+    Ok(())
+}
+
+/// Indicateurs et plans de 2 à 4 variantes, pour la fenêtre de comparaison (S13.3/REQ-05).
+#[tauri::command]
+fn ui_compare_variants(
+    shell: tauri::State<'_, Arc<Shell>>,
+    variant_ids: Vec<String>,
+    width: u32,
+    height: u32,
+) -> Result<Value, String> {
+    shell
+        .desktop()
+        .compare_variants(&variant_ids, width, height)
+        .map_err(err)
 }
 
 #[tauri::command]
@@ -401,6 +429,7 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
     };
     for (label, r) in [
         ("toolbar", l.toolbar()),
+        ("rail", l.rail()),
         ("side", l.side()),
         ("status", l.status()),
     ] {
@@ -462,6 +491,8 @@ fn main() {
             ui_thumbnail,
             ui_blocks,
             ui_save_block,
+            ui_switch_variant,
+            ui_compare_variants,
             ui_replace_all,
             ui_prefs,
             ui_set_pref,
@@ -512,6 +543,7 @@ fn main() {
             let l = shell.layout(&window).expect("taille de la fenêtre");
             for (label, r) in [
                 ("toolbar", l.toolbar()),
+                ("rail", l.rail()),
                 ("side", l.side()),
                 ("status", l.status()),
             ] {

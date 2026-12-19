@@ -139,6 +139,9 @@ pub struct WallTool {
     /// d'accrochage ; l'application la tire de quelques pixels à l'échelle courante.
     pub snap_targets: Vec<SnapTarget>,
     pub snap_tolerance: f64,
+    /// Commande appelée en fin de chaîne : `wall.create` (défaut) ou `partition.create` (outil
+    /// Cloison, S14.9), qui n'a pas d'épaisseur (elle vient du type de cloison).
+    pub command: &'static str,
     points: Vec<Point>,
     cursor: Point,
     typed: String,
@@ -156,6 +159,7 @@ impl WallTool {
             close_tolerance: 50.0,
             snap_targets: Vec::new(),
             snap_tolerance: 50.0,
+            command: "wall.create",
             points: Vec::new(),
             cursor: [0.0, 0.0],
             typed: String::new(),
@@ -272,7 +276,7 @@ impl WallTool {
         if closed {
             input["closed"] = true.into();
         }
-        if let Some(t) = self.thickness {
+        if let Some(t) = self.thickness.filter(|_| self.command == "wall.create") {
             input["thickness"] = t.into();
         }
         if let Some(h) = self.height {
@@ -282,7 +286,7 @@ impl WallTool {
             input["alignment"] = serde_json::to_value(a).expect("alignement");
         }
         Some(CommandCall {
-            command: "wall.create",
+            command: self.command,
             input,
         })
     }

@@ -11,6 +11,7 @@ pub mod inspector;
 pub mod journal;
 pub mod lang;
 pub mod log;
+pub mod palette;
 pub mod phase;
 pub mod replace;
 pub mod update;
@@ -50,6 +51,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "inspector-",
     "dialog-unsaved-",
     "tool-",
+    "trade-",
     "icon-",
     "legend-phase-",
     "journal-",
@@ -60,6 +62,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "mode-",
     "theme-",
     "prefs-",
+    "variant-",
     "replace_all-",
     "web-",
 ];
@@ -96,6 +99,7 @@ impl Tool {
     pub fn name(&self) -> &'static str {
         match self {
             Tool::Select => "select",
+            Tool::Wall(t) if t.command == "partition.create" => "partition",
             Tool::Wall(_) => "wall",
             Tool::Place(_) => "place",
         }
@@ -174,6 +178,9 @@ pub struct Status {
     pub tools: Vec<String>,
     /// Thème choisi : `light`, `dark` ou `system` (S14.7) ; posé sur la racine des panneaux.
     pub theme: &'static str,
+    /// Rail des métiers et palettes, générés depuis les outils du registre et filtrés par le
+    /// mode (S14.9).
+    pub palette: Vec<palette::Trade>,
     /// Légende des phases et phase de la vue plan (S14.12) ; absente sans projet.
     pub phases: Option<phase::Phases>,
     /// État que portera l'objet créé par l'outil actif (S14.12/REQ-05) ; absent pour la
@@ -487,6 +494,50 @@ impl Desktop {
         Ok(list)
     }
 
+    /// Variantes du projet (S13.3/REQ-05) : `variant.list`, la courante marquée `active`.
+    pub fn variants(&mut self) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute("variant.list", json!({ "doc": doc }))
+    }
+
+    /// Montre et édite la variante `variant_id` (`variant.switch`, annulable). L'outil en cours
+    /// repart sur le niveau affiché.
+    pub fn switch_variant(&mut self, variant_id: &str) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute(
+            "variant.switch",
+            json!({ "doc": doc, "variant_id": variant_id }),
+        )?;
+        self.restart_tool();
+        Ok(())
+    }
+
+    /// Indicateurs et plans de deux à quatre variantes côte à côte (S13.3/REQ-05), au niveau
+    /// affiché : `variant.compare`.
+    pub fn compare_variants(
+        &mut self,
+        variant_ids: &[String],
+        width: u32,
+        height: u32,
+    ) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        if !(2..=4).contains(&variant_ids.len()) {
+            let mut params = serde_json::Map::new();
+            params.insert("count".to_owned(), json!(variant_ids.len()));
+            return Err(UiError {
+                code: "invalid_input".into(),
+                message: i18n::translate(&self.lang, "variant-compare-count", &params),
+                path: Some("/variant_ids".into()),
+            });
+        }
+        let mut input = json!({ "doc": doc, "variant_ids": variant_ids,
+                                "width": width, "height": height });
+        if let Some(level) = self.active_level() {
+            input["level_id"] = json!(level);
+        }
+        self.execute("variant.compare", input)
+    }
+
     fn active_level(&self) -> Option<ProjectId> {
         let doc = self.doc.as_ref()?;
         let ws = self.ws();
@@ -646,8 +697,24 @@ impl Desktop {
             });
             return Ok(());
         }
+        if palette::tool(&self.registry, name).is_some() {
+            palette::check(&self.registry, name, self.mode()).map_err(|code| {
+                let mut params = serde_json::Map::new();
+                params.insert("tool".to_owned(), json!(name));
+                let key = if code == "tool_hidden" {
+                    "mode-tool-hidden"
+                } else {
+                    "tool-unavailable-named"
+                };
+                UiError {
+                    code: code.into(),
+                    message: i18n::translate(&self.lang, key, &params),
+                    path: None,
+                }
+            })?;
+        }
         self.tool = match name {
-            "wall" => {
+            "wall" | "partition" => {
                 let doc = self.doc_or_err()?;
                 let level = self.active_level().ok_or_else(|| UiError {
                     code: "level_not_found".into(),
@@ -661,6 +728,9 @@ impl Desktop {
                         .map_err(|e| self.error(&e))?
                 };
                 let mut t = WallTool::new(doc.clone(), level, unit);
+                if name == "partition" {
+                    t.command = "partition.create";
+                }
                 self.tune(&mut t);
                 Tool::Wall(Box::new(t))
             }
@@ -682,7 +752,7 @@ impl Desktop {
 
     fn restart_tool(&mut self) {
         if matches!(self.tool, Tool::Wall(_)) {
-            let _ = self.set_tool("wall");
+            let _ = self.set_tool(self.tool.name());
         }
     }
 
@@ -1367,6 +1437,7 @@ impl Desktop {
             history_applied: self.history_applied(),
             mode: self.mode().name(),
             tools: plancraft_commands::mode::profile(self.mode()).tools,
+            palette: palette::palette(&self.registry, self.mode()),
             theme: plancraft_commands::theme::current(&self.ws()).name(),
             phases,
             tool_state,
