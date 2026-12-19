@@ -305,3 +305,45 @@ fn req08_legende_des_phases() {
     assert!(s.count(red) > 20);
     assert!(s.count(dark) > 20);
 }
+
+/// Luminance (niveaux de gris d'une impression noir et blanc).
+fn luma(c: [u8; 4]) -> f64 {
+    0.299 * f64::from(c[0]) + 0.587 * f64::from(c[1]) + 0.114 * f64::from(c[2])
+}
+
+/// Part des points du segment `a`–`b` (pas de 20 mm) où le trait est foncé en niveaux de gris.
+fn dark_share(s: &Shot, a: [f64; 2], b: [f64; 2]) -> f64 {
+    let n = 200;
+    let hits = (0..=n)
+        .filter(|i| {
+            let t = f64::from(*i) / f64::from(n);
+            let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            s.near(p, 1, |c| luma(c) < 120.0) > 0
+        })
+        .count();
+    hits as f64 / f64::from(n + 1)
+}
+
+#[test]
+fn s14_12_req02_trois_traits_en_noir_et_blanc() {
+    let _g = GPU.lock().unwrap_or_else(|e| e.into_inner());
+    let mut t = T::new();
+    let Some(s) = t.phase("overlay") else {
+        return;
+    };
+    // Existant conservé : trait plein foncé (face intérieure du mur ouest).
+    let kept = dark_share(&s, [100.0, 600.0], [100.0, 5400.0]);
+    // Démoli : contour tireté foncé (jaune trop clair en gris) : traits et vides.
+    let demolished = dark_share(&s, [3900.0, 600.0], [3900.0, 5400.0]);
+    // Neuf : trait plein (rouge, foncé en gris) sur aplat.
+    let new = dark_share(&s, [4600.0, 3050.0], [7400.0, 3050.0]);
+    assert!(kept > 0.95, "existant plein : {kept}");
+    assert!(new > 0.95, "neuf plein : {new}");
+    assert!(
+        demolished > 0.25 && demolished < 0.85,
+        "démoli tireté et foncé : {demolished}"
+    );
+    // Aplat du neuf et hachures du démoli : gris distincts du blanc et du trait.
+    let fill_new = s.near([6000.0, 3000.0], 1, |c| (150.0..250.0).contains(&luma(c)));
+    assert!(fill_new > 0, "aplat du neuf visible en gris");
+}
