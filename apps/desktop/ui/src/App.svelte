@@ -6,6 +6,7 @@
   import Toolbar from "./Toolbar.svelte";
   import Rail from "../../../shared/ui/rail/Rail.svelte";
   import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
+  import VariantCompare from "../../../shared/ui/variant/VariantCompare.svelte";
   import Side from "./Side.svelte";
   import StatusBar from "./StatusBar.svelte";
   import "./app.css";
@@ -78,6 +79,14 @@
           await api.typeLength(text);
           await refresh();
         }}
+      />
+    {:else if panel === "compare"}
+      <VariantCompare
+        variants={state.variants?.variants ?? []}
+        lang={state.lang}
+        {t}
+        compare={(ids) => api.compareVariants(ids, 480, 360)}
+        show={(id) => run(api.switchVariant(id))}
       />
     {:else if panel === "status"}
       <StatusBar {state} {t} />
