@@ -118,11 +118,11 @@ pub fn resolve(
     resolve_tool(reg, id).map(|(c, d, _)| (c, d))
 }
 
+/// Outil résolu : métier, paramètres retenus et geste déclaré.
+type Resolved = (Option<&'static str>, Map<String, Value>, Option<Gesture>);
+
 /// Comme [`resolve`], avec le geste de l'outil.
-fn resolve_tool(
-    reg: &Registry<Workspace>,
-    id: &str,
-) -> Result<(Option<&'static str>, Map<String, Value>, Option<Gesture>), CommandError> {
+fn resolve_tool(reg: &Registry<Workspace>, id: &str) -> Result<Resolved, CommandError> {
     if id == SELECT {
         return Ok((None, Map::new(), None));
     }

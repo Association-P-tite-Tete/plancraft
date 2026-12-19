@@ -62,6 +62,9 @@ pub struct GestureTool {
     pub params: Map<String, Value>,
     /// Unité des longueurs tapées sans unité.
     pub unit: LengthUnit,
+    /// Coordonnées d'un point dans l'entrée de la commande : 2 (`[x, y]`) ou 3 (`[x, y, z]`,
+    /// z = 0 : sur le plancher), lu dans le schéma.
+    pub dims: usize,
     pub snap_targets: Vec<SnapTarget>,
     pub snap_tolerance: f64,
     /// Distance (mm) sous laquelle un clic sur le premier point ferme un contour, ou un clic sur
@@ -89,6 +92,7 @@ impl GestureTool {
             fills,
             params: Map::new(),
             unit: LengthUnit::Millimeter,
+            dims: 2,
             snap_targets: Vec::new(),
             snap_tolerance: 50.0,
             close_tolerance: 50.0,
@@ -261,6 +265,14 @@ impl GestureTool {
 
     fn call(&mut self, points: Vec<Point>, host: Option<HostHit>) -> Step {
         self.pending = true;
+        let points: Vec<Vec<f64>> = points
+            .iter()
+            .map(|p| {
+                let mut v = p.to_vec();
+                v.resize(self.dims.max(2), 0.0);
+                v
+            })
+            .collect();
         Step::Call(fill(&self.fills, self.gesture, &points, host))
     }
 
@@ -288,7 +300,7 @@ impl GestureTool {
 pub fn fill(
     fills: &[String],
     gesture: Gesture,
-    points: &[Point],
+    points: &[Vec<f64>],
     host: Option<HostHit>,
 ) -> Map<String, Value> {
     let mut out = Map::new();
@@ -310,7 +322,7 @@ pub fn fill(
             out.insert("end".into(), json!(points[1]));
         }
         (Gesture::Segment, ["origin", "direction_deg"]) if points.len() >= 2 => {
-            let (a, b) = (points[0], points[1]);
+            let (a, b) = (&points[0], &points[1]);
             let deg = (b[1] - a[1])
                 .atan2(b[0] - a[0])
                 .to_degrees()

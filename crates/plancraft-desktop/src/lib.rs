@@ -9,6 +9,7 @@
 
 pub mod commandbar;
 pub mod gesture;
+pub mod handles;
 pub mod inspector;
 pub mod journal;
 pub mod lang;
@@ -237,6 +238,8 @@ pub struct Desktop {
     /// Outil actif partagé tel que l'application l'a vu en dernier (S14.10) : un autre état
     /// dans l'espace de travail vient de `tool.set` d'un assistant ou de la CLI.
     shared_seen: Option<ActiveTool>,
+    /// Poignée en cours de glissement (S24.1/REQ-19).
+    drag: Option<handles::Drag>,
     /// Clé du résumé de chaque commande (journal, S14.11).
     summaries: BTreeMap<String, String>,
     /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
@@ -303,6 +306,7 @@ impl Desktop {
             canvas: None,
             frame: None,
             shared_seen: None,
+            drag: None,
         }
     }
 
@@ -679,7 +683,21 @@ impl Desktop {
         let fills = palette::tool(&self.registry, name)
             .map(|(_, t)| t.fills.clone())
             .unwrap_or_default();
+        // Points à 3 coordonnées dans le schéma (réseaux posés en altitude) : z = 0.
+        let dims = fills
+            .first()
+            .and_then(|f| {
+                let prop = &self.registry.input_schema(command).ok()?["properties"][f];
+                let item = if prop["items"]["type"] == "array" {
+                    &prop["items"]
+                } else {
+                    prop
+                };
+                item["minItems"].as_u64()
+            })
+            .unwrap_or(2) as usize;
         let mut t = gesture::GestureTool::new(id, command, gesture, fills);
+        t.dims = dims;
         t.host = host;
         t.params = self.shared_params(name);
         t.unit = self.length_unit();
@@ -1164,6 +1182,30 @@ impl Desktop {
         }
     }
 
+    /// Saisit la poignée `handle` au pixel `px` (S24.1/REQ-19) : le pointeur la glisse, un
+    /// clic ou Entrée la relâche, Échap l'abandonne.
+    pub fn begin_handle(&mut self, handle: handles::Handle, px: [f64; 2]) -> Result<(), UiError> {
+        let world = self
+            .to_world(px)
+            .ok_or_else(|| self.ui_error("no_view", "app-no-project", json!({})))?;
+        self.drag = Some(handles::Drag::begin(handle, world, self.length_unit()));
+        Ok(())
+    }
+
+    /// Poignée en cours de glissement.
+    pub fn dragging(&self) -> Option<&handles::Drag> {
+        self.drag.as_ref()
+    }
+
+    /// Relâche la poignée : un seul appel de sa commande, avec la valeur du champ déclaré.
+    pub fn end_handle(&mut self) -> Result<Value, UiError> {
+        let Some(drag) = self.drag.take() else {
+            return Err(self.ui_error("no_handle", "app-no-project", json!({})));
+        };
+        let (command, input) = drag.release();
+        self.execute(&command, input)
+    }
+
     /// Pointeur dans la vue : sélection par clic, ou point de l'outil en cours (REQ-04).
     pub fn pointer(&mut self, event: Pointer) -> Result<(), UiError> {
         let px = match event {
@@ -1173,6 +1215,18 @@ impl Desktop {
             return Ok(());
         };
         self.cursor = Some(world);
+        if let Some(drag) = &mut self.drag {
+            return match event {
+                Pointer::Move(_) => {
+                    drag.move_to(world);
+                    Ok(())
+                }
+                Pointer::Click(_) => {
+                    drag.move_to(world);
+                    self.end_handle().map(|_| ())
+                }
+            };
+        }
         match (&mut self.tool, event) {
             (Tool::Select, Pointer::Click(_)) => {
                 let hit = self.pick(px);
@@ -1406,6 +1460,19 @@ impl Desktop {
     /// Touche pour l'outil en cours : `Enter`, `Escape`, `Backspace` ou un caractère (longueur
     /// tapée). Échap avec l'outil Sélection vide la sélection.
     pub fn key(&mut self, key: &str) -> Result<(), UiError> {
+        if let Some(drag) = &mut self.drag {
+            match key {
+                "Enter" => return self.end_handle().map(|_| ()),
+                "Escape" => self.drag = None,
+                "Backspace" => drag.key(None),
+                k => {
+                    if let (Some(c), 1) = (k.chars().next(), k.chars().count()) {
+                        drag.key(Some(c));
+                    }
+                }
+            }
+            return Ok(());
+        }
         if let Tool::Place(t) = &mut self.tool {
             match key {
                 "Escape" => self.select_tool(),
