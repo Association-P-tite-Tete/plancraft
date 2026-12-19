@@ -1,6 +1,7 @@
 //! Toitures simples (S15.4) : `roof.generate`, `roof.update`, `roof.delete`, `roof.restore`,
 //! `roof.list` ; toitures par pans (S15.1) : `roof.edge.set`, `roof.plane.update`,
-//! `dormer.create`, `dormer.update`, `dormer.delete`, `roof_window.place`, `roof_window.delete`.
+//! `dormer.create`, `dormer.update`, `dormer.delete`, `roof_window.place`, `roof_window.delete` ;
+//! toiture en vue plan (S15.5) : `roof.pick`, `roof.handles`.
 //!
 //! Une toiture à deux ou quatre pans couvre le contour extérieur des murs d'un niveau. Seuls ses
 //! paramètres sont enregistrés (forme, pente, direction du faîtage, débords, épaisseur, hauteur
@@ -1210,6 +1211,252 @@ impl Mutation<Workspace> for RoofWindowDelete {
     }
 }
 
+// --- Toiture en vue plan (S15.5) -------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PickInput {
+    /// Document visé.
+    pub doc: String,
+    pub level_id: ProjectId,
+    /// Point du plan `[x, y]`, en mm.
+    pub point: [f64; 2],
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct PickOutput {
+    /// Toiture sous le point, absente s'il n'y en a pas.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub roof_id: Option<ProjectId>,
+    /// Numéro du côté qui porte le pan sous le point.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plane_index: Option<u32>,
+}
+
+pub struct RoofPick;
+impl CommandInfo for RoofPick {
+    type Input = PickInput;
+    type Output = PickOutput;
+    const NAME: &'static str = "roof.pick";
+    const SUMMARY_KEY: &'static str = "roof-pick-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
+}
+
+impl Query<Workspace> for RoofPick {
+    fn run(&self, input: PickInput, ws: &Workspace) -> Result<PickOutput, CommandError> {
+        let p = &ws.doc(&input.doc)?.project;
+        let level = p
+            .levels
+            .iter()
+            .find(|l| l.id == input.level_id)
+            .ok_or_else(|| level_not_found(input.level_id))?;
+        let roofs = plancraft_geom::roof::level_roofs(p, level);
+        let hit = plancraft_geom::roof::pick(&roofs, input.point);
+        Ok(PickOutput {
+            roof_id: hit.map(|h| h.0),
+            plane_index: hit.map(|h| h.1 as u32),
+        })
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HandlesInput {
+    /// Document visé.
+    pub doc: String,
+    pub roof_id: ProjectId,
+}
+
+/// Mouvement d'une poignée, compris par le moteur de poignées de l'application.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HandleMotion {
+    /// Glissement le long de `axis`.
+    Slide,
+    /// Rotation autour de `center`.
+    Rotate,
+}
+
+/// Rôle d'une poignée de toiture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HandleRole {
+    /// Pente d'un pan (losange).
+    Slope,
+    /// Débord d'égout d'un côté (carré).
+    Eave,
+    /// Débord de rive d'un pignon (carré).
+    Verge,
+    /// Direction du faîtage (cercle de rotation).
+    Ridge,
+}
+
+/// Unité de la valeur d'une poignée.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HandleUnit {
+    /// Longueur en mm (saisie avec unité possible).
+    Length,
+    /// Angle en degrés.
+    Angle,
+}
+
+/// Poignée : contrat du moteur de poignées (S24.1) `{kind, point, axis?, command, field, step?,
+/// input}`, complété de la valeur de départ (`base`), du facteur entre déplacement et valeur
+/// (`scale`), des bornes (`range`) et, pour la toiture, du rôle et du pan ou côté visé.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct RoofHandleOut {
+    pub kind: HandleMotion,
+    /// Position de la poignée, en mm.
+    pub point: [f64; 2],
+    /// Direction où la valeur augmente (`slide`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub axis: Option<[f64; 2]>,
+    /// Centre de rotation (`rotate`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub center: Option<[f64; 2]>,
+    /// Commande appelée au relâchement.
+    pub command: String,
+    /// Champ d'entrée qui reçoit la valeur.
+    pub field: String,
+    /// Pas d'arrondi de la valeur.
+    pub step: f64,
+    /// Valeur au début du glissement : la valeur envoyée est absolue.
+    pub base: f64,
+    /// Valeur par mm de déplacement (`slide`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scale: Option<f64>,
+    /// Bornes de la valeur ; au-delà, la borne est gardée et `range_error` signalé.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub range: Option<[f64; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub range_error: Option<String>,
+    pub unit: HandleUnit,
+    /// Autres valeurs de l'entrée de la commande.
+    pub input: serde_json::Map<String, Value>,
+    pub role: HandleRole,
+    /// Numéro du côté qui porte le pan (`slope`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plane_index: Option<u32>,
+    /// Numéro du côté du contour (`eave`, `verge`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub side: Option<u32>,
+    /// Valeur courante (degrés ou mm).
+    pub value: f64,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct HandlesOutput {
+    pub handles: Vec<RoofHandleOut>,
+}
+
+/// Pente, en degrés, par mm de glissement d'une poignée de pente.
+pub const SLOPE_PER_MM: f64 = 0.01;
+/// Pas d'une poignée de pente, en degrés (REQ-06).
+pub const SLOPE_STEP: f64 = 1.0;
+/// Pas d'une poignée de débord, en mm (REQ-07).
+pub const OVERHANG_STEP: f64 = 10.0;
+/// Plus grand débord réglé à la poignée, en mm.
+pub const OVERHANG_MAX: f64 = 5000.0;
+/// Pas de la poignée de faîtage, en degrés (REQ-08).
+pub const RIDGE_STEP: f64 = 15.0;
+
+pub struct RoofHandles;
+impl CommandInfo for RoofHandles {
+    type Input = HandlesInput;
+    type Output = HandlesOutput;
+    const NAME: &'static str = "roof.handles";
+    const SUMMARY_KEY: &'static str = "roof-handles-summary";
+    const ERRORS: &'static [&'static str] =
+        &["doc_not_found", "roof_not_found", "no_exterior_walls"];
+}
+
+impl Query<Workspace> for RoofHandles {
+    fn run(&self, input: HandlesInput, ws: &Workspace) -> Result<HandlesOutput, CommandError> {
+        use plancraft_geom::roof::HandleRole as R;
+        let p = &ws.doc(&input.doc)?.project;
+        let (li, ri) = find(p, input.roof_id).ok_or_else(|| roof_not_found(input.roof_id))?;
+        let (level, r) = (&p.levels[li], &p.levels[li].roofs[ri]);
+        let g = geometry(p, level, r)?;
+        // Toiture simple : réglages d'ensemble (`roof.update`) ; par pans : réglages du côté
+        // (`roof.plane.update`, numéros des côtés du vrai contour).
+        let by_sides = !r.edges.is_empty();
+        let mut base = serde_json::Map::new();
+        base.insert("doc".into(), Value::String(input.doc.clone()));
+        base.insert("roof_id".into(), Value::String(r.id.to_string()));
+        let handles = g
+            .handles(r.shape)
+            .into_iter()
+            .map(|h| {
+                let mut inp = base.clone();
+                let index = h.plane.or(h.side).map(|i| i as u32);
+                let (command, field) = match (h.role, by_sides) {
+                    (R::Slope, true) => ("roof.plane.update", "slope_deg"),
+                    (R::Slope, false) => ("roof.update", "pitch_deg"),
+                    (R::Eave, true) => ("roof.plane.update", "eave_overhang_mm"),
+                    (R::Eave, false) => ("roof.update", "eave_overhang"),
+                    (R::Verge, true) => ("roof.plane.update", "verge_overhang_mm"),
+                    (R::Verge, false) => ("roof.update", "verge_overhang"),
+                    (R::Ridge, _) => ("roof.update", "ridge_direction_deg"),
+                };
+                if command == "roof.plane.update" {
+                    if let Some(i) = index {
+                        inp.insert("plane_id".into(), Value::from(i));
+                    }
+                }
+                let (kind, step, scale, range, unit) = match h.role {
+                    R::Slope => (
+                        HandleMotion::Slide,
+                        SLOPE_STEP,
+                        Some(SLOPE_PER_MM),
+                        Some([if by_sides { 0.0 } else { 1.0 }, SLOPE_MAX]),
+                        HandleUnit::Angle,
+                    ),
+                    R::Eave | R::Verge => (
+                        HandleMotion::Slide,
+                        OVERHANG_STEP,
+                        None,
+                        Some([0.0, OVERHANG_MAX]),
+                        HandleUnit::Length,
+                    ),
+                    R::Ridge => (
+                        HandleMotion::Rotate,
+                        RIDGE_STEP,
+                        None,
+                        None,
+                        HandleUnit::Angle,
+                    ),
+                };
+                RoofHandleOut {
+                    kind,
+                    point: h.point,
+                    axis: h.axis,
+                    center: h.center,
+                    command: command.into(),
+                    field: field.into(),
+                    step,
+                    base: h.value,
+                    scale,
+                    range,
+                    range_error: (h.role == R::Slope).then(|| "invalid_slope".into()),
+                    unit,
+                    input: inp,
+                    role: match h.role {
+                        R::Slope => HandleRole::Slope,
+                        R::Eave => HandleRole::Eave,
+                        R::Verge => HandleRole::Verge,
+                        R::Ridge => HandleRole::Ridge,
+                    },
+                    plane_index: h.plane.map(|i| i as u32),
+                    side: h.side.map(|i| i as u32),
+                    value: h.value,
+                }
+            })
+            .collect();
+        Ok(HandlesOutput { handles })
+    }
+}
+
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(RoofGenerate)?;
     reg.register_mutation(RoofUpdate)?;
@@ -1222,5 +1469,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(DormerDelete)?;
     reg.register_mutation(RoofWindowPlace)?;
     reg.register_mutation(RoofWindowDelete)?;
-    reg.register_query(RoofList)
+    reg.register_query(RoofList)?;
+    reg.register_query(RoofPick)?;
+    reg.register_query(RoofHandles)
 }

@@ -560,3 +560,105 @@ pub(crate) fn fingerprint(points: &[Point]) -> u64 {
     }
     h
 }
+
+// --- Toiture sélectionnée en vue plan (S15.5) ------------------------------------------------
+
+/// Unité d'affichage des pentes de toiture (préférence `roof_slope_unit`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SlopeUnit {
+    /// Degrés (défaut en France).
+    #[default]
+    Degrees,
+    /// Pourcentage (tangente × 100).
+    Percent,
+}
+
+/// Catégorie du contour d'égout de la toiture sélectionnée (REQ-03).
+pub const ROOF_SELECTED: &str = "roof_selected";
+/// Catégorie des flèches et textes de pente (REQ-04).
+pub const ROOF_SLOPE: &str = "roof_slope";
+/// Longueur d'une flèche de pente, en mm.
+const SLOPE_ARROW: f64 = 800.0;
+/// Hauteur du texte de pente, en mm.
+const SLOPE_TEXT: f64 = 180.0;
+
+/// Texte d'une pente : `35°` ou `70 %`.
+pub fn slope_text(deg: f64, unit: SlopeUnit) -> String {
+    match unit {
+        SlopeUnit::Degrees => format!("{}°", deg.round()),
+        SlopeUnit::Percent => format!("{} %", (deg.to_radians().tan() * 100.0).round()),
+    }
+}
+
+/// Surimpression de la toiture `roof_id` sélectionnée : contour d'égout (REQ-03), et sur chaque
+/// pan une flèche descendante avec sa pente (REQ-04). Vide si la toiture n'est pas calculable.
+pub fn roof_overlay(
+    p: &Project,
+    level: &plancraft_model::Level,
+    roof_id: ProjectId,
+    unit: SlopeUnit,
+) -> Vec<Item> {
+    let Some(g) = plancraft_geom::roof::level_roofs(p, level)
+        .into_iter()
+        .find(|g| g.roof_id == roof_id)
+    else {
+        return Vec::new();
+    };
+    let item = |category: &str, line: Vec<Point>| Item {
+        text: None,
+        object_id: roof_id,
+        level_id: level.id,
+        category: category.into(),
+        version: fingerprint(&line),
+        shape: Shape::Polyline(line),
+        layers: Vec::new(),
+        stroke: true,
+    };
+    let mut out = Vec::new();
+    let mut contour = g.eave_outline();
+    if let Some(first) = contour.first().copied() {
+        contour.push(first);
+        out.push(item(ROOF_SELECTED, contour));
+    }
+    for pan in &g.pans {
+        let (Some(c), d) = (g.pan_label_point(pan), pan.downhill()) else {
+            continue;
+        };
+        if d == [0.0, 0.0] {
+            continue;
+        }
+        let h = SLOPE_ARROW / 2.0;
+        let (a, b) = (
+            [c[0] - d[0] * h, c[1] - d[1] * h],
+            [c[0] + d[0] * h, c[1] + d[1] * h],
+        );
+        out.push(item(ROOF_SLOPE, vec![a, b]));
+        // Pointe : deux traits à 30° de part et d'autre de la flèche, vers le bas du pan.
+        let k = SLOPE_ARROW / 5.0;
+        let (cs, sn) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
+        for s in [1.0, -1.0] {
+            let back = [-d[0] * cs - s * -d[1] * sn, -d[1] * cs + s * -d[0] * sn];
+            out.push(item(
+                ROOF_SLOPE,
+                vec![b, [b[0] + back[0] * k, b[1] + back[1] * k]],
+            ));
+        }
+        // Texte à côté de la flèche, sur la normale à gauche de la descente.
+        let side = [-d[1], d[0]];
+        let at = [
+            c[0] + side[0] * SLOPE_TEXT * 1.5,
+            c[1] + side[1] * SLOPE_TEXT * 1.5,
+        ];
+        let text = slope_text(pan.slope_deg, unit);
+        for line in crate::text::strokes(&text, at, SLOPE_TEXT, crate::text::Align::Center) {
+            out.push(item(ROOF_SLOPE, line));
+        }
+        out.push(crate::text::anchor_item(
+            level.id,
+            roof_id,
+            &text,
+            crate::text::anchor_points(&text, at, SLOPE_TEXT, crate::text::Align::Center),
+        ));
+    }
+    out
+}

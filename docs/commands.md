@@ -84,7 +84,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
-| Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.list`](#rooflist), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
+| Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.handles`](#roofhandles), [`roof.list`](#rooflist), [`roof.pick`](#roofpick), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
@@ -6800,7 +6800,9 @@ immobiles) : faîtages, arêtiers et noues en découlent.
 | `roof.delete` | write | Supprime une toiture ; les murs pignons reprennent leur hauteur. |
 | `roof.edge.set` | write | Fait d'un côté de la toiture un égout, un pignon ou une croupe ; la toiture suit alors le vrai contour des murs. |
 | `roof.generate` | write | Génère une toiture à deux ou quatre pans sur les murs extérieurs d'un niveau : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant. |
+| `roof.handles` | read | Renvoie les poignées de la toiture en vue plan : pente de chaque pan, débord de chaque côté et direction du faîtage, avec la commande et le champ que chacune règle. |
 | `roof.list` | read | Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face. |
+| `roof.pick` | read | Renvoie la toiture et le pan sous un point du plan d'un niveau. |
 | `roof.plane.update` | write | Règle un pan de toiture : pente (plus de 0 à 75°), débord d'égout et débord de rive ; faîtages, arêtiers et noues sont recalculés. |
 | `roof.restore` | write | Rétablit les toitures d'un niveau (annulation). |
 | `roof.update` | write | Modifie une toiture : forme, pente, direction du faîtage, débords, épaisseur, hauteur de base. |
@@ -6893,6 +6895,34 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_foun
 
 Schéma : [`commands/roof.generate.schema.json`](commands/roof.generate.schema.json)
 
+### `roof.handles`
+
+**read** : Renvoie les poignées de la toiture en vue plan : pente de chaque pan, débord de chaque côté et direction du faîtage, avec la commande et le champ que chacune règle.
+
+- En bref : entrée `{doc, roof_id}` ; sortie `{handles: [{kind, point, axis?, center?, command, field, step, base, scale?, range?, range_error?, unit, input, role, plane_index?, side?, value}]}`
+- Contrat du moteur de poignées de l'application (`kind` `slide` ou `rotate`, `command`, `field`, `input`), avec la valeur de départ `base` : la valeur envoyée au relâchement est absolue ; `role` : `slope` (une par pan, losange), `eave` ou `verge` (une par côté du contour, carré), `ridge` (toit simple à deux pans seulement, cercle de rotation)
+- Toiture simple : `roof.update` (`pitch_deg`, `eave_overhang`, `verge_overhang`, `ridge_direction_deg`) ; toiture par pans : `roof.plane.update` du côté (`slope_deg`, `eave_overhang_mm`, `verge_overhang_mm`)
+- Pas : pente 1°, débord 10 mm, faîtage 15° ; pente bornée à 75° (au-delà la borne est gardée et `invalid_slope` signalé)
+- Erreurs : `doc_not_found`, `roof_not_found`, `no_exterior_walls`
+- Story : S15.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `roof_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `handles` | tableau de RoofHandleOut | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
+
+Schéma : [`commands/roof.handles.schema.json`](commands/roof.handles.schema.json)
+
 ### `roof.list`
 
 **read** : Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face.
@@ -6919,6 +6949,34 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/roof.list.schema.json`](commands/roof.list.schema.json)
+
+### `roof.pick`
+
+**read** : Renvoie la toiture et le pan sous un point du plan d'un niveau.
+
+- En bref : entrée `{doc, level_id, point: [x, y]}` ; sortie `{roof_id?, plane_index?}` : toiture et pan sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; rien hors des toitures
+- L'application de bureau s'en sert pour sélectionner une toiture d'un clic en vue plan, quand le clic ne touche qu'une pièce ou rien (murs et objets gardent la priorité)
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S15.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui |  |
+| `point` | tableau de nombre | oui | Point du plan `[x, y]`, en mm. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `plane_index` | entier ou `null` (min 0) | non | Numéro du côté qui porte le pan sous le point. |
+| `roof_id` | texte ou `null` | non | Toiture sous le point, absente s'il n'y en a pas. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/roof.pick.schema.json`](commands/roof.pick.schema.json)
 
 ### `roof.plane.update`
 
