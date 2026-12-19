@@ -1,4 +1,5 @@
 //! Export IFC4 (S12.2) : écrivain écrit dans le projet, sans bibliothèque externe (INV-4).
+//! L'import (S12.3) vit dans [`parse`] (lecteur STEP) et [`read`] (reconstruction).
 //!
 //! - Hiérarchie projet, site, bâtiment, un étage par niveau (REQ-02).
 //! - Géométrie en extrusions de profils : murs (contour en plan, hauteur), dalles (contour,
@@ -10,6 +11,8 @@
 //! - Objets sans équivalent pris en charge ici (doublages) : `IfcBuildingElementProxy`, listés
 //!   dans le rapport (REQ-11).
 
+pub mod parse;
+pub mod read;
 pub mod step;
 
 use std::collections::{BTreeSet, HashMap};

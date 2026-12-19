@@ -58,6 +58,7 @@ pub mod history;
 pub mod i18n;
 pub mod i18n_catalog;
 pub mod icon;
+pub mod ifc_import;
 pub mod imported;
 pub mod io;
 pub mod kitchen;
