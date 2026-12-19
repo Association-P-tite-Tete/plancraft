@@ -1,12 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Annule la dernière opération du document (ou tout son groupe).",
+  "description": "Annule la dernière opération du document (ou tout son groupe) ; avec `to`, revient à l'opération désignée en annulant toutes les plus récentes.",
   "errors": [
     "command_not_found",
     "doc_not_found",
     "invalid_input",
     "io_error",
-    "nothing_to_undo"
+    "nothing_to_undo",
+    "op_not_found"
   ],
   "input": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -16,12 +17,21 @@
         "description": "Document visé.",
         "type": "string",
         "x-plancraft-mode": "simple"
+      },
+      "to": {
+        "default": null,
+        "description": "Retour ciblé (S14.11) : annule toutes les opérations plus récentes que celle-ci, qui reste\nappliquée. Sans `to`, annule la dernière opération (ou tout son groupe).",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
       }
     },
     "required": [
       "doc"
     ],
-    "title": "DocInput",
+    "title": "UndoInput",
     "type": "object",
     "x-plancraft-mode": "simple"
   },
@@ -30,8 +40,11 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
       "undone": {
-        "description": "Opération annulée (la plus récente du groupe).",
-        "type": "string"
+        "description": "Opérations annulées, de la plus récente à la plus ancienne.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
       }
     },
     "required": [

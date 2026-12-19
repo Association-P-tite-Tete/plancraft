@@ -44,6 +44,8 @@ pub enum LineKind {
     Cut,
     /// Trait de niveau (REQ-10), en tirets.
     Level,
+    /// Contour caché dans l'épaisseur d'un mur (linteau, S03.6/REQ-04), en tirets.
+    Hidden,
 }
 
 /// Trait du dessin.
@@ -187,23 +189,195 @@ pub fn cardinal(az: f64) -> usize {
 
 /// Dessin d'une élévation du projet (`lang` : format des altitudes).
 pub fn drawing(p: &Project, e: &Elevation, lang: &str) -> Result<Drawing, ElevationError> {
+    drawing_with(p, e, lang, &[])
+}
+
+/// Volume vertical posé dans le projet, fourni par l'appelant (meubles, appareils, points de
+/// service) : prisme d'un contour en plan entre deux altitudes absolues. Il cache ce qui est
+/// derrière lui et se dessine comme les murs.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Solid {
+    /// Objet dessiné (porté par ses traits).
+    pub object_id: Option<ProjectId>,
+    /// Contour en plan, en mm du niveau (au moins 3 sommets, sens indifférent).
+    pub ring: Vec<Point>,
+    /// Altitudes absolues du dessous et du dessus, en mm.
+    pub z0: f64,
+    pub z1: f64,
+}
+
+/// Dessin d'une élévation avec des volumes en plus des murs.
+pub fn drawing_with(
+    p: &Project,
+    e: &Elevation,
+    lang: &str,
+    solids: &[Solid],
+) -> Result<Drawing, ElevationError> {
     match e.kind {
         ElevationKind::Facade => {
             let az = e.azimuth.ok_or(ElevationError::Incomplete)?;
-            Ok(facade(p, az, e.depth, lang))
+            Ok(facade(p, az, e.depth, lang, solids))
         }
         ElevationKind::Interior => {
-            let (wall_id, side) = match (e.wall_id, e.side) {
-                (Some(w), Some(s)) => (w, s),
-                _ => return Err(ElevationError::Incomplete),
-            };
-            interior(p, wall_id, side, e.depth)
+            let view = interior_view(p, e)?;
+            Ok(interior(p, &view, e.depth, solids))
+        }
+    }
+}
+
+/// Repère d'une élévation intérieure : `u` du dessin et profondeur devant la face regardée.
+#[derive(Debug, Clone, PartialEq)]
+pub struct InteriorView {
+    /// Niveau du mur regardé.
+    pub level_id: ProjectId,
+    pub wall_id: ProjectId,
+    /// Droite de l'observateur (unitaire, horizontale).
+    pub right: Point,
+    /// Direction du regard, vers le mur (unitaire, horizontale).
+    pub look: Point,
+    /// `u` du bord gauche du dessin le long de `right` (avant le recalage à 0).
+    pub u0: f64,
+    /// Largeur dessinée `[u0, u1]` le long de `right`.
+    pub u_range: [f64; 2],
+    /// `look · p` de la face regardée.
+    pub face: f64,
+    /// `look · p` du plan de vue.
+    pub front: f64,
+    /// Sol et plafond dessinés, altitudes absolues en mm.
+    pub z: [f64; 2],
+    /// Épaisseur du mur regardé.
+    pub thickness: f64,
+}
+
+impl InteriorView {
+    /// Abscisse dans le dessin d'un point du niveau.
+    pub fn u(&self, q: Point) -> f64 {
+        dot(q, self.right) - self.u0
+    }
+
+    /// Distance d'un point du niveau devant la face regardée (positive côté observateur).
+    pub fn depth(&self, q: Point) -> f64 {
+        self.face - dot(q, self.look)
+    }
+}
+
+/// Repère de l'élévation intérieure `e` (erreur pour une façade).
+pub fn interior_view(p: &Project, e: &Elevation) -> Result<InteriorView, ElevationError> {
+    let (wall_id, side) = match (e.kind, e.wall_id, e.side) {
+        (ElevationKind::Interior, Some(w), Some(s)) => (w, s),
+        _ => return Err(ElevationError::Incomplete),
+    };
+    let (level, w) = p
+        .levels
+        .iter()
+        .find_map(|l| l.walls.iter().find(|w| w.id == wall_id).map(|w| (l, w)))
+        .ok_or(ElevationError::WallNotFound(wall_id))?;
+    let len = w.length().max(f64::MIN_POSITIVE);
+    let dir = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
+    let left = [-dir[1], dir[0]];
+    let bands = w.bands(&p.wall_types);
+    let (lo, hi) = (bands[0].lo, bands[bands.len() - 1].hi);
+    // Côté regardé : normale vers l'observateur, face du mur de ce côté.
+    let (n, face_off) = match side {
+        WallSide::Left => (left, hi),
+        WallSide::Right => ([-left[0], -left[1]], lo),
+    };
+    let frame = Frame::of([-n[0], -n[1]]);
+    let mid = [(w.start[0] + w.end[0]) / 2.0, (w.start[1] + w.end[1]) / 2.0];
+    let face_mid = [mid[0] + left[0] * face_off, mid[1] + left[1] * face_off];
+    let face_depth = dot(face_mid, frame.d);
+    // Pièce du côté regardé : elle borne le dessin en largeur et place le plan de vue.
+    let probe = [face_mid[0] + n[0] * 100.0, face_mid[1] + n[1] * 100.0];
+    let room = level
+        .rooms
+        .iter()
+        .find(|r| r.polygon.first().is_some_and(|ring| contains(ring, probe)));
+    let (u_range, front) = match room.and_then(|r| r.polygon.first()) {
+        Some(ring) => {
+            let us = ring.iter().map(|q| dot(*q, frame.r));
+            let (u0, u1) = us.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), u| {
+                (a.min(u), b.max(u))
+            });
+            let near = ring
+                .iter()
+                .map(|q| dot(*q, frame.d))
+                .fold(f64::INFINITY, f64::min);
+            ([u0, u1], near)
+        }
+        None => {
+            let a = dot(w.start, frame.r);
+            let b = dot(w.end, frame.r);
+            ([a.min(b), a.max(b)], face_depth - INTERIOR_FALLBACK_DEPTH)
+        }
+    };
+    let z0 = level.elevation;
+    let above = p
+        .levels
+        .iter()
+        .filter(|l| l.elevation > level.elevation)
+        .min_by(|a, b| a.elevation.total_cmp(&b.elevation));
+    let ceiling = match above {
+        Some(a) => (a.elevation - a.floor_thickness - z0).min(w.height),
+        None => w.height,
+    };
+    Ok(InteriorView {
+        level_id: level.id,
+        wall_id,
+        right: frame.r,
+        look: frame.d,
+        u0: u_range[0],
+        u_range,
+        face: face_depth,
+        front,
+        z: [z0, z0 + ceiling.max(1.0)],
+        thickness: w.thickness,
+    })
+}
+
+/// Faces et arêtes des volumes fournis.
+pub(crate) fn solids_into(
+    solids: &[Solid],
+    frame: &Frame,
+    faces: &mut Vec<Face>,
+    edges: &mut Vec<Edge>,
+) {
+    for s in solids {
+        let n = s.ring.len();
+        if n < 3 || s.z1 <= s.z0 {
+            continue;
+        }
+        let mut ring = s.ring.clone();
+        if signed_area(&ring) < 0.0 {
+            ring.reverse();
+        }
+        let (z0, z1) = (s.z0, s.z1);
+        for k in 0..n {
+            let (a, b) = (ring[k], ring[(k + 1) % n]);
+            edges.push(edge(frame, a, z0, a, z1, LineKind::Visible, s.object_id));
+            edges.push(edge(frame, a, z0, b, z0, LineKind::Visible, s.object_id));
+            edges.push(edge(frame, a, z1, b, z1, LineKind::Visible, s.object_id));
+            let e = [b[0] - a[0], b[1] - a[1]];
+            if e[0].hypot(e[1]) < 1e-9 {
+                continue;
+            }
+            // Sens trigonométrique : normale extérieure à droite du côté.
+            if dot([e[1], -e[0]], frame.d) >= -1e-9 {
+                continue;
+            }
+            faces.push(Face {
+                pts: vec![
+                    frame.p3(a, z0),
+                    frame.p3(b, z0),
+                    frame.p3(b, z1),
+                    frame.p3(a, z1),
+                ],
+            });
         }
     }
 }
 
 /// Façade tournée vers l'azimut `az` (REQ-01).
-fn facade(p: &Project, az: f64, depth: Option<f64>, lang: &str) -> Drawing {
+fn facade(p: &Project, az: f64, depth: Option<f64>, lang: &str, solids: &[Solid]) -> Drawing {
     let n = azimuth_normal(az);
     let mut frame = Frame::of([-n[0], -n[1]]);
     // Plan de vue contre le point le plus proche du bâtiment.
@@ -228,6 +402,7 @@ fn facade(p: &Project, az: f64, depth: Option<f64>, lang: &str) -> Drawing {
         walls(p, level, &frame, &mut faces, &mut edges);
         roofs(p, level, &frame, &mut faces, &mut edges);
     }
+    solids_into(solids, &frame, &mut faces, &mut edges);
     let clip = Clip {
         u: None,
         z: None,
@@ -286,73 +461,25 @@ fn nearest_depth(faces: &[Face]) -> f64 {
     }
 }
 
-/// Élévation intérieure du mur `wall_id` vue depuis son côté `side` (REQ-03).
-fn interior(
-    p: &Project,
-    wall_id: ProjectId,
-    side: WallSide,
-    depth: Option<f64>,
-) -> Result<Drawing, ElevationError> {
-    let (level, w) = p
+/// Élévation intérieure dans le repère `v` (REQ-03).
+fn interior(p: &Project, v: &InteriorView, depth: Option<f64>, solids: &[Solid]) -> Drawing {
+    let level = p
         .levels
         .iter()
-        .find_map(|l| l.walls.iter().find(|w| w.id == wall_id).map(|w| (l, w)))
-        .ok_or(ElevationError::WallNotFound(wall_id))?;
-    let len = w.length().max(f64::MIN_POSITIVE);
-    let dir = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
-    let left = [-dir[1], dir[0]];
-    let bands = w.bands(&p.wall_types);
-    let (lo, hi) = (bands[0].lo, bands[bands.len() - 1].hi);
-    // Côté regardé : normale vers l'observateur, face du mur de ce côté.
-    let (n, face_off) = match side {
-        WallSide::Left => (left, hi),
-        WallSide::Right => ([-left[0], -left[1]], lo),
-    };
-    let mut frame = Frame::of([-n[0], -n[1]]);
-    let mid = [(w.start[0] + w.end[0]) / 2.0, (w.start[1] + w.end[1]) / 2.0];
-    let face_mid = [mid[0] + left[0] * face_off, mid[1] + left[1] * face_off];
-    let face_depth = dot(face_mid, frame.d);
-    // Pièce du côté regardé : elle borne le dessin en largeur et place le plan de vue.
-    let probe = [face_mid[0] + n[0] * 100.0, face_mid[1] + n[1] * 100.0];
-    let room = level
-        .rooms
-        .iter()
-        .find(|r| r.polygon.first().is_some_and(|ring| contains(ring, probe)));
-    let (u_range, front) = match room.and_then(|r| r.polygon.first()) {
-        Some(ring) => {
-            let us = ring.iter().map(|q| dot(*q, frame.r));
-            let (u0, u1) = us.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), u| {
-                (a.min(u), b.max(u))
-            });
-            let near = ring
-                .iter()
-                .map(|q| dot(*q, frame.d))
-                .fold(f64::INFINITY, f64::min);
-            ([u0, u1], near)
-        }
-        None => {
-            let a = dot(w.start, frame.r);
-            let b = dot(w.end, frame.r);
-            ([a.min(b), a.max(b)], face_depth - INTERIOR_FALLBACK_DEPTH)
-        }
-    };
-    frame.front = front;
-    let z0 = level.elevation;
-    let above = p
-        .levels
-        .iter()
-        .filter(|l| l.elevation > level.elevation)
-        .min_by(|a, b| a.elevation.total_cmp(&b.elevation));
-    let ceiling = match above {
-        Some(a) => (a.elevation - a.floor_thickness - z0).min(w.height),
-        None => w.height,
-    };
-    let z1 = z0 + ceiling.max(1.0);
+        .find(|l| l.id == v.level_id)
+        .expect("niveau du repère");
+    let mut frame = Frame::of(v.look);
+    frame.front = v.front;
+    let u_range = v.u_range;
+    let [z0, z1] = v.z;
+    let face_depth = v.face;
+    let front = v.front;
     let mut faces = Vec::new();
     let mut edges = Vec::new();
     walls(p, level, &frame, &mut faces, &mut edges);
+    solids_into(solids, &frame, &mut faces, &mut edges);
     // Sans profondeur donnée : jusqu'au dos du mur regardé (ce qui est derrière est caché).
-    let limit = depth.unwrap_or(face_depth - front + w.thickness + 1.0);
+    let limit = depth.unwrap_or(face_depth - front + v.thickness + 1.0);
     let clip = Clip {
         u: Some(u_range),
         z: Some([z0, z1]),
@@ -377,7 +504,7 @@ fn interior(
     // Repère du dessin : u depuis le bord gauche de la pièce.
     shift_u(&mut d, -u0);
     d.bbox = bbox(&d.lines);
-    Ok(d)
+    d
 }
 
 /// Faces et arêtes des murs d'un niveau, ouvertures comprises.
@@ -391,8 +518,63 @@ pub(crate) fn roofs(
     edges: &mut Vec<Edge>,
 ) {
     for g in crate::roof::level_roofs(p, level) {
+        let id = Some(g.roof_id);
+        // Morceaux pleins : faces cachantes ; traits : bords libres (dessus et sous-face), joints
+        // entre pans et arêtes verticales des coins des bords.
         for (_, f) in g.faces() {
-            solid_face(&f, frame, Some(g.roof_id), faces, edges);
+            solid_face(&f, frame, id, faces, &mut Vec::new());
+        }
+        let segs = g.top_segments();
+        let line = |a: [f64; 3], b: [f64; 3]| {
+            edge(
+                frame,
+                [a[0], a[1]],
+                a[2],
+                [b[0], b[1]],
+                b[2],
+                LineKind::Visible,
+                id,
+            )
+        };
+        let close = |a: [f64; 3], b: [f64; 3]| {
+            (a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3 && (a[2] - b[2]).abs() < 1e-3
+        };
+        let unit = |a: [f64; 3], b: [f64; 3]| {
+            let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-12);
+            [d[0] / l, d[1] / l, d[2] / l]
+        };
+        let bnd: Vec<&crate::roof::TopSegment> = segs.iter().filter(|s| s.boundary).collect();
+        for s in &segs {
+            edges.push(line(s.a, s.b));
+            if !s.boundary {
+                continue;
+            }
+            let down = |q: [f64; 3]| [q[0], q[1], q[2] - s.vt];
+            edges.push(line(down(s.a), down(s.b)));
+            let corner = match bnd.iter().find(|o| close(o.a, s.b)) {
+                Some(nx) => {
+                    let (u, v) = (unit(s.a, s.b), unit(nx.a, nx.b));
+                    u[0] * v[0] + u[1] * v[1] + u[2] * v[2] < 1.0 - 1e-9
+                }
+                None => true,
+            };
+            if corner {
+                edges.push(line(s.b, down(s.b)));
+            }
+        }
+        for d in &g.dormers {
+            for (_, f) in &d.faces {
+                solid_face(f, frame, id, faces, edges);
+            }
+        }
+        for w in &g.windows {
+            let glass: Vec<[f64; 3]> = w
+                .outline
+                .iter()
+                .map(|q| [q[0], q[1], q[2] - 20.0])
+                .collect();
+            solid_face(&glass, frame, id, faces, &mut Vec::new());
         }
         for gb in &g.gables {
             for f in gb.faces() {
@@ -455,6 +637,7 @@ pub(crate) fn walls(
         .iter()
         .map(|w| Wall {
             openings: Vec::new(),
+            niches: Vec::new(),
             ..w.clone()
         })
         .collect();
@@ -466,7 +649,11 @@ pub(crate) fn walls(
             prism(w, poly, z0, z1, frame, faces, edges);
         }
         for o in &w.openings {
-            opening(p, w, o, z0, frame, faces, edges);
+            if o.kind.is_free() {
+                lintel(p, w, o, z0, frame, edges);
+            } else {
+                opening(p, w, o, z0, frame, faces, edges);
+            }
         }
     }
 }
@@ -484,19 +671,40 @@ fn prism(
     let len = w.length().max(f64::MIN_POSITIVE);
     let dir = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
     let s_of = |q: Point| dot([q[0] - w.start[0], q[1] - w.start[1]], dir);
-    let holes: Vec<[f64; 4]> = w
+    // Trous : baies sur toute l'épaisseur, niches sur leur face (S03.6).
+    let holes: Vec<Hole> = w
         .openings
         .iter()
-        .map(|o| {
-            [
+        .map(|o| Hole {
+            rect: [
                 o.offset,
                 z0 + o.sill,
                 o.offset + o.width,
-                z0 + o.sill + o.height,
-            ]
+                z0 + o.head_height(),
+            ],
+            id: o.id,
+            profile: o
+                .profile(ARCH_SEGMENTS)
+                .into_iter()
+                .map(|[s, z]| [s, z0 + z])
+                .collect(),
+            side: None,
+            depth: 0.0,
         })
+        .chain(w.niches.iter().map(|n| Hole {
+            rect: [
+                n.offset,
+                z0 + n.sill,
+                n.offset + n.width,
+                z0 + n.sill + n.height,
+            ],
+            id: n.id,
+            profile: Vec::new(),
+            side: Some(n.side),
+            depth: n.depth,
+        }))
         .collect();
-    let hole_ids: Vec<ProjectId> = w.openings.iter().map(|o| o.id).collect();
+    let left = [-dir[1], dir[0]];
     let id = Some(w.id);
     let n = poly.len();
     for k in 0..n {
@@ -517,15 +725,19 @@ fn prism(
         }
         let along = (e[0] * dir[1] - e[1] * dir[0]).abs() / el < 1e-6;
         let (sa, sb) = (s_of(a), s_of(b));
-        let (face_holes, face_hole_ids): (Vec<[f64; 4]>, Vec<ProjectId>) = if along {
+        let side = if dot(out, left) > 0.0 {
+            WallSide::Left
+        } else {
+            WallSide::Right
+        };
+        let face_holes: Vec<&Hole> = if along {
             holes
                 .iter()
-                .zip(&hole_ids)
-                .filter(|(h, _)| h[2] > sa.min(sb) && h[0] < sa.max(sb))
-                .map(|(h, i)| (*h, *i))
-                .unzip()
+                .filter(|h| h.rect[2] > sa.min(sb) && h.rect[0] < sa.max(sb))
+                .filter(|h| h.side.is_none_or(|s| s == side))
+                .collect()
         } else {
-            (Vec::new(), Vec::new())
+            Vec::new()
         };
         let at = |s: f64| {
             if along && (sb - sa).abs() > 1e-9 {
@@ -550,7 +762,8 @@ fn prism(
         }
         // Face percée : rectangles autour des trous (faces) et contours des trous (arêtes).
         let (lo, hi) = (sa.min(sb), sa.max(sb));
-        for r in rects_around([lo, z0, hi, z1], &face_holes) {
+        let rects: Vec<[f64; 4]> = face_holes.iter().map(|h| h.rect).collect();
+        for r in rects_around([lo, z0, hi, z1], &rects) {
             faces.push(Face {
                 pts: vec![
                     frame.p3(at(r[0]), r[1]),
@@ -560,11 +773,55 @@ fn prism(
                 ],
             });
         }
-        // Contour du trou : il appartient à l'ouverture.
-        for (h, oid) in face_holes.iter().zip(&face_hole_ids) {
-            let oid = Some(*oid);
-            let (s0, s1) = (h[0].max(lo), h[2].min(hi));
-            let (h0, h1) = (h[1].max(z0), h[3].min(z1));
+        for h in &face_holes {
+            let oid = Some(h.id);
+            let r = h.rect;
+            let (s0, s1) = (r[0].max(lo), r[2].min(hi));
+            let (h0, h1) = (r[1].max(z0), r[3].min(z1));
+            // Haut cintré : écoinçons au-dessus de l'arc, en bandes verticales convexes.
+            if h.profile.len() > 4 {
+                let arc = &h.profile[2..];
+                for k in 0..arc.len() - 1 {
+                    let (p, q) = (arc[k], arc[k + 1]);
+                    faces.push(Face {
+                        pts: vec![
+                            frame.p3(at(q[0]), q[1]),
+                            frame.p3(at(p[0]), p[1]),
+                            frame.p3(at(p[0]), r[3]),
+                            frame.p3(at(q[0]), r[3]),
+                        ],
+                    });
+                }
+                let n = h.profile.len();
+                for k in 0..n {
+                    let (p, q) = (h.profile[k], h.profile[(k + 1) % n]);
+                    edges.push(edge(
+                        frame,
+                        at(p[0]),
+                        p[1],
+                        at(q[0]),
+                        q[1],
+                        LineKind::Visible,
+                        oid,
+                    ));
+                }
+                continue;
+            }
+            // Niche : fond de niche à sa profondeur, qui cache ce qui est derrière.
+            if h.side.is_some() {
+                let back = |s: f64| {
+                    let q = at(s);
+                    [q[0] - out[0] * h.depth, q[1] - out[1] * h.depth]
+                };
+                faces.push(Face {
+                    pts: vec![
+                        frame.p3(back(s0), h0),
+                        frame.p3(back(s1), h0),
+                        frame.p3(back(s1), h1),
+                        frame.p3(back(s0), h1),
+                    ],
+                });
+            }
             for (pa, za, pb, zb) in [
                 (s0, h0, s1, h0),
                 (s1, h0, s1, h1),
@@ -574,6 +831,56 @@ fn prism(
                 edges.push(edge(frame, at(pa), za, at(pb), zb, LineKind::Visible, oid));
             }
         }
+    }
+}
+
+/// Segments d'un haut cintré dessiné.
+const ARCH_SEGMENTS: usize = 24;
+
+/// Trou dans une face de mur : baie (`side` absent, toute l'épaisseur) ou niche.
+struct Hole {
+    /// `[s0, z0, s1, z1]` : emprise le long du tracé et en altitude.
+    rect: [f64; 4],
+    id: ProjectId,
+    /// Profil `[s, z]` d'une baie (haut cintré : plus de 4 points) ; vide pour une niche.
+    profile: Vec<[f64; 2]>,
+    side: Option<WallSide>,
+    depth: f64,
+}
+
+/// Linteau d'une ouverture libre (S03.6/REQ-04) : contour en tirets sur la face vue du mur, sur
+/// la largeur de la baie plus ses appuis.
+fn lintel(
+    p: &Project,
+    w: &Wall,
+    o: &plancraft_model::Opening,
+    z0: f64,
+    frame: &Frame,
+    edges: &mut Vec<Edge>,
+) {
+    let (Some(l), Some([s0, s1])) = (o.lintel, o.lintel_span()) else {
+        return;
+    };
+    let f = crate::WallFrame::of(w, &p.wall_types);
+    // Face tournée vers l'observateur : gauche (`hi`) si la normale du mur lui fait face.
+    let off = if dot(f.n, frame.d) < 0.0 { f.hi } else { f.lo };
+    let (h0, h1) = (z0 + o.head_height(), z0 + o.head_height() + l.height);
+    let id = Some(o.id);
+    for (pa, za, pb, zb) in [
+        (s0, h0, s1, h0),
+        (s1, h0, s1, h1),
+        (s1, h1, s0, h1),
+        (s0, h1, s0, h0),
+    ] {
+        edges.push(edge(
+            frame,
+            f.at(pa, off),
+            za,
+            f.at(pb, off),
+            zb,
+            LineKind::Hidden,
+            id,
+        ));
     }
 }
 
