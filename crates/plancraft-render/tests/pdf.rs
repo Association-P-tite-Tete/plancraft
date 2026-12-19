@@ -640,7 +640,9 @@ fn pdf_text(bytes: &[u8]) -> Option<String> {
     std::fs::create_dir_all(&dir).ok()?;
     let f = dir.join(format!("{}.pdf", bytes.len()));
     std::fs::write(&f, bytes).ok()?;
+    // UTF-8 imposé : la sortie par défaut suit la page de codes du système (Windows).
     let out = std::process::Command::new("pdftotext")
+        .args(["-enc", "UTF-8"])
         .arg(&f)
         .arg("-")
         .output()
