@@ -45,3 +45,6 @@ kitchen-appliance-kind-fridge = Réfrigérateur
 kitchen-appliance-kind-freezer = Congélateur
 kitchen-appliance-kind-dishwasher = Lave-vaisselle
 kitchen-appliance-kind-sink = Évier
+kitchen-elevations-summary = Crée une élévation intérieure cotée par mur portant des meubles de cuisine (les élévations déjà présentes sont gardées).
+kitchen-services-sync-summary = Liste les besoins électriques et en eau des appareils de cuisine sans point correspondant, crée en option les points manquants et les prises de plan de travail, et signale les points cachés par un meuble haut ou dans une découpe.
+kitchen-elevation-name = Élévation cuisine { $n }
