@@ -1,0 +1,60 @@
+{
+  "comment": "Exemple (S23.10) : règle à contrôle fictive, évaluée par rules.check.",
+  "rules": [
+    {
+      "id": "xx.safety.door_clear_width",
+      "country": "XX",
+      "domain": "safety",
+      "summary": {
+        "fr": "Exemple : largeur de passage minimale des portes.",
+        "en": "Example: minimum clear width of doors."
+      },
+      "check": {
+        "evaluator": "min",
+        "object": "door",
+        "property": "clear_width",
+        "parameter": "min_clear_width",
+        "severity": "warning"
+      },
+      "versions": [
+        {
+          "valid_from": "2024-01-01",
+          "parameters": {
+            "min_clear_width": {
+              "value": 800,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Code fictif de la construction du pays XX (exemple)",
+            "article": "SF-12",
+            "version": "2024-01-01",
+            "url": "https://example.org/xx/building-code"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "version en vigueur",
+          "date": "2026-12-19",
+          "parameters": {
+            "min_clear_width": 800
+          }
+        },
+        {
+          "name": "porte trop étroite",
+          "date": "2026-12-19",
+          "measure": 730,
+          "finding": true
+        },
+        {
+          "name": "porte assez large",
+          "date": "2026-12-19",
+          "measure": 830,
+          "finding": false
+        }
+      ]
+    }
+  ]
+}
