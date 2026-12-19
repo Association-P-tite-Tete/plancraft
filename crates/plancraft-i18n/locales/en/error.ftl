@@ -48,6 +48,7 @@ error-invalid-profile = Unknown regulatory profile: "{ $profile }". Allowed prof
 error-invalid-date = Invalid date: "{ $date }". Expected format: YYYY-MM-DD.
 error-template-name-taken = A template named "{ $name }" already exists.
 error-template-not-found = Template "{ $template_id }" does not exist.
+error-sample-unavailable = The sample project is not available ({ $detail }).
 error-cancelled = The command was stopped on request.
 error-input-required = The user must confirm before the command is applied.
 error-confirmation-declined = The proposal was declined: the project is unchanged.
