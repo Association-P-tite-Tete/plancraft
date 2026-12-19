@@ -19,6 +19,9 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-19 — S18.13 seuils RE2020 des extensions, relecture (#384)
+- `fr.thermal_new.extension_regime`, `fr.thermal_new.application_dates` : bornes strictes, version 2022 refaite (R. 172-3 historique, arrêté du 4 août 2021 art. 3 II), grille des surélévations de juillet 2026, dates d'application précisées ; sources Légifrance consultées le 2026-12-19 ; `verified` le 2026-12-19 (Association P'tite Tête).
+
 ## 2026-12-17 — S08.3 circuits et tableau électrique (#321)
 - `fr.electrical.circuits` : ajoutée, deux versions (avant et depuis le 2025-09-01), `unverified`
   (relecture humaine à faire, norme non lue par l'IA).
