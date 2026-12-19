@@ -19,7 +19,11 @@ fn replay(v: u32) -> Result<usize, String> {
     let mut ws = Workspace::new(Arc::new(SystemEnv::new()));
     let path = witness(v);
     let doc = reg
-        .execute("project.open", json!({"path": path.to_string_lossy()}), &mut ws)
+        .execute(
+            "project.open",
+            json!({"path": path.to_string_lossy()}),
+            &mut ws,
+        )
         .map_err(|e| format!("ouverture : {e:?}"))?
         .output["doc"]
         .as_str()
@@ -39,14 +43,28 @@ fn replay(v: u32) -> Result<usize, String> {
 #[test]
 fn req09_historique_v13_rejoue_apres_migration() {
     let ops = replay(13).unwrap();
-    assert!(ops > 10, "le témoin v13 porte un historique ({ops} opérations)");
+    assert!(
+        ops > 10,
+        "le témoin v13 porte un historique ({ops} opérations)"
+    );
 }
+
+/// Versions dont l'enregistrement perdait le plan DXF source d'un calque (`image/vnd.dxf` absent
+/// de l'archive, corrigé par S26.4) : leur historique ne peut plus rejouer `import.dxf`.
+const DXF_SOURCE_LOST: std::ops::RangeInclusive<u32> = 37..=48;
 
 #[test]
 fn req09_historiques_de_toutes_les_versions() {
-    let failures: Vec<String> = (1..=SCHEMA_VERSION)
-        .filter(|v| witness(*v).exists())
-        .filter_map(|v| replay(v).err().map(|e| format!("v{v:02} : {e}")))
-        .collect();
+    let mut failures = Vec::new();
+    for v in (1..=SCHEMA_VERSION).filter(|v| witness(*v).exists()) {
+        match replay(v) {
+            Ok(_) if DXF_SOURCE_LOST.contains(&v) => {
+                failures.push(format!("v{v:02} : rejoué, retirer de DXF_SOURCE_LOST"))
+            }
+            Ok(_) => {}
+            Err(e) if DXF_SOURCE_LOST.contains(&v) && e.contains("asset_not_found") => {}
+            Err(e) => failures.push(format!("v{v:02} : {e}")),
+        }
+    }
     assert!(failures.is_empty(), "{failures:#?}");
 }

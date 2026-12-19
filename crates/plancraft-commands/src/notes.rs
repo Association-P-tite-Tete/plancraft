@@ -312,7 +312,11 @@ impl Mutation<Workspace> for AnnotationText {
     }
 
     /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
-    fn recorded_input(&self, input: &serde_json::Value, output: &AnnotationOutput) -> serde_json::Value {
+    fn recorded_input(
+        &self,
+        input: &serde_json::Value,
+        output: &AnnotationOutput,
+    ) -> serde_json::Value {
         let mut v = input.clone();
         v["annotation_id"] = serde_json::Value::String(output.annotation_id.to_string());
         v
@@ -433,7 +437,11 @@ impl Mutation<Workspace> for AnnotationLeader {
     }
 
     /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
-    fn recorded_input(&self, input: &serde_json::Value, output: &AnnotationOutput) -> serde_json::Value {
+    fn recorded_input(
+        &self,
+        input: &serde_json::Value,
+        output: &AnnotationOutput,
+    ) -> serde_json::Value {
         let mut v = input.clone();
         v["annotation_id"] = serde_json::Value::String(output.annotation_id.to_string());
         v
@@ -511,7 +519,11 @@ impl Mutation<Workspace> for LegendCreate {
     }
 
     /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
-    fn recorded_input(&self, input: &serde_json::Value, output: &LegendOutput) -> serde_json::Value {
+    fn recorded_input(
+        &self,
+        input: &serde_json::Value,
+        output: &LegendOutput,
+    ) -> serde_json::Value {
         let mut v = input.clone();
         v["legend_id"] = serde_json::Value::String(output.legend_id.to_string());
         v

@@ -120,6 +120,7 @@
               "width": 900.0
             }
           ],
+          "reference": "core_interior",
           "start": [
             0.0,
             0.0

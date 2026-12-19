@@ -197,8 +197,11 @@ fn build_in(
     let out = tmp.join(witness_name(version));
     let script = script_for(steps, version, &corpus.join("scripts/files"), &out)?;
     let script_path = tmp.join("script.json");
-    std::fs::write(&script_path, serde_json::to_vec_pretty(&script).unwrap_or_default())
-        .map_err(|e| e.to_string())?;
+    std::fs::write(
+        &script_path,
+        serde_json::to_vec_pretty(&script).unwrap_or_default(),
+    )
+    .map_err(|e| e.to_string())?;
 
     let target = repo.join("target/corpus-format");
     let has_run = std::fs::read_to_string(tree.join("crates/plancraft-cli/src/main.rs"))

@@ -99,7 +99,11 @@ fn req06_version_sans_temoin_nommee() {
 fn req02_chaque_temoin_porte_les_champs_de_sa_version() {
     let fields = fields();
     let versions = fields["versions"].as_object().unwrap();
-    assert_eq!(versions.len() as u32, SCHEMA_VERSION, "fields.json à régénérer");
+    assert_eq!(
+        versions.len() as u32,
+        SCHEMA_VERSION,
+        "fields.json à régénérer"
+    );
     let mut absent = Vec::new();
     for (name, paths) in versions {
         let raw = raw_project(&corpus().join(format!("{name}.plancraft")));
@@ -118,7 +122,10 @@ fn req02_chaque_temoin_porte_les_champs_de_sa_version() {
             }
         }
     }
-    assert!(absent.is_empty(), "champs absents des témoins : {absent:#?}");
+    assert!(
+        absent.is_empty(),
+        "champs absents des témoins : {absent:#?}"
+    );
 }
 
 #[test]
