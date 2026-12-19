@@ -128,8 +128,16 @@ impl App {
                     "levels": if open { d.levels().ok() } else { None },
                     "inspector": if open { d.inspector().ok().flatten() } else { None },
                     "selection_count": selection_count,
+                    "panels": d.panels().unwrap_or_default(),
+                    "layout": d.layout().unwrap_or_default(),
                 })
             }
+            // Appel générique d'un panneau (S24.2/REQ-04, REQ-05) : même entrée, même sortie et
+            // mêmes erreurs que la coquille du bureau.
+            "ui_call" => d.ui_call(
+                text(args, "command")?,
+                args.get("args").cloned().unwrap_or(Value::Null),
+            )?,
             "ui_set_tool" => {
                 d.set_tool(text(args, "name")?)?;
                 Value::Null
@@ -171,7 +179,31 @@ impl App {
             "ui_blocks" => d.blocks()?,
             "ui_save_block" => d.save_block(text(args, "name")?)?,
             "ui_action" => self.action(text(args, "name")?)?,
+            // Dialogue Exporter et imprimer (S24.16) : mêmes appels que la coquille du bureau ;
+            // le chemin est un fichier du cœur que la page télécharge (REQ-05) ou imprime
+            // (REQ-10).
+            "ui_export_dialog" => serde_json::to_value(d.export_dialog()?).unwrap_or_default(),
+            "ui_export_start" => {
+                let req = serde_json::from_value(arg(args, "request")?.clone())
+                    .map_err(|_| invalid(BAD_ARGUMENT, "request"))?;
+                serde_json::to_value(d.export_start(req)?).unwrap_or_default()
+            }
+            "ui_export_status" => serde_json::to_value(d.export_status()).unwrap_or_default(),
+            "ui_export_cancel" => {
+                d.export_cancel();
+                Value::Null
+            }
+            "web_print" => {
+                let ids = args
+                    .get("sheetIds")
+                    .filter(|v| !v.is_null())
+                    .map(|v| serde_json::from_value(v.clone()))
+                    .transpose()
+                    .map_err(|_| invalid(BAD_ARGUMENT, "sheetIds"))?;
+                d.print_pdf(ids, text(args, "path")?)?
+            }
             "web_document" => json!(d.doc()),
+            "web_writes" => json!(d.writes(text(args, "command")?)),
             "web_execute" => d.execute(text(args, "name")?, arg(args, "input")?.clone())?,
             "web_open" => json!({ "doc": d.open(text(args, "path")?)? }),
             "web_save" => d.save(opt_text(args, "path"))?,

@@ -8,11 +8,13 @@
 //! - Un seul document par fenêtre.
 
 pub mod commandbar;
+pub mod export;
 pub mod gesture;
 pub mod handles;
 pub mod inspector;
 pub mod journal;
 pub mod lang;
+pub mod layout;
 pub mod log;
 pub mod openings;
 pub mod palette;
@@ -70,10 +72,15 @@ pub const UI_PREFIXES: &[&str] = &[
     "opening-handle-",
     "replace_all-",
     "web-",
+    "export-dialog-",
+    "export-format-",
+    "export-option-",
+    "export-value-",
+    "print-dialog-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
-const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit"];
+const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit", "ui.layout.set"];
 
 /// Distance d'accrochage et de fermeture de l'outil Mur, en pixels d'écran.
 const SNAP_PX: f64 = 8.0;
@@ -249,6 +256,8 @@ pub struct Desktop {
     hover: Vec<ProjectId>,
     /// Aperçu coté de l'ouverture proposée par un outil du métier Ouvertures (S24.4).
     opening_preview: Option<openings::Preview>,
+    /// Export en cours ou dernier export du dialogue Exporter (S24.16).
+    export: Arc<export::ExportJob>,
 }
 
 /// Traits dessinés par-dessus la vue (lignes brisées).
@@ -304,6 +313,7 @@ impl Desktop {
             summaries,
             hover: Vec::new(),
             opening_preview: None,
+            export: Arc::default(),
             lang: lang.to_owned(),
             doc: None,
             log: Arc::default(),

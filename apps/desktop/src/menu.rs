@@ -12,6 +12,8 @@ pub const FILE: &[(&str, &str, Option<&str>)] = &[
     ("open", "menu-file-open", Some("CmdOrCtrl+O")),
     ("save", "menu-file-save", Some("CmdOrCtrl+S")),
     ("save_as", "menu-file-save_as", Some("CmdOrCtrl+Shift+S")),
+    ("export", "menu-file-export", Some("CmdOrCtrl+E")),
+    ("print", "menu-file-print", Some("CmdOrCtrl+P")),
     ("close", "menu-file-close", Some("CmdOrCtrl+W")),
 ];
 pub const EDIT: &[(&str, &str, Option<&str>)] = &[

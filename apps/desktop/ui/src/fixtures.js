@@ -1,4 +1,5 @@
 // État d'application de test : un mur sélectionné, inspecteur de `wall.update`.
+import panelsData from "../../../../data/ui/panels.json";
 import palettes from "./palette.generated.json";
 export const strings = {
   "app-level": "Niveau",
@@ -114,6 +115,21 @@ export const wallForm = {
 /** Palettes du registre (générées par le test `s14_9_palette_de_l_interface_a_jour`). */
 export { palettes };
 
+/** Panneaux déclarés (data/ui/panels.json) tels que `ui.panels.list` les rend dans `mode`. */
+export function declaredPanels(mode = "advanced") {
+  return panelsData.panels
+    .filter((p) => mode === "advanced" || p.mode === "simple")
+    .map((p) => ({ id: p.id, component: p.component, name: strings[`panel-${p.id}-name`] ?? p.id, icon: p.icon, slot: p.slot, refresh: p.refresh }));
+}
+
+/** Disposition par défaut : panneaux déclarés ouverts, dans leur emplacement. */
+export function defaultLayout() {
+  const slots = { left: [], right: [], bottom: [] };
+  for (const p of panelsData.panels.filter((p) => p.open)) slots[p.slot].push(p.id);
+  const active = Object.fromEntries(Object.entries(slots).filter(([, ids]) => ids.length).map(([s, ids]) => [s, ids[0]]));
+  return { slots, active, sizes: {} };
+}
+
 export function appState(over = {}) {
   return {
     lang: "fr",
@@ -127,6 +143,8 @@ export function appState(over = {}) {
     levels: { levels: [{ level_id: "L0", name: "Rez-de-chaussée" }, { level_id: "L1", name: "Étage" }], active: "L1" },
     inspector: wallForm,
     selection_count: 1,
+    panels: declaredPanels(),
+    layout: defaultLayout(),
     ...over,
   };
 }

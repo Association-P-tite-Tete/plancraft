@@ -4,9 +4,11 @@
   // dans un canevas.
   import { onMount } from "svelte";
   import App from "../../desktop/ui/src/App.svelte";
+  import ExportDialog from "../../shared/ui/export/ExportDialog.svelte";
+  import { exporter } from "../../desktop/ui/src/lib/api.js";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
 
-  let { backend, strings, gpu, files, projects = [], onopenstored } = $props();
+  let { backend, strings, gpu, files, projects = [], onopenstored, dialog = null } = $props();
   let t = $derived(translator(strings));
 
   let host = $state();
@@ -67,6 +69,12 @@
   const typing = (el) => el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA");
   function keydown(e) {
     const mod = e.ctrlKey || e.metaKey;
+    if (mod && ["e", "p"].includes(e.key.toLowerCase())) {
+      // Exporter (Ctrl+E), Imprimer (Ctrl+P) : le dialogue de PlanCraft, pas celui de la page.
+      e.preventDefault();
+      act("ui_action", { name: e.key.toLowerCase() === "e" ? "export" : "print" });
+      return;
+    }
     if (mod && ["z", "y", "s", "o"].includes(e.key.toLowerCase())) {
       e.preventDefault();
       const k = e.key.toLowerCase();
@@ -142,6 +150,8 @@
     </button>
     <button type="button" data-file="save" onclick={() => files("save")}>{t("menu-file-save")}</button>
     <button type="button" data-file="save_as" onclick={() => files("save_as")}>{t("menu-file-save_as")}</button>
+    <button type="button" data-file="export" onclick={() => act("ui_action", { name: "export" })}>{t("menu-file-export")}</button>
+    <button type="button" data-file="print" onclick={() => act("ui_action", { name: "print" })}>{t("menu-file-print")}</button>
     <span class="spacer"></span>
     <span class="local" title={t("web-local-hint")}>{t("web-local")}</span>
   </header>
@@ -177,6 +187,11 @@
   </main>
   <aside class="side"><App panel="side" /></aside>
   <footer class="status"><App panel="status" /></footer>
+  {#if dialog}
+    <div class="modal" role="dialog" aria-modal="true">
+      {#key dialog}<ExportDialog {exporter} {t} mode={dialog} />{/key}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -200,4 +215,5 @@
   .side { grid-area: side; min-height: 0; overflow: hidden; }
   .status { grid-area: status; }
   .error { position: absolute; bottom: 4px; left: 8px; z-index: 1; }
+  .modal { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 30%, transparent); }
 </style>
