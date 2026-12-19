@@ -5,15 +5,14 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
-# Jobs macOS (rust, desktop) : l'organisation n'a que 5 machines macOS simultanées. Ils tournent sur
-# main, au lancement manuel et sur une PR prête (pas brouillon) : passer la PR en « prête » les lance
-# avant la fusion. Une PR brouillon ne teste que Linux et Windows. Le contrôle requis « rust » reste
-# le même : il agrège les jobs réellement lancés.
+# Jobs macOS (rust, desktop) : l'organisation n'a que quelques machines macOS simultanées et la file
+# bloquait toutes les fusions. Ils tournent seulement sur main (après fusion) et au lancement manuel
+# (workflow_dispatch sur une branche) ; les PR ne testent que Linux et Windows. Le contrôle requis
+# « rust » reste le même : il agrège les jobs réellement lancés.
 # Condition répétée dans les matrices (le contexte env n'y est pas disponible) :
-#   github.event_name != 'pull_request' || !github.event.pull_request.draft
+#   github.event_name != 'pull_request'
 
 # Une seule exécution par branche ou PR : une nouvelle poussée annule la précédente.
 concurrency:
@@ -27,13 +26,13 @@ env:
   WASM_CRATES: "-p plancraft-model -p plancraft-geom -p plancraft-rules -p plancraft-commands -p plancraft-render"
 
 jobs:
-  # fmt + clippy + test sur les trois systèmes (S00.1/REQ-03 à REQ-06 ; macOS hors PR brouillon).
+  # fmt + clippy + test sur les trois systèmes (S00.1/REQ-03 à REQ-06 ; macOS sur main seulement).
   build:
     name: rust (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((github.event_name != 'pull_request' || !github.event.pull_request.draft) && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+        os: ${{ fromJSON(github.event_name != 'pull_request' && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     # L'image ubuntu-latest est passée à Ubuntu 26.04 (2026-12-07) sans dépôt Ubuntu pour apt :
     # mesa-vulkan-drivers (lavapipe) ne s'installe plus. Ubuntu 24.04 garde le nom du contrôle
     # requis, « rust (ubuntu-latest) », en attendant que l'image 26.04 le fournisse.
@@ -164,15 +163,15 @@ jobs:
           done
 
   # Application de bureau (S14.1) : workspace à part (apps/desktop), panneaux Svelte testés, paquets
-  # des trois systèmes produits (REQ-01 ; macOS hors PR brouillon) et essai de démarrage réel (REQ-02 à REQ-07,
+  # des trois systèmes produits (REQ-01 ; macOS sur main seulement) et essai de démarrage réel (REQ-02 à REQ-07,
   # REQ-09) : sous Linux dans Xvfb avec un scénario souris et clavier, sous macOS sans scénario.
   desktop:
     name: desktop (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        # Linux et Windows toujours ; macOS ajouté hors PR brouillon (voir en tête du fichier).
-        include: ${{ fromJSON((github.event_name != 'pull_request' || !github.event.pull_request.draft) && '[{"os":"ubuntu-24.04","bundles":"deb,appimage","target":""},{"os":"windows-latest","bundles":"msi,nsis","target":""},{"os":"macos-latest","bundles":"app,dmg","target":"universal-apple-darwin"}]' || '[{"os":"ubuntu-24.04","bundles":"deb,appimage","target":""},{"os":"windows-latest","bundles":"msi,nsis","target":""}]') }}
+        # Linux et Windows toujours ; macOS ajouté hors PR (voir en tête du fichier).
+        include: ${{ fromJSON(github.event_name != 'pull_request' && '[{"os":"ubuntu-24.04","bundles":"deb,appimage","target":""},{"os":"windows-latest","bundles":"msi,nsis","target":""},{"os":"macos-latest","bundles":"app,dmg","target":"universal-apple-darwin"}]' || '[{"os":"ubuntu-24.04","bundles":"deb,appimage","target":""},{"os":"windows-latest","bundles":"msi,nsis","target":""}]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
