@@ -24,6 +24,7 @@ fn wall(n: u128, a: Point, b: Point) -> Wall {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        niches: Vec::new(),
     }
 }
 
@@ -40,6 +41,8 @@ fn opening(n: u128, offset: f64, width: f64, height: f64, sill: f64) -> Opening 
         sill,
         shutter: None,
         setting: None,
+        arch: None,
+        lintel: None,
     }
 }
 
