@@ -134,6 +134,9 @@ pub struct CreateInput {
     /// Électroménager (S10.3), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appliances: Option<Vec<plancraft_model::Appliance>>,
+    /// Zones de revêtement mural (S03.9), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_finish_zones: Option<Vec<plancraft_model::WallFinishZone>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -203,6 +206,7 @@ impl Mutation<Workspace> for LevelCreate {
             roofs: input.roofs.unwrap_or_default(),
             worktops: input.worktops.unwrap_or_default(),
             appliances: input.appliances.unwrap_or_default(),
+            wall_finish_zones: input.wall_finish_zones.unwrap_or_default(),
         };
         check_overlap(p, &level)?;
         p.levels.push(level);
@@ -431,6 +435,8 @@ impl Mutation<Workspace> for LevelDelete {
                     roofs: (!level.roofs.is_empty()).then_some(level.roofs),
                     worktops: (!level.worktops.is_empty()).then_some(level.worktops),
                     appliances: (!level.appliances.is_empty()).then_some(level.appliances),
+                    wall_finish_zones: (!level.wall_finish_zones.is_empty())
+                        .then_some(level.wall_finish_zones),
                 },
             ),
         })

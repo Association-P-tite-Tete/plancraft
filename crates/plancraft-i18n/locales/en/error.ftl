@@ -120,3 +120,6 @@ error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
 error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
+error-zone-out-of-wall = The zone goes beyond the face of wall "{ $wall_id }" (length { $length } mm, height { $height } mm).
+error-walls-not-contiguous = Wall "{ $wall_id }" does not touch the previous one: a zone only continues across adjoining walls.
+error-zone-not-found = Wall covering zone "{ $zone_id }" does not exist.
