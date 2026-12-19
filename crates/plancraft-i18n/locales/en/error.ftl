@@ -55,7 +55,11 @@ error-invalid-continuation = The confirmation continuation is invalid or was alt
 error-project-changed = The project changed since the confirmation request: a new request is issued.
 error-test-failure = Simulated failure at step { $step }.
 error-parcel-not-closed = The outline entered as lengths does not close: gap of { $gap_mm } mm (tolerance { $tolerance_mm } mm).
-error-parcel-not-found = The project has no parcel.
+error-parcel-not-found = { $source ->
+    [cadastre] No cadastral parcel matches “{ $query }”.
+   *[other] The project has no parcel.
+}
+error-cadastre-unreachable = The cadastre service ({ $service }) is not responding: check the Internet connection, then try again.
 error-invalid-length = Cannot read “{ $text }”: type a positive length or a simple calculation, such as 350-7 or 120/2.
 error-phase-not-applicable = Object "{ $object_id }" has no phase here: a room follows its walls, and a floor tied to a level or a room cannot be deleted.
 error-device-not-found = Electrical device "{ $device_id }" does not exist.
@@ -165,4 +169,5 @@ error-render-too-large = Render too large: { $width } × { $height } pixels requ
 error-unknown-trade = Tool “{ $tool }” of command “{ $command }” declares an unknown trade: “{ $trade }”.
 error-unknown-icon = Tool “{ $tool }” of command “{ $command }” declares an icon missing from the manifest: “{ $icon }”.
 error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $command }”).
+error-tool-not-found = No tool “{ $tool }” in the registry.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
