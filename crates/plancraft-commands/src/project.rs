@@ -71,6 +71,11 @@ pub trait Env: Send + Sync {
         let _ = (bytes, to);
         Err(crate::dxf::converter_missing())
     }
+    /// Lit une ressource d'un service public en ligne (requête GET, `https` seulement, sans
+    /// clé ni identifiant : S20.2/REQ-06). Sans accès au réseau fourni par l'hôte : `io_error`.
+    fn http_get(&self, url: &str) -> Result<Vec<u8>, IoError> {
+        Err(IoError::unsupported(url))
+    }
 }
 
 /// Clé du stockage de l'application acceptée : relative, sans `..`, `\` ni `:`.
@@ -320,6 +325,10 @@ impl Env for SystemEnv {
         crate::dxf::run_converter(&program, bytes, to, crate::dxf::CONVERTER_TIMEOUT)
     }
 
+    fn http_get(&self, url: &str) -> Result<Vec<u8>, IoError> {
+        crate::http::get(url)
+    }
+
     fn random_bytes(&self) -> [u8; 10] {
         use std::hash::{BuildHasher, Hasher};
         use std::sync::atomic::{AtomicU64, Ordering};
@@ -414,6 +423,8 @@ pub struct Workspace {
     pub ui_theme: Option<crate::theme::Theme>,
     /// Thème du système, fourni par l'hôte (sombre ou non) : résout le thème `system`.
     pub system_dark: bool,
+    /// Outil actif de l'application (S14.10), partagé par l'interface, la CLI et l'agent.
+    pub active_tool: Option<crate::active_tool::ActiveTool>,
     /// Opérations d'historique gardées en mémoire par document (S01.3/REQ-12).
     pub history_limit: usize,
     /// Réglages de la sauvegarde automatique (S01.7).
@@ -440,6 +451,7 @@ impl Workspace {
             ui_mode: None,
             ui_theme: None,
             system_dark: false,
+            active_tool: None,
             history_limit: DEFAULT_HISTORY_LIMIT,
             autosave: AutosaveSettings::default(),
             next_doc: 1,
@@ -746,6 +758,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::sheet::register(reg)?;
     crate::titleblock::register(reg)?;
     crate::site::register(reg)?;
+    crate::cadastre::register(reg)?;
     crate::dimension::register(reg)?;
     crate::annotation::register(reg)?;
     crate::notes::register(reg)?;
@@ -763,6 +776,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::variant::register(reg)?;
     crate::dxf::register(reg)?;
     crate::selection::register(reg)?;
+    crate::active_tool::register(reg)?;
     crate::history::register(reg)
 }
 
