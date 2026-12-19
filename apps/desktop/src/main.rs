@@ -203,6 +203,15 @@ fn ui_type_length(shell: tauri::State<'_, Arc<Shell>>, text: String) -> Result<(
     r.map_err(err)
 }
 
+/// Outil exécuté d'un geste, bouton Appliquer de la barre de commande (plan de travail,
+/// crédence, toiture).
+#[tauri::command]
+fn ui_apply_tool(shell: tauri::State<'_, Arc<Shell>>) -> Result<(), String> {
+    let r = shell.desktop().apply_tool();
+    shell.refresh();
+    r.map_err(err)
+}
+
 /// Bascule simple / avancé (S14.3/REQ-01), sans recharger la fenêtre.
 #[tauri::command]
 fn ui_set_mode(shell: tauri::State<'_, Arc<Shell>>, mode: String) -> Result<(), String> {
@@ -332,6 +341,7 @@ fn main() {
             ui_set_tool,
             ui_set_tool_param,
             ui_type_length,
+            ui_apply_tool,
             ui_set_mode,
             ui_set_level,
             ui_set_property,
