@@ -3,12 +3,11 @@
 //! `site.set_location` enregistre latitude, longitude et fuseau horaire ; `sun.set` choisit
 //! l'instant (heure locale du projet) dont le soleil éclaire la vue 3D. La position du soleil
 //! vient de [`plancraft_geom::sun`] (algorithme public de la NOAA) ; les fuseaux de la base
-//! publique IANA (`chrono-tz`). Les deux commandes s'annulent par `site.restore`.
+//! publique IANA (embarquée par `jiff`). Les deux commandes s'annulent par `site.restore`.
 
-use std::str::FromStr;
-
-use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone};
-use chrono_tz::Tz;
+use jiff::civil::{Date, DateTime};
+use jiff::tz::TimeZone as Tz;
+use jiff::Timestamp;
 use plancraft_geom::sun::{self as geom, SunPosition};
 use plancraft_model::{Location, Site, SunSetting};
 use schemars::JsonSchema;
@@ -18,9 +17,6 @@ use crate::command::Example;
 use crate::project::Workspace;
 use crate::site::restore;
 use crate::{CommandError, CommandInfo, Done, Mutation, Registry};
-
-/// Formats acceptés d'une date et heure locales.
-const LOCAL_FORMATS: [&str; 2] = ["%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M"];
 
 fn invalid_location(field: &str) -> CommandError {
     CommandError::new("invalid_location")
@@ -68,40 +64,43 @@ pub fn default_timezone(lat: f64, lon: f64) -> String {
     }
 }
 
+/// Fuseau IANA de nom `name`, s'il est connu.
+pub fn time_zone(name: &str) -> Option<Tz> {
+    Tz::get(name.trim()).ok()
+}
+
 /// Instant UTC (millisecondes Unix) d'une date et heure locales du fuseau `tz`. Une heure sautée
-/// au passage à l'heure d'été est prise une heure plus tard ; une heure répétée, à sa première
-/// occurrence. Une date avec décalage explicite (`…+02:00`, `…Z`) est prise telle quelle.
-pub fn instant(datetime: &str, tz: Tz) -> Option<i64> {
-    if let Ok(d) = DateTime::parse_from_rfc3339(datetime) {
-        return Some(d.timestamp_millis());
+/// au passage à l'heure d'été est décalée d'autant (2 h 30 devient 3 h 30) ; une heure répétée
+/// est prise à sa première occurrence. Une date avec décalage explicite (`…+02:00`, `…Z`) est
+/// prise telle quelle.
+pub fn instant(datetime: &str, tz: &Tz) -> Option<i64> {
+    if !datetime.contains('T') {
+        return None;
     }
-    let naive = LOCAL_FORMATS
-        .iter()
-        .find_map(|f| NaiveDateTime::parse_from_str(datetime, f).ok())?;
-    tz.from_local_datetime(&naive)
-        .earliest()
-        .or_else(|| {
-            tz.from_local_datetime(&(naive + chrono::Duration::hours(1)))
-                .earliest()
-        })
-        .map(|d| d.timestamp_millis())
+    if let Ok(t) = datetime.parse::<Timestamp>() {
+        return Some(t.as_millisecond());
+    }
+    let dt: DateTime = datetime.parse().ok()?;
+    let t = tz.to_ambiguous_timestamp(dt).compatible().ok()?;
+    Some(t.as_millisecond())
 }
 
 /// Heure locale normalisée `AAAA-MM-JJTHH:MM:SS` d'une saisie, dans le fuseau `tz`.
-fn local_text(datetime: &str, tz: Tz) -> Option<String> {
-    let t = instant(datetime, tz)?;
-    let d = tz.timestamp_millis_opt(t).single()?;
-    Some(d.format("%Y-%m-%dT%H:%M:%S").to_string())
+fn local_text(datetime: &str, tz: &Tz) -> Option<String> {
+    let t = Timestamp::from_millisecond(instant(datetime, tz)?).ok()?;
+    Some(tz.to_datetime(t).strftime("%Y-%m-%dT%H:%M:%S").to_string())
 }
 
 /// Fuseau d'une position enregistrée (Europe/Paris si le nom n'est plus connu).
 pub fn zone(location: &Location) -> Tz {
-    Tz::from_str(&location.timezone).unwrap_or(chrono_tz::Europe::Paris)
+    time_zone(&location.timezone)
+        .or_else(|| time_zone("Europe/Paris"))
+        .unwrap_or(Tz::UTC)
 }
 
 /// Position du soleil à `datetime` (heure locale du projet) au lieu `location`.
 pub fn position_at(location: &Location, datetime: &str) -> Option<SunPosition> {
-    let t = instant(datetime, zone(location))?;
+    let t = instant(datetime, &zone(location))?;
     Some(geom::position(t, location.lat, location.lon))
 }
 
@@ -111,8 +110,8 @@ pub fn site_sun(site: &Site) -> Option<SunPosition> {
 }
 
 /// Date locale `AAAA-MM-JJ` valide.
-pub fn parse_date(date: &str) -> Option<NaiveDate> {
-    NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()
+pub fn parse_date(date: &str) -> Option<Date> {
+    date.parse().ok()
 }
 
 fn round3(v: f64) -> f64 {
@@ -169,10 +168,9 @@ impl Mutation<Workspace> for SetLocation {
             return Err(invalid_location("lon"));
         }
         let timezone = match input.timezone {
-            Some(t) => Tz::from_str(t.trim())
-                .map_err(|_| invalid_location("timezone"))?
-                .name()
-                .to_owned(),
+            Some(t) => time_zone(&t)
+                .and_then(|z| z.iana_name().map(str::to_owned))
+                .ok_or_else(|| invalid_location("timezone"))?,
             None => default_timezone(input.lat, input.lon),
         };
         // Un millionième de degré : environ 0,1 m.
@@ -245,7 +243,7 @@ impl Mutation<Workspace> for SunSet {
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let location = p.site.location.clone().ok_or_else(location_missing)?;
         let tz = zone(&location);
-        let datetime = local_text(input.datetime.trim(), tz)
+        let datetime = local_text(input.datetime.trim(), &tz)
             .ok_or_else(|| invalid(Self::NAME, "/datetime", "expected_local_datetime"))?;
         let pos = position_at(&location, &datetime).expect("heure normalisée");
         let before = p.site.clone();
@@ -292,13 +290,13 @@ mod tests {
         assert_eq!(default_timezone(35.7, 139.7), "Etc/GMT-9");
         assert_eq!(default_timezone(51.5, -0.1), "Etc/UTC");
         for (lat, lon) in [(47.32, 5.04), (40.7, -74.0), (35.7, 139.7), (0.0, 179.9)] {
-            assert!(Tz::from_str(&default_timezone(lat, lon)).is_ok());
+            assert!(time_zone(&default_timezone(lat, lon)).is_some());
         }
     }
 
     #[test]
     fn heures_locales() {
-        let paris = chrono_tz::Europe::Paris;
+        let paris = &time_zone("Europe/Paris").unwrap();
         // Heure d'été : UTC+2.
         let t = instant("2026-06-21T14:00", paris).unwrap();
         assert_eq!(t, instant("2026-06-21T12:00:00Z", paris).unwrap());

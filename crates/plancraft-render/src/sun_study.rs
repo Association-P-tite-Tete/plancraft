@@ -4,7 +4,7 @@
 //! instant ; le projet n'est pas modifié (l'instant réglé par `sun.set` reste). Les images sont
 //! écrites en PNG dans un dossier existant, nommées `sun-AAAA-MM-JJ-HHMM.png`.
 
-use chrono::{NaiveTime, Timelike};
+use jiff::civil::Time;
 use plancraft_commands::sun::{parse_date, position_at};
 use plancraft_commands::view3d::{view3d, DEFAULT_VIEW_3D};
 use plancraft_commands::{CommandError, CommandInfo, Query, Workspace};
@@ -104,19 +104,21 @@ fn invalid(path: &str, detail: &str) -> CommandError {
         .at(path.to_owned())
 }
 
-fn time(text: &str, path: &str) -> Result<NaiveTime, CommandError> {
-    NaiveTime::parse_from_str(text.trim(), "%H:%M").map_err(|_| invalid(path, "expected_hh_mm"))
+fn time(text: &str, path: &str) -> Result<Time, CommandError> {
+    let t = text.trim();
+    let ok = t.len() == 5 && t.as_bytes()[2] == b':';
+    t.parse::<Time>()
+        .ok()
+        .filter(|_| ok)
+        .ok_or_else(|| invalid(path, "expected_hh_mm"))
 }
 
 /// Heures locales des images : de `from` à `to` compris, au pas `step` minutes.
-pub fn times(from: NaiveTime, to: NaiveTime, step: u32) -> Vec<NaiveTime> {
-    let (a, b) = (
-        from.num_seconds_from_midnight() / 60,
-        to.num_seconds_from_midnight() / 60,
-    );
-    (a..=b)
+pub fn times(from: Time, to: Time, step: u32) -> Vec<Time> {
+    let minutes = |t: Time| i32::from(t.hour()) * 60 + i32::from(t.minute());
+    (minutes(from)..=minutes(to))
         .step_by(step.max(1) as usize)
-        .filter_map(|m| NaiveTime::from_hms_opt(m / 60, m % 60, 0))
+        .filter_map(|m| Time::new((m / 60) as i8, (m % 60) as i8, 0, 0).ok())
         .collect()
 }
 
@@ -159,7 +161,7 @@ impl Query<Workspace> for SunStudy {
         let r = guard.as_mut().expect("rendu créé");
         let mut images = Vec::with_capacity(hours.len());
         for (k, t) in hours.iter().enumerate() {
-            let datetime = format!("{}T{}", date.format("%Y-%m-%d"), t.format("%H:%M:%S"));
+            let datetime = format!("{}T{}", date.strftime("%Y-%m-%d"), t.strftime("%H:%M:%S"));
             let pos = position_at(&location, &datetime).expect("heure valide");
             p.site.sun = Some(SunSetting {
                 datetime: datetime.clone(),
@@ -167,8 +169,8 @@ impl Query<Workspace> for SunStudy {
             let img = r.render_3d_with(&p, &view, &cam, size, true);
             let path = format!(
                 "{dir}/sun-{}-{}.png",
-                date.format("%Y-%m-%d"),
-                t.format("%H%M")
+                date.strftime("%Y-%m-%d"),
+                t.strftime("%H%M")
             );
             ws.env()
                 .write_file_atomic(&path, &img.to_png())
@@ -179,7 +181,7 @@ impl Query<Workspace> for SunStudy {
                         .at("/dir")
                 })?;
             images.push(StudyImage {
-                time: t.format("%H:%M").to_string(),
+                time: t.strftime("%H:%M").to_string(),
                 path,
                 azimuth_deg: (pos.azimuth_deg * 1000.0).round() / 1000.0,
                 elevation_deg: (pos.elevation_deg * 1000.0).round() / 1000.0,
