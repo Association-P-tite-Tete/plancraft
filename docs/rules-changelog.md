@@ -19,6 +19,9 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-19 — S18.12 tri des déchets de chantier (#368)
+- `fr.waste.sorting_streams`, `fr.waste.sorting_exemptions`, `fr.waste.quote_content`, `fr.waste.deposit_slip`, `fr.waste.register`, `fr.waste.hazardous_tracking` : ajoutées (code de l'environnement, Légifrance, consulté le 2026-12-19) ; relues sans correction, `verified` le 2026-12-19 (Association P'tite Tête).
+
 ## 2026-12-17 — S08.3 circuits et tableau électrique (#321)
 - `fr.electrical.circuits` : ajoutée, deux versions (avant et depuis le 2025-09-01), `unverified`
   (relecture humaine à faire, norme non lue par l'IA).
