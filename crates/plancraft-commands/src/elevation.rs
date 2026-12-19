@@ -120,14 +120,18 @@ fn free_name(p: &Project, base: &str, taken: &[String]) -> String {
         .expect("nom libre")
 }
 
-/// Dessin d'une élévation, erreurs du registre.
+/// Dessin d'une élévation, erreurs du registre ; une élévation intérieure montre aussi la
+/// cuisine posée contre le mur (S10.4).
 pub fn drawing(p: &Project, e: &Elevation) -> Result<Drawing, CommandError> {
-    elevation::drawing(p, e, &p.language).map_err(|err| match err {
+    let solids = crate::kitchen_services::solids(p, e);
+    let mut d = elevation::drawing_with(p, e, &p.language, &solids).map_err(|err| match err {
         ElevationError::WallNotFound(id) => wall_not_found(id),
         ElevationError::Incomplete => CommandError::new("invalid_project")
             .param("field", "/elevations")
             .param("elevation_id", e.id.to_string()),
-    })
+    })?;
+    crate::kitchen_services::overlay(p, e, &mut d);
+    Ok(d)
 }
 
 // --- elevation.restore (inverse commun) --------------------------------------------------------
