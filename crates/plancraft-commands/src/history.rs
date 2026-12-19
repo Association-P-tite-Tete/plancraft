@@ -110,6 +110,11 @@ impl History {
         self.len() == 0
     }
 
+    /// Nombre d'opérations appliquées (non annulées), blocs hors mémoire compris.
+    pub fn applied(&self) -> usize {
+        self.spilled.iter().map(|c| c.len).sum::<usize>() + self.cursor
+    }
+
     /// Nombre d'opérations gardées en mémoire.
     pub fn in_memory(&self) -> usize {
         self.ops.len()
@@ -374,19 +379,35 @@ fn parse<T: serde::de::DeserializeOwned>(input: Value) -> Result<T, CommandError
         .map_err(|e| CommandError::new(crate::codes::INVALID_INPUT).param("detail", e.to_string()))
 }
 
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UndoInput {
+    /// Document visé.
+    pub doc: String,
+    /// Retour ciblé (S14.11) : annule toutes les opérations plus récentes que celle-ci, qui reste
+    /// appliquée. Sans `to`, annule la dernière opération (ou tout son groupe).
+    #[serde(default)]
+    pub to: Option<String>,
+}
+
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct UndoOutput {
-    /// Opération annulée (la plus récente du groupe).
-    pub undone: String,
+    /// Opérations annulées, de la plus récente à la plus ancienne.
+    pub undone: Vec<String>,
 }
 
 pub struct HistoryUndo;
 impl CommandInfo for HistoryUndo {
-    type Input = DocInput;
+    type Input = UndoInput;
     type Output = UndoOutput;
     const NAME: &'static str = "history.undo";
     const SUMMARY_KEY: &'static str = "history-undo-summary";
-    const ERRORS: &'static [&'static str] = &["doc_not_found", "nothing_to_undo", "io_error"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "nothing_to_undo",
+        "op_not_found",
+        "io_error",
+    ];
 }
 
 fn undo(
@@ -396,7 +417,7 @@ fn undo(
 ) -> Result<Value, CommandError> {
     // Annuler, rétablir et rejouer ne redemandent rien (S02.7) : choix déjà faits.
     ws.set_confirmation(crate::confirm::Confirmation::default());
-    let DocInput { doc } = parse(input)?;
+    let UndoInput { doc, to } = parse(input)?;
     let undo_one = |ws: &mut Workspace| -> Result<Option<Op>, CommandError> {
         let (h, env) = ws.history_mut(&doc)?;
         let Some(op) = h.undo_step(env)? else {
@@ -405,18 +426,51 @@ fn undo(
         reg.execute_unrecorded(&op.inverse.command, retarget(&op.inverse.input, &doc), ws)?;
         Ok(Some(op))
     };
-    let first = undo_one(ws)?.ok_or_else(|| CommandError::new("nothing_to_undo").at("/doc"))?;
+    let nothing = || CommandError::new("nothing_to_undo").at("/doc");
+    let mut undone = Vec::new();
+    if let Some(to) = to {
+        // REQ-05 : opération absente → rien n'est annulé.
+        let keep = {
+            let d = ws.doc(&doc)?;
+            let index = d
+                .history
+                .ops(ws.env())?
+                .iter()
+                .position(|o| o.op_id == to)
+                .ok_or_else(|| {
+                    CommandError::new("op_not_found")
+                        .param("op_id", to.clone())
+                        .at("/to")
+                })?;
+            index + 1
+        };
+        if ws.doc(&doc)?.history.applied() <= keep {
+            return Err(nothing());
+        }
+        while ws.doc(&doc)?.history.applied() > keep {
+            match undo_one(ws)? {
+                Some(op) => undone.push(op.op_id),
+                None => break,
+            }
+        }
+        ws.touch(&doc);
+        return Ok(json!({ "undone": undone }));
+    }
+    let first = undo_one(ws)?.ok_or_else(nothing)?;
     ws.touch(&doc);
+    undone.push(first.op_id.clone());
     if let Some(g) = first.group.as_ref().map(|g| g.id) {
         loop {
             let (h, env) = ws.history_mut(&doc)?;
             if h.next_undo_group(env)? != Some(g) {
                 break;
             }
-            undo_one(ws)?;
+            if let Some(op) = undo_one(ws)? {
+                undone.push(op.op_id);
+            }
         }
     }
-    Ok(json!({ "undone": first.op_id }))
+    Ok(json!({ "undone": undone }))
 }
 
 #[derive(Debug, Serialize, JsonSchema)]

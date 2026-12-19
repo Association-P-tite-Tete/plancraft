@@ -186,6 +186,13 @@ pub fn item_mesh(item: &Item, style: &Style, scale: f64, origin: Point) -> Mesh 
 }
 
 /// Remplissage clair d'un état de phase : sa couleur éclaircie (aplat lisible sous les traits).
+/// Couleur claire (luminance relative > 0,45) : peu lisible en trait sur fond blanc, surtout en
+/// impression noir et blanc.
+pub fn light(c: [u8; 4]) -> bool {
+    let y = 0.299 * f64::from(c[0]) + 0.587 * f64::from(c[1]) + 0.114 * f64::from(c[2]);
+    y > 0.45 * 255.0
+}
+
 pub fn tint(c: [u8; 4]) -> [u8; 4] {
     let l = |v: u8| (255.0 - (255.0 - f64::from(v)) * 0.3).round() as u8;
     [l(c[0]), l(c[1]), l(c[2]), 255]
@@ -276,7 +283,14 @@ pub fn paint_item(
 ) {
     let mut cat = style.category(crate::scene::base_category(&item.category));
     let hatch = look.map_or(PhaseHatch::None, |l| l.hatch);
+    // Contour d'un état de couleur claire (jaune du démoli) : trait de l'état dans l'encre du
+    // style, l'aplat et les hachures gardent la couleur de l'état (S14.12/REQ-02 : lisible en
+    // noir et blanc).
+    let mut contour = None;
     if let Some(l) = look {
+        if light(l.color) {
+            contour = Some(cat.color);
+        }
         cat.color = l.color;
         cat.dash = l.dash;
         if l.hatch == PhaseHatch::Solid {
@@ -315,6 +329,10 @@ pub fn paint_item(
         m.stroke(&layer.polygon, true, HATCH_STROKE_MM * scale, cat.color);
     }
     if item.stroke {
+        let mut cat = cat;
+        if let Some(c) = contour {
+            cat.color = c;
+        }
         let pts = item.shape.points();
         // Ligne brisée qui revient à son départ : tracée fermée (angle net au départ).
         let looped =
