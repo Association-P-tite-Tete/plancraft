@@ -96,7 +96,11 @@ impl T {
 
 fn span(part: &Part, k: usize) -> [f32; 2] {
     let lo = part.uvs.iter().map(|u| u[k]).fold(f32::INFINITY, f32::min);
-    let hi = part.uvs.iter().map(|u| u[k]).fold(f32::NEG_INFINITY, f32::max);
+    let hi = part
+        .uvs
+        .iter()
+        .map(|u| u[k])
+        .fold(f32::NEG_INFINITY, f32::max);
     [lo, hi]
 }
 
@@ -121,8 +125,12 @@ fn req03_coordonnees_en_mm_sur_la_face_du_mur() {
         .iter()
         .map(|q| face_coords(level, &film, *q, &p.wall_types))
         .collect();
-    let (u0, u1) = mm.iter().fold((f64::MAX, f64::MIN), |a, c| (a.0.min(c[0]), a.1.max(c[0])));
-    let (v0, v1) = mm.iter().fold((f64::MAX, f64::MIN), |a, c| (a.0.min(c[1]), a.1.max(c[1])));
+    let (u0, u1) = mm
+        .iter()
+        .fold((f64::MAX, f64::MIN), |a, c| (a.0.min(c[0]), a.1.max(c[0])));
+    let (v0, v1) = mm
+        .iter()
+        .fold((f64::MAX, f64::MIN), |a, c| (a.0.min(c[1]), a.1.max(c[1])));
     assert!(u0.abs() < 1e-6 && (u1 - 4000.0).abs() < 1e-6, "{u0} {u1}");
     assert!(v0.abs() < 1e-6 && (v1 - 2500.0).abs() < 1e-6, "{v0} {v1}");
     // Motif de 900 mm : 4000 / 900 répétitions le long du mur.
@@ -156,7 +164,11 @@ fn req04_req05_echelle_rotation_decalage() {
         offset_mm: [150.0, 0.0],
     };
     assert_eq!(texture_uv([150.0, 0.0], &tr, 1000.0), [0.0, 0.0]);
-    let [u, v] = texture_uv([150.0 + 300.0 * 2f64.sqrt() / 2.0, 300.0 * 2f64.sqrt() / 2.0], &tr, 1000.0);
+    let [u, v] = texture_uv(
+        [150.0 + 300.0 * 2f64.sqrt() / 2.0, 300.0 * 2f64.sqrt() / 2.0],
+        &tr,
+        1000.0,
+    );
     assert!((u - 1.0).abs() < 1e-5 && v.abs() < 1e-5, "{u} {v}");
     // Sans réglage : motif du matériau.
     assert_eq!(

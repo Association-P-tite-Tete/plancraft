@@ -220,14 +220,13 @@ impl PlanRenderer {
         let f = frame(self.scene_3d(p, view), cam, viewport, shadows);
         let cached = self.cache3d.as_ref().expect("scène 3D");
         self.drawn_indices = u64::from(cached.mesh.vertices());
-        self.gpu()
-            .render_3d(
-                &[&cached.mesh],
-                cached.textures.as_ref(),
-                &f,
-                viewport[0].max(1),
-                viewport[1].max(1),
-            )
+        self.gpu().render_3d(
+            &[&cached.mesh],
+            cached.textures.as_ref(),
+            &f,
+            viewport[0].max(1),
+            viewport[1].max(1),
+        )
     }
 
     /// Morceau `[x, y, largeur, hauteur]` (pixels, origine en haut à gauche) de l'image de taille
@@ -259,14 +258,13 @@ impl PlanRenderer {
         }
         let cached = self.cache3d.as_ref().expect("scène 3D");
         self.drawn_indices = u64::from(cached.mesh.vertices());
-        self.gpu()
-            .render_3d(
-                &[&cached.mesh],
-                cached.textures.as_ref(),
-                &f,
-                tile[2].max(1),
-                tile[3].max(1),
-            )
+        self.gpu().render_3d(
+            &[&cached.mesh],
+            cached.textures.as_ref(),
+            &f,
+            tile[2].max(1),
+            tile[3].max(1),
+        )
     }
 
     /// Objet sous le pixel `px` de la vue 3D (REQ-10) : identifiant, catégorie du morceau et

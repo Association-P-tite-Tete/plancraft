@@ -13,30 +13,102 @@ pub const MAX_LAYERS: usize = 256;
 
 /// Images de la bibliothèque fournie, par identifiant du manifeste.
 static BUILTIN: &[(&str, &[u8])] = &[
-    ("tile_white_wall", include_bytes!("../../../assets/textures/tile_white_wall.png")),
-    ("tile_grey_floor", include_bytes!("../../../assets/textures/tile_grey_floor.png")),
-    ("tile_terracotta", include_bytes!("../../../assets/textures/tile_terracotta.png")),
-    ("tile_ceramic", include_bytes!("../../../assets/textures/tile_ceramic.png")),
-    ("parquet_oak", include_bytes!("../../../assets/textures/parquet_oak.png")),
-    ("parquet_walnut", include_bytes!("../../../assets/textures/parquet_walnut.png")),
-    ("parquet_planks", include_bytes!("../../../assets/textures/parquet_planks.png")),
-    ("brick_red", include_bytes!("../../../assets/textures/brick_red.png")),
-    ("brick_facing", include_bytes!("../../../assets/textures/brick_facing.png")),
-    ("block_concrete", include_bytes!("../../../assets/textures/block_concrete.png")),
-    ("block_hollow", include_bytes!("../../../assets/textures/block_hollow.png")),
-    ("stone_rubble", include_bytes!("../../../assets/textures/stone_rubble.png")),
-    ("stone_facing", include_bytes!("../../../assets/textures/stone_facing.png")),
-    ("stone_slate", include_bytes!("../../../assets/textures/stone_slate.png")),
-    ("render_cement", include_bytes!("../../../assets/textures/render_cement.png")),
-    ("render_lime", include_bytes!("../../../assets/textures/render_lime.png")),
-    ("concrete_raw", include_bytes!("../../../assets/textures/concrete_raw.png")),
-    ("concrete_polished", include_bytes!("../../../assets/textures/concrete_polished.png")),
-    ("concrete_screed", include_bytes!("../../../assets/textures/concrete_screed.png")),
-    ("wood_osb", include_bytes!("../../../assets/textures/wood_osb.png")),
-    ("wood_cladding", include_bytes!("../../../assets/textures/wood_cladding.png")),
-    ("wood_timber", include_bytes!("../../../assets/textures/wood_timber.png")),
-    ("carpet_grey", include_bytes!("../../../assets/textures/carpet_grey.png")),
-    ("carpet_beige", include_bytes!("../../../assets/textures/carpet_beige.png")),
+    (
+        "tile_white_wall",
+        include_bytes!("../../../assets/textures/tile_white_wall.png"),
+    ),
+    (
+        "tile_grey_floor",
+        include_bytes!("../../../assets/textures/tile_grey_floor.png"),
+    ),
+    (
+        "tile_terracotta",
+        include_bytes!("../../../assets/textures/tile_terracotta.png"),
+    ),
+    (
+        "tile_ceramic",
+        include_bytes!("../../../assets/textures/tile_ceramic.png"),
+    ),
+    (
+        "parquet_oak",
+        include_bytes!("../../../assets/textures/parquet_oak.png"),
+    ),
+    (
+        "parquet_walnut",
+        include_bytes!("../../../assets/textures/parquet_walnut.png"),
+    ),
+    (
+        "parquet_planks",
+        include_bytes!("../../../assets/textures/parquet_planks.png"),
+    ),
+    (
+        "brick_red",
+        include_bytes!("../../../assets/textures/brick_red.png"),
+    ),
+    (
+        "brick_facing",
+        include_bytes!("../../../assets/textures/brick_facing.png"),
+    ),
+    (
+        "block_concrete",
+        include_bytes!("../../../assets/textures/block_concrete.png"),
+    ),
+    (
+        "block_hollow",
+        include_bytes!("../../../assets/textures/block_hollow.png"),
+    ),
+    (
+        "stone_rubble",
+        include_bytes!("../../../assets/textures/stone_rubble.png"),
+    ),
+    (
+        "stone_facing",
+        include_bytes!("../../../assets/textures/stone_facing.png"),
+    ),
+    (
+        "stone_slate",
+        include_bytes!("../../../assets/textures/stone_slate.png"),
+    ),
+    (
+        "render_cement",
+        include_bytes!("../../../assets/textures/render_cement.png"),
+    ),
+    (
+        "render_lime",
+        include_bytes!("../../../assets/textures/render_lime.png"),
+    ),
+    (
+        "concrete_raw",
+        include_bytes!("../../../assets/textures/concrete_raw.png"),
+    ),
+    (
+        "concrete_polished",
+        include_bytes!("../../../assets/textures/concrete_polished.png"),
+    ),
+    (
+        "concrete_screed",
+        include_bytes!("../../../assets/textures/concrete_screed.png"),
+    ),
+    (
+        "wood_osb",
+        include_bytes!("../../../assets/textures/wood_osb.png"),
+    ),
+    (
+        "wood_cladding",
+        include_bytes!("../../../assets/textures/wood_cladding.png"),
+    ),
+    (
+        "wood_timber",
+        include_bytes!("../../../assets/textures/wood_timber.png"),
+    ),
+    (
+        "carpet_grey",
+        include_bytes!("../../../assets/textures/carpet_grey.png"),
+    ),
+    (
+        "carpet_beige",
+        include_bytes!("../../../assets/textures/carpet_beige.png"),
+    ),
 ];
 
 /// Image (PNG) de la texture fournie `id`.
@@ -53,7 +125,10 @@ pub fn key(t: &TextureInfo) -> String {
 }
 
 /// Octets de l'image d'une texture : bibliothèque, ou ressource du projet.
-pub fn bytes<'a>(t: &TextureInfo, assets: &'a plancraft_commands::template::Assets) -> Option<&'a [u8]> {
+pub fn bytes<'a>(
+    t: &TextureInfo,
+    assets: &'a plancraft_commands::template::Assets,
+) -> Option<&'a [u8]> {
     match t.source {
         TextureSource::Builtin => builtin_bytes(&t.texture_id),
         TextureSource::Asset => assets.get(&t.texture_id).map(|b| b.as_slice()),
@@ -77,15 +152,15 @@ pub fn layer_rgba(bytes: &[u8]) -> Option<Vec<u8>> {
             for yy in y0..y1 {
                 for xx in x0..x1 {
                     let i = (yy * w + xx) * 4;
-                    for c in 0..4 {
-                        sum[c] += u32::from(r.rgba[i + c]);
+                    for (acc, v) in sum.iter_mut().zip(&r.rgba[i..i + 4]) {
+                        *acc += u32::from(*v);
                     }
                 }
             }
             let k = ((y1 - y0) * (x1 - x0)) as u32;
             let o = (y * n + x) * 4;
-            for c in 0..4 {
-                out[o + c] = (sum[c] / k) as u8;
+            for (dst, acc) in out[o..o + 4].iter_mut().zip(sum) {
+                *dst = (acc / k) as u8;
             }
         }
     }
@@ -105,7 +180,9 @@ pub fn mips(level0: Vec<u8>, side: u32) -> Vec<Vec<u8>> {
             for x in 0..h {
                 for c in 0..4 {
                     let at = |xx: usize, yy: usize| u32::from(prev[(yy * s + xx) * 4 + c]);
-                    let v = at(2 * x, 2 * y) + at(2 * x + 1, 2 * y) + at(2 * x, 2 * y + 1)
+                    let v = at(2 * x, 2 * y)
+                        + at(2 * x + 1, 2 * y)
+                        + at(2 * x, 2 * y + 1)
                         + at(2 * x + 1, 2 * y + 1);
                     next[(y * h + x) * 4 + c] = ((v + 2) / 4) as u8;
                 }
@@ -123,11 +200,25 @@ mod tests {
 
     #[test]
     fn toutes_les_textures_du_manifeste_sont_embarquees() {
-        for m in plancraft_commands::material::texture_manifest().iter().map(|e| e.id.clone()).collect::<Vec<_>>() {
+        for m in plancraft_commands::material::texture_manifest()
+            .iter()
+            .map(|e| e.id.clone())
+            .collect::<Vec<_>>()
+        {
             let b = builtin_bytes(&m).unwrap_or_else(|| panic!("{m}"));
-            assert_eq!(layer_rgba(b).map(|v| v.len()), Some((LAYER * LAYER * 4) as usize));
+            assert_eq!(
+                layer_rgba(b).map(|v| v.len()),
+                Some((LAYER * LAYER * 4) as usize)
+            );
         }
-        assert_eq!(BUILTIN.len(), plancraft_commands::material::texture_manifest().iter().map(|e| e.id.clone()).collect::<Vec<_>>().len());
+        assert_eq!(
+            BUILTIN.len(),
+            plancraft_commands::material::texture_manifest()
+                .iter()
+                .map(|e| e.id.clone())
+                .collect::<Vec<_>>()
+                .len()
+        );
     }
 
     #[test]

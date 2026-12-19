@@ -190,7 +190,7 @@ pub fn all(p: &Project) -> Vec<MaterialInfo> {
                 name,
                 family: m.family.clone(),
                 color: m.color.clone().unwrap_or_else(|| "#cccccc".into()),
-                texture: m.texture.as_ref().and_then(|t| builtin_texture_info(t)),
+                texture: m.texture.as_ref().and_then(builtin_texture_info),
                 roughness: m.roughness,
                 hatch: m.hatch.clone(),
                 license: builtin_license(),
@@ -748,7 +748,7 @@ impl Mutation<Workspace> for MaterialCreate {
             .filter(|s| s.is_some())
             .count();
         if sources > 1 {
-            return Err(invalid(N, "/texture_path", "une seule source de texture"));
+            return Err(invalid(N, "/texture_path", "single_texture_source"));
         }
         // Image de l'hôte ou ressource rejouée : contrôlée avant tout changement (REQ-10).
         let image = if let Some(path) = &input.texture_path {
@@ -756,13 +756,21 @@ impl Mutation<Workspace> for MaterialCreate {
                 .env()
                 .read_file(path)
                 .map_err(|e| e.into_command_error().at("/texture_path"))?;
-            Some((check_texture_image(&bytes, "/texture_path")?, "/texture_path"))
+            Some((
+                check_texture_image(&bytes, "/texture_path")?,
+                "/texture_path",
+            ))
         } else if let Some(blob) = &input.blob {
-            let bytes = ws.doc(&input.doc)?.assets.get(blob).cloned().ok_or_else(|| {
-                CommandError::new("asset_not_found")
-                    .param("asset_id", blob.clone())
-                    .at("/blob")
-            })?;
+            let bytes = ws
+                .doc(&input.doc)?
+                .assets
+                .get(blob)
+                .cloned()
+                .ok_or_else(|| {
+                    CommandError::new("asset_not_found")
+                        .param("asset_id", blob.clone())
+                        .at("/blob")
+                })?;
             Some((check_texture_image(&bytes, "/blob")?, "/blob"))
         } else {
             None
@@ -855,7 +863,11 @@ impl Mutation<Workspace> for MaterialCreate {
 
     /// L'historique garde l'identifiant et l'empreinte de l'image (`blob`) au lieu du chemin :
     /// rejeu sans relire le fichier d'origine (S01.3).
-    fn recorded_input(&self, input: &serde_json::Value, output: &CreateOutput) -> serde_json::Value {
+    fn recorded_input(
+        &self,
+        input: &serde_json::Value,
+        output: &CreateOutput,
+    ) -> serde_json::Value {
         let mut v = input.clone();
         if let Some(obj) = v.as_object_mut() {
             obj.insert("material_id".into(), output.material_id.clone().into());
@@ -1243,13 +1255,13 @@ impl Mutation<Workspace> for MaterialTextureSet {
             }
         }
         if input.rotation_deg.is_some_and(|r| !r.is_finite()) {
-            return Err(invalid(N, "/rotation_deg", "nombre fini attendu"));
+            return Err(invalid(N, "/rotation_deg", "finite_number"));
         }
         if input
             .offset_mm
             .is_some_and(|o| !(o[0].is_finite() && o[1].is_finite()))
         {
-            return Err(invalid(N, "/offset_mm", "nombres finis attendus"));
+            return Err(invalid(N, "/offset_mm", "finite_numbers"));
         }
         let mut t = if input.reset {
             TextureTransform::default()

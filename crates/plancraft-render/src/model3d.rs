@@ -1047,7 +1047,12 @@ fn appliances(_p: &Project, level: &Level, parts: &mut Vec<Part>) {
 /// Coordonnées d'un sommet sur le plan de sa face, en mm (S06.9/REQ-03) : le long du mur depuis
 /// son départ et en hauteur depuis le pied du niveau ; en plan (x, y) pour un sol, un plafond
 /// (rampant compris, projeté) ou un plancher.
-pub fn face_coords(level: &Level, part: &Part, q: P3, types: &[plancraft_model::WallType]) -> [f64; 2] {
+pub fn face_coords(
+    level: &Level,
+    part: &Part,
+    q: P3,
+    types: &[plancraft_model::WallType],
+) -> [f64; 2] {
     if matches!(part.face, Some("left" | "right")) {
         if let Some(w) = level.walls.iter().find(|w| w.id == part.object_id) {
             let f = WallFrame::of(w, types);
@@ -1064,7 +1069,10 @@ pub fn texture_uv(c: [f64; 2], t: &plancraft_model::TextureTransform, side_mm: f
     let side = t.scale_mm.unwrap_or(side_mm).max(1.0);
     let (x, y) = (c[0] - t.offset_mm[0], c[1] - t.offset_mm[1]);
     let (s, k) = (-t.rotation_deg).to_radians().sin_cos();
-    [((x * k - y * s) / side) as f32, ((x * s + y * k) / side) as f32]
+    [
+        ((x * k - y * s) / side) as f32,
+        ((x * s + y * k) / side) as f32,
+    ]
 }
 
 /// Texture et coordonnées d'une finition texturée (S06.9) ; les autres morceaux ne changent pas.

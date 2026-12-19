@@ -114,7 +114,11 @@ fn crc32(bytes: &[u8]) -> u32 {
     for b in bytes {
         c ^= u32::from(*b);
         for _ in 0..8 {
-            c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+            c = if c & 1 != 0 {
+                0xEDB8_8320 ^ (c >> 1)
+            } else {
+                c >> 1
+            };
         }
     }
     !c
@@ -152,7 +156,9 @@ fn req01_bibliotheque_texturee_par_famille() {
         .collect();
     assert_eq!(
         families,
-        BTreeSet::from(["brick", "carpet", "concrete", "parquet", "render", "stone", "tile", "wood"])
+        BTreeSet::from([
+            "brick", "carpet", "concrete", "parquet", "render", "stone", "tile", "wood"
+        ])
     );
     for m in textured {
         assert_eq!(m["texture"]["source"], "builtin");
@@ -217,7 +223,10 @@ fn req04_erreurs_de_placement() {
         json!({"object_id": level, "face": "left"}),
     );
     assert_eq!(e.code, "object_not_found");
-    let e = t.err("material.texture.set", json!({"object_id": w, "face": "floor"}));
+    let e = t.err(
+        "material.texture.set",
+        json!({"object_id": w, "face": "floor"}),
+    );
     assert_eq!(e.code, "invalid_face");
     for bad in [json!(0), json!(-10)] {
         let e = t.err(
@@ -275,7 +284,11 @@ fn req09_material_create_avec_image_importee() {
     assert!(!d.project.assets.contains_key(&asset));
     // Rétablir : rejoué depuis la ressource gardée.
     t.ok("history.redo", json!({}));
-    assert!(t.ws.docs[&t.doc].project.materials.iter().any(|m| m.id == id));
+    assert!(t.ws.docs[&t.doc]
+        .project
+        .materials
+        .iter()
+        .any(|m| m.id == id));
     // Fichier absent.
     let e = t.err(
         "material.create",
