@@ -396,8 +396,144 @@ impl Query<Workspace> for ProjectGetLocale {
     }
 }
 
+// --- locale.format / locale.parse (S22.3) ----------------------------------------------------
+
+use plancraft_i18n::format::{self as fmt, DateStyle, FormatError};
+
+/// Nature de la valeur à écrire.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FormatKind {
+    Number,
+    Date,
+    Currency,
+}
+
+/// Style d'une date.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FormatDateStyle {
+    #[default]
+    Short,
+    Long,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FormatInput {
+    /// Locale BCP 47 (`fr-CH`) d'une langue livrée (`fr`, `en`).
+    pub locale: String,
+    /// `number`, `date` ou `currency`.
+    pub kind: FormatKind,
+    /// Valeur neutre : nombre JSON ou texte décimal (`"1234.50"`) ; date ISO 8601 (`2026-12-05`).
+    pub value: serde_json::Value,
+    /// Devise ISO 4217 (`EUR`), obligatoire pour `currency`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub currency: Option<String>,
+    /// Style d'une date : `short` (par défaut) ou `long`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<FormatDateStyle>,
+}
+
+/// Sortie de `locale.format`.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct FormatOutput {
+    pub text: String,
+}
+
+fn format_error(e: FormatError, locale: &str, at: &str) -> CommandError {
+    match e {
+        FormatError::UnknownLocale(_) => CommandError::new("unknown_locale")
+            .param("locale", locale.to_owned())
+            .param("allowed", languages().join(", "))
+            .at("/locale"),
+        FormatError::InvalidValue(v) => CommandError::new("invalid_value").param("value", v).at(at),
+    }
+}
+
+/// Texte d'une valeur neutre : nombre JSON tel qu'écrit, ou chaîne.
+fn neutral(v: &serde_json::Value) -> Option<String> {
+    match v {
+        serde_json::Value::Number(n) => Some(n.to_string()),
+        serde_json::Value::String(s) => Some(s.clone()),
+        _ => None,
+    }
+}
+
+pub struct LocaleFormat;
+impl CommandInfo for LocaleFormat {
+    type Input = FormatInput;
+    type Output = FormatOutput;
+    const NAME: &'static str = "locale.format";
+    const SUMMARY_KEY: &'static str = "locale-format-summary";
+    const ERRORS: &'static [&'static str] = &["unknown_locale", "invalid_value"];
+}
+
+impl Query<Workspace> for LocaleFormat {
+    fn run(&self, input: FormatInput, _: &Workspace) -> Result<FormatOutput, CommandError> {
+        let loc = &input.locale;
+        let err = |e, at: &str| format_error(e, loc, at);
+        fmt::locale(loc).map_err(|e| err(e, "/locale"))?;
+        let value = neutral(&input.value)
+            .ok_or_else(|| err(FormatError::InvalidValue(input.value.to_string()), "/value"))?;
+        let text = match input.kind {
+            FormatKind::Number => fmt::format_number(loc, &value).map_err(|e| err(e, "/value"))?,
+            FormatKind::Date => {
+                let style = match input.style.unwrap_or_default() {
+                    FormatDateStyle::Short => DateStyle::Short,
+                    FormatDateStyle::Long => DateStyle::Long,
+                };
+                fmt::format_date(loc, &value, style).map_err(|e| err(e, "/value"))?
+            }
+            FormatKind::Currency => {
+                let Some(code) = &input.currency else {
+                    return Err(err(FormatError::InvalidValue(String::new()), "/currency"));
+                };
+                fmt::decimal(&value).map_err(|e| err(e, "/value"))?;
+                fmt::format_currency(loc, &value, code).map_err(|e| err(e, "/currency"))?
+            }
+        };
+        Ok(FormatOutput { text })
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParseInput {
+    /// Locale BCP 47 (`fr-FR`) d'une langue livrée.
+    pub locale: String,
+    /// Nombre saisi (`2,5`, `1 234,5`).
+    pub text: String,
+}
+
+/// Sortie de `locale.parse`.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct ParseOutput {
+    /// Nombre lu, forme neutre exacte (`2.5`).
+    pub value: String,
+}
+
+pub struct LocaleParse;
+impl CommandInfo for LocaleParse {
+    type Input = ParseInput;
+    type Output = ParseOutput;
+    const NAME: &'static str = "locale.parse";
+    const SUMMARY_KEY: &'static str = "locale-parse-summary";
+    const ERRORS: &'static [&'static str] = &["unknown_locale", "invalid_value"];
+}
+
+impl Query<Workspace> for LocaleParse {
+    fn run(&self, input: ParseInput, _: &Workspace) -> Result<ParseOutput, CommandError> {
+        let value = fmt::parse_number(&input.locale, &input.text)
+            .map_err(|e| format_error(e, &input.locale, "/text"))?;
+        Ok(ParseOutput { value })
+    }
+}
+
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(ProjectSetLocale)?;
     reg.register_mutation(ProjectRestoreLocale)?;
-    reg.register_query(ProjectGetLocale)
+    reg.register_query(ProjectGetLocale)?;
+    reg.register_query(LocaleFormat)?;
+    reg.register_query(LocaleParse)
 }

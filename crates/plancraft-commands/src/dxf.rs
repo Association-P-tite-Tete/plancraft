@@ -471,6 +471,7 @@ impl Mutation<Workspace> for ImportDxf {
             visible: input.visible.unwrap_or(true),
             lines: Vec::new(),
             vector: Some(vector),
+            calibrated: true,
         };
         let level = d
             .project

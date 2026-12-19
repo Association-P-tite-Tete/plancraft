@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Contrôle l'ergonomie de la cuisine : passages devant les meubles, triangle évier, plaque, réfrigérateur et portes qui se heurtent. Recommandations, pas des règles.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "clearance_mm": {
+        "default": null,
+        "description": "Passage minimal devant les meubles, en mm (900 par défaut).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "default": null,
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "triangle_range_mm": {
+        "default": null,
+        "description": "Plage du périmètre évier–plaque–réfrigérateur, en mm (3600 à 6600 par défaut).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "CheckInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Expected": {
+        "anyOf": [
+          {
+            "format": "double",
+            "type": "number"
+          },
+          {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        ],
+        "description": "Valeur attendue : un minimum ou une plage."
+      },
+      "Issue": {
+        "properties": {
+          "expected": {
+            "$ref": "#/$defs/Expected"
+          },
+          "kind": {
+            "$ref": "#/$defs/IssueKind"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "objects": {
+            "description": "Meubles, appareils ou murs en cause.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "severity": {
+            "description": "Toujours `recommendation` : conseil d'ergonomie, pas une règle (REQ-09).",
+            "type": "string"
+          },
+          "value": {
+            "description": "Passage ou périmètre mesuré, en mm ; recouvrement des débattements pour des portes.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "value",
+          "expected",
+          "objects",
+          "level_id",
+          "severity"
+        ],
+        "type": "object"
+      },
+      "IssueKind": {
+        "description": "Type de recommandation.",
+        "oneOf": [
+          {
+            "const": "clearance",
+            "description": "Passage trop étroit devant un meuble ou un appareil.",
+            "type": "string"
+          },
+          {
+            "const": "triangle",
+            "description": "Périmètre du triangle d'activité hors de la plage.",
+            "type": "string"
+          },
+          {
+            "const": "door_clash",
+            "description": "Deux portes qui se heurtent en s'ouvrant.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "category": {
+        "description": "Toujours `ergonomics` : distinct des contrôles réglementaires (`rules.check`).",
+        "type": "string"
+      },
+      "issues": {
+        "items": {
+          "$ref": "#/$defs/Issue"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "issues",
+      "category"
+    ],
+    "title": "CheckOutput",
+    "type": "object"
+  },
+  "title": "kitchen.check"
+}

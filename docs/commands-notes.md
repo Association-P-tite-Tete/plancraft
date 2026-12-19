@@ -143,8 +143,10 @@ disque par l'hôte et relues à l'annulation. L'historique est écrit dans l'arc
 
 ## history.undo
 
-- En bref : entrée `{doc}` ; sortie `{undone: op_id}` ; annule la dernière opération appliquée, ou tout son groupe
-- Story : S01.3
+- En bref : entrée `{doc, to?}` ; sortie `{undone: [op_id]}` (de la plus récente à la plus ancienne) ; sans `to`, annule la dernière opération appliquée, ou tout son groupe
+- Retour ciblé (`to`) : annule toutes les opérations plus récentes que `to`, qui reste appliquée, une à une (un groupe peut être coupé) ; « Revenir ici » du panneau Journal de l'application
+- Erreurs : `nothing_to_undo` (rien d'appliqué après `to`), `op_not_found` (`to` absent de l'historique : rien n'est annulé)
+- Stories : S01.3, S14.11
 
 ## history.redo
 
@@ -1381,9 +1383,9 @@ façades générés.
 
 ## kitchen.list
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{cabinets: [{cabinet_id, level_id, kind, name, width, height, depth, elevation, point, rotation_deg, wall_id?, side?, offset?, fronts, run_id?, conflicts?}], worktops: [{worktop_id, level_id, cabinet_ids, thickness, front_overhang, side_overhangs, material_id?, max_length, min_cutout_edge, top, polygons, joints, cutouts: [{cutout_id, kind, center, width, depth, rotation_deg, polygon}], backsplash?: {backsplash_id, height, height_set?, thickness, material_id?, segments}, warnings?}], worktop_materials: [{id, name, thickness, max_length}], standard_widths, styles}` ; `name` = nom du type dans la langue du projet ; `offset` = bord du meuble le plus proche du départ de son mur ; contour, joints, découpes et crédence des plans de travail calculés à la lecture
+- En bref : entrée `{doc, level_id?}` ; sortie `{cabinets: [{cabinet_id, level_id, kind, name, width, height, depth, elevation, point, rotation_deg, wall_id?, side?, offset?, fronts, run_id?, conflicts?}], worktops: [{worktop_id, level_id, cabinet_ids, thickness, front_overhang, side_overhangs, material_id?, max_length, min_cutout_edge, top, polygons, joints, cutouts: [{cutout_id, kind, center, width, depth, rotation_deg, polygon}], backsplash?: {backsplash_id, height, height_set?, thickness, material_id?, segments}, warnings?}], worktop_materials: [{id, name, thickness, max_length}], appliances: [{appliance_id, level_id, kind, name, point, rotation_deg, width, depth, height, elevation, host_cabinet_id?, worktop_id?, cutout_id?, needs: {electrical?: {device, circuit, height}, water?: {fixture}}}], standard_widths, styles}` ; `name` = nom du type dans la langue du projet ; `offset` = bord du meuble le plus proche du départ de son mur ; contour, joints, découpes et crédence des plans de travail calculés à la lecture
 - Erreurs : `doc_not_found`, `level_not_found`
-- Story : S10.1, S10.2
+- Story : S10.1, S10.2, S10.3
 
 Plans de travail (S10.2). Un plan de travail (format v43, `levels[].worktops`) garde ses réglages
 et la liste des meubles bas qu'il couvre ; son contour se calcule à la lecture : union des emprises
@@ -1452,6 +1454,40 @@ minimum) ou `cutout_outside_worktop` (découpe sortie du plan après un changeme
 - En bref : entrée `{doc, worktop_id}` ; retire la crédence du plan ; sortie `{}` ; inverse : `kitchen.worktop.restore`
 - Erreurs : `doc_not_found`, `worktop_not_found`
 - Story : S10.2
+
+Électroménager (S10.3). Un appareil (format v45, `levels[].appliances`) est une boîte
+paramétrique : `hob` (plaque), `oven`, `microwave`, `hood` (hotte), `fridge`, `freezer`,
+`dishwasher`, `sink` (évier). Il est encastré dans un meuble (il en suit la position ; posé au
+nu des façades, sur le socle d'un meuble bas, à 900 mm dans une colonne pour un four ; un
+lave-vaisselle est posé au sol), posé sur un plan de travail (plaque et évier y percent leur
+découpe liée) ou posé librement. Dimensions, pose, découpe, porte (battante ou abattante, avec
+son débattement) et besoins électriques (`device`, `circuit`, `height`) et en eau (`fixture`)
+dans `data/kitchen/appliances.json` : valeurs courantes décrites par le projet. Plan : contour et
+repère du type (hotte en tireté) ; 3D : pavé, façade seule pour un appareil encastré.
+
+## kitchen.appliance.place
+
+- En bref : entrée `{doc, kind, host_cabinet_id? | worktop_id? | level_id?, point?, rotation_deg?, width?, depth?, height?, elevation?, appliance_id?, cutout_id?}` ; un seul hôte : meuble (encastrement), plan de travail (`point` = centre, sinon au-dessus du meuble sous évier ou du premier meuble où la découpe tient) ou niveau (pose libre, `point` obligatoire) ; sortie `{appliance_id, cutout_id?, point, rotation_deg, elevation, warnings}` ; `warnings` = avertissements de la découpe ; inverse : `kitchen.appliance.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `cabinet_not_found`, `worktop_not_found`, `host_too_small` (meuble plus étroit que l'appareil, ou fileur), `cutout_outside_worktop`, `invalid_input`
+- Story : S10.3
+
+## kitchen.appliance.delete
+
+- En bref : entrée `{doc, appliance_id}` ; retire l'appareil et sa découpe liée ; sortie `{}` ; inverse : `kitchen.appliance.restore`
+- Erreurs : `doc_not_found`, `appliance_not_found`
+- Story : S10.3
+
+## kitchen.appliance.restore
+
+- En bref : entrée `{doc, level_id, appliances, worktops?}` ; remet l'électroménager du niveau (et ses plans de travail si donnés) tel quel ; annulation commune ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S10.3
+
+## kitchen.check
+
+- En bref : entrée `{doc, level_id?, clearance_mm?, triangle_range_mm?: [min, max]}` ; recommandations d'ergonomie, pas des règles : passage devant chaque meuble posé au sol ou appareil debout jusqu'à l'obstacle le plus proche (meuble, appareil, mur) inférieur à `clearance_mm` (900 par défaut, mesuré entre façades) ; périmètre évier–plaque–réfrigérateur hors de `triangle_range_mm` (3600 à 6600 par défaut) ; débattements de portes de meubles ou d'appareils qui se recouvrent en plan et en hauteur (la porte d'un meuble qui encastre un appareil ne compte pas) ; sortie `{issues: [{kind: "clearance"|"triangle"|"door_clash", value, expected, objects, level_id, severity: "recommendation"}], category: "ergonomics"}`
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_input`
+- Story : S10.3
 
 # Domaine template : Gabarits
 
@@ -2026,6 +2062,22 @@ de PDF y est rasterisée à la finesse du zoom.
 - La ressource sort du projet si plus aucun calque ne s'en sert
 - Story : S12.1
 
+## underlay.detect_lines
+
+- En bref : entrée `{doc, underlay_id, min_length_mm?, angle_snap_deg?}` ; sortie `{source, segments: [{a, b, confidence, kind, width_mm}], wall_candidates: [{axis, thickness_mm, confidence}]}` ; lecture seule, rien n'est créé
+- Le calque doit être calé (`underlay.calibrate`, `mm_per_px` donné à l'import ou à `underlay.update`, ou fond DXF) : sinon `underlay_not_calibrated`. Coordonnées de sortie en mm dans le projet
+- `source` : `vector` (traits du DXF, ou du PDF vectoriel) ou `raster` (image ou PDF numérisé : détecteur de segments a contrario, d'après Grompone von Gioi et al., *LSD: a Line Segment Detector*, IPOL 2012). `kind` : `stroke` (trait fin, axe du trait) ou `edge` (bord d'une surface pleine, mur poché)
+- `min_length_mm` : longueur minimale (100 par défaut) ; `angle_snap_deg` : arrondit les directions au multiple donné (ex. 90 pour un plan orthogonal)
+- Murs candidats : paires de lignes parallèles se faisant face, épaisseur 40 à 700 mm, axes raccordés aux angles. Une aide : l'agent ou l'utilisateur vérifie avant `wall.create`
+- Story : S13.1
+
+## underlay.read_dimensions
+
+- En bref : entrée `{doc, underlay_id}` ; sortie `{dimensions: [{text, value_mm?, position, position_px, angle_deg}]}` ; lecture seule
+- PDF vectoriel seulement (textes de la page) : sinon `underlay_not_vector`. Pour une image, lire les cotes sur l'image elle-même
+- `value_mm` : `4,25` ou `4.25` sans unité = mètres ; `425 cm`, `4250 mm` ; exposant des centimètres `2,50⁵` = 2 505 mm ; un entier sans unité reste sans valeur (centimètres ou millimètres selon le plan)
+- Story : S13.1
+
 ## titleblock.list
 
 - En bref : entrée `{doc}` ; sortie `{titleblocks: [{titleblock_id, name, fields, free_fields, size_mm}]}` ; lecture seule
@@ -2345,6 +2397,69 @@ de PDF y est rasterisée à la finesse du zoom.
 - Erreurs : `write_failed`
 - Story : S17.6
 
+# Domaine variant : Variantes d'aménagement
+
+Options A/B/C d'un même projet (cuisine ouverte ou fermée…), sans le dupliquer. La variante
+principale est le projet lui-même : son identifiant est celui du projet. Une autre variante ne
+garde que ses différences avec la principale, élément par élément (mur, ouverture, pièce, tout
+objet à identifiant rangé dans une liste), le reste champ par champ. Une modification de la
+principale passe dans les autres variantes, sauf aux éléments qu'elles ont modifiés (décision
+de Cédric, 2026-12-05). Toutes les commandes éditent la variante courante. Ressources, dates et
+identifiant du projet sont communs. 10 variantes au plus, principale comprise.
+
+## variant.create
+
+- En bref : entrée `{doc, name, from?, proposal_id?, variant_id?, overrides?}` ; sortie `{variant_id, changes}` ; inverse : `variant.delete`
+- Part de la variante courante, ou de `from` ; ne bascule pas : `variant.switch` ensuite
+- `proposal_id` (S13.2) : la variante est la variante courante avec la proposition appliquée ; la courante ne change pas. L'historique enregistre les différences obtenues (`overrides`), pas la proposition, qui est un état de session
+- `changes` : nombre d'entrées qui diffèrent de la principale
+- Erreurs : `too_many_variants` (`max`), `variant_name_taken`, `variant_not_found` (`from`), `proposal_not_found`
+- Story : S13.3
+
+## variant.switch
+
+- En bref : entrée `{doc, variant_id}` ; sortie `{variant_id}` ; inverse : `variant.switch` vers la variante d'avant
+- La variante devient celle qui est montrée et éditée ; les pièces et planchers sont recalculés si ses murs diffèrent
+- Story : S13.3
+
+## variant.delete
+
+- En bref : entrée `{doc, variant_id}` ; sortie `{}` ; inverse : `variant.restore`
+- Variante courante : bascule d'abord sur la principale. La principale ne se supprime pas (`cannot_delete_main`)
+- Story : S13.3
+
+## variant.restore
+
+- En bref : entrée `{doc, variant, index, activate}` ; sortie `{variant_id}` ; inverse : `variant.delete`
+- Annulation de `variant.delete` : remet la variante avec ses différences, à son rang, et la remet courante si elle l'était
+- Story : S13.3
+
+## variant.list
+
+- En bref : entrée `{doc}` ; sortie `{variants: [{variant_id, name, main, active, changes}]}` ; lecture seule
+- La principale en tête (nom « Principale » dans la langue du projet si aucun nom n'est donné)
+- Story : S13.3
+
+## variant.compare
+
+- En bref : entrée `{doc, variant_ids, level_id?, width?, height?}` ; sortie `{variants: [{variant_id, name, habitable_mm2?, floor_mm2, rooms, estimate_ht_cents?, plan_png?}], warnings}` ; lecture seule
+- Surfaces de l'état projeté (`surface.report`), pièces de tous les niveaux, coût hors taxes sans marge (`estimate.build`, absent sans prix), plan du niveau (le premier par défaut) en PNG base64 au même cadrage pour toutes les variantes, 640 × 480 par défaut
+- Sans moteur de rendu : indicateurs seuls, `warnings: ["render_unavailable"]`
+- Story : S13.3
+
+# Domaine model : Modèle
+
+Contrôles qui portent sur le modèle entier.
+
+## model.compare
+
+- En bref : entrée `{doc, reference_path, level_id?}` ; sortie `{pairs: [{object_id, reference_id, kind, max_deviation_mm, height_deviation_mm?}], unmatched: {ours, reference}, max_deviation_mm}` ; lecture seule
+- Compare les murs et les ouvertures d'un niveau (le premier par défaut) à ceux d'un projet de référence (`.plancraft` ou `project.json`) : niveau homologue par altitude, sinon par rang
+- Murs appariés s'ils sont parallèles (5°), proches (écart latéral au plus l'épaisseur) et se recouvrent d'au moins la moitié du plus court ; écart = plus grand écart des extrémités d'axe ou d'épaisseur. Ouvertures : même famille (porte ou fenêtre), centres à moins d'une largeur ; écart = distance des centres ou différence de largeur ; écart de hauteur à part
+- Sert à mesurer un décalque (banc `tests/eval/trace/`) ou deux variantes d'un projet
+- Erreurs : `file_not_found`, `file_corrupted`, `schema_too_new`, `invalid_project`, `level_not_found`, `io_error`
+- Story : S13.1
+
 # Domaine i18n : Textes traduits
 
 ## i18n.catalog
@@ -2373,6 +2488,26 @@ de PDF y est rasterisée à la finesse du zoom.
 - Retire un objet importé de la bibliothèque du projet ; la ressource reste dans le projet
 - Erreurs : `item_not_found`, `item_in_use` (`count` objets posés)
 - Story : S12.5
+# Domaine locale : Formats régionaux
+
+## locale.format
+
+- En bref : entrée `{locale, kind: number|date|currency, value, currency?, style?}` ; sortie `{text}` ; lecture seule
+- Données CLDR compilées (ICU4X, version CLDR notée dans `plancraft_i18n::format::CLDR_VERSION`) ; locale BCP 47 d'une langue livrée (`fr`, `en`), toute région : `fr-FR`, `fr-BE`, `fr-CH`, `fr-CA`, `fr-LU`, `en-US`, `en-GB`
+- `number` : `value` nombre JSON ou texte décimal, chiffres gardés sans arrondi (`1234.5` → `1 234,5` en fr-FR, `1'234,5` en fr-CH, `1,234.5` en en-US). Séparateurs CLDR exacts : espace fine insécable U+202F en fr-FR et fr-BE, espace insécable U+00A0 en fr-CA
+- `date` : `value` date ISO 8601 `AAAA-MM-JJ` ; `style` `short` (par défaut, année entière : `05/12/2026`, `12/5/2026`) ou `long` (`5 décembre 2026`)
+- `currency` : `currency` ISO 4217 obligatoire ; arrondi à l'unité mineure de la devise (demi loin de zéro), symbole placé selon la locale (`1 234,50 €`, `€1,234.50`)
+- Les valeurs du projet restent neutres (INV-9) : seul le texte dépend de la locale
+- Erreurs : `unknown_locale` (étiquette invalide ou langue sans catalogue), `invalid_value` (`path` : `/value` ou `/currency`)
+- Story : S22.3
+
+## locale.parse
+
+- En bref : entrée `{locale, text}` ; sortie `{value}` : nombre saisi, rendu sous forme neutre exacte (`2,5` → `"2.5"`) ; lecture seule
+- Accepte le séparateur décimal de la locale, et le point quand il ne sert pas aux milliers ; séparateur de milliers et espaces seulement entre groupes de trois chiffres (`2,5` refusé en en-US)
+- Erreurs : `unknown_locale`, `invalid_value`
+- Story : S22.3
+
 # Domaine selection : Sélection partagée
 
 ## selection.set
@@ -2471,6 +2606,45 @@ de style des interfaces en sont générées à la construction (`apps/shared/tok
 
 - En bref : entrée `{}` ; sortie `{theme, resolved, tokens}` ; `resolved` = `light` ou `dark` (pour `system`, celui que l'hôte a lu du système, clair par défaut) ; `tokens` = arbre de `design/tokens.json` avec la valeur du thème appliqué pour chaque couleur et la famille pour chaque police (`tokens.trade.electricity` = `#C2410C` en clair)
 - Story : S14.7
+# Domaine roof : Toitures
+
+Toitures simples à deux ou quatre pans posées sur les murs extérieurs (hors cloisons) d'un niveau.
+Seuls les paramètres sont enregistrés (`Level.roofs`) ; pans, faîtage et pignons sont recalculés
+depuis les murs à chaque lecture : la toiture suit les murs qui bougent et la hauteur des pignons
+n'est jamais écrite dans les murs. Rendu en 3D (catégorie `roof`), en façade et en coupe.
+
+## roof.generate
+
+- En bref : entrée `{doc, level_id, shape: "gable"|"hip", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, roof_id?}` (défauts : 35°, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified` ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- La pente se donne en degrés ou en pourcentage, jamais les deux ; l'épaisseur se mesure perpendiculairement au pan ; la sous-face passe par la face extérieure des murs à la hauteur de base
+- Erreurs : `doc_not_found`, `level_not_found`, `no_exterior_walls`, `invalid_input` (pente hors de 1 à 80°, deux pentes, débord négatif, épaisseur sous 1 mm, hauteur de base non positive)
+- Story : S15.4
+
+## roof.update
+
+- En bref : entrée `{doc, roof_id, shape?, pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, reset?: ["ridge_direction"|"base_height"]}` ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `no_exterior_walls`, `invalid_input`
+- Story : S15.4
+
+## roof.delete
+
+- En bref : entrée `{doc, roof_id}` ; sortie `{}` ; les murs pignons reprennent leur hauteur ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`
+- Story : S15.4
+
+## roof.restore
+
+- En bref : entrée `{doc, level_id, roofs}` ; remet les toitures du niveau telles quelles (annulation commune des commandes `roof.*`) ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S15.4
+
+## roof.list
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{roofs: [{roof_id, level_id, roof, computed?, error?}]}` ; `computed` = `{rectangle, pans: [{outline, heights}], ridge, eave_z, vertical_thickness, gables: [{wall_id, base, top}], ceiling_planes, warnings}` ; `error` = `no_exterior_walls` quand les murs extérieurs ont disparu
+- `ceiling_planes` se passe tel quel à `ceiling.set` (`planes`) pour dériver le plafond rampant des combles de la sous-face (S04.4)
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S15.4
+
 
 # Domaine icon : Jeu d'icônes
 

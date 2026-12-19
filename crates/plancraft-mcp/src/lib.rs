@@ -49,6 +49,51 @@ pub const LIST_TTL_MS: u64 = 3_600_000;
 pub const RESOURCE_COMMANDS: &str = "plancraft://commands";
 /// Schéma de `project.json` (S01.1), en ressource.
 pub const RESOURCE_PROJECT_SCHEMA: &str = "plancraft://schema/project";
+/// Consignes pour l'assistant (S22.7/REQ-05), en ressource.
+pub const RESOURCE_INSTRUCTIONS: &str = "plancraft://instructions";
+
+/// Clé `_meta` d'une requête qui choisit la langue de la réponse (S22.7/REQ-01) : étiquette
+/// BCP 47 (`en`, `fr-CA`), seule sa langue compte.
+pub const LOCALE_META: &str = "io.plancraft/locale";
+
+/// Langue de la réponse à une requête (S22.7) : celle de [`LOCALE_META`] si elle est livrée,
+/// le français si elle ne l'est pas (REQ-06) ; sans clé, `default`, la langue de l'utilisateur
+/// (REQ-02). Seuls les textes lisibles changent, jamais les noms ni les codes (REQ-03).
+pub fn request_lang(meta: &JsonObject, default: &str) -> String {
+    let Some(tag) = meta.get(LOCALE_META) else {
+        return default.to_owned();
+    };
+    let primary = tag
+        .as_str()
+        .and_then(|t| t.split(['-', '_']).next())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    if i18n::languages().any(|l| l == primary) {
+        primary
+    } else {
+        i18n::DEFAULT_LANG.to_owned()
+    }
+}
+
+/// Ressource : procédure recommandée de décalque d'un plan existant (S13.1/REQ-09).
+pub const RESOURCE_GUIDE_TRACE: &str = "plancraft://guides/trace-from-plan";
+
+/// Guides par langue (le français, langue source, sert de repli).
+const GUIDE_TRACE: &[(&str, &str)] = &[
+    ("fr", include_str!("../guides/trace-from-plan.fr.md")),
+    ("en", include_str!("../guides/trace-from-plan.en.md")),
+];
+
+/// Guide `guides` dans la langue `lang` (`fr-FR` → `fr`), sinon en français.
+fn guide(guides: &[(&str, &'static str)], lang: &str) -> &'static str {
+    let base = lang.split(['-', '_']).next().unwrap_or("fr");
+    guides
+        .iter()
+        .find(|(l, _)| *l == base)
+        .or_else(|| guides.iter().find(|(l, _)| *l == "fr"))
+        .map(|(_, t)| *t)
+        .expect("guide français présent")
+}
 
 /// Durée de conservation d'une tâche, en millisecondes : 15 minutes (S02.6, hypothèse de la
 /// story). Une tâche encore en cours à cette échéance est arrêtée et marquée échouée ; une tâche
@@ -133,6 +178,19 @@ impl PlanCraftServer {
         self
     }
 
+    /// Langue des textes lisibles des réponses.
+    pub fn lang(&self) -> &str {
+        &self.lang
+    }
+
+    /// Le même serveur (registre, documents, tâches partagés) qui répond dans la langue demandée
+    /// par une requête (S22.7).
+    pub fn for_request(&self, meta: &JsonObject) -> Self {
+        let mut s = self.clone();
+        s.lang = request_lang(meta, &self.lang);
+        s
+    }
+
     fn notify(&self, name: &str, outcome: CallOutcome) {
         if let Some(o) = &self.observer {
             o(name, outcome);
@@ -215,8 +273,7 @@ impl PlanCraftServer {
                         "type": "string",
                         "enum": ["ask", "auto"],
                         "default": "ask",
-                        "description": "ask : demander la validation de l'utilisateur ; \
-                                        auto : appliquer le choix par défaut sans demander",
+                        "description": self.message("mcp-confirm-description", json!({})),
                     }),
                 );
             }
@@ -270,7 +327,7 @@ impl PlanCraftServer {
         // Outil inconnu : erreur de protocole (paramètres invalides), pas résultat d'outil.
         if e.code == "command_not_found" {
             return Err(McpError::invalid_params(
-                format!("outil inconnu : {name}"),
+                self.message("mcp-unknown_tool", json!({ "name": name })),
                 Some(self.error_value(e)),
             ));
         }
@@ -303,7 +360,10 @@ impl PlanCraftServer {
                 let e = CommandError::new(codes::INVALID_INPUT)
                     .param("command", name)
                     .param("field", "/confirm")
-                    .param("detail", format!("valeur inconnue : {v} (auto ou ask)"))
+                    .param(
+                        "detail",
+                        self.message("mcp-confirm-unknown", json!({ "value": v })),
+                    )
                     .at("/confirm");
                 return self.error_result(name, &e).map(Into::into);
             }
@@ -408,16 +468,35 @@ impl PlanCraftServer {
     pub fn resources(&self) -> Vec<Resource> {
         vec![
             Resource::new(RESOURCE_COMMANDS, "commands")
-                .with_title("Catalogue des commandes PlanCraft")
+                .with_title(self.message("mcp-resource-commands", json!({})))
                 .with_mime_type("application/json"),
             Resource::new(RESOURCE_PROJECT_SCHEMA, "project-schema")
-                .with_title("Schéma JSON de project.json")
+                .with_title(self.message("mcp-resource-schema", json!({})))
                 .with_mime_type("application/schema+json"),
+            Resource::new(RESOURCE_INSTRUCTIONS, "instructions")
+                .with_title(self.message("mcp-resource-instructions", json!({})))
+                .with_mime_type("text/plain"),
+            Resource::new(RESOURCE_GUIDE_TRACE, "guide-trace-from-plan")
+                .with_title(i18n::translate(
+                    &self.lang,
+                    "mcp-guide-trace-from-plan",
+                    &Map::new(),
+                ))
+                .with_mime_type("text/markdown"),
         ]
     }
 
     /// Contenu d'une ressource, lu dans le registre.
     pub fn read(&self, uri: &str) -> Result<ResourceContents, McpError> {
+        if uri == RESOURCE_INSTRUCTIONS {
+            return Ok(
+                ResourceContents::text(self.instructions(), uri).with_mime_type("text/plain")
+            );
+        }
+        if uri == RESOURCE_GUIDE_TRACE {
+            return Ok(ResourceContents::text(guide(GUIDE_TRACE, &self.lang), uri)
+                .with_mime_type("text/markdown"));
+        }
         let (value, mime) = match uri {
             RESOURCE_COMMANDS => (self.catalogue(), "application/json"),
             RESOURCE_PROJECT_SCHEMA => (
@@ -428,13 +507,28 @@ impl PlanCraftServer {
             ),
             _ => {
                 return Err(McpError::resource_not_found(
-                    format!("ressource inconnue : {uri}"),
+                    self.message("mcp-unknown_resource", json!({ "uri": uri })),
                     Some(json!({ "uri": uri })),
                 ))
             }
         };
         let text = serde_json::to_string_pretty(&value).expect("JSON sérialisable");
         Ok(ResourceContents::text(text, uri).with_mime_type(mime))
+    }
+
+    /// Texte d'une clé de catalogue dans la langue du serveur.
+    fn message(&self, key: &str, params: Value) -> String {
+        let params = match params {
+            Value::Object(m) => m,
+            _ => Map::new(),
+        };
+        i18n::translate(&self.lang, key, &params)
+    }
+
+    /// Consignes pour l'assistant : manière d'appeler les outils, réponse dans la langue de
+    /// l'utilisateur (S22.7/REQ-05).
+    pub fn instructions(&self) -> String {
+        self.message("mcp-instructions", json!({}))
     }
 
     /// Catalogue : chaque commande avec sa nature, son résumé traduit et ses schémas.
@@ -647,13 +741,7 @@ impl ServerHandler for PlanCraftServer {
         let mut info = ServerConfig::new(capabilities);
         info.server_info = Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION"));
         info.protocol_version = PROTOCOL;
-        info.instructions = Some(
-            "Chaque outil est une commande PlanCraft. Ouvrir ou créer un projet \
-             (project.open, project.new), puis passer l'identifiant `doc` renvoyé aux outils \
-             suivants. Les ressources plancraft://commands et plancraft://schema/project \
-             décrivent les commandes et le format."
-                .into(),
-        );
+        info.instructions = Some(self.instructions());
         info
     }
 
@@ -666,9 +754,10 @@ impl ServerHandler for PlanCraftServer {
     async fn list_tools(
         &self,
         _request: Option<PaginatedRequestParams>,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, McpError> {
-        Ok(ListToolsResult::with_all_items(self.tools())
+        let server = self.for_request(&context.meta.0 .0);
+        Ok(ListToolsResult::with_all_items(server.tools())
             .with_ttl_ms(LIST_TTL_MS)
             .with_cache_scope(CacheScope::Public))
     }
@@ -679,7 +768,8 @@ impl ServerHandler for PlanCraftServer {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
         let name = request.name.to_string();
-        let response = self.call_tool_now(request, context);
+        let server = self.for_request(&context.meta.0 .0);
+        let response = server.call_tool_now(request, context);
         let outcome = match &response {
             Ok(CallToolResponse::Task(_)) => CallOutcome::Task,
             Ok(CallToolResponse::InputRequired(_)) => CallOutcome::InputRequired,
@@ -719,9 +809,10 @@ impl ServerHandler for PlanCraftServer {
     async fn list_resources(
         &self,
         _request: Option<PaginatedRequestParams>,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, McpError> {
-        Ok(ListResourcesResult::with_all_items(self.resources())
+        let server = self.for_request(&context.meta.0 .0);
+        Ok(ListResourcesResult::with_all_items(server.resources())
             .with_ttl_ms(LIST_TTL_MS)
             .with_cache_scope(CacheScope::Public))
     }
@@ -729,9 +820,9 @@ impl ServerHandler for PlanCraftServer {
     async fn read_resource(
         &self,
         request: ReadResourceRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, McpError> {
-        let contents = self.read(&request.uri)?;
+        let contents = self.for_request(&context.meta.0 .0).read(&request.uri)?;
         Ok(ReadResourceResult::new(vec![contents])
             .with_ttl_ms(LIST_TTL_MS)
             .with_cache_scope(CacheScope::Public)

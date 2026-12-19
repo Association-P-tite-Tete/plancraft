@@ -1,0 +1,37 @@
+# PlanCraft: PBR, Pr = roughness, Pm = metallic
+newmtl wall
+Kd 0.93 0.92 0.89
+d 1
+Ns 0.5
+Pr 0.9
+Pm 0
+newmtl frame
+Kd 0.36 0.36 0.38
+d 1
+Ns 0.5
+Pr 0.9
+Pm 0
+newmtl door
+Kd 0.78 0.66 0.5
+d 1
+Ns 0.5
+Pr 0.9
+Pm 0
+newmtl glass
+Kd 0.6 0.76 0.88
+d 1
+Ns 0.5
+Pr 0.9
+Pm 0
+newmtl slab
+Kd 0.8 0.79 0.76
+d 1
+Ns 0.5
+Pr 0.9
+Pm 0
+newmtl ceiling
+Kd 0.97 0.97 0.96
+d 1
+Ns 0.5
+Pr 0.9
+Pm 0

@@ -42,7 +42,7 @@ pub struct Part {
     pub object_id: ProjectId,
     pub level_id: ProjectId,
     /// `wall`, `lining`, `frame`, `glass`, `door`, `slab`, `guardrail`, `stair`, `ceiling`,
-    /// `floor` (sol fini d'une pièce), `finish` (pellicule de finition d'une face), `furniture`
+    /// `floor` (sol fini d'une pièce), `roof` (pan de toiture), `finish` (pellicule de finition d'une face), `furniture`
     /// (objet de bibliothèque), `ground`.
     pub category: &'static str,
     /// Matériau de `data/materials.json` (couleur, REQ-06) ; absent : couleur de la catégorie.
@@ -282,7 +282,9 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         floors(p, level, &mut parts);
         objects(level, &mut parts);
         cabinets(level, &mut parts);
+        roofs(p, level, &mut parts);
         worktops(p, level, &mut parts);
+        appliances(p, level, &mut parts);
     }
     parts.retain(|part| !part.is_empty());
     let boxes: Vec<[P3; 2]> = parts.iter().map(Part::bbox).collect();
@@ -917,6 +919,85 @@ fn worktops(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     }
 }
 
+const APPLIANCE_STEEL: [u8; 4] = [178, 182, 186, 255];
+const APPLIANCE_DARK: [u8; 4] = [40, 40, 44, 255];
+
+/// Pavé `[lo, hi]` dans le repère local d'un appareil (z depuis `z0`).
+fn appliance_box(
+    part: &mut Part,
+    a: &plancraft_model::Appliance,
+    z0: f64,
+    lo: [f64; 3],
+    hi: [f64; 3],
+) {
+    let at = |x: f64, y: f64, z: f64| {
+        let q = plancraft_commands::appliance::to_level_a(a, [x, y]);
+        [q[0], q[1], z0 + z]
+    };
+    let v = [
+        at(lo[0], lo[1], lo[2]),
+        at(hi[0], lo[1], lo[2]),
+        at(hi[0], hi[1], lo[2]),
+        at(lo[0], hi[1], lo[2]),
+        at(lo[0], lo[1], hi[2]),
+        at(hi[0], lo[1], hi[2]),
+        at(hi[0], hi[1], hi[2]),
+        at(lo[0], hi[1], hi[2]),
+    ];
+    for [i, j, k, l] in [
+        [0, 3, 2, 1],
+        [4, 5, 6, 7],
+        [0, 1, 5, 4],
+        [1, 2, 6, 5],
+        [2, 3, 7, 6],
+        [3, 0, 4, 7],
+    ] {
+        part.quad(v[i], v[j], v[k], v[l]);
+    }
+}
+
+/// Électroménager (S10.3) : appareil debout ou en hauteur en pavé ; encastré, sa façade seule
+/// devant celle du meuble ; plaque en plaque sombre sur le plan ; évier en cuve sous le plan.
+fn appliances(_p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    use plancraft_model::ApplianceKind;
+    for a in &level.appliances {
+        let mut part = Part::new(a.id, level.id, "furniture", None);
+        let z0 = level.elevation + a.elevation;
+        let (w, d, h) = (a.width / 2.0, a.depth / 2.0, a.height);
+        match (a.kind, a.worktop_id.is_some(), a.host_cabinet_id.is_some()) {
+            (ApplianceKind::Hob, true, _) => {
+                part.rgba = Some(APPLIANCE_DARK);
+                appliance_box(&mut part, a, z0, [-w, -d, 0.0], [w, d, 6.0]);
+            }
+            (ApplianceKind::Sink, true, _) => {
+                part.rgba = Some(APPLIANCE_STEEL);
+                appliance_box(
+                    &mut part,
+                    a,
+                    z0,
+                    [-w + 40.0, -d + 40.0, 0.0],
+                    [w - 40.0, d - 40.0, 2.0],
+                );
+            }
+            (_, _, true) => {
+                part.rgba = Some(APPLIANCE_STEEL);
+                appliance_box(
+                    &mut part,
+                    a,
+                    z0,
+                    [-w + 2.0, d - FRONT, 0.0],
+                    [w - 2.0, d + 2.0, h],
+                );
+            }
+            _ => {
+                part.rgba = Some(APPLIANCE_STEEL);
+                appliance_box(&mut part, a, z0, [-w, -d, 0.0], [w, d, h]);
+            }
+        }
+        parts.push(part);
+    }
+}
+
 /// Couleur de la finition d'une face, si elle en a une (S06.7).
 fn finish_rgba(p: &Project, h: Holder<'_>, face: &str) -> Option<([u8; 4], Look)> {
     let m = plancraft_commands::material::finish(p, h, face)?;
@@ -924,6 +1005,32 @@ fn finish_rgba(p: &Project, h: Holder<'_>, face: &str) -> Option<([u8; 4], Look)
         .as_deref()
         .and_then(plancraft_commands::phase::parse_color)
         .map(|c| (c, Look::Finish(m)))
+}
+
+/// Toitures (S15.4/REQ-09) : chaque pan en dalle inclinée de l'épaisseur du complexe ; murs
+/// pignons prolongés jusqu'au rampant (morceaux du mur, REQ-07).
+fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    for g in plancraft_geom::roof::level_roofs(p, level) {
+        let mut part = Part::new(g.roof_id, level.id, "roof", None);
+        for (_, face) in g.faces() {
+            polygon(&mut part, &face);
+        }
+        parts.push(part);
+        for gable in &g.gables {
+            let mut part = Part::new(gable.wall_id, level.id, "wall", None);
+            for face in gable.faces() {
+                polygon(&mut part, &face);
+            }
+            parts.push(part);
+        }
+    }
+}
+
+/// Polygone plan convexe en éventail, dans l'ordre de ses sommets.
+fn polygon(part: &mut Part, pts: &[P3]) {
+    for k in 1..pts.len().saturating_sub(1) {
+        part.push(pts[0], pts[k], pts[k + 1]);
+    }
 }
 
 /// Couleur de base d'un morceau (REQ-06) : celle de sa finition, sinon de son matériau, sinon
@@ -950,6 +1057,7 @@ pub fn color(part: &Part) -> [f32; 4] {
         "glass" => [0.60, 0.76, 0.88],
         "door" => [0.78, 0.66, 0.50],
         "guardrail" => [0.40, 0.40, 0.42],
+        "roof" => [0.62, 0.33, 0.24],
         "ground" => [0.69, 0.76, 0.60],
         _ => [0.8, 0.8, 0.8],
     };
