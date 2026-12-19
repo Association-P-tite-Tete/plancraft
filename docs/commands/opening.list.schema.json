@@ -45,6 +45,22 @@
   "kind": "read",
   "output": {
     "$defs": {
+      "Arch": {
+        "additionalProperties": false,
+        "description": "Haut cintré d'une ouverture (S03.6) : arc de cercle passant par les deux bords du tableau à la\nhauteur `height - rise` et par le sommet à `height`.",
+        "properties": {
+          "rise": {
+            "description": "Flèche en mm : hauteur de l'arc au-dessus des naissances (au plus la demi-largeur).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rise"
+        ],
+        "type": "object"
+      },
       "HingeSide": {
         "description": "Extrémité du tableau côté paumelles (ou côté logement d'une porte à galandage).",
         "oneOf": [
@@ -60,8 +76,47 @@
           }
         ]
       },
+      "Lintel": {
+        "additionalProperties": false,
+        "description": "Linteau au-dessus d'une ouverture (S03.6/REQ-04), sur toute l'épaisseur du mur.",
+        "properties": {
+          "bearing": {
+            "description": "Appui en mm de chaque côté du tableau.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur du linteau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "height",
+          "bearing"
+        ],
+        "type": "object"
+      },
       "ListedOpening": {
         "properties": {
+          "arch": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Arch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Haut cintré (ouvertures libres)."
+          },
+          "area_m2": {
+            "description": "Surface de la baie en m².",
+            "format": "double",
+            "type": "number"
+          },
           "clear_width": {
             "description": "Passage libre en mm (REQ-06).",
             "format": "double",
@@ -99,6 +154,25 @@
           "level_id": {
             "format": "uuid",
             "type": "string"
+          },
+          "lintel": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Lintel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Linteau (ouvertures libres)."
+          },
+          "lintel_length": {
+            "description": "Longueur du linteau en mm, appuis compris.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "offset": {
             "format": "double",
@@ -194,7 +268,8 @@
           "leaf_width",
           "sill",
           "head_height",
-          "visible_height"
+          "visible_height",
+          "area_m2"
         ],
         "type": "object"
       },
@@ -249,6 +324,11 @@
           {
             "const": "french_door",
             "description": "Porte-fenêtre à deux vantaux, allège nulle.",
+            "type": "string"
+          },
+          {
+            "const": "free",
+            "description": "Ouverture libre, sans menuiserie (S03.6) : passage, baie de mur porteur, trémie murale.",
             "type": "string"
           }
         ]

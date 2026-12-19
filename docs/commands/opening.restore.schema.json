@@ -13,6 +13,22 @@
   ],
   "input": {
     "$defs": {
+      "Arch": {
+        "additionalProperties": false,
+        "description": "Haut cintré d'une ouverture (S03.6) : arc de cercle passant par les deux bords du tableau à la\nhauteur `height - rise` et par le sommet à `height`.",
+        "properties": {
+          "rise": {
+            "description": "Flèche en mm : hauteur de l'arc au-dessus des naissances (au plus la demi-largeur).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rise"
+        ],
+        "type": "object"
+      },
       "HingeSide": {
         "description": "Extrémité du tableau côté paumelles (ou côté logement d'une porte à galandage).",
         "oneOf": [
@@ -28,10 +44,44 @@
           }
         ]
       },
+      "Lintel": {
+        "additionalProperties": false,
+        "description": "Linteau au-dessus d'une ouverture (S03.6/REQ-04), sur toute l'épaisseur du mur.",
+        "properties": {
+          "bearing": {
+            "description": "Appui en mm de chaque côté du tableau.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur du linteau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "height",
+          "bearing"
+        ],
+        "type": "object"
+      },
       "Opening": {
         "additionalProperties": false,
         "description": "Ouverture percée dans un mur (S03.4).",
         "properties": {
+          "arch": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Arch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Haut cintré (S03.6/REQ-02) ; absent : rectangulaire."
+          },
           "frame": {
             "description": "Épaisseur d'huisserie en mm, de chaque côté du tableau (0 : sans huisserie).",
             "format": "double",
@@ -55,6 +105,17 @@
           },
           "kind": {
             "$ref": "#/$defs/OpeningKind"
+          },
+          "lintel": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Lintel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Linteau dessiné en coupe et en élévation (S03.6/REQ-04)."
           },
           "offset": {
             "description": "Distance en mm entre le départ de la ligne tracée du mur et le bord du tableau.",
@@ -162,6 +223,11 @@
           {
             "const": "french_door",
             "description": "Porte-fenêtre à deux vantaux, allège nulle.",
+            "type": "string"
+          },
+          {
+            "const": "free",
+            "description": "Ouverture libre, sans menuiserie (S03.6) : passage, baie de mur porteur, trémie murale.",
             "type": "string"
           }
         ]
