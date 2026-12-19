@@ -19,6 +19,9 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-19 — S18.6 garde-corps, escaliers et DTU, relecture (#382)
+- `fr.construction.guardrail_gaps`, `fr.construction.dtu_editions`, `fr.plumbing.waste_slope`, `fr.plumbing.waste_diameter`, `fr.safety.guardrail_height`, `fr.safety.window_guard`, `fr.stairs.blondel`, `fr.stairs.riser_height`, `fr.stairs.headroom`, `fr.stairs.new_dwelling` : ajoutées ou modifiées. `verified` le 2026-12-19 (Association P'tite Tête) : `fr.safety.guardrail_height`, `fr.safety.window_guard` (CCH R. 134-59), `fr.stairs.new_dwelling` (arrêté du 24 décembre 2015, art. 12), `fr.stairs.blondel`, `fr.stairs.headroom` (calepin « Escalier en bois », 2018), `fr.construction.dtu_editions`. Restent `unverified` : `fr.stairs.riser_height` (repère à confirmer), `fr.construction.guardrail_gaps` (NF P01-012), `fr.plumbing.waste_slope` et `fr.plumbing.waste_diameter` (NF DTU 60.11 P2 : plafond de 3 % et minima par appareil retirés).
+
 ## 2026-12-17 — S08.3 circuits et tableau électrique (#321)
 - `fr.electrical.circuits` : ajoutée, deux versions (avant et depuis le 2025-09-01), `unverified`
   (relecture humaine à faire, norme non lue par l'IA).
