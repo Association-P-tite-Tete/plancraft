@@ -154,3 +154,4 @@ error-above-structural-ceiling = Le faux plafond ({ $height } mm, épaisseur { $
 error-ceiling-not-found = Faux plafond « { $ceiling_id } » introuvable.
 error-boxing-not-found = Coffrage « { $boxing_id } » introuvable.
 error-invalid-path = Tracé invalide : au moins deux points, sans segment nul.
+error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».

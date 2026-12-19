@@ -127,3 +127,4 @@ error-above-structural-ceiling = The suspended ceiling ({ $height } mm, { $thick
 error-ceiling-not-found = Suspended ceiling "{ $ceiling_id }" not found.
 error-boxing-not-found = Boxing "{ $boxing_id }" not found.
 error-invalid-path = Invalid path: at least two points, no zero-length segment.
+error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.

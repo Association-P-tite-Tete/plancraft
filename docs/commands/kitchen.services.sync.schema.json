@@ -1,0 +1,504 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les besoins électriques et en eau des appareils de cuisine sans point correspondant, crée en option les points manquants et les prises de plan de travail, et signale les points cachés par un meuble haut ou dans une découpe.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "create": {
+        "description": "Crée les points manquants (REQ-05) ; par défaut, liste seulement.",
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "ids": {
+        "description": "Identifiants imposés des points créés, dans l'ordre de `created` (rejeu).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "worktop_outlets": {
+        "description": "Nombre de prises voulues au-dessus des plans de travail (REQ-06, avec `create`) : les\nprises déjà présentes comptent.",
+        "format": "uint32",
+        "maximum": 50,
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id"
+    ],
+    "title": "SyncInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "ApplianceKind": {
+        "description": "Type d'appareil électroménager (S10.3).",
+        "oneOf": [
+          {
+            "enum": [
+              "oven",
+              "microwave"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "hob",
+            "description": "Plaque de cuisson.",
+            "type": "string"
+          },
+          {
+            "const": "hood",
+            "description": "Hotte.",
+            "type": "string"
+          },
+          {
+            "const": "fridge",
+            "description": "Réfrigérateur.",
+            "type": "string"
+          },
+          {
+            "const": "freezer",
+            "description": "Congélateur.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "sink",
+            "description": "Évier.",
+            "type": "string"
+          }
+        ]
+      },
+      "ConflictKind": {
+        "description": "Nature d'un conflit de point de service (REQ-08).",
+        "oneOf": [
+          {
+            "const": "behind_wall_cabinet",
+            "description": "Derrière un meuble haut.",
+            "type": "string"
+          },
+          {
+            "const": "in_cutout",
+            "description": "Dans la découpe d'un plan de travail.",
+            "type": "string"
+          }
+        ]
+      },
+      "ElecKind": {
+        "description": "Type d'appareil électrique (S08.1/REQ-02, REQ-03) ; libellés traduits par\n`elec-kind-<type>`, hauteur par défaut et pose (murale ou au plafond) dans le catalogue\n`data/elec/devices.json`.",
+        "oneOf": [
+          {
+            "const": "socket",
+            "description": "Prise de courant 16 A.",
+            "type": "string"
+          },
+          {
+            "const": "switched_socket",
+            "description": "Prise commandée (par un interrupteur).",
+            "type": "string"
+          },
+          {
+            "const": "socket32a",
+            "description": "Prise 32 A.",
+            "type": "string"
+          },
+          {
+            "const": "switch",
+            "description": "Interrupteur simple.",
+            "type": "string"
+          },
+          {
+            "const": "two_way_switch",
+            "description": "Va-et-vient.",
+            "type": "string"
+          },
+          {
+            "const": "push_button",
+            "description": "Bouton-poussoir.",
+            "type": "string"
+          },
+          {
+            "const": "ceiling_light",
+            "description": "Point lumineux au plafond.",
+            "type": "string"
+          },
+          {
+            "const": "wall_light",
+            "description": "Applique murale.",
+            "type": "string"
+          },
+          {
+            "const": "cable_outlet",
+            "description": "Sortie de câble.",
+            "type": "string"
+          },
+          {
+            "const": "rj45",
+            "description": "Prise de communication RJ45.",
+            "type": "string"
+          },
+          {
+            "const": "smoke_detector",
+            "description": "Détecteur de fumée.",
+            "type": "string"
+          },
+          {
+            "const": "hob",
+            "description": "Point spécialisé plaque de cuisson.",
+            "type": "string"
+          },
+          {
+            "const": "oven",
+            "description": "Point spécialisé four.",
+            "type": "string"
+          },
+          {
+            "const": "washing_machine",
+            "description": "Point spécialisé lave-linge.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Point spécialisé lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "dryer",
+            "description": "Point spécialisé sèche-linge.",
+            "type": "string"
+          },
+          {
+            "const": "water_heater",
+            "description": "Point spécialisé chauffe-eau.",
+            "type": "string"
+          },
+          {
+            "const": "ev_charger",
+            "description": "Borne ou prise de recharge de véhicule électrique.",
+            "type": "string"
+          },
+          {
+            "const": "double_switch",
+            "description": "Interrupteur double allumage (deux circuits d'éclairage depuis un même boîtier).",
+            "type": "string"
+          },
+          {
+            "const": "intermediate_switch",
+            "description": "Permutateur (troisième point de commande ou plus d'un va-et-vient).",
+            "type": "string"
+          },
+          {
+            "const": "pilot_light_switch",
+            "description": "Interrupteur à voyant lumineux.",
+            "type": "string"
+          },
+          {
+            "const": "dimmer",
+            "description": "Interrupteur variateur.",
+            "type": "string"
+          },
+          {
+            "const": "shutter_control",
+            "description": "Commande de volet roulant (montée, arrêt, descente).",
+            "type": "string"
+          },
+          {
+            "const": "spotlight",
+            "description": "Spot encastré ou projecteur.",
+            "type": "string"
+          },
+          {
+            "const": "batten_light",
+            "description": "Réglette ou tube lumineux (éclairage linéaire).",
+            "type": "string"
+          },
+          {
+            "const": "waterproof_light",
+            "description": "Luminaire étanche.",
+            "type": "string"
+          },
+          {
+            "const": "waterproof_socket",
+            "description": "Prise étanche (à clapet).",
+            "type": "string"
+          },
+          {
+            "const": "tv_socket",
+            "description": "Prise TV / antenne (coaxiale).",
+            "type": "string"
+          },
+          {
+            "const": "usb_socket",
+            "description": "Prise chargeur USB.",
+            "type": "string"
+          },
+          {
+            "const": "heating_outlet",
+            "description": "Sortie de câble chauffage (radiateur électrique à fil pilote).",
+            "type": "string"
+          },
+          {
+            "const": "distribution_board",
+            "description": "Tableau électrique général (gaine technique logement).",
+            "type": "string"
+          },
+          {
+            "const": "communication_box",
+            "description": "Coffret de communication.",
+            "type": "string"
+          },
+          {
+            "const": "junction_box",
+            "description": "Boîte de dérivation ou de connexion.",
+            "type": "string"
+          },
+          {
+            "const": "ventilation",
+            "description": "Bouche ou groupe de ventilation mécanique contrôlée.",
+            "type": "string"
+          },
+          {
+            "const": "earth_electrode",
+            "description": "Prise de terre (mise à la terre de l'installation).",
+            "type": "string"
+          }
+        ]
+      },
+      "FixtureKind": {
+        "description": "Type d'appareil sanitaire (REQ-02).",
+        "oneOf": [
+          {
+            "enum": [
+              "bidet"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "washbasin",
+            "description": "Lavabo.",
+            "type": "string"
+          },
+          {
+            "const": "basin",
+            "description": "Vasque à poser.",
+            "type": "string"
+          },
+          {
+            "const": "shower",
+            "description": "Douche (receveur et paroi).",
+            "type": "string"
+          },
+          {
+            "const": "shower_tray",
+            "description": "Receveur de douche seul.",
+            "type": "string"
+          },
+          {
+            "const": "bathtub",
+            "description": "Baignoire.",
+            "type": "string"
+          },
+          {
+            "const": "wc",
+            "description": "WC posé.",
+            "type": "string"
+          },
+          {
+            "const": "wall_hung_wc",
+            "description": "WC suspendu.",
+            "type": "string"
+          },
+          {
+            "const": "sink",
+            "description": "Évier.",
+            "type": "string"
+          },
+          {
+            "const": "washing_machine",
+            "description": "Lave-linge.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "water_heater",
+            "description": "Ballon d'eau chaude.",
+            "type": "string"
+          },
+          {
+            "const": "outdoor_tap",
+            "description": "Robinet extérieur.",
+            "type": "string"
+          }
+        ]
+      },
+      "MissingNeed": {
+        "properties": {
+          "appliance_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "appliance_kind": {
+            "$ref": "#/$defs/ApplianceKind"
+          },
+          "need": {
+            "$ref": "#/$defs/Need"
+          }
+        },
+        "required": [
+          "appliance_id",
+          "appliance_kind",
+          "need"
+        ],
+        "type": "object"
+      },
+      "Need": {
+        "description": "Besoin d'un appareil (S10.3, `data/kitchen/appliances.json`).",
+        "oneOf": [
+          {
+            "description": "Point électrique : type d'appareil électrique, hauteur de pose par défaut.",
+            "properties": {
+              "device": {
+                "$ref": "#/$defs/ElecKind"
+              },
+              "height": {
+                "format": "double",
+                "type": "number"
+              },
+              "kind": {
+                "const": "electrical",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "device",
+              "height"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Arrivée d'eau : type d'appareil sanitaire (raccordements S09.1).",
+            "properties": {
+              "fixture": {
+                "$ref": "#/$defs/FixtureKind"
+              },
+              "kind": {
+                "const": "water",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "fixture"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ServiceConflict": {
+        "properties": {
+          "cutout_id": {
+            "description": "Découpe en cause (`in_cutout`).",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/ConflictKind"
+          },
+          "object_id": {
+            "description": "Point de service : appareil électrique ou appareil sanitaire (raccordement).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "obstacle_id": {
+            "description": "Meuble haut ou plan de travail en cause.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "object_id",
+          "obstacle_id"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "conflicts": {
+        "items": {
+          "$ref": "#/$defs/ServiceConflict"
+        },
+        "type": "array"
+      },
+      "created": {
+        "description": "Points créés : appareils électriques et appareils sanitaires.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "missing": {
+        "description": "Besoins sans point correspondant après la commande.",
+        "items": {
+          "$ref": "#/$defs/MissingNeed"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "missing",
+      "created",
+      "conflicts"
+    ],
+    "title": "SyncOutput",
+    "type": "object"
+  },
+  "title": "kitchen.services.sync"
+}
