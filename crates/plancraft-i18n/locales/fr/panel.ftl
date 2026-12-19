@@ -32,4 +32,3 @@ panel-journal-name = Journal
 panel-phases-name = Phases
 panel-empty = Aucun projet ouvert
 panel-close = Fermer le panneau
-menu-view-panels = Panneaux
