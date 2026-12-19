@@ -237,6 +237,7 @@
     "sheet.list": "simple",
     "sheet.restore": "simple",
     "sheet.revision.add": "simple",
+    "sheet.table.move": "simple",
     "sheet.update": "simple",
     "site.get": "simple",
     "site.parcel.set": "simple",

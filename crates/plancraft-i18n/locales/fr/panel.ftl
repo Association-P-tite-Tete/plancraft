@@ -32,3 +32,12 @@ panel-journal-name = Journal
 panel-phases-name = Phases
 panel-empty = Aucun projet ouvert
 panel-close = Fermer le panneau
+
+# Panneau Feuilles (S24.11)
+panel-sheets-name = Feuilles
+panel-sheets-new = Nouvelle feuille
+panel-sheets-new-name = Feuille
+panel-sheets-up = Monter la feuille
+panel-sheets-down = Descendre la feuille
+panel-sheets-viewports = { $count } vue(s)
+panel-sheets-place = Poser sur la feuille

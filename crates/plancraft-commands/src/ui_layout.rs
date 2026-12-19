@@ -135,7 +135,7 @@ impl CommandInfo for UiPanelsList {
     const SUMMARY_KEY: &'static str = "ui-panels-list-summary";
     const EXAMPLES: &'static [Example] = &[Example {
         input: r#"{"mode": "simple"}"#,
-        output: r#"{"panels": [{"id": "inspector", "component": "inspector", "name": "Inspecteur", "icon": "sliders", "slot": "right", "refresh": ["selection.get"]}, {"id": "library", "component": "library", "name": "Bibliothèque", "icon": "metier-furniture", "slot": "right", "refresh": ["library.search", "block.list"]}, {"id": "journal", "component": "journal", "name": "Journal", "icon": "history", "slot": "right", "refresh": ["history.list"]}]}"#,
+        output: r#"{"panels": [{"id": "inspector", "component": "inspector", "name": "Inspecteur", "icon": "sliders", "slot": "right", "refresh": ["selection.get"]}, {"id": "library", "component": "library", "name": "Bibliothèque", "icon": "metier-furniture", "slot": "right", "refresh": ["library.search", "block.list"]}, {"id": "journal", "component": "journal", "name": "Journal", "icon": "history", "slot": "right", "refresh": ["history.list"]}, {"id": "sheets", "component": "sheets", "name": "Feuilles", "icon": "sheet", "slot": "right", "refresh": ["sheet.list", "view.list"]}]}"#,
     }];
 }
 

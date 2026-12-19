@@ -18,6 +18,7 @@ pub mod log;
 pub mod palette;
 pub mod phase;
 pub mod replace;
+pub mod sheet_editor;
 pub mod views;
 
 use std::collections::BTreeMap;
@@ -64,6 +65,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "log-",
     "panel-",
     "views-",
+    "sheet-editor-",
     "mode-",
     "theme-",
     "commandbar-",
@@ -233,6 +235,8 @@ pub struct Desktop {
     plan_offset: [f64; 2],
     /// Type de la vue survolée en dernier (S24.3).
     last_pane: Option<plancraft_commands::ui_views::ViewKind>,
+    /// Éditeur de feuilles (S24.11).
+    sheet_edit: sheet_editor::SheetEdit,
     /// Image composée des deux moitiés (S24.3).
     #[cfg(not(target_arch = "wasm32"))]
     composed: Option<Image>,
@@ -314,6 +318,7 @@ impl Desktop {
             area: [800, 600],
             plan_offset: [0.0, 0.0],
             last_pane: None,
+            sheet_edit: Default::default(),
             #[cfg(not(target_arch = "wasm32"))]
             composed: None,
             cursor: None,
@@ -1500,6 +1505,9 @@ impl Desktop {
     /// Touche pour l'outil en cours : `Enter`, `Escape`, `Backspace` ou un caractère (longueur
     /// tapée). Échap avec l'outil Sélection vide la sélection.
     pub fn key(&mut self, key: &str) -> Result<(), UiError> {
+        if self.sheet_key(key) {
+            return Ok(());
+        }
         if let Some(drag) = &mut self.drag {
             match key {
                 "Enter" => return self.end_handle().map(|_| ()),
@@ -1652,7 +1660,11 @@ impl Desktop {
                     views::blit(&mut out, &img, p.x, p.width);
                 }
             } else {
-                let img = self.render_tab(&p.tab, p.width, h)?;
+                let mut img = self.render_tab(&p.tab, p.width, h)?;
+                // Feuille (S24.11) : sélection, déplacement en cours, fenêtres qui rognent.
+                for (r, color) in self.sheet_overlay(&p) {
+                    views::stroke_rect(&mut img, r, color);
+                }
                 views::blit(&mut out, &img, p.x, p.width);
             }
             // Séparateur des deux moitiés.

@@ -1030,7 +1030,75 @@ impl Mutation<Workspace> for ViewportDelete {
     }
 }
 
+// --- sheet.table.move --------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TableMoveInput {
+    /// Document visé.
+    pub doc: String,
+    /// Tableau posé sur une feuille (`schedule.place`).
+    pub table_id: ProjectId,
+    /// Nouveau coin haut gauche du tableau, en mm sur la feuille ; arrondi au 0,1 mm.
+    pub position: [f64; 2],
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct TableMoveOutput {
+    pub table_id: ProjectId,
+    pub position: [f64; 2],
+}
+
+/// `sheet.table.move` (S24.11/REQ-10, REQ-16) : déplace un tableau posé sur sa feuille.
+pub struct SheetTableMove;
+impl CommandInfo for SheetTableMove {
+    type Input = TableMoveInput;
+    type Output = TableMoveOutput;
+    const NAME: &'static str = "sheet.table.move";
+    const SUMMARY_KEY: &'static str = "sheet-table-move-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "table_not_found", "invalid_input"];
+}
+impl Mutation<Workspace> for SheetTableMove {
+    fn run(
+        &self,
+        input: TableMoveInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<TableMoveOutput>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let found = p.sheets.iter().enumerate().find_map(|(i, s)| {
+            s.tables
+                .iter()
+                .position(|t| t.id == input.table_id)
+                .map(|j| (i, j))
+        });
+        let Some((i, j)) = found else {
+            return Err(CommandError::new("table_not_found")
+                .param("table_id", input.table_id.to_string())
+                .at("/table_id"));
+        };
+        let round = |v: f64| (v * 10.0).round() / 10.0;
+        let position = [round(input.position[0]), round(input.position[1])];
+        let [w, h] = p.sheets[i].size();
+        let inside = position.iter().all(|v| v.is_finite())
+            && (0.0..=w).contains(&position[0])
+            && (0.0..=h).contains(&position[1]);
+        if !inside {
+            return Err(invalid(Self::NAME, "/position", "outside_sheet"));
+        }
+        let before = p.sheets.clone();
+        p.sheets[i].tables[j].position_mm = position;
+        Ok(Done {
+            output: TableMoveOutput {
+                table_id: input.table_id,
+                position,
+            },
+            inverse: restore(&input.doc, before),
+        })
+    }
+}
+
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_mutation(SheetTableMove)?;
     reg.register_mutation(SheetCreate)?;
     reg.register_mutation(SheetUpdate)?;
     reg.register_mutation(SheetDelete)?;

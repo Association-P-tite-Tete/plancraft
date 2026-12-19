@@ -234,6 +234,7 @@
     "sheet.list",
     "sheet.restore",
     "sheet.revision.add",
+    "sheet.table.move",
     "sheet.update",
     "site.get",
     "site.parcel.set",

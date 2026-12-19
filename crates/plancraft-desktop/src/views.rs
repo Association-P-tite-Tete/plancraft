@@ -167,6 +167,11 @@ impl Desktop {
         if pane.tab.kind == ViewKind::Plan {
             return Ok(false);
         }
+        if pane.tab.kind == ViewKind::Sheet {
+            let local = [px[0] - pane.x as f64, px[1]];
+            self.sheet_pointer(&pane, local, click)?;
+            return Ok(true);
+        }
         if click && pane.tab.kind == ViewKind::View3d {
             let doc = self.doc_or_err()?;
             let hit = self.execute(
@@ -262,5 +267,31 @@ pub(crate) fn blit(dst: &mut Image, src: &Image, x: u32, width: u32) {
         let s = (sy * src.width) as usize * 4;
         let d = ((dy * dst.width + x0) as usize) * 4;
         dst.rgba[d..d + n * 4].copy_from_slice(&src.rgba[s..s + n * 4]);
+    }
+}
+
+/// Cadre de 2 pixels `[x0, y0, x1, y1]` tracé dans `img`, rogné à l'image.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn stroke_rect(img: &mut Image, r: [f64; 4], color: [u8; 4]) {
+    let (w, h) = (img.width as i64, img.height as i64);
+    let x0 = r[0].min(r[2]).round() as i64;
+    let x1 = r[0].max(r[2]).round() as i64;
+    let y0 = r[1].min(r[3]).round() as i64;
+    let y1 = r[1].max(r[3]).round() as i64;
+    let mut put = |x: i64, y: i64| {
+        if (0..w).contains(&x) && (0..h).contains(&y) {
+            let i = ((y * w + x) * 4) as usize;
+            img.rgba[i..i + 4].copy_from_slice(&color);
+        }
+    };
+    for t in 0..2 {
+        for x in x0..=x1 {
+            put(x, y0 + t);
+            put(x, y1 - t);
+        }
+        for y in y0..=y1 {
+            put(x0 + t, y);
+            put(x1 - t, y);
+        }
     }
 }

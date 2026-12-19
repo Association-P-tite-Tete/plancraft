@@ -131,6 +131,7 @@ impl App {
                     "panels": d.panels().unwrap_or_default(),
                     "layout": d.layout().unwrap_or_default(),
                     "views": d.views_state(),
+                    "sheet_edit": d.sheet_state(),
                 })
             }
             // Appel générique d'un panneau (S24.2/REQ-04, REQ-05) : même entrée, même sortie et
@@ -139,6 +140,13 @@ impl App {
                 text(args, "command")?,
                 args.get("args").cloned().unwrap_or(Value::Null),
             )?,
+            "ui_sheet_place" => {
+                d.sheet_place_ui(
+                    args.get("kind").and_then(Value::as_str),
+                    args.get("id").and_then(Value::as_str),
+                )?;
+                Value::Null
+            }
             "ui_set_tool" => {
                 d.set_tool(text(args, "name")?)?;
                 Value::Null
