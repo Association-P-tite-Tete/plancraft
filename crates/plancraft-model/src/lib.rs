@@ -17,8 +17,8 @@ mod time;
 pub mod variant;
 
 pub use archive::{
-    asset_extension, read_archive, sha256_hex, write_archive, ArchiveError, Manifest, ManifestFile,
-    OpenedArchive, FORMAT_VERSION,
+    asset_extension, read_archive, read_zip_entry, sha256_hex, write_archive, ArchiveError,
+    Manifest, ManifestFile, OpenedArchive, FORMAT_VERSION, MAX_DECOMPRESSED,
 };
 pub use format::{
     migrate, project_schema, read_project, write_project, FormatError, Migration, MIGRATIONS,

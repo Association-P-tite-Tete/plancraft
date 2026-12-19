@@ -545,6 +545,38 @@ fn apply(m: &Mat4, p: [f32; 3]) -> [f32; 3] {
     out
 }
 
+/// Analyse et valide un glTF. Le validateur de `gltf-json` 1.4.1 lit l'accesseur `POSITION` d'une
+/// primitive avant d'avoir contrôlé son indice et panique s'il est hors limites (trouvé par le
+/// fuzzing, S26.2) : les indices d'accesseurs des primitives sont contrôlés ici avant lui.
+fn parse_gltf(bytes: &[u8]) -> Result<gltf::Gltf, MeshError> {
+    let invalid = |e: gltf::Error| MeshError::Invalid(e.to_string());
+    let g = gltf::Gltf::from_slice_without_validation(bytes).map_err(invalid)?;
+    let json = g.document.into_json();
+    let n = json.accessors.len();
+    for mesh in &json.meshes {
+        for prim in &mesh.primitives {
+            let out_of_range = prim
+                .attributes
+                .values()
+                .chain(prim.targets.iter().flatten().flat_map(|t| {
+                    [&t.positions, &t.normals, &t.tangents]
+                        .into_iter()
+                        .flatten()
+                }))
+                .chain(prim.indices.iter())
+                .any(|i| i.value() >= n);
+            if out_of_range {
+                return Err(MeshError::Invalid("accessor_out_of_range".into()));
+            }
+        }
+    }
+    let document = gltf::Document::from_json(json).map_err(invalid)?;
+    Ok(gltf::Gltf {
+        document,
+        blob: g.blob,
+    })
+}
+
 /// Lit un glTF (.glb, ou .gltf JSON) ; `resolve` lit un fichier voisin (tampon, image) par son
 /// URI relative. Les maillages des nœuds de la scène par défaut sont mis à plat dans leur repère
 /// monde : un nœud par instance de maillage.
@@ -552,7 +584,7 @@ pub fn read_gltf(
     bytes: &[u8],
     resolve: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Result<Model3, MeshError> {
-    let g = gltf::Gltf::from_slice(bytes).map_err(|e| MeshError::Invalid(e.to_string()))?;
+    let g = parse_gltf(bytes)?;
     let mut buffers: Vec<Vec<u8>> = Vec::new();
     for b in g.buffers() {
         let data = match b.source() {
