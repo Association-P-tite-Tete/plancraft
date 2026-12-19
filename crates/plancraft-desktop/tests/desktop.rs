@@ -495,3 +495,75 @@ fn s14_7_theme_sans_recharger() {
     // Nouvelle session : thème conservé.
     assert_eq!(app(&dir).status().theme, "dark");
 }
+
+#[test]
+fn s14_12_legende_des_phases() {
+    let _g = gpu();
+    let dir = Dir::new("phases");
+    let mut d = app(&dir);
+    d.new_project("Phases").unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    let level = d.levels().unwrap()["active"].clone();
+    let p = d.status().phases.expect("légende");
+    assert!(!p.shown, "projet vide : légende repliée");
+    let ids = d
+        .execute(
+            "wall.create",
+            json!({ "doc": doc, "level_id": level, "points": [[0.0, 0.0], [4000.0, 0.0], [4000.0, 3000.0]] }),
+        )
+        .unwrap()["wall_ids"]
+        .clone();
+    // Tout existant : légende repliée (REQ-01).
+    d.execute(
+        "phase.set",
+        json!({ "doc": doc, "object_ids": ids, "created": "existing" }),
+    )
+    .unwrap();
+    let p = d.status().phases.unwrap();
+    assert!(!p.shown);
+    assert_eq!(p.states[0].count, 2);
+    // Une cloison démolie : légende dépliée, jaune contourné à l'encre.
+    d.execute(
+        "phase.demolish",
+        json!({ "doc": doc, "object_ids": [ids[1]] }),
+    )
+    .unwrap();
+    let p = d.status().phases.unwrap();
+    assert!(p.shown);
+    let demolished = p.states.iter().find(|s| s.state == "demolished").unwrap();
+    assert_eq!(
+        (
+            demolished.count,
+            demolished.line.as_str(),
+            demolished.ink_outline
+        ),
+        (1, "dashed", true)
+    );
+    // REQ-03 : couleur réglée dans le projet.
+    d.execute(
+        "phase.style",
+        json!({ "doc": doc, "state": "new", "color": "#0000AA" }),
+    )
+    .unwrap();
+    let p = d.status().phases.unwrap();
+    assert_eq!(p.states[2].color, "#0000AA");
+    // REQ-04 : bascule de la vue par phase.view.
+    d.set_view_phase(Some("demolition")).unwrap();
+    assert_eq!(d.status().phases.unwrap().view_phase, Some("demolition"));
+    render(&mut d);
+    d.set_view_phase(None).unwrap();
+    assert_eq!(d.status().phases.unwrap().view_phase, None);
+    // REQ-05 : outil de création actif → état de l'objet créé.
+    assert_eq!(d.status().tool_state, None);
+    d.set_tool("wall").unwrap();
+    assert_eq!(d.status().tool_state, Some("new"));
+    d.set_tool("select").unwrap();
+    // REQ-06 : état de l'objet sélectionné dans l'inspecteur.
+    d.execute(
+        "selection.set",
+        json!({ "doc": doc, "object_ids": [ids[1]] }),
+    )
+    .unwrap();
+    assert_eq!(d.inspector().unwrap().unwrap().phase, Some("demolished"));
+    assert!(d.strings().contains_key("legend-phase-demolished"));
+}
