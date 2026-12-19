@@ -22,6 +22,8 @@ pub mod export3d;
 pub mod gpu;
 pub mod gpu3d;
 pub mod hatch;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod hd;
 pub mod index;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod interactive;
