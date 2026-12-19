@@ -6,7 +6,11 @@ import { defineConfig, devices } from "@playwright/test";
 const wanted = (process.env.PLANCRAFT_BROWSERS || "chromium").split(",").map((s) => s.trim());
 const all = {
   chromium: devices["Desktop Chrome"],
-  firefox: devices["Desktop Firefox"],
+  // Firefox sans écran ni GPU (CI) met WebGL en liste noire : on le force, rendu logiciel.
+  firefox: {
+    ...devices["Desktop Firefox"],
+    launchOptions: { firefoxUserPrefs: { "webgl.force-enabled": true, "webgl.disabled": false } },
+  },
   webkit: devices["Desktop Safari"],
 };
 
