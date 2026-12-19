@@ -33,4 +33,3 @@ panel-phases-name = Phases
 panel-levels-name = Levels and layers
 panel-empty = No project open
 panel-close = Close panel
-menu-view-panels = Panels
