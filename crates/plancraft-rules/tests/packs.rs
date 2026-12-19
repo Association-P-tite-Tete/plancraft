@@ -222,10 +222,12 @@ fn req06_migration_france_identifiants_inchanges() {
         "fr.surface.footprint",
         "fr.surface.habitable",
         "fr.surface.habitable_minimum",
+        "fr.thermal_new.application_dates",
+        "fr.thermal_new.extension_regime",
     ] {
         assert!(ids.contains(&id), "{id}");
     }
-    assert_eq!(ids.len(), 14);
+    assert_eq!(ids.len(), 16);
 }
 
 #[test]
@@ -373,8 +375,51 @@ fn req09_packs_livres_valides_embarques_et_testes() {
 #[test]
 fn req10_nombre_de_regles_verifiees() {
     let fr = Referential::builtin().pack("FR").unwrap();
-    assert_eq!(fr.rules().len(), 14);
+    assert_eq!(fr.rules().len(), 16);
     let verified = fr.verified("2026-12-12");
-    assert!((1..14).contains(&verified), "{verified}");
+    assert!((1..16).contains(&verified), "{verified}");
     assert_eq!(test_pack("xx").verified("2026-12-12"), 0);
+}
+
+/// S18.13 : régime RE2020 des extensions et dates d'application, sourcés, datés, au moins trois
+/// cas dont un au seuil exact ; RT 2012 en 2022, régimes alternatifs à partir de 2023 (REQ-01, REQ-02).
+#[test]
+fn s18_13_seuils_re2020_extensions() {
+    let r = Referential::builtin();
+    let fr = r.pack("FR").unwrap();
+    for id in [
+        "fr.thermal_new.extension_regime",
+        "fr.thermal_new.application_dates",
+    ] {
+        let rule = fr.rule(id).unwrap_or_else(|| panic!("{id}"));
+        assert!(rule.cases.len() >= 3, "{id}");
+        for v in &rule.versions {
+            assert!(v.source.url.is_some(), "{id}");
+            assert!(!v.source.version.is_empty(), "{id}");
+            assert_eq!(v.source.consulted_on.as_deref(), Some("2026-12-19"), "{id}");
+        }
+    }
+    let now = r
+        .get("fr.thermal_new.extension_regime", "2026-12-19")
+        .unwrap();
+    assert_eq!(now.number("small_max_m2"), Some(50.0));
+    assert_eq!(now.number("house_intermediate_max_m2"), Some(80.0));
+    assert_eq!(now.number("other_light_max_m2"), Some(150.0));
+    assert_eq!(now.number("other_light_max_share"), Some(0.3));
+    let s = |res: &plancraft_rules::Resolved, k: &str| {
+        res.version.parameters[k].value.as_str().unwrap().to_owned()
+    };
+    assert_eq!(s(&now, "regime_house_mid"), "intermediate");
+    assert_eq!(s(&now, "raise_regime_mid_high_share"), "intermediate");
+    let y2022 = r
+        .get("fr.thermal_new.extension_regime", "2022-12-31")
+        .unwrap();
+    assert_eq!(s(&y2022, "regime_house_large"), "rt2012");
+    let y2023 = r
+        .get("fr.thermal_new.extension_regime", "2023-01-01")
+        .unwrap();
+    assert!(y2023.version.parameters.get("raise_light_max_m2").is_none());
+    assert!(r
+        .get("fr.thermal_new.extension_regime", "2021-12-31")
+        .is_err());
 }
