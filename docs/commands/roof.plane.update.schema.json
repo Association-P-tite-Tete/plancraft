@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Règle un pan de toiture : pente (plus de 0 à 75°), débord d'égout et débord de rive ; faîtages, arêtiers et noues sont recalculés.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "edge_not_found",
+    "invalid_input",
+    "invalid_slope",
+    "no_exterior_walls",
+    "roof_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "eave_overhang_mm": {
+        "description": "Débord d'égout du pan, en mm.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "plane_id": {
+        "description": "Numéro du côté qui porte le pan.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      },
+      "roof_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "slope_deg": {
+        "description": "Pente du pan, en degrés (plus de 0, au plus 75).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "verge_overhang_mm": {
+        "description": "Débord de rive aux pignons voisins du pan, en mm.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "roof_id",
+      "plane_id"
+    ],
+    "title": "PlaneUpdateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Résultat de création et de modification.",
+    "properties": {
+      "roof_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "`roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant\norienté.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "roof_id",
+      "warnings"
+    ],
+    "title": "RoofOutput",
+    "type": "object"
+  },
+  "title": "roof.plane.update"
+}
