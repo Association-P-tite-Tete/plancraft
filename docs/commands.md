@@ -92,7 +92,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Schedule (`schedule.*`) | [`schedule.categories`](#schedulecategories), [`schedule.compute`](#schedulecompute), [`schedule.create`](#schedulecreate), [`schedule.delete`](#scheduledelete), [`schedule.place`](#scheduleplace), [`schedule.renumber`](#schedulerenumber), [`schedule.restore`](#schedulerestore), [`schedule.unplace`](#scheduleunplace), [`schedule.update`](#scheduleupdate) |
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Sélection partagée (`selection.*`) | [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
-| Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.update`](#sheetupdate) |
+| Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.table.move`](#sheettablemove), [`sheet.update`](#sheetupdate) |
 | Terrain (`site.*`) | [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
 | Esquisse par blocs de pièces (`sketch.*`) | [`sketch.convert`](#sketchconvert), [`sketch.create`](#sketchcreate), [`sketch.delete`](#sketchdelete), [`sketch.list`](#sketchlist), [`sketch.restore`](#sketchrestore), [`sketch.update`](#sketchupdate) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
@@ -8031,6 +8031,7 @@ cartouche : S11.2.
 | `sheet.list` | read | Liste les feuilles dans l'ordre de leur numéro, avec format, cadre et fenêtres de vue (échelle, centre, partie visible, rognage). |
 | `sheet.restore` | write | Remet les feuilles du projet (annulation des commandes de feuilles et de fenêtres de vue). |
 | `sheet.revision.add` | write | Ajoute un indice (A, B, C…) avec sa date et sa description au tableau des indices d'une feuille. |
+| `sheet.table.move` | write | Déplace un tableau posé sur une feuille (coin haut gauche, en mm papier). |
 | `sheet.update` | write | Modifie le nom, le format, l'orientation, les marges ou le numéro d'une feuille. |
 
 ### `sheet.create`
@@ -8176,6 +8177,34 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `sheet_not_found`.
 
 Schéma : [`commands/sheet.revision.add.schema.json`](commands/sheet.revision.add.schema.json)
+
+### `sheet.table.move`
+
+**write** : Déplace un tableau posé sur une feuille (coin haut gauche, en mm papier).
+
+- En bref : entrée `{doc, table_id, position: [x, y]}` (coin haut gauche, mm papier, arrondi au 0,1 mm) ; sortie `{table_id, position}` ; annulation `sheet.restore`
+- Erreurs : `table_not_found` (tableau posé nulle part, projet inchangé) ; `invalid_input` (`/position` hors de la feuille)
+- L'éditeur de feuilles du bureau l'appelle une seule fois au relâchement d'un tableau glissé ; il pose les vues par `viewport.add` et les nomenclatures par `schedule.place` au point cliqué
+- Story : S24.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `position` | tableau de nombre | oui | Nouveau coin haut gauche du tableau, en mm sur la feuille ; arrondi au 0,1 mm. |
+| `table_id` | texte | oui | Tableau posé sur une feuille (`schedule.place`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `position` | tableau de nombre | oui |  |
+| `table_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `table_not_found`.
+
+Schéma : [`commands/sheet.table.move.schema.json`](commands/sheet.table.move.schema.json)
 
 ### `sheet.update`
 
@@ -9894,6 +9923,17 @@ Sortie de la commande :
       "name": "Journal",
       "refresh": [
         "history.list"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "sheets",
+      "icon": "sheet",
+      "id": "sheets",
+      "name": "Feuilles",
+      "refresh": [
+        "sheet.list",
+        "view.list"
       ],
       "slot": "right"
     }
