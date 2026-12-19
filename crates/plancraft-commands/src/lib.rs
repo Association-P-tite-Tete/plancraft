@@ -86,6 +86,7 @@ pub mod proposal;
 pub mod raster;
 mod registry;
 pub mod regulatory;
+pub mod replace;
 pub mod roof;
 pub mod room;
 pub mod room_label;
