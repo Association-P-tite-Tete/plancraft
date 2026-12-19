@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Bascule sur une variante : elle devient celle qui est montrée et éditée.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_project",
+    "variant_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "variant_id": {
+        "description": "Variante à montrer et éditer (identifiant du projet : la principale).",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "variant_id"
+    ],
+    "title": "SwitchInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "variant_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "variant_id"
+    ],
+    "title": "VariantOutput",
+    "type": "object"
+  },
+  "title": "variant.switch"
+}

@@ -610,6 +610,7 @@ pub fn exterior_walls(level: &Level) -> Vec<Wall> {
         .filter(|w| w.category == WallCategory::Wall)
         .map(|w| Wall {
             openings: Vec::new(),
+            niches: Vec::new(),
             ..w.clone()
         })
         .collect()

@@ -374,6 +374,7 @@ fn s03_1_migration_v2_vers_v3_preferences_et_murs() {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        niches: Vec::new(),
     });
     let bytes = write_project(&p);
     let text = String::from_utf8(bytes.clone()).unwrap();
@@ -1941,10 +1942,45 @@ fn s13_1_fond_cale_v46() {
     assert_eq!(u[2]["calibrated"], true);
 }
 
-/// S15.1 : réglages par côté, lucarnes et fenêtres de toit (format v47), relus à l'identique ;
-/// une toiture simple n'écrit aucun de ces champs ; un fichier v46 n'a rien à réécrire.
+/// S13.3 : variantes d'aménagement, champ facultatif ; un fichier v46 n'a rien à réécrire.
 #[test]
-fn s15_1_toitures_par_pans_v47() {
+fn s13_3_variantes_v47() {
+    let v46 = json!({"levels": []});
+    assert_eq!(plancraft_model::v46_to_v47(v46.clone()).unwrap(), v46);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p).unwrap().get("variants").is_none(),
+        "vide omis"
+    );
+    let main = p.id;
+    p.variants.list.push(plancraft_model::variant::Variant {
+        id: id(70),
+        name: "B".into(),
+        overrides: Default::default(),
+    });
+    let back: Project = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
+    assert_eq!(back, p);
+    assert_eq!(plancraft_model::variant::active(&back), main);
+}
+
+/// S03.6 : ouvertures libres, hauts cintrés, linteaux et niches ; champs facultatifs, un fichier
+/// v47 n'a rien à réécrire.
+#[test]
+fn s03_6_ouvertures_libres_v48() {
+    let v47 = json!({"levels": []});
+    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
+    let a = plancraft_model::Arch { rise: 300.0 };
+    assert!((a.radius(1200.0) - 750.0).abs() < 1e-9);
+    // Plein cintre : demi-disque.
+    let half = plancraft_model::Arch { rise: 600.0 };
+    let disc = std::f64::consts::PI * 600.0 * 600.0 / 2.0;
+    assert!((half.segment_area(1200.0) - disc).abs() < 1e-6);
+}
+
+/// S15.1 : réglages par côté, lucarnes et fenêtres de toit (format v49), relus à l'identique ;
+/// une toiture simple n'écrit aucun de ces champs ; un fichier v48 n'a rien à réécrire.
+#[test]
+fn s15_1_toitures_par_pans_v49() {
     use plancraft_model::{
         Dormer, DormerKind, ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow,
     };
@@ -2007,14 +2043,14 @@ fn s15_1_toitures_par_pans_v47() {
     assert_eq!(r["edges"][1]["kind"], "gable");
     assert_eq!(r["dormers"][0]["kind"], "shed");
     assert!(r["edges"][0].get("verge_overhang").is_none(), "absent omis");
-    let v46 = json!({"levels": []});
-    assert_eq!(plancraft_model::v46_to_v47(v46.clone()).unwrap(), v46);
+    let v48 = json!({"levels": []});
+    assert_eq!(plancraft_model::v48_to_v49(v48.clone()).unwrap(), v48);
 }
 
-/// S15.2 : charpente d'une toiture (format v48), relue à l'identique ; sans charpente, rien
-/// d'écrit ; un fichier v47 n'a rien à réécrire.
+/// S15.2 : charpente d'une toiture (format v50), relue à l'identique ; sans charpente, rien
+/// d'écrit ; un fichier v49 n'a rien à réécrire.
 #[test]
-fn s15_2_charpente_v48() {
+fn s15_2_charpente_v50() {
     use plancraft_model::{
         Framing, FramingSections, FramingSystem, ProjectId, Roof, RoofShape, TimberSection,
     };
@@ -2057,6 +2093,6 @@ fn s15_2_charpente_v48() {
     assert_eq!(f["system"], "traditional");
     assert_eq!(f["sections"]["rafter"]["height"], 175.0);
     assert!(f["sections"].get("purlin").is_none());
-    let v47 = json!({"levels": []});
-    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
+    let v49 = json!({"levels": []});
+    assert_eq!(plancraft_model::v49_to_v50(v49.clone()).unwrap(), v49);
 }
