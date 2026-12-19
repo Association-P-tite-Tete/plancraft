@@ -213,6 +213,7 @@ fn req06_migration_france_identifiants_inchanges() {
         "fr.plumbing.waste_diameter",
         "fr.plumbing.waste_slope",
         "fr.safety.guardrail_height",
+        "fr.safety.smoke_detector",
         "fr.stairs.blondel",
         "fr.stairs.headroom",
         "fr.stairs.riser_height",
@@ -222,10 +223,15 @@ fn req06_migration_france_identifiants_inchanges() {
         "fr.surface.footprint",
         "fr.surface.habitable",
         "fr.surface.habitable_minimum",
+        "fr.ventilation.extract_rates",
+        "fr.ventilation.gas_appliance_air",
+        "fr.ventilation.principles",
+        "fr.ventilation.reduced_h2_h3",
+        "fr.ventilation.reduced_rates",
     ] {
         assert!(ids.contains(&id), "{id}");
     }
-    assert_eq!(ids.len(), 14);
+    assert_eq!(ids.len(), 20);
 }
 
 #[test]
@@ -373,8 +379,39 @@ fn req09_packs_livres_valides_embarques_et_testes() {
 #[test]
 fn req10_nombre_de_regles_verifiees() {
     let fr = Referential::builtin().pack("FR").unwrap();
-    assert_eq!(fr.rules().len(), 14);
+    assert_eq!(fr.rules().len(), 20);
     let verified = fr.verified("2026-12-12");
-    assert!((1..14).contains(&verified), "{verified}");
+    assert!((1..20).contains(&verified), "{verified}");
     assert_eq!(test_pack("xx").verified("2026-12-12"), 0);
+}
+
+/// S18.10 : aération, gaz et détecteur de fumée saisis, sourcés et datés, au moins trois cas.
+#[test]
+fn s18_10_ventilation_gaz_detecteur() {
+    let r = Referential::builtin();
+    let fr = r.pack("FR").unwrap();
+    for id in [
+        "fr.ventilation.principles",
+        "fr.ventilation.extract_rates",
+        "fr.ventilation.reduced_rates",
+        "fr.ventilation.reduced_h2_h3",
+        "fr.ventilation.gas_appliance_air",
+        "fr.safety.smoke_detector",
+    ] {
+        let rule = fr.rule(id).unwrap_or_else(|| panic!("{id}"));
+        assert!(rule.cases.len() >= 3, "{id}");
+        for v in &rule.versions {
+            assert!(v.source.url.is_some(), "{id}");
+            assert_eq!(v.source.consulted_on.as_deref(), Some("2026-12-19"), "{id}");
+            assert_eq!(v.status, Status::Unverified, "{id}");
+        }
+    }
+    let t3 = r.get("fr.ventilation.extract_rates", "2026-12-19").unwrap();
+    assert_eq!(t3.number("kitchen_3"), Some(105.0));
+    assert_eq!(t3.number("bathroom_3"), Some(30.0));
+    let red = r.get("fr.ventilation.reduced_rates", "2026-12-19").unwrap();
+    assert_eq!(red.number("total_min_4"), Some(90.0));
+    assert!(r.get("fr.safety.smoke_detector", "2015-03-07").is_err());
+    let sd = r.get("fr.safety.smoke_detector", "2021-07-01").unwrap();
+    assert_eq!(sd.version.source.article, "R142-2");
 }

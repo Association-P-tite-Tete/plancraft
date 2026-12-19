@@ -34,6 +34,26 @@
       },
       "type": "object"
     },
+    "AirTransfer": {
+      "additionalProperties": false,
+      "description": "Passage de transit d'air d'une porte intérieure (S19.2/REQ-05) : détalonnage ou grille.",
+      "properties": {
+        "grille": {
+          "description": "Grille de transfert dans le vantail ou au-dessus de la porte.",
+          "type": "boolean"
+        },
+        "undercut_mm": {
+          "description": "Hauteur du détalonnage sous le vantail, en mm.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Anchor": {
       "additionalProperties": false,
       "description": "Accroche d'une cote ou d'un repère : un point d'un objet (`object_id` et `ref`) ou un point\nlibre (`point`), qui ne bouge pas avec les objets (REQ-06).",
@@ -5050,6 +5070,20 @@
       ],
       "type": "object"
     },
+    "Ventilation": {
+      "additionalProperties": false,
+      "description": "Données de ventilation du projet (S19.2).",
+      "properties": {
+        "doors": {
+          "additionalProperties": {
+            "$ref": "#/$defs/AirTransfer"
+          },
+          "description": "Par identifiant de porte.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
     "ViewAnnotations": {
       "additionalProperties": false,
       "description": "Annotations d'une vue (S07.3).",
@@ -5702,6 +5736,10 @@
     "variants": {
       "$ref": "#/$defs/Variants",
       "description": "Variantes d'aménagement (S13.3) : différences des autres variantes avec la principale ;\nle reste du projet est la variante courante."
+    },
+    "ventilation": {
+      "$ref": "#/$defs/Ventilation",
+      "description": "Données de ventilation (S19.2) : passages de transit d'air des portes."
     },
     "views": {
       "description": "Vues enregistrées (S06.6) : niveau, calques visibles, phase, échelle, style et cadrage,\nréappliqués à la demande ; elles dessinent toujours l'état courant du modèle (REQ-07).",

@@ -65,6 +65,10 @@ pub const BUILTIN_FILES: &[(&str, &str)] = &[
         "fr/surface.json",
         include_str!("../../../data/rules/fr/surface.json"),
     ),
+    (
+        "fr/ventilation.json",
+        include_str!("../../../data/rules/fr/ventilation.json"),
+    ),
 ];
 
 /// Code de juridiction valide : ISO 3166-1 alpha-2 pour un pays (`BE`), ISO 3166-2 pour une

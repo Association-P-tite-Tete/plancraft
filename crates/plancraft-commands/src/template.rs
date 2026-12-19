@@ -175,6 +175,7 @@ pub(crate) fn instantiate(
         lots: t.lots,
         // Données thermiques du gabarit (S19.3) : matériaux, menuiseries, pièces chauffées.
         thermal: t.thermal,
+        ventilation: t.ventilation,
         electrical_links: t.electrical_links,
         // Tableaux du gabarit (S08.3) : leurs circuits visent ses appareils.
         electrical_panels: t.electrical_panels,
