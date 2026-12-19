@@ -264,6 +264,7 @@
     "stair.list",
     "stair.restore",
     "stair.update",
+    "surface.methods.list",
     "surface.report",
     "takeoff.compute",
     "takeoff.export",

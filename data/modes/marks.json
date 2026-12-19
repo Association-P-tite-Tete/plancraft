@@ -267,6 +267,7 @@
     "stair.list": "simple",
     "stair.restore": "simple",
     "stair.update": "simple",
+    "surface.methods.list": "simple",
     "surface.report": "simple",
     "takeoff.compute": "simple",
     "takeoff.export": "simple",
