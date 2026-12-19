@@ -1,0 +1,66 @@
+// Démarrage de l'application navigateur (S14.2) : cœur WebAssembly, rendu du canevas (WebGPU,
+// sinon WebGL2), panneaux du bureau branchés sur le cœur, service worker pour relancer sans
+// réseau. Aucune requête après le chargement (REQ-04).
+import "virtual:plancraft-tokens.css";
+import { mount, tick } from "svelte";
+import init, { PlanCraft, openRenderer } from "../pkg/plancraft_web.js";
+import { setBackend } from "../../desktop/ui/src/lib/api.js";
+import { webBackend } from "./backend.js";
+import { pageFiles } from "./files.js";
+import * as storage from "./storage.js";
+import Shell from "./Shell.svelte";
+
+async function start() {
+  await init();
+  const app = new PlanCraft(navigator.language || "fr");
+  let shell;
+  let frame = 0;
+  const redraw = () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      try {
+        shell?.drawOverlay(JSON.parse(app.present()));
+      } catch {
+        shell?.drawOverlay(null);
+      }
+    });
+  };
+  const props = $state({ backend: null, strings: {}, gpu: null, files: null, projects: [], onopenstored: null });
+  const files = pageFiles(app, () => props.backend, storage, async () => {
+    props.projects = await storage.list();
+  });
+  props.backend = webBackend(app, { redraw, file: files.run });
+  props.files = files.run;
+  props.onopenstored = (name) => files.openStored(name).then(() => props.backend.changed());
+  setBackend(props.backend);
+  props.strings = props.backend.raw("ui_state").strings;
+  props.projects = await storage.list().catch(() => []);
+
+  shell = mount(Shell, { target: document.getElementById("app"), props });
+  await tick();
+  try {
+    const renderer = await openRenderer(shell.canvasElement());
+    props.gpu = renderer.backend;
+    app.attach(renderer);
+  } catch (e) {
+    // REQ-09 : ni WebGPU ni WebGL2 ; la page le dit, les panneaux restent utilisables.
+    console.warn(String(e));
+    props.gpu = null;
+  }
+  document.documentElement.dataset.gpu = props.gpu ?? "none";
+  // Projet de départ : un projet neuf, comme à l'ouverture de l'application de bureau.
+  props.backend.call("ui_action", { name: "new" });
+  // Accès des essais (Playwright) et de la console : le document affiché.
+  const doc = () => JSON.parse(app.call("web_document", "{}"));
+  window.plancraft = { app, backend: props.backend, storage, doc };
+  document.documentElement.dataset.ready = "true";
+}
+
+start().then(() => {
+  // REQ-08 : fichiers de l'application gardés pour relancer sans réseau (une fois la page prête,
+  // pour ne pas ralentir le premier chargement).
+  if ("serviceWorker" in navigator && import.meta.env.PROD) {
+    navigator.serviceWorker.register("./sw.js").catch((e) => console.warn(String(e)));
+  }
+});

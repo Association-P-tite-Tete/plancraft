@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Perce une ouverture libre sans menuiserie (rectangulaire ou cintrée), avec son linteau éventuel.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "opening_out_of_wall",
+    "opening_overlap",
+    "wall_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Lintel": {
+        "additionalProperties": false,
+        "description": "Linteau au-dessus d'une ouverture (S03.6/REQ-04), sur toute l'épaisseur du mur.",
+        "properties": {
+          "bearing": {
+            "description": "Appui en mm de chaque côté du tableau.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur du linteau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "height",
+          "bearing"
+        ],
+        "type": "object"
+      },
+      "Shape": {
+        "description": "Forme d'une ouverture libre.",
+        "oneOf": [
+          {
+            "const": "rect",
+            "description": "Rectangulaire.",
+            "type": "string"
+          },
+          {
+            "const": "arch",
+            "description": "Haut cintré (arc de cercle).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "arch_rise": {
+        "description": "Flèche du haut cintré en mm (défaut : demi-largeur, plein cintre).",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "height": {
+        "description": "Hauteur en mm jusqu'au sommet (clé d'un haut cintré).",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "lintel": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Lintel"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Linteau dessiné en coupe et en élévation : `{height, bearing}` en mm.",
+        "x-plancraft-mode": "simple"
+      },
+      "offset": {
+        "description": "Distance en mm entre le départ du mur et le bord du tableau.",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "opening_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "shape": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Shape"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "`rect` (défaut) ou `arch`.",
+        "x-plancraft-mode": "simple"
+      },
+      "sill": {
+        "description": "Allège en mm depuis le plancher fini (défaut 0).",
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "wall_id": {
+        "description": "Mur hôte.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "width": {
+        "description": "Largeur en mm.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "wall_id",
+      "offset",
+      "width",
+      "height"
+    ],
+    "title": "FreeInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "area_m2": {
+        "description": "Surface de la baie en m² (déduite des surfaces de mur).",
+        "format": "double",
+        "type": "number"
+      },
+      "opening_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "opening_id",
+      "area_m2"
+    ],
+    "title": "FreeOutput",
+    "type": "object"
+  },
+  "title": "opening.free.place"
+}
