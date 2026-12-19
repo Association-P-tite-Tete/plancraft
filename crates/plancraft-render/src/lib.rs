@@ -209,6 +209,15 @@ pub struct PlanRenderer {
 }
 
 impl PlanRenderer {
+    /// Oublie les pavages en cache (plan, niveau fantôme, 3D) : la prochaine image les refait,
+    /// par exemple après un changement de langue de l'interface (S22.2), dont dépendent les
+    /// textes du plan.
+    pub fn invalidate(&mut self) {
+        self.cache = None;
+        self.ghost_cache = None;
+        self.cache3d = None;
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     pub fn new(adapter: Adapter) -> Result<Self, RenderError> {
         Ok(Self {

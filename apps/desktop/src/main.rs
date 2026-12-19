@@ -33,6 +33,8 @@ use crate::layout::Layout;
 pub const REFRESH: &str = "plancraft://refresh";
 /// Libellé de la fenêtre principale.
 pub const MAIN: &str = "main";
+/// Fenêtre Préférences (S25.2).
+pub const PREFS: &str = "preferences";
 /// Panneaux (webviews enfants) et leur ancre dans `index.html`.
 pub const PANELS: [&str; 3] = ["toolbar", "side", "status"];
 
@@ -42,7 +44,10 @@ pub struct Shell {
     /// La vue plan doit être redessinée.
     pub dirty: AtomicBool,
     pub started: Instant,
-    pub strings: BTreeMap<String, String>,
+    /// Textes de l'interface dans la langue en cours (refaits au changement de langue, S22.2).
+    strings: Mutex<BTreeMap<String, String>>,
+    /// Langue de [`Shell::strings`].
+    shown_lang: Mutex<String>,
     smoke: Option<std::path::PathBuf>,
     app: Mutex<Option<tauri::AppHandle>>,
     /// Hauteur de la barre de menus dans la fenêtre (Linux), en pixels logiques × 100.
@@ -64,9 +69,43 @@ impl Shell {
     /// Texte de l'interface.
     pub fn t(&self, key: &str) -> String {
         self.strings
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .get(key)
             .cloned()
             .unwrap_or_else(|| key.to_owned())
+    }
+
+    /// Textes de l'interface dans la langue en cours.
+    pub fn strings(&self) -> BTreeMap<String, String> {
+        self.strings
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// Reprend la langue de l'interface si elle a changé (préférence, assistant) : textes des
+    /// panneaux et menus refaits, sans redémarrer (S22.2/REQ-02).
+    pub fn sync_language(&self) {
+        let (lang, strings) = {
+            let mut d = self.desktop();
+            d.sync_language();
+            (d.lang().to_owned(), d.strings())
+        };
+        {
+            let mut shown = self.shown_lang.lock().unwrap_or_else(|e| e.into_inner());
+            if *shown == lang {
+                return;
+            }
+            *shown = lang;
+        }
+        *self.strings.lock().unwrap_or_else(|e| e.into_inner()) = strings;
+        if let Some(app) = self.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            if let Ok(menu) = menu::build(app, self) {
+                let _ = app.set_menu(menu);
+            }
+        }
+        self.refresh();
     }
 
     /// Redessine la vue et prévient les panneaux.
@@ -155,6 +194,8 @@ struct UiState {
 
 #[tauri::command]
 fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
+    // Langue changée par l'assistant (pont MCP) : textes et menus refaits.
+    shell.sync_language();
     let mut d = shell.desktop();
     let open = d.doc().is_some();
     let selection_count = if open {
@@ -164,7 +205,7 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
     };
     Ok(UiState {
         lang: d.lang().to_owned(),
-        strings: shell.strings.clone(),
+        strings: shell.strings(),
         status: d.status(),
         levels: if open { d.levels().ok() } else { None },
         inspector: if open {
@@ -312,6 +353,34 @@ fn ui_replace_all(
     r.map_err(err)
 }
 
+/// Fenêtre Préférences (S25.2) : schéma, groupes et valeurs.
+#[tauri::command]
+fn ui_prefs(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
+    shell.desktop().prefs().map_err(err)
+}
+
+/// Règle une préférence ; la langue s'applique tout de suite (REQ-11).
+#[tauri::command]
+fn ui_set_pref(
+    shell: tauri::State<'_, Arc<Shell>>,
+    key: String,
+    value: Value,
+) -> Result<(), String> {
+    let r = shell.desktop().set_pref(&key, value);
+    shell.sync_language();
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Rétablit les valeurs par défaut d'un groupe.
+#[tauri::command]
+fn ui_reset_prefs(shell: tauri::State<'_, Arc<Shell>>, keys: Vec<String>) -> Result<(), String> {
+    let r = shell.desktop().reset_prefs(&keys);
+    shell.sync_language();
+    shell.refresh();
+    r.map_err(err)
+}
+
 #[tauri::command]
 fn ui_action(app: tauri::AppHandle, name: String) {
     actions::run(&app, &name);
@@ -344,12 +413,15 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
 fn main() {
     let started = Instant::now();
     let env = Arc::new(SystemEnv::new());
-    let lang = plancraft_desktop::lang::ui_language(sys_locale::get_locale().as_deref());
+    // Langue du système négociée parmi les langues livrées, sauf langue gardée (S22.2/REQ-01).
+    let desktop = Desktop::new(env, &sys_locale::get_locale().unwrap_or_default());
+    let (strings, shown_lang) = (desktop.strings(), desktop.lang().to_owned());
     let shell = Arc::new(Shell {
-        desktop: Mutex::new(Desktop::new(env, &lang)),
+        desktop: Mutex::new(desktop),
         dirty: AtomicBool::new(true),
         started,
-        strings: plancraft_desktop::ui_strings(&lang),
+        strings: Mutex::new(strings),
+        shown_lang: Mutex::new(shown_lang),
         smoke: std::env::var_os("PLANCRAFT_SMOKE").map(Into::into),
         app: Mutex::new(None),
         menu_top: Default::default(),
@@ -384,6 +456,9 @@ fn main() {
             ui_blocks,
             ui_save_block,
             ui_replace_all,
+            ui_prefs,
+            ui_set_pref,
+            ui_reset_prefs,
             ui_action
         ])
         .setup(move |app| {

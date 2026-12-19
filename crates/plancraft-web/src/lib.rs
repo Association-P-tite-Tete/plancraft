@@ -87,12 +87,10 @@ impl App {
     /// Application neuve, interface dans la langue `lang` (repli sur le français).
     pub fn new(lang: &str) -> Self {
         let env = Arc::new(WebEnv::default());
-        let lang = plancraft_desktop::lang::ui_language(Some(lang));
-        LANG.with(|l| *l.borrow_mut() = lang.clone());
-        Self {
-            desktop: Desktop::new(env.clone(), &lang),
-            env,
-        }
+        // Langue gardée par l'utilisateur, sinon celle du navigateur négociée (S22.2/REQ-01).
+        let desktop = Desktop::new(env.clone(), lang);
+        LANG.with(|l| *l.borrow_mut() = desktop.lang().to_owned());
+        Self { desktop, env }
     }
 
     pub fn desktop(&mut self) -> &mut Desktop {
@@ -115,6 +113,9 @@ impl App {
         let d = &mut self.desktop;
         Ok(match name {
             "ui_state" => {
+                // Langue changée par `app.language.set` : messages du pont dans la nouvelle.
+                d.sync_language();
+                LANG.with(|l| *l.borrow_mut() = d.lang().to_owned());
                 let open = d.doc().is_some();
                 let selection_count = if open {
                     d.selection().map(|s| s.object_ids.len()).unwrap_or(0)
@@ -170,6 +171,43 @@ impl App {
             "ui_library" => d.library(opt_text(args, "query"), opt_text(args, "category"))?,
             "ui_blocks" => d.blocks()?,
             "ui_save_block" => d.save_block(text(args, "name")?)?,
+            // Préférences (S25.2) : mêmes appels que la fenêtre du bureau.
+            "ui_prefs" => d.prefs()?,
+            "ui_set_pref" => {
+                d.set_pref(text(args, "key")?, arg(args, "value")?.clone())?;
+                d.sync_language();
+                Value::Null
+            }
+            "ui_reset_prefs" => {
+                let keys: Vec<String> = arg(args, "keys")?
+                    .as_array()
+                    .ok_or_else(|| invalid(BAD_ARGUMENT, "keys"))?
+                    .iter()
+                    .filter_map(|k| k.as_str().map(str::to_owned))
+                    .collect();
+                d.reset_prefs(&keys)?;
+                d.sync_language();
+                Value::Null
+            }
+            // Stockage local du navigateur (REQ-12) : la page garde ce texte et le rend au
+            // lancement suivant.
+            "web_preferences" => self
+                .env
+                .get(&format!(
+                    "data:{}",
+                    plancraft_commands::prefs::PREFERENCE_KEY
+                ))
+                .and_then(|b| String::from_utf8(b).ok())
+                .map_or(Value::Null, Value::String),
+            "web_load_preferences" => {
+                self.env.put(
+                    &format!("data:{}", plancraft_commands::prefs::PREFERENCE_KEY),
+                    text(args, "json")?.as_bytes().to_vec(),
+                );
+                d.apply_preferences();
+                LANG.with(|l| *l.borrow_mut() = d.lang().to_owned());
+                Value::Null
+            }
             "ui_action" => self.action(text(args, "name")?)?,
             "web_document" => json!(d.doc()),
             "web_execute" => d.execute(text(args, "name")?, arg(args, "input")?.clone())?,
@@ -220,6 +258,10 @@ impl App {
     fn action(&mut self, name: &str) -> Result<Value, WebError> {
         let d = &mut self.desktop;
         match name {
+            n if n.starts_with("language:") => {
+                d.set_language(&n["language:".len()..])?;
+                LANG.with(|l| *l.borrow_mut() = d.lang().to_owned());
+            }
             "new" => {
                 let title = d
                     .strings()

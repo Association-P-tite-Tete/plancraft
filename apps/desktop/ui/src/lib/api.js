@@ -33,5 +33,8 @@ export const api = {
   blocks: () => backend.call("ui_blocks"),
   saveBlock: (name) => backend.call("ui_save_block", { name }),
   replaceAll: (target, scope) => backend.call("ui_replace_all", { target, scope }),
+  prefs: () => backend.call("ui_prefs"),
+  setPref: (key, value) => backend.call("ui_set_pref", { key, value }),
+  resetPrefs: (keys) => backend.call("ui_reset_prefs", { keys }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };

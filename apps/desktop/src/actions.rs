@@ -100,6 +100,29 @@ pub fn run(app: &AppHandle, name: &str) {
             let r = s.desktop().zoom_center(f);
             report(app, r);
         }
+        "prefs" => {
+            // Fenêtre Préférences (S25.2/REQ-13), générée depuis `prefs.schema`.
+            if let Some(w) = app.get_webview_window(crate::PREFS) {
+                let _ = w.set_focus();
+            } else {
+                let r = tauri::WebviewWindowBuilder::new(
+                    app,
+                    crate::PREFS,
+                    tauri::WebviewUrl::App("index.html#prefs".into()),
+                )
+                .title(s.t("prefs-title"))
+                .inner_size(560.0, 640.0)
+                .build();
+                if let Err(e) = r {
+                    eprintln!("plancraft : fenêtre Préférences : {e}");
+                }
+            }
+        }
+        n if n.starts_with("language:") => {
+            let r = s.desktop().set_language(&n["language:".len()..]);
+            s.sync_language();
+            report(app, r);
+        }
         n if n.starts_with("theme:") => {
             let r = s.desktop().set_theme(&n["theme:".len()..]);
             report(app, r);

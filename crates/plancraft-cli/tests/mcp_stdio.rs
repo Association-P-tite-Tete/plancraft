@@ -131,9 +131,18 @@ fn req01_un_outil_par_commande_avec_ses_schemas() {
     let tools = c.call("tools/list", json!({}))["result"]["tools"].clone();
     let tools = tools.as_array().expect("liste d'outils");
     let commands = c.ok("command.list", json!({}))["commands"].clone();
-    let commands = commands.as_array().unwrap();
+    // Réglages du poste (S25.2) : interface et CLI seulement.
+    let commands: Vec<Value> = commands
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| {
+            !plancraft_commands::prefs::INTERFACE_ONLY.contains(&c["name"].as_str().unwrap())
+        })
+        .cloned()
+        .collect();
     assert_eq!(tools.len(), commands.len());
-    for (tool, command) in tools.iter().zip(commands) {
+    for (tool, command) in tools.iter().zip(&commands) {
         assert_eq!(tool["name"], command["name"]);
         let d = c.ok("command.describe", json!({ "name": command["name"] }));
         // Une commande à validation (S02.7) ajoute l'argument `confirm`, retiré avant le registre.
@@ -294,6 +303,7 @@ fn ressources_catalogue_et_schema() {
         [
             "plancraft://commands",
             "plancraft://schema/project",
+            "plancraft://instructions",
             "plancraft://guides/trace-from-plan"
         ]
     );
@@ -478,7 +488,11 @@ fn s14_3_req08_toutes_les_commandes_en_mode_simple() {
     let tools = c.call("tools/list", json!({}))["result"]["tools"].clone();
     let tools = tools.as_array().unwrap();
     let commands = c.ok("command.list", json!({}))["commands"].clone();
-    assert_eq!(tools.len(), commands.as_array().unwrap().len());
+    let interface_only = plancraft_commands::prefs::INTERFACE_ONLY.len();
+    assert_eq!(
+        tools.len(),
+        commands.as_array().unwrap().len() - interface_only
+    );
     let section = tools
         .iter()
         .find(|t| t["name"] == "section.create")
