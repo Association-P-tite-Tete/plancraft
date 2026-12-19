@@ -96,11 +96,74 @@ pub fn stair_solids(p: &Project) -> Vec<StairSolid> {
 
 /// Dessin d'une coupe, erreurs du registre.
 pub fn drawing(p: &Project, s: &Section) -> Result<SectionDrawing, CommandError> {
-    section::drawing(p, s, &stair_solids(p), &p.language).map_err(|err| match err {
-        SectionError::InvalidLine => CommandError::new("invalid_project")
-            .param("field", "/sections")
-            .param("section_id", s.id.to_string()),
-    })
+    let mut d = section::drawing_with(p, s, &stair_solids(p), &furniture_solids(p), &p.language)
+        .map_err(|err| match err {
+            SectionError::InvalidLine => CommandError::new("invalid_project")
+                .param("field", "/sections")
+                .param("section_id", s.id.to_string()),
+        })?;
+    // Hachure de la famille du matériau ; un meuble coupé n'est jamais hachuré (S06.10/REQ-07).
+    for c in &mut d.cuts {
+        if c.category != "furniture" {
+            c.hatch = c.material_id.as_deref().and_then(|m| hatch_family(p, m));
+        }
+    }
+    Ok(d)
+}
+
+/// Famille de hachure d'un matériau du projet ou de la bibliothèque.
+pub fn hatch_family(p: &Project, material_id: &str) -> Option<String> {
+    match p.materials.iter().find(|m| m.id == material_id) {
+        Some(m) => m.hatch.clone(),
+        None => crate::walltype::material(material_id)?.hatch.clone(),
+    }
+}
+
+/// Volumes posés de tous les niveaux (S06.10/REQ-05) : objets de bibliothèque (meubles,
+/// sanitaires), meubles de cuisine, plans de travail et électroménager, chacun entre son
+/// dessous et son dessus.
+pub fn furniture_solids(p: &Project) -> Vec<plancraft_geom::elevation::Solid> {
+    use plancraft_geom::elevation::Solid;
+    let mut out = Vec::new();
+    for level in &p.levels {
+        let z = level.elevation;
+        for o in &level.objects {
+            out.push(Solid {
+                object_id: Some(o.id),
+                ring: crate::object::footprint(o).to_vec(),
+                z0: z + o.elevation,
+                z1: z + o.elevation + o.size[2],
+            });
+        }
+        for c in &level.cabinets {
+            out.push(Solid {
+                object_id: Some(c.id),
+                ring: crate::kitchen::footprint(c).to_vec(),
+                z0: z + c.elevation,
+                z1: z + c.elevation + c.height,
+            });
+        }
+        for w in &level.worktops {
+            let g = crate::worktop::geometry(level, &p.wall_types, w);
+            for ring in &g.outline {
+                out.push(Solid {
+                    object_id: Some(w.id),
+                    ring: ring.clone(),
+                    z0: z + g.bottom,
+                    z1: z + g.top,
+                });
+            }
+        }
+        for a in &level.appliances {
+            out.push(Solid {
+                object_id: Some(a.id),
+                ring: crate::appliance::footprint(a).to_vec(),
+                z0: z + a.elevation,
+                z1: z + a.elevation + a.height,
+            });
+        }
+    }
+    out
 }
 
 // --- section.restore (inverse commun) ----------------------------------------------------------

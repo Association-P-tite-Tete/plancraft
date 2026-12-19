@@ -456,6 +456,11 @@ pub fn styles() -> Vec<Style> {
             // les couches minces), ligne de coupe en plan en tirets, extrémités et flèches.
             ("section_cut", solid(0.0, BLACK, Some(WHITE))),
             ("section_thin", solid(0.0, BLACK, Some([60, 60, 60, 255]))),
+            // Meubles en coupe (S06.10) : silhouette coupée sur fond blanc sans hachure, trait
+            // fort ; meubles vus au-delà en trait fin.
+            ("section_furniture", solid(0.0, BLACK, Some(WHITE))),
+            ("furniture_cut", solid(0.5, BLACK, None)),
+            ("furniture_seen", solid(0.18, BLACK, None)),
             (
                 "section_line",
                 CategoryStyle {

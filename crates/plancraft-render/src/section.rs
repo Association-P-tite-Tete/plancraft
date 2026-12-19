@@ -25,24 +25,34 @@ pub fn section_scene(p: &Project, s: &Section) -> Result<(Scene, [f64; 4]), Comm
     let d = plancraft_commands::section::drawing(p, s)?;
     let scale = f64::from(s.scale.max(1));
     let mut items = Vec::new();
+    // Meubles, sanitaires et appareils (S06.10) : calque Mobilier, jamais hachurés.
+    let furniture: std::collections::BTreeSet<ProjectId> =
+        plancraft_commands::section::furniture_solids(p)
+            .iter()
+            .filter_map(|f| f.object_id)
+            .collect();
     // Parties coupées d'abord (remplissage et hachures), traits par-dessus.
     for c in &d.cuts {
-        let thin = c.thickness / scale < THIN_PAPER_MM;
-        let family = c
-            .material_id
-            .as_deref()
-            .and_then(crate::model::hatch_family);
-        let layers = match family {
+        let is_furniture = c.category == "furniture";
+        let thin = !is_furniture && c.thickness / scale < THIN_PAPER_MM;
+        let layers = match &c.hatch {
             Some(f) if !thin => vec![Layer {
                 polygon: c.polygon.clone(),
-                material: f.to_owned(),
+                material: f.clone(),
             }],
             _ => Vec::new(),
+        };
+        let category = if is_furniture {
+            "section_furniture"
+        } else if thin {
+            "section_thin"
+        } else {
+            "section_cut"
         };
         let mut it = item(
             c.object_id,
             s.id,
-            if thin { "section_thin" } else { "section_cut" },
+            category,
             Shape::Polygon(c.polygon.clone()),
         );
         it.layers = layers;
@@ -50,7 +60,10 @@ pub fn section_scene(p: &Project, s: &Section) -> Result<(Scene, [f64; 4]), Comm
         items.push(it);
     }
     for l in &d.lines {
+        let seen_furniture = l.object_id.is_some_and(|id| furniture.contains(&id));
         let category = match l.kind {
+            LineKind::Visible if seen_furniture => "furniture_seen",
+            LineKind::Cut if seen_furniture => "furniture_cut",
             LineKind::Visible => "elevation",
             LineKind::Cut => "elevation_cut",
             LineKind::Level => "level_mark",

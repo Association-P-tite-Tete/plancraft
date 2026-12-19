@@ -1610,7 +1610,8 @@ sortie vectorielle (`elevation.drawing`) ; l'identifiant d'une élévation sert 
 ## elevation.drawing
 
 - En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
-- Story : S06.3
+- Élévation intérieure (S06.10) : doublages et garde-corps de la pièce vue, en plus des murs et de la cuisine
+- Story : S06.3, S06.10
 
 # Domaine section : Coupes
 
@@ -1656,9 +1657,12 @@ ses extrémités en trait fort, une flèche dans le sens de vue et le nom à cha
 
 ## section.drawing
 
-- En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {cuts: [{polygon, material_id?, object_id, thickness}], lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
+- En bref : entrée `{doc, view_id}` ; sortie `{view_id, name, scale, paper_mm: [largeur, hauteur], drawing: {cuts: [{polygon, material_id?, object_id, thickness, category, hatch?}], lines: [{a, b, kind: "visible"|"cut"|"level", object_id?}], texts: [{at, text, height_mm}], bbox}}`
 - `thickness` : plus petite dimension de la partie coupée, en mm ; marches d'un escalier coupé : une seule partie au profil en marches.
-- Story : S06.4
+- `category` (S06.10) : `wall`, `lintel`, `slab`, `stair`, `roof`, `lining` (chaque couche de doublage), `railing` (garde-corps de trémie, lisse de 40 mm), `furniture` (meuble, sanitaire, plan de travail, appareil) ; `hatch` : famille de hachure du matériau (`masonry`, `concrete`, `insulation`, `wood`…), absente sans matériau hachuré ; un meuble coupé n'est jamais hachuré
+- Vu au-delà : murs, doublages, planchers, garde-corps, marches, toitures, meubles et appareils dans la profondeur de vue ; les parties coupées cachent ce qui est derrière elles
+- Rendu et exports (vue, PDF, SVG, DXF) : meubles coupés et vus dans le calque Mobilier
+- Story : S06.4, S06.10
 
 # Domaine sheet : Feuilles de mise en page
 

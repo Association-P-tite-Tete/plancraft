@@ -22,8 +22,8 @@
 use plancraft_model::{Level, Project, ProjectId, Section, Wall, WallSide};
 
 use crate::elevation::{
-    self, altitude, dot, edge, Clip, Edge, Face, Frame, Line, LineKind, Text, LEVEL_OVERHANG,
-    TEXT_MM,
+    self, altitude, dot, edge, Clip, Edge, Face, Frame, Line, LineKind, Solid, Text,
+    LEVEL_OVERHANG, TEXT_MM,
 };
 use crate::{level_walls_typed, Point};
 
@@ -46,6 +46,14 @@ pub struct CutPart {
     /// Épaisseur coupée : plus petite dimension de la partie, en mm. Sous une épaisseur papier
     /// minimale, la partie se remplit sans hachure.
     pub thickness: f64,
+    /// Sorte de partie (S06.10) : `wall`, `lintel`, `slab`, `stair`, `roof`, `lining`
+    /// (doublage), `railing` (garde-corps), `furniture` (meuble, sanitaire, appareil : jamais
+    /// hachuré).
+    pub category: String,
+    /// Famille de hachure du matériau (`masonry`, `concrete`, `insulation`, `wood`) ; absente :
+    /// pas de hachure (posée par l'appelant, qui connaît les matériaux).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hatch: Option<String>,
 }
 
 /// Dessin d'une coupe.
@@ -135,6 +143,103 @@ pub fn drawing(
     stairs: &[StairSolid],
     lang: &str,
 ) -> Result<SectionDrawing, SectionError> {
+    drawing_with(p, s, stairs, &[], lang)
+}
+
+/// Épaisseur d'un garde-corps de trémie, en mm (comme en 3D).
+pub const GUARD_MM: f64 = 40.0;
+
+/// Volumes des garde-corps des trémies d'un niveau (S06.10/REQ-04) : une lisse de
+/// [`GUARD_MM`] centrée sur chaque côté gardé, du plancher à la hauteur du garde-corps.
+pub fn railing_solids(level: &Level) -> Vec<Solid> {
+    let mut out = Vec::new();
+    for o in &level.slab_openings {
+        let Some(g) = &o.guard else { continue };
+        let n = o.polygon.len();
+        for &k in g.sides.iter().filter(|k| **k < n) {
+            let (a, b) = (o.polygon[k], o.polygon[(k + 1) % n]);
+            let l = dist(a, b);
+            if l < 1e-9 {
+                continue;
+            }
+            let h = GUARD_MM / 2.0;
+            let nrm = [-(b[1] - a[1]) / l * h, (b[0] - a[0]) / l * h];
+            out.push(Solid {
+                object_id: Some(o.id),
+                ring: vec![
+                    [a[0] - nrm[0], a[1] - nrm[1]],
+                    [b[0] - nrm[0], b[1] - nrm[1]],
+                    [b[0] + nrm[0], b[1] + nrm[1]],
+                    [a[0] + nrm[0], a[1] + nrm[1]],
+                ],
+                z0: level.elevation,
+                z1: level.elevation + g.height,
+            });
+        }
+    }
+    out
+}
+
+/// Couche de doublage d'un niveau : doublage, matériau, contour en plan, altitudes.
+pub struct LiningLayer {
+    pub lining_id: ProjectId,
+    pub material_id: Option<String>,
+    pub polygon: Vec<Point>,
+    pub z0: f64,
+    pub z1: f64,
+}
+
+/// Couches des doublages d'un niveau (S06.10/REQ-01), interrompues au droit des baies, sur la
+/// hauteur du mur hôte ; et leurs contours d'ensemble (volumes vus).
+pub fn lining_layers(p: &Project, level: &Level) -> (Vec<LiningLayer>, Vec<Solid>) {
+    let mut layers = Vec::new();
+    let mut solids = Vec::new();
+    if !level.walls.iter().any(|w| !w.linings.is_empty()) {
+        return (layers, solids);
+    }
+    let solid = crate::view3d::solid_walls(&level.walls);
+    let lw = level_walls_typed(&solid, &p.wall_types);
+    let spans: Vec<Vec<[f64; 2]>> = level
+        .walls
+        .iter()
+        .map(|w| w.openings.iter().map(|o| o.span()).collect())
+        .collect();
+    for sh in crate::level_linings(&solid, &p.wall_types, &lw, &spans) {
+        let w = &level.walls[sh.wall];
+        let id = w.linings[sh.lining].id;
+        let (z0, z1) = (level.elevation, level.elevation + w.height);
+        for poly in &sh.polygons {
+            solids.push(Solid {
+                object_id: Some(id),
+                ring: poly.clone(),
+                z0,
+                z1,
+            });
+        }
+        for l in &sh.layers {
+            for poly in &l.polygons {
+                layers.push(LiningLayer {
+                    lining_id: id,
+                    material_id: l.material_id.clone(),
+                    polygon: poly.clone(),
+                    z0,
+                    z1,
+                });
+            }
+        }
+    }
+    (layers, solids)
+}
+
+/// Dessin d'une coupe avec des volumes posés en plus (meubles, sanitaires, appareils,
+/// S06.10/REQ-05, REQ-06) : coupés en silhouette sans hachure, ou vus au-delà.
+pub fn drawing_with(
+    p: &Project,
+    s: &Section,
+    stairs: &[StairSolid],
+    furniture: &[Solid],
+    lang: &str,
+) -> Result<SectionDrawing, SectionError> {
     let line = clean_line(&s.line).ok_or(SectionError::InvalidLine)?;
     let look = look_direction(&line, s.look).ok_or(SectionError::InvalidLine)?;
     let base = Frame::of(look);
@@ -148,16 +253,20 @@ pub fn drawing(
             parts,
             occluders,
             lines: outline,
-        } = cut_parts(p, a, b, &frame, stairs);
-        // Vu au-delà : murs, planchers, marches ; les parties coupées cachent ce qui est
-        // derrière elles.
+        } = cut_parts(p, a, b, &frame, stairs, furniture);
+        // Vu au-delà : murs, doublages, planchers, garde-corps, marches, meubles ; les parties
+        // coupées cachent ce qui est derrière elles.
         let mut faces = Vec::new();
         let mut edges = Vec::new();
         for level in &p.levels {
             elevation::walls(p, level, &frame, &mut faces, &mut edges);
             elevation::roofs(p, level, &frame, &mut faces, &mut edges);
             slabs(p, level, &frame, &mut faces, &mut edges);
+            let (_, linings) = lining_layers(p, level);
+            elevation::solids_into(&linings, &frame, &mut faces, &mut edges);
+            elevation::solids_into(&railing_solids(level), &frame, &mut faces, &mut edges);
         }
+        elevation::solids_into(furniture, &frame, &mut faces, &mut edges);
         for st in stairs {
             for step in &st.steps {
                 let ring = ccw(step.polygon.clone());
@@ -247,7 +356,13 @@ struct Cut {
 }
 
 impl Cut {
-    fn part(&mut self, r: [f64; 4], material_id: Option<String>, object_id: ProjectId) {
+    fn part(
+        &mut self,
+        r: [f64; 4],
+        material_id: Option<String>,
+        object_id: ProjectId,
+        category: &str,
+    ) {
         let polygon = rect(r);
         self.occluders.push(polygon.clone());
         self.parts.push(CutPart {
@@ -255,23 +370,76 @@ impl Cut {
             material_id,
             object_id,
             thickness: (r[2] - r[0]).min(r[3] - r[1]),
+            category: category.to_owned(),
+            hatch: None,
         });
     }
 
     /// Partie coupée convexe quelconque `[u, z]` (pan de toiture, pignon).
-    fn polygon_part(&mut self, polygon: Vec<Point>, thickness: f64, object_id: ProjectId) {
+    fn polygon_part(
+        &mut self,
+        polygon: Vec<Point>,
+        thickness: f64,
+        object_id: ProjectId,
+        category: &str,
+    ) {
         self.occluders.push(polygon.clone());
         self.parts.push(CutPart {
             polygon,
             material_id: None,
             object_id,
             thickness,
+            category: category.to_owned(),
+            hatch: None,
         });
+    }
+
+    /// Volumes coupés par le segment `a → b` (doublages, garde-corps, meubles) : une partie
+    /// rectangulaire par intervalle traversé, contour en trait fort ; `holes` : plages en `u`
+    /// déjà occupées par un plancher coupé (le volume s'y interrompt).
+    #[allow(clippy::too_many_arguments)]
+    fn volume(
+        &mut self,
+        ring: &[Point],
+        z: [f64; 2],
+        a: Point,
+        b: Point,
+        span: &dyn Fn([f64; 2]) -> [f64; 2],
+        material_id: Option<String>,
+        object_id: ProjectId,
+        category: &str,
+        slab_rects: &[[f64; 4]],
+    ) {
+        if ring.len() < 3 || z[1] <= z[0] {
+            return;
+        }
+        for iv in inside_intervals(a, b, &[ring.to_vec()]) {
+            let [u0, u1] = span(iv);
+            if u1 - u0 < MIN_PART {
+                continue;
+            }
+            let covered: Vec<[f64; 2]> = slab_rects
+                .iter()
+                .filter(|r| r[0] <= u0 + MIN_PART && r[2] >= u1 - MIN_PART)
+                .map(|r| [r[1], r[3]])
+                .collect();
+            for [za, zb] in subtract(vec![z], &covered) {
+                self.part([u0, za, u1, zb], material_id.clone(), object_id, category);
+                rect_lines([u0, za, u1, zb], object_id, &mut self.lines);
+            }
+        }
     }
 }
 
 /// Parties coupées le long du segment `a → b` et leurs contours en trait fort.
-fn cut_parts(p: &Project, a: Point, b: Point, frame: &Frame, stairs: &[StairSolid]) -> Cut {
+fn cut_parts(
+    p: &Project,
+    a: Point,
+    b: Point,
+    frame: &Frame,
+    stairs: &[StairSolid],
+    furniture: &[Solid],
+) -> Cut {
     let u_of = |t: f64| dot(lerp2(a, b, t), frame.r);
     let span = |iv: [f64; 2]| {
         let (u0, u1) = (u_of(iv[0]), u_of(iv[1]));
@@ -311,7 +479,7 @@ fn cut_parts(p: &Project, a: Point, b: Point, frame: &Frame, stairs: &[StairSoli
                 }
                 let mut z = top;
                 for (m, th) in &layers {
-                    cut.part([u0, z - th, u1, z], m.clone(), slab.id);
+                    cut.part([u0, z - th, u1, z], m.clone(), slab.id, "slab");
                     z -= th;
                 }
                 rect_lines([u0, top - total, u1, top], slab.id, &mut cut.lines);
@@ -321,12 +489,54 @@ fn cut_parts(p: &Project, a: Point, b: Point, frame: &Frame, stairs: &[StairSoli
     }
     for level in &p.levels {
         walls(p, level, a, b, &span, &slab_rects, &mut cut);
+        // Doublages coupés, couche par couche (REQ-01) ; garde-corps (REQ-04).
+        let (layers, _) = lining_layers(p, level);
+        for l in &layers {
+            cut.volume(
+                &l.polygon,
+                [l.z0, l.z1],
+                a,
+                b,
+                &span,
+                l.material_id.clone(),
+                l.lining_id,
+                "lining",
+                &slab_rects,
+            );
+        }
+        for r in railing_solids(level) {
+            cut.volume(
+                &r.ring,
+                [r.z0, r.z1],
+                a,
+                b,
+                &span,
+                None,
+                r.object_id.unwrap_or_default(),
+                "railing",
+                &[],
+            );
+        }
     }
     for st in stairs {
         stair(st, a, b, &span, &mut cut);
     }
     for level in &p.levels {
         roofs(p, level, a, b, frame, &mut cut);
+    }
+    // Meubles coupés : silhouette sans hachure (REQ-06).
+    for f in furniture {
+        cut.volume(
+            &f.ring,
+            [f.z0, f.z1],
+            a,
+            b,
+            &span,
+            None,
+            f.object_id.unwrap_or_default(),
+            "furniture",
+            &[],
+        );
     }
     cut
 }
@@ -368,7 +578,7 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
                         object_id: Some(g.roof_id),
                     });
                 }
-                out.polygon_part(poly, thickness, g.roof_id);
+                out.polygon_part(poly, thickness, g.roof_id, "roof");
             }
         }
         // Lucarnes coupées : traces des façades, jouées et toits dans le plan de coupe.
@@ -441,7 +651,7 @@ fn roofs(p: &Project, level: &Level, a: Point, b: Point, frame: &Frame, out: &mu
                         object_id: Some(gb.wall_id),
                     });
                 }
-                out.polygon_part(poly, u1 - u0, gb.wall_id);
+                out.polygon_part(poly, u1 - u0, gb.wall_id, "wall");
             }
         }
     }
@@ -579,7 +789,7 @@ fn walls(
                     if let Some(([za, zb], oid)) = lintel_at(s_of(*sub)) {
                         let r = [u[0], za.max(z0), u[1], zb.min(z0 + w.height)];
                         if r[3] > r[1] && u[1] - u[0] >= MIN_PART {
-                            out.part(r, Some(LINTEL_MATERIAL.to_owned()), oid);
+                            out.part(r, Some(LINTEL_MATERIAL.to_owned()), oid, "lintel");
                             lintels.push((rect(r), oid));
                         }
                     }
@@ -637,7 +847,12 @@ fn walls(
                             continue;
                         }
                         for [za, zb] in heights(sub, u, true) {
-                            out.part([u[0], za, u[1], zb], layer.material_id.clone(), w.id);
+                            out.part(
+                                [u[0], za, u[1], zb],
+                                layer.material_id.clone(),
+                                w.id,
+                                "wall",
+                            );
                         }
                     }
                 }
@@ -759,6 +974,8 @@ fn stair(st: &StairSolid, a: Point, b: Point, span: &dyn Fn([f64; 2]) -> [f64; 2
             material_id: None,
             object_id: st.id,
             thickness,
+            category: "stair".to_owned(),
+            hatch: None,
         });
     }
 }
