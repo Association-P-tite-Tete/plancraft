@@ -244,7 +244,9 @@ fn req04_fleche_de_prise_de_vue() {
 fn pdf_text(bytes: &[u8], name: &str) -> Option<String> {
     let path = std::env::temp_dir().join(format!("plancraft-s21-3-{name}.pdf"));
     std::fs::write(&path, bytes).unwrap();
+    // UTF-8 imposé : la sortie par défaut suit la page de codes du système (Windows).
     std::process::Command::new("pdftotext")
+        .args(["-enc", "UTF-8"])
         .arg(&path)
         .arg("-")
         .output()
