@@ -151,12 +151,12 @@ fn text<'a>(r: &'a Resolved<'_>, name: &str) -> Option<&'a str> {
     r.version.parameters.get(name)?.value.as_str()
 }
 
-fn is_socket(k: ElecKind) -> bool {
+pub(crate) fn is_socket(k: ElecKind) -> bool {
     use ElecKind::*;
     matches!(k, Socket | SwitchedSocket | WaterproofSocket | UsbSocket)
 }
 
-fn is_light(k: ElecKind) -> bool {
+pub(crate) fn is_light(k: ElecKind) -> bool {
     use ElecKind::*;
     matches!(
         k,
@@ -164,7 +164,7 @@ fn is_light(k: ElecKind) -> bool {
     )
 }
 
-fn is_control(k: ElecKind) -> bool {
+pub(crate) fn is_control(k: ElecKind) -> bool {
     use ElecKind::*;
     matches!(
         k,
@@ -218,7 +218,7 @@ pub fn living_required(r: &Resolved<'_>, area: f64) -> Option<f64> {
 }
 
 /// Exigences d'une pièce : (prises, prises du plan de travail, points lumineux, commandes).
-fn room_requirements(
+pub(crate) fn room_requirements(
     r: &Resolved<'_>,
     usage: Option<RoomUsage>,
     area: f64,
@@ -266,7 +266,11 @@ fn room_requirements(
 }
 
 /// Appareils d'une pièce.
-fn room_devices<'a>(p: &Project, level: &'a Level, room: ProjectId) -> Vec<&'a ElecDevice> {
+pub(crate) fn room_devices<'a>(
+    p: &Project,
+    level: &'a Level,
+    room: ProjectId,
+) -> Vec<&'a ElecDevice> {
     level
         .electrical_devices
         .iter()

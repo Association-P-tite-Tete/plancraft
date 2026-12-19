@@ -46,6 +46,7 @@ pub mod describe;
 pub mod dimension;
 pub mod dxf;
 pub mod elec;
+pub mod elec_autoplace;
 pub mod elec_check;
 pub mod elec_circuit;
 pub mod elec_link;

@@ -1,0 +1,318 @@
+//! Tests de la story S08.6 : placement automatique des prises, points lumineux et commandes
+//! (tableau « Vérification »), sur les règles du pack France (S18.5, série 2024).
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use plancraft_commands::{registry, CommandError, Env, Registry, Workspace};
+use serde_json::{json, Value};
+
+struct TestEnv(AtomicU64);
+impl Env for TestEnv {
+    fn now_millis(&self) -> i64 {
+        1_796_651_100_000
+    }
+    fn random_bytes(&self) -> [u8; 10] {
+        let mut b = [0u8; 10];
+        b[2..].copy_from_slice(&self.0.fetch_add(1, Ordering::SeqCst).to_be_bytes());
+        b
+    }
+}
+
+struct T {
+    reg: Registry<Workspace>,
+    ws: Workspace,
+    doc: String,
+    l0: String,
+    /// Murs (bas, droite, haut, gauche) de la pièce.
+    walls: Vec<String>,
+    room: Value,
+}
+
+impl T {
+    /// Pièce intérieure `w` × `h` (faces en x = 0, x = w, y = 0, y = h), d'usage `usage`.
+    fn new(w: f64, h: f64, usage: &str) -> Self {
+        let reg = registry();
+        let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+        let doc = reg
+            .execute(
+                "project.new",
+                json!({"name": "Maison", "country": "FR"}),
+                &mut ws,
+            )
+            .unwrap()
+            .output["doc"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let l0 = ws.docs[&doc].project.levels[0].id.to_string();
+        let mut t = Self {
+            reg,
+            ws,
+            doc,
+            l0: l0.clone(),
+            walls: Vec::new(),
+            room: Value::Null,
+        };
+        let out = t.run(
+            "wall.create",
+            json!({"level_id": l0, "points": [[-100, -100], [w + 100.0, -100], [w + 100.0, h + 100.0], [-100, h + 100.0]], "closed": true, "thickness": 200}),
+        );
+        t.walls = out["wall_ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_owned())
+            .collect();
+        t.room = t.run("room.list", json!({}))["rooms"][0]["room_id"].clone();
+        let room = t.room.clone();
+        t.run("room.update", json!({"room_id": room, "usage": usage}));
+        t
+    }
+    fn exec(&mut self, name: &str, mut input: Value) -> Result<Value, CommandError> {
+        input["doc"] = self.doc.clone().into();
+        self.reg
+            .execute(name, input, &mut self.ws)
+            .map(|o| o.output)
+    }
+    fn run(&mut self, name: &str, input: Value) -> Value {
+        self.exec(name, input)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+    }
+    /// Porte de 830 sur le mur bas, à 500 mm de son départ, ouvrant vers la pièce, paumelles
+    /// côté départ.
+    fn door(&mut self) {
+        let wall = self.walls[0].clone();
+        self.run(
+            "door.place",
+            json!({"wall_id": wall, "offset": 500, "width": 830, "height": 2040, "kind": "swing", "hinge_side": "start", "opens_to": "left"}),
+        );
+    }
+    /// Appareils du niveau tels qu'enregistrés (accroche comprise).
+    fn devices(&mut self) -> Vec<Value> {
+        serde_json::to_value(&self.ws.docs[&self.doc].project.levels[0].electrical_devices)
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .clone()
+    }
+    fn autoplace(&mut self, input: Value) -> Value {
+        self.run("elec.autoplace", input)
+    }
+}
+
+fn of_type<'a>(placed: &'a Value, kind: &str) -> Vec<&'a Value> {
+    placed["placed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["type"] == kind)
+        .collect()
+}
+
+/// REQ-01 : chambre vide → 3 prises, 1 point lumineux, 1 commande.
+#[test]
+fn req01_chambre_vide() {
+    let mut t = T::new(3500.0, 3000.0, "bedroom");
+    t.door();
+    let out = t.autoplace(json!({}));
+    assert_eq!(of_type(&out, "socket").len(), 3);
+    assert_eq!(of_type(&out, "light").len(), 1);
+    assert_eq!(of_type(&out, "switch").len(), 1);
+    assert!(out["placed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|p| p["room_id"] == t.room));
+    let devices = t.devices();
+    assert_eq!(devices.len(), 5);
+    // Prises accrochées aux murs.
+    assert!(devices
+        .iter()
+        .filter(|d| d["kind"] == "socket")
+        .all(|d| d["wall"].is_object()));
+}
+
+/// REQ-02 : chambre avec 1 prise → 2 ajoutées ; un second appel ne pose rien.
+#[test]
+fn req02_existant() {
+    let mut t = T::new(3500.0, 3000.0, "bedroom");
+    t.door();
+    let l0 = t.l0.clone();
+    let mine = t.run(
+        "elec.place",
+        json!({"level_id": l0, "kind": "socket", "point": [3500, 1500]}),
+    )["device_id"]
+        .clone();
+    let before = t.devices().into_iter().find(|d| d["id"] == mine).unwrap();
+    let out = t.autoplace(json!({"kinds": ["socket"]}));
+    assert_eq!(of_type(&out, "socket").len(), 2);
+    let after = t.devices().into_iter().find(|d| d["id"] == mine).unwrap();
+    assert_eq!(before, after, "appareil existant déplacé");
+    let again = t.autoplace(json!({}));
+    assert_eq!(of_type(&again, "socket").len(), 0);
+}
+
+/// REQ-03 : aucune prise dans le débattement de la porte ni devant une fenêtre.
+#[test]
+fn req03_emplacements() {
+    let mut t = T::new(4000.0, 3000.0, "kitchen");
+    t.door();
+    let right = t.walls[1].clone();
+    t.run(
+        "window.place",
+        json!({"wall_id": right, "offset": 1000, "width": 1200, "height": 1250, "kind": "single"}),
+    );
+    t.autoplace(json!({"kinds": ["socket"]}));
+    let sockets: Vec<Value> = t
+        .devices()
+        .into_iter()
+        .filter(|d| d["kind"] == "socket")
+        .collect();
+    assert_eq!(sockets.len(), 6);
+    for s in &sockets {
+        let w = s["wall"]["wall_id"].as_str().unwrap();
+        let off = s["wall"]["offset"].as_f64().unwrap();
+        if w == t.walls[0] {
+            // Porte de 500 à 1330, débattement d'une largeur de part et d'autre.
+            assert!(
+                !(-430.0..=2260.0).contains(&off),
+                "prise dans le débattement : {off}"
+            );
+        }
+        if w == t.walls[1] {
+            assert!(
+                !(900.0..=2300.0).contains(&off),
+                "prise sous la fenêtre : {off}"
+            );
+        }
+    }
+    // Prises du plan de travail posées à 1 100 mm.
+    let high = sockets
+        .iter()
+        .filter(|s| s["height"].as_f64().unwrap() >= 1000.0)
+        .count();
+    assert_eq!(high, 4);
+    // Espacement.
+    for (i, a) in sockets.iter().enumerate() {
+        for b in &sockets[i + 1..] {
+            let d = (a["point"][0].as_f64().unwrap() - b["point"][0].as_f64().unwrap())
+                .hypot(a["point"][1].as_f64().unwrap() - b["point"][1].as_f64().unwrap());
+            assert!(d >= 500.0 - 1e-6, "{d}");
+        }
+    }
+}
+
+/// REQ-04 : commande à moins de 300 mm de la porte, côté poignée, dans la pièce.
+#[test]
+fn req04_commande_pres_de_la_porte() {
+    let mut t = T::new(3500.0, 3000.0, "bedroom");
+    t.door();
+    t.autoplace(json!({"kinds": ["switch"]}));
+    let sw: Vec<Value> = t
+        .devices()
+        .into_iter()
+        .filter(|d| d["kind"] == "switch")
+        .collect();
+    assert_eq!(sw.len(), 1);
+    let s = &sw[0];
+    assert_eq!(s["wall"]["wall_id"], json!(t.walls[0]));
+    let off = s["wall"]["offset"].as_f64().unwrap();
+    // Paumelles côté départ : la poignée est au bord 1 330.
+    assert!(off > 1330.0 && off - 1330.0 < 300.0, "{off}");
+    assert!(s["point"][1].as_f64().unwrap() >= 0.0 - 1e-6, "côté pièce");
+}
+
+/// REQ-05 : après le placement, `elec.check` ne signale plus d'écart de nombre.
+#[test]
+fn req05_controle_apres() {
+    for usage in ["bedroom", "kitchen", "living", "office"] {
+        let mut t = T::new(5000.0, 4500.0, usage);
+        t.door();
+        let keys = ["sockets", "worktop_sockets", "lights", "controls"];
+        let before = t.run("elec.check", json!({}));
+        assert!(before["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| keys.contains(&f["key"].as_str().unwrap())));
+        t.autoplace(json!({}));
+        let after = t.run("elec.check", json!({}));
+        let left: Vec<&Value> = after["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|f| keys.contains(&f["key"].as_str().unwrap()))
+            .collect();
+        assert!(left.is_empty(), "{usage} : {left:?}");
+    }
+}
+
+/// REQ-06 : une seule annulation retire tout ; le rejeu redonne les mêmes identifiants.
+#[test]
+fn req06_annulation() {
+    let mut t = T::new(3500.0, 3000.0, "bedroom");
+    t.door();
+    let before = t.ws.docs[&t.doc].project.clone();
+    let out = t.autoplace(json!({}));
+    assert_eq!(out["placed"].as_array().unwrap().len(), 5);
+    t.run("history.undo", json!({}));
+    assert_eq!(t.ws.docs[&t.doc].project, before);
+    t.run("history.redo", json!({}));
+    let ids: Vec<Value> = t.devices().into_iter().map(|d| d["id"].clone()).collect();
+    let placed: Vec<Value> = out["placed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["device_id"].clone())
+        .collect();
+    assert_eq!(ids, placed);
+}
+
+/// REQ-07 : pièce trop petite → ce qui tient et `insufficient_wall_space`.
+#[test]
+fn req07_mur_insuffisant() {
+    let mut t = T::new(400.0, 400.0, "bedroom");
+    let out = t.autoplace(json!({}));
+    let w: Vec<&Value> = out["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|w| w["code"] == "insufficient_wall_space")
+        .collect();
+    assert_eq!(w.len(), 1);
+    assert_eq!(w[0]["params"]["room_id"], t.room);
+    assert!(of_type(&out, "socket").len() < 3);
+    assert_eq!(of_type(&out, "light").len(), 1);
+}
+
+/// Résultat déterministe ; pièce inconnue refusée ; règle non vérifiée signalée.
+#[test]
+fn deterministe_et_erreurs() {
+    let points = |t: &mut T| -> Vec<Value> {
+        t.devices()
+            .into_iter()
+            .map(|d| d["point"].clone())
+            .collect()
+    };
+    let mut a = T::new(4000.0, 3000.0, "living");
+    a.door();
+    let out = a.autoplace(json!({}));
+    assert!(out["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|w| w["code"] == "rule_unverified"));
+    let mut b = T::new(4000.0, 3000.0, "living");
+    b.door();
+    b.autoplace(json!({}));
+    assert_eq!(points(&mut a), points(&mut b));
+    let e = a
+        .exec(
+            "elec.autoplace",
+            json!({"room_ids": ["01900000-0000-7000-8000-0000000000ff"]}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "room_not_found");
+    assert_eq!(e.path, "/room_ids/0");
+}

@@ -63,6 +63,7 @@ elec-circuit-update-summary = Changes a circuit: use, cross-section, rating, res
 elec-circuit-delete-summary = Deletes a circuit; its number is not given again.
 elec-circuit-assign-summary = Assigns devices to a circuit; a device already assigned leaves its circuit.
 elec-circuit-unassign-summary = Detaches devices from their circuit.
+elec-autoplace-summary = Places the sockets, lighting points and controls missing in rooms to reach the rule minimums, without touching existing devices.
 elec-check-summary = Checks the drawn electrical installation against the country's rules at the project date: room equipment, dedicated circuits, outlets per circuit, protections.
 elec-check-finding-sockets = The room has fewer sockets than the minimum required for its use and area.
 elec-check-finding-worktop-sockets = The kitchen has fewer sockets above the worktop than the minimum required.

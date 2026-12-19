@@ -18,3 +18,5 @@ warning-roof-simplified = The wall outline is not a rectangle: the roof covers i
 warning-cutout-too-close-to-edge = Cutout { $distance } mm from the worktop edge, below the { $min } mm minimum.
 warning-cutout-outside-worktop = A cutout extends beyond the worktop: its cabinets have changed.
 warning-worktop-too-long = Worktop piece of { $length } mm, longer than the material's { $max_length } mm: joint proposed.
+warning-insufficient-wall-space = Not enough free wall in room { $room_id }: only the devices that fit were placed.
+warning-rule-missing-for-country = No rule “{ $rule_id }” for the project country.
