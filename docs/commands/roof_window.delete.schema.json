@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Retire une fenêtre de toit ; le pan n'est plus percé.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "opening_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "window_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "window_id"
+    ],
+    "title": "WindowDeleteInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "roof_window.delete"
+}

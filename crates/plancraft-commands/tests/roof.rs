@@ -93,8 +93,9 @@ fn extent(pans: &Value, axis: usize) -> (f64, f64) {
         .as_array()
         .unwrap()
         .iter()
-        .flat_map(|p| {
-            p["outline"]
+        .flat_map(|p| p["pieces"].as_array().unwrap().iter())
+        .flat_map(|piece| {
+            piece["outline"]
                 .as_array()
                 .unwrap()
                 .iter()
