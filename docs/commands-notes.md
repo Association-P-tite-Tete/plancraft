@@ -1222,6 +1222,12 @@ manipulation des objets de bibliothèque posés (S14.4).
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S14.4
 
+## object.replace_all
+
+- En bref : entrée `{doc, source_model_id, target_model_id, scope?}` ; modèle = id d'article de la bibliothèque ou `opening:<kind>:<largeur>x<hauteur>` pour une porte ou une fenêtre ; portée par niveau, pièce ou liste d'objets ; position, sens, hôte et niveau gardés ; une occurrence qui ne tient pas dans son mur est laissée et listée `does_not_fit` ; annulation en une étape
+- Erreurs : `doc_not_found`, `category_mismatch`, `item_not_found`, `level_not_found`, `room_not_found`
+- Story : S14.6
+
 # Domaine library : Bibliothèque d'objets
 
 Catalogue d'objets prêts à poser (S14.4) : mobilier, sanitaires, cuisine, extérieur, éclairage.

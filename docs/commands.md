@@ -71,7 +71,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Modes simple et avancé (`mode.*`) | [`mode.get`](#modeget), [`mode.set`](#modeset) |
 | Modèle (`model.*`) | [`model.compare`](#modelcompare) |
 | Niches (`niche.*`) | [`niche.delete`](#nichedelete), [`niche.list`](#nichelist), [`niche.place`](#nicheplace), [`niche.restore`](#nicherestore), [`niche.update`](#nicheupdate) |
-| Objets (`object.*`) | [`object.delete`](#objectdelete), [`object.get`](#objectget), [`object.move`](#objectmove), [`object.resize`](#objectresize), [`object.restore`](#objectrestore), [`object.rotate`](#objectrotate), [`object.set_layer`](#objectset_layer), [`object.update`](#objectupdate) |
+| Objets (`object.*`) | [`object.delete`](#objectdelete), [`object.get`](#objectget), [`object.move`](#objectmove), [`object.replace_all`](#objectreplace_all), [`object.resize`](#objectresize), [`object.restore`](#objectrestore), [`object.rotate`](#objectrotate), [`object.set_layer`](#objectset_layer), [`object.update`](#objectupdate) |
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.free.place`](#openingfreeplace), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
@@ -4772,6 +4772,7 @@ manipulation des objets de bibliothèque posés (S14.4).
 | `object.delete` | write | Supprime des objets de la bibliothèque posés. |
 | `object.get` | read | Donne toutes les propriétés d'un objet du projet, et ses valeurs calculées. |
 | `object.move` | write | Déplace des objets de la bibliothèque ; un objet mural se ré-adosse au mur le plus proche. |
+| `object.replace_all` | write | Remplace partout un modèle (article de la bibliothèque ou modèle d'ouverture) par un autre de la même catégorie, en gardant position, orientation, hôte et niveau ; portée possible : niveau, pièce ou sélection. |
 | `object.resize` | write | Change la taille d'un objet de la bibliothèque (largeur, profondeur, hauteur). |
 | `object.restore` | write | Remet des objets de la bibliothèque dans un état antérieur (annulation). |
 | `object.rotate` | write | Tourne des objets de la bibliothèque sur eux-mêmes ou autour d'un point. |
@@ -4856,6 +4857,34 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
 
 Schéma : [`commands/object.move.schema.json`](commands/object.move.schema.json)
+
+### `object.replace_all`
+
+**write** : Remplace partout un modèle (article de la bibliothèque ou modèle d'ouverture) par un autre de la même catégorie, en gardant position, orientation, hôte et niveau ; portée possible : niveau, pièce ou sélection.
+
+- En bref : entrée `{doc, source_model_id, target_model_id, scope?}` ; modèle = id d'article de la bibliothèque ou `opening:<kind>:<largeur>x<hauteur>` pour une porte ou une fenêtre ; portée par niveau, pièce ou liste d'objets ; position, sens, hôte et niveau gardés ; une occurrence qui ne tient pas dans son mur est laissée et listée `does_not_fit` ; annulation en une étape
+- Erreurs : `doc_not_found`, `category_mismatch`, `item_not_found`, `level_not_found`, `room_not_found`
+- Story : S14.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `scope` | Scope ou `null` | non | Portée ; absente : tout le projet. |
+| `source_model_id` | texte | oui | Modèle remplacé : article de la bibliothèque, ou `opening:<sorte>:<largeur>x<hauteur>`. |
+| `target_model_id` | texte | oui | Modèle mis à la place, de la même catégorie. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `replaced` | entier (min 0) | oui | Occurrences remplacées. |
+| `skipped` | tableau de Skipped | oui |  |
+
+Erreurs : `category_mismatch`, `command_not_found`, `doc_not_found`, `invalid_input`, `item_not_found`, `level_not_found`, `room_not_found`.
+
+Schéma : [`commands/object.replace_all.schema.json`](commands/object.replace_all.schema.json)
 
 ### `object.resize`
 
