@@ -18,7 +18,7 @@ const texts = {
   "lot-kind-cellar": "Cave",
   "warning-height-assumed": "Hauteur du niveau prise par défaut.",
   "warning-rule-unverified": "La règle « { $rule_id } » n'est pas encore vérifiée.",
-  "rule-unverified-badge": "non vérifiée",
+  "panel-rooms-unverified-badge": "non vérifiée",
   "panel-lots-create": "Créer le lot ({ $count } pièce(s))",
 };
 const t = translator(texts);

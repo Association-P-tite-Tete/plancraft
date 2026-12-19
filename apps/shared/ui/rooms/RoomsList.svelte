@@ -106,7 +106,7 @@
           <td class="num" data-room-habitable>
             {r.not_closed ? "–" : m2(r.habitable_mm2, lang)}
             {#if unverified && r.habitable_mm2 !== undefined && !r.not_closed}
-              <span class="badge" data-rule-unverified title={t("rule-unverified-badge-hint")}>{t("rule-unverified-badge")}</span>
+              <span class="badge" data-rule-unverified title={t("panel-rooms-unverified-badge-hint")}>{t("panel-rooms-unverified-badge")}</span>
             {/if}
           </td>
         </tr>

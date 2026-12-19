@@ -32,7 +32,6 @@ panel-journal-name = Journal
 panel-phases-name = Phases
 panel-empty = Aucun projet ouvert
 panel-close = Fermer le panneau
-menu-view-panels = Panneaux
 
 # Panneau Pièces, surfaces et lots (S24.7)
 panel-rooms-name = Pièces
@@ -49,5 +48,5 @@ panel-rooms-phase-projected = Projeté
 panel-rooms-empty = Aucune pièce fermée sur ce niveau : fermez les murs pour qu'une pièce apparaisse.
 panel-rooms-select-hint = Clic : sélectionner et cadrer ; double clic : renommer
 panel-lots-create = Créer le lot ({ $count } pièce(s))
-rule-unverified-badge = non vérifiée
-rule-unverified-badge-hint = Valeur calculée avec une règle pas encore vérifiée sur le texte officiel.
+panel-rooms-unverified-badge = non vérifiée
+panel-rooms-unverified-badge-hint = Valeur calculée avec une règle pas encore vérifiée sur le texte officiel.
