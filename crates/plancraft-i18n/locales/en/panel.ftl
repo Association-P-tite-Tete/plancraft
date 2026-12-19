@@ -24,3 +24,12 @@ panel-library-blocks-title = My blocks
 panel-library-blocks-name = Block name
 panel-library-blocks-save = Save selection
 panel-library-blocks-empty = No saved block.
+
+# Declared panels (S24.2)
+panel-inspector-name = Properties
+panel-library-name = Library
+panel-journal-name = Journal
+panel-phases-name = Phases
+panel-empty = No project open
+panel-close = Close panel
+menu-view-panels = Panels

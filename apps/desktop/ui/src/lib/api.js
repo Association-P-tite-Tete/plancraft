@@ -36,5 +36,7 @@ export const api = {
   blocks: () => backend.call("ui_blocks"),
   saveBlock: (name) => backend.call("ui_save_block", { name }),
   replaceAll: (target, scope) => backend.call("ui_replace_all", { target, scope }),
+  /** Appel générique d'un panneau (S24.2) : une commande du registre, sa sortie JSON. */
+  call: (command, args = {}) => backend.call("ui_call", { command, args }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://plancraft.ptitetete.org/schema/ui/panels.schema.json",
+  "title": "Panneaux déclarés de l'interface (S24.2)",
+  "type": "object",
+  "required": ["panels"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "panels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "component", "icon", "slot", "mode", "refresh"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "Identifiant ; nom traduit par la clé panel-<id>-name." },
+          "component": { "type": "string", "description": "Clé du composant dans apps/shared/ui/panels/registry.js." },
+          "icon": { "type": "string", "description": "Identifiant d'icône de assets/icons/manifest.json." },
+          "slot": { "enum": ["left", "right", "bottom"], "description": "Emplacement par défaut." },
+          "mode": { "enum": ["simple", "advanced"], "description": "Mode à partir duquel le panneau est montré." },
+          "open": { "type": "boolean", "default": false, "description": "Ouvert dans la disposition par défaut." },
+          "refresh": { "type": "array", "items": { "type": "string" }, "description": "Commandes de lecture qui rafraîchissent le panneau." }
+        }
+      }
+    }
+  }
+}

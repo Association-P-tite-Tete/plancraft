@@ -13,6 +13,7 @@ pub mod handles;
 pub mod inspector;
 pub mod journal;
 pub mod lang;
+pub mod layout;
 pub mod log;
 pub mod palette;
 pub mod phase;
@@ -70,7 +71,7 @@ pub const UI_PREFIXES: &[&str] = &[
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
-const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit"];
+const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit", "ui.layout.set"];
 
 /// Distance d'accrochage et de fermeture de l'outil Mur, en pixels d'écran.
 const SNAP_PX: f64 = 8.0;

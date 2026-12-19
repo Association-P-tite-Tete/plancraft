@@ -128,8 +128,16 @@ impl App {
                     "levels": if open { d.levels().ok() } else { None },
                     "inspector": if open { d.inspector().ok().flatten() } else { None },
                     "selection_count": selection_count,
+                    "panels": d.panels().unwrap_or_default(),
+                    "layout": d.layout().unwrap_or_default(),
                 })
             }
+            // Appel générique d'un panneau (S24.2/REQ-04, REQ-05) : même entrée, même sortie et
+            // mêmes erreurs que la coquille du bureau.
+            "ui_call" => d.ui_call(
+                text(args, "command")?,
+                args.get("args").cloned().unwrap_or(Value::Null),
+            )?,
             "ui_set_tool" => {
                 d.set_tool(text(args, "name")?)?;
                 Value::Null
@@ -172,6 +180,7 @@ impl App {
             "ui_save_block" => d.save_block(text(args, "name")?)?,
             "ui_action" => self.action(text(args, "name")?)?,
             "web_document" => json!(d.doc()),
+            "web_writes" => json!(d.writes(text(args, "command")?)),
             "web_execute" => d.execute(text(args, "name")?, arg(args, "input")?.clone())?,
             "web_open" => json!({ "doc": d.open(text(args, "path")?)? }),
             "web_save" => d.save(opt_text(args, "path"))?,

@@ -1,0 +1,41 @@
+{
+  "$schema": "./panels.schema.json",
+  "panels": [
+    {
+      "id": "inspector",
+      "component": "inspector",
+      "icon": "sliders",
+      "slot": "right",
+      "mode": "simple",
+      "open": true,
+      "refresh": ["selection.get"]
+    },
+    {
+      "id": "library",
+      "component": "library",
+      "icon": "metier-furniture",
+      "slot": "right",
+      "mode": "simple",
+      "open": true,
+      "refresh": ["library.search", "block.list"]
+    },
+    {
+      "id": "journal",
+      "component": "journal",
+      "icon": "history",
+      "slot": "right",
+      "mode": "simple",
+      "open": true,
+      "refresh": ["history.list"]
+    },
+    {
+      "id": "phases",
+      "component": "phases",
+      "icon": "ph-proj",
+      "slot": "right",
+      "mode": "advanced",
+      "open": false,
+      "refresh": ["phase.list"]
+    }
+  ]
+}

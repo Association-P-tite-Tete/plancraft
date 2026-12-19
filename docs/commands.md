@@ -98,6 +98,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Outil actif (`tool.*`) | [`tool.get`](#toolget), [`tool.set`](#toolset) |
+| Panneaux de l'interface (`ui.*`) | [`ui.layout.get`](#uilayoutget), [`ui.layout.set`](#uilayoutset), [`ui.panels.list`](#uipanelslist) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
@@ -9095,6 +9096,164 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`, `tool_not_found`.
 
 Schéma : [`commands/tool.set.schema.json`](commands/tool.set.schema.json)
+
+## Panneaux de l'interface (`ui.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `ui.layout.get` | read | Donne la disposition des panneaux : ouverts par emplacement, onglet actif, tailles. |
+| `ui.layout.set` | session | Enregistre la disposition des panneaux ; préférence de l'utilisateur, hors du projet. |
+| `ui.panels.list` | read | Donne les panneaux de l'interface visibles dans le mode courant : nom, icône, emplacement, commandes qui les rafraîchissent. |
+
+### `ui.layout.get`
+
+**read** : Donne la disposition des panneaux : ouverts par emplacement, onglet actif, tailles.
+
+- En bref : entrée `{}` ; sortie `{slots: {left, right, bottom}, active: {slot: id}, sizes: {slot: px}}` ; lecture
+- Disposition enregistrée par `ui.layout.set` (données de l'utilisateur `ui/layout.json`), sinon panneaux déclarés `open` ; un panneau inconnu d'une disposition enregistrée est ignoré
+- Story : S24.2
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `active` | objet | non | Onglet actif par emplacement. |
+| `sizes` | objet | non | Taille de chaque emplacement, en pixels. |
+| `slots` | objet | oui | Panneaux ouverts par emplacement, dans l'ordre des onglets. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/ui.layout.get.schema.json`](commands/ui.layout.get.schema.json)
+
+### `ui.layout.set`
+
+**session** : Enregistre la disposition des panneaux ; préférence de l'utilisateur, hors du projet.
+
+- En bref : entrée `{slots, active?, sizes?}` ; sortie la disposition gardée, onglet actif complété ; hors historique (préférence de l'utilisateur, rien n'est écrit dans le projet)
+- Erreur : `invalid_input` (panneau inconnu, chemin `/slots/<emplacement>`)
+- Les panneaux appellent le registre par `ui_call(command, args)` (bureau : commande Tauri ; navigateur : `app.call`), jamais par une fonction propre au panneau
+- Story : S24.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `active` | objet | non | Onglet actif par emplacement. |
+| `sizes` | objet | non | Taille de chaque emplacement, en pixels. |
+| `slots` | objet | oui | Panneaux ouverts par emplacement, dans l'ordre des onglets. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `active` | objet | non | Onglet actif par emplacement. |
+| `sizes` | objet | non | Taille de chaque emplacement, en pixels. |
+| `slots` | objet | oui | Panneaux ouverts par emplacement, dans l'ordre des onglets. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command ui.layout.set '{"slots":{"bottom":[],"left":[],"right":["inspector","library"]}}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "active": {
+    "right": "inspector"
+  },
+  "sizes": {},
+  "slots": {
+    "bottom": [],
+    "left": [],
+    "right": [
+      "inspector",
+      "library"
+    ]
+  }
+}
+```
+
+Schéma : [`commands/ui.layout.set.schema.json`](commands/ui.layout.set.schema.json)
+
+### `ui.panels.list`
+
+**read** : Donne les panneaux de l'interface visibles dans le mode courant : nom, icône, emplacement, commandes qui les rafraîchissent.
+
+- En bref : entrée `{mode?, lang?}` ; sortie `{panels: [{id, component, name, icon, slot, refresh}]}` ; lecture
+- Les panneaux sont déclarés dans `data/ui/panels.json` (schéma `data/ui/panels.schema.json`) ; sans `mode`, celui de `mode.get` ; un panneau `advanced` n'est pas listé en mode simple ; `name` traduit par la clé `panel-<id>-name` (`fr` par défaut)
+- Le contrôle `scripts/checks/panels_check.py` vérifie en CI que chaque panneau déclaré a son composant dans `apps/shared/ui/panels/registry.js`, son icône et ses noms traduits
+- Story : S24.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lang` | texte ou `null` | non | Langue des noms (`fr` par défaut). |
+| `mode` | `simple`, `advanced` ou `null` | non | Mode de l'interface ; par défaut le mode choisi (`mode.get`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `panels` | tableau de Panel | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command ui.panels.list '{"mode":"simple"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "panels": [
+    {
+      "component": "inspector",
+      "icon": "sliders",
+      "id": "inspector",
+      "name": "Inspecteur",
+      "refresh": [
+        "selection.get"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "library",
+      "icon": "metier-furniture",
+      "id": "library",
+      "name": "Bibliothèque",
+      "refresh": [
+        "library.search",
+        "block.list"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "journal",
+      "icon": "history",
+      "id": "journal",
+      "name": "Journal",
+      "refresh": [
+        "history.list"
+      ],
+      "slot": "right"
+    }
+  ]
+}
+```
+
+Schéma : [`commands/ui.panels.list.schema.json`](commands/ui.panels.list.schema.json)
 
 ## Calques de fond (`underlay.*`)
 
