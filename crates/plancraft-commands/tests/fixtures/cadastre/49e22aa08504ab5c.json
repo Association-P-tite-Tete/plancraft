@@ -1,0 +1,35 @@
+{
+  "features": [
+    {
+      "geometry": {
+        "coordinates": [
+          5.004828,
+          47.335835
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "_type": "address",
+        "banId": "91e14720-cb16-4564-a59a-61d1bbc2bb13",
+        "city": "Talant",
+        "citycode": "21617",
+        "context": "21, Côte-d'Or, Bourgogne-Franche-Comté",
+        "depcode": "21",
+        "housenumber": "1",
+        "id": "21617_1442_00001",
+        "importance": 0.46921,
+        "label": "1 Place de la Mairie 21240 Talant",
+        "name": "1 Place de la Mairie",
+        "postcode": "21240",
+        "score": 0.9517463636363636,
+        "street": "Place de la Mairie",
+        "type": "housenumber",
+        "x": 851376.48,
+        "y": 6694755.83
+      },
+      "type": "Feature"
+    }
+  ],
+  "query": "1 Place de la Mairie 21240 Talant",
+  "type": "FeatureCollection"
+}
