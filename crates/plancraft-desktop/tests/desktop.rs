@@ -592,6 +592,176 @@ fn s14_9_palette_de_l_interface_a_jour() {
     );
 }
 
+/// Longueur d'un mur (mm) d'après ses extrémités.
+fn wall_length(w: &Value) -> f64 {
+    let (a, b) = (&w["start"], &w["end"]);
+    let d = |i: usize| a[i].as_f64().unwrap() - b[i].as_f64().unwrap();
+    d(0).hypot(d(1))
+}
+
+#[test]
+fn s14_10_barre_de_commande() {
+    let _g = gpu();
+    let dir = Dir::new("barre");
+    let mut d = app(&dir);
+    d.new_project("Barre").unwrap();
+
+    // Sans outil : la barre existe (recherche), sans commande.
+    let bar = d.status().command_bar.expect("barre");
+    assert_eq!(bar.tool, "select");
+    assert!(bar.command.is_none() && bar.fields.is_empty());
+
+    // REQ-01, REQ-02, REQ-09 : Cloison, pastille, paramètres tirés du schéma, nom de commande.
+    d.set_tool("partition").unwrap();
+    let bar = d.status().command_bar.unwrap();
+    assert_eq!(bar.tool, "partition");
+    assert_eq!(bar.icon.as_deref(), Some("partition"));
+    assert_eq!(bar.trade.as_deref(), Some("structure"));
+    assert_eq!(bar.command.as_deref(), Some("partition.create"));
+    let names: Vec<&str> = bar.fields.iter().map(|f| f.name.as_str()).collect();
+    assert!(names.contains(&"height"), "{names:?}");
+    assert!(!names
+        .iter()
+        .any(|n| *n == "doc" || n.ends_with("_id") || *n == "points"));
+    assert!(bar.lengths.contains(&"height".to_owned()));
+
+    // Mode simple : les paramètres avancés (alignement) sont masqués.
+    d.set_tool("wall").unwrap();
+    let advanced = d.status().command_bar.unwrap();
+    assert!(advanced.fields.iter().any(|f| f.name == "alignment"));
+    d.set_mode("simple").unwrap();
+    d.set_tool("wall").unwrap();
+    let simple = d.status().command_bar.unwrap();
+    assert!(!simple.fields.iter().any(|f| f.name == "alignment"));
+    assert_eq!(simple.hidden, 1);
+    d.set_mode("advanced").unwrap();
+    d.set_tool("wall").unwrap();
+
+    // REQ-03 : épaisseur passée à 10 cm, le mur suivant est tracé à 100 mm.
+    d.set_tool_param("thickness", json!("10 cm")).unwrap();
+    let bar = d.status().command_bar.unwrap();
+    let thickness = bar.fields.iter().find(|f| f.name == "thickness").unwrap();
+    assert_eq!(thickness.value, json!(100.0));
+    assert!(
+        bar.display["thickness"].starts_with("10"),
+        "{:?}",
+        bar.display
+    );
+    d.pointer(Pointer::Click([200.0, 300.0])).unwrap();
+    d.pointer(Pointer::Click([600.0, 300.0])).unwrap();
+    d.key("Enter").unwrap();
+    let w = walls(&mut d);
+    assert_eq!(w.len(), 1);
+    assert_eq!(w[0]["thickness"], json!(100.0));
+    let doc = d.doc().unwrap().to_owned();
+    let history = d.execute("history.list", json!({ "doc": doc })).unwrap();
+    assert!(history.to_string().contains("wall.create"));
+
+    // REQ-04 : « abc » refusé par le schéma, valeur précédente gardée, erreur traduite.
+    let err = d.set_tool_param("thickness", json!("abc")).unwrap_err();
+    assert_eq!(err.code, "invalid_input");
+    assert!(!err.message.is_empty() && !err.message.contains("error-"));
+    let bar = d.status().command_bar.unwrap();
+    let thickness = bar.fields.iter().find(|f| f.name == "thickness").unwrap();
+    assert_eq!(thickness.value, json!(100.0));
+
+    // REQ-05 : tracé en cours, « 2,57 m » tapé, segment de 2570 mm.
+    d.pointer(Pointer::Click([200.0, 400.0])).unwrap();
+    d.pointer(Pointer::Move([600.0, 400.0])).unwrap();
+    assert!(d.status().command_bar.unwrap().drawing);
+    assert_eq!(
+        d.type_length("abc").unwrap_err().code,
+        "invalid_length",
+        "saisie illisible refusée"
+    );
+    d.type_length("2,57 m").unwrap();
+    d.key("Enter").unwrap();
+    let w = walls(&mut d);
+    assert_eq!(w.len(), 2);
+    assert!((wall_length(&w[1]) - 2570.0).abs() < 1e-6, "{}", w[1]);
+
+    // REQ-07 : `tool.set` venu d'ailleurs active l'outil et ses paramètres.
+    d.set_tool("select").unwrap();
+    d.execute(
+        "tool.set",
+        json!({ "tool": "wall", "params": { "thickness": 200.0 } }),
+    )
+    .unwrap();
+    let _ = render(&mut d);
+    d.sync_tool();
+    assert_eq!(d.status().tool, "wall");
+    let bar = d.status().command_bar.unwrap();
+    assert_eq!(
+        bar.fields
+            .iter()
+            .find(|f| f.name == "thickness")
+            .unwrap()
+            .value,
+        json!(200.0)
+    );
+    assert!(
+        bar.display["thickness"].starts_with("20"),
+        "{:?}",
+        bar.display
+    );
+
+    // REQ-08 : outil inconnu refusé, outil inchangé.
+    let err = d
+        .execute("tool.set", json!({ "tool": "inconnu" }))
+        .unwrap_err();
+    assert_eq!(err.code, "tool_not_found");
+    d.sync_tool();
+    assert_eq!(d.status().tool, "wall");
+
+    // Échap revient à la sélection, partagée avec l'agent.
+    d.key("Escape").unwrap();
+    d.set_tool("select").unwrap();
+    assert_eq!(
+        d.execute("tool.get", json!({})).unwrap()["tool"],
+        json!("select")
+    );
+}
+
+/// Barre de commande de l'outil Cloison en français et en anglais, pour les tests de l'interface
+/// (S14.10/REQ-01, REQ-09) : `apps/desktop/ui/src/commandbar.generated.json`.
+#[test]
+fn s14_10_barre_de_l_interface_a_jour() {
+    let _g = gpu();
+    let dir = Dir::new("barre-fixture");
+    let mut out = serde_json::Map::new();
+    for lang in ["fr", "en"] {
+        let env = Arc::new(SystemEnv::with_data_dir(dir.0.join(lang)));
+        let mut d = Desktop::with_adapter(env, lang, Adapter::Software);
+        d.new_project("Barre").unwrap();
+        d.set_tool("partition").unwrap();
+        let bar = d.status().command_bar.unwrap();
+        let strings: serde_json::Map<String, Value> = ui_strings(lang)
+            .into_iter()
+            .filter(|(k, _)| {
+                k.starts_with("commandbar-")
+                    || k.starts_with("tool-")
+                    || k.starts_with("inspector-field-")
+                    || k.starts_with("inspector-value-")
+            })
+            .map(|(k, v)| (k, Value::String(v)))
+            .collect();
+        out.insert(lang.into(), json!({ "bar": bar, "strings": strings }));
+    }
+    let got = serde_json::to_string_pretty(&out).unwrap() + "\n";
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../apps/desktop/ui/src/commandbar.generated.json"
+    );
+    if std::env::var_os("PLANCRAFT_UPDATE_FIXTURES").is_some() {
+        std::fs::write(path, &got).unwrap();
+    }
+    let want = std::fs::read_to_string(path).unwrap_or_default();
+    assert!(
+        got == want,
+        "{path} périmé : relancer avec PLANCRAFT_UPDATE_FIXTURES=1"
+    );
+}
+
 #[test]
 fn s14_11_journal_survol_et_retour_cible() {
     let _g = gpu();

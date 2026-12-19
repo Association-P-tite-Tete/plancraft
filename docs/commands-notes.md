@@ -2500,6 +2500,27 @@ Contrôles qui portent sur le modèle entier.
 - En bref : entrée `{doc}` ; sortie identique à `selection.set`
 - Les objets supprimés depuis sont retirés de la réponse
 - Story : S14.1
+
+# Domaine tool : Outil actif
+
+L'outil actif est un état de l'application (hors projet et hors historique), partagé par
+l'interface, la CLI et un client MCP connecté (`mcp --connect`). La barre de commande de
+l'application de bureau (`apps/shared/ui/commandbar/`) le montre : pastille et nom traduit de
+l'outil, une pastille par paramètre tirée du schéma d'entrée de sa commande, nom de la commande
+tel qu'au registre.
+
+## tool.set
+
+- En bref : entrée `{tool, params?}` ; sortie `{tool, command?, params}` ; état d'application, sans annulation
+- `tool` : identifiant d'un outil déclaré au registre (`command.list`, bloc `tools`), ou `select` (aucune commande)
+- `params` : valeurs de l'entrée de la commande de l'outil (longueurs en mm), ajoutées aux valeurs propres de l'outil (`kind` des fenêtres, des prises…) ; validées contre le schéma de la commande sans ses champs obligatoires (le tracé fournit points et cible)
+- Erreurs : `tool_not_found` (`/tool`), `invalid_input` (`/params/<champ>`, ou `/params` pour un champ inconnu) ; dans les deux cas l'outil actif ne change pas
+- Story : S14.10
+
+## tool.get
+
+- En bref : entrée `{}` ; sortie `{tool?, command?, params}` (`tool` absent tant qu'aucun outil n'a été choisi) ; lecture seule
+- Story : S14.10
 # Domaine mode : Modes simple et avancé
 
 ## mode.set

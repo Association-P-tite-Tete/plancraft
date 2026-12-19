@@ -5,6 +5,7 @@
   import { translator } from "./lib/i18n.js";
   import Toolbar from "./Toolbar.svelte";
   import Rail from "../../../shared/ui/rail/Rail.svelte";
+  import CommandBar from "../../../shared/ui/commandbar/CommandBar.svelte";
   import Side from "./Side.svelte";
   import StatusBar from "./StatusBar.svelte";
   import "./app.css";
@@ -57,6 +58,22 @@
         disabled={!state.status.project}
         {t}
         pick={(id) => run(api.setTool(id))}
+      />
+    {:else if panel === "commandbar"}
+      <CommandBar
+        bar={state.status.command_bar}
+        trades={state.status.palette ?? []}
+        disabled={!state.status.project}
+        {t}
+        pick={(id) => run(api.setTool(id))}
+        setParam={async (name, value) => {
+          await api.setToolParam(name, value);
+          await refresh();
+        }}
+        typeLength={async (text) => {
+          await api.typeLength(text);
+          await refresh();
+        }}
       />
     {:else if panel === "status"}
       <StatusBar {state} {t} />

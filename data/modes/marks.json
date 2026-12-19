@@ -265,6 +265,8 @@
     "titleblock.apply": "simple",
     "titleblock.list": "simple",
     "titleblock.set_fields": "simple",
+    "tool.get": "simple",
+    "tool.set": "simple",
     "underlay.calibrate": "simple",
     "underlay.delete": "simple",
     "underlay.detect_lines": "simple",

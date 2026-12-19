@@ -34,6 +34,7 @@
 //! assert_eq!(out.output["text"], "salut");
 //! ```
 
+pub mod active_tool;
 pub mod annotation;
 pub mod appliance;
 pub mod autosave;
