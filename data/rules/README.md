@@ -61,6 +61,14 @@ conforme au schéma, sans source, sans cas de test ou avec un cas faux, non déc
 manifeste, ou non embarqué (`cargo test -p plancraft-rules`). Un pack refusé renvoie
 `invalid_pack` avec le fichier et le chemin JSON de l'erreur.
 
+## Journal et veille (S18.8)
+
+Toute modification d'un fichier de règles ajoute une entrée à `docs/rules-changelog.md` qui cite
+l'identifiant de chaque règle touchée (contrôle « Journal des règles » des PR). Chaque mois, le
+workflow « Veille réglementaire » ouvre ou met à jour un ticket listant les versions en vigueur
+vérifiées depuis plus de 12 mois : les relire sur le texte officiel, puis mettre à jour
+`verified_on` et `verified_by`.
+
 ## Sources lues ailleurs que sur le texte officiel
 
 Légifrance refuse les lectures automatiques (HTTP 403). Quand le texte a été lu sur une copie
