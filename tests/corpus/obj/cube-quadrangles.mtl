@@ -1,0 +1,5 @@
+# Matériau du cube du corpus PlanCraft (MIT).
+newmtl beton
+Kd 0.62 0.60 0.57
+Ns 10
+d 1
