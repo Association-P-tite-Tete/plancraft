@@ -75,7 +75,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
-| Plomberie (`plumb.*`) | [`plumb.check`](#plumbcheck), [`plumb.fixture.delete`](#plumbfixturedelete), [`plumb.fixture.list`](#plumbfixturelist), [`plumb.fixture.place`](#plumbfixtureplace), [`plumb.fixture.update`](#plumbfixtureupdate), [`plumb.pipe.create`](#plumbpipecreate), [`plumb.pipe.delete`](#plumbpipedelete), [`plumb.pipe.list`](#plumbpipelist), [`plumb.pipe.restore`](#plumbpiperestore), [`plumb.pipe.update`](#plumbpipeupdate) |
+| Plomberie (`plumb.*`) | [`plumb.bom`](#plumbbom), [`plumb.check`](#plumbcheck), [`plumb.fixture.delete`](#plumbfixturedelete), [`plumb.fixture.list`](#plumbfixturelist), [`plumb.fixture.place`](#plumbfixtureplace), [`plumb.fixture.update`](#plumbfixtureupdate), [`plumb.pipe.create`](#plumbpipecreate), [`plumb.pipe.delete`](#plumbpipedelete), [`plumb.pipe.list`](#plumbpipelist), [`plumb.pipe.restore`](#plumbpiperestore), [`plumb.pipe.update`](#plumbpipeupdate) |
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
@@ -5225,6 +5225,7 @@ entre de plus de 1 mm dans un mur est posé quand même, avec l'avertissement
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `plumb.bom` | read | Nomenclature plomberie : longueurs de tube par réseau, matériau et diamètre, raccords et appareils sanitaires, pour le chiffrage. |
 | `plumb.check` | read | Contrôle les évacuations : pentes hors de la plage du référentiel, contre-pentes, diamètres trop petits. |
 | `plumb.fixture.delete` | write | Supprime un appareil sanitaire. |
 | `plumb.fixture.list` | read | Liste les appareils sanitaires avec leur type, leur pièce et leurs raccordements. |
@@ -5235,6 +5236,35 @@ entre de plus de 1 mm dans un mur est posé quand même, avec l'avertissement
 | `plumb.pipe.list` | read | Liste les tronçons de réseau avec leurs raccordements, leurs pentes et leurs traversées de murs et de planchers. |
 | `plumb.pipe.restore` | write | Rétablit les tronçons de réseau d'un niveau (annulation). |
 | `plumb.pipe.update` | write | Modifie un tronçon de réseau : tracé, diamètre, matériau. |
+
+### `plumb.bom`
+
+**read** : Nomenclature plomberie : longueurs de tube par réseau, matériau et diamètre, raccords et appareils sanitaires, pour le chiffrage.
+
+- En bref : entrée `{doc, group_by?: "room"|"project", waste_pct?}` (défaut `project`, 10 %) ; lecture seule ; sortie `{pipes: [{network, material?, dn?, length_mm, group?}], fittings: [{network, kind: "elbow"|"tee"|"reducer", dn?, dn_small?, qty, group?}], fixtures: [{type, qty, group?, fixture_ids}], waste_pct}` ; longueurs développées en 3D majorées de `waste_pct`, arrondies au mm ; par pièce, chaque segment compte dans la pièce de son milieu ; coude = changement de direction de plus de 10° (sommet d'un tronçon ou deux tronçons bout à bout), té = bout sur le milieu d'un autre tronçon ou trois bouts au même point, réduction = deux tronçons bout à bout de diamètres différents ; le raccord à un appareil ne compte pas
+- Erreurs : `doc_not_found`, `invalid_input` (`waste_pct` hors de 0 à 100)
+- Story : S09.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `group_by` | `room`, `project` | non | `room` ou `project` (défaut). |
+| `waste_pct` | nombre ou `null` (min 0.0, max 100.0) | non | Coefficient de chute des tubes, en % (défaut 10). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `fittings` | tableau de BomFitting | oui |  |
+| `fixtures` | tableau de BomFixture | oui |  |
+| `pipes` | tableau de BomPipe | oui |  |
+| `waste_pct` | nombre | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/plumb.bom.schema.json`](commands/plumb.bom.schema.json)
 
 ### `plumb.check`
 

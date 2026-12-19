@@ -76,6 +76,7 @@ pub mod partition;
 pub mod phase;
 pub mod pipe;
 pub mod planning_area;
+pub mod plumb_bom;
 pub mod plumbing;
 pub mod pricebook;
 pub mod progress;

@@ -156,6 +156,7 @@
     "phase.style": "simple",
     "phase.view": "simple",
     "planning_area.report": "advanced",
+    "plumb.bom": "advanced",
     "plumb.check": "advanced",
     "plumb.fixture.delete": "simple",
     "plumb.fixture.list": "simple",

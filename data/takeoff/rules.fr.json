@@ -12,6 +12,9 @@
     {"category": "window", "unit": "u", "trade": "joinery"},
     {"category": "stair", "unit": "u", "trade": "joinery"},
     {"category": "electrical", "unit": "u", "trade": "electrical"},
+    {"category": "plumbing_pipe", "unit": "ml", "trade": "plumbing"},
+    {"category": "plumbing_fitting", "unit": "u", "trade": "plumbing"},
+    {"category": "plumbing_fixture", "unit": "u", "trade": "plumbing"},
     {"category": "finish", "unit": "m2", "trade": "finishes"},
     {"category": "partial_demolition", "unit": "m3", "trade": "demolition"},
     {"category": "infill", "unit": "m3", "trade": "structure"}
