@@ -63,7 +63,9 @@ fn house(base: Project) -> Project {
         takeoff_shapes: Vec::new(),
         pipes: Vec::new(),
         cabinets: Vec::new(),
+        roofs: Vec::new(),
         worktops: Vec::new(),
+        appliances: Vec::new(),
     };
     p.levels.push(level);
     p
@@ -179,6 +181,8 @@ pub(crate) fn instantiate(
         // Prix copiés dans le gabarit (S17.4) : bordereau du bureau.
         prices: t.prices,
         imported_items: t.imported_items,
+        // Variantes (S13.3) : le nouveau projet part de la variante courante du gabarit.
+        variants: Default::default(),
         assets: t.assets,
         extensions: t.extensions,
     };

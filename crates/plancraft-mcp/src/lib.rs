@@ -75,6 +75,26 @@ pub fn request_lang(meta: &JsonObject, default: &str) -> String {
     }
 }
 
+/// Ressource : procédure recommandée de décalque d'un plan existant (S13.1/REQ-09).
+pub const RESOURCE_GUIDE_TRACE: &str = "plancraft://guides/trace-from-plan";
+
+/// Guides par langue (le français, langue source, sert de repli).
+const GUIDE_TRACE: &[(&str, &str)] = &[
+    ("fr", include_str!("../guides/trace-from-plan.fr.md")),
+    ("en", include_str!("../guides/trace-from-plan.en.md")),
+];
+
+/// Guide `guides` dans la langue `lang` (`fr-FR` → `fr`), sinon en français.
+fn guide(guides: &[(&str, &'static str)], lang: &str) -> &'static str {
+    let base = lang.split(['-', '_']).next().unwrap_or("fr");
+    guides
+        .iter()
+        .find(|(l, _)| *l == base)
+        .or_else(|| guides.iter().find(|(l, _)| *l == "fr"))
+        .map(|(_, t)| *t)
+        .expect("guide français présent")
+}
+
 /// Durée de conservation d'une tâche, en millisecondes : 15 minutes (S02.6, hypothèse de la
 /// story). Une tâche encore en cours à cette échéance est arrêtée et marquée échouée ; une tâche
 /// terminée est libérée une durée de conservation après sa fin (REQ-10).
@@ -456,6 +476,13 @@ impl PlanCraftServer {
             Resource::new(RESOURCE_INSTRUCTIONS, "instructions")
                 .with_title(self.message("mcp-resource-instructions", json!({})))
                 .with_mime_type("text/plain"),
+            Resource::new(RESOURCE_GUIDE_TRACE, "guide-trace-from-plan")
+                .with_title(i18n::translate(
+                    &self.lang,
+                    "mcp-guide-trace-from-plan",
+                    &Map::new(),
+                ))
+                .with_mime_type("text/markdown"),
         ]
     }
 
@@ -465,6 +492,10 @@ impl PlanCraftServer {
             return Ok(
                 ResourceContents::text(self.instructions(), uri).with_mime_type("text/plain")
             );
+        }
+        if uri == RESOURCE_GUIDE_TRACE {
+            return Ok(ResourceContents::text(guide(GUIDE_TRACE, &self.lang), uri)
+                .with_mime_type("text/markdown"));
         }
         let (value, mime) = match uri {
             RESOURCE_COMMANDS => (self.catalogue(), "application/json"),
