@@ -739,7 +739,8 @@ fn listed(i: &Item, lang: &str) -> ListedItem {
             || {
                 crate::imported::entry(&i.id)
                     .map(|e| crate::imported::thumbnail_svg(&e.outline, i.size))
-                    .unwrap_or_default()
+                    .filter(|svg| !svg.is_empty())
+                    .unwrap_or_else(|| crate::thumbnail::generic_svg(i))
             },
             str::to_owned,
         ),
@@ -887,5 +888,6 @@ impl Query<Workspace> for LibrarySearch {
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(LibraryList)?;
     reg.register_query(LibrarySearch)?;
+    reg.register_query(crate::thumbnail::LibraryThumbnail)?;
     Ok(())
 }

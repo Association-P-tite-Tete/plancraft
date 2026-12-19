@@ -27,6 +27,7 @@ fn wall(n: u128, a: [f64; 2], b: [f64; 2]) -> Wall {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        niches: Vec::new(),
     }
 }
 
@@ -281,6 +282,8 @@ fn s03_4_portes() {
         sill: 0.0,
         shutter: None,
         setting: None,
+        arch: None,
+        lintel: None,
     };
     // Tracé trigonométrique : l'intérieur est à gauche.
     let w = &mut p.levels[0].walls;
@@ -404,6 +407,8 @@ fn s03_5_fenetres() {
             } else {
                 WindowSetting::Middle
             }),
+            arch: None,
+            lintel: None,
         });
     }
     let scene = plan_scene(&p);

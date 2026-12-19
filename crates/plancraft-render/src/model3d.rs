@@ -332,19 +332,9 @@ fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     let base = level.elevation;
     for (i, w) in level.walls.iter().enumerate() {
         let f = WallFrame::of(w, types);
-        // Baies : bande traversant le mur, de l'allège au linteau.
-        let cuts: Vec<(Region, f64, f64)> = w
-            .openings
-            .iter()
-            .map(|o| {
-                let [s, e] = o.span();
-                (
-                    ring_region(&f.rect(s, e, f.lo - 10.0, f.hi + 10.0)),
-                    o.sill,
-                    o.head_height(),
-                )
-            })
-            .collect();
+        // Baies : bande traversant le mur, de l'allège au linteau ; niches : creux depuis leur
+        // face (S03.6).
+        let cuts = wall_cuts(&f, w);
         for layer in &geom.layers[i] {
             let region: Region = layer.polygons.iter().flat_map(|q| ring_region(q)).collect();
             let mut part = Part::new(w.id, level.id, "wall", layer.material_id.clone());
@@ -395,6 +385,49 @@ fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     }
 }
 
+/// Tranches d'un haut cintré en 3D (S03.6/REQ-02).
+const ARCH_SLICES: usize = 8;
+
+/// Découpes d'un mur `(bande en plan, bas, haut)` : baies sur toute l'épaisseur (un haut cintré
+/// en tranches de largeur décroissante), niches depuis leur face.
+fn wall_cuts(f: &WallFrame, w: &plancraft_model::Wall) -> Vec<(Region, f64, f64)> {
+    let mut cuts = Vec::new();
+    for o in &w.openings {
+        let [s, e] = o.span();
+        let through = |a: f64, b: f64| ring_region(&f.rect(a, b, f.lo - 10.0, f.hi + 10.0));
+        match o.arch {
+            None => cuts.push((through(s, e), o.sill, o.head_height())),
+            Some(arch) => {
+                let spring = o.springing();
+                cuts.push((through(s, e), o.sill, spring));
+                let r = arch.radius(o.width);
+                let (c, cz) = ((s + e) / 2.0, o.head_height() - r);
+                for k in 0..ARCH_SLICES {
+                    let z0 = spring + arch.rise * k as f64 / ARCH_SLICES as f64;
+                    let z1 = spring + arch.rise * (k + 1) as f64 / ARCH_SLICES as f64;
+                    let zm = (z0 + z1) / 2.0 - cz;
+                    let half = (r * r - zm * zm).max(0.0).sqrt();
+                    cuts.push((through(c - half, c + half), z0, z1));
+                }
+            }
+        }
+    }
+    for n in &w.niches {
+        let [s, e] = n.span();
+        let [o1, o2] = plancraft_geom::niche_band(f, n);
+        let (o1, o2) = match n.side {
+            WallSide::Left => (o1, o2 + 10.0),
+            WallSide::Right => (o1 - 10.0, o2),
+        };
+        cuts.push((
+            ring_region(&f.rect(s, e, o1, o2)),
+            n.sill,
+            n.sill + n.height,
+        ));
+    }
+    cuts
+}
+
 /// Prisme d'une région de `base` à `base + height`, privé des baies `(bande, allège, linteau)` :
 /// tranches horizontales entre les hauteurs remarquables.
 fn pierced(part: &mut Part, region: &Region, cuts: &[(Region, f64, f64)], base: f64, height: f64) {
@@ -423,6 +456,10 @@ fn pierced(part: &mut Part, region: &Region, cuts: &[(Region, f64, f64)], base: 
 /// Menuiserie d'une baie : cadre et vitrage d'une fenêtre ; huisserie et vantail ouvert à 90°
 /// d'une porte battante.
 fn joinery(f: &WallFrame, o: &Opening, level: &Level, base: f64, parts: &mut Vec<Part>) {
+    // Ouverture libre (S03.6) : pas de menuiserie.
+    if o.kind.is_free() {
+        return;
+    }
     let [s, e] = o.span();
     let (z0, z1) = (base + o.sill, base + o.head_height());
     let fr = o.frame.max(MIN_FRAME).min((e - s) / 4.0);

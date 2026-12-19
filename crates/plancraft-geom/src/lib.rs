@@ -35,7 +35,7 @@ use i_overlay::core::fill_rule::FillRule;
 use i_overlay::core::overlay_rule::OverlayRule;
 use i_overlay::float::single::SingleFloatOverlay;
 use plancraft_model::{
-    Band, HingeSide, Opening, OpeningKind, Wall, WallSide, WallType, WindowSetting,
+    Band, HingeSide, Niche, Opening, OpeningKind, Wall, WallSide, WallType, WindowSetting,
 };
 
 /// Point `[x, y]` en millimètres.
@@ -175,6 +175,18 @@ pub fn level_walls_typed(walls: &[Wall], types: &[WallType]) -> LevelWalls {
                 f.rect(a, b, f.lo - TOLERANCE, f.hi + TOLERANCE)
             })
             .collect();
+        pieces[j] = difference_all(&pieces[j], &cuts);
+        for l in &mut layers[j] {
+            l.polygons = difference_all(&l.polygons, &cuts);
+        }
+    }
+    // Niches (S03.6/REQ-03) : creux depuis une face, sur leur profondeur.
+    for (j, w) in walls.iter().enumerate() {
+        if w.niches.is_empty() {
+            continue;
+        }
+        let f = WallFrame::of(w, types);
+        let cuts: Vec<Vec<Point>> = w.niches.iter().map(|n| niche_rect(&f, n)).collect();
         pieces[j] = difference_all(&pieces[j], &cuts);
         for l in &mut layers[j] {
             l.polygons = difference_all(&l.polygons, &cuts);
@@ -345,6 +357,33 @@ impl WallFrame {
             WallSide::Right => self.lo,
         }
     }
+}
+
+/// Bande `[o1, o2]` (décalage le long de la normale) creusée par une niche : depuis sa face sur
+/// sa profondeur (S03.6). Face gauche = `hi`.
+pub fn niche_band(f: &WallFrame, n: &Niche) -> [f64; 2] {
+    match n.side {
+        WallSide::Left => [f.hi - n.depth, f.hi],
+        WallSide::Right => [f.lo, f.lo + n.depth],
+    }
+}
+
+/// Rectangle de découpe d'une niche, débordant de la face pour une différence nette.
+fn niche_rect(f: &WallFrame, n: &Niche) -> Vec<Point> {
+    let [o1, o2] = niche_band(f, n);
+    let [a, b] = n.span();
+    match n.side {
+        WallSide::Left => f.rect(a, b, o1, o2 + TOLERANCE),
+        WallSide::Right => f.rect(a, b, o1 - TOLERANCE, o2),
+    }
+}
+
+/// Contour en plan du creux d'une niche dans son mur.
+pub fn niche_outline(w: &Wall, types: &[WallType], n: &Niche) -> Vec<Point> {
+    let f = WallFrame::of(w, types);
+    let [o1, o2] = niche_band(&f, n);
+    let [a, b] = n.span();
+    f.rect(a, b, o1, o2)
 }
 
 /// Épaisseur du logement d'une porte à galandage, en mm, centré dans le mur.
