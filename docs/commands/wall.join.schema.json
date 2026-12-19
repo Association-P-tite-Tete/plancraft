@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Réunit deux murs alignés bout à bout, de même type, en un seul mur portant toutes leurs baies.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "wall_not_found",
+    "walls_differ",
+    "walls_not_aligned",
+    "walls_not_touching"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "wall_ids": {
+        "description": "Les deux murs à réunir ; le premier est gardé.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "wall_ids"
+    ],
+    "title": "JoinInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "wall_id": {
+        "description": "Mur réuni (identifiant du premier).",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "wall_id"
+    ],
+    "title": "JoinOutput",
+    "type": "object"
+  },
+  "title": "wall.join"
+}

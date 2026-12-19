@@ -1,0 +1,1359 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet les murs d'un niveau et leurs éléments accrochés (annulation de l'édition des murs).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Arch": {
+        "additionalProperties": false,
+        "description": "Haut cintré d'une ouverture (S03.6) : arc de cercle passant par les deux bords du tableau à la\nhauteur `height - rise` et par le sommet à `height`.",
+        "properties": {
+          "rise": {
+            "description": "Flèche en mm : hauteur de l'arc au-dessus des naissances (au plus la demi-largeur).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rise"
+        ],
+        "type": "object"
+      },
+      "Cabinet": {
+        "additionalProperties": false,
+        "description": "Meuble de cuisine (S10.1) : caisson paramétrique. Repère local : origine au centre de\nl'emprise, au sol ; +y = devant (façades).",
+        "properties": {
+          "depth": {
+            "description": "Profondeur en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "elevation": {
+            "description": "Hauteur du dessous du meuble au-dessus du sol fini, en mm (meuble haut).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "fronts": {
+            "description": "Façades.",
+            "items": {
+              "$ref": "#/$defs/CabinetFront"
+            },
+            "type": "array"
+          },
+          "height": {
+            "description": "Hauteur en mm (socle compris pour un meuble posé au sol).",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/CabinetKind"
+          },
+          "point": {
+            "description": "Centre de l'emprise en plan, en mm dans le repère du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "description": "Orientation en degrés, sens trigonométrique : à 0°, le devant regarde vers +y.",
+            "format": "double",
+            "type": "number"
+          },
+          "run_id": {
+            "description": "Linéaire qui a posé le meuble (`kitchen.run.create`).",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "style": {
+            "description": "Style de cuisine (hauteurs et profondeurs par défaut).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wall": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ElecAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accroche du dos à une face de mur ; `offset` = milieu du meuble le long du tracé."
+          },
+          "width": {
+            "description": "Largeur en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "point",
+          "width",
+          "depth",
+          "height"
+        ],
+        "type": "object"
+      },
+      "CabinetFront": {
+        "additionalProperties": false,
+        "description": "Façade d'un meuble (S10.1), de bas en haut puis de gauche à droite.",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/FrontKind"
+          },
+          "opening": {
+            "$ref": "#/$defs/FrontOpening"
+          }
+        },
+        "required": [
+          "kind",
+          "opening"
+        ],
+        "type": "object"
+      },
+      "CabinetKind": {
+        "description": "Type d'un meuble de cuisine (S10.1).",
+        "oneOf": [
+          {
+            "const": "base",
+            "description": "Meuble bas à portes.",
+            "type": "string"
+          },
+          {
+            "const": "wall",
+            "description": "Meuble haut, fixé au mur.",
+            "type": "string"
+          },
+          {
+            "const": "tall",
+            "description": "Colonne, du sol jusqu'en haut des meubles hauts.",
+            "type": "string"
+          },
+          {
+            "const": "corner",
+            "description": "Meuble bas d'angle.",
+            "type": "string"
+          },
+          {
+            "const": "sink",
+            "description": "Meuble bas sous évier.",
+            "type": "string"
+          },
+          {
+            "const": "drawers",
+            "description": "Meuble bas à tiroirs.",
+            "type": "string"
+          },
+          {
+            "const": "filler",
+            "description": "Fileur : bande de façade qui comble le reste d'un linéaire.",
+            "type": "string"
+          }
+        ]
+      },
+      "CoreReference": {
+        "description": "Ligne de référence d'un mur typé : face ou milieu de sa partie porteuse.",
+        "oneOf": [
+          {
+            "const": "core_exterior",
+            "description": "La ligne tracée est la face extérieure de la partie porteuse.",
+            "type": "string"
+          },
+          {
+            "const": "core_interior",
+            "description": "La ligne tracée est la face intérieure de la partie porteuse.",
+            "type": "string"
+          },
+          {
+            "const": "center",
+            "description": "La ligne tracée est le milieu de la partie porteuse.",
+            "type": "string"
+          }
+        ]
+      },
+      "CreatedPhase": {
+        "description": "Phase de création d'un objet (S16.2).",
+        "oneOf": [
+          {
+            "const": "existing",
+            "description": "Présent avant les travaux.",
+            "type": "string"
+          },
+          {
+            "const": "new",
+            "description": "Construit par les travaux.",
+            "type": "string"
+          }
+        ]
+      },
+      "ElecAnchor": {
+        "additionalProperties": false,
+        "description": "Accroche d'un appareil mural (S08.1/REQ-04) ou d'un objet de bibliothèque mural (S14.4) à une\nface de mur : il suit le mur quand il bouge (REQ-09).",
+        "properties": {
+          "offset": {
+            "description": "Distance le long du tracé du mur depuis son extrémité de départ, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "side": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face du mur portant l'appareil (gauche ou droite du tracé) ; l'appareil regarde du côté\nde cette face."
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall_id",
+          "offset",
+          "side"
+        ],
+        "type": "object"
+      },
+      "ElecDevice": {
+        "additionalProperties": false,
+        "description": "Appareil électrique posé en plan (S08.1).",
+        "properties": {
+          "height": {
+            "description": "Hauteur de pose en mm au-dessus du sol fini (axe de l'appareil). Au plafond : hauteur du\nplafond au point de l'appareil (pente d'un plafond rampant comprise) moins la suspension,\nrecalculée quand le plafond ou l'appareil bouge.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/ElecKind"
+          },
+          "point": {
+            "description": "Position en plan, en mm dans le repère du niveau : sur la face du mur pour un appareil\naccroché, recalculée quand le mur bouge.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "quantity": {
+            "description": "Nombre de postes d'un bloc (prises multiples sous un seul symbole, REQ-06).",
+            "format": "uint32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "rotation_deg": {
+            "description": "Orientation du symbole d'un appareil libre, en degrés (sens trigonométrique) ; un\nappareil accroché suit la face de son mur.",
+            "format": "double",
+            "type": "number"
+          },
+          "suspension": {
+            "description": "Suspension d'un appareil au plafond (luminaire suspendu, tige) : décalage vers le bas\ndepuis le plafond, en mm.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "wall": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ElecAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accroche au mur ; absente : appareil libre (plafond, ou mural loin de tout mur)."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "point",
+          "height"
+        ],
+        "type": "object"
+      },
+      "ElecKind": {
+        "description": "Type d'appareil électrique (S08.1/REQ-02, REQ-03) ; libellés traduits par\n`elec-kind-<type>`, hauteur par défaut et pose (murale ou au plafond) dans le catalogue\n`data/elec/devices.json`.",
+        "oneOf": [
+          {
+            "const": "socket",
+            "description": "Prise de courant 16 A.",
+            "type": "string"
+          },
+          {
+            "const": "switched_socket",
+            "description": "Prise commandée (par un interrupteur).",
+            "type": "string"
+          },
+          {
+            "const": "socket32a",
+            "description": "Prise 32 A.",
+            "type": "string"
+          },
+          {
+            "const": "switch",
+            "description": "Interrupteur simple.",
+            "type": "string"
+          },
+          {
+            "const": "two_way_switch",
+            "description": "Va-et-vient.",
+            "type": "string"
+          },
+          {
+            "const": "push_button",
+            "description": "Bouton-poussoir.",
+            "type": "string"
+          },
+          {
+            "const": "ceiling_light",
+            "description": "Point lumineux au plafond.",
+            "type": "string"
+          },
+          {
+            "const": "wall_light",
+            "description": "Applique murale.",
+            "type": "string"
+          },
+          {
+            "const": "cable_outlet",
+            "description": "Sortie de câble.",
+            "type": "string"
+          },
+          {
+            "const": "rj45",
+            "description": "Prise de communication RJ45.",
+            "type": "string"
+          },
+          {
+            "const": "smoke_detector",
+            "description": "Détecteur de fumée.",
+            "type": "string"
+          },
+          {
+            "const": "hob",
+            "description": "Point spécialisé plaque de cuisson.",
+            "type": "string"
+          },
+          {
+            "const": "oven",
+            "description": "Point spécialisé four.",
+            "type": "string"
+          },
+          {
+            "const": "washing_machine",
+            "description": "Point spécialisé lave-linge.",
+            "type": "string"
+          },
+          {
+            "const": "dishwasher",
+            "description": "Point spécialisé lave-vaisselle.",
+            "type": "string"
+          },
+          {
+            "const": "dryer",
+            "description": "Point spécialisé sèche-linge.",
+            "type": "string"
+          },
+          {
+            "const": "water_heater",
+            "description": "Point spécialisé chauffe-eau.",
+            "type": "string"
+          },
+          {
+            "const": "ev_charger",
+            "description": "Borne ou prise de recharge de véhicule électrique.",
+            "type": "string"
+          },
+          {
+            "const": "double_switch",
+            "description": "Interrupteur double allumage (deux circuits d'éclairage depuis un même boîtier).",
+            "type": "string"
+          },
+          {
+            "const": "intermediate_switch",
+            "description": "Permutateur (troisième point de commande ou plus d'un va-et-vient).",
+            "type": "string"
+          },
+          {
+            "const": "pilot_light_switch",
+            "description": "Interrupteur à voyant lumineux.",
+            "type": "string"
+          },
+          {
+            "const": "dimmer",
+            "description": "Interrupteur variateur.",
+            "type": "string"
+          },
+          {
+            "const": "shutter_control",
+            "description": "Commande de volet roulant (montée, arrêt, descente).",
+            "type": "string"
+          },
+          {
+            "const": "spotlight",
+            "description": "Spot encastré ou projecteur.",
+            "type": "string"
+          },
+          {
+            "const": "batten_light",
+            "description": "Réglette ou tube lumineux (éclairage linéaire).",
+            "type": "string"
+          },
+          {
+            "const": "waterproof_light",
+            "description": "Luminaire étanche.",
+            "type": "string"
+          },
+          {
+            "const": "waterproof_socket",
+            "description": "Prise étanche (à clapet).",
+            "type": "string"
+          },
+          {
+            "const": "tv_socket",
+            "description": "Prise TV / antenne (coaxiale).",
+            "type": "string"
+          },
+          {
+            "const": "usb_socket",
+            "description": "Prise chargeur USB.",
+            "type": "string"
+          },
+          {
+            "const": "heating_outlet",
+            "description": "Sortie de câble chauffage (radiateur électrique à fil pilote).",
+            "type": "string"
+          },
+          {
+            "const": "distribution_board",
+            "description": "Tableau électrique général (gaine technique logement).",
+            "type": "string"
+          },
+          {
+            "const": "communication_box",
+            "description": "Coffret de communication.",
+            "type": "string"
+          },
+          {
+            "const": "junction_box",
+            "description": "Boîte de dérivation ou de connexion.",
+            "type": "string"
+          },
+          {
+            "const": "ventilation",
+            "description": "Bouche ou groupe de ventilation mécanique contrôlée.",
+            "type": "string"
+          },
+          {
+            "const": "earth_electrode",
+            "description": "Prise de terre (mise à la terre de l'installation).",
+            "type": "string"
+          }
+        ]
+      },
+      "Elevation": {
+        "additionalProperties": false,
+        "description": "Élévation du projet (S06.3) : seulement sa définition ; le dessin est calculé depuis le\nmodèle à chaque lecture, il suit donc toutes les modifications (REQ-08).",
+        "properties": {
+          "azimuth": {
+            "description": "Façade : direction vers laquelle elle est tournée, en degrés depuis le nord (axe `+y`)\ndans le sens horaire (0 nord, 90 est, 180 sud, 270 ouest). Intérieure : calculée depuis\nle mur.",
+            "format": "double",
+            "maximum": 360.0,
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "depth": {
+            "description": "Profondeur de vue en mm depuis le plan de vue ; absente : sans limite (REQ-09).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7), qui sert aussi d'identifiant de vue.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/ElevationKind"
+          },
+          "name": {
+            "description": "Nom affiché, unique dans le projet (ex. `Façade sud`).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "scale": {
+            "description": "Dénominateur de l'échelle (50 pour 1:50).",
+            "format": "uint32",
+            "maximum": 100000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WallSide"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Élévation intérieure : côté du mur d'où il est regardé, dans le sens du tracé."
+          },
+          "wall_id": {
+            "description": "Élévation intérieure : mur regardé.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "scale"
+        ],
+        "type": "object"
+      },
+      "ElevationKind": {
+        "description": "Sorte d'élévation (S06.3).",
+        "oneOf": [
+          {
+            "const": "facade",
+            "description": "Façade : tout le bâtiment vu de l'extérieur, dans une direction.",
+            "type": "string"
+          },
+          {
+            "const": "interior",
+            "description": "Élévation intérieure : un mur vu depuis la pièce d'un de ses côtés.",
+            "type": "string"
+          }
+        ]
+      },
+      "Finishes": {
+        "additionalProperties": false,
+        "description": "Affectations de finitions (S06.7/REQ-03, REQ-04), du moins au plus précis. Les matériaux\nsont désignés par leur identifiant (bibliothèque ou projet).",
+        "properties": {
+          "faces": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "description": "Par face d'objet, nommée de façon stable (`left`/`right` d'un mur, `floor`/`ceiling`\nd'une pièce, `top`/`bottom` d'un plancher).",
+            "type": "object"
+          },
+          "levels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Par niveau.",
+            "type": "object"
+          },
+          "objects": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Par objet : toutes ses faces.",
+            "type": "object"
+          },
+          "project": {
+            "description": "Matériau de tout le projet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rooms": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Par pièce : son sol, son plafond et les faces des murs qui la bordent.",
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "FrontKind": {
+        "description": "Type d'une façade de meuble (S10.1).",
+        "enum": [
+          "door",
+          "drawer"
+        ],
+        "type": "string"
+      },
+      "FrontOpening": {
+        "description": "Sens d'ouverture d'une façade, vu de face (S10.1) : porte à charnières à gauche ou à droite,\nporte relevable, tiroir tiré.",
+        "enum": [
+          "left",
+          "right",
+          "up",
+          "pull"
+        ],
+        "type": "string"
+      },
+      "HingeSide": {
+        "description": "Extrémité du tableau côté paumelles (ou côté logement d'une porte à galandage).",
+        "oneOf": [
+          {
+            "const": "start",
+            "description": "Bord du tableau le plus proche du départ du mur.",
+            "type": "string"
+          },
+          {
+            "const": "end",
+            "description": "Bord le plus proche de la fin du mur.",
+            "type": "string"
+          }
+        ]
+      },
+      "Lining": {
+        "additionalProperties": false,
+        "description": "Doublage plaqué contre une face de mur (S03.3).",
+        "properties": {
+          "air_gap": {
+            "description": "Lame d'air entre le mur et l'ossature, en mm (pose sur ossature).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "board": {
+            "description": "Épaisseur de plaque en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "from": {
+            "description": "Début et fin le long de la ligne tracée du mur, en mm depuis son début ; absents : toute\nla longueur.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "insulation": {
+            "description": "Épaisseur d'isolant en mm (0 : sans isolant).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "mode": {
+            "$ref": "#/$defs/LiningMode"
+          },
+          "side": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face du mur hôte, dans le sens de son tracé."
+          },
+          "to": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "side",
+          "mode",
+          "insulation",
+          "board"
+        ],
+        "type": "object"
+      },
+      "LiningMode": {
+        "description": "Mode de pose d'un doublage.",
+        "oneOf": [
+          {
+            "const": "glued",
+            "description": "Complexe isolant collé contre le mur.",
+            "type": "string"
+          },
+          {
+            "const": "framed",
+            "description": "Plaque sur ossature métallique, avec lame d'air contre le mur ; l'ossature est dans\nl'épaisseur de l'isolant.",
+            "type": "string"
+          }
+        ]
+      },
+      "Lintel": {
+        "additionalProperties": false,
+        "description": "Linteau au-dessus d'une ouverture (S03.6/REQ-04), sur toute l'épaisseur du mur.",
+        "properties": {
+          "bearing": {
+            "description": "Appui en mm de chaque côté du tableau.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur du linteau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "height",
+          "bearing"
+        ],
+        "type": "object"
+      },
+      "Niche": {
+        "additionalProperties": false,
+        "description": "Niche creusée dans une face de mur (S03.6/REQ-03), sur une profondeur inférieure à\nl'épaisseur du mur.",
+        "properties": {
+          "depth": {
+            "description": "Profondeur en mm depuis la face du mur.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "offset": {
+            "description": "Distance en mm entre le départ de la ligne tracée du mur et le bord de la niche.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "side": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face creusée, dans le sens du tracé."
+          },
+          "sill": {
+            "description": "Hauteur du fond de niche en mm depuis le plancher fini du niveau.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "width": {
+            "description": "Largeur en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "side",
+          "offset",
+          "width",
+          "height",
+          "depth"
+        ],
+        "type": "object"
+      },
+      "ObjectPhase": {
+        "additionalProperties": false,
+        "description": "Phase d'un objet (S16.2) : création, démolition, caractère provisoire (étaiement,\nprotection).",
+        "properties": {
+          "created": {
+            "$ref": "#/$defs/CreatedPhase"
+          },
+          "demolished": {
+            "description": "Démoli par les travaux (objets existants seulement).",
+            "type": "boolean"
+          },
+          "temporary": {
+            "description": "Provisoire : absent de la vue projet (REQ-07).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "created"
+        ],
+        "type": "object"
+      },
+      "Opening": {
+        "additionalProperties": false,
+        "description": "Ouverture percée dans un mur (S03.4).",
+        "properties": {
+          "arch": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Arch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Haut cintré (S03.6/REQ-02) ; absent : rectangulaire."
+          },
+          "frame": {
+            "description": "Épaisseur d'huisserie en mm, de chaque côté du tableau (0 : sans huisserie).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur de tableau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "hinge_side": {
+            "$ref": "#/$defs/HingeSide",
+            "description": "Côté des paumelles (ou du logement d'une porte à galandage)."
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/OpeningKind"
+          },
+          "lintel": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Lintel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Linteau dessiné en coupe et en élévation (S03.6/REQ-04)."
+          },
+          "offset": {
+            "description": "Distance en mm entre le départ de la ligne tracée du mur et le bord du tableau.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "opens_to": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face vers laquelle la porte s'ouvre ou contre laquelle elle coulisse, dans le sens du tracé."
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WindowSetting"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Position de la menuiserie dans le mur (fenêtres ; absent : en tableau)."
+          },
+          "shutter": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Shutter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Volet roulant (fenêtres)."
+          },
+          "sill": {
+            "description": "Hauteur d'allège en mm depuis le plancher fini du niveau (fenêtres ; 0 pour une porte).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "width": {
+            "description": "Largeur de tableau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "offset",
+          "width",
+          "height",
+          "opens_to"
+        ],
+        "type": "object"
+      },
+      "OpeningKind": {
+        "description": "Type d'ouverture : portes (S03.4) et fenêtres (S03.5).",
+        "oneOf": [
+          {
+            "const": "swing",
+            "description": "Porte battante à un vantail.",
+            "type": "string"
+          },
+          {
+            "const": "double_swing",
+            "description": "Porte battante à deux vantaux égaux.",
+            "type": "string"
+          },
+          {
+            "const": "sliding_surface",
+            "description": "Porte coulissante en applique, le vantail glisse le long d'une face du mur.",
+            "type": "string"
+          },
+          {
+            "const": "pocket",
+            "description": "Porte à galandage, le vantail rentre dans un logement du mur.",
+            "type": "string"
+          },
+          {
+            "const": "single",
+            "description": "Fenêtre à un vantail (S03.5).",
+            "type": "string"
+          },
+          {
+            "const": "double",
+            "description": "Fenêtre à deux vantaux.",
+            "type": "string"
+          },
+          {
+            "const": "tilt_turn",
+            "description": "Fenêtre oscillo-battante (un vantail).",
+            "type": "string"
+          },
+          {
+            "const": "sliding",
+            "description": "Fenêtre coulissante (deux vantaux).",
+            "type": "string"
+          },
+          {
+            "const": "fixed",
+            "description": "Châssis fixe.",
+            "type": "string"
+          },
+          {
+            "const": "french_door",
+            "description": "Porte-fenêtre à deux vantaux, allège nulle.",
+            "type": "string"
+          },
+          {
+            "const": "free",
+            "description": "Ouverture libre, sans menuiserie (S03.6) : passage, baie de mur porteur, trémie murale.",
+            "type": "string"
+          }
+        ]
+      },
+      "PlacedObject": {
+        "additionalProperties": false,
+        "description": "Objet de bibliothèque posé (S14.4) : un article du catalogue (`item_id`), à sa position, son\norientation et sa taille. Repère local de l'article : origine au centre de son emprise, au\nsol ; +y = devant de l'objet (le côté pièce d'un objet mural).",
+        "properties": {
+          "elevation": {
+            "description": "Hauteur du dessous de l'objet au-dessus du sol fini, en mm (meuble haut, applique,\nsuspension).",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "item_id": {
+            "description": "Article du catalogue de la bibliothèque (ex. `sofa-3`).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "point": {
+            "description": "Centre de l'emprise en plan, en mm dans le repère du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "description": "Orientation en degrés, sens trigonométrique : à 0°, le devant regarde vers +y. Un objet\naccroché suit la face de son mur.",
+            "format": "double",
+            "type": "number"
+          },
+          "size": {
+            "description": "Taille de l'objet posé : largeur (x local), profondeur (y local), hauteur, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "wall": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ElecAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accroche du dos de l'objet à une face de mur (objet mural, REQ-08) : l'objet suit le mur\nquand il bouge."
+          }
+        },
+        "required": [
+          "id",
+          "item_id",
+          "point",
+          "size"
+        ],
+        "type": "object"
+      },
+      "Shutter": {
+        "additionalProperties": false,
+        "description": "Volet roulant d'une fenêtre (S03.5/REQ-07).",
+        "properties": {
+          "box": {
+            "$ref": "#/$defs/ShutterBox"
+          },
+          "box_height": {
+            "description": "Hauteur du coffre en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "kind": {
+            "$ref": "#/$defs/ShutterKind",
+            "default": "roller"
+          }
+        },
+        "required": [
+          "box",
+          "box_height"
+        ],
+        "type": "object"
+      },
+      "ShutterBox": {
+        "description": "Position du coffre de volet roulant.",
+        "oneOf": [
+          {
+            "const": "inside",
+            "description": "Coffre intérieur, pris dans la hauteur de la baie.",
+            "type": "string"
+          },
+          {
+            "const": "outside",
+            "description": "Coffre extérieur, au-dessus du linteau.",
+            "type": "string"
+          }
+        ]
+      },
+      "ShutterKind": {
+        "description": "Type de volet.",
+        "oneOf": [
+          {
+            "const": "roller",
+            "description": "Volet roulant à coffre.",
+            "type": "string"
+          }
+        ]
+      },
+      "Wall": {
+        "additionalProperties": false,
+        "description": "Mur droit (S03.1). Seuls ses paramètres sont enregistrés : contour et raccords avec les murs\nvoisins sont calculés (`plancraft-geom`).",
+        "properties": {
+          "alignment": {
+            "$ref": "#/$defs/WallAlignment",
+            "description": "Position du corps par rapport à la ligne tracée (mur sans type, ou type sans référence)."
+          },
+          "category": {
+            "$ref": "#/$defs/WallCategory",
+            "description": "Catégorie : mur (défaut) ou cloison (S03.3)."
+          },
+          "end": {
+            "description": "Fin de la ligne tracée `[x, y]`.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "height": {
+            "description": "Hauteur en millimètres depuis le dessus du plancher du niveau.",
+            "format": "double",
+            "minimum": 0.001,
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable du mur (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "linings": {
+            "description": "Doublages posés contre ses faces (S03.3) : ils suivent le mur et disparaissent avec lui.",
+            "items": {
+              "$ref": "#/$defs/Lining"
+            },
+            "type": "array"
+          },
+          "niches": {
+            "description": "Niches creusées dans une face du mur (S03.6), repérées comme les ouvertures.",
+            "items": {
+              "$ref": "#/$defs/Niche"
+            },
+            "type": "array"
+          },
+          "openings": {
+            "description": "Ouvertures percées dans le mur (S03.4), repérées depuis son extrémité de départ : elles\nsuivent le mur et disparaissent avec lui.",
+            "items": {
+              "$ref": "#/$defs/Opening"
+            },
+            "type": "array"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CoreReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ligne de référence sur la partie porteuse du type (S03.2/REQ-08) ; prime sur `alignment`."
+          },
+          "start": {
+            "description": "Début de la ligne tracée `[x, y]`, en millimètres dans le repère du niveau.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "thickness": {
+            "description": "Épaisseur en millimètres.",
+            "format": "double",
+            "minimum": 0.001,
+            "type": "number"
+          },
+          "walltype_id": {
+            "description": "Type de mur multicouche (S03.2) ; absent : mur simple d'une couche de son épaisseur.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "start",
+          "end",
+          "thickness",
+          "height",
+          "alignment"
+        ],
+        "type": "object"
+      },
+      "WallAlignment": {
+        "description": "Position du corps d'un mur par rapport à la ligne tracée (S03.1/REQ-06).",
+        "oneOf": [
+          {
+            "const": "center",
+            "description": "La ligne tracée est l'axe du mur.",
+            "type": "string"
+          },
+          {
+            "const": "left",
+            "description": "La ligne tracée est la face gauche du mur : corps à droite dans le sens du tracé.",
+            "type": "string"
+          },
+          {
+            "const": "right",
+            "description": "La ligne tracée est la face droite du mur : corps à gauche dans le sens du tracé.",
+            "type": "string"
+          }
+        ]
+      },
+      "WallCategory": {
+        "description": "Catégorie d'un mur.",
+        "oneOf": [
+          {
+            "enum": [
+              "wall"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "partition",
+            "description": "Cloison de distribution (plaques sur ossature).",
+            "type": "string"
+          }
+        ]
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      },
+      "WindowSetting": {
+        "description": "Position de la menuiserie d'une fenêtre dans l'épaisseur du mur (S03.5/REQ-09). L'intérieur\nest la face gauche du tracé, l'extérieur la face droite.",
+        "oneOf": [
+          {
+            "const": "inner",
+            "description": "Au nu intérieur.",
+            "type": "string"
+          },
+          {
+            "const": "outer",
+            "description": "Au nu extérieur.",
+            "type": "string"
+          },
+          {
+            "const": "middle",
+            "description": "En tableau, au milieu de l'épaisseur.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "État remis par `wall.edit_restore` : murs et éléments accrochés d'un niveau, et les tables du\nprojet qui nomment des murs.",
+    "properties": {
+      "cabinets": {
+        "items": {
+          "$ref": "#/$defs/Cabinet"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "electrical_devices": {
+        "items": {
+          "$ref": "#/$defs/ElecDevice"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "elevations": {
+        "items": {
+          "$ref": "#/$defs/Elevation"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "finishes": {
+        "$ref": "#/$defs/Finishes",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "object_layers": {
+        "additionalProperties": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "object",
+        "x-plancraft-mode": "simple"
+      },
+      "objects": {
+        "items": {
+          "$ref": "#/$defs/PlacedObject"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "phases": {
+        "additionalProperties": {
+          "$ref": "#/$defs/ObjectPhase"
+        },
+        "type": "object",
+        "x-plancraft-mode": "simple"
+      },
+      "walls": {
+        "items": {
+          "$ref": "#/$defs/Wall"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "walls",
+      "objects",
+      "electrical_devices",
+      "cabinets",
+      "elevations",
+      "object_layers",
+      "phases",
+      "finishes"
+    ],
+    "title": "RestoreInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "RestoreOutput",
+    "type": "object"
+  },
+  "title": "wall.edit_restore"
+}
