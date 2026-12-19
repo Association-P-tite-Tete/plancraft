@@ -44,6 +44,8 @@ pub enum LineKind {
     Cut,
     /// Trait de niveau (REQ-10), en tirets.
     Level,
+    /// Contour caché dans l'épaisseur d'un mur (linteau, S03.6/REQ-04), en tirets.
+    Hidden,
 }
 
 /// Trait du dessin.
@@ -455,6 +457,7 @@ pub(crate) fn walls(
         .iter()
         .map(|w| Wall {
             openings: Vec::new(),
+            niches: Vec::new(),
             ..w.clone()
         })
         .collect();
@@ -466,7 +469,11 @@ pub(crate) fn walls(
             prism(w, poly, z0, z1, frame, faces, edges);
         }
         for o in &w.openings {
-            opening(p, w, o, z0, frame, faces, edges);
+            if o.kind.is_free() {
+                lintel(p, w, o, z0, frame, edges);
+            } else {
+                opening(p, w, o, z0, frame, faces, edges);
+            }
         }
     }
 }
@@ -484,19 +491,40 @@ fn prism(
     let len = w.length().max(f64::MIN_POSITIVE);
     let dir = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
     let s_of = |q: Point| dot([q[0] - w.start[0], q[1] - w.start[1]], dir);
-    let holes: Vec<[f64; 4]> = w
+    // Trous : baies sur toute l'épaisseur, niches sur leur face (S03.6).
+    let holes: Vec<Hole> = w
         .openings
         .iter()
-        .map(|o| {
-            [
+        .map(|o| Hole {
+            rect: [
                 o.offset,
                 z0 + o.sill,
                 o.offset + o.width,
-                z0 + o.sill + o.height,
-            ]
+                z0 + o.head_height(),
+            ],
+            id: o.id,
+            profile: o
+                .profile(ARCH_SEGMENTS)
+                .into_iter()
+                .map(|[s, z]| [s, z0 + z])
+                .collect(),
+            side: None,
+            depth: 0.0,
         })
+        .chain(w.niches.iter().map(|n| Hole {
+            rect: [
+                n.offset,
+                z0 + n.sill,
+                n.offset + n.width,
+                z0 + n.sill + n.height,
+            ],
+            id: n.id,
+            profile: Vec::new(),
+            side: Some(n.side),
+            depth: n.depth,
+        }))
         .collect();
-    let hole_ids: Vec<ProjectId> = w.openings.iter().map(|o| o.id).collect();
+    let left = [-dir[1], dir[0]];
     let id = Some(w.id);
     let n = poly.len();
     for k in 0..n {
@@ -517,15 +545,19 @@ fn prism(
         }
         let along = (e[0] * dir[1] - e[1] * dir[0]).abs() / el < 1e-6;
         let (sa, sb) = (s_of(a), s_of(b));
-        let (face_holes, face_hole_ids): (Vec<[f64; 4]>, Vec<ProjectId>) = if along {
+        let side = if dot(out, left) > 0.0 {
+            WallSide::Left
+        } else {
+            WallSide::Right
+        };
+        let face_holes: Vec<&Hole> = if along {
             holes
                 .iter()
-                .zip(&hole_ids)
-                .filter(|(h, _)| h[2] > sa.min(sb) && h[0] < sa.max(sb))
-                .map(|(h, i)| (*h, *i))
-                .unzip()
+                .filter(|h| h.rect[2] > sa.min(sb) && h.rect[0] < sa.max(sb))
+                .filter(|h| h.side.is_none_or(|s| s == side))
+                .collect()
         } else {
-            (Vec::new(), Vec::new())
+            Vec::new()
         };
         let at = |s: f64| {
             if along && (sb - sa).abs() > 1e-9 {
@@ -550,7 +582,8 @@ fn prism(
         }
         // Face percée : rectangles autour des trous (faces) et contours des trous (arêtes).
         let (lo, hi) = (sa.min(sb), sa.max(sb));
-        for r in rects_around([lo, z0, hi, z1], &face_holes) {
+        let rects: Vec<[f64; 4]> = face_holes.iter().map(|h| h.rect).collect();
+        for r in rects_around([lo, z0, hi, z1], &rects) {
             faces.push(Face {
                 pts: vec![
                     frame.p3(at(r[0]), r[1]),
@@ -560,11 +593,55 @@ fn prism(
                 ],
             });
         }
-        // Contour du trou : il appartient à l'ouverture.
-        for (h, oid) in face_holes.iter().zip(&face_hole_ids) {
-            let oid = Some(*oid);
-            let (s0, s1) = (h[0].max(lo), h[2].min(hi));
-            let (h0, h1) = (h[1].max(z0), h[3].min(z1));
+        for h in &face_holes {
+            let oid = Some(h.id);
+            let r = h.rect;
+            let (s0, s1) = (r[0].max(lo), r[2].min(hi));
+            let (h0, h1) = (r[1].max(z0), r[3].min(z1));
+            // Haut cintré : écoinçons au-dessus de l'arc, en bandes verticales convexes.
+            if h.profile.len() > 4 {
+                let arc = &h.profile[2..];
+                for k in 0..arc.len() - 1 {
+                    let (p, q) = (arc[k], arc[k + 1]);
+                    faces.push(Face {
+                        pts: vec![
+                            frame.p3(at(q[0]), q[1]),
+                            frame.p3(at(p[0]), p[1]),
+                            frame.p3(at(p[0]), r[3]),
+                            frame.p3(at(q[0]), r[3]),
+                        ],
+                    });
+                }
+                let n = h.profile.len();
+                for k in 0..n {
+                    let (p, q) = (h.profile[k], h.profile[(k + 1) % n]);
+                    edges.push(edge(
+                        frame,
+                        at(p[0]),
+                        p[1],
+                        at(q[0]),
+                        q[1],
+                        LineKind::Visible,
+                        oid,
+                    ));
+                }
+                continue;
+            }
+            // Niche : fond de niche à sa profondeur, qui cache ce qui est derrière.
+            if h.side.is_some() {
+                let back = |s: f64| {
+                    let q = at(s);
+                    [q[0] - out[0] * h.depth, q[1] - out[1] * h.depth]
+                };
+                faces.push(Face {
+                    pts: vec![
+                        frame.p3(back(s0), h0),
+                        frame.p3(back(s1), h0),
+                        frame.p3(back(s1), h1),
+                        frame.p3(back(s0), h1),
+                    ],
+                });
+            }
             for (pa, za, pb, zb) in [
                 (s0, h0, s1, h0),
                 (s1, h0, s1, h1),
@@ -574,6 +651,56 @@ fn prism(
                 edges.push(edge(frame, at(pa), za, at(pb), zb, LineKind::Visible, oid));
             }
         }
+    }
+}
+
+/// Segments d'un haut cintré dessiné.
+const ARCH_SEGMENTS: usize = 24;
+
+/// Trou dans une face de mur : baie (`side` absent, toute l'épaisseur) ou niche.
+struct Hole {
+    /// `[s0, z0, s1, z1]` : emprise le long du tracé et en altitude.
+    rect: [f64; 4],
+    id: ProjectId,
+    /// Profil `[s, z]` d'une baie (haut cintré : plus de 4 points) ; vide pour une niche.
+    profile: Vec<[f64; 2]>,
+    side: Option<WallSide>,
+    depth: f64,
+}
+
+/// Linteau d'une ouverture libre (S03.6/REQ-04) : contour en tirets sur la face vue du mur, sur
+/// la largeur de la baie plus ses appuis.
+fn lintel(
+    p: &Project,
+    w: &Wall,
+    o: &plancraft_model::Opening,
+    z0: f64,
+    frame: &Frame,
+    edges: &mut Vec<Edge>,
+) {
+    let (Some(l), Some([s0, s1])) = (o.lintel, o.lintel_span()) else {
+        return;
+    };
+    let f = crate::WallFrame::of(w, &p.wall_types);
+    // Face tournée vers l'observateur : gauche (`hi`) si la normale du mur lui fait face.
+    let off = if dot(f.n, frame.d) < 0.0 { f.hi } else { f.lo };
+    let (h0, h1) = (z0 + o.head_height(), z0 + o.head_height() + l.height);
+    let id = Some(o.id);
+    for (pa, za, pb, zb) in [
+        (s0, h0, s1, h0),
+        (s1, h0, s1, h1),
+        (s1, h1, s0, h1),
+        (s0, h1, s0, h0),
+    ] {
+        edges.push(edge(
+            frame,
+            f.at(pa, off),
+            za,
+            f.at(pb, off),
+            zb,
+            LineKind::Hidden,
+            id,
+        ));
     }
 }
 
