@@ -1685,6 +1685,31 @@
       ],
       "type": "string"
     },
+    "GeoReference": {
+      "additionalProperties": false,
+      "description": "Position géographique du repère du plan (S20.2/REQ-03).",
+      "properties": {
+        "crs": {
+          "description": "Système de coordonnées projetées, `EPSG:nnnn` (Lambert-93 : `EPSG:2154`).",
+          "type": "string"
+        },
+        "origin": {
+          "description": "Coordonnées de l'origine du plan dans ce système, en mm (arrondies au mètre) : un point\n`(x, y)` du plan est à `origin + (x, y)` ; +Y vers le nord du quadrillage.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "crs",
+        "origin"
+      ],
+      "type": "object"
+    },
     "Guard": {
       "additionalProperties": false,
       "description": "Garde-corps simple le long de côtés d'une trémie (S04.2/REQ-06), en attendant S03.8.",
@@ -3193,11 +3218,71 @@
           },
           "minItems": 3,
           "type": "array"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParcelSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Provenance d'une parcelle importée d'un cadastre (S20.2) ; absente si dessinée."
         }
       },
       "required": [
         "id",
         "polygon"
+      ],
+      "type": "object"
+    },
+    "ParcelSource": {
+      "additionalProperties": false,
+      "description": "Provenance d'une parcelle importée (S20.2/REQ-05).",
+      "properties": {
+        "contenance_m2": {
+          "description": "Contenance cadastrale (surface fiscale) en m², distincte de la surface du contour.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "dataset": {
+          "description": "Jeu de données lu.",
+          "type": "string"
+        },
+        "imported_on": {
+          "description": "Date de l'import, `AAAA-MM-JJ` (UTC).",
+          "type": "string"
+        },
+        "licence": {
+          "description": "Licence des données.",
+          "type": "string"
+        },
+        "provider": {
+          "description": "Fournisseur de données : `fr-cadastre` (plan cadastral français, IGN).",
+          "type": "string"
+        },
+        "reference": {
+          "description": "Référence de la parcelle chez le fournisseur (identifiant cadastral à 14 caractères).",
+          "type": "string"
+        },
+        "vintage": {
+          "description": "Millésime (édition) des données, `AAAA-MM-JJ`, s'il est publié.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "provider",
+        "reference",
+        "dataset",
+        "imported_on",
+        "licence"
       ],
       "type": "object"
     },
@@ -3639,6 +3724,35 @@
         "F"
       ],
       "type": "string"
+    },
+    "ReferenceBuilding": {
+      "additionalProperties": false,
+      "description": "Emprise d'un bâtiment existant, contour de référence importé (S20.2/REQ-04).",
+      "properties": {
+        "kind": {
+          "description": "Nature selon la source : `hard` (bâti en dur) ou `light` (construction légère).",
+          "type": "string"
+        },
+        "polygon": {
+          "description": "Contour `[[x, y]…]` en mm dans le repère du plan, sans répéter le premier point.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "polygon",
+        "kind"
+      ],
+      "type": "object"
     },
     "Regulatory": {
       "additionalProperties": false,
@@ -4601,6 +4715,17 @@
       "additionalProperties": false,
       "description": "Terrain du projet (S20.1). Altitudes en mm dans le système de nivellement NGF (INV-8),\narrondies au millimètre.",
       "properties": {
+        "geo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeoReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Position géographique du plan (S20.2), posée par un import depuis un cadastre."
+        },
         "ground_ngf": {
           "description": "Altitude du terrain naturel, en mm NGF.",
           "format": "double",
@@ -4637,6 +4762,13 @@
             }
           ],
           "description": "Parcelle ; une seule par projet (REQ-07)."
+        },
+        "reference_buildings": {
+          "description": "Emprises des bâtiments existants importées comme contours de référence (S20.2).",
+          "items": {
+            "$ref": "#/$defs/ReferenceBuilding"
+          },
+          "type": "array"
         }
       },
       "type": "object"
