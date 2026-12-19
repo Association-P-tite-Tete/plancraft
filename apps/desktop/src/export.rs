@@ -90,7 +90,8 @@ pub async fn start(app: &AppHandle, request: Value) -> Result<Option<ExportStatu
         path.set_extension(&ext);
     }
     req.path = path.to_string_lossy().into_owned();
-    s.desktop().export_start(req).map(Some)
+    let status = s.desktop().export_start(req)?;
+    Ok(Some(status))
 }
 
 /// PDF des feuilles cochées dans le dossier temporaire, confié à l'impression du système
