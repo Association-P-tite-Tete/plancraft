@@ -242,6 +242,31 @@ fn ui_log_rows(shell: tauri::State<'_, Arc<Shell>>, from: usize, to: usize) -> V
     shell.desktop().log_rows(from, to)
 }
 
+/// Lignes du journal des opérations, la plus récente en tête (S14.11).
+#[tauri::command]
+fn ui_journal_rows(
+    shell: tauri::State<'_, Arc<Shell>>,
+    from: usize,
+    to: usize,
+) -> Vec<plancraft_desktop::journal::JournalRow> {
+    shell.desktop().journal_rows(from, to)
+}
+
+/// « Revenir ici » : annule les opérations plus récentes que `op_id` (S14.11/REQ-04).
+#[tauri::command]
+fn ui_undo_to(shell: tauri::State<'_, Arc<Shell>>, op_id: String) -> Result<(), String> {
+    let r = shell.desktop().undo_to(&op_id).map(|_| ());
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Survol d'une opération du journal : ses objets sont surlignés dans la vue (S14.11/REQ-06).
+#[tauri::command]
+fn ui_hover_op(shell: tauri::State<'_, Arc<Shell>>, op_id: Option<String>) {
+    shell.desktop().hover_op(op_id.as_deref());
+    shell.dirty.store(true, Ordering::SeqCst);
+}
+
 /// Catalogue de la bibliothèque pour le panneau (S14.4) : une catégorie, ou une recherche.
 #[tauri::command]
 fn ui_library(
@@ -336,6 +361,9 @@ fn main() {
             ui_set_level,
             ui_set_property,
             ui_log_rows,
+            ui_journal_rows,
+            ui_undo_to,
+            ui_hover_op,
             ui_library,
             ui_blocks,
             ui_save_block,
