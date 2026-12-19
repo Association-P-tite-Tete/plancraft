@@ -95,6 +95,17 @@ pub fn level_walls(walls: &[Wall]) -> LevelWalls {
 
 /// Contours et raccords de tous les murs d'un niveau, couches comprises.
 pub fn level_walls_typed(walls: &[Wall], types: &[WallType]) -> LevelWalls {
+    walls_joined(walls, types, true)
+}
+
+/// Morceaux de chaque mur d'un niveau, raccords d'angle et croisements compris, sans les
+/// percements des ouvertures : volume d'un mur que l'export IFC perce ensuite par ses propres
+/// ouvertures (S12.2).
+pub fn level_walls_uncut(walls: &[Wall], types: &[WallType]) -> Vec<Vec<Vec<Point>>> {
+    walls_joined(walls, types, false).pieces
+}
+
+fn walls_joined(walls: &[Wall], types: &[WallType], cut_openings: bool) -> LevelWalls {
     let bands: Vec<Vec<Band>> = walls.iter().map(|w| w.bands(types)).collect();
     let ctx = Ctx {
         walls,
@@ -162,7 +173,7 @@ pub fn level_walls_typed(walls: &[Wall], types: &[WallType]) -> LevelWalls {
     }
     // Percements des ouvertures sur toute l'épaisseur, toutes couches (S03.4/REQ-03).
     for (j, w) in walls.iter().enumerate() {
-        if w.openings.is_empty() {
+        if !cut_openings || w.openings.is_empty() {
             continue;
         }
         let f = WallFrame::of(w, types);
