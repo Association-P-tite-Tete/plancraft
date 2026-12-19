@@ -80,6 +80,8 @@
     "i18n.catalog": "simple",
     "icon.list": "simple",
     "import.dxf": "advanced",
+    "import.ifc": "advanced",
+    "import.ifc.restore": "advanced",
     "import.model": "simple",
     "io.dwg.convert": "simple",
     "io.formats.list": "simple",

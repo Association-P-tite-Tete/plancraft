@@ -57,7 +57,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
-| Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.model`](#importmodel) |
+| Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.ifc`](#importifc), [`import.ifc.restore`](#importifcrestore), [`import.model`](#importmodel) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
 | Cuisine (`kitchen.*`) | [`kitchen.appliance.delete`](#kitchenappliancedelete), [`kitchen.appliance.place`](#kitchenapplianceplace), [`kitchen.appliance.restore`](#kitchenappliancerestore), [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.check`](#kitchencheck), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
@@ -2635,6 +2635,8 @@ Fichiers d'autres logiciels posés dans le projet ouvert.
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `import.dxf` | write | Pose un plan DXF (ou DWG converti par l'outil externe) comme calque de fond vectoriel d'un niveau, unités converties en millimètres et calques conservés. |
+| `import.ifc` | write | Importe une maquette IFC4 ou IFC 4.3 (nouveau projet ou fusion) : niveaux, murs, dalles, portes, fenêtres et pièces éditables, autres objets en maillages, avec un rapport par classe IFC. |
+| `import.ifc.restore` | write | Remet les niveaux, types de planchers et objets importés tels qu'avant une fusion IFC (annulation de l'import). |
 | `import.model` | write | Ajoute un modèle 3D glTF ou OBJ à la bibliothèque du projet comme objet posable, avec sa licence et son contour vu de dessus. |
 
 ### `import.dxf`
@@ -2686,6 +2688,71 @@ Sortie :
 Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `dwg_conversion_failed`, `dwg_converter_missing`, `file_not_found`, `invalid_dxf`, `invalid_input`, `io_error`, `level_not_found`.
 
 Schéma : [`commands/import.dxf.schema.json`](commands/import.dxf.schema.json)
+
+### `import.ifc`
+
+**write** : Importe une maquette IFC4 ou IFC 4.3 (nouveau projet ou fusion) : niveaux, murs, dalles, portes, fenêtres et pièces éditables, autres objets en maillages, avec un rapport par classe IFC.
+
+- En bref : entrée `{path, mode: new|merge, doc?, level_map?, name?, import_id?}` ; sortie `{doc, import_id, report: {schema, mm_per_unit, by_class: {classe: {read, rebuilt, meshed, skipped}}, levels, walls, slabs, openings, rooms, meshed_objects}}` ; inverse : `project.close` (mode `new`), `import.ifc.restore` (mode `merge`)
+- Lit un fichier IFC4 ou IFC 4.3 au format STEP (lecteur écrit dans le projet) ; coordonnées converties en mm (unité de longueur du projet IFC, préfixes SI et unités converties) et rapportées au repère du bâtiment (sans les décalages de géoréférencement)
+- `mode: "new"` : nouveau projet (nom : `name`, sinon celui du projet IFC, sinon du fichier), sans `doc` ; `mode: "merge"` : dans le projet `doc`. Un étage rejoint le niveau désigné par `level_map` (clé : GlobalId ou nom de l'étage), sinon le niveau existant de même altitude, sinon un nouveau niveau
+- Niveaux : un par `IfcBuildingStorey`, altitude de son placement ; hauteur d'étage jusqu'à l'étage suivant (le dernier : hauteur de ses murs)
+- Murs (`IfcWall`) : contour en plan de la géométrie (extrusion, faces ou triangles) ; une bande droite donne axe, épaisseur et hauteur ; extrémités raccordées à l'axe du mur voisin (angles, T). Cloisons : `PredefinedType` `PARTITIONING`. Mur courbe, en L ou sans bande droite : objet maillé
+- Portes et fenêtres : posées dans le mur percé (`IfcRelFillsElement` puis `IfcRelVoidsElement`), décalage, largeur, hauteur et allège mesurés sur l'ouverture
+- Dalles (`IfcSlab`) : plancher du niveau si le contour est l'emprise des murs, plancher de pièce s'il est celui d'une pièce, libre sinon ; dessus et épaisseur gardés (type de plancher `Plancher importé … mm` créé pour une épaisseur autre que celle du niveau) ; trémies : ouvertures qui percent la dalle. Toiture ou dalle de plus de 600 mm : objet maillé
+- Pièces : détectées depuis les murs, nommées d'après l'`IfcSpace` qui les recouvre (nom, ou nom long si le nom n'est qu'un numéro) ; un espace sans murs autour devient une pièce non fermée à son contour
+- Autres objets (meubles, toitures, escaliers, proxys…) : maillage en ressource `.glb`, article de bibliothèque (catégorie `ifc`, licence `NOASSERTION`, auteur = fichier) posé à sa place. Objet sans géométrie lisible : compté dans `skipped`
+- `import_id` : graine des identifiants créés, notée par l'historique : le rejeu recrée les mêmes objets (le fichier doit rester à son chemin)
+- Erreurs : `invalid_ifc` (avec `line` et `detail`, fichier illisible ou tronqué), `unsupported_schema` (IFC2X3 et autres), `level_not_found` (`level_map`), `invalid_input` (`doc_required`, `doc_not_allowed`)
+- Story : S12.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte ou `null` | non | Document où fusionner (mode `merge`) ; absent en mode `new`. |
+| `import_id` | texte ou `null` | non | Graine des identifiants créés ; notée par l'historique pour le rejeu. |
+| `level_map` | objet ou `null` | non | Étage IFC (GlobalId ou nom) → niveau existant où le fusionner. Sans correspondance, un étage rejoint le niveau existant de même altitude, sinon un nouveau niveau. |
+| `mode` | `new`, `merge` | oui |  |
+| `name` | texte ou `null` | non | Nom du nouveau projet (mode `new`) ; défaut : nom du projet IFC, sinon du fichier. |
+| `path` | texte | oui | Fichier `.ifc` (STEP) lu. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document qui a reçu l'import (nouveau en mode `new`). |
+| `import_id` | texte | oui |  |
+| `report` | ImportReport | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_ifc`, `invalid_input`, `io_error`, `level_not_found`, `unsupported_schema`.
+
+Schéma : [`commands/import.ifc.schema.json`](commands/import.ifc.schema.json)
+
+### `import.ifc.restore`
+
+**write** : Remet les niveaux, types de planchers et objets importés tels qu'avant une fusion IFC (annulation de l'import).
+
+- En bref : entrée `{doc, levels, floor_types, imported_items}` ; sortie `{}` ; inverse : `import.ifc.restore` avec l'état remplacé
+- Annulation d'une fusion `import.ifc` : niveaux, types de planchers et objets importés remis tels quels ; les ressources ajoutées restent dans le projet
+- Story : S12.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `floor_types` | tableau de FloorType | oui |  |
+| `imported_items` | tableau de ImportedItem | oui |  |
+| `levels` | tableau de Level | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/import.ifc.restore.schema.json`](commands/import.ifc.restore.schema.json)
 
 ### `import.model`
 

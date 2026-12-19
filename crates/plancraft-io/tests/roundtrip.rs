@@ -9,6 +9,8 @@
 
 mod interop;
 
+use std::collections::BTreeMap;
+
 use interop::*;
 use plancraft_io::{dxf, mesh};
 use serde_json::json;
@@ -280,5 +282,78 @@ fn req03_ifc_attendus() {
             serde_json::to_string_pretty(&expected).unwrap(),
         )
         .unwrap();
+    }
+}
+
+/// Grandeurs d'un projet sans identifiants : par grandeur, valeurs triées (l'import crée de
+/// nouveaux identifiants).
+fn sorted_measures(p: &plancraft_model::Project) -> BTreeMap<String, Vec<f64>> {
+    let mut m: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+    let mut put = |k: &str, v: f64| m.entry(k.to_owned()).or_default().push(v);
+    for l in &p.levels {
+        put("level.elevation", l.elevation);
+        for w in &l.walls {
+            put(
+                "wall.length",
+                (w.end[0] - w.start[0]).hypot(w.end[1] - w.start[1]),
+            );
+            put("wall.height", w.height);
+            for o in &w.openings {
+                let k = if o.kind.is_window() { "window" } else { "door" };
+                put(&format!("{k}.offset"), o.offset);
+                put(&format!("{k}.width"), o.width);
+                put(&format!("{k}.height"), o.height);
+                put(&format!("{k}.sill"), o.sill);
+            }
+        }
+        for r in &l.rooms {
+            let mut it = r.polygon.iter();
+            let a = it.next().map_or(0.0, |o| ring_area(o).abs())
+                - it.map(|h| ring_area(h).abs()).sum::<f64>();
+            put("room.area_m2", a / 1e6);
+        }
+    }
+    for v in m.values_mut() {
+        v.sort_by(f64::total_cmp);
+    }
+    m
+}
+
+/// S12.3/REQ-11 : export IFC puis import des projets de référence : mêmes nombres de murs,
+/// dalles, ouvertures et pièces, mêmes grandeurs (1 mm, 0,01 m²).
+#[test]
+fn req11_ifc_reimporte() {
+    for (name, mut b) in references() {
+        let ifc = format!("/{name}.ifc");
+        b.ok("export.ifc", json!({"path": ifc}));
+        let out = b
+            .reg
+            .execute("import.ifc", json!({"path": ifc, "mode": "new"}), &mut b.ws)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+            .output;
+        let back = &b.ws.docs[out["doc"].as_str().unwrap()].project;
+        let (want, got) = (sorted_measures(b.project()), sorted_measures(back));
+        assert_eq!(
+            want.iter().map(|(k, v)| (k, v.len())).collect::<Vec<_>>(),
+            got.iter().map(|(k, v)| (k, v.len())).collect::<Vec<_>>(),
+            "{name} : nombres d'objets"
+        );
+        for (k, w) in &want {
+            let tol = if k.ends_with("m2") { 0.01 } else { 1.0 };
+            for (a, g) in w.iter().zip(&got[k]) {
+                assert!(
+                    (a - g).abs() <= tol + 1e-9,
+                    "{name} {k} : attendu {a}, obtenu {g}"
+                );
+            }
+        }
+        let slabs = |p: &plancraft_model::Project| {
+            p.levels
+                .iter()
+                .flat_map(|l| &l.slabs)
+                .filter(|s| !s.polygon.is_empty())
+                .count()
+        };
+        assert_eq!(slabs(b.project()), slabs(back), "{name} : dalles");
     }
 }

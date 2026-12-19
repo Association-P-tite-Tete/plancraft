@@ -6,3 +6,10 @@ import-dxf-progress = Reading the DXF drawing
 
 # 3D object import (S12.5)
 import-model-summary = Adds a glTF or OBJ 3D model to the project library as a placeable object, with its licence and its top-view outline.
+
+# IFC import (S12.3)
+import-ifc-summary = Imports an IFC4 or IFC 4.3 model (new project or merge): editable levels, walls, slabs, doors, windows and rooms, other objects as meshes, with a report per IFC class.
+import-ifc-progress = Reading the IFC model
+import-ifc-restore-summary = Puts back the levels, floor types and imported objects as they were before an IFC merge (undoes the import).
+import-ifc-level-name = Level { $n }
+import-ifc-floortype-name = Imported floor { $t } mm
