@@ -46,3 +46,6 @@ crates/plancraft-commands/src/library.rs | {} : symbole de plan vide
 crates/plancraft-commands/src/library.rs | {} : taille nulle
 crates/plancraft-commands/src/library.rs | {} : vignette absente
 crates/plancraft-commands/src/library.rs | {} : « {key} » absent en {lang}
+
+# En-tête HTTP WWW-Authenticate (RFC 6750, RFC 9728) : syntaxe du protocole, jamais traduite.
+crates/plancraft-mcp/src/auth/server.rs | Bearer resource_metadata=\"{}\"
