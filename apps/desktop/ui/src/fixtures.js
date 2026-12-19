@@ -112,6 +112,7 @@ export function fakeBackend(state, logTotal = 3) {
     call: async (cmd, args) => {
       calls.push([cmd, args]);
       if (cmd === "ui_state") return state;
+      if (cmd === "ui_thumbnail") return { item_id: args.itemId, png_base64: `PNG${args.size}`, source: "model" };
       if (cmd === "ui_library") return fakeLibrary(args.query, args.category);
       if (cmd === "ui_blocks") {
         return { blocks: [{ block_id: "B1", name: "Salle d'eau type", thumbnail: svg, created_at: "2026-12-17T10:00:00Z", count: 4 }] };

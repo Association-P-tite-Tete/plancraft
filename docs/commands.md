@@ -64,7 +64,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
-| Bibliothèque d'objets (`library.*`) | [`library.imported.delete`](#libraryimporteddelete), [`library.list`](#librarylist), [`library.place`](#libraryplace), [`library.search`](#librarysearch) |
+| Bibliothèque d'objets (`library.*`) | [`library.imported.delete`](#libraryimporteddelete), [`library.list`](#librarylist), [`library.place`](#libraryplace), [`library.search`](#librarysearch), [`library.thumbnail`](#librarythumbnail) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
 | Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
 | Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore) |
@@ -3831,6 +3831,7 @@ objets au sol ne s'accrochent pas.
 | `library.list` | read | Liste les objets de la bibliothèque, par catégorie, avec leur vignette. |
 | `library.place` | write | Pose un objet de la bibliothèque sur un niveau ; un objet mural s'adosse au mur proche. |
 | `library.search` | read | Cherche des objets de la bibliothèque par leur nom ou leurs mots-clés. |
+| `library.thumbnail` | read | Rend la vignette en volume d'un objet de la bibliothèque (PNG de 64, 128 ou 256 px) et sa provenance : icône dessinée, modèle 3D ou vignette générique de la catégorie. |
 
 ### `library.imported.delete`
 
@@ -3947,6 +3948,33 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/library.search.schema.json`](commands/library.search.schema.json)
+
+### `library.thumbnail`
+
+**read** : Rend la vignette en volume d'un objet de la bibliothèque (PNG de 64, 128 ou 256 px) et sa provenance : icône dessinée, modèle 3D ou vignette générique de la catégorie.
+
+- En bref : entrée `{item_id, size_px?}` (64, 128 par défaut, 256) ; sortie `{item_id, png_base64, source}` ; `source` : `drawn` (icône dessinée de `assets/icons/objets`, préférée), `model` (rendue depuis le modèle 3D, trois tons à la teinte du métier de la catégorie), `generic` (bloc de la catégorie à la taille de l'objet) ; lecture seule
+- Rendu logiciel, même image sur toute machine ; vignette gardée en mémoire tant que sa source ne change pas
+- Story : S14.21
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `item_id` | texte | oui | Objet de la bibliothèque. |
+| `size_px` | entier ou `null` (min 0) | non | Côté de l'image en pixels : 64, 128 (défaut) ou 256. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `item_id` | texte | oui |  |
+| `png_base64` | texte | oui | Image PNG carrée, fond transparent, en base64. |
+| `source` | `drawn`, `model`, `generic` | oui | `drawn` : icône dessinée ; `model` : rendue depuis le modèle ; `generic` : vignette de la catégorie. |
+
+Erreurs : `command_not_found`, `invalid_input`, `item_not_found`.
+
+Schéma : [`commands/library.thumbnail.schema.json`](commands/library.thumbnail.schema.json)
 
 ## Doublages (`lining.*`)
 

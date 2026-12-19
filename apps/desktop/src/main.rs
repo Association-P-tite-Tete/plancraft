@@ -233,6 +233,16 @@ fn ui_library(
         .map_err(err)
 }
 
+/// Vignette en volume d'un objet (S14.21), pour le panneau Bibliothèque.
+#[tauri::command]
+fn ui_thumbnail(
+    shell: tauri::State<'_, Arc<Shell>>,
+    item_id: String,
+    size: u32,
+) -> Result<Value, String> {
+    shell.desktop().thumbnail(&item_id, size).map_err(err)
+}
+
 /// Blocs de la bibliothèque de l'utilisateur (S14.5).
 #[tauri::command]
 fn ui_blocks(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
@@ -311,6 +321,7 @@ fn main() {
             ui_set_property,
             ui_log_rows,
             ui_library,
+            ui_thumbnail,
             ui_blocks,
             ui_save_block,
             ui_action

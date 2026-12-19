@@ -495,3 +495,20 @@ fn s14_7_theme_sans_recharger() {
     // Nouvelle session : thème conservé.
     assert_eq!(app(&dir).status().theme, "dark");
 }
+
+/// S14.21 : vignette en volume demandée par le panneau Bibliothèque.
+#[test]
+fn s14_21_vignette_du_panneau() {
+    let dir = Dir::new("vignettes");
+    let mut d = app(&dir);
+    let out = d.thumbnail("washbasin", 64).unwrap();
+    assert_eq!(out["source"], "drawn");
+    assert!(out["png_base64"]
+        .as_str()
+        .unwrap()
+        .starts_with("iVBORw0KGgo"));
+    assert_eq!(
+        d.thumbnail("inconnu", 64).unwrap_err().code,
+        "item_not_found"
+    );
+}
