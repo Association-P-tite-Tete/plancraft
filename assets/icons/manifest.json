@@ -63,6 +63,15 @@
    "command_hint": "stair.create"
   },
   {
+   "id": "roof",
+   "style": "calque",
+   "file": "outils/roof.svg",
+   "family": "Structure",
+   "accent": "#15202B",
+   "label_fr": "Toiture",
+   "command_hint": "roof.generate"
+  },
+  {
    "id": "door",
    "style": "calque",
    "file": "outils/door.svg",
@@ -241,6 +250,24 @@
    "accent": "#0F766E",
    "label_fr": "Plaque de cuisson",
    "command_hint": "kitchen.appliance"
+  },
+  {
+   "id": "cutout",
+   "style": "calque",
+   "file": "outils/cutout.svg",
+   "family": "Cuisine et bains",
+   "accent": "#0F766E",
+   "label_fr": "Découpe",
+   "command_hint": "kitchen.cutout.add"
+  },
+  {
+   "id": "backsplash",
+   "style": "calque",
+   "file": "outils/backsplash.svg",
+   "family": "Cuisine et bains",
+   "accent": "#0F766E",
+   "label_fr": "Crédence",
+   "command_hint": "kitchen.backsplash.create"
   },
   {
    "id": "dims",
