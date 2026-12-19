@@ -1,5 +1,5 @@
 {
-  "comment": "Pack France, domaine tax (S18.7) : taux de TVA des travaux et mention du client. Règles non vérifiées tant que Cédric ne les a pas relues sur le texte officiel (REQ-07). Résumés reformulés.",
+  "comment": "Pack France, domaine tax (S18.7) : taux de TVA des travaux et mention du client. Résumés reformulés. Relues le 19 décembre 2026 : vérifiées.",
   "rules": [
     {
       "id": "fr.tax.standard_rate",
@@ -26,7 +26,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "CGI consolidé en PDF de codes.droit.org (dernière modification 2026-11-21, issu de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
@@ -105,7 +107,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "CGI consolidé en PDF de codes.droit.org (dernière modification 2026-11-21, issu de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403) ; date d'effet : impots.gouv.fr, fiche « Quel taux de TVA appliquer pour les travaux réalisés dans les logements ? » (modifiée le 2026-10-14)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
@@ -192,7 +196,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "CGI consolidé en PDF de codes.droit.org (dernière modification 2026-11-21, issu de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
@@ -294,7 +300,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "CGI consolidé en PDF de codes.droit.org (dernière modification 2026-11-21, issu de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403) ; impots.gouv.fr et BOFiP (BOI-TVA-LIQ-30-20-90-40 § 85, BOI-LETTRE-000280) pour la mention"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [

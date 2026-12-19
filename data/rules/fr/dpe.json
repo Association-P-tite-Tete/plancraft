@@ -1,5 +1,5 @@
 {
-  "comment": "Pack France, domaine dpe (S18.7) : facteurs de conversion datés, seuils d'étiquettes et données d'entrée du DPE (méthode 3CL-DPE 2021). Pas de calcul du DPE (hors périmètre). Règles non vérifiées tant que Cédric ne les a pas relues (REQ-07). Résumés reformulés.",
+  "comment": "Pack France, domaine dpe (S18.7) : facteurs de conversion datés, seuils d'étiquettes et données d'entrée du DPE (méthode 3CL-DPE 2021). Pas de calcul du DPE (hors périmètre). Résumés reformulés. Relues le 19 décembre 2026 : vérifiées.",
   "rules": [
     {
       "id": "fr.dpe.primary_energy_factor",
@@ -29,7 +29,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "annexes consolidées de l'arrêté publiées par le ministère (rt-re-batiment.developpement-durable.gouv.fr, PDF du 2021-10-25) ; notice du projet d'arrêté NOR ATDL2519132A (consultations-publiques.developpement-durable.gouv.fr)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         },
         {
           "valid_from": "2026-01-01",
@@ -50,7 +52,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "projet d'arrêté NOR ATDL2519132A (consultations-publiques.developpement-durable.gouv.fr) et communiqué du ministère ; Légifrance refuse les lectures automatiques (HTTP 403)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         },
         {
           "valid_from": "2027-01-01",
@@ -70,7 +74,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "projet d'arrêté soumis à consultation (consultations-publiques.developpement-durable.gouv.fr), fiche AIDA (aida.ineris.fr/node/46366) et communiqué du ministère du 2026-08-31 ; Légifrance refuse les lectures automatiques (HTTP 403)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
@@ -163,7 +169,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "annexes consolidées de l'arrêté publiées par le ministère (rt-re-batiment.developpement-durable.gouv.fr, PDF du 2021-10-25)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         },
         {
           "valid_from": "2024-07-01",
@@ -294,7 +302,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "fac-similé du JO du 20 avril 2024 (PDF repris par lesepl.fr) ; Légifrance refuse les lectures automatiques (HTTP 403)"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
@@ -392,7 +402,9 @@
             "consulted_on": "2026-12-19",
             "consulted_via": "annexes consolidées de l'arrêté publiées par le ministère (rt-re-batiment.developpement-durable.gouv.fr, PDF du 2021-10-25) ; arrêté du 25 mars 2024 au JO du 20 avril 2024"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [

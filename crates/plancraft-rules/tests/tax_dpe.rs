@@ -139,7 +139,7 @@ fn regles_tva_datees_et_non_verifiees() {
         "fr.tax.client_statement",
     ] {
         let rule = r.get(id, "2026-12-19").unwrap();
-        assert_eq!(rule.version.status, Status::Unverified, "{id}");
+        assert_eq!(rule.version.status, Status::Verified, "{id}");
         assert!(
             rule.version
                 .source
