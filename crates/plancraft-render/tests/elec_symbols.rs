@@ -30,6 +30,7 @@ fn wall(n: u128, a: [f64; 2], b: [f64; 2]) -> Wall {
         linings: Vec::new(),
         openings: Vec::new(),
         shape: None,
+        niches: Vec::new(),
     }
 }
 

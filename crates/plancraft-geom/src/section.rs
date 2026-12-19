@@ -440,6 +440,7 @@ fn walls(
         .iter()
         .map(|w| Wall {
             openings: Vec::new(),
+            niches: Vec::new(),
             ..w.clone()
         })
         .collect();
@@ -448,15 +449,84 @@ fn walls(
     for (i, w) in level.walls.iter().enumerate() {
         let len = w.length().max(f64::MIN_POSITIVE);
         let dir = [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
-        let s_of = |iv: [f64; 2]| dot(sub(lerp2(a, b, (iv[0] + iv[1]) / 2.0), w.start), dir);
-        let heights = |iv: [f64; 2], u: [f64; 2]| {
+        let s_at = |t: f64| dot(sub(lerp2(a, b, t), w.start), dir);
+        let s_of = |iv: [f64; 2]| s_at((iv[0] + iv[1]) / 2.0);
+        let f = crate::WallFrame::of(w, &p.wall_types);
+        // Niches (S03.6) : creux en plan, actifs sur leur hauteur.
+        let niches: Vec<(Vec<Point>, [f64; 2])> = w
+            .niches
+            .iter()
+            .map(|n| {
+                let [o1, o2] = crate::niche_band(&f, n);
+                let [s0, s1] = n.span();
+                (
+                    f.rect(s0, s1, o1, o2),
+                    [z0 + n.sill, z0 + n.sill + n.height],
+                )
+            })
+            .collect();
+        // Morceaux d'un intervalle coupé : bornes des baies, linteaux et niches le long du mur
+        // (coupe parallèle au mur), traversées des niches (coupe en travers).
+        let split = |iv: [f64; 2]| -> Vec<[f64; 2]> {
+            let mut ts = vec![iv[0], iv[1]];
+            let (sa, sb) = (s_at(iv[0]), s_at(iv[1]));
+            if (sb - sa).abs() > MIN_PART {
+                let xs = w
+                    .openings
+                    .iter()
+                    .flat_map(|o| {
+                        let [x0, x1] = o.span();
+                        let l = o.lintel_span().unwrap_or([x0, x1]);
+                        [x0, x1, l[0], l[1]]
+                    })
+                    .chain(w.niches.iter().flat_map(|n| n.span()));
+                for x in xs {
+                    let t = iv[0] + (x - sa) / (sb - sa) * (iv[1] - iv[0]);
+                    ts.push(t);
+                }
+            }
+            for (ring, _) in &niches {
+                for niv in inside_intervals(a, b, std::slice::from_ref(ring)) {
+                    ts.extend(niv);
+                }
+            }
+            ts.retain(|t| *t >= iv[0] && *t <= iv[1]);
+            ts.sort_by(f64::total_cmp);
+            ts.dedup_by(|x, y| (*x - *y).abs() < 1e-9);
+            ts.windows(2)
+                .map(|w| [w[0], w[1]])
+                .filter(|w| w[1] - w[0] > 1e-9)
+                .collect()
+        };
+        // Linteau au droit de `s` : `[bas, haut]` absolus et ouverture.
+        let lintel_at = |s: f64| {
+            w.openings.iter().find_map(|o| {
+                let l = o.lintel?;
+                let [x0, x1] = o.lintel_span()?;
+                (x0 <= s && s <= x1).then(|| {
+                    let h = z0 + o.head_height();
+                    ([h, h + l.height], o.id)
+                })
+            })
+        };
+        let heights = |iv: [f64; 2], u: [f64; 2], without_lintel: bool| {
             let s = s_of(iv);
+            let m = lerp2(a, b, (iv[0] + iv[1]) / 2.0);
             let mut cuts: Vec<[f64; 2]> = w
                 .openings
                 .iter()
                 .filter(|o| o.offset <= s && s <= o.offset + o.width)
-                .map(|o| [z0 + o.sill, z0 + o.sill + o.height])
+                .map(|o| [z0 + o.sill, z0 + top_at(o, s)])
                 .collect();
+            cuts.extend(
+                niches
+                    .iter()
+                    .filter(|(ring, _)| elevation::contains(ring, m))
+                    .map(|(_, z)| *z),
+            );
+            if without_lintel {
+                cuts.extend(lintel_at(s).map(|(z, _)| z));
+            }
             cuts.extend(
                 slab_rects
                     .iter()
@@ -467,54 +537,155 @@ fn walls(
         };
         for poly in &lw.pieces[i] {
             for iv in inside_intervals(a, b, std::slice::from_ref(poly)) {
-                let u = span(iv);
-                if u[1] - u[0] < MIN_PART {
+                if span(iv)[1] - span(iv)[0] < MIN_PART {
                     continue;
                 }
-                for [za, zb] in heights(iv, u) {
-                    match battered(w, &p.wall_types, a, b, span, iv, [za, zb], z0) {
-                        Some(q) => poly_lines(&q, w.id, &mut out.lines),
-                        None => rect_lines([u[0], za, u[1], zb], w.id, &mut out.lines),
+                let parts = split(iv);
+                let mut outline = Vec::new();
+                let mut lintels: Vec<(Vec<Point>, ProjectId)> = Vec::new();
+                for sub in &parts {
+                    let u = span(*sub);
+                    for [za, zb] in heights(*sub, u, false) {
+                        // Faux aplombs (S03.7/REQ-04) : quadrilatère incliné.
+                        outline.push(
+                            battered(w, &p.wall_types, a, b, span, *sub, [za, zb], z0)
+                                .unwrap_or_else(|| rect([u[0], za, u[1], zb])),
+                        );
+                    }
+                    // Linteau (S03.6/REQ-04) : partie coupée en béton, contour fort.
+                    if let Some(([za, zb], oid)) = lintel_at(s_of(*sub)) {
+                        let r = [u[0], za.max(z0), u[1], zb.min(z0 + w.height)];
+                        if r[3] > r[1] && u[1] - u[0] >= MIN_PART {
+                            out.part(r, Some(LINTEL_MATERIAL.to_owned()), oid);
+                            lintels.push((rect(r), oid));
+                        }
+                    }
+                    // Fenêtre coupée : vitrage au milieu du mur, en trait fin.
+                    let s = s_of(*sub);
+                    for o in w
+                        .openings
+                        .iter()
+                        .filter(|o| o.kind.is_window() && o.offset <= s && s <= o.offset + o.width)
+                    {
+                        let um = (u[0] + u[1]) / 2.0;
+                        out.lines.push(Line {
+                            a: [um, z0 + o.sill],
+                            b: [um, z0 + o.sill + o.height],
+                            kind: LineKind::Visible,
+                            object_id: Some(o.id),
+                        });
                     }
                 }
-                // Fenêtre coupée : vitrage au milieu du mur, en trait fin.
-                let s = s_of(iv);
-                for o in w
-                    .openings
+                if parts.len() == 1 {
+                    for r in outline {
+                        ring_lines(&r, w.id, &mut out.lines);
+                    }
+                } else {
+                    for ring in union_rings(&outline) {
+                        ring_lines(&ring, w.id, &mut out.lines);
+                    }
+                }
+                let ids: Vec<ProjectId> = lintels.iter().map(|l| l.1).collect();
+                for id in ids
                     .iter()
-                    .filter(|o| o.kind.is_window() && o.offset <= s && s <= o.offset + o.width)
+                    .copied()
+                    .collect::<std::collections::BTreeSet<_>>()
                 {
-                    let um = (u[0] + u[1]) / 2.0;
-                    out.lines.push(Line {
-                        a: [um, z0 + o.sill],
-                        b: [um, z0 + o.sill + o.height],
-                        kind: LineKind::Visible,
-                        object_id: Some(o.id),
-                    });
+                    let rs: Vec<Vec<Point>> = lintels
+                        .iter()
+                        .filter(|l| l.1 == id)
+                        .map(|l| l.0.clone())
+                        .collect();
+                    for ring in union_rings(&rs) {
+                        ring_lines(&ring, id, &mut out.lines);
+                    }
                 }
             }
         }
         for layer in &lw.layers[i] {
             for poly in &layer.polygons {
                 for iv in inside_intervals(a, b, std::slice::from_ref(poly)) {
-                    let u = span(iv);
-                    if u[1] - u[0] < MIN_PART {
+                    if span(iv)[1] - span(iv)[0] < MIN_PART {
                         continue;
                     }
-                    for [za, zb] in heights(iv, u) {
-                        match battered(w, &p.wall_types, a, b, span, iv, [za, zb], z0) {
-                            Some(q) => out.material_part(
-                                q,
-                                layer.material_id.clone(),
-                                (u[1] - u[0]).min(zb - za),
-                                w.id,
-                            ),
-                            None => out.part([u[0], za, u[1], zb], layer.material_id.clone(), w.id),
+                    for sub in split(iv) {
+                        let u = span(sub);
+                        if u[1] - u[0] < 1e-6 {
+                            continue;
+                        }
+                        for [za, zb] in heights(sub, u, true) {
+                            match battered(w, &p.wall_types, a, b, span, sub, [za, zb], z0) {
+                                Some(q) => out.material_part(
+                                    q,
+                                    layer.material_id.clone(),
+                                    (u[1] - u[0]).min(zb - za),
+                                    w.id,
+                                ),
+                                None => {
+                                    out.part([u[0], za, u[1], zb], layer.material_id.clone(), w.id)
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/// Matériau des linteaux coupés (S03.6/REQ-04).
+const LINTEL_MATERIAL: &str = "concrete";
+
+/// Haut d'une baie au droit de `s` (depuis le plancher) : linteau, ou arc d'un haut cintré.
+fn top_at(o: &plancraft_model::Opening, s: f64) -> f64 {
+    let Some(arch) = o.arch else {
+        return o.head_height();
+    };
+    let r = arch.radius(o.width);
+    let x = s - (o.offset + o.width / 2.0);
+    let cz = o.head_height() - r;
+    (cz + (r * r - x * x).max(0.0).sqrt()).max(o.springing())
+}
+
+/// Contours de l'union de rectangles (ou polygones) `[u, z]`.
+fn union_rings(polys: &[Vec<Point>]) -> Vec<Vec<Point>> {
+    use i_overlay::core::fill_rule::FillRule;
+    use i_overlay::core::overlay_rule::OverlayRule;
+    use i_overlay::float::single::SingleFloatOverlay;
+    let empty: Vec<Vec<Point>> = Vec::new();
+    polys
+        .to_vec()
+        .overlay(&empty, OverlayRule::Union, FillRule::NonZero)
+        .into_iter()
+        .flatten()
+        .map(merge_collinear)
+        .collect()
+}
+
+/// Anneau sans sommets alignés (les jointures de rectangles accolés).
+fn merge_collinear(ring: Vec<Point>) -> Vec<Point> {
+    let n = ring.len();
+    if n < 4 {
+        return ring;
+    }
+    (0..n)
+        .filter(|&k| {
+            let (p, q, r) = (ring[(k + n - 1) % n], ring[k], ring[(k + 1) % n]);
+            cross(sub(q, p), sub(r, q)).abs() > 1e-6
+        })
+        .map(|k| ring[k])
+        .collect()
+}
+
+fn ring_lines(ring: &[Point], id: ProjectId, lines: &mut Vec<Line>) {
+    let n = ring.len();
+    for k in 0..n {
+        lines.push(Line {
+            a: ring[k],
+            b: ring[(k + 1) % n],
+            kind: LineKind::Cut,
+            object_id: Some(id),
+        });
     }
 }
 
@@ -758,17 +929,6 @@ fn battered(
         q.reverse();
     }
     Some(q)
-}
-
-fn poly_lines(q: &[Point], id: ProjectId, lines: &mut Vec<Line>) {
-    for k in 0..q.len() {
-        lines.push(Line {
-            a: q[k],
-            b: q[(k + 1) % q.len()],
-            kind: LineKind::Cut,
-            object_id: Some(id),
-        });
-    }
 }
 
 fn rect_lines(r: [f64; 4], id: ProjectId, lines: &mut Vec<Line>) {

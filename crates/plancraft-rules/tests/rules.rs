@@ -152,6 +152,8 @@ fn door(width: f64) -> Opening {
         sill: 0.0,
         shutter: None,
         setting: None,
+        arch: None,
+        lintel: None,
     }
 }
 
@@ -177,6 +179,7 @@ fn project_with(openings: Vec<Opening>) -> Project {
         linings: Vec::new(),
         openings,
         shape: None,
+        niches: Vec::new(),
     });
     p
 }

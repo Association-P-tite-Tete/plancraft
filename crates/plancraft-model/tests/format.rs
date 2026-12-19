@@ -374,6 +374,7 @@ fn s03_1_migration_v2_vers_v3_preferences_et_murs() {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        niches: Vec::new(),
         shape: None,
     });
     let bytes = write_project(&p);
@@ -1959,11 +1960,25 @@ fn s13_3_variantes_v47() {
     assert_eq!(plancraft_model::variant::active(&back), main);
 }
 
-/// S03.7 : forme des murs anciens, champ facultatif ; un fichier v47 n'a rien à réécrire.
+/// S03.6 : ouvertures libres, hauts cintrés, linteaux et niches ; champs facultatifs, un fichier
+/// v47 n'a rien à réécrire.
 #[test]
-fn s03_7_murs_anciens_v48() {
-    let v47 = json!({"levels": [{"walls": []}]});
+fn s03_6_ouvertures_libres_v48() {
+    let v47 = json!({"levels": []});
     assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
+    let a = plancraft_model::Arch { rise: 300.0 };
+    assert!((a.radius(1200.0) - 750.0).abs() < 1e-9);
+    // Plein cintre : demi-disque.
+    let half = plancraft_model::Arch { rise: 600.0 };
+    let disc = std::f64::consts::PI * 600.0 * 600.0 / 2.0;
+    assert!((half.segment_area(1200.0) - disc).abs() < 1e-6);
+}
+
+/// S03.7 : forme des murs anciens, champ facultatif ; un fichier v48 n'a rien à réécrire.
+#[test]
+fn s03_7_murs_anciens_v49() {
+    let v48 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v48_to_v49(v48.clone()).unwrap(), v48);
     let mut p = sample();
     p.levels[0].walls.push(plancraft_model::Wall {
         id: id(95),
@@ -1977,6 +1992,7 @@ fn s03_7_murs_anciens_v48() {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        niches: Vec::new(),
         shape: Some(plancraft_model::WallShape {
             thickness_end: Some(400.0),
             batter_left: 30.0,

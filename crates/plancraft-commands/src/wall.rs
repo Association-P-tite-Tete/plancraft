@@ -172,6 +172,7 @@ impl Mutation<Workspace> for WallCreate {
                 linings: Vec::new(),
                 openings: Vec::new(),
                 shape: None,
+                niches: Vec::new(),
             });
         }
         Ok(Done {
@@ -322,6 +323,7 @@ impl CommandInfo for WallUpdate {
         "opening_too_high",
         "wall_too_thin",
         "invalid_thickness",
+        "niche_too_deep",
         "invalid_input",
     ];
 }
@@ -367,6 +369,8 @@ impl Mutation<Workspace> for WallUpdate {
             })?;
             crate::opening::too_high(o, input.height.unwrap_or(w.height))
                 .map_err(|e| e.at("/height"))?;
+            crate::opening::above_wall(o, w, input.height.unwrap_or(w.height))
+                .map_err(|e| e.at("/height"))?;
             if o.kind == plancraft_model::OpeningKind::Pocket
                 && input.thickness.unwrap_or(w.thickness) < plancraft_model::MIN_POCKET_WALL
             {
@@ -374,6 +378,25 @@ impl Mutation<Workspace> for WallUpdate {
                     .param("thickness", input.thickness.unwrap_or(w.thickness))
                     .param("minimum", plancraft_model::MIN_POCKET_WALL)
                     .at("/thickness"));
+            }
+        }
+        // Niches (S03.6) : elles doivent tenir dans le mur modifié, moins profondes que lui.
+        {
+            let mut after = w.clone();
+            after.start = start;
+            after.end = end;
+            after.thickness = input.thickness.unwrap_or(w.thickness);
+            after.height = input.height.unwrap_or(w.height);
+            for n in &w.niches {
+                crate::niche::fits(&after, &types, n).map_err(|e| {
+                    e.at(if input.thickness.is_some() {
+                        "/thickness"
+                    } else if input.height.is_some() {
+                        "/height"
+                    } else {
+                        "/end"
+                    })
+                })?;
             }
         }
         w.start = start;
