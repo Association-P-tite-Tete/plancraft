@@ -80,6 +80,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
 | Plomberie (`plumb.*`) | [`plumb.check`](#plumbcheck), [`plumb.fixture.delete`](#plumbfixturedelete), [`plumb.fixture.list`](#plumbfixturelist), [`plumb.fixture.place`](#plumbfixtureplace), [`plumb.fixture.update`](#plumbfixtureupdate), [`plumb.pipe.create`](#plumbpipecreate), [`plumb.pipe.delete`](#plumbpipedelete), [`plumb.pipe.list`](#plumbpipelist), [`plumb.pipe.restore`](#plumbpiperestore), [`plumb.pipe.update`](#plumbpipeupdate) |
+| Préférences de l'application (`prefs.*`) | [`prefs.get`](#prefsget), [`prefs.reset`](#prefsreset), [`prefs.schema`](#prefsschema), [`prefs.set`](#prefsset) |
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
@@ -351,7 +352,7 @@ Schéma : [`commands/app.language.get.schema.json`](commands/app.language.get.sc
 
 **session** : Change la langue de l'interface, appliquée tout de suite et gardée dans les préférences de l'utilisateur (jamais dans le projet).
 
-- En bref : entrée `{lang}` (langue livrée : `fr`, `en` ; casse indifférente) ; sortie `{lang}` ; hors historique (préférence de l'utilisateur, `preferences/language.json`) ; pour revenir en arrière, rappeler la commande avec la langue précédente
+- En bref : entrée `{lang}` (langue livrée : `fr`, `en` ; casse indifférente) ; sortie `{lang}` ; hors historique (préférence `language` de l'utilisateur, `preferences/app.json`, S25.2) ; pour revenir en arrière, rappeler la commande avec la langue précédente
 - Les hôtes reprennent la langue tout de suite, sans redémarrer : textes des panneaux, menus, messages d'erreur, étiquettes du plan (cache vidé) ; la langue des documents produits ne change pas (S22.6)
 - Erreur : `unknown_language` (langue non livrée, la langue ne change pas)
 - Story : S22.2
@@ -6121,6 +6122,139 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `pipe_not_found`.
 
 Schéma : [`commands/plumb.pipe.update.schema.json`](commands/plumb.pipe.update.schema.json)
+
+## Préférences de l'application (`prefs.*`)
+
+Préférences du poste de travail (S25.2), décrites par un schéma unique et rangées dans
+`preferences/app.json` (`{version: 1, values}`) du stockage de l'application, jamais dans le
+projet. `mode.*`, `theme.*` et `app.language.*` lisent et écrivent les mêmes valeurs ; les anciens
+fichiers `preferences/mode.json`, `theme.json`, `language.json` sont repris une fois. Les hôtes
+appliquent au démarrage la sauvegarde automatique (`autosave.configure`). `prefs.set` et
+`prefs.reset` ne sont pas offertes aux agents MCP (outils absents, `command_not_found`) : un agent
+lit les préférences sans régler le poste.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `prefs.get` | read | Lit les préférences de l'application (toutes, ou les clés demandées), valeurs par défaut comprises. |
+| `prefs.reset` | session | Remet des préférences de l'application (ou toutes) à leur valeur par défaut. |
+| `prefs.schema` | read | Donne le schéma de toutes les préférences de l'application, avec leur valeur par défaut, leur libellé et leurs groupes. |
+| `prefs.set` | session | Enregistre des préférences de l'application, hors du projet ; une valeur hors schéma est refusée sans rien enregistrer. |
+
+### `prefs.get`
+
+**read** : Lit les préférences de l'application (toutes, ou les clés demandées), valeurs par défaut comprises.
+
+- En bref : entrée `{keys?}` ; sortie `{values, defaults}` ; `defaults` liste les clés qui ont leur valeur par défaut ; la langue par défaut est la langue livrée la plus proche du système
+- Erreur : `invalid_input` (clé inconnue)
+- Story : S25.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés voulues ; absentes : toutes. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `defaults` | tableau de texte | oui | Préférences qui ont leur valeur par défaut. |
+| `values` | objet | oui | Valeur de chaque préférence demandée. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command prefs.get '{"keys":["units.length"]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "defaults": [
+    "units.length"
+  ],
+  "values": {
+    "units.length": "mm"
+  }
+}
+```
+
+Schéma : [`commands/prefs.get.schema.json`](commands/prefs.get.schema.json)
+
+### `prefs.reset`
+
+**session** : Remet des préférences de l'application (ou toutes) à leur valeur par défaut.
+
+- En bref : entrée `{keys?}` (absentes ou vides : toutes) ; remet les clés à leur valeur par défaut ; sortie `{values, defaults}`
+- Erreurs : `invalid_input`, `storage_failed`
+- Story : S25.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés à remettre à leur valeur par défaut ; absentes ou vides : toutes. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `defaults` | tableau de texte | oui | Préférences qui ont leur valeur par défaut. |
+| `values` | objet | oui | Valeur de chaque préférence demandée. |
+
+Erreurs : `command_not_found`, `invalid_input`, `storage_failed`.
+
+Schéma : [`commands/prefs.reset.schema.json`](commands/prefs.reset.schema.json)
+
+### `prefs.schema`
+
+**read** : Donne le schéma de toutes les préférences de l'application, avec leur valeur par défaut, leur libellé et leurs groupes.
+
+- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 15 préférences, chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers
+- Story : S25.2
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `groups` | tableau de GroupOut | oui | Groupes de la fenêtre Préférences, dans l'ordre. |
+| `schema` | valeur JSON | oui | Schéma JSON de toutes les préférences : `default` et `x-plancraft-label` sur chacune. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/prefs.schema.schema.json`](commands/prefs.schema.schema.json)
+
+### `prefs.set`
+
+**session** : Enregistre des préférences de l'application, hors du projet ; une valeur hors schéma est refusée sans rien enregistrer.
+
+- En bref : entrée `{values: {clé: valeur}}` ; sortie `{values, defaults}` des clés écrites ; hors historique et hors projet ; une valeur hors schéma refuse tout l'appel sans rien enregistrer ; mode, thème et langue s'appliquent tout de suite
+- Erreurs : `invalid_input`, `storage_failed` (stockage de l'application indisponible)
+- Story : S25.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `values` | PrefValues | oui | Valeurs à enregistrer, par clé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `defaults` | tableau de texte | oui | Préférences qui ont leur valeur par défaut. |
+| `values` | objet | oui | Valeur de chaque préférence demandée. |
+
+Erreurs : `command_not_found`, `invalid_input`, `storage_failed`.
+
+Schéma : [`commands/prefs.set.schema.json`](commands/prefs.set.schema.json)
 
 ## Pricebook (`pricebook.*`)
 

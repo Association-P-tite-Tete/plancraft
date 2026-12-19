@@ -8,6 +8,7 @@ import { setBackend } from "../../desktop/ui/src/lib/api.js";
 import { webBackend } from "./backend.js";
 import { pageFiles } from "./files.js";
 import * as storage from "./storage.js";
+import * as prefsStore from "./prefs.js";
 import Shell from "./Shell.svelte";
 
 async function start() {
@@ -34,10 +35,15 @@ async function start() {
   props.files = files.run;
   props.onopenstored = (name) => files.openStored(name).then(() => props.backend.changed());
   setBackend(props.backend);
+  // Préférences gardées dans le stockage local du navigateur (S25.2/REQ-12), relues avant le
+  // premier affichage (REQ-04).
+  const saved = prefsStore.load();
+  if (saved) props.backend.raw("web_load_preferences", { json: saved });
   props.strings = props.backend.raw("ui_state").strings;
   // Langue changée à chaud (S22.2/REQ-02) : textes de la page repris après chaque changement.
   props.backend.listen("refresh", () => {
     props.strings = props.backend.raw("ui_state").strings;
+    prefsStore.save(props.backend.raw("web_preferences"));
   });
   props.projects = await storage.list().catch(() => []);
 

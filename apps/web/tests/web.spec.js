@@ -106,3 +106,19 @@ test("REQ-08 : relance sans réseau après un premier chargement", async ({ page
   await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
   await context.setOffline(false);
 });
+
+test("S25.2 REQ-12, REQ-13 : préférences gardées dans le navigateur, fenêtre par Ctrl+,", async ({ page }) => {
+  await start(page);
+  await page.keyboard.press("Control+Comma");
+  const modal = page.locator("[data-prefs-modal]");
+  await expect(modal).toBeVisible();
+  await expect(modal.locator("[data-prefs-group]")).toHaveCount(6);
+  await modal.locator("[data-pref='units.length'] select").selectOption("cm");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("plancraft.preferences")))
+    .toContain('"cm"');
+  await page.reload();
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  const out = await call(page, "web_execute", { name: "prefs.get", input: { keys: ["units.length"] } });
+  expect(out.values["units.length"]).toBe("cm");
+});

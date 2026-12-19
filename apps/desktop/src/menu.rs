@@ -76,7 +76,14 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, shell: &Shell) -> tauri::Result<Men
     for (id, key) in LANGUAGES {
         languages = languages.item(&MenuItemBuilder::with_id(*id, shell.t(key)).build(app)?);
     }
+    // Fenêtre Préférences (S25.2/REQ-13) : Ctrl+, (Cmd+, sous macOS).
     let prefs = SubmenuBuilder::new(app, shell.t("prefs-title"))
+        .item(
+            &MenuItemBuilder::with_id("prefs", shell.t("prefs-open"))
+                .accelerator("CmdOrCtrl+,")
+                .build(app)?,
+        )
+        .separator()
         .item(&languages.build()?)
         .build()?;
     let menu = Menu::new(app)?;
