@@ -136,15 +136,29 @@
       },
       "ScheduleCategory": {
         "description": "Catégorie d'objets d'une nomenclature (REQ-02).",
-        "enum": [
-          "rooms",
-          "doors",
-          "windows",
-          "electrical",
-          "plumbing",
-          "furniture"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "enum": [
+              "rooms",
+              "doors",
+              "windows",
+              "electrical",
+              "plumbing",
+              "furniture"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "appliances",
+            "description": "Électroménager (S17.9).",
+            "type": "string"
+          },
+          {
+            "const": "hvac",
+            "description": "Équipements de chauffage et de ventilation (S17.9).",
+            "type": "string"
+          }
+        ]
       },
       "ScheduleColumn": {
         "additionalProperties": false,

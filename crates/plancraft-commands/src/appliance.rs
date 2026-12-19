@@ -370,6 +370,10 @@ pub struct PlaceInput {
     /// Hauteur du dessous en pose libre ; par défaut celle du type (hotte : 1650).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub elevation: Option<f64>,
+    /// Puissance électrique en W, reprise par la nomenclature de l'électroménager (S17.9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub power_w: Option<f64>,
     /// Identifiants imposés (rejeu de l'historique).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appliance_id: Option<ProjectId>,
@@ -495,7 +499,11 @@ impl Mutation<Workspace> for AppliancePlace {
             host_cabinet_id: None,
             worktop_id: None,
             cutout_id: None,
+            power_w: input.power_w,
         };
+        if a.power_w.is_some_and(|w| !w.is_finite() || w < 0.0) {
+            return Err(invalid(Self::NAME, "/power_w"));
+        }
         let mut warnings = Vec::new();
         let li;
         let mut worktops_before = None;

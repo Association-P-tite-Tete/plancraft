@@ -140,6 +140,40 @@ fn req06_reperes_en_plan() {
     assert!(schedule::plan_items(p, 50, &[text]).is_empty());
 }
 
+/// S17.9/REQ-07 : une nomenclature de meubles numérotée affiche le repère de chaque meuble en
+/// plan.
+#[test]
+fn s17_9_reperes_des_meubles_en_plan() {
+    let (mut t, _) = setup();
+    let level = t.ws.docs[&t.doc].project.levels[0].id.to_string();
+    let mut ids = Vec::new();
+    for x in [1000, 2000, 3000] {
+        ids.push(
+            t.ok(
+                "library.place",
+                json!({"item_id": "chair", "level_id": level, "point": [x, 2000]}),
+            )["object_id"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
+        );
+    }
+    t.ok(
+        "schedule.create",
+        json!({"category": "furniture", "numbering": {"pattern": "M{n:03}"}}),
+    );
+    let p = &t.ws.docs[&t.doc].project;
+    let items = schedule::plan_items(p, 50, &[]);
+    for (id, m) in ids.iter().zip(["M001", "M002", "M003"]) {
+        assert!(
+            items
+                .iter()
+                .any(|it| it.text.as_deref() == Some(m) && it.object_id.to_string() == *id),
+            "{m} absent"
+        );
+    }
+}
+
 #[test]
 fn req08_rendu_de_la_feuille() {
     let (t, _) = setup();

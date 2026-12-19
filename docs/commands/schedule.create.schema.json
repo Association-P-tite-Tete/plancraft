@@ -71,7 +71,7 @@
     "additionalProperties": false,
     "properties": {
       "category": {
-        "description": "`rooms`, `doors`, `windows`, `electrical`, `plumbing` ou `furniture`.",
+        "description": "`rooms`, `doors`, `windows`, `electrical`, `plumbing`, `furniture`, `appliances` ou `hvac`.",
         "type": "string",
         "x-plancraft-mode": "simple"
       },

@@ -180,6 +180,15 @@
           "minItems": 2,
           "type": "array"
         },
+        "power_w": {
+          "description": "Puissance électrique en W (nomenclature de l'électroménager, S17.9).",
+          "format": "double",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "rotation_deg": {
           "description": "Orientation en degrés : à 0°, le devant regarde vers +y.",
           "format": "double",
@@ -3906,15 +3915,29 @@
     },
     "ScheduleCategory": {
       "description": "Catégorie d'objets d'une nomenclature (REQ-02).",
-      "enum": [
-        "rooms",
-        "doors",
-        "windows",
-        "electrical",
-        "plumbing",
-        "furniture"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "rooms",
+            "doors",
+            "windows",
+            "electrical",
+            "plumbing",
+            "furniture"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "appliances",
+          "description": "Électroménager (S17.9).",
+          "type": "string"
+        },
+        {
+          "const": "hvac",
+          "description": "Équipements de chauffage et de ventilation (S17.9).",
+          "type": "string"
+        }
+      ]
     },
     "ScheduleColumn": {
       "additionalProperties": false,

@@ -1694,6 +1694,10 @@ pub struct Appliance {
     /// Découpe liée du plan de travail.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cutout_id: Option<ProjectId>,
+    /// Puissance électrique en W (nomenclature de l'électroménager, S17.9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0))]
+    pub power_w: Option<f64>,
 }
 
 /// Plan de travail de cuisine (S10.2) : il couvre des meubles bas du niveau. Seuls ses réglages
