@@ -1,7 +1,7 @@
 //! S26.1 : immeuble de 20 logements (REQ-01, REQ-02).
 
 use plancraft_bench::immeuble::{
-    depassements, empreintes, profil, rapport, Mesure, Seuils, LEVELS, OPERATIONS, SHEETS,
+    depassements, empreintes, rapport, Mesure, Seuils, LEVELS, OPERATIONS, SHEETS,
 };
 use plancraft_bench::{immeuble, work_dir};
 use serde_json::json;
@@ -105,6 +105,7 @@ fn req09_seuil_depasse_nomme_l_operation() {
 #[cfg(unix)]
 #[test]
 fn req10_profil_ecrit() {
+    use plancraft_bench::immeuble::profil;
     let mut b = immeuble();
     let path = profil(&mut b, "surface.report").expect("profil");
     let text = std::fs::read_to_string(path).unwrap();
