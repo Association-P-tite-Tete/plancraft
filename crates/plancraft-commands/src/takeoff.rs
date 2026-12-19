@@ -290,6 +290,10 @@ fn snake<T: Serialize>(v: &T) -> Option<String> {
 
 /// Surface d'une ouverture dans la hauteur du mur, en m².
 fn opening_area(w: &Wall, o: &plancraft_model::Opening) -> f64 {
+    if o.arch.is_some() {
+        // Haut cintré (S03.6) : rectangle sous les naissances plus le segment de l'arc.
+        return o.face_area() / 1e6;
+    }
     let h = (o.head_height().min(w.height) - o.sill.max(0.0)).max(0.0);
     o.width * h / 1e6
 }
@@ -305,8 +309,7 @@ fn deducted(w: &Wall, span: [f64; 2], threshold: Option<f64>) -> f64 {
         .map(|o| {
             let [s, e] = o.span();
             let overlap = (e.min(span[1]) - s.max(span[0])).max(0.0);
-            let h = (o.head_height().min(w.height) - o.sill.max(0.0)).max(0.0);
-            overlap * h / 1e6
+            opening_area(w, o) * overlap / o.width.max(f64::MIN_POSITIVE)
         })
         .sum()
 }
@@ -358,7 +361,13 @@ fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
         }
     }
     for o in &w.openings {
-        let category = if o.kind.is_window() { "window" } else { "door" };
+        let category = if o.kind.is_window() {
+            "window"
+        } else if o.kind.is_free() {
+            "free_opening"
+        } else {
+            "door"
+        };
         let room = material::room_facing(p, level, w, o.opens_to).or_else(|| {
             let other = match o.opens_to {
                 WallSide::Left => WallSide::Right,
@@ -367,6 +376,15 @@ fn wall_lines(c: &Ctx<'_>, level: &Level, w: &Wall) -> Vec<Line> {
             material::room_facing(p, level, w, other)
         });
         out.extend(c.line(level, category, "", snake(&o.kind), None, 1.0, room, o.id));
+        // Linteau (S03.6/REQ-05) : compté à l'unité.
+        if o.lintel.is_some() {
+            out.extend(c.line(level, "lintel", "", None, None, 1.0, None, o.id));
+        }
+    }
+    // Niches (S03.6/REQ-05) : comptées à l'unité, dans la pièce de leur face.
+    for n in &w.niches {
+        let room = material::room_facing(p, level, w, n.side);
+        out.extend(c.line(level, "niche", "", None, None, 1.0, room, n.id));
     }
     // Ouvrages induits par les ouvertures d'un mur conservé (S16.3/REQ-02, REQ-03) : volume de
     // mur démoli pour une baie neuve, rebouchage neuf pour une baie existante démolie.
@@ -557,6 +575,7 @@ fn walls_plan_hash(level: &Level) -> u64 {
         hash_of(&w.reference, &mut h);
         hash_of(&w.linings, &mut h);
         hash_of(&w.openings, &mut h);
+        hash_of(&w.niches, &mut h);
     }
     h.finish()
 }

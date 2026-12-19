@@ -64,14 +64,15 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
 | Niveaux (`level.*`) | [`level.create`](#levelcreate), [`level.delete`](#leveldelete), [`level.list`](#levellist), [`level.update`](#levelupdate) |
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
-| Bibliothèque d'objets (`library.*`) | [`library.imported.delete`](#libraryimporteddelete), [`library.list`](#librarylist), [`library.place`](#libraryplace), [`library.search`](#librarysearch) |
+| Bibliothèque d'objets (`library.*`) | [`library.imported.delete`](#libraryimporteddelete), [`library.list`](#librarylist), [`library.place`](#libraryplace), [`library.search`](#librarysearch), [`library.thumbnail`](#librarythumbnail) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
 | Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
 | Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore) |
 | Modes simple et avancé (`mode.*`) | [`mode.get`](#modeget), [`mode.set`](#modeset) |
 | Modèle (`model.*`) | [`model.compare`](#modelcompare) |
+| Niches (`niche.*`) | [`niche.delete`](#nichedelete), [`niche.list`](#nichelist), [`niche.place`](#nicheplace), [`niche.restore`](#nicherestore), [`niche.update`](#nicheupdate) |
 | Objets (`object.*`) | [`object.delete`](#objectdelete), [`object.get`](#objectget), [`object.move`](#objectmove), [`object.resize`](#objectresize), [`object.restore`](#objectrestore), [`object.rotate`](#objectrotate), [`object.set_layer`](#objectset_layer), [`object.update`](#objectupdate) |
-| Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
+| Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.free.place`](#openingfreeplace), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
@@ -1119,7 +1120,7 @@ Entrée :
 | `height` | nombre | oui | Hauteur de tableau en mm. |
 | `hinge_side` | `start`, `end` ou `null` | non | Côté des paumelles ou du logement : `start` (défaut) ou `end`. |
 | `index` | entier ou `null` (min 0) | non | Rang parmi les ouvertures du mur (annulation) ; par défaut à la fin. |
-| `kind` | `swing`, `double_swing`, `sliding_surface`, `pocket`, `single`, `double`, `tilt_turn`, `sliding`, `fixed`, `french_door` | oui | `swing`, `double_swing`, `sliding_surface` ou `pocket` (types de portes). |
+| `kind` | `swing`, `double_swing`, `sliding_surface`, `pocket`, `single`, `double`, `tilt_turn`, `sliding`, `fixed`, `french_door`, `free` | oui | `swing`, `double_swing`, `sliding_surface` ou `pocket` (types de portes). |
 | `offset` | nombre | oui | Distance en mm entre le départ du mur et le bord du tableau. |
 | `opening_id` | texte ou `null` | non | Identifiant imposé (rejeu, annulation) ; par défaut un nouveau. |
 | `opens_to` | `left`, `right` ou `null` | non | Face vers laquelle la porte s'ouvre ou coulisse : `left` (défaut) ou `right`. |
@@ -2387,7 +2388,7 @@ disque par l'hôte et relues à l'annulation. L'historique est écrit dans l'arc
 | `history.list` | read | Liste les opérations de l'historique : date, commande, origine, état. |
 | `history.redo` | session | Rétablit la dernière opération annulée (ou tout son groupe). |
 | `history.replay` | session | Rejoue l'historique depuis le projet de départ dans un nouveau document. |
-| `history.undo` | session | Annule la dernière opération du document (ou tout son groupe). |
+| `history.undo` | session | Annule la dernière opération du document (ou tout son groupe) ; avec `to`, revient à l'opération désignée en annulant toutes les plus récentes. |
 
 ### `history.begin_group`
 
@@ -2508,24 +2509,27 @@ Schéma : [`commands/history.replay.schema.json`](commands/history.replay.schema
 
 ### `history.undo`
 
-**session** : Annule la dernière opération du document (ou tout son groupe).
+**session** : Annule la dernière opération du document (ou tout son groupe) ; avec `to`, revient à l'opération désignée en annulant toutes les plus récentes.
 
-- En bref : entrée `{doc}` ; sortie `{undone: op_id}` ; annule la dernière opération appliquée, ou tout son groupe
-- Story : S01.3
+- En bref : entrée `{doc, to?}` ; sortie `{undone: [op_id]}` (de la plus récente à la plus ancienne) ; sans `to`, annule la dernière opération appliquée, ou tout son groupe
+- Retour ciblé (`to`) : annule toutes les opérations plus récentes que `to`, qui reste appliquée, une à une (un groupe peut être coupé) ; « Revenir ici » du panneau Journal de l'application
+- Erreurs : `nothing_to_undo` (rien d'appliqué après `to`), `op_not_found` (`to` absent de l'historique : rien n'est annulé)
+- Stories : S01.3, S14.11
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
+| `to` | texte ou `null` | non | Retour ciblé (S14.11) : annule toutes les opérations plus récentes que celle-ci, qui reste appliquée. Sans `to`, annule la dernière opération (ou tout son groupe). |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `undone` | texte | oui | Opération annulée (la plus récente du groupe). |
+| `undone` | tableau de texte | oui | Opérations annulées, de la plus récente à la plus ancienne. |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `nothing_to_undo`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `nothing_to_undo`, `op_not_found`.
 
 Schéma : [`commands/history.undo.schema.json`](commands/history.undo.schema.json)
 
@@ -3833,6 +3837,7 @@ objets au sol ne s'accrochent pas.
 | `library.list` | read | Liste les objets de la bibliothèque, par catégorie, avec leur vignette. |
 | `library.place` | write | Pose un objet de la bibliothèque sur un niveau ; un objet mural s'adosse au mur proche. |
 | `library.search` | read | Cherche des objets de la bibliothèque par leur nom ou leurs mots-clés. |
+| `library.thumbnail` | read | Rend la vignette en volume d'un objet de la bibliothèque (PNG de 64, 128 ou 256 px) et sa provenance : icône dessinée, modèle 3D ou vignette générique de la catégorie. |
 
 ### `library.imported.delete`
 
@@ -3949,6 +3954,33 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/library.search.schema.json`](commands/library.search.schema.json)
+
+### `library.thumbnail`
+
+**read** : Rend la vignette en volume d'un objet de la bibliothèque (PNG de 64, 128 ou 256 px) et sa provenance : icône dessinée, modèle 3D ou vignette générique de la catégorie.
+
+- En bref : entrée `{item_id, size_px?}` (64, 128 par défaut, 256) ; sortie `{item_id, png_base64, source}` ; `source` : `drawn` (icône dessinée de `assets/icons/objets`, préférée), `model` (rendue depuis le modèle 3D, trois tons à la teinte du métier de la catégorie), `generic` (bloc de la catégorie à la taille de l'objet) ; lecture seule
+- Rendu logiciel, même image sur toute machine ; vignette gardée en mémoire tant que sa source ne change pas
+- Story : S14.21
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `item_id` | texte | oui | Objet de la bibliothèque. |
+| `size_px` | entier ou `null` (min 0) | non | Côté de l'image en pixels : 64, 128 (défaut) ou 256. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `item_id` | texte | oui |  |
+| `png_base64` | texte | oui | Image PNG carrée, fond transparent, en base64. |
+| `source` | `drawn`, `model`, `generic` | oui | `drawn` : icône dessinée ; `model` : rendue depuis le modèle ; `generic` : vignette de la catégorie. |
+
+Erreurs : `command_not_found`, `invalid_input`, `item_not_found`.
+
+Schéma : [`commands/library.thumbnail.schema.json`](commands/library.thumbnail.schema.json)
 
 ## Doublages (`lining.*`)
 
@@ -4521,6 +4553,158 @@ Erreurs : `command_not_found`, `doc_not_found`, `file_corrupted`, `file_not_foun
 
 Schéma : [`commands/model.compare.schema.json`](commands/model.compare.schema.json)
 
+## Niches (`niche.*`)
+
+Une niche (S03.6) est creusée dans une face de mur (`side` : `left` ou `right` dans le sens du
+tracé) sur une profondeur `depth` inférieure à l'épaisseur du mur (toutes couches). Elle est
+rangée dans le mur et repérée comme une ouverture (`offset` depuis le départ du tracé), de
+`sill` à `sill + height` au-dessus du plancher fini ; elle suit le mur et disparaît avec lui. Le
+plan, la 3D, les élévations (vue de sa face) et les coupes montrent le creux ; les métrés la
+comptent à l'unité (catégorie `niche`) ; l'export IFC l'écrit en vide `RECESS`. Une niche ne
+recoupe ni une ouverture du mur, ni une autre niche de la même face (`opening_overlap`). Elle se
+modifie par `niche.update` (et non `opening.update` : ce n'est pas une ouverture traversante).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `niche.delete` | write | Rebouche une niche. |
+| `niche.list` | read | Liste les niches avec leurs cotes, leur profondeur et l'épaisseur de mur restante. |
+| `niche.place` | write | Creuse une niche dans une face de mur, sur une profondeur inférieure à son épaisseur. |
+| `niche.restore` | write | Remet une niche telle qu'elle était (annulation). |
+| `niche.update` | write | Modifie une niche (face, position, cotes, profondeur). |
+
+### `niche.delete`
+
+**write** : Rebouche une niche.
+
+- En bref : entrée `{doc, niche_id}` ; le mur est rebouché ; sortie `{}` ; inverse : `niche.restore` au même rang
+- Story : S03.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `niche_id` | texte | oui | Niche à reboucher. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `niche_not_found`.
+
+Schéma : [`commands/niche.delete.schema.json`](commands/niche.delete.schema.json)
+
+### `niche.list`
+
+**read** : Liste les niches avec leurs cotes, leur profondeur et l'épaisseur de mur restante.
+
+- En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{niches: [{niche_id, host_wall_id, level_id, side, offset, width, height, sill, depth, remaining, outline}]}` ; `remaining` = épaisseur de mur restant au fond, `outline` = contour en plan du creux
+- Story : S03.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Seulement les niches de ce niveau. |
+| `wall_id` | texte ou `null` | non | Seulement les niches de ce mur. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `niches` | tableau de ListedNiche | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/niche.list.schema.json`](commands/niche.list.schema.json)
+
+### `niche.place`
+
+**write** : Creuse une niche dans une face de mur, sur une profondeur inférieure à son épaisseur.
+
+- En bref : entrée `{doc, wall_id, side, offset, width, height, sill, depth, niche_id?}` ; sortie `{niche_id}` ; inverse : `niche.delete`
+- Erreurs : `doc_not_found`, `wall_not_found`, `opening_out_of_wall` (hors des extrémités ou au-dessus du mur), `opening_overlap`, `niche_too_deep` (profondeur ≥ épaisseur du mur), `invalid_input` (cotes ≤ 0)
+- Story : S03.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `depth` | nombre | oui | Profondeur en mm depuis la face, inférieure à l'épaisseur du mur. |
+| `doc` | texte | oui | Document visé. |
+| `height` | nombre | oui | Hauteur en mm. |
+| `niche_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `offset` | nombre | oui | Distance en mm entre le départ du mur et le bord de la niche. |
+| `side` | `left`, `right` | oui | Face creusée, dans le sens du tracé : `left` ou `right`. |
+| `sill` | nombre (min 0.0) | oui | Hauteur du fond de niche en mm depuis le plancher fini. |
+| `wall_id` | texte | oui | Mur hôte. |
+| `width` | nombre | oui | Largeur en mm. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `niche_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `niche_too_deep`, `opening_out_of_wall`, `opening_overlap`, `wall_not_found`.
+
+Schéma : [`commands/niche.place.schema.json`](commands/niche.place.schema.json)
+
+### `niche.restore`
+
+**write** : Remet une niche telle qu'elle était (annulation).
+
+- En bref : entrée `{doc, wall_id, index?, niche}` (niche complète) ; remplace la niche de même identifiant, ou la remet au rang `index` ; sert d'annulation ; sortie `{}`
+- Story : S03.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `index` | entier ou `null` (min 0) | non | Rang parmi les niches du mur ; par défaut à la fin. |
+| `niche` | Niche | oui | Niche complète : remplace celle de même identifiant, ou est remise au rang donné. |
+| `wall_id` | texte | oui | Mur hôte. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `niche_too_deep`, `opening_out_of_wall`, `opening_overlap`, `wall_not_found`.
+
+Schéma : [`commands/niche.restore.schema.json`](commands/niche.restore.schema.json)
+
+### `niche.update`
+
+**write** : Modifie une niche (face, position, cotes, profondeur).
+
+- En bref : entrée `{doc, niche_id, side?, offset?, width?, height?, sill?, depth?}` ; mêmes contrôles que `niche.place` ; sortie `{niche_id}` ; inverse : `niche.restore` (niche précédente)
+- Story : S03.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `depth` | nombre ou `null` | non |  |
+| `doc` | texte | oui | Document visé. |
+| `height` | nombre ou `null` | non |  |
+| `niche_id` | texte | oui | Niche à modifier. |
+| `offset` | nombre ou `null` | non |  |
+| `side` | `left`, `right` ou `null` | non |  |
+| `sill` | nombre ou `null` (min 0.0) | non |  |
+| `width` | nombre ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `niche_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `niche_not_found`, `niche_too_deep`, `opening_out_of_wall`, `opening_overlap`.
+
+Schéma : [`commands/niche.update.schema.json`](commands/niche.update.schema.json)
+
 ## Objets (`object.*`)
 
 Accès à un objet quelconque du projet par son identifiant, quelle que soit sa catégorie ;
@@ -4754,13 +4938,15 @@ Schéma : [`commands/object.update.schema.json`](commands/object.update.schema.j
 
 ## Ouvertures (`opening.*`)
 
-Ouvertures percées dans les murs : portes (`door.place`, S03.4) et fenêtres (`window.place`,
-S03.5), qui partagent le même objet. Un type reste dans sa famille : une porte ne devient pas une
-fenêtre (`invalid_input` sur `/kind`).
+Ouvertures percées dans les murs : portes (`door.place`, S03.4), fenêtres (`window.place`,
+S03.5) et ouvertures libres (`opening.free.place`, S03.6), qui partagent le même objet. Un type
+reste dans sa famille : une porte ne devient pas une fenêtre, ni une ouverture libre une porte
+(`invalid_input` sur `/kind`).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `opening.delete` | write | Retire une ouverture ; le mur se referme. |
+| `opening.free.place` | write | Perce une ouverture libre sans menuiserie (rectangulaire ou cintrée), avec son linteau éventuel. |
 | `opening.list` | read | Liste les ouvertures avec leurs cotes, leur passage libre et le logement d'un galandage. |
 | `opening.restore` | write | Remet une ouverture telle qu'elle était (annulation). |
 | `opening.update` | write | Modifie une ouverture (position, cotes, type) ou inverse ses paumelles ou son côté d'ouverture. |
@@ -4787,11 +4973,45 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_not_fo
 
 Schéma : [`commands/opening.delete.schema.json`](commands/opening.delete.schema.json)
 
+### `opening.free.place`
+
+**write** : Perce une ouverture libre sans menuiserie (rectangulaire ou cintrée), avec son linteau éventuel.
+
+- En bref : ouverture sans menuiserie (passage, baie de mur porteur, trémie murale), percée sur toute l'épaisseur ; entrée `{doc, wall_id, offset, width, height, sill?, shape?: "rect" | "arch", arch_rise?, lintel?: {height, bearing}, opening_id?}` (défauts : allège 0, rectangulaire ; `arch` sans `arch_rise` = plein cintre, flèche = demi-largeur) ; `height` va jusqu'au sommet (clé de l'arc) ; le linteau, de largeur `width + 2 × bearing`, est dessiné en coupe (partie coupée en béton) et en élévation (traits cachés) ; sortie `{opening_id, area_m2}` (surface de baie, segment d'arc compris, déduite des métrés de mur selon la règle) ; inverse : `opening.delete`
+- Erreurs : `doc_not_found`, `wall_not_found`, `opening_out_of_wall` (hors des extrémités du mur, ou sommet plus linteau au-dessus du mur), `opening_overlap` (sur une autre ouverture ou une niche du mur), `invalid_input` (cotes ≤ 0, flèche nulle ou plus grande que la demi-largeur ou la hauteur, `arch_rise` sans `shape: "arch"`)
+- Story : S03.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `arch_rise` | nombre ou `null` | non | Flèche du haut cintré en mm (défaut : demi-largeur, plein cintre). |
+| `doc` | texte | oui | Document visé. |
+| `height` | nombre | oui | Hauteur en mm jusqu'au sommet (clé d'un haut cintré). |
+| `lintel` | Lintel ou `null` | non | Linteau dessiné en coupe et en élévation : `{height, bearing}` en mm. |
+| `offset` | nombre | oui | Distance en mm entre le départ du mur et le bord du tableau. |
+| `opening_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `shape` | `rect`, `arch` ou `null` | non | `rect` (défaut) ou `arch`. |
+| `sill` | nombre ou `null` (min 0.0) | non | Allège en mm depuis le plancher fini (défaut 0). |
+| `wall_id` | texte | oui | Mur hôte. |
+| `width` | nombre | oui | Largeur en mm. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_m2` | nombre | oui | Surface de la baie en m² (déduite des surfaces de mur). |
+| `opening_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `wall_not_found`.
+
+Schéma : [`commands/opening.free.place.schema.json`](commands/opening.free.place.schema.json)
+
 ### `opening.list`
 
 **read** : Liste les ouvertures avec leurs cotes, leur passage libre et le logement d'un galandage.
 
-- En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{openings: [{opening_id, host_wall_id, level_id, kind, offset, width, height, hinge_side, opens_to, frame, clear_width, leaf_width, pocket?, sill, head_height, visible_height, shutter?, setting?, window_outline?}]}` ; `width` et `height` = cotes de tableau, `clear_width` = passage libre, `leaf_width` = largeur d'un vantail (rayon du débattement), `pocket` = contour du logement d'un galandage, `head_height` = allège + hauteur (linteau), `visible_height` = hauteur moins un coffre intérieur, `window_outline` = menuiserie en plan à sa position dans le mur
+- En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{openings: [{opening_id, host_wall_id, level_id, kind, offset, width, height, hinge_side, opens_to, frame, clear_width, leaf_width, pocket?, sill, head_height, visible_height, shutter?, setting?, window_outline?, arch?, lintel?, lintel_length?, area_m2}]}` ; `lintel_length` = largeur de baie plus les deux appuis, `area_m2` = surface de baie ; `width` et `height` = cotes de tableau, `clear_width` = passage libre, `leaf_width` = largeur d'un vantail (rayon du débattement), `pocket` = contour du logement d'un galandage, `head_height` = allège + hauteur (linteau), `visible_height` = hauteur moins un coffre intérieur, `window_outline` = menuiserie en plan à sa position dans le mur
 - Story : S03.4
 
 Entrée :
@@ -4840,24 +5060,28 @@ Schéma : [`commands/opening.restore.schema.json`](commands/opening.restore.sche
 
 **write** : Modifie une ouverture (position, cotes, type) ou inverse ses paumelles ou son côté d'ouverture.
 
-- En bref : entrée `{doc, opening_id, offset?, width?, height?, kind?, flip?: "hinge" | "side", hinge_side?, opens_to?, frame?, sill?, shutter?, remove_shutter?, setting?}` ; `flip` inverse les paumelles (`hinge`) ou le côté d'ouverture (`side`) après les autres changements ; `sill`, `shutter`, `remove_shutter` et `setting` pour les fenêtres seulement ; mêmes contrôles que `door.place` et `window.place` ; sortie `{opening_id}` ; inverse : `opening.restore` (ouverture précédente)
+- En bref : entrée `{doc, opening_id, offset?, width?, height?, kind?, flip?: "hinge" | "side", hinge_side?, opens_to?, frame?, sill?, shutter?, remove_shutter?, setting?, shape?, arch_rise?, lintel?, remove_lintel?}` ; `flip` inverse les paumelles (`hinge`) ou le côté d'ouverture (`side`) après les autres changements ; `shutter`, `remove_shutter` et `setting` pour les fenêtres seulement ; `sill` pour les fenêtres et les ouvertures libres ; `shape`, `arch_rise`, `lintel` et `remove_lintel` pour les ouvertures libres seulement ; mêmes contrôles que `door.place` et `window.place` ; sortie `{opening_id}` ; inverse : `opening.restore` (ouverture précédente)
 - Story : S03.4
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `arch_rise` | nombre ou `null` | non | Flèche du haut cintré en mm (ouvertures libres). |
 | `doc` | texte | oui | Document visé. |
 | `flip` | `hinge`, `side` ou `null` | non | Inverse le côté des paumelles (`hinge`) ou le côté d'ouverture (`side`). |
 | `frame` | nombre ou `null` (min 0.0) | non |  |
 | `height` | nombre ou `null` | non |  |
 | `hinge_side` | `start`, `end` ou `null` | non |  |
-| `kind` | `swing`, `double_swing`, `sliding_surface`, `pocket`, `single`, `double`, `tilt_turn`, `sliding`, `fixed`, `french_door` ou `null` | non |  |
+| `kind` | `swing`, `double_swing`, `sliding_surface`, `pocket`, `single`, `double`, `tilt_turn`, `sliding`, `fixed`, `french_door`, `free` ou `null` | non |  |
+| `lintel` | Lintel ou `null` | non | Linteau à poser ou à changer (ouvertures libres). |
 | `offset` | nombre ou `null` | non |  |
 | `opening_id` | texte | oui | Ouverture à modifier. |
 | `opens_to` | `left`, `right` ou `null` | non |  |
+| `remove_lintel` | booléen ou `null` | non | `true` : retire le linteau. |
 | `remove_shutter` | booléen ou `null` | non | `true` : retire le volet roulant. |
 | `setting` | `inner`, `outer`, `middle` ou `null` | non | Position de la menuiserie (fenêtres). |
+| `shape` | `rect`, `arch` ou `null` | non | Forme d'une ouverture libre : `rect` ou `arch`. |
 | `shutter` | Shutter ou `null` | non | Volet roulant à poser ou à changer (fenêtres). |
 | `sill` | nombre ou `null` (min 0.0) | non | Allège en mm (fenêtres). |
 | `width` | nombre ou `null` | non |  |
@@ -5731,7 +5955,7 @@ Schéma : [`commands/project.close.schema.json`](commands/project.close.schema.j
 
 **read** : Décrit le projet pour une IA : niveaux, comptes et objets (identifiants, catégories, propriétés principales), avec filtres et pages.
 
-- En bref : lecture pour une IA ; entrée `{doc, detail?: "summary"|"full", level_ids?, categories?, bbox?, limit?, cursor?}` ; sortie `{units: "mm", project, levels: [{id, name, kind, elevation, storey_height, floor_thickness, counts, room_area_mm2}], totals: {objects, room_area_mm2}, objects?: [{id, short_id, category, layer_category, layer_id, level_id, bbox, props}], next_cursor?}` ; catégories `wall`, `partition`, `lining`, `door`, `window`, `room`, `slab`, `slab_opening`, `stair`, `electrical` (appareils électriques, S08.1), ou catégories de calque (`opening` retient portes et fenêtres, S01.5) ; `bbox` retient les objets dont l'emprise touche la zone ; `summary` ne donne que les comptes et surfaces ; 500 objets par page par défaut, `next_cursor` à repasser dans `cursor` ; `short_id` = 6 derniers chiffres hexadécimaux de l'identifiant (repères de `view.render`) ; les contours détaillés sont dans `object.get`
+- En bref : lecture pour une IA ; entrée `{doc, detail?: "summary"|"full", level_ids?, categories?, bbox?, limit?, cursor?}` ; sortie `{units: "mm", project, levels: [{id, name, kind, elevation, storey_height, floor_thickness, counts, room_area_mm2}], totals: {objects, room_area_mm2}, objects?: [{id, short_id, category, layer_category, layer_id, level_id, bbox, props}], next_cursor?}` ; catégories `wall`, `partition`, `lining`, `door`, `window`, `opening` (ouvertures libres, S03.6), `niche`, `room`, `slab`, `slab_opening`, `stair`, `electrical` (appareils électriques, S08.1), ou catégories de calque (`opening` retient portes et fenêtres, S01.5) ; `bbox` retient les objets dont l'emprise touche la zone ; `summary` ne donne que les comptes et surfaces ; 500 objets par page par défaut, `next_cursor` à repasser dans `cursor` ; `short_id` = 6 derniers chiffres hexadécimaux de l'identifiant (repères de `view.render`) ; les contours détaillés sont dans `object.get`
 - Erreurs : `doc_not_found`, `level_not_found`, `invalid_input` (catégorie inconnue, curseur invalide)
 - Story : S02.4
 
@@ -10189,7 +10413,7 @@ Schéma : [`commands/wall.set_type.schema.json`](commands/wall.set_type.schema.j
 
 **write** : Modifie un mur (extrémités, épaisseur, hauteur, alignement) ; les raccords suivent.
 
-- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `opening_too_high` si le mur abaissé passe sous un linteau de fenêtre, `wall_too_thin` si un galandage ne tient plus ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
+- En bref : entrée `{doc, wall_id, start?, end?, thickness?, height?, alignment?}` ; seules les propriétés fournies changent, les raccords suivent ; `thickness` refusée (`invalid_input`) sur un mur typé ; ouvertures et doublages gardent leur distance au départ du mur : `opening_out_of_wall` si le mur raccourci coupe une ouverture, `opening_too_high` si le mur abaissé passe sous un linteau de fenêtre, `wall_too_thin` si un galandage ne tient plus, `niche_too_deep` si une niche traverserait le mur aminci ; sortie `{wall_id}` ; inverse : `wall.update` aux valeurs précédentes
 - Story : S03.1
 
 Entrée :
@@ -10210,7 +10434,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `wall_id` | texte | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_too_high`, `wall_not_found`, `wall_too_short`, `wall_too_thin`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `niche_too_deep`, `opening_out_of_wall`, `opening_too_high`, `wall_not_found`, `wall_too_short`, `wall_too_thin`.
 
 Schéma : [`commands/wall.update.schema.json`](commands/wall.update.schema.json)
 
@@ -10396,7 +10620,7 @@ Entrée :
 | `frame` | nombre ou `null` (min 0.0) | non | Dormant en mm de chaque côté du tableau (défaut 0). |
 | `height` | nombre | oui | Hauteur de baie en mm. |
 | `hinge_side` | `start`, `end` ou `null` | non | Côté des paumelles d'une fenêtre à un vantail : `start` (défaut) ou `end`. |
-| `kind` | `swing`, `double_swing`, `sliding_surface`, `pocket`, `single`, `double`, `tilt_turn`, `sliding`, `fixed`, `french_door` | oui | `single`, `double`, `tilt_turn`, `sliding`, `fixed` ou `french_door`. |
+| `kind` | `swing`, `double_swing`, `sliding_surface`, `pocket`, `single`, `double`, `tilt_turn`, `sliding`, `fixed`, `french_door`, `free` | oui | `single`, `double`, `tilt_turn`, `sliding`, `fixed` ou `french_door`. |
 | `offset` | nombre | oui | Distance en mm entre le départ du mur et le bord du tableau. |
 | `opening_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
 | `opens_to` | `left`, `right` ou `null` | non | Face vers laquelle les vantaux s'ouvrent : `left` (défaut, l'intérieur) ou `right`. |
