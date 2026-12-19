@@ -7,6 +7,7 @@
     {"category": "floor_covering", "unit": "m2", "trade": "flooring"},
     {"category": "ceiling", "unit": "m2", "trade": "drywall"},
     {"category": "skirting", "unit": "ml", "trade": "flooring", "deduct_door_widths": true},
+    {"category": "railing", "unit": "ml", "trade": "joinery"},
     {"category": "slab", "unit": "m3", "trade": "structure"},
     {"category": "door", "unit": "u", "trade": "joinery"},
     {"category": "window", "unit": "u", "trade": "joinery"},

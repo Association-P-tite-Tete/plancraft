@@ -34,3 +34,5 @@ takeoff-trade-electrical = Électricité
 takeoff-trade-finishes = Peinture et finitions
 takeoff-trade-demolition = Démolition
 takeoff-trade-other = Divers
+takeoff-category-railing = Garde-corps (longueur)
+takeoff-category-railing-posts = Garde-corps (poteaux)

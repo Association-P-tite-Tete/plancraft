@@ -120,3 +120,6 @@ error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
 error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
+error-invalid-path = The guardrail path is invalid: at least two distinct points are needed.
+error-conflicting-infill = The infill cannot set both a spacing and a number of elements.
+error-railing-not-found = Guardrail “{ $railing_id }” does not exist.
