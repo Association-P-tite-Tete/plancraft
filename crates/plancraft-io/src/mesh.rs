@@ -582,6 +582,29 @@ fn parse_gltf(bytes: &[u8]) -> Result<gltf::Gltf, MeshError> {
 fn check_reader_types(p: &gltf::Primitive<'_>) -> Result<(), MeshError> {
     use gltf::accessor::{DataType, Dimensions};
     let bad = |what: &str| Err(MeshError::Invalid(format!("{what}_accessor_type")));
+    // Pas plus petit qu'un élément, ou accesseur vide : les itérateurs de `gltf` paniquent
+    // (`split_at`, `count - 1`).
+    let layout_ok = |a: &gltf::Accessor<'_>| {
+        let elem = a.size();
+        let stride_ok = |v: Option<gltf::buffer::View<'_>>, size: usize| {
+            v.and_then(|v| v.stride()).is_none_or(|s| s >= size)
+        };
+        a.count() > 0
+            && stride_ok(a.view(), elem)
+            && a.sparse().is_none_or(|sp| {
+                sp.count() > 0
+                    && stride_ok(Some(sp.values().view()), elem)
+                    && stride_ok(Some(sp.indices().view()), sp.indices().index_type().size())
+            })
+    };
+    for (_, a) in p.attributes() {
+        if !layout_ok(&a) {
+            return Err(MeshError::Invalid("accessor_layout".into()));
+        }
+    }
+    if p.indices().is_some_and(|a| !layout_ok(&a)) {
+        return Err(MeshError::Invalid("accessor_layout".into()));
+    }
     if let Some(a) = p.indices() {
         if a.dimensions() != Dimensions::Scalar
             || !matches!(a.data_type(), DataType::U8 | DataType::U16 | DataType::U32)
