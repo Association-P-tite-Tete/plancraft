@@ -760,6 +760,7 @@ fn s14_10_barre_de_l_interface_a_jour() {
         got == want,
         "{path} périmé : relancer avec PLANCRAFT_UPDATE_FIXTURES=1"
     );
+}
 
 /// S13.3/REQ-05 : sélecteur de variante et comparaison de 2 à 4 variantes côte à côte.
 #[test]
