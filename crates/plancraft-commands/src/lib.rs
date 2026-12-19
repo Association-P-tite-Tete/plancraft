@@ -99,6 +99,7 @@ pub mod section;
 pub mod selection;
 pub mod sheet;
 pub mod site;
+pub mod sketch;
 pub mod slab;
 pub mod slab_opening;
 pub mod spreadsheet;

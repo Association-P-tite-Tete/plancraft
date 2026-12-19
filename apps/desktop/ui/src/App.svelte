@@ -4,6 +4,7 @@
   import { api } from "./lib/api.js";
   import { translator } from "./lib/i18n.js";
   import Toolbar from "./Toolbar.svelte";
+  import VariantCompare from "../../../shared/ui/variant/VariantCompare.svelte";
   import Side from "./Side.svelte";
   import StatusBar from "./StatusBar.svelte";
   import Preferences from "../../../shared/ui/prefs/Preferences.svelte";
@@ -54,6 +55,14 @@
   <div class="panel {panel}" data-panel={panel} lang={state.lang}>
     {#if panel === "toolbar"}
       <Toolbar {state} {t} {run} />
+    {:else if panel === "compare"}
+      <VariantCompare
+        variants={state.variants?.variants ?? []}
+        lang={state.lang}
+        {t}
+        compare={(ids) => api.compareVariants(ids, 480, 360)}
+        show={(id) => run(api.switchVariant(id))}
+      />
     {:else if panel === "status"}
       <StatusBar {state} {t} />
     {:else if panel === "prefs"}

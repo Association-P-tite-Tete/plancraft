@@ -22,6 +22,7 @@ pub const VIEW: &[(&str, &str, Option<&str>)] = &[
     ("fit", "menu-view-fit", Some("CmdOrCtrl+0")),
     ("zoom_in", "menu-view-zoom_in", Some("CmdOrCtrl+=")),
     ("zoom_out", "menu-view-zoom_out", Some("CmdOrCtrl+-")),
+    ("compare_variants", "menu-view-compare_variants", None),
 ];
 /// Thèmes du menu Affichage > Thème (S14.7) : action `theme:<thème>`.
 pub const THEMES: &[(&str, &str)] = &[
