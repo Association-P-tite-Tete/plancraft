@@ -69,11 +69,13 @@ test("REQ-01 à REQ-08 : une maison dessinée à la souris jusqu'au PDF A3 coté
 
   // REQ-05 : annuler puis rétablir la dernière fenêtre redonne le même plan.
   const view = page.locator("main.view");
+  // Le canevas peut être composé une image après le signal (WebKit) : on attend l'image voulue.
   const before = await view.screenshot();
+  const same = async () => (await view.screenshot()).equals(before);
   await drawn(page, () => page.keyboard.press("Control+z"));
-  expect(await view.screenshot()).not.toEqual(before);
+  await expect.poll(same).toBe(false);
   await drawn(page, () => page.keyboard.press("Control+Shift+z"));
-  expect(await view.screenshot()).toEqual(before);
+  await expect.poll(same).toBe(true);
 
   // REQ-06 : le modèle contient 5 murs, 2 pièces, 3 baies (première lecture d'état).
   const described = await page.evaluate(() => {
