@@ -10,9 +10,9 @@ use plancraft_commands::view3d::View3d;
 use plancraft_geom::view3d::{self as v3, Camera3, P3};
 use plancraft_model::{Project, ProjectId};
 
-use crate::gpu3d::{Frame3d, GpuMesh3, Vertex3, SHADOW_SIZE};
+use crate::gpu3d::{Frame3d, GpuMesh3, GpuTextures3, Vertex3, SHADOW_SIZE};
 use crate::model3d::{color, scene_3d, Scene3d};
-use crate::PlanRenderer;
+use crate::{textures, PlanRenderer};
 
 /// Direction de la lumière directionnelle : azimut (degrés depuis l'est, sens trigonométrique)
 /// et hauteur.
@@ -25,17 +25,26 @@ pub const DIFFUSE: f32 = 0.6;
 /// Scène 3D en cache et son maillage GPU.
 pub(crate) struct Cached3d {
     key: u64,
+    /// Empreinte des ressources du projet utilisées en textures.
+    assets_key: u64,
     mesh: GpuMesh3,
+    textures: Option<GpuTextures3>,
     pub(crate) scene: Scene3d,
 }
 
-/// Empreinte de ce qui change la scène : niveaux (objets), types de murs et de planchers, niveaux
-/// affichés.
+/// Empreinte de ce qui change la scène : niveaux (objets), types de murs et de planchers,
+/// finitions et matériaux du projet (S06.9), niveaux affichés.
 fn key(p: &Project, view: &View3d) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    serde_json::to_vec(&(&p.levels, &p.wall_types, &p.floor_types))
-        .unwrap_or_default()
-        .hash(&mut h);
+    serde_json::to_vec(&(
+        &p.levels,
+        &p.wall_types,
+        &p.floor_types,
+        &p.finishes,
+        &p.materials,
+    ))
+    .unwrap_or_default()
+    .hash(&mut h);
     view.visible_levels.hash(&mut h);
     h.finish()
 }
@@ -46,18 +55,52 @@ pub fn sun() -> P3 {
     [el.cos() * az.cos(), el.cos() * az.sin(), el.sin()]
 }
 
-/// Sommets GPU de la scène, relatifs à son centre.
-fn vertices(scene: &Scene3d) -> Vec<Vertex3> {
+/// Couches de textures de la scène (S06.9) : clé de chaque texture utilisée et lisible, dans
+/// l'ordre des couches, et leurs niveaux de mipmap. Au plus [`textures::MAX_LAYERS`].
+pub fn texture_layers(
+    scene: &Scene3d,
+    assets: &plancraft_commands::template::Assets,
+) -> (Vec<String>, Vec<Vec<Vec<u8>>>) {
+    let mut keys = Vec::new();
+    let mut layers = Vec::new();
+    for t in scene.parts.iter().filter_map(|p| p.texture.as_ref()) {
+        let k = textures::key(t);
+        if keys.contains(&k) || keys.len() >= textures::MAX_LAYERS {
+            continue;
+        }
+        if let Some(rgba) = textures::bytes(t, assets).and_then(textures::layer_rgba) {
+            keys.push(k);
+            layers.push(textures::mips(rgba, textures::LAYER));
+        }
+    }
+    (keys, layers)
+}
+
+/// Sommets GPU de la scène, relatifs à son centre ; `layers` : clés des couches de textures
+/// envoyées (une texture absente garde la couleur du matériau, REQ-11).
+pub fn vertices(scene: &Scene3d, layers: &[String]) -> Vec<Vertex3> {
     let o = scene.center;
     let mut out = Vec::new();
     for part in &scene.parts {
         let c = color(part);
         let one = if part.one_sided { 1.0 } else { 0.0 };
+        let layer = part
+            .texture
+            .as_ref()
+            .filter(|_| part.uvs.len() == part.positions.len())
+            .and_then(|t| layers.iter().position(|k| *k == textures::key(t)))
+            .map_or(-1.0, |i| i as f32);
         for k in 0..part.triangles.len() {
             let [a, b, cc] = part.triangle(k);
             let n = v3::normalize(v3::cross(v3::sub(b, a), v3::sub(cc, a)));
             let n = n.map(|x| x as f32);
-            for q in [a, b, cc] {
+            let tri = part.triangles[k];
+            for (j, q) in [a, b, cc].into_iter().enumerate() {
+                let uv = if layer >= 0.0 {
+                    part.uvs[tri[j] as usize]
+                } else {
+                    [0.0; 2]
+                };
                 out.push(Vertex3 {
                     p: [
                         (q[0] - o[0]) as f32,
@@ -67,6 +110,8 @@ fn vertices(scene: &Scene3d) -> Vec<Vertex3> {
                     n,
                     color: c,
                     one_sided: one,
+                    uv,
+                    layer,
                 });
             }
         }
@@ -104,16 +149,51 @@ pub fn frame(scene: &Scene3d, cam: &Camera3, viewport: [u32; 2], shadows: bool) 
 }
 
 impl PlanRenderer {
-    /// Scène 3D de la vue (refaite seulement si le modèle ou les niveaux affichés ont changé).
+    /// Scène 3D de la vue (refaite seulement si le modèle ou les niveaux affichés ont changé),
+    /// sans les textures des ressources du projet.
     pub fn scene_3d(&mut self, p: &Project, view: &View3d) -> &Scene3d {
+        // Même modèle : la scène en cache est gardée, avec les textures qu'elle a déjà.
+        if self.cache3d.as_ref().is_some_and(|c| c.key == key(p, view)) {
+            return &self.cache3d.as_ref().expect("scène 3D").scene;
+        }
+        self.scene_3d_with(p, view, &Default::default())
+    }
+
+    /// Scène 3D de la vue avec les ressources du document (textures du projet, S06.9/REQ-09).
+    pub fn scene_3d_with(
+        &mut self,
+        p: &Project,
+        view: &View3d,
+        assets: &plancraft_commands::template::Assets,
+    ) -> &Scene3d {
         let k = key(p, view);
-        if self.cache3d.as_ref().is_none_or(|c| c.key != k) {
+        let used: Vec<&String> = p
+            .materials
+            .iter()
+            .filter_map(|m| m.texture_asset.as_ref())
+            .filter(|a| assets.contains_key(*a))
+            .collect();
+        let ak = {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            used.hash(&mut h);
+            h.finish()
+        };
+        if self
+            .cache3d
+            .as_ref()
+            .is_none_or(|c| c.key != k || c.assets_key != ak)
+        {
             let scene = scene_3d(p, view);
-            let mesh = self.gpu().upload_3d(&vertices(&scene));
+            let (keys, layers) = texture_layers(&scene, assets);
+            let textures = self.gpu().upload_textures_3d(textures::LAYER, &layers);
+            let keys = if textures.is_some() { keys } else { Vec::new() };
+            let mesh = self.gpu().upload_3d(&vertices(&scene, &keys));
             self.scenes_3d += 1;
             self.cache3d = Some(Cached3d {
                 key: k,
+                assets_key: ak,
                 mesh,
+                textures,
                 scene,
             });
         }
@@ -141,7 +221,13 @@ impl PlanRenderer {
         let cached = self.cache3d.as_ref().expect("scène 3D");
         self.drawn_indices = u64::from(cached.mesh.vertices());
         self.gpu()
-            .render_3d(&[&cached.mesh], &f, viewport[0].max(1), viewport[1].max(1))
+            .render_3d(
+                &[&cached.mesh],
+                cached.textures.as_ref(),
+                &f,
+                viewport[0].max(1),
+                viewport[1].max(1),
+            )
     }
 
     /// Morceau `[x, y, largeur, hauteur]` (pixels, origine en haut à gauche) de l'image de taille
@@ -174,7 +260,13 @@ impl PlanRenderer {
         let cached = self.cache3d.as_ref().expect("scène 3D");
         self.drawn_indices = u64::from(cached.mesh.vertices());
         self.gpu()
-            .render_3d(&[&cached.mesh], &f, tile[2].max(1), tile[3].max(1))
+            .render_3d(
+                &[&cached.mesh],
+                cached.textures.as_ref(),
+                &f,
+                tile[2].max(1),
+                tile[3].max(1),
+            )
     }
 
     /// Objet sous le pixel `px` de la vue 3D (REQ-10) : identifiant, catégorie du morceau et

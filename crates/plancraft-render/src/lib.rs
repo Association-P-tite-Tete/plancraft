@@ -43,6 +43,7 @@ pub mod site;
 pub mod svg;
 pub mod takeoff;
 pub mod text;
+pub mod textures;
 pub mod titleblock;
 pub mod tools;
 pub mod underlay;

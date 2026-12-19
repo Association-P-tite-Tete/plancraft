@@ -27,6 +27,10 @@ pub struct Vertex3 {
     pub color: [f32; 4],
     /// 1 : face visible du seul côté de sa normale.
     pub one_sided: f32,
+    /// Coordonnées de texture, en nombre de motifs (S06.9).
+    pub uv: [f32; 2],
+    /// Couche du tableau de textures ; négative : couleur seule (REQ-11).
+    pub layer: f32,
 }
 
 /// Uniformes d'une image 3D (voir `view3d.wgsl`).
@@ -49,6 +53,83 @@ pub(crate) struct Pipelines3d {
     layout: wgpu::BindGroupLayout,
     shadow_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
+    /// Échantillonneur des textures : répétition, filtrage linéaire et mipmaps (S06.9/REQ-07).
+    tex_sampler: wgpu::Sampler,
+    /// Tableau de textures neutre quand la scène n'en a pas.
+    no_textures: GpuTextures3,
+}
+
+/// Tableau de textures d'une scène 3D (S06.9) : une couche par texture, mipmaps comprises.
+pub struct GpuTextures3 {
+    view: wgpu::TextureView,
+    layers: u32,
+}
+
+impl GpuTextures3 {
+    /// Nombre de couches utiles.
+    pub fn layers(&self) -> u32 {
+        self.layers
+    }
+}
+
+fn texture_array(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    side: u32,
+    layers: &[Vec<Vec<u8>>],
+) -> GpuTextures3 {
+    // Au moins deux couches : une seule serait vue comme une texture simple sous WebGL2.
+    let count = layers.len().max(2) as u32;
+    let mips = layers.first().map_or(1, |l| l.len()) as u32;
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("textures 3d"),
+        size: wgpu::Extent3d {
+            width: side,
+            height: side,
+            depth_or_array_layers: count,
+        },
+        mip_level_count: mips,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: FORMAT,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    for (z, levels) in layers.iter().enumerate() {
+        for (m, data) in levels.iter().enumerate() {
+            let s = (side >> m).max(1);
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &texture,
+                    mip_level: m as u32,
+                    origin: wgpu::Origin3d {
+                        x: 0,
+                        y: 0,
+                        z: z as u32,
+                    },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                data,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(4 * s),
+                    rows_per_image: Some(s),
+                },
+                wgpu::Extent3d {
+                    width: s,
+                    height: s,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
+    }
+    GpuTextures3 {
+        view: texture.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        }),
+        layers: layers.len() as u32,
+    }
 }
 
 /// Maillage 3D envoyé au GPU (triangles non indexés).
@@ -78,7 +159,7 @@ fn uniform_entry(binding: u32, visibility: wgpu::ShaderStages) -> wgpu::BindGrou
 }
 
 impl Pipelines3d {
-    pub(crate) fn new(device: &wgpu::Device) -> Self {
+    pub(crate) fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("vue 3d"),
             entries: &[
@@ -99,6 +180,22 @@ impl Pipelines3d {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2Array,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
             ],
         });
         let shadow_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -107,7 +204,8 @@ impl Pipelines3d {
         });
         let shader = device.create_shader_module(wgpu::include_wgsl!("view3d.wgsl"));
         let attributes = wgpu::vertex_attr_array![
-            0 => Float32x3, 1 => Float32x3, 2 => Float32x4, 3 => Float32
+            0 => Float32x3, 1 => Float32x3, 2 => Float32x4, 3 => Float32, 4 => Float32x2,
+            5 => Float32
         ];
         let stride = std::mem::size_of::<Vertex3>() as u64;
         let main_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -196,12 +294,24 @@ impl Pipelines3d {
             compare: Some(wgpu::CompareFunction::LessEqual),
             ..Default::default()
         });
+        let tex_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("textures 3d"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            ..Default::default()
+        });
+        let no_textures = texture_array(device, queue, 1, &[vec![vec![255; 4]]]);
         Self {
             main,
             shadow,
             layout,
             shadow_layout,
             sampler,
+            tex_sampler,
+            no_textures,
         }
     }
 }
@@ -214,6 +324,8 @@ impl Gpu {
             n: [0.0, 0.0, 1.0],
             color: [0.0; 4],
             one_sided: 0.0,
+            uv: [0.0; 2],
+            layer: -1.0,
         }; 3];
         let data: &[Vertex3] = if vertices.is_empty() { &zero } else { vertices };
         GpuMesh3 {
@@ -228,11 +340,27 @@ impl Gpu {
         }
     }
 
-    /// Dessine une image 3D (ombre puis scène) et la relit.
+    /// Envoie au GPU les couches de textures d'une scène (`layers[i]` : niveaux de mipmap de la
+    /// couche `i`, carrés de côté `side`). Aucune couche, ou plus que le GPU n'en accepte : rien,
+    /// la scène garde ses couleurs (REQ-11).
+    pub fn upload_textures_3d(&self, side: u32, layers: &[Vec<Vec<u8>>]) -> Option<GpuTextures3> {
+        let limits = self.device().limits();
+        if layers.is_empty()
+            || layers.len() as u32 > limits.max_texture_array_layers
+            || side > limits.max_texture_dimension_2d
+        {
+            return None;
+        }
+        Some(texture_array(self.device(), self.queue(), side, layers))
+    }
+
+    /// Dessine une image 3D (ombre puis scène) et la relit ; `textures` : tableau de textures de
+    /// la scène, s'il y en a.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn render_3d(
         &self,
         meshes: &[&GpuMesh3],
+        textures: Option<&GpuTextures3>,
         frame: &Frame3d,
         width: u32,
         height: u32,
@@ -308,6 +436,16 @@ impl Gpu {
                 wgpu::BindGroupEntry {
                     binding: 2,
                     resource: wgpu::BindingResource::Sampler(&p3.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(
+                        &textures.unwrap_or(&p3.no_textures).view,
+                    ),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::Sampler(&p3.tex_sampler),
                 },
             ],
         });

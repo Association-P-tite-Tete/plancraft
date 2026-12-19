@@ -58,8 +58,11 @@ pub struct Part {
     pub look: Option<Look>,
     pub positions: Vec<P3>,
     pub triangles: Vec<[u32; 3]>,
-    /// Coordonnées de texture par sommet (objet importé texturé) ; vide : aucune.
+    /// Coordonnées de texture par sommet (objet importé texturé, ou finition texturée en nombre
+    /// de motifs, S06.9) ; vide : aucune.
     pub uvs: Vec<[f32; 2]>,
+    /// Texture de la finition (S06.9) ; absente : couleur seule.
+    pub texture: Option<plancraft_commands::material::TextureInfo>,
 }
 
 /// Matériau d'origine d'un morceau (S12.5/REQ-11).
@@ -90,6 +93,7 @@ impl Part {
             positions: Vec::new(),
             triangles: Vec::new(),
             uvs: Vec::new(),
+            texture: None,
         }
     }
 
@@ -276,6 +280,7 @@ fn merge(boxes: &[[P3; 2]]) -> Option<[P3; 2]> {
 pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
     let mut parts = Vec::new();
     for level in p.levels.iter().filter(|l| view.shows(l.id)) {
+        let first = parts.len();
         walls(p, level, &mut parts);
         slabs(p, level, &mut parts);
         stairs(p, level, &mut parts);
@@ -286,6 +291,9 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         roofs(p, level, &mut parts);
         worktops(p, level, &mut parts);
         appliances(p, level, &mut parts);
+        for part in &mut parts[first..] {
+            texture_part(p, level, part);
+        }
     }
     parts.retain(|part| !part.is_empty());
     let boxes: Vec<[P3; 2]> = parts.iter().map(Part::bbox).collect();
@@ -1034,6 +1042,46 @@ fn appliances(_p: &Project, level: &Level, parts: &mut Vec<Part>) {
         }
         parts.push(part);
     }
+}
+
+/// Coordonnées d'un sommet sur le plan de sa face, en mm (S06.9/REQ-03) : le long du mur depuis
+/// son départ et en hauteur depuis le pied du niveau ; en plan (x, y) pour un sol, un plafond
+/// (rampant compris, projeté) ou un plancher.
+pub fn face_coords(level: &Level, part: &Part, q: P3, types: &[plancraft_model::WallType]) -> [f64; 2] {
+    if matches!(part.face, Some("left" | "right")) {
+        if let Some(w) = level.walls.iter().find(|w| w.id == part.object_id) {
+            let f = WallFrame::of(w, types);
+            let u = (q[0] - f.origin[0]) * f.d[0] + (q[1] - f.origin[1]) * f.d[1];
+            return [u, q[2] - level.elevation];
+        }
+    }
+    [q[0], q[1]]
+}
+
+/// Coordonnées de texture d'une face : décalage, rotation puis côté du motif (S06.9/REQ-04,
+/// REQ-05). En nombre de motifs : 1 = un motif.
+pub fn texture_uv(c: [f64; 2], t: &plancraft_model::TextureTransform, side_mm: f64) -> [f32; 2] {
+    let side = t.scale_mm.unwrap_or(side_mm).max(1.0);
+    let (x, y) = (c[0] - t.offset_mm[0], c[1] - t.offset_mm[1]);
+    let (s, k) = (-t.rotation_deg).to_radians().sin_cos();
+    [((x * k - y * s) / side) as f32, ((x * s + y * k) / side) as f32]
+}
+
+/// Texture et coordonnées d'une finition texturée (S06.9) ; les autres morceaux ne changent pas.
+fn texture_part(p: &Project, level: &Level, part: &mut Part) {
+    let (Some(face), Some(Look::Finish(m))) = (part.face, &part.look) else {
+        return;
+    };
+    let Some(tex) = plancraft_commands::material::texture(p, m) else {
+        return;
+    };
+    let t = plancraft_commands::material::texture_transform(p, part.object_id, face);
+    part.uvs = part
+        .positions
+        .iter()
+        .map(|q| texture_uv(face_coords(level, part, *q, &p.wall_types), &t, tex.side_mm))
+        .collect();
+    part.texture = Some(tex);
 }
 
 /// Couleur de la finition d'une face, si elle en a une (S06.7).
