@@ -5653,8 +5653,8 @@ entre de plus de 1 mm dans un mur est posé quand même, avec l'avertissement
 
 **read** : Contrôle les évacuations : pentes hors de la plage du référentiel, contre-pentes, diamètres trop petits.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`)
-- Story : S09.2
+- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`) ; une règle de pente sans maximum ne produit pas de `slope_high` ; une règle de diamètre sans minimum par appareil (`sizing: to_verify`) ne produit pas de `diameter_small` et ajoute l'avertissement `diameter_to_verify` (aussi en sortie de `plumb.pipe.create` et `plumb.pipe.update`, qui ne proposent alors pas de diamètre)
+- Story : S09.2, S18.6
 
 Entrée :
 
