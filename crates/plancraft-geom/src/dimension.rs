@@ -1077,7 +1077,7 @@ pub fn elevation_with(
     let objects: Vec<_> = d
         .lines
         .iter()
-        .filter(|l| l.kind != LineKind::Level && l.object_id.is_some())
+        .filter(|l| !matches!(l.kind, LineKind::Level | LineKind::Hidden) && l.object_id.is_some())
         .collect();
     if objects.is_empty() {
         let mut d = Dimensions {
