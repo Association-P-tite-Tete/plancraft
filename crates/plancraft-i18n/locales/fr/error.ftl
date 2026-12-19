@@ -84,7 +84,11 @@ error-invalid-continuation = La reprise de la demande de validation est invalide
 error-project-changed = Le projet a changé depuis la demande de validation : une nouvelle demande est posée.
 error-test-failure = Échec simulé à l'étape { $step }.
 error-parcel-not-closed = Le contour saisi par cotes ne se referme pas : écart de { $gap_mm } mm (tolérance { $tolerance_mm } mm).
-error-parcel-not-found = Le projet n'a pas de parcelle.
+error-parcel-not-found = { $source ->
+    [cadastre] Aucune parcelle du cadastre ne correspond à « { $query } ».
+   *[other] Le projet n'a pas de parcelle.
+}
+error-cadastre-unreachable = Le service du cadastre ({ $service }) ne répond pas : vérifiez la connexion à Internet, puis réessayez.
 error-invalid-length = Valeur « { $text } » illisible : tape une longueur positive ou un calcul simple, par exemple 350-7 ou 120/2.
 error-phase-not-applicable = L'objet « { $object_id } » ne porte pas de phase ici : une pièce suit ses murs, un plancher lié au niveau ou à une pièce ne se supprime pas.
 error-device-not-found = L'appareil électrique « { $device_id } » n'existe pas.
@@ -158,7 +162,9 @@ error-unknown-locale = La locale « { $locale } » n'est pas disponible (langues
 error-invalid-value = La valeur « { $value } » est illisible : nombre, date ISO 8601 (AAAA-MM-JJ) ou code de devise ISO 4217 attendu.
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
+error-render-too-large = Rendu trop grand : { $width } × { $height } pixels demandés, { $max_width } × { $max_height } au plus.
 error-unknown-trade = L'outil « { $tool } » de la commande « { $command } » déclare un métier inconnu : « { $trade } ».
 error-unknown-icon = L'outil « { $tool } » de la commande « { $command } » déclare une icône absente du manifeste : « { $icon } ».
 error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande « { $command } »).
+error-tool-not-found = Aucun outil « { $tool } » au registre.
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
