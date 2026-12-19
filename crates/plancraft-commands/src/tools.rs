@@ -129,6 +129,10 @@ pub const TOOLS: &[ToolSpec] = &[
         Advanced,
     ),
     tool("stair", "stair.create", "structure", "stair", 60, Simple),
+    with(
+        tool("roof", "roof.generate", "structure", "roof", 70, Simple),
+        r#"{"shape": "gable"}"#,
+    ),
     // Ouvertures
     key(
         tool("door", "door.place", "openings", "door", 10, Simple),
@@ -228,6 +232,25 @@ pub const TOOLS: &[ToolSpec] = &[
         "kitchen_bath",
         "worktop",
         20,
+        Simple,
+    ),
+    with(
+        tool(
+            "cutout",
+            "kitchen.cutout.add",
+            "kitchen_bath",
+            "cutout",
+            24,
+            Simple,
+        ),
+        r#"{"kind": "sink", "width": 800.0, "depth": 450.0}"#,
+    ),
+    tool(
+        "backsplash",
+        "kitchen.backsplash.create",
+        "kitchen_bath",
+        "backsplash",
+        26,
         Simple,
     ),
     tool(
