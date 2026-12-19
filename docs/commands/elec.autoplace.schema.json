@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose les prises, points lumineux et commandes qui manquent dans les pièces pour atteindre les minimums de la règle, sans toucher aux appareils existants.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "room_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "AutoKind": {
+        "description": "Sorte d'appareil posable.",
+        "enum": [
+          "socket",
+          "light",
+          "switch"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "device_ids": {
+        "description": "Identifiants imposés, dans l'ordre de pose (rejeu) ; par défaut des nouveaux.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "kinds": {
+        "description": "Sortes posées ; absentes : prises, points lumineux et commandes.",
+        "items": {
+          "$ref": "#/$defs/AutoKind"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "room_ids": {
+        "description": "Pièces visées ; absentes : toutes les pièces du projet.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "AutoplaceInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "AutoKind": {
+        "description": "Sorte d'appareil posable.",
+        "enum": [
+          "socket",
+          "light",
+          "switch"
+        ],
+        "type": "string"
+      },
+      "Placed": {
+        "properties": {
+          "device_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/$defs/AutoKind"
+          }
+        },
+        "required": [
+          "device_id",
+          "room_id",
+          "type"
+        ],
+        "type": "object"
+      },
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "placed": {
+        "items": {
+          "$ref": "#/$defs/Placed"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "description": "`insufficient_wall_space` par pièce trop petite ; `rule_unverified` si la règle n'est pas\nvérifiée ; `rule_missing_for_country` sans règle.",
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "placed",
+      "warnings"
+    ],
+    "title": "AutoplaceOutput",
+    "type": "object"
+  },
+  "title": "elec.autoplace"
+}

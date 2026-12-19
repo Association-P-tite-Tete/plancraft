@@ -387,7 +387,11 @@ fn outside_room(id: ProjectId) -> Warning {
     }
 }
 
-fn restore_inverse(doc: String, level_id: ProjectId, devices: Vec<ElecDevice>) -> Inverse {
+pub(crate) fn restore_inverse(
+    doc: String,
+    level_id: ProjectId,
+    devices: Vec<ElecDevice>,
+) -> Inverse {
     Inverse::new(
         ElecRestore::NAME,
         RestoreInput {
@@ -461,7 +465,7 @@ fn hanging_height(
 
 /// Hauteur et suspension d'un appareil (REQ-05) : au plafond, la hauteur se calcule (une
 /// hauteur donnée est refusée) ; au mur, la hauteur donnée ou celle du type, sans suspension.
-fn heights(
+pub(crate) fn heights(
     command: &str,
     p: &Project,
     level: &Level,

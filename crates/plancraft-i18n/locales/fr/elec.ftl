@@ -63,6 +63,7 @@ elec-circuit-update-summary = Modifie un circuit : usage, section, calibre, diff
 elec-circuit-delete-summary = Supprime un circuit ; son numéro n'est pas redonné.
 elec-circuit-assign-summary = Rattache des appareils à un circuit ; un appareil déjà rattaché quitte son circuit.
 elec-circuit-unassign-summary = Détache des appareils de leur circuit.
+elec-autoplace-summary = Pose les prises, points lumineux et commandes qui manquent dans les pièces pour atteindre les minimums de la règle, sans toucher aux appareils existants.
 elec-check-summary = Contrôle l'installation électrique dessinée par rapport aux règles du pays à la date du projet : équipement des pièces, circuits spécialisés, points par circuit, protections.
 elec-check-finding-sockets = La pièce a moins de prises que le minimum demandé pour son usage et sa surface.
 elec-check-finding-worktop-sockets = La cuisine a moins de prises au-dessus du plan de travail que le minimum demandé.

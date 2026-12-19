@@ -1129,6 +1129,12 @@ projet en a plusieurs (`2.C3`).
 - Erreurs : `doc_not_found`, `level_not_found`
 - Story : S08.4
 
+## elec.autoplace
+
+- En bref : entrée `{doc, room_ids?, kinds?: ["socket"|"light"|"switch"], device_ids?}` (défaut : toutes les pièces, toutes les sortes) ; pose les prises, points lumineux et commandes qui manquent pour atteindre les minimums de `<pays>.electrical.rooms` à la date de référence ; les appareils existants sont comptés, jamais déplacés ; prises réparties le long des faces de mur de la pièce (pas de 100 mm, 300 mm des bouts de mur, hors baies à 100 mm près et hors débattement des portes, 500 mm entre appareils ; en cuisine les prises du plan de travail d'abord, à 1 100 mm) ; point lumineux au plafond au point d'étiquette ou au centre ; une commande à 150 mm de chaque porte, côté poignée ; sortie `{placed: [{device_id, room_id, type}], warnings}` (`insufficient_wall_space` avec `room_id`, `rule_unverified`, `rule_missing_for_country`) ; `device_ids` imposés à l'enregistrement pour un rejeu exact ; inverse : `elec.restore` par niveau touché (dans un `command.sequence` s'il y en a plusieurs)
+- Erreurs : `doc_not_found`, `room_not_found` (`/room_ids/i`)
+- Story : S08.6
+
 # Domaine object : Objets
 
 Accès à un objet quelconque du projet par son identifiant, quelle que soit sa catégorie ;

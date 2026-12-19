@@ -33,6 +33,7 @@
     "dimension.temporary": "simple",
     "dimension.update": "advanced",
     "door.place": "simple",
+    "elec.autoplace": "simple",
     "elec.check": "advanced",
     "elec.circuit.assign": "advanced",
     "elec.circuit.create": "advanced",
