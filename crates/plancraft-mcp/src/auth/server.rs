@@ -261,6 +261,7 @@ pub async fn guard(
     next: axum::middleware::Next,
 ) -> Response<Body> {
     let Some(token) = bearer(&req).map(str::to_owned) else {
+        drain(req).await;
         return unauthorized(verifier.config(), None);
     };
     let v = verifier.clone();
@@ -270,8 +271,20 @@ pub async fn guard(
         .unwrap_or_else(|e| Err(AuthError::new("internal_error", e.to_string())));
     match checked {
         Ok(_) => next.run(req).await,
-        Err(e) => unauthorized(verifier.config(), Some(&e)),
+        Err(e) => {
+            drain(req).await;
+            unauthorized(verifier.config(), Some(&e))
+        }
     }
+}
+
+/// Corps lu au plus avant un refus : une requête refusée sans lire son corps fait fermer la
+/// connexion avec des données non lues, ce que Windows signale au client par une connexion
+/// interrompue (RST) au lieu de la réponse 401.
+const DRAIN_LIMIT: usize = 1 << 20;
+
+async fn drain(req: Request<Body>) {
+    let _ = axum::body::to_bytes(req.into_body(), DRAIN_LIMIT).await;
 }
 
 #[cfg(test)]
