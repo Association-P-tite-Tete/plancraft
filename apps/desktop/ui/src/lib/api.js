@@ -35,5 +35,6 @@ export const api = {
   switchVariant: (variantId) => backend.call("ui_switch_variant", { variantId }),
   compareVariants: (variantIds, width, height) =>
     backend.call("ui_compare_variants", { variantIds, width, height }),
+  replaceAll: (target, scope) => backend.call("ui_replace_all", { target, scope }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };

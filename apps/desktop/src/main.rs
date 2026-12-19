@@ -151,6 +151,8 @@ struct UiState {
     selection_count: usize,
     /// Variantes du projet (S13.3/REQ-05), pour le sélecteur et la comparaison.
     variants: Option<Value>,
+    /// « Remplacer partout » pour la sélection (S14.6).
+    replace: Option<plancraft_desktop::replace::Options>,
 }
 
 #[tauri::command]
@@ -174,6 +176,11 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
         },
         selection_count,
         variants: if open { d.variants().ok() } else { None },
+        replace: if open {
+            d.replace_options().ok().flatten()
+        } else {
+            None
+        },
     })
 }
 
@@ -321,6 +328,18 @@ fn ui_save_block(shell: tauri::State<'_, Arc<Shell>>, name: String) -> Result<Va
     r.map_err(err)
 }
 
+/// Remplace le modèle de la sélection partout dans la portée choisie (S14.6).
+#[tauri::command]
+fn ui_replace_all(
+    shell: tauri::State<'_, Arc<Shell>>,
+    target: String,
+    scope: String,
+) -> Result<Value, String> {
+    let r = shell.desktop().replace_all(&target, &scope);
+    shell.refresh();
+    r.map_err(err)
+}
+
 #[tauri::command]
 fn ui_action(app: tauri::AppHandle, name: String) {
     actions::run(&app, &name);
@@ -394,6 +413,7 @@ fn main() {
             ui_save_block,
             ui_switch_variant,
             ui_compare_variants,
+            ui_replace_all,
             ui_action
         ])
         .setup(move |app| {
