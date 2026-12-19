@@ -159,6 +159,9 @@ pub struct Project {
     /// le reste du projet est la variante courante.
     #[serde(default, skip_serializing_if = "crate::variant::Variants::is_empty")]
     pub variants: crate::variant::Variants,
+    /// Désordres constatés en visite (S21.3), repérés sur le plan des niveaux.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub defects: Vec<crate::Defect>,
     /// Données d'outils tiers, conservées sans être interprétées.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extensions: Extensions,
@@ -2134,6 +2137,7 @@ impl Project {
             prices: Vec::new(),
             imported_items: Vec::new(),
             variants: crate::variant::Variants::default(),
+            defects: Vec::new(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }

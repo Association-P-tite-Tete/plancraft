@@ -755,6 +755,119 @@
       ],
       "type": "string"
     },
+    "Defect": {
+      "additionalProperties": false,
+      "description": "Désordre repéré sur un niveau.",
+      "properties": {
+        "comment": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/DefectKind"
+        },
+        "level_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "number": {
+          "description": "Numéro du repère, à partir de 1 : le plus grand du projet plus un.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "photos": {
+          "description": "Photos : ressources du projet (empreintes SHA-256), dans l'ordre.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "position": {
+          "description": "Position en plan, en mm.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "severity": {
+          "description": "Gravité : 1 (mineure), 2 (moyenne), 3 (grave).",
+          "format": "uint8",
+          "maximum": 3,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "view_dir_deg": {
+          "description": "Direction de prise de vue en plan, en degrés dans `[0, 360)`, sens trigonométrique depuis\nl'axe +X du plan.",
+          "format": "double",
+          "maximum": 360.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "level_id",
+        "position",
+        "kind",
+        "severity"
+      ],
+      "type": "object"
+    },
+    "DefectKind": {
+      "description": "Type de désordre.",
+      "oneOf": [
+        {
+          "const": "crack",
+          "description": "Fissure.",
+          "type": "string"
+        },
+        {
+          "const": "damp",
+          "description": "Humidité, infiltration, condensation.",
+          "type": "string"
+        },
+        {
+          "const": "alignment",
+          "description": "Défaut d'aplomb, de niveau ou de planéité.",
+          "type": "string"
+        },
+        {
+          "const": "mould",
+          "description": "Moisissures, champignons.",
+          "type": "string"
+        },
+        {
+          "const": "wood",
+          "description": "Insectes xylophages, pourriture du bois.",
+          "type": "string"
+        },
+        {
+          "const": "equipment",
+          "description": "Équipement défectueux (électricité, plomberie, chauffage).",
+          "type": "string"
+        },
+        {
+          "const": "other",
+          "description": "Autre.",
+          "type": "string"
+        }
+      ]
+    },
     "Designer": {
       "additionalProperties": false,
       "description": "Concepteur du projet (S01.6/REQ-06).",
@@ -5234,6 +5347,13 @@
     "created_at": {
       "$ref": "#/$defs/Timestamp",
       "description": "Date de création (UTC)."
+    },
+    "defects": {
+      "description": "Désordres constatés en visite (S21.3), repérés sur le plan des niveaux.",
+      "items": {
+        "$ref": "#/$defs/Defect"
+      },
+      "type": "array"
     },
     "dimensions": {
       "additionalProperties": {

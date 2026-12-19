@@ -147,3 +147,5 @@ error-cutout-not-found = La découpe « { $cutout_id } » n'existe pas.
 error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop_id } ».
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
+error-defect-not-found = Le désordre « { $defect_id } » n'existe pas.
+error-unsupported-image = Le fichier « { $path } » n'est pas une image reconnue (PNG, JPEG, WebP, TIFF).

@@ -399,11 +399,15 @@ impl CommandInfo for AssetRemove {
 impl Mutation<Workspace> for AssetRemove {
     fn run(&self, input: RemoveInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
         let d = ws.doc_mut(&input.doc)?;
-        // asset_in_use : texture d'un matériau du projet (S06.7).
+        // asset_in_use : texture d'un matériau du projet (S06.7) ou photo d'un désordre (S21.3).
         if d.project
             .materials
             .iter()
             .any(|m| m.texture_asset.as_deref() == Some(input.asset_id.as_str()))
+            || d.project
+                .defects
+                .iter()
+                .any(|x| x.photos.contains(&input.asset_id))
         {
             return Err(CommandError::new("asset_in_use")
                 .param("asset_id", input.asset_id.clone())

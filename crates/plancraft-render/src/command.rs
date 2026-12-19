@@ -477,6 +477,8 @@ fn plan_drawing_framed<'w>(
     scene
         .items
         .extend(crate::annotation::plan_items(p, v.scale, &v.hidden_layers));
+    // Désordres de visite (S21.3).
+    scene.items.extend(crate::defect::plan_items(p, v.scale));
     // Repères des objets numérotés par les nomenclatures (S17.3/REQ-06).
     scene.items.extend(crate::schedule::plan_items(
         &shown,
@@ -698,6 +700,8 @@ pub fn registry() -> Registry<Workspace> {
     reg.register_query(ViewRender::new(Adapter::Auto))
         .expect("view.render valide");
     reg.register_query(View3dPick).expect("view.3d.pick valide");
+    reg.register_query(crate::visit::VisitReport)
+        .expect("visit.report valide");
     reg.register_query(crate::pdf::ExportPdf)
         .expect("export.pdf valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
