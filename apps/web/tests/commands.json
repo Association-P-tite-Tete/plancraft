@@ -18,6 +18,8 @@
     "block.list",
     "block.place",
     "block.save",
+    "carrez.certificate",
+    "carrez.report",
     "ceiling.below",
     "ceiling.height_at",
     "ceiling.set",
