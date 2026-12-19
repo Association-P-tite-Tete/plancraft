@@ -14,7 +14,7 @@
 
 <section class="inspector" aria-label={t("inspector-title")}>
   <h2>{t("inspector-title")}</h2>
-  <Inspector form={app.inspector} selected={app.selection_count} {t} {run} />
+  <Inspector form={app.inspector} selected={app.selection_count} phases={app.status.phases} {t} {run} />
 </section>
 <section class="library" aria-label={t("panel-library-title")}>
   <h2>{t("panel-library-title")}</h2>

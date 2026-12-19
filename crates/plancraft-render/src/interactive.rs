@@ -82,6 +82,7 @@ impl PlanFrame {
 
 /// Image de la vue plan `view_id` du document, à la taille `viewport` (pixels physiques), sans
 /// recadrage : la vue garde son centre et son zoom.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn plan_frame(
     renderer: &mut PlanRenderer,
     ws: &Workspace,
@@ -104,6 +105,44 @@ pub fn plan_frame(
     let image = renderer.render_full(&d.scene, &d.view, d.level, d.ghost, &d.underlays);
     Ok(PlanFrame {
         image,
+        view: d.view,
+        level: d.level,
+        scene: d.scene,
+    })
+}
+
+/// Dessine la vue plan `view_id` du document dans le canevas du navigateur (S14.2/REQ-05) ;
+/// rend la vue et la scène pour retrouver les objets (l'image reste vide : rien n'est relu).
+#[cfg(target_arch = "wasm32")]
+pub fn present_plan(
+    renderer: &mut PlanRenderer,
+    canvas: &mut crate::gpu::Canvas,
+    ws: &Workspace,
+    doc: &str,
+    view_id: &str,
+    viewport: [u32; 2],
+) -> Result<PlanFrame, CommandError> {
+    let input = RenderInput {
+        doc: doc.to_owned(),
+        view: view_id.to_owned(),
+        level_id: None,
+        bbox: None,
+        object_ids: None,
+        width: Some(viewport[0]),
+        height: Some(viewport[1]),
+        labels: false,
+    };
+    let viewport = [viewport[0].max(1), viewport[1].max(1)];
+    let d = plan_drawing_as_set(ws, &input, viewport)?;
+    renderer
+        .present(canvas, &d.scene, &d.view, d.level, d.ghost, &d.underlays)
+        .map_err(|e| CommandError::new("render_unavailable").param("detail", e.to_string()))?;
+    Ok(PlanFrame {
+        image: Image {
+            width: 0,
+            height: 0,
+            rgba: Vec::new(),
+        },
         view: d.view,
         level: d.level,
         scene: d.scene,

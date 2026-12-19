@@ -8,3 +8,11 @@ legend-phase-demolished = À démolir
 legend-phase-new = Neuf
 legend-create-summary = Pose une légende vivante des symboles présents dans la vue, avec leur nombre si demandé.
 legend-title = Légende
+
+# Légende des phases dans l'interface (S14.12)
+legend-phase-overlay = Superposé
+legend-phase-show = Phases
+legend-phase-show-hint = Afficher la légende des phases
+legend-phase-view-hint = Montrer cet état dans la vue
+legend-phase-tool = Objet créé : { $state }
+legend-phase-state = État : { $state }
