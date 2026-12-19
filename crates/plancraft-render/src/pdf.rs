@@ -258,6 +258,7 @@ pub(crate) fn layer_key(category: &str) -> &str {
         "annotation_mark" => "annotation",
         "takeoff_area" | "takeoff_length" | "takeoff_label" => "takeoff",
         "height_threshold" => "room",
+        "site_building" => "parcel",
         other => other,
     }
 }

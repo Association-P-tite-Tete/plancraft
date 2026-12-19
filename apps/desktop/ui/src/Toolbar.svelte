@@ -7,10 +7,9 @@
   import PhaseLegend from "../../../shared/ui/phase/PhaseLegend.svelte";
 
   let { state, t, run } = $props();
-  const tools = [
-    { name: "select", icon: "select" },
-    { name: "wall", icon: "wall" },
-  ];
+  // Les outils de dessin sont dans le rail des métiers (S14.9) ; la barre garde la sélection
+  // et rappelle l'outil actif.
+  const tools = [{ name: "select", icon: "select" }];
   let open = $derived(Boolean(state.status.project));
   // S14.3/REQ-03 : seuls les outils du profil du mode sont montrés.
   let shown = $derived(tools.filter((tool) => !state.status.tools || state.status.tools.includes(tool.name)));
@@ -82,7 +81,12 @@
   onView={(phase) => run(api.setViewPhase(phase))}
 />
 <span class="spacer"></span>
-{#if state.status.tool === "wall"}
+{#if state.status.tool !== "select"}
+  <span class="active-tool" data-active-tool={state.status.tool}>
+    {t("tool-active", { tool: t(`tool-${state.status.tool}`) })}
+  </span>
+{/if}
+{#if state.status.tool === "wall" || state.status.tool === "partition"}
   <span class="hint">{t("tool-wall-hint")}</span>
 {:else if state.status.tool === "place"}
   <span class="hint" data-hint="place">{t("tool-place-hint")}</span>
@@ -105,5 +109,6 @@
   .group { display: flex; gap: 2px; }
   .variant { display: inline-flex; align-items: center; gap: 6px; }
   .level { display: inline-flex; align-items: center; gap: 6px; }
+  .active-tool { font-weight: 600; margin-right: 8px; }
   .hint { color: var(--muted); font-size: 12px; margin-right: 12px; }
 </style>
