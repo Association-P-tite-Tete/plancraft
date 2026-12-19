@@ -265,6 +265,9 @@ fn req14_assistant_calls_reach_the_log_and_the_view() {
         (last.command.as_str(), last.origin),
         ("wall.create", LogOrigin::Mcp)
     );
+    // S14.11/REQ-02 : l'opération de l'assistant porte son étiquette dans le journal.
+    let op = &d.journal_rows(0, 1)[0];
+    assert_eq!((op.command.as_str(), op.origin), ("wall.create", "agent"));
     assert!(d.generation() > g0);
     d.stop_bridge(bridge);
 }
@@ -858,4 +861,57 @@ fn outils_cuisine_et_toiture() {
     let text = roofs.to_string();
     assert!(text.contains("gable") && text.contains("35"), "{text}");
     assert_eq!(d.selection().unwrap().selection[0].category, "roof");
+}
+
+#[test]
+fn s14_11_journal_survol_et_retour_cible() {
+    let _g = gpu();
+    let dir = Dir::new("journal");
+    let mut d = app(&dir);
+    d.new_project("Journal").unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    let level = d.levels().unwrap()["active"].clone();
+    let mut ids = Vec::new();
+    for i in 0..3 {
+        let y = 3000.0 * f64::from(i);
+        let out = d
+            .execute(
+                "wall.create",
+                json!({ "doc": doc, "level_id": level, "points": [[0.0, y], [4000.0, y]] }),
+            )
+            .unwrap();
+        ids.push(out["wall_ids"][0].as_str().unwrap().to_owned());
+    }
+    // REQ-01 : la plus récente en tête, commande, résumé traduit, origine.
+    let rows = d.journal_rows(0, 100);
+    assert_eq!(rows.len(), 3);
+    assert_eq!(d.status().history_len, 3);
+    assert!(rows
+        .iter()
+        .all(|r| r.command == "wall.create" && r.origin == "user"));
+    assert_eq!(
+        rows[0].summary,
+        "Trace des murs droits suivant une ligne de points"
+    );
+    // REQ-06 : survol de la deuxième opération → son mur est surligné.
+    let hovered = d.hover_op(Some(&rows[1].op_id));
+    assert!(hovered.iter().any(|h| h.to_string() == ids[1]));
+    assert!(!hovered.iter().any(|h| h.to_string() == ids[0]));
+    render(&mut d);
+    assert!(d.hover_op(None).is_empty());
+    // REQ-04 : revenir à la première opération : il reste un mur.
+    let first = rows[2].op_id.clone();
+    let out = d.undo_to(&first).unwrap();
+    assert_eq!(out["undone"].as_array().unwrap().len(), 2);
+    assert_eq!(walls(&mut d).len(), 1);
+    let rows = d.journal_rows(0, 100);
+    assert_eq!(
+        rows.iter().map(|r| r.undone).collect::<Vec<_>>(),
+        [true, true, false]
+    );
+    assert_eq!(d.status().history_applied, 1);
+    // REQ-05 : opération inconnue, rien n'est annulé.
+    assert_eq!(d.undo_to("inconnu").unwrap_err().code, "op_not_found");
+    assert_eq!(walls(&mut d).len(), 1);
+    assert!(d.strings().contains_key("journal-back-here"));
 }

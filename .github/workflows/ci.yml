@@ -149,6 +149,43 @@ jobs:
             /tmp/verapdf/verapdf --flavour 2b --format text "$f" | grep -q '^PASS'
           done
 
+  # Corpus d'interopérabilité et allers-retours (S12.9) : chaque fichier de tests/corpus/ lu par
+  # son lecteur, licences contrôlées, projets de référence exportés puis relus (.plancraft, JSON,
+  # DXF, glTF, OBJ ; IFC relu par IfcOpenShell), écarts listés dans le résumé du job, puis
+  # validateurs officiels ou indépendants sur chaque fichier exporté (REQ-06). IfcOpenShell,
+  # ifctester, ezdxf et gltf-validator sont des outils de CI, jamais liés au produit.
+  interop:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Corpus et allers-retours
+        run: cargo test -p plancraft-io --test corpus --test roundtrip
+      - name: Rapport des allers-retours (REQ-05)
+        if: always()
+        run: |
+          { echo "### Allers-retours et corpus (tolérances 1 mm, 0,01 m²)"; echo; cat target/tmp/interop/*.md 2>/dev/null || echo "aucun rapport"; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install ifcopenshell==0.9.0.post1 ifctester==0.9.0 pytest ezdxf==1.4.5
+      - name: Comparateur IFC (tolérances et rapport)
+        run: python3 scripts/ci/interop_ifc.py --self-test
+      - name: Aller-retour IFC relu par IfcOpenShell
+        run: python3 scripts/ci/interop_ifc.py target/tmp/interop | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: IFC exportés validés (schéma, IDS, géométrie)
+        run: for f in target/tmp/interop/*.ifc; do python3 scripts/ci/check_ifc.py "$f" data/ids/export-ifc.ids; done
+      - name: DXF exportés audités par ezdxf
+        run: python3 scripts/ci/interop_dxf.py target/tmp/interop | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm install --no-save --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
+      - name: glTF exportés et du corpus validés par le validateur Khronos
+        run: node scripts/ci/interop_gltf.cjs target/tmp/interop tests/corpus/gltf | tee -a "$GITHUB_STEP_SUMMARY"
+
   # Application de bureau (S14.1) : workspace à part (apps/desktop), panneaux Svelte testés, paquets
   # des trois systèmes produits à chaque PR (REQ-01) et essai de démarrage réel (REQ-02 à REQ-07,
   # REQ-09) : sous Linux dans Xvfb avec un scénario souris et clavier, sous macOS sans scénario.
@@ -233,13 +270,13 @@ jobs:
   # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.
   rust:
     if: always()
-    needs: [build, wasm32, ifc, dxf, gltf, pdf, desktop]
+    needs: [build, wasm32, ifc, dxf, gltf, pdf, interop, desktop]
     runs-on: ubuntu-latest
     steps:
       - name: Résultat des jobs Rust
         run: |
-          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, dxf: ${{ needs.dxf.result }}, gltf: ${{ needs.gltf.result }}, pdf: ${{ needs.pdf.result }}, desktop: ${{ needs.desktop.result }}"
-          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.dxf.result }}" = "success" && test "${{ needs.gltf.result }}" = "success" && test "${{ needs.pdf.result }}" = "success" && test "${{ needs.desktop.result }}" = "success"
+          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, dxf: ${{ needs.dxf.result }}, gltf: ${{ needs.gltf.result }}, pdf: ${{ needs.pdf.result }}, interop: ${{ needs.interop.result }}, desktop: ${{ needs.desktop.result }}"
+          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.dxf.result }}" = "success" && test "${{ needs.gltf.result }}" = "success" && test "${{ needs.pdf.result }}" = "success" && test "${{ needs.interop.result }}" = "success" && test "${{ needs.desktop.result }}" = "success"
 
   stories:
     runs-on: ubuntu-latest
