@@ -345,7 +345,7 @@ impl Session<Workspace> for ArchiveRestore {
             .env()
             .data_read(&key)
             .map_err(|_| not_found(&input.archive_id))?;
-        let (mut document, warnings, _) = load_document(&bytes, &key)?;
+        let (mut document, warnings, _, _) = load_document(&bytes, &key)?;
         // La récupération reprend le travail sur le même fichier ; une archive datée s'ouvre
         // sans fichier, pour ne pas écraser la version courante par mégarde.
         if recovery {

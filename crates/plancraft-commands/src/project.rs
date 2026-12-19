@@ -27,6 +27,10 @@ pub trait Env: Send + Sync {
     fn read_file(&self, path: &str) -> Result<Vec<u8>, IoError> {
         Err(IoError::unsupported(path))
     }
+    /// Le fichier `path` existe chez l'hôte (projets récents, S25.1/REQ-04).
+    fn file_exists(&self, path: &str) -> bool {
+        self.read_file(path).is_ok()
+    }
     /// Écrit un fichier de façon sûre : jamais de fichier cible à moitié écrit (S01.2/REQ-06).
     fn write_file_atomic(&self, path: &str, bytes: &[u8]) -> Result<(), IoError> {
         let _ = bytes;
@@ -234,6 +238,10 @@ impl Env for SystemEnv {
 
     fn read_file(&self, path: &str) -> Result<Vec<u8>, IoError> {
         std::fs::read(path).map_err(|e| crate::fs::io_error(path, &e))
+    }
+
+    fn file_exists(&self, path: &str) -> bool {
+        std::path::Path::new(path).is_file()
     }
 
     fn write_file_atomic(&self, path: &str, bytes: &[u8]) -> Result<(), IoError> {
@@ -597,6 +605,33 @@ pub struct NewInput {
     /// Gabarit de départ (S01.6) : `maison-individuelle` ou identifiant d'un gabarit de
     /// l'utilisateur (`template.list`).
     pub template_id: Option<String>,
+    /// Niveaux à créer (S25.1/REQ-11) : niveaux hors sol, rez-de-chaussée compris, et cave.
+    #[serde(default)]
+    pub levels: Option<NewLevels>,
+    /// Unités d'affichage (S25.1/REQ-08) ; par défaut celles du pays. Le fichier garde des
+    /// millimètres (INV-8).
+    #[serde(default)]
+    pub units: Option<NewUnits>,
+}
+
+/// Niveaux d'un nouveau projet (S25.1/REQ-11).
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NewLevels {
+    /// Niveaux hors sol, rez-de-chaussée compris (1 à 5).
+    #[schemars(range(min = 1, max = 5))]
+    pub count: u8,
+    /// Ajouter une cave sous le rez-de-chaussée.
+    #[serde(default)]
+    pub basement: bool,
+}
+
+/// Unités d'affichage d'un nouveau projet ; un champ absent garde la valeur du pays.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NewUnits {
+    pub length: Option<plancraft_model::LengthUnit>,
+    pub area: Option<plancraft_model::AreaUnit>,
 }
 
 /// Sortie de `project.new`.
@@ -661,9 +696,93 @@ impl Session<Workspace> for ProjectNew {
         if input.template_id.is_none() || input.country.is_some() || input.language.is_some() {
             crate::locale::initial(ws.referential(), &mut project);
         }
+        if let Some(levels) = &input.levels {
+            add_levels(ws, &mut project, levels);
+        }
+        if let Some(units) = &input.units {
+            if let Some(l) = units.length {
+                project.display_units.length = l;
+            }
+            if let Some(a) = units.area {
+                project.display_units.area = a;
+            }
+        }
         let project_id = project.id;
         let doc = ws.insert(crate::template::document(project, assets));
         Ok(NewOutput { doc, project_id })
+    }
+}
+
+/// Complète les niveaux d'un nouveau projet (S25.1/REQ-11) : étages ajoutés au-dessus du plus
+/// haut niveau jusqu'à `count` niveaux hors sol, puis une cave sous le rez-de-chaussée si elle
+/// est demandée et absente. Hauteurs reprises du rez-de-chaussée (décision du 2026-12-19 : celles
+/// du profil pays, qui n'en fixe pas d'autres aujourd'hui).
+fn add_levels(ws: &Workspace, p: &mut Project, want: &NewLevels) {
+    use plancraft_model::{Level, LevelKind, Slab};
+    let Some(model) = p
+        .levels
+        .iter()
+        .find(|l| l.kind == LevelKind::GroundFloor)
+        .or_else(|| p.levels.first())
+        .cloned()
+    else {
+        return;
+    };
+    let blank = |id, name: String, kind, elevation| {
+        let mut l = model.clone();
+        (l.id, l.name, l.kind, l.elevation) = (id, name, kind, elevation);
+        l.slabs = vec![Slab::for_level(id)];
+        l.walls.clear();
+        l.rooms.clear();
+        l.room_counter = 0;
+        l.slab_openings.clear();
+        l.stairs.clear();
+        l.electrical_devices.clear();
+        l.objects.clear();
+        l.underlays.clear();
+        l.takeoff_shapes.clear();
+        l.pipes.clear();
+        l.cabinets.clear();
+        l.roofs.clear();
+        l.sketch_blocks.clear();
+        l.worktops.clear();
+        l.appliances.clear();
+        l
+    };
+    let lang = plancraft_model::primary_language(&p.language).to_owned();
+    let name = |key: &str, n: Option<u8>| {
+        let mut args = serde_json::Map::new();
+        if let Some(n) = n {
+            args.insert("n".into(), n.into());
+        }
+        crate::i18n::translate(&lang, key, &args)
+    };
+    let above = |l: &Level| l.elevation >= model.elevation - 1e-6;
+    let mut count = p.levels.iter().filter(|l| above(l)).count();
+    while count < usize::from(want.count) {
+        let top = p
+            .levels
+            .iter()
+            .map(Level::top)
+            .fold(f64::NEG_INFINITY, f64::max);
+        let n = count as u8;
+        let level = blank(
+            ws.new_id(),
+            name("level-name-storey", Some(n)),
+            LevelKind::Storey,
+            top,
+        );
+        p.levels.push(level);
+        count += 1;
+    }
+    if want.basement && !p.levels.iter().any(|l| !above(l)) {
+        let level = blank(
+            ws.new_id(),
+            name("level-name-cellar", None),
+            LevelKind::Cellar,
+            model.elevation - model.storey_height,
+        );
+        p.levels.insert(0, level);
     }
 }
 
@@ -748,6 +867,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::theme::register(reg)?;
     crate::language::register(reg)?;
     crate::prefs::register(reg)?;
+    crate::recent::register(reg)?;
     crate::icon::register(reg)?;
     crate::block::register(reg)?;
     crate::describe::register(reg)?;

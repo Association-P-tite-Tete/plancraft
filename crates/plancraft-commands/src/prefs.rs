@@ -23,7 +23,7 @@ use crate::{CommandError, CommandInfo, Example, Query, Registry, Session};
 
 /// Commandes qui règlent le poste de l'utilisateur : offertes à l'interface et à la CLI, pas aux
 /// agents MCP, qui lisent les préférences sans les régler (décision du 2026-12-19).
-pub const INTERFACE_ONLY: &[&str] = &["prefs.set", "prefs.reset"];
+pub const INTERFACE_ONLY: &[&str] = &["prefs.set", "prefs.reset", "recent.forget"];
 
 /// Entrée du stockage de l'application.
 pub const PREFERENCE_KEY: &str = "preferences/app.json";
@@ -46,7 +46,7 @@ pub struct Group {
 pub const GROUPS: &[Group] = &[
     Group {
         id: "general",
-        keys: &["language", "mode"],
+        keys: &["language", "mode", "country"],
     },
     Group {
         id: "units",
@@ -94,6 +94,11 @@ pub fn defs() -> &'static BTreeMap<&'static str, Value> {
             (
                 "language",
                 json!({"type": "string", "enum": languages, "default": "fr"}),
+            ),
+            // Pays des nouveaux projets (S25.1/REQ-10) : prérempli dans l'assistant.
+            (
+                "country",
+                json!({"type": "string", "pattern": "^[A-Z]{2}$", "default": "FR"}),
             ),
             (
                 "units.length",

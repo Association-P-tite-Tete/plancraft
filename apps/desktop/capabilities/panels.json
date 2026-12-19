@@ -3,6 +3,6 @@
   "identifier": "panels",
   "description": "Les panneaux lisent l'état de l'application et écoutent ses changements ; les actions passent par les commandes ui_*.",
   "windows": ["main", "compare", "preferences"],
-  "webviews": ["toolbar", "side", "status", "preferences"],
+  "webviews": ["toolbar", "side", "status", "preferences", "home"],
   "permissions": ["core:event:default"]
 }

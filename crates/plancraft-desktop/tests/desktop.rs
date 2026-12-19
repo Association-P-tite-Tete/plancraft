@@ -1204,3 +1204,100 @@ fn s25_2_preferences_au_demarrage() {
     assert_eq!(s["interval_s"], 300);
     assert_eq!(s["keep_archives"], 3);
 }
+
+/// S25.1 : écran d'accueil (récents, gabarits, valeurs par défaut) et nouveau projet guidé.
+#[test]
+fn s25_1_accueil_et_nouveau_projet() {
+    let _g = gpu();
+    let dir = Dir::new("accueil");
+    let mut d = app(&dir);
+
+    // REQ-01 : sans projet, l'écran d'accueil remplace la vue plan.
+    assert!(d.status().project.is_none());
+    let home = d.home().unwrap();
+    assert_eq!(home["open"], false);
+    assert_eq!(home["recent"], json!([]));
+
+    // REQ-10 : assistant prérempli depuis les préférences.
+    d.set_pref("country", json!("BE")).unwrap();
+    d.set_pref("units.length", json!("cm")).unwrap();
+    let home = d.home().unwrap();
+    assert_eq!(home["defaults"]["country"], "BE");
+    assert_eq!(home["defaults"]["units"]["length"], "centimeter");
+    let countries = home["countries"].as_array().unwrap();
+    assert!(countries.contains(&json!("BE")) && countries.contains(&json!("FR")));
+
+    // REQ-12 : nom vide refusé, aucun projet créé.
+    let e = d.create_project(json!({ "name": "  " })).unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+    assert!(d.doc().is_none());
+
+    // REQ-09, REQ-11 : création avec niveaux et cave, profil pays posé dans un groupe.
+    d.create_project(json!({
+        "name": "Essai",
+        "country": "BE",
+        "template_id": "",
+        "units": home["defaults"]["units"],
+        "levels": { "count": 2, "basement": true },
+    }))
+    .unwrap();
+    assert_eq!(d.status().project.as_deref(), Some("Essai"));
+    let levels = d.levels().unwrap();
+    assert_eq!(levels["levels"].as_array().unwrap().len(), 3);
+    let locale = d.ui_call("project.get_locale", json!({})).unwrap();
+    assert_eq!(locale["locale"]["jurisdiction"], "BE");
+    // Une seule annulation : projet fermé, retour à l'accueil.
+    d.undo().unwrap();
+    assert!(d.doc().is_none());
+    assert_eq!(d.home().unwrap()["open"], false);
+
+    // Pays couvert par un pack (FR) : profil posé par project.set_locale dans un groupe, que la
+    // même annulation unique défait en fermant le projet.
+    d.create_project(json!({ "name": "Essai FR", "country": "FR" }))
+        .unwrap();
+    let ops = d.ui_call("history.list", json!({})).unwrap();
+    assert_eq!(ops["ops"][0]["command"], "project.set_locale");
+    assert_eq!(ops["ops"][0]["group"]["label"], "project.new");
+    d.undo().unwrap();
+    assert!(d.doc().is_none());
+
+    // REQ-07 : gabarits fournis et de l'utilisateur.
+    d.create_project(json!({ "name": "Modèle" })).unwrap();
+    d.ui_call("template.save", json!({ "name": "Mon modèle" }))
+        .unwrap();
+    let home = d.home().unwrap();
+    let sources: Vec<&str> = home["templates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["source"].as_str().unwrap())
+        .collect();
+    assert!(
+        sources.contains(&"builtin") && sources.contains(&"user"),
+        "{sources:?}"
+    );
+    // Une autre opération après la création : annuler ne ferme plus le projet tant qu'elle
+    // n'est pas annulée.
+    d.set_tool("wall").unwrap();
+    d.pointer(Pointer::Click([200.0, 300.0])).unwrap();
+    d.pointer(Pointer::Click([600.0, 300.0])).unwrap();
+    d.key("Enter").unwrap();
+    d.undo().unwrap();
+    assert!(d.doc().is_some());
+
+    // REQ-02, REQ-04, REQ-05 : enregistré, puis fichier disparu et oublié.
+    let path = dir
+        .0
+        .join("modele.plancraft")
+        .to_string_lossy()
+        .into_owned();
+    d.save(Some(&path)).unwrap();
+    let recent = d.home().unwrap()["recent"].clone();
+    assert_eq!(recent[0]["path"], json!(path));
+    assert_eq!(recent[0]["exists"], true);
+    assert!(recent[0]["thumbnail"].is_string());
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(d.home().unwrap()["recent"][0]["exists"], false);
+    assert_eq!(d.forget_recent(&path).unwrap()["removed"], true);
+    assert_eq!(d.home().unwrap()["recent"], json!([]));
+}

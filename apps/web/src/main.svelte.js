@@ -28,10 +28,17 @@ async function start() {
     });
   };
   const props = $state({ backend: null, strings: {}, gpu: null, files: null, projects: [], onopenstored: null });
-  const files = pageFiles(app, () => props.backend, storage, async () => {
-    props.projects = await storage.list();
+  // Projets gardés dans le navigateur : la liste sert aussi aux récents (S25.1/REQ-13).
+  const stored = async () => {
+    props.projects = await storage.list().catch(() => []);
+    props.backend?.raw("web_stored", { names: props.projects });
+  };
+  const files = pageFiles(app, () => props.backend, storage, stored);
+  props.backend = webBackend(app, {
+    redraw,
+    file: files.run,
+    openRecent: (path) => files.openStored(path.replace(/^\//, "")),
   });
-  props.backend = webBackend(app, { redraw, file: files.run });
   props.files = files.run;
   props.onopenstored = (name) => files.openStored(name).then(() => props.backend.changed());
   setBackend(props.backend);
@@ -39,13 +46,16 @@ async function start() {
   // premier affichage (REQ-04).
   const saved = prefsStore.load();
   if (saved) props.backend.raw("web_load_preferences", { json: saved });
+  const recent = prefsStore.loadRecent();
+  if (recent) props.backend.raw("web_load_recent", { entries: recent });
   props.strings = props.backend.raw("ui_state").strings;
   // Langue changée à chaud (S22.2/REQ-02) : textes de la page repris après chaque changement.
   props.backend.listen("refresh", () => {
     props.strings = props.backend.raw("ui_state").strings;
     prefsStore.save(props.backend.raw("web_preferences"));
+    prefsStore.saveRecent(props.backend.raw("web_recent"));
   });
-  props.projects = await storage.list().catch(() => []);
+  await stored();
 
   shell = mount(Shell, { target: document.getElementById("app"), props });
   await tick();
@@ -59,8 +69,7 @@ async function start() {
     props.gpu = null;
   }
   document.documentElement.dataset.gpu = props.gpu ?? "none";
-  // Projet de départ : un projet neuf, comme à l'ouverture de l'application de bureau.
-  props.backend.call("ui_action", { name: "new" });
+  // Sans projet ouvert, l'écran d'accueil remplace la vue (S25.1/REQ-01), comme au bureau.
   // Accès des essais (Playwright) et de la console : le document affiché.
   const doc = () => JSON.parse(app.call("web_document", "{}"));
   window.plancraft = { app, backend: props.backend, storage, doc };

@@ -38,6 +38,9 @@ pub const PREFS: &str = "preferences";
 /// Panneaux (webviews enfants) et leur ancre dans `index.html`.
 pub const PANELS: [&str; 5] = ["toolbar", "rail", "side", "commandbar", "status"];
 
+/// Panneau de l'écran d'accueil (S25.1).
+const HOME: &str = "home";
+
 /// État partagé par la boucle d'évènements, le fil de rendu et les panneaux.
 pub struct Shell {
     desktop: Mutex<Desktop>,
@@ -112,7 +115,21 @@ impl Shell {
     pub fn refresh(&self) {
         self.dirty.store(true, Ordering::SeqCst);
         if let Some(app) = self.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            self.place_home(app);
             let _ = app.emit(REFRESH, ());
+        }
+    }
+
+    /// Écran d'accueil (S25.1/REQ-01) : montré à la place de la vue plan quand aucun projet
+    /// n'est ouvert. Le cœur occupé ailleurs : visibilité reprise au rafraîchissement suivant.
+    fn place_home(&self, app: &tauri::AppHandle) {
+        let Ok(d) = self.desktop.try_lock() else {
+            return;
+        };
+        let open = d.doc().is_some();
+        drop(d);
+        if let Some(w) = app.get_webview(HOME) {
+            let _ = if open { w.hide() } else { w.show() };
         }
     }
 
@@ -438,6 +455,37 @@ fn ui_replace_all(
     r.map_err(err)
 }
 
+/// Écran d'accueil (S25.1) : récents, gabarits, pays et valeurs par défaut de l'assistant.
+#[tauri::command]
+fn ui_home(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
+    shell.desktop().home().map_err(err)
+}
+
+/// Crée le projet de l'assistant (REQ-09).
+#[tauri::command]
+fn ui_create_project(
+    shell: tauri::State<'_, Arc<Shell>>,
+    answers: Value,
+) -> Result<String, String> {
+    let r = shell.desktop().create_project(answers);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Retire un récent (REQ-05).
+#[tauri::command]
+fn ui_forget_recent(shell: tauri::State<'_, Arc<Shell>>, path: String) -> Result<Value, String> {
+    let r = shell.desktop().forget_recent(&path);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Ouvre un récent (REQ-02), comme un fichier passé en argument.
+#[tauri::command]
+fn ui_open_recent(app: tauri::AppHandle, path: String) {
+    actions::open_path(&app, &path);
+}
+
 /// Fenêtre Préférences (S25.2) : schéma, groupes et valeurs.
 #[tauri::command]
 fn ui_prefs(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
@@ -489,6 +537,7 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
         ("side", l.side()),
         ("commandbar", l.commandbar()),
         ("status", l.status()),
+        (HOME, l.view_in_window()),
     ] {
         if let Some(w) = window.get_webview(label) {
             let _ = w.set_position(LogicalPosition::new(r[0], r[1]));
@@ -550,6 +599,10 @@ fn main() {
             ui_replace_all,
             ui_action,
             ui_call,
+            ui_home,
+            ui_create_project,
+            ui_forget_recent,
+            ui_open_recent,
             ui_prefs,
             ui_set_pref,
             ui_reset_prefs
@@ -650,6 +703,14 @@ fn main() {
                 tauri::WindowEvent::DragDrop(ev) => input::dropped(&app_handle, ev),
                 _ => {}
             });
+            // Écran d'accueil par-dessus la vue (S25.1), créé après elle pour rester devant ;
+            // masqué dès qu'un projet est ouvert.
+            let v = l.view_in_window();
+            window.add_child(
+                WebviewBuilder::new(HOME, WebviewUrl::App(format!("index.html#{HOME}").into())),
+                LogicalPosition::new(v[0], v[1]),
+                LogicalSize::new(v[2], v[3]),
+            )?;
             view::start(shell.clone(), window, target);
 
             // Fichier passé en argument, sinon projet vide pour l'essai.

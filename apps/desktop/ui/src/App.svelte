@@ -10,6 +10,7 @@
   import Side from "./Side.svelte";
   import StatusBar from "./StatusBar.svelte";
   import Preferences from "../../../shared/ui/prefs/Preferences.svelte";
+  import Home from "../../../shared/ui/home/Home.svelte";
   import "./app.css";
 
   let { panel = "side" } = $props();
@@ -25,11 +26,14 @@
 
   // Fenêtre Préférences (S25.2) : formulaire relu à chaque changement.
   let prefs = $state(null);
+  // Écran d'accueil (S25.1) : relu à chaque changement, montré seulement sans projet ouvert.
+  let home = $state(null);
 
   async function refresh() {
     try {
       state = await api.state();
       if (panel === "prefs") prefs = await api.prefs();
+      if (panel === "home") home = state?.status?.project ? null : await api.home();
     } catch (e) {
       error = e?.message ?? String(e);
     }
@@ -95,6 +99,18 @@
       />
     {:else if panel === "status"}
       <StatusBar {state} {t} />
+    {:else if panel === "home"}
+      {#if home && !state.status.project}
+        <Home
+          {home}
+          {t}
+          lang={state.lang}
+          onOpenRecent={(path) => run(api.openRecent(path))}
+          onOpenFile={() => run(api.action("open"))}
+          onForget={(path) => run(api.forgetRecent(path))}
+          onCreate={(answers) => run(api.createProject(answers))}
+        />
+      {/if}
     {:else if panel === "prefs"}
       <Preferences
         form={prefs}

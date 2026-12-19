@@ -10,6 +10,7 @@
 pub mod commandbar;
 pub mod gesture;
 pub mod handles;
+pub mod home;
 pub mod inspector;
 pub mod journal;
 pub mod lang;
@@ -68,6 +69,8 @@ pub const UI_PREFIXES: &[&str] = &[
     "gesture-",
     "prefs-",
     "variant-",
+    "home-",
+    "newproject-",
     "replace_all-",
     "web-",
 ];
@@ -247,6 +250,9 @@ pub struct Desktop {
     summaries: BTreeMap<String, String>,
     /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
     hover: Vec<ProjectId>,
+    /// Projet créé par l'assistant (S25.1/REQ-09) : document et opération de création ; son
+    /// annulation ferme le projet et rend l'écran d'accueil.
+    created: Option<(String, Option<String>)>,
 }
 
 /// Tracés par-dessus la vue du navigateur (S14.2), en pixels du canevas.
@@ -302,6 +308,7 @@ impl Desktop {
             kinds,
             summaries,
             hover: Vec::new(),
+            created: None,
             lang,
             doc: None,
             log: Arc::default(),
@@ -501,7 +508,12 @@ impl Desktop {
 
     pub fn undo(&mut self) -> Result<Value, UiError> {
         let doc = self.doc_or_err()?;
-        self.execute("history.undo", json!({ "doc": doc }))
+        if self.undo_creation_first(&doc)? {
+            return Ok(json!({ "undone": [], "closed": true }));
+        }
+        let out = self.execute("history.undo", json!({ "doc": doc }))?;
+        self.undo_creation(&doc, &out)?;
+        Ok(out)
     }
 
     pub fn redo(&mut self) -> Result<Value, UiError> {

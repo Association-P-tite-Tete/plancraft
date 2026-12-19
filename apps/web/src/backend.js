@@ -4,14 +4,14 @@
 // vue. Ouvrir et enregistrer passent par la page (`files`), le reste par le cœur.
 
 /** Appels sans effet sur l'état : ni rafraîchissement des panneaux, ni nouvelle image. */
-const READS = new Set(["ui_state", "ui_log_rows", "ui_journal_rows", "ui_library", "ui_blocks", "ui_prefs"]);
+const READS = new Set(["ui_state", "ui_log_rows", "ui_journal_rows", "ui_library", "ui_blocks", "ui_prefs", "ui_home"]);
 
 /** Actions des boutons qui demandent un fichier : traitées par la page. */
 const FILE_ACTIONS = new Set(["open", "save", "save_as", "close"]);
 
 /**
  * @param {{ call(name: string, args: string): string }} app cœur WebAssembly
- * @param {{ redraw(): void, file(action: string): Promise<unknown>, error?(e: unknown): void }} page
+ * @param {{ redraw(): void, file(action: string): Promise<unknown>, openRecent?(path: string): Promise<unknown>, error?(e: unknown): void }} page
  */
 export function webBackend(app, page) {
   const listeners = new Set();
@@ -42,6 +42,12 @@ export function webBackend(app, page) {
   }
 
   async function call(name, args) {
+    // Récent du navigateur (S25.1/REQ-13) : projet gardé dans le stockage de l'origine.
+    if (name === "ui_open_recent" && page.openRecent) {
+      const out = await page.openRecent(args.path);
+      changed();
+      return out;
+    }
     if (name === "ui_action" && FILE_ACTIONS.has(args?.name)) {
       const out = await page.file(args.name);
       changed();

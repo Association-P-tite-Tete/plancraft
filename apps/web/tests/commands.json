@@ -204,6 +204,8 @@
     "proposal.apply",
     "proposal.create",
     "proposal.discard",
+    "recent.forget",
+    "recent.list",
     "roof.delete",
     "roof.edge.set",
     "roof.generate",

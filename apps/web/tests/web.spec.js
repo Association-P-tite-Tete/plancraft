@@ -16,6 +16,13 @@ async function start(page) {
   return Date.now() - t0;
 }
 
+/** Projet neuf par le bouton Nouveau de la barre de fichiers (l'application démarre sur
+ * l'écran d'accueil, S25.1). */
+async function newProject(page) {
+  await page.locator("[data-file=new]").click();
+  await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
+}
+
 const call = (page, name, args = {}) =>
   page.evaluate(([n, a]) => JSON.parse(window.plancraft.app.call(n, JSON.stringify(a))), [name, args]);
 
@@ -32,7 +39,7 @@ test("REQ-01, REQ-05 : chargée sans installation, vue dessinée par WebGPU ou W
   const gpu = await page.getAttribute("html", "data-gpu");
   expect(["webgpu", "webgl2"]).toContain(gpu);
   await expect(page.locator("[data-no-gpu]")).toHaveCount(0);
-  await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
+  await newProject(page);
   // Mur tracé à la souris dans le canevas, comme sur le bureau.
   await page.locator("[data-tool=wall]").click();
   const view = page.locator("canvas[tabindex]");
@@ -54,6 +61,7 @@ test("REQ-02 : même registre que le bureau (moins les relectures d'image)", asy
 
 test("REQ-03, REQ-04 : ouvrir, modifier, enregistrer sur le disque ; aucune requête réseau", async ({ page, browserName }) => {
   await start(page);
+  await newProject(page);
   const requests = [];
   page.on("request", (r) => {
     if (!/^(blob|data):/.test(r.url())) requests.push(r.url());
@@ -103,7 +111,7 @@ test("REQ-08 : relance sans réseau après un premier chargement", async ({ page
   await context.setOffline(true);
   await page.reload();
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
-  await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
+  await expect(page.locator("[data-home]")).toBeVisible();
   await context.setOffline(false);
 });
 
@@ -121,4 +129,40 @@ test("S25.2 REQ-12, REQ-13 : préférences gardées dans le navigateur, fenêtre
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
   const out = await call(page, "web_execute", { name: "prefs.get", input: { keys: ["units.length"] } });
   expect(out.values["units.length"]).toBe("cm");
+});
+
+test("S25.1 : écran d'accueil sans projet, récents du navigateur, nouveau projet guidé", async ({ page, browserName }) => {
+  await start(page);
+  // REQ-01 : sans projet, l'écran d'accueil remplace la vue.
+  await expect(page.locator("[data-home]")).toBeVisible();
+  // REQ-08 à REQ-12 : assistant, Créer inactif tant que le nom est vide.
+  await page.locator("[data-home-new]").click();
+  await expect(page.locator("[data-newproject-create]")).toBeDisabled();
+  await expect(page.locator("[data-newproject-reason]")).toBeVisible();
+  await page.locator("[data-newproject-name]").fill("Essai");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-newproject]")).toHaveAttribute("data-step", "country");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.locator("[data-newproject-levels]").fill("2");
+  await page.locator("[data-newproject-basement]").check();
+  await page.locator("[data-newproject-create]").click();
+  await expect(page.locator("[data-home]")).toHaveCount(0);
+  await expect(page.locator("[data-project]")).toHaveText("Essai");
+  const levels = await page.evaluate(() => window.plancraft.backend.raw("ui_state").levels.levels.length);
+  expect(levels).toBe(3);
+
+  // REQ-13 : deux projets gardés dans le navigateur, deux récents, relus au lancement suivant.
+  test.skip(browserName === "webkit", "WebKit n'écrit pas dans son stockage privé sous Playwright");
+  await page.evaluate(() => { window.showSaveFilePicker = undefined; });
+  await Promise.all([page.waitForEvent("download"), page.locator("[data-file=save_as]").click()]);
+  await newProject(page);
+  await Promise.all([page.waitForEvent("download"), page.locator("[data-file=save_as]").click()]);
+  await page.reload();
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  const recent = page.locator("[data-recent]");
+  await expect(recent).toHaveCount(2);
+  await expect(recent.first()).toHaveAttribute("data-exists", "true");
+  await recent.nth(1).locator("button.open").click();
+  await expect(page.locator("[data-project]")).toHaveText("Essai");
 });
