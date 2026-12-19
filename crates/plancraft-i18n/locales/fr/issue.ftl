@@ -3,5 +3,5 @@ issue-create-summary = Crée une remarque liée à des objets, avec la caméra d
 issue-list-summary = Liste les remarques avec leurs objets liés et les GlobalId IFC sans objet dans le projet.
 issue-open-summary = Ouvre une remarque : la vue 3D reprend la caméra du point de vue et les objets liés sont sélectionnés.
 issue-restore-summary = Remet les remarques du projet (annulation des commandes de remarques).
-bcf-export-summary = Exporte les remarques en BCF 3.0 (sujets, commentaires, points de vue, captures).
-bcf-import-summary = Importe un fichier BCF 3.0 : crée les remarques et les relie aux objets de même GlobalId IFC.
+issue-bcf-export-summary = Exporte les remarques en BCF 3.0 (sujets, commentaires, points de vue, captures).
+issue-bcf-import-summary = Importe un fichier BCF 3.0 : crée les remarques et les relie aux objets de même GlobalId IFC.

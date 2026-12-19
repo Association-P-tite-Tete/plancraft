@@ -422,7 +422,7 @@ impl CommandInfo for BcfExport {
     type Input = ExportInput;
     type Output = ExportOutput;
     const NAME: &'static str = "bcf.export";
-    const SUMMARY_KEY: &'static str = "bcf-export-summary";
+    const SUMMARY_KEY: &'static str = "issue-bcf-export-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "issue_not_found", "io_error"];
 }
 impl Query<Workspace> for BcfExport {
@@ -493,7 +493,7 @@ impl CommandInfo for BcfImport {
     type Input = ImportInput;
     type Output = ImportOutput;
     const NAME: &'static str = "bcf.import";
-    const SUMMARY_KEY: &'static str = "bcf-import-summary";
+    const SUMMARY_KEY: &'static str = "issue-bcf-import-summary";
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
         "invalid_bcf",
