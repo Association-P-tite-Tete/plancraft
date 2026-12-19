@@ -577,6 +577,33 @@ fn parse_gltf(bytes: &[u8]) -> Result<gltf::Gltf, MeshError> {
     })
 }
 
+/// Refuse les types d'accesseurs que les lecteurs de `gltf` ne savent pas lire : ils
+/// paniquent (`unreachable!`) sur un type d'index ou de coordonnées de texture invalide.
+fn check_reader_types(p: &gltf::Primitive<'_>) -> Result<(), MeshError> {
+    use gltf::accessor::{DataType, Dimensions};
+    let bad = |what: &str| Err(MeshError::Invalid(format!("{what}_accessor_type")));
+    if let Some(a) = p.indices() {
+        if a.dimensions() != Dimensions::Scalar
+            || !matches!(a.data_type(), DataType::U8 | DataType::U16 | DataType::U32)
+        {
+            return bad("indices");
+        }
+    }
+    if let Some(a) = p.get(&gltf::Semantic::Positions) {
+        if a.dimensions() != Dimensions::Vec3 || a.data_type() != DataType::F32 {
+            return bad("position");
+        }
+    }
+    if let Some(a) = p.get(&gltf::Semantic::TexCoords(0)) {
+        if a.dimensions() != Dimensions::Vec2
+            || !matches!(a.data_type(), DataType::U8 | DataType::U16 | DataType::F32)
+        {
+            return bad("texcoord");
+        }
+    }
+    Ok(())
+}
+
 /// Lit un glTF (.glb, ou .gltf JSON) ; `resolve` lit un fichier voisin (tampon, image) par son
 /// URI relative. Les maillages des nœuds de la scène par défaut sont mis à plat dans leur repère
 /// monde : un nœud par instance de maillage.
@@ -688,6 +715,7 @@ pub fn read_gltf(
                 if p.mode() != gltf::mesh::Mode::Triangles {
                     continue;
                 }
+                check_reader_types(&p)?;
                 let reader = p.reader(|b| buffers.get(b.index()).map(Vec::as_slice));
                 let Some(pos) = reader.read_positions() else {
                     continue;
