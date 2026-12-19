@@ -40,6 +40,7 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
         electrical_devices: Vec::new(),
@@ -63,6 +64,7 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
         electrical_devices: Vec::new(),
@@ -184,6 +186,7 @@ fn req05_aller_retour_par_proprietes() {
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
+                sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
                 electrical_devices: Vec::new(),
@@ -1956,4 +1959,23 @@ fn s13_3_variantes_v47() {
     let back: Project = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
     assert_eq!(back, p);
     assert_eq!(plancraft_model::variant::active(&back), main);
+}
+
+/// S13.6 : blocs d'esquisse (format v48), relus à l'identique ; un fichier v47 n'a rien à réécrire.
+#[test]
+fn s13_6_esquisse_v48() {
+    use plancraft_model::{ProjectId, RoomUsage, SketchBlock};
+    let mut p = sample();
+    p.levels[0].sketch_blocks.push(SketchBlock {
+        id: ProjectId::from_u128(401),
+        name: "Séjour".into(),
+        polygon: vec![[0.0, 0.0], [5000.0, 0.0], [5000.0, 4000.0], [0.0, 4000.0]],
+        usage: Some(RoomUsage::Living),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["levels"][0]["sketch_blocks"][0]["usage"], "living");
+    let v47 = json!({"levels": []});
+    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
 }

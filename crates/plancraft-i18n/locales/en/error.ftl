@@ -112,6 +112,7 @@ error-invalid-model = The 3D model cannot be read: { $detail }.
 error-item-in-use = Object "{ $item_id }" is placed { $count } times in the project.
 error-block-name-taken = A block named "{ $name }" already exists in the library.
 error-block-not-found = Block not found: { $block_id }.
+error-blocks-overlap = Some blocks overlap: { $block_ids }.
 error-invalid-block = Invalid block file ({ $detail }).
 error-roof-not-found = Roof "{ $roof_id }" does not exist.
 error-no-exterior-walls = Level "{ $level_id }" has no exterior wall to carry a roof.
