@@ -63,6 +63,9 @@ pub const UI_PREFIXES: &[&str] = &[
     "log-",
     "panel-library-",
     "panel-levels-",
+    "panel-materials-",
+    "material-panel-",
+    "material-brush-",
     "levels-",
     "layers-",
     "mode-",
@@ -717,6 +720,9 @@ impl Desktop {
     /// Hôte de la catégorie `host` sous le pixel `px` : identifiant et position le long de son
     /// axe, en mm depuis son départ (S24.1/REQ-04).
     fn host_hit(&mut self, px: [f64; 2], world: [f64; 2], host: &str) -> Option<gesture::HostHit> {
+        if host == "face" {
+            return self.face_hit(px, world);
+        }
         let id = self.pick(px)?;
         let doc = self.doc.clone()?;
         let ws = self.ws();
@@ -740,7 +746,46 @@ impl Desktop {
         Some(gesture::HostHit {
             id,
             offset: t.clamp(0.0, len),
+            face: None,
         })
+    }
+
+    /// Face visée en vue plan par le pinceau ou la pipette (S24.14) : côté gauche ou droit d'un
+    /// mur selon le côté du tracé où tombe le clic, sol de la pièce sous le clic, sinon l'objet
+    /// entier ; rien hors de tout objet et de toute pièce (REQ-04). En 3D, la face vient de
+    /// `plancraft_render::material::face_at`.
+    fn face_hit(&mut self, px: [f64; 2], world: [f64; 2]) -> Option<gesture::HostHit> {
+        let picked = self.pick(px);
+        let level = self.active_level();
+        let doc = self.doc.clone()?;
+        let ws = self.ws();
+        let p = &ws.doc(&doc).ok()?.project;
+        let hit = |id, face| gesture::HostHit {
+            id,
+            offset: 0.0,
+            face,
+        };
+        if let Some(id) = picked {
+            if let Some(w) = p
+                .levels
+                .iter()
+                .flat_map(|l| l.walls.iter())
+                .find(|w| w.id == id)
+            {
+                let (dx, dy) = (w.end[0] - w.start[0], w.end[1] - w.start[1]);
+                let side = dx * (world[1] - w.start[1]) - dy * (world[0] - w.start[0]);
+                return Some(hit(id, Some(if side >= 0.0 { "left" } else { "right" })));
+            }
+            let o = plancraft_commands::describe::find_object(p, id)?;
+            if o.category != "room" && o.category != "slab" {
+                return Some(hit(id, None));
+            }
+        }
+        let l = p.levels.iter().find(|l| Some(l.id) == level)?;
+        l.rooms
+            .iter()
+            .find(|r| plancraft_geom::ceiling::contains(&r.polygon, world))
+            .map(|r| hit(r.id, Some("floor")))
     }
 
     /// Passe un évènement à l'outil du geste ; exécute la commande quand le geste aboutit
@@ -771,6 +816,19 @@ impl Desktop {
                 let out = self
                     .apply_input(&call, None, hit)
                     .and_then(|input| self.execute(command, input));
+                // S24.14/REQ-05 : la pipette passe au pinceau avec le matériau lu, que le
+                // panneau Matériaux montre comme matériau courant.
+                if let (Ok(o), "material.pick") = (&out, command) {
+                    if let Some(m) = o["material_id"].as_str() {
+                        self.execute(
+                            "tool.set",
+                            json!({ "tool": "brush", "params": { "material_id": m } }),
+                        )?;
+                        self.sync_tool();
+                        self.publish_gesture();
+                        return Ok(());
+                    }
+                }
                 if out.is_ok() {
                     if let Tool::Gesture(t) = &mut self.tool {
                         t.done();

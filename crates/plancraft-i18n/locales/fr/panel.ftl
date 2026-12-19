@@ -31,6 +31,6 @@ panel-library-name = Bibliothèque
 panel-journal-name = Journal
 panel-phases-name = Phases
 panel-levels-name = Niveaux et calques
+panel-materials-name = Matériaux
 panel-empty = Aucun projet ouvert
 panel-close = Fermer le panneau
-menu-view-panels = Panneaux

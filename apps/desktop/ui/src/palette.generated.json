@@ -123,6 +123,24 @@
           "id": "table",
           "level": "advanced",
           "rank": 30
+        },
+        {
+          "available": true,
+          "command": "material.apply",
+          "icon": "brush",
+          "id": "brush",
+          "level": "simple",
+          "rank": 40,
+          "shortcut": "B"
+        },
+        {
+          "available": true,
+          "command": "material.pick",
+          "icon": "eyedropper",
+          "id": "eyedropper",
+          "level": "simple",
+          "rank": 50,
+          "shortcut": "I"
         }
       ]
     },
@@ -410,6 +428,24 @@
           "id": "text",
           "level": "simple",
           "rank": 20
+        },
+        {
+          "available": true,
+          "command": "material.apply",
+          "icon": "brush",
+          "id": "brush",
+          "level": "simple",
+          "rank": 40,
+          "shortcut": "B"
+        },
+        {
+          "available": true,
+          "command": "material.pick",
+          "icon": "eyedropper",
+          "id": "eyedropper",
+          "level": "simple",
+          "rank": 50,
+          "shortcut": "I"
         }
       ]
     },

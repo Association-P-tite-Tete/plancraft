@@ -94,6 +94,8 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
     let found = match gesture {
         Gesture::Apply => return Ok(Vec::new()),
         Gesture::Point => first(&[&["point"], &["center"], &["origin"]]),
+        // Hôte `face` (S24.14) : la face visée, en cible (`target`) ou en objet et face nommée.
+        Gesture::Host if host == Some("face") => first(&[&["target"], &["object_id", "face"]]),
         Gesture::Host => {
             let id = format!("{}_id", host.ok_or("host")?);
             (has(&id) && has("offset")).then(|| vec![id, "offset".to_owned()])
@@ -283,6 +285,28 @@ pub const TOOLS: &[ToolSpec] = &[
         Point,
     ),
     tool("table", "schedule.create", "rooms", "table", 30, Advanced),
+    // Matériaux (S24.14) : pinceau et pipette sur la face visée (hôte `face`).
+    key(
+        on(
+            tool("brush", "material.apply", "rooms", "brush", 40, Simple),
+            "face",
+        ),
+        "B",
+    ),
+    key(
+        on(
+            tool(
+                "eyedropper",
+                "material.pick",
+                "rooms",
+                "eyedropper",
+                50,
+                Simple,
+            ),
+            "face",
+        ),
+        "I",
+    ),
     // Électricité
     with(
         by(

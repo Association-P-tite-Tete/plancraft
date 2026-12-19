@@ -2139,6 +2139,7 @@ name = "plancraft-desktop"
 version = "0.0.1"
 dependencies = [
  "plancraft-commands",
+ "plancraft-geom",
  "plancraft-i18n",
  "plancraft-mcp",
  "plancraft-model",

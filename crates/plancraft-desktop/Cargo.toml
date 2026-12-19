@@ -8,6 +8,7 @@ description = "Cœur de l'application de bureau PlanCraft (S14.1) : commandes, j
 
 [dependencies]
 plancraft-commands = { version = "0.0.1", path = "../plancraft-commands" }
+plancraft-geom = { version = "0.0.1", path = "../plancraft-geom" }
 plancraft-i18n = { version = "0.0.1", path = "../plancraft-i18n" }
 plancraft-model = { version = "0.0.1", path = "../plancraft-model" }
 plancraft-render = { version = "0.0.1", path = "../plancraft-render" }

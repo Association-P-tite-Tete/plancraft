@@ -9259,6 +9259,17 @@ Sortie de la commande :
         "layer.list"
       ],
       "slot": "right"
+    },
+    {
+      "component": "materials",
+      "icon": "brush",
+      "id": "materials",
+      "name": "Matériaux",
+      "refresh": [
+        "material.list",
+        "material.areas"
+      ],
+      "slot": "right"
     }
   ]
 }

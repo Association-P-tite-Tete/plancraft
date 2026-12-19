@@ -57,6 +57,18 @@
         "level.list",
         "layer.list"
       ]
+    },
+    {
+      "id": "materials",
+      "component": "materials",
+      "icon": "brush",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": [
+        "material.list",
+        "material.areas"
+      ]
     }
   ]
 }
