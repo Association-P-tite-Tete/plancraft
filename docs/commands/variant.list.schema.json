@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les variantes du projet, la principale en tête, avec la courante et le nombre de différences.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "VariantInfo": {
+        "properties": {
+          "active": {
+            "description": "Variante courante, montrée et éditée.",
+            "type": "boolean"
+          },
+          "changes": {
+            "description": "Nombre d'entrées qui diffèrent de la principale.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "main": {
+            "description": "Variante principale (son identifiant est celui du projet).",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "variant_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant_id",
+          "name",
+          "main",
+          "active",
+          "changes"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "variants": {
+        "items": {
+          "$ref": "#/$defs/VariantInfo"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "variants"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "variant.list"
+}
