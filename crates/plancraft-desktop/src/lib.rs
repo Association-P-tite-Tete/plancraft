@@ -1398,7 +1398,7 @@ impl Desktop {
         let preview = match &self.tool {
             Tool::Wall(t) => t.preview(),
             Tool::Place(t) => t.preview(),
-            Tool::Select => Vec::new(),
+            Tool::Select | Tool::Apply(_) => Vec::new(),
         };
         let mut canvas = self.canvas.take().ok_or_else(|| UiError {
             code: "render_unavailable".into(),
