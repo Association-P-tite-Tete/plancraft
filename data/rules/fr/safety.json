@@ -1,5 +1,5 @@
 {
-  "comment": "Pack France, domaine sécurité (S04.2). Règle non vérifiée ; la norme est citée par sa référence, jamais recopiée (INV-4).",
+  "comment": "Pack France, domaine sécurité (S04.2, S18.10). Règles non vérifiées ; la norme est citée par sa référence, jamais recopiée (INV-4).",
   "rules": [
     {
       "id": "fr.safety.guardrail_height",
@@ -13,7 +13,10 @@
         {
           "valid_from": "1988-07-01",
           "parameters": {
-            "min_height": {"value": 1000, "unit": "mm"}
+            "min_height": {
+              "value": 1000,
+              "unit": "mm"
+            }
           },
           "source": {
             "text": "Norme NF P01-012 (dimensions des garde-corps), citée par référence",
@@ -24,7 +27,96 @@
         }
       ],
       "cases": [
-        {"name": "hauteur de protection en vigueur", "date": "2026-12-12", "parameters": {"min_height": 1000}}
+        {
+          "name": "hauteur de protection en vigueur",
+          "date": "2026-12-12",
+          "parameters": {
+            "min_height": 1000
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.safety.smoke_detector",
+      "country": "FR",
+      "domain": "safety",
+      "summary": {
+        "fr": "Chaque logement doit avoir au moins un détecteur autonome avertisseur de fumée conforme à la norme européenne de produit, fixé de préférence dans la circulation ou le dégagement qui dessert les chambres, loin des cuisines et salles d'eau.",
+        "en": "Every dwelling must have at least one autonomous smoke alarm complying with the European product standard, fixed preferably in the corridor or landing serving the bedrooms, away from kitchens and bathrooms."
+      },
+      "versions": [
+        {
+          "valid_from": "2015-03-08",
+          "valid_until": "2021-07-01",
+          "parameters": {
+            "min_count": {
+              "value": 1
+            },
+            "preferred_location": {
+              "value": "circulation_serving_bedrooms"
+            },
+            "product_standard": {
+              "value": "NF EN 14604"
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation, art. R129-12 et arrêté du 5 février 2013 (art. 1)",
+            "article": "R129-12 ; arrêté du 5 février 2013, art. 1 (emplacement)",
+            "version": "obligation en vigueur au 8 mars 2015 (loi 2010-238)",
+            "url": "https://www.economie.gouv.fr/dgccrf/les-fiches-pratiques/le-detecteur-de-fumee-daaf-equipez-vous",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "fiche pratique DGCCRF et Légifrance (index de recherche)"
+          },
+          "status": "unverified"
+        },
+        {
+          "valid_from": "2021-07-01",
+          "parameters": {
+            "min_count": {
+              "value": 1
+            },
+            "preferred_location": {
+              "value": "circulation_serving_bedrooms"
+            },
+            "product_standard": {
+              "value": "NF EN 14604"
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation, art. R142-2 (décret 2021-872), arrêté du 5 février 2013 (emplacement)",
+            "article": "R142-2",
+            "version": "recodification du 1er juillet 2021, modifiée par le décret 2025-518 du 11 juin 2025",
+            "url": "https://sitesecurite.com/contenu/_codes/cch/cchr142_01a05.php?id=top",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "copie publique du code (sitesecurite.com) et Légifrance (index de recherche)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "au moins un détecteur par logement",
+          "date": "2026-12-19",
+          "parameters": {
+            "min_count": 1
+          }
+        },
+        {
+          "name": "seuil exact : obligation au 8 mars 2015",
+          "date": "2015-03-08",
+          "parameters": {
+            "min_count": 1,
+            "preferred_location": "circulation_serving_bedrooms"
+          }
+        },
+        {
+          "name": "seuil exact : recodification R142-2",
+          "date": "2021-07-01",
+          "parameters": {
+            "min_count": 1,
+            "product_standard": "NF EN 14604"
+          }
+        }
       ]
     }
   ]
