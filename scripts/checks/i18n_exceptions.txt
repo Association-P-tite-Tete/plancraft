@@ -39,3 +39,15 @@ crates/plancraft-commands/src/library.rs | {} : symbole de plan vide
 crates/plancraft-commands/src/library.rs | {} : taille nulle
 crates/plancraft-commands/src/library.rs | {} : vignette absente
 crates/plancraft-commands/src/library.rs | {} : « {key} » absent en {lang}
+
+# Cadastre ouvert (S20.2) : requêtes CQL envoyées au service WFS, mots lus dans ses réponses
+# (édition, nature des bâtiments) et noms propres de la provenance enregistrée avec la parcelle.
+crates/plancraft-commands/src/cadastre.rs | idu IN ({})
+crates/plancraft-commands/src/cadastre.rs | code_insee={} AND section={} AND numero={}
+crates/plancraft-commands/src/cadastre.rs | Édition
+crates/plancraft-commands/src/cadastre.rs | légère
+crates/plancraft-commands/src/cadastre.rs | PCI Express (IGN, Géoplateforme)
+crates/plancraft-commands/src/cadastre.rs | Licence Ouverte Etalab 2.0
+
+# En-tête HTTP WWW-Authenticate (RFC 6750, RFC 9728) : syntaxe du protocole, jamais traduite.
+crates/plancraft-mcp/src/auth/server.rs | Bearer resource_metadata=\"{}\"
