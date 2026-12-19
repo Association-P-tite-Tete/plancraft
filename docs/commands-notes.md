@@ -773,6 +773,45 @@ aucun calcul réglementaire ici (surface Carrez : S05.6).
 - Erreurs : `doc_not_found`, `lot_not_found` (identifiant de `lot_ids` inconnu)
 - Story : S05.5
 
+# Domaine weighting : Pondération des surfaces
+
+Coefficients de pondération d'une division en lots : un par usage de pièce, un de situation par
+lot (étage, orientation, vue). Valeurs indicatives fournies (`data/lots/weighting.json`) sans
+caractère normatif ; le géomètre valide la répartition.
+
+## weighting.set
+
+- En bref : entrée `{doc, room_types?: {usage: coef|null}, lots?: {lot_id: coef|null}}` ; sortie `{weighting: {room_types, lots}}` (coefficients en vigueur : chaque usage fourni ou saisi, chaque lot du projet)
+- `null` remet la valeur fournie (usage) ou 1 (lot). Un usage sans valeur, ou une pièce sans usage, compte pour 1. Coefficient accepté : de 0 à 100.
+- Erreurs : `doc_not_found`, `invalid_coefficient` (chemin `/room_types/<usage>` ou `/lots/<id>`), `lot_not_found`
+- Annulation : `weighting.restore` avec la pondération précédente.
+- Story : S05.8
+
+## weighting.restore
+
+- En bref : entrée `{doc, weighting}` ; remet la pondération du projet (annulation de `weighting.set`).
+- Story : S05.8
+
+# Domaine shares : Tantièmes
+
+Répartition d'une base (1000, 10000…) entre les lots au prorata de leur surface pondérée, pour
+préparer l'état descriptif de division.
+
+## shares.compute
+
+- En bref : entrée `{doc, base}` ; sortie `{lots: [{lot_id, number, name?, rooms: [{room_id, name, usage?, floor_mm2, coefficient, weighted_mm2}], floor_mm2, rooms_weighted_mm2, coefficient, weighted_mm2, shares}], base}`
+- Surface pondérée d'un lot : somme, sur ses pièces fermées, de la surface au sol (`surface.report`, état projeté) multipliée par le coefficient de l'usage, puis multipliée par le coefficient de situation du lot. Les parties communes ne reçoivent pas de tantièmes.
+- Arrondi par la méthode des plus forts restes : la somme des tantièmes égale la base ; à reste égal, le plus petit identifiant de lot l'emporte.
+- Erreurs : `doc_not_found`, `invalid_input` (base nulle), `empty_lot` (lot sans pièce fermée ou de surface pondérée nulle ; paramètres `lot_id`, `number`)
+- Story : S05.8
+
+## shares.export
+
+- En bref : entrée `{doc, path, format: "xlsx"|"ods"|"csv", base, locale?}` ; sortie `{path, rows}`
+- Une feuille, une ligne par lot : numéro, nom, surface au sol, surface pondérée des pièces, coefficient de situation, surface pondérée (formule ARRONDI), tantièmes ; total des tantièmes en formule SOMME. CSV : mêmes colonnes, sans total.
+- Erreurs : `doc_not_found`, `invalid_input`, `empty_lot`, `write_failed`
+- Story : S05.8
+
 # Domaine planning_area : Surfaces d'urbanisme
 
 Surface de plancher et emprise au sol des formulaires de déclaration préalable et de permis,

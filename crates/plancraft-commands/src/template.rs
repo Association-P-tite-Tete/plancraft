@@ -172,6 +172,7 @@ pub(crate) fn instantiate(
         phase_styles: t.phase_styles,
         // Lots du gabarit (S05.5) : ses pièces y restent rattachées.
         lots: t.lots,
+        weighting: t.weighting,
         electrical_links: t.electrical_links,
         // Tableaux du gabarit (S08.3) : leurs circuits visent ses appareils.
         electrical_panels: t.electrical_panels,
