@@ -698,6 +698,10 @@ pub fn registry() -> Registry<Workspace> {
     reg.register_query(ViewRender::new(Adapter::Auto))
         .expect("view.render valide");
     reg.register_query(View3dPick).expect("view.3d.pick valide");
+    reg.register_query(crate::app::ViewApp::new(Adapter::Auto))
+        .expect("view.app valide");
+    reg.register_query(crate::app::ViewPlanPick)
+        .expect("view.plan.pick valide");
     reg.register_query(crate::pdf::ExportPdf)
         .expect("export.pdf valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
