@@ -28,3 +28,7 @@
 # Polices
 *.ttf binary
 *.woff2 binary
+
+# Corpus d'interopérabilité (S12.9) : octets gardés tels quels (fichiers tiers, empreintes)
+tests/corpus/** -text
+tests/corpus/tools/*.sh text eol=lf

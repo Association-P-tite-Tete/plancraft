@@ -1,0 +1,495 @@
+{
+  "comment": "Pack France, domaine ventilation (S18.10) : aération des logements (arrêté du 24 mars 1982 modifié) et ventilation des locaux avec appareil à gaz (arrêté du 23 février 2018). Résumés reformulés, aucun extrait recopié. Non vérifiées : relecture de Cédric (feuille S18.10).",
+  "rules": [
+    {
+      "id": "fr.ventilation.principles",
+      "country": "FR",
+      "domain": "ventilation",
+      "summary": {
+        "fr": "Aération générale et permanente du logement : l'air entre par les pièces principales et sort par les pièces de service (au moins cuisine, salle de bains ou de douche, WC), et circule librement des unes vers les autres. Un séjour sans cloison avec une chambre compte pour deux pièces principales.",
+        "en": "General and permanent ventilation of the dwelling: air enters through the main rooms and leaves through the service rooms (at least kitchen, bathroom or shower room, toilet), flowing freely from one to the other. A living room open onto a bedroom counts as two main rooms."
+      },
+      "versions": [
+        {
+          "valid_from": "1982-09-27",
+          "parameters": {
+            "main_room_air_inlet": {
+              "value": true
+            },
+            "kitchen_air_outlet": {
+              "value": true
+            },
+            "bathroom_air_outlet": {
+              "value": true
+            },
+            "wc_air_outlet": {
+              "value": true
+            },
+            "open_living_bedroom_main_rooms": {
+              "value": 2
+            },
+            "multiple_wc_from": {
+              "value": 2
+            },
+            "single_room_shared_outlet_rate": {
+              "value": 15,
+              "unit": "m3/h"
+            }
+          },
+          "source": {
+            "text": "Arrêté du 24 mars 1982 relatif à l'aération des logements",
+            "article": "art. 1, 2 et 3 (applicable aux permis déposés six mois après la publication au JO du 27 mars 1982, art. 17)",
+            "version": "consolidée au 29 janvier 2015 (art. 4 modifié par l'arrêté du 28 octobre 1983)",
+            "url": "https://cegibat.grdf.fr/sites/default/files/assets/Arrete_du_24_mars_1982_version_consolidee_au_20150129.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "copie consolidée publiée par GRDF (Légifrance refuse les lectures automatiques)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "entrée d'air dans chaque pièce principale",
+          "date": "2026-12-19",
+          "parameters": {
+            "main_room_air_inlet": true,
+            "kitchen_air_outlet": true
+          }
+        },
+        {
+          "name": "séjour ouvert sur une chambre = 2 pièces principales",
+          "date": "2026-12-19",
+          "parameters": {
+            "open_living_bedroom_main_rooms": 2
+          }
+        },
+        {
+          "name": "seuil exact : 2 WC = WC multiples ; sortie commune 15 m3/h en studio",
+          "date": "1982-09-27",
+          "parameters": {
+            "multiple_wc_from": 2,
+            "single_room_shared_outlet_rate": 15
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.ventilation.extract_rates",
+      "country": "FR",
+      "domain": "ventilation",
+      "summary": {
+        "fr": "Débit d'air que chaque pièce de service doit pouvoir extraire, selon le nombre de pièces principales du logement (1 à 5 et plus) : cuisine, salle de bains ou de douche, autre salle d'eau, WC unique ou WC multiples.",
+        "en": "Air flow each service room must be able to extract, by number of main rooms of the dwelling (1 to 5 or more): kitchen, bathroom or shower room, other wet room, single toilet or multiple toilets."
+      },
+      "versions": [
+        {
+          "valid_from": "1982-09-27",
+          "parameters": {
+            "kitchen_1": {
+              "value": 75,
+              "unit": "m3/h"
+            },
+            "bathroom_1": {
+              "value": 15,
+              "unit": "m3/h"
+            },
+            "other_wet_room_1": {
+              "value": 15,
+              "unit": "m3/h"
+            },
+            "wc_single_1": {
+              "value": 15,
+              "unit": "m3/h"
+            },
+            "wc_multiple_1": {
+              "value": 15,
+              "unit": "m3/h"
+            },
+            "kitchen_2": {
+              "value": 90,
+              "unit": "m3/h"
+            },
+            "bathroom_2": {
+              "value": 15,
+              "unit": "m3/h"
+            },
+            "other_wet_room_2": {
+              "value": 15,
+              "unit": "m3/h"
+            },
+            "wc_single_2": {
+              "value": 15,
+              "unit": "m3/h"
+            },
+            "wc_multiple_2": {
+              "value": 15,
+              "unit": "m3/h"
+            },
+            "kitchen_3": {
+              "value": 105,
+              "unit": "m3/h"
+            },
+            "bathroom_3": {
+              "value": 30,
+              "unit": "m3/h"
+            },
+            "other_wet_room_3": {
+              "value": 15,
+              "unit": "m3/h"
+            },
+            "wc_single_3": {
+              "value": 15,
+              "unit": "m3/h"
+            },
+            "wc_multiple_3": {
+              "value": 15,
+              "unit": "m3/h"
+            },
+            "kitchen_4": {
+              "value": 120,
+              "unit": "m3/h"
+            },
+            "bathroom_4": {
+              "value": 30,
+              "unit": "m3/h"
+            },
+            "other_wet_room_4": {
+              "value": 15,
+              "unit": "m3/h"
+            },
+            "wc_single_4": {
+              "value": 30,
+              "unit": "m3/h"
+            },
+            "wc_multiple_4": {
+              "value": 15,
+              "unit": "m3/h"
+            },
+            "kitchen_5_plus": {
+              "value": 135,
+              "unit": "m3/h"
+            },
+            "bathroom_5_plus": {
+              "value": 30,
+              "unit": "m3/h"
+            },
+            "other_wet_room_5_plus": {
+              "value": 15,
+              "unit": "m3/h"
+            },
+            "wc_single_5_plus": {
+              "value": 30,
+              "unit": "m3/h"
+            },
+            "wc_multiple_5_plus": {
+              "value": 15,
+              "unit": "m3/h"
+            }
+          },
+          "source": {
+            "text": "Arrêté du 24 mars 1982 relatif à l'aération des logements",
+            "article": "art. 3, tableau des débits extraits",
+            "version": "consolidée au 29 janvier 2015 (art. 4 modifié par l'arrêté du 28 octobre 1983)",
+            "url": "https://cegibat.grdf.fr/sites/default/files/assets/Arrete_du_24_mars_1982_version_consolidee_au_20150129.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "tableau non reproduit dans la copie consolidée GRDF : valeurs reprises des fiches publiques Aldes et MyDATEC, concordantes entre elles"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "T1 : cuisine 75, salle de bains 15",
+          "date": "2026-12-19",
+          "parameters": {
+            "kitchen_1": 75,
+            "bathroom_1": 15,
+            "wc_single_1": 15
+          }
+        },
+        {
+          "name": "T3 : cuisine 105, salle de bains 30",
+          "date": "2026-12-19",
+          "parameters": {
+            "kitchen_3": 105,
+            "bathroom_3": 30,
+            "wc_single_3": 15
+          }
+        },
+        {
+          "name": "seuil exact : 4 pièces, WC unique passe à 30",
+          "date": "2026-12-19",
+          "parameters": {
+            "kitchen_4": 120,
+            "wc_single_4": 30,
+            "wc_multiple_4": 15
+          }
+        },
+        {
+          "name": "5 pièces et plus : cuisine 135",
+          "date": "2026-12-19",
+          "parameters": {
+            "kitchen_5_plus": 135,
+            "bathroom_5_plus": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.ventilation.reduced_rates",
+      "country": "FR",
+      "domain": "ventilation",
+      "summary": {
+        "fr": "Quand un réglage individuel réduit les débits, le débit total extrait et le débit réduit de la cuisine restent au moins égaux à un minimum fixé par nombre de pièces principales ; avec une ventilation qui module automatiquement (hygroréglable autorisée), un minimum absolu plus bas s'applique.",
+        "en": "When individual controls reduce the flows, the total extracted flow and the reduced kitchen flow stay at least equal to a minimum set by number of main rooms; with ventilation that modulates automatically (approved humidity-controlled systems), a lower absolute minimum applies."
+      },
+      "versions": [
+        {
+          "valid_from": "1983-11-15",
+          "parameters": {
+            "total_min_1": {
+              "value": 35,
+              "unit": "m3/h"
+            },
+            "kitchen_min_1": {
+              "value": 20,
+              "unit": "m3/h"
+            },
+            "modulated_total_min_1": {
+              "value": 10,
+              "unit": "m3/h"
+            },
+            "total_min_2": {
+              "value": 60,
+              "unit": "m3/h"
+            },
+            "kitchen_min_2": {
+              "value": 30,
+              "unit": "m3/h"
+            },
+            "modulated_total_min_2": {
+              "value": 10,
+              "unit": "m3/h"
+            },
+            "total_min_3": {
+              "value": 75,
+              "unit": "m3/h"
+            },
+            "kitchen_min_3": {
+              "value": 45,
+              "unit": "m3/h"
+            },
+            "modulated_total_min_3": {
+              "value": 15,
+              "unit": "m3/h"
+            },
+            "total_min_4": {
+              "value": 90,
+              "unit": "m3/h"
+            },
+            "kitchen_min_4": {
+              "value": 45,
+              "unit": "m3/h"
+            },
+            "modulated_total_min_4": {
+              "value": 20,
+              "unit": "m3/h"
+            },
+            "total_min_5": {
+              "value": 105,
+              "unit": "m3/h"
+            },
+            "kitchen_min_5": {
+              "value": 45,
+              "unit": "m3/h"
+            },
+            "modulated_total_min_5": {
+              "value": 25,
+              "unit": "m3/h"
+            },
+            "total_min_6": {
+              "value": 120,
+              "unit": "m3/h"
+            },
+            "kitchen_min_6": {
+              "value": 45,
+              "unit": "m3/h"
+            },
+            "modulated_total_min_6": {
+              "value": 30,
+              "unit": "m3/h"
+            },
+            "total_min_7_plus": {
+              "value": 135,
+              "unit": "m3/h"
+            },
+            "kitchen_min_7_plus": {
+              "value": 45,
+              "unit": "m3/h"
+            },
+            "modulated_total_min_7_plus": {
+              "value": 35,
+              "unit": "m3/h"
+            }
+          },
+          "source": {
+            "text": "Arrêté du 24 mars 1982 relatif à l'aération des logements",
+            "article": "art. 4 (rédaction de l'arrêté du 28 octobre 1983, JORF du 15 novembre 1983)",
+            "version": "consolidée au 29 janvier 2015 (art. 4 modifié par l'arrêté du 28 octobre 1983)",
+            "url": "https://cegibat.grdf.fr/sites/default/files/assets/Arrete_du_24_mars_1982_version_consolidee_au_20150129.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "copie consolidée publiée par GRDF (Légifrance refuse les lectures automatiques)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "T1 : total 35, cuisine 20, modulé 10",
+          "date": "2026-12-19",
+          "parameters": {
+            "total_min_1": 35,
+            "kitchen_min_1": 20,
+            "modulated_total_min_1": 10
+          }
+        },
+        {
+          "name": "seuil exact : 3 pièces, cuisine réduite plafonne à 45",
+          "date": "1983-11-15",
+          "parameters": {
+            "total_min_3": 75,
+            "kitchen_min_3": 45,
+            "modulated_total_min_3": 15
+          }
+        },
+        {
+          "name": "7 pièces et plus : total 135, modulé 35",
+          "date": "2026-12-19",
+          "parameters": {
+            "total_min_7_plus": 135,
+            "kitchen_min_7_plus": 45,
+            "modulated_total_min_7_plus": 35
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.ventilation.reduced_h2_h3",
+      "country": "FR",
+      "domain": "ventilation",
+      "summary": {
+        "fr": "Maison individuelle en zone climatique H2 ou H3 : aération permanente qui peut être limitée. La cuisine garde une sortie d'air par conduit ou dispositif mécanique, les autres pièces de service ont une sortie d'air ou une ouverture extérieure obturable, chaque pièce principale garde une entrée d'air.",
+        "en": "Single-family house in climate zone H2 or H3: permanent ventilation may be limited. The kitchen keeps an air outlet through a duct or mechanical device, the other service rooms have an air outlet or a closable outside opening, each main room keeps an air inlet."
+      },
+      "versions": [
+        {
+          "valid_from": "1982-09-27",
+          "parameters": {
+            "zones": {
+              "value": "H2,H3"
+            },
+            "kitchen_air_outlet": {
+              "value": true
+            },
+            "other_service_room_closable_opening_allowed": {
+              "value": true
+            },
+            "main_room_air_inlet": {
+              "value": true
+            }
+          },
+          "source": {
+            "text": "Arrêté du 24 mars 1982 relatif à l'aération des logements",
+            "article": "art. 6 et 7",
+            "version": "consolidée au 29 janvier 2015 (art. 4 modifié par l'arrêté du 28 octobre 1983)",
+            "url": "https://cegibat.grdf.fr/sites/default/files/assets/Arrete_du_24_mars_1982_version_consolidee_au_20150129.pdf",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "copie consolidée publiée par GRDF (Légifrance refuse les lectures automatiques)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "zones concernées",
+          "date": "2026-12-19",
+          "parameters": {
+            "zones": "H2,H3"
+          }
+        },
+        {
+          "name": "cuisine : sortie d'air obligatoire",
+          "date": "2026-12-19",
+          "parameters": {
+            "kitchen_air_outlet": true,
+            "main_room_air_inlet": true
+          }
+        },
+        {
+          "name": "seuil exact : date d'application",
+          "date": "1982-09-27",
+          "parameters": {
+            "other_service_room_closable_opening_allowed": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.ventilation.gas_appliance_air",
+      "country": "FR",
+      "domain": "ventilation",
+      "summary": {
+        "fr": "Gaz : un appareil raccordé à un conduit qui prend son air dans la pièce exige une amenée d'air directe ou indirecte dans ce local ; un appareil fixe non raccordé exige une sortie d'air dans le local ; aucun nouveau chauffe-eau non raccordé (type A) ne peut être installé. Les sections d'amenée d'air et volumes minimaux relèvent des guides reconnus et ne sont pas saisis.",
+        "en": "Gas: a flued appliance taking its air from the room requires a direct or indirect air inlet in that room; a fixed non-flued appliance requires an air outlet in the room; no new non-flued water heater (type A) may be installed. Minimum inlet sections and room volumes come from the recognised guides and are not entered."
+      },
+      "versions": [
+        {
+          "valid_from": "2020-01-01",
+          "parameters": {
+            "open_flue_room_air_inlet": {
+              "value": true
+            },
+            "unflued_room_air_outlet": {
+              "value": true
+            },
+            "new_unflued_water_heater_allowed": {
+              "value": false
+            }
+          },
+          "source": {
+            "text": "Arrêté du 23 février 2018 relatif aux règles techniques et de sécurité applicables aux installations de gaz combustible des bâtiments d'habitation",
+            "article": "art. 13, 16 et 18 ; date d'effet : reconnaissance des guides, au plus tard le 1er janvier 2020",
+            "version": "JORF du 4 mars 2018 (NOR TREP1717398A), modifié",
+            "url": "https://aida.ineris.fr/reglementation/arrete-230218-relatif-regles-techniques-securite-applicables-installations-gaz",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "fiche INERIS AIDA et Légifrance (index de recherche) ; sections et volumes des guides CNPG non saisis, les sources publiques divergent"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "appareil raccordé : amenée d'air",
+          "date": "2026-12-19",
+          "parameters": {
+            "open_flue_room_air_inlet": true
+          }
+        },
+        {
+          "name": "appareil non raccordé : sortie d'air",
+          "date": "2026-12-19",
+          "parameters": {
+            "unflued_room_air_outlet": true
+          }
+        },
+        {
+          "name": "seuil exact : chauffe-eau type A interdit dès la date d'effet",
+          "date": "2020-01-01",
+          "parameters": {
+            "new_unflued_water_heater_allowed": false
+          }
+        }
+      ]
+    }
+  ]
+}
