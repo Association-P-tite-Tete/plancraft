@@ -509,7 +509,7 @@ fn s18_13_seuils_re2020_extensions() {
     let y2023 = r
         .get("fr.thermal_new.extension_regime", "2023-01-01")
         .unwrap();
-    assert!(y2023.version.parameters.get("raise_light_max_m2").is_none());
+    assert!(!y2023.version.parameters.contains_key("raise_light_max_m2"));
     assert!(r
         .get("fr.thermal_new.extension_regime", "2021-12-31")
         .is_err());
