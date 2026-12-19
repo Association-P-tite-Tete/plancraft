@@ -199,6 +199,17 @@ fn ui_set_level(shell: tauri::State<'_, Arc<Shell>>, level_id: String) -> Result
     Ok(())
 }
 
+/// Phase montrée par la vue plan, depuis la légende (S14.12/REQ-04).
+#[tauri::command]
+fn ui_set_view_phase(
+    shell: tauri::State<'_, Arc<Shell>>,
+    phase: Option<String>,
+) -> Result<(), String> {
+    let r = shell.desktop().set_view_phase(phase.as_deref()).map(|_| ());
+    shell.refresh();
+    r.map_err(err)
+}
+
 /// Type d'erreur d'analyse d'un identifiant de niveau.
 mod uuid_error {
     pub type Error = <plancraft_model::ProjectId as std::str::FromStr>::Err;
@@ -220,6 +231,31 @@ fn ui_log_rows(shell: tauri::State<'_, Arc<Shell>>, from: usize, to: usize) -> V
     shell.desktop().log_rows(from, to)
 }
 
+/// Lignes du journal des opérations, la plus récente en tête (S14.11).
+#[tauri::command]
+fn ui_journal_rows(
+    shell: tauri::State<'_, Arc<Shell>>,
+    from: usize,
+    to: usize,
+) -> Vec<plancraft_desktop::journal::JournalRow> {
+    shell.desktop().journal_rows(from, to)
+}
+
+/// « Revenir ici » : annule les opérations plus récentes que `op_id` (S14.11/REQ-04).
+#[tauri::command]
+fn ui_undo_to(shell: tauri::State<'_, Arc<Shell>>, op_id: String) -> Result<(), String> {
+    let r = shell.desktop().undo_to(&op_id).map(|_| ());
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Survol d'une opération du journal : ses objets sont surlignés dans la vue (S14.11/REQ-06).
+#[tauri::command]
+fn ui_hover_op(shell: tauri::State<'_, Arc<Shell>>, op_id: Option<String>) {
+    shell.desktop().hover_op(op_id.as_deref());
+    shell.dirty.store(true, Ordering::SeqCst);
+}
+
 /// Catalogue de la bibliothèque pour le panneau (S14.4) : une catégorie, ou une recherche.
 #[tauri::command]
 fn ui_library(
@@ -231,6 +267,16 @@ fn ui_library(
         .desktop()
         .library(query.as_deref(), category.as_deref())
         .map_err(err)
+}
+
+/// Vignette en volume d'un objet (S14.21), pour le panneau Bibliothèque.
+#[tauri::command]
+fn ui_thumbnail(
+    shell: tauri::State<'_, Arc<Shell>>,
+    item_id: String,
+    size: u32,
+) -> Result<Value, String> {
+    shell.desktop().thumbnail(&item_id, size).map_err(err)
 }
 
 /// Blocs de la bibliothèque de l'utilisateur (S14.5).
@@ -308,9 +354,14 @@ fn main() {
             ui_set_tool,
             ui_set_mode,
             ui_set_level,
+            ui_set_view_phase,
             ui_set_property,
             ui_log_rows,
+            ui_journal_rows,
+            ui_undo_to,
+            ui_hover_op,
             ui_library,
+            ui_thumbnail,
             ui_blocks,
             ui_save_block,
             ui_action

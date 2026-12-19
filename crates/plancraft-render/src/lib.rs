@@ -9,7 +9,6 @@
 #![cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
 
 pub mod annotation;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod command;
 pub mod defect;
 pub mod dimension;
@@ -24,7 +23,6 @@ pub mod gpu;
 pub mod gpu3d;
 pub mod hatch;
 pub mod index;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod interactive;
 pub mod kitchen;
 pub mod lot;
@@ -432,6 +430,72 @@ impl PlanRenderer {
         ghost: Option<ProjectId>,
         underlays: &[UnderlayLayer<'_>],
     ) -> Image {
+        self.draw(
+            scene,
+            view,
+            level,
+            ghost,
+            underlays,
+            |gpu, quads, meshes, camera, [w, h]| gpu.render_layers(quads, meshes, camera, w, h),
+        )
+    }
+
+    /// Ouvre le rendu pour un canevas du navigateur (S14.2) : WebGPU, sinon WebGL2.
+    #[cfg(target_arch = "wasm32")]
+    pub async fn for_canvas(
+        canvas: web_sys::HtmlCanvasElement,
+    ) -> Result<(Self, gpu::Canvas), RenderError> {
+        let (gpu, canvas) = Gpu::for_canvas(canvas).await?;
+        Ok((
+            Self {
+                gpu,
+                cache: None,
+                ghost_cache: None,
+                tessellations: 0,
+                drawn_indices: 0,
+                textures: std::collections::HashMap::new(),
+                underlay_textures: Vec::new(),
+                cache3d: None,
+                scenes_3d: 0,
+            },
+            canvas,
+        ))
+    }
+
+    /// Dessine la vue dans le canevas (S14.2/REQ-05) ; la taille de la vue suit celle du canevas.
+    #[cfg(target_arch = "wasm32")]
+    pub fn present(
+        &mut self,
+        canvas: &mut gpu::Canvas,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        ghost: Option<ProjectId>,
+        underlays: &[UnderlayLayer<'_>],
+    ) -> Result<(), RenderError> {
+        self.gpu.resize(canvas, view.viewport);
+        let target: &gpu::Canvas = canvas;
+        self.draw(
+            scene,
+            view,
+            level,
+            ghost,
+            underlays,
+            |gpu, quads, meshes, camera, _| gpu.present(target, quads, meshes, camera),
+        )
+    }
+
+    /// Prépare l'image de la vue puis la confie à `finish` (relecture en natif, canevas dans le
+    /// navigateur).
+    fn draw<R>(
+        &mut self,
+        scene: &Scene,
+        view: &PlanView,
+        level: Option<ProjectId>,
+        ghost: Option<ProjectId>,
+        underlays: &[UnderlayLayer<'_>],
+        finish: impl FnOnce(&Gpu, &[GpuQuad<'_>], &[&GpuMesh], Camera, [u32; 2]) -> R,
+    ) -> R {
         let k = view.px_per_mm();
         let origin = self.prepare(scene, view, level).origin;
         let ghost = ghost.filter(|g| Some(*g) != level);
@@ -519,9 +583,7 @@ impl PlanRenderer {
                     .quad(&self.textures[key], corners, layer.underlay.opacity)
             })
             .collect();
-        let img =
-            self.gpu
-                .render_layers(&quads, &meshes, camera, view.viewport[0], view.viewport[1]);
+        let img = finish(&self.gpu, &quads, &meshes, camera, view.viewport);
         self.underlay_textures = keys
             .iter()
             .map(|(key, _)| self.textures[key].size)
