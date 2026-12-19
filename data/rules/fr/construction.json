@@ -6,8 +6,8 @@
       "country": "FR",
       "domain": "construction",
       "summary": {
-        "fr": "Remplissage d'un garde-corps : en partie basse, aucun vide ne doit laisser passer le petit gabarit ; plus haut, le grand gabarit. Depuis l'édition 2024, la zone basse est plus haute, les lisses horizontales y sont interdites au-delà d'un petit écart (risque d'escalade) et les mailles répétitives y ont leur propre gabarit.",
-        "en": "Guardrail infill: in the lower part no gap may let the small gauge through; higher up, the large gauge. Since the 2024 edition the lower zone is higher, horizontal rails are forbidden there beyond a small spacing (climbing risk) and repetitive meshes have their own gauge."
+        "fr": "Remplissage d'un garde-corps (NF P01-012). Édition de novembre 2024, retenue pour les permis ou déclarations déposés à compter du 1er juin 2025, et sans autorisation pour les marchés établis à compter du 1er janvier 2026 : essais de non-passage, la sphère T1 de 110 mm ne traverse pas la protection depuis la zone d'activité jusqu'à 800 mm, puis T2 de 180 mm jusqu'à la hauteur minimale, et T3 de 50 mm jusqu'à 600 mm pour les mailles répétitives visées ; une largeur égale au diamètre ne prouve pas le non-passage. Les appuis se testent au gabarit B et relèvent la hauteur nécessaire (appui retenu à 300 mm : hauteur portée à 1 300 mm). Édition de 1988 : réservée aux dossiers dont le marché la retient ; le verdict dépend du type de remplissage et reste à examiner.",
+        "en": "Guardrail infill (NF P01-012). November 2024 edition, used for permits or declarations filed from 1 June 2025, and without authorisation for contracts from 1 January 2026: non-passage tests, sphere T1 of 110 mm does not pass through from the activity zone up to 800 mm, then T2 of 180 mm up to the minimum height, and T3 of 50 mm up to 600 mm for the repetitive meshes concerned; a gap equal to the diameter does not prove non-passage. Footholds are tested with gauge B and raise the required height (foothold at 300 mm: height raised to 1,300 mm). 1988 edition: kept for files whose contract uses it; the verdict depends on the infill type and is left for review."
       },
       "nature": "practice",
       "versions": [
@@ -19,13 +19,18 @@
               "value": 110,
               "unit": "mm"
             },
-            "small_gap_up_to": {
-              "value": 450,
-              "unit": "mm"
-            },
             "large_gap": {
               "value": 180,
               "unit": "mm"
+            },
+            "fill_type_required": {
+              "value": true
+            },
+            "verdict": {
+              "value": "manual_review"
+            },
+            "contract_edition_only": {
+              "value": true
             }
           },
           "source": {
@@ -57,34 +62,66 @@
               "value": 600,
               "unit": "mm"
             },
-            "low_zone_rail_gap": {
-              "value": 50,
-              "unit": "mm"
-            },
             "mesh_gap": {
               "value": 50,
               "unit": "mm"
+            },
+            "t1_sphere": {
+              "value": 110,
+              "unit": "mm"
+            },
+            "t1_up_to": {
+              "value": 800,
+              "unit": "mm"
+            },
+            "t2_sphere": {
+              "value": 180,
+              "unit": "mm"
+            },
+            "t3_sphere": {
+              "value": 50,
+              "unit": "mm"
+            },
+            "t3_up_to": {
+              "value": 600,
+              "unit": "mm"
+            },
+            "equal_gap_not_proof": {
+              "value": true
+            },
+            "foothold_gauge": {
+              "value": "B"
+            },
+            "foothold_raises_height": {
+              "value": true
+            },
+            "example_foothold_300_height": {
+              "value": 1300,
+              "unit": "mm"
+            },
+            "no_authorization_from": {
+              "value": "2026-01-01"
             }
           },
           "source": {
             "text": "Norme NF P01-012 (éléments de protection), citée par référence",
-            "article": "gabarits T1, T2, T3 et zone basse",
+            "article": "essais de non-passage (gabarits T1, T2, T3) et appuis (gabarit B)",
             "version": "novembre 2024 (publiée le 22 novembre 2024, applicable aux autorisations d'urbanisme déposées à partir du 1er juin 2025)",
-            "url": "https://www.afnor.org/en/news/health-and-safety-at-work/guardrail-standard-better-protect-children/",
+            "url": "https://www.bugal.fr/wp-content/uploads/Nouvelle-norme-NFP01-012-version-2024.pdf#page=6",
             "consulted_on": "2026-12-19",
-            "consulted_via": "Norme AFNOR non lue : article d'AFNOR (dates, gabarit 11 cm), article construires.fr (gabarits T1 0–80 cm, T2 au-dessus, T3 0–60 cm, zone basse 60 cm), actualité FFB du 16 septembre 2025 (dates d'application)"
+            "consulted_via": "guide public Bugal (gabarits et appuis) et calendrier FFB ; texte de la norme non lu"
           },
           "status": "unverified"
         }
       ],
       "cases": [
         {
-          "name": "édition 1988 : petit gabarit jusqu'à 450 mm",
+          "name": "édition 1988 : verdict selon le remplissage, à examiner",
           "date": "2020-01-01",
           "parameters": {
             "small_gap": 110,
-            "small_gap_up_to": 450,
-            "large_gap": 180
+            "large_gap": 180,
+            "verdict": "manual_review"
           }
         },
         {
@@ -92,23 +129,26 @@
           "date": "2025-06-01",
           "parameters": {
             "small_gap_up_to": 800,
-            "low_zone": 600
+            "low_zone": 600,
+            "t1_sphere": 110
           }
         },
         {
           "name": "veille du seuil : encore l'édition 1988",
           "date": "2025-05-31",
           "parameters": {
-            "small_gap_up_to": 450
+            "fill_type_required": true
           }
         },
         {
-          "name": "édition 2024 : lisses et mailles en zone basse",
+          "name": "édition 2024 : T2 180 mm, T3 50 mm jusqu'à 600 mm, appui au gabarit B",
           "date": "2026-12-19",
           "parameters": {
-            "low_zone_rail_gap": 50,
-            "mesh_gap": 50,
-            "large_gap": 180
+            "t2_sphere": 180,
+            "t3_sphere": 50,
+            "t3_up_to": 600,
+            "foothold_gauge": "B",
+            "no_authorization_from": "2026-01-01"
           }
         }
       ]
@@ -118,8 +158,8 @@
       "country": "FR",
       "domain": "construction",
       "summary": {
-        "fr": "Éditions des DTU que PlanCraft cite : chaque paramètre donne la référence et l'édition en vigueur du DTU d'un ouvrage. Une règle qui s'appuie sur un DTU doit citer cette édition.",
-        "en": "Editions of the DTUs (French unified technical documents) that PlanCraft cites: each parameter gives the reference and current edition of the DTU for one kind of work. A rule relying on a DTU must cite that edition."
+        "fr": "Éditions des DTU et normes que PlanCraft cite, partie par partie : référence et édition en vigueur pour chaque ouvrage (fiches publiques du catalogue, sans le texte des normes). Les notices commerciales se distinguent des parties applicables ; la version de chaque partie est relevée. Couverture : la référence se choisit selon le produit.",
+        "en": "Editions of the DTU and standards PlanCraft cites, part by part: reference and current edition for each kind of work (public catalogue notices, without the text of the standards). Commercial notices are distinguished from the applicable parts; each part's version is recorded. Roofing: the reference is chosen by product."
       },
       "nature": "practice",
       "versions": [
@@ -127,44 +167,58 @@
           "valid_from": "2022-02-01",
           "parameters": {
             "masonry": {
-              "value": "NF DTU 20.1, juillet 2020"
+              "value": "NF DTU 20.1, juillet 2020 (P1-1, P1-2, P2, P3)"
             },
             "plasterboard": {
               "value": "NF DTU 25.41, février 2022"
             },
             "windows_doors": {
-              "value": "NF DTU 36.5, avril 2010"
+              "value": "NF DTU 36.5, avril 2010 (P1-1, P1-2, P2), octobre 2010 (P3)"
             },
             "roofing": {
-              "value": "NF DTU 40.x, une partie par matériau, éditions à relever"
+              "value": "selon le matériau et la technique : NF DTU 40.11, décembre 2020 (ardoises naturelles) ; NF DTU 40.21, octobre 2013 (tuiles de terre cuite à emboîtement ou à glissement à relief) ; autres : référence à déterminer"
             },
-            "floor_tiling": {
-              "value": "NF DTU 52.1 (scellé) et 52.2 (collé), éditions à relever"
+            "floor_tiling_sealed": {
+              "value": "NF DTU 52.1, février 2020 (pose scellée)"
+            },
+            "floor_tiling_glued": {
+              "value": "NF DTU 52.2, juin 2022 (pose collée)"
             },
             "plumbing": {
-              "value": "NF DTU 60.11, août 2013"
+              "value": "NF DTU 60.11 P2, août 2013 (eaux usées et eaux vannes)"
             },
             "ventilation": {
-              "value": "NF DTU 68.3, avril 2017"
+              "value": "NF DTU 68.3 : P1-1-1 et P1-1-3, juin 2013 ; P1-1-2, juin 2013 avec A1 de novembre 2017 ; P1-1-4, avril 2017"
+            },
+            "wooden_stairs": {
+              "value": "NF DTU 36.3, septembre 2014"
+            },
+            "guardrails": {
+              "value": "NF P01-012, 22 novembre 2024 (calendrier de la règle fr.construction.guardrail_gaps)"
+            },
+            "record_part_versions": {
+              "value": true
             }
           },
           "source": {
             "text": "Catalogue public des normes AFNOR (fiches descriptives, sans le texte des normes)",
             "article": "statut « en vigueur » des fiches",
-            "version": "catalogue consulté le 2026-12-19",
+            "version": "catalogue AFNOR, éditions relevées à la relecture du 19 décembre 2026",
             "url": "https://www.boutique.afnor.org/fr-fr/norme/nf-dtu-2541/travaux-de-batiment-ouvrages-en-plaques-de-platre-partie-11-cahier-des-claus/fa204809/321490",
             "consulted_on": "2026-12-19",
             "consulted_via": "Fiches publiques de la boutique AFNOR (25.41, 36.5 P1-1, 60.11, 68.3) et liste des DTU de la CAPEB 2026 ; 20.1 d'après une fiche professionnelle ; 40.x, 52.1 et 52.2 non établis"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
         {
-          "name": "plomberie : NF DTU 60.11 de 2013",
+          "name": "plomberie : NF DTU 60.11 P2 de 2013",
           "date": "2026-12-19",
           "parameters": {
-            "plumbing": "NF DTU 60.11, août 2013"
+            "plumbing": "NF DTU 60.11 P2, août 2013 (eaux usées et eaux vannes)"
           }
         },
         {
@@ -175,11 +229,11 @@
           }
         },
         {
-          "name": "ventilation et maçonnerie",
+          "name": "carrelage scellé et collé",
           "date": "2026-12-12",
           "parameters": {
-            "ventilation": "NF DTU 68.3, avril 2017",
-            "masonry": "NF DTU 20.1, juillet 2020"
+            "floor_tiling_sealed": "NF DTU 52.1, février 2020 (pose scellée)",
+            "floor_tiling_glued": "NF DTU 52.2, juin 2022 (pose collée)"
           }
         }
       ]

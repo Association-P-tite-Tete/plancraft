@@ -383,7 +383,8 @@ impl RuleError {
 /// Avertissement attaché à un résultat calculé avec une règle.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RuleWarning {
-    /// `rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).
+    /// `rule_unverified`, `translation_missing` ou `profile_missing` (S18.9) ;
+    /// `diameter_to_verify` (contrôle des évacuations, dimensionnement sans minimum universel).
     pub code: String,
     /// Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).
     #[serde(default, skip_serializing_if = "String::is_empty")]

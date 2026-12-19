@@ -15,6 +15,15 @@ const IDS: [&str; 10] = [
     "fr.stairs.riser_height",
 ];
 
+/// Règles qui restent en attente après la relecture : clauses de normes sans texte intégral et
+/// repère de conception à confirmer.
+const UNVERIFIED: [&str; 4] = [
+    "fr.construction.guardrail_gaps",
+    "fr.plumbing.waste_diameter",
+    "fr.plumbing.waste_slope",
+    "fr.stairs.riser_height",
+];
+
 /// REQ-04, REQ-06 : chaque règle porte version, lien et date de consultation, et au moins trois
 /// cas chiffrés qui passent.
 #[test]
@@ -33,8 +42,15 @@ fn req04_req06_sources_et_cas() {
                 "{id}"
             );
             assert_eq!(s.consulted_on.as_deref(), Some("2026-12-19"), "{id}");
-            // REQ-07 : restent non vérifiées jusqu'à la relecture de Cédric.
-            assert_eq!(v.status, Status::Unverified, "{id}");
+            // REQ-07 : après la relecture du 19 décembre 2026, les règles sur un texte officiel
+            // ou un guide public sont vérifiées ; les clauses de normes sans texte intégral et le
+            // repère de hauteur de marche restent en attente.
+            let expected = if UNVERIFIED.contains(&id) {
+                Status::Unverified
+            } else {
+                Status::Verified
+            };
+            assert_eq!(v.status, expected, "{id} {}", v.valid_from);
         }
     }
 }
@@ -47,7 +63,8 @@ fn req01_garde_corps() {
     let old = r
         .get("fr.construction.guardrail_gaps", "2025-05-31")
         .unwrap();
-    assert_eq!(old.number("small_gap_up_to"), Some(450.0));
+    assert_eq!(old.number("small_gap_up_to"), None);
+    assert_eq!(old.version.parameters["verdict"].value, "manual_review");
     let new = r
         .get("fr.construction.guardrail_gaps", "2025-06-01")
         .unwrap();

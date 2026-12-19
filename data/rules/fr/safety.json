@@ -6,8 +6,8 @@
       "country": "FR",
       "domain": "safety",
       "summary": {
-        "fr": "Balcon, terrasse, galerie ou loggia en étage : la protection contre la chute doit monter au moins à la hauteur minimale au-dessus du sol fini. Si la protection est épaisse (au-delà de l'épaisseur seuil, un muret par exemple), la hauteur minimale est réduite.",
-        "en": "Upper-floor balcony, terrace, gallery or loggia: the fall protection must rise at least to the minimum height above the finished floor. When the protection is thick (beyond the threshold thickness, a low wall for instance), the minimum height is reduced."
+        "fr": "Aux étages d'habitation hors rez-de-chaussée, la protection d'un balcon, d'une terrasse, d'une galerie ou d'une loggia monte au moins à 1 000 mm. Elle peut descendre à 800 mm seulement si son épaisseur dépasse strictement 500 mm ; à 500 mm exactement, 1 000 mm restent exigés. Article R. 134-59 depuis le 1er juillet 2021, ancien R. 111-15 avant.",
+        "en": "On residential floors other than the ground floor, the protection of a balcony, terrace, gallery or loggia rises to at least 1,000 mm. It may go down to 800 mm only if its thickness is strictly over 500 mm; at exactly 500 mm, 1,000 mm remain required. Article R. 134-59 since 1 July 2021, former R. 111-15 before."
       },
       "versions": [
         {
@@ -25,6 +25,12 @@
             "reduced_from_thickness": {
               "value": 500,
               "unit": "mm"
+            },
+            "thickness_strict": {
+              "value": true
+            },
+            "ground_floor_excluded": {
+              "value": true
             }
           },
           "source": {
@@ -32,10 +38,11 @@
             "article": "R111-15",
             "version": "version antérieure au 1er juillet 2021 (date d'entrée en vigueur à confirmer)",
             "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006895899",
-            "consulted_on": "2026-12-19",
-            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : valeurs lues dans la fiche Service Public F481 et la fiche réglementaire A01 de l'Agence Qualité Construction, qui citent R111-15 puis R134-59"
+            "consulted_on": "2026-12-19"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         },
         {
           "valid_from": "2021-07-01",
@@ -51,17 +58,24 @@
             "reduced_from_thickness": {
               "value": 500,
               "unit": "mm"
+            },
+            "thickness_strict": {
+              "value": true
+            },
+            "ground_floor_excluded": {
+              "value": true
             }
           },
           "source": {
             "text": "Code de la construction et de l'habitation (livre Ier recodifié par le décret n° 2021-872 du 30 juin 2021)",
             "article": "R134-59",
             "version": "en vigueur depuis le 1er juillet 2021",
-            "url": "https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006074096/LEGISCTA000043818878",
-            "consulted_on": "2026-12-19",
-            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : fiche Service Public F481 (DILA, vérifiée le 26 juin 2025), qui cite R134-59"
+            "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000043818881/2026-04-29",
+            "consulted_on": "2026-12-19"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
@@ -95,6 +109,15 @@
             "min_height": 1000,
             "reduced_min_height": 800
           }
+        },
+        {
+          "name": "seuil exact : épaisseur de 500 mm, 1 000 mm restent exigés",
+          "date": "2026-12-19",
+          "parameters": {
+            "reduced_from_thickness": 500,
+            "thickness_strict": true,
+            "min_height": 1000
+          }
         }
       ]
     },
@@ -103,8 +126,8 @@
       "country": "FR",
       "domain": "safety",
       "summary": {
-        "fr": "Fenêtre en étage dont l'appui est plus bas que le seuil : une barre d'appui ou un élément de protection doit monter au moins à la hauteur minimale au-dessus du plancher. Pas d'obligation si l'appui atteint le seuil, ni si la fenêtre donne sur un balcon, une terrasse ou une galerie.",
-        "en": "Upper-floor window whose sill is lower than the threshold: a guard rail or protective element must rise at least to the minimum height above the floor. No obligation when the sill reaches the threshold, or when the window opens onto a balcony, terrace or gallery."
+        "fr": "Aux étages concernés, si la partie basse d'une fenêtre est à strictement moins de 900 mm du plancher, prévoir une barre d'appui et une protection atteignant au moins 1 000 mm au-dessus du plancher. Les fenêtres ouvrant sur un balcon, une terrasse ou une galerie sont exclues.",
+        "en": "On the floors concerned, if the bottom of a window is strictly less than 900 mm above the floor, provide a rail and a protection reaching at least 1,000 mm above the floor. Windows opening onto a balcony, terrace or gallery are excluded."
       },
       "versions": [
         {
@@ -117,17 +140,31 @@
             "min_height": {
               "value": 1000,
               "unit": "mm"
+            },
+            "sill_strict": {
+              "value": true
+            },
+            "measured_point": {
+              "value": "window_bottom"
+            },
+            "excluded_openings_onto": {
+              "value": [
+                "balcony",
+                "terrace",
+                "gallery"
+              ]
             }
           },
           "source": {
             "text": "Code de la construction et de l'habitation (livre Ier recodifié par le décret n° 2021-872 du 30 juin 2021)",
             "article": "R134-59",
             "version": "en vigueur depuis le 1er juillet 2021",
-            "url": "https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006074096/LEGISCTA000043818878",
-            "consulted_on": "2026-12-19",
-            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : fiche Service Public F481 (DILA, vérifiée le 26 juin 2025)"
+            "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000043818881/2026-04-29",
+            "consulted_on": "2026-12-19"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
@@ -151,6 +188,14 @@
           "date": "2025-06-26",
           "parameters": {
             "min_height": 1000
+          }
+        },
+        {
+          "name": "seuil exact : partie basse à 900 mm, pas d'obligation",
+          "date": "2026-12-19",
+          "parameters": {
+            "sill_threshold": 900,
+            "sill_strict": true
           }
         }
       ]

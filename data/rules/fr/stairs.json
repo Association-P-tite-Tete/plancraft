@@ -1,13 +1,13 @@
 {
-  "comment": "Pack France, domaine escaliers (S04.3, S18.6). Blondel, hauteur de marche et échappée sont des règles de l'art (non réglementaires pour une maison individuelle) recoupées sur des guides publics ; l'escalier de logement neuf relève de l'arrêté accessibilité du 24 décembre 2015. Non vérifiées tant que Cédric ne les a pas relues.",
+  "comment": "Pack France, domaine escaliers (S04.3, S18.6). Blondel et échappée sont des repères du calepin de chantier « Escalier en bois » ; la hauteur de marche de 200 mm est un repère de conception à confirmer ; l'escalier de logement relève de l'article 12 de l'arrêté du 24 décembre 2015. Corrigé après relecture du 19 décembre 2026.",
   "rules": [
     {
       "id": "fr.stairs.blondel",
       "country": "FR",
       "domain": "stairs",
       "summary": {
-        "fr": "Loi de Blondel : pour un pas confortable, deux hauteurs de marche plus un giron doivent rester dans la plage indiquée.",
-        "en": "Blondel's formula: for a comfortable stride, twice the riser height plus the going should stay within the given range."
+        "fr": "Relation de Blondel, repère de confort du calepin de chantier « Escalier en bois » : deux hauteurs de marche plus le giron, mesuré sur la ligne de foulée, restent strictement entre 580 et 660 mm pour une construction courante, et entre 600 et 640 mm dans un établissement recevant du public. Ne dispense pas du contrôle des dimensions réglementaires.",
+        "en": "Blondel relation, a comfort reference from the public site guide on timber stairs: twice the riser height plus the going, measured on the walking line, stays strictly between 580 and 660 mm for ordinary buildings, and between 600 and 640 mm in buildings open to the public. It does not replace the check of regulatory dimensions."
       },
       "nature": "practice",
       "versions": [
@@ -15,46 +15,63 @@
           "valid_from": "1900-01-01",
           "parameters": {
             "min_pace": {
-              "value": 600,
+              "value": 580,
               "unit": "mm"
             },
             "max_pace": {
+              "value": 660,
+              "unit": "mm"
+            },
+            "erp_min_pace": {
+              "value": 600,
+              "unit": "mm"
+            },
+            "erp_max_pace": {
               "value": 640,
               "unit": "mm"
+            },
+            "bounds_strict": {
+              "value": true
+            },
+            "going_on_walking_line": {
+              "value": true
             }
           },
           "source": {
-            "text": "Règle de l'art (formule de François Blondel, Cours d'architecture, 1675), reprise par les guides publics de construction",
-            "article": "2 h + g",
-            "version": "usage courant, guides consultés en 2026",
-            "url": "https://biblio-bois.info/wp-content/uploads/2020/01/calepin_de_chantier_escalier_en_bois_-_juillet_2018_bd.pdf",
-            "consulted_on": "2026-12-19",
-            "consulted_via": "Guides publics recoupés : calepin de chantier « escalier en bois » (biblio-bois / FCBA, juillet 2018), guides de distributeurs et calculateurs en ligne ; NF DTU 36.3 (escaliers en bois) non consulté"
+            "text": "Calepin de chantier « Escalier en bois, conception » (guide public)",
+            "article": "relation 2 h + g",
+            "version": "édition de juillet 2018",
+            "url": "https://www.capeb.fr/www/capeb/media/herault/document/CALEPIN%20DE%20CHANTIER%20ESCALIER%20EN%20BOIS%20-%20Juillet%202018%20BD%201.pdf#page=17",
+            "consulted_on": "2026-12-19"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
         {
-          "name": "plage de Blondel",
+          "name": "plage courante 580 à 660 mm",
           "date": "2026-12-19",
           "parameters": {
-            "min_pace": 600,
-            "max_pace": 640
+            "min_pace": 580,
+            "max_pace": 660,
+            "bounds_strict": true
           }
         },
         {
-          "name": "seuil bas : 2 × 170 + 260 = 600",
+          "name": "ERP : 600 à 640 mm",
           "date": "2026-12-19",
           "parameters": {
-            "min_pace": 600
+            "erp_min_pace": 600,
+            "erp_max_pace": 640
           }
         },
         {
-          "name": "seuil haut : 2 × 180 + 280 = 640",
+          "name": "seuil bas : 2 × 160 + 260 = 580, hors plage stricte",
           "date": "2026-12-12",
           "parameters": {
-            "max_pace": 640
+            "min_pace": 580
           }
         }
       ]
@@ -64,8 +81,8 @@
       "country": "FR",
       "domain": "stairs",
       "summary": {
-        "fr": "Hauteur de marche visée pour un escalier de maison, et hauteur à ne pas dépasser pour rester confortable.",
-        "en": "Target riser height for a house staircase, and the height not to exceed to stay comfortable."
+        "fr": "Hauteur de marche d'un escalier de maison : 175 mm comme objectif interne de confort et 200 mm comme repère de conception à confirmer, sans valeur de maximum réglementaire. Pour l'escalier intérieur d'un logement relevant de l'article 12 de l'arrêté du 24 décembre 2015, la limite de 180 mm s'applique : 190 mm y est une non-conformité.",
+        "en": "Riser height of a house stair: 175 mm as an internal comfort target and 200 mm as a design reference to be confirmed, with no regulatory maximum. For the indoor stair of a dwelling under article 12 of the order of 24 December 2015, the 180 mm limit applies: 190 mm is a non-conformity there."
       },
       "nature": "practice",
       "versions": [
@@ -79,6 +96,12 @@
             "max_height": {
               "value": 200,
               "unit": "mm"
+            },
+            "max_height_kind": {
+              "value": "design_marker_to_confirm"
+            },
+            "regulated_rule": {
+              "value": "fr.stairs.new_dwelling"
             }
           },
           "source": {
@@ -86,8 +109,7 @@
             "article": "hauteur de marche",
             "version": "usage courant, guides consultés en 2026",
             "url": "https://www.castorama.fr/idees-et-conseils/prevoir-les-dimensions-d-un-escalier/CF_CPRD_npcart_100261.art",
-            "consulted_on": "2026-12-19",
-            "consulted_via": "Guides publics recoupés : calepin de chantier « escalier en bois » (biblio-bois / FCBA, juillet 2018), guides de distributeurs et calculateurs en ligne ; NF DTU 36.3 (escaliers en bois) non consulté"
+            "consulted_on": "2026-12-19"
           },
           "status": "unverified"
         }
@@ -114,6 +136,13 @@
             "target_height": 175,
             "max_height": 200
           }
+        },
+        {
+          "name": "repère de conception à confirmer",
+          "date": "2026-12-19",
+          "parameters": {
+            "max_height_kind": "design_marker_to_confirm"
+          }
         }
       ]
     },
@@ -122,8 +151,8 @@
       "country": "FR",
       "domain": "stairs",
       "summary": {
-        "fr": "Échappée : hauteur libre minimale entre le nez de chaque marche et l'obstacle au-dessus, mesurée verticalement.",
-        "en": "Headroom: minimum clear height between each step nosing and the obstruction above, measured vertically."
+        "fr": "Échappée, repère du calepin de chantier « Escalier en bois » : mesurée verticalement entre la ligne de pente et l'obstacle supérieur, 1,90 m minimum, 2,10 m recommandés en logement privatif et 2,20 m dans les lieux publics.",
+        "en": "Headroom, a reference from the public site guide on timber stairs: measured vertically between the pitch line and the obstacle above, 1.90 m minimum, 2.10 m recommended in private dwellings and 2.20 m in public places."
       },
       "nature": "practice",
       "versions": [
@@ -133,17 +162,29 @@
             "min_headroom": {
               "value": 1900,
               "unit": "mm"
+            },
+            "recommended_private": {
+              "value": 2100,
+              "unit": "mm"
+            },
+            "recommended_public": {
+              "value": 2200,
+              "unit": "mm"
+            },
+            "measured_from": {
+              "value": "pitch_line"
             }
           },
           "source": {
-            "text": "Règle de l'art, guides publics de construction",
+            "text": "Calepin de chantier « Escalier en bois, conception » (guide public)",
             "article": "échappée",
-            "version": "usage courant, guides consultés en 2026",
-            "url": "https://biblio-bois.info/wp-content/uploads/2020/01/calepin_de_chantier_escalier_en_bois_-_juillet_2018_bd.pdf",
-            "consulted_on": "2026-12-19",
-            "consulted_via": "Guides publics recoupés : calepin de chantier « escalier en bois » (biblio-bois / FCBA, juillet 2018), guides de distributeurs et calculateurs en ligne ; NF DTU 36.3 (escaliers en bois) non consulté"
+            "version": "édition de juillet 2018",
+            "url": "https://www.capeb.fr/www/capeb/media/herault/document/CALEPIN%20DE%20CHANTIER%20ESCALIER%20EN%20BOIS%20-%20Juillet%202018%20BD%201.pdf#page=17",
+            "consulted_on": "2026-12-19"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
@@ -167,6 +208,14 @@
           "parameters": {
             "min_headroom": 1900
           }
+        },
+        {
+          "name": "repères recommandés : 2 100 mm privatif, 2 200 mm public",
+          "date": "2026-12-19",
+          "parameters": {
+            "recommended_private": 2100,
+            "recommended_public": 2200
+          }
         }
       ]
     },
@@ -175,8 +224,8 @@
       "country": "FR",
       "domain": "stairs",
       "summary": {
-        "fr": "Escalier intérieur d'un logement neuf sur plusieurs niveaux (hors construction pour son propre usage) : largeur au moins égale au minimum, marches au plus de la hauteur maximale, giron au moins égal au minimum, au moins une main courante (un garde-corps peut en tenir lieu).",
-        "en": "Indoor staircase of a new multi-level dwelling (except building for one's own use): width at least the minimum, risers at most the maximum height, going at least the minimum, at least one handrail (a guardrail may stand in for it)."
+        "fr": "Escalier intérieur d'un logement sur plusieurs niveaux relevant de l'article 12 de l'arrêté du 24 décembre 2015 : largeur d'au moins 800 mm, mesurée à l'aplomb de la main courante si elle empiète de plus de 100 mm, marches d'au plus 180 mm, giron d'au moins 240 mm. Entre parois pleines, au moins une main courante conforme ; sur un côté ouvert, le garde-corps en tient lieu. Ne s'applique pas aux parties communes.",
+        "en": "Indoor stair of a multi-level dwelling under article 12 of the order of 24 December 2015: width at least 800 mm, measured at the handrail if it projects more than 100 mm, risers at most 180 mm, going at least 240 mm. Between solid walls, at least one compliant handrail; on an open side, the guardrail takes its place. Does not apply to common areas."
       },
       "versions": [
         {
@@ -196,17 +245,28 @@
             },
             "min_handrails": {
               "value": 1
+            },
+            "handrail_encroachment_max": {
+              "value": 100,
+              "unit": "mm"
+            },
+            "open_side_guardrail_counts": {
+              "value": true
+            },
+            "common_parts_excluded": {
+              "value": true
             }
           },
           "source": {
             "text": "Arrêté du 24 décembre 2015 relatif à l'accessibilité des bâtiments d'habitation collectifs et des maisons individuelles lors de leur construction",
-            "article": "article 12 (escaliers des logements) et article de la partie maisons individuelles à confirmer",
+            "article": "article 12",
             "version": "version initiale, application aux demandes de permis déposées à partir du 1er avril 2016 (date à confirmer)",
-            "url": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000031697765",
-            "consulted_on": "2026-12-19",
-            "consulted_via": "Légifrance refuse les lectures automatiques (HTTP 403) : note d'analyse de la DDT de l'Ain (mars 2016, sommaire « Article 12 : escaliers des logements »), fiche d'un cabinet d'avocats (décembre 2026) et tableau d'une DDT (intérieur d'un logement : 18 / 24 / 80, une main courante ou un garde-corps)"
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000031830909/",
+            "consulted_on": "2026-12-19"
           },
-          "status": "unverified"
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
         }
       ],
       "cases": [
@@ -232,6 +292,14 @@
           "date": "2024-01-01",
           "parameters": {
             "min_going": 240
+          }
+        },
+        {
+          "name": "main courante qui empiète de plus de 100 mm",
+          "date": "2026-12-19",
+          "parameters": {
+            "handrail_encroachment_max": 100,
+            "common_parts_excluded": true
           }
         }
       ]
