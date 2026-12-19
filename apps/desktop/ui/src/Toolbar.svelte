@@ -4,6 +4,7 @@
   import { api } from "./lib/api.js";
   import Icon from "../../../shared/ui/Icon.svelte";
   import { nameKey } from "../../../shared/ui/icons.js";
+  import PhaseLegend from "../../../shared/ui/phase/PhaseLegend.svelte";
 
   let { state, t, run } = $props();
   const tools = [
@@ -73,6 +74,13 @@
     {t("variant-compare")}
   </button>
 {/if}
+<span class="sep"></span>
+<PhaseLegend
+  phases={state.status.phases}
+  toolState={state.status.tool_state}
+  {t}
+  onView={(phase) => run(api.setViewPhase(phase))}
+/>
 <span class="spacer"></span>
 {#if state.status.tool === "wall"}
   <span class="hint">{t("tool-wall-hint")}</span>

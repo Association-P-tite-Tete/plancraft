@@ -10,7 +10,7 @@ env:
   CARGO_TERM_COLOR: always
   # Crates du cœur qui doivent compiler pour le navigateur (S00.1/REQ-07).
   # Ne jamais y mettre un crate qui dépend de Tauri ou d'une bibliothèque système.
-  WASM_CRATES: "-p plancraft-model -p plancraft-geom -p plancraft-rules -p plancraft-commands -p plancraft-render"
+  WASM_CRATES: "-p plancraft-model -p plancraft-geom -p plancraft-rules -p plancraft-commands -p plancraft-render -p plancraft-desktop -p plancraft-web"
 
 jobs:
   # fmt + clippy + test sur les trois systèmes (S00.1/REQ-03 à REQ-06).
@@ -266,17 +266,60 @@ jobs:
           path: sortie-desktop/
           if-no-files-found: ignore
 
+  # Application navigateur (S14.2) : cœur en WebAssembly, page construite, essais Playwright dans
+  # Chromium, Firefox et WebKit (REQ-07). wasm-bindgen-cli a la version du Cargo.lock.
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: wasm-bindgen-cli
+        run: |
+          v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
+          echo "WASM_BINDGEN_VERSION=$v" >> "$GITHUB_ENV"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@${{ env.WASM_BINDGEN_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: "Page : tests, WebAssembly, construction"
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm test
+          npm run wasm
+          npm run build
+          ls -l dist/assets | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Navigateurs
+        working-directory: apps/web
+        run: |
+          npx playwright install --with-deps chromium firefox webkit
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+      # Firefox sans écran n'a pas de WebGL sans GPU : il tourne avec fenêtre sur un écran
+      # virtuel (Xvfb), rendu logiciel de Mesa.
+      - name: Essais dans les navigateurs (REQ-01 à REQ-05, REQ-07 à REQ-09)
+        working-directory: apps/web
+        env:
+          PLANCRAFT_BROWSERS: chromium,firefox,webkit
+          PLANCRAFT_FIREFOX_HEADED: "1"
+        run: xvfb-run -a npx playwright test
+
   # Contrôle obligatoire de la branche protégée (REQ-09) : le ruleset exige un contrôle nommé « rust ».
   # Ce job agrège la matrice pour que le nom du contrôle requis ne change pas.
   rust:
     if: always()
-    needs: [build, wasm32, ifc, dxf, gltf, pdf, interop, desktop]
+    needs: [build, wasm32, ifc, dxf, gltf, pdf, interop, desktop, web]
     runs-on: ubuntu-latest
     steps:
       - name: Résultat des jobs Rust
         run: |
-          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, dxf: ${{ needs.dxf.result }}, gltf: ${{ needs.gltf.result }}, pdf: ${{ needs.pdf.result }}, interop: ${{ needs.interop.result }}, desktop: ${{ needs.desktop.result }}"
-          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.dxf.result }}" = "success" && test "${{ needs.gltf.result }}" = "success" && test "${{ needs.pdf.result }}" = "success" && test "${{ needs.interop.result }}" = "success" && test "${{ needs.desktop.result }}" = "success"
+          echo "build: ${{ needs.build.result }}, wasm32: ${{ needs.wasm32.result }}, ifc: ${{ needs.ifc.result }}, dxf: ${{ needs.dxf.result }}, gltf: ${{ needs.gltf.result }}, pdf: ${{ needs.pdf.result }}, interop: ${{ needs.interop.result }}, desktop: ${{ needs.desktop.result }}, web: ${{ needs.web.result }}"
+          test "${{ needs.build.result }}" = "success" && test "${{ needs.wasm32.result }}" = "success" && test "${{ needs.ifc.result }}" = "success" && test "${{ needs.dxf.result }}" = "success" && test "${{ needs.gltf.result }}" = "success" && test "${{ needs.pdf.result }}" = "success" && test "${{ needs.interop.result }}" = "success" && test "${{ needs.desktop.result }}" = "success" && test "${{ needs.web.result }}" = "success"
 
   stories:
     runs-on: ubuntu-latest

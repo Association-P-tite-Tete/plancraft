@@ -11,6 +11,7 @@ pub mod inspector;
 pub mod journal;
 pub mod lang;
 pub mod log;
+pub mod phase;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -18,13 +19,17 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use plancraft_commands::selection::SelectionOutput;
 use plancraft_commands::{i18n, CommandError, Env, Origin, Registry, Workspace};
+#[cfg(not(target_arch = "wasm32"))]
 use plancraft_mcp::bridge::{self, Bridge};
+#[cfg(not(target_arch = "wasm32"))]
 use plancraft_mcp::{CallOutcome, PlanCraftServer};
 use plancraft_model::ProjectId;
 use plancraft_render::gpu::Adapter;
 use plancraft_render::interactive::{self, PlanFrame};
 use plancraft_render::tools::{wall_snap_targets, ToolEvent, WallTool};
-use plancraft_render::{Image, PlanRenderer};
+#[cfg(not(target_arch = "wasm32"))]
+use plancraft_render::Image;
+use plancraft_render::PlanRenderer;
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -44,6 +49,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "dialog-unsaved-",
     "tool-",
     "icon-",
+    "legend-phase-",
     "journal-",
     "status-",
     "log-",
@@ -51,6 +57,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "mode-",
     "theme-",
     "variant-",
+    "web-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
@@ -163,6 +170,11 @@ pub struct Status {
     pub tools: Vec<String>,
     /// Thème choisi : `light`, `dark` ou `system` (S14.7) ; posé sur la racine des panneaux.
     pub theme: &'static str,
+    /// Légende des phases et phase de la vue plan (S14.12) ; absente sans projet.
+    pub phases: Option<phase::Phases>,
+    /// État que portera l'objet créé par l'outil actif (S14.12/REQ-05) ; absent pour la
+    /// sélection.
+    pub tool_state: Option<&'static str>,
 }
 
 /// L'application : espace de travail, document affiché, outil, journal, rendu.
@@ -179,9 +191,13 @@ pub struct Desktop {
     tool: Tool,
     viewport: [u32; 2],
     cursor: Option<[f64; 2]>,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     adapter: Adapter,
     renderer: Option<PlanRenderer>,
+    #[cfg(target_arch = "wasm32")]
+    canvas: Option<plancraft_render::gpu::Canvas>,
     frame: Option<PlanFrame>,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     env: Arc<dyn Env>,
     /// Nature de chaque commande (`read`, `write`, `session`…), lue une fois au démarrage.
     kinds: BTreeMap<String, String>,
@@ -189,6 +205,17 @@ pub struct Desktop {
     summaries: BTreeMap<String, String>,
     /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
     hover: Vec<ProjectId>,
+}
+
+/// Tracés par-dessus la vue du navigateur (S14.2), en pixels du canevas.
+#[derive(Debug, Clone, Serialize)]
+pub struct Overlay {
+    /// Contours des objets sélectionnés.
+    pub selection: Vec<Vec<[f64; 2]>>,
+    /// Aperçu de l'outil en cours (ligne brisée), vide sans aperçu.
+    pub preview: Vec<[f64; 2]>,
+    pub selection_rgba: [u8; 4],
+    pub preview_rgba: [u8; 4],
 }
 
 impl Desktop {
@@ -236,6 +263,8 @@ impl Desktop {
             cursor: None,
             adapter,
             renderer: None,
+            #[cfg(target_arch = "wasm32")]
+            canvas: None,
             frame: None,
         }
     }
@@ -757,6 +786,15 @@ impl Desktop {
 
     /// Catalogue de la bibliothèque dans la langue de l'interface (panneau Bibliothèque) :
     /// objets de la catégorie `category`, ou ceux qui répondent à `query` s'il n'est pas vide.
+    /// Vignette en volume d'un objet de la bibliothèque (S14.21) : PNG base64 de `size_px`
+    /// pixels, par `library.thumbnail` (lecture, gardée en cache par le cœur).
+    pub fn thumbnail(&mut self, item_id: &str, size_px: u32) -> Result<Value, UiError> {
+        self.execute(
+            "library.thumbnail",
+            json!({ "item_id": item_id, "size_px": size_px }),
+        )
+    }
+
     pub fn library(
         &mut self,
         query: Option<&str>,
@@ -876,6 +914,19 @@ impl Desktop {
     }
 
     fn renderer(&mut self) -> Result<&mut PlanRenderer, UiError> {
+        #[cfg(target_arch = "wasm32")]
+        if self.renderer.is_none() {
+            return Err(UiError {
+                code: "render_unavailable".into(),
+                message: i18n::translate(
+                    &self.lang,
+                    "error-render-unavailable",
+                    &Default::default(),
+                ),
+                path: None,
+            });
+        }
+        #[cfg(not(target_arch = "wasm32"))]
         if self.renderer.is_none() {
             let r = PlanRenderer::new(self.adapter).map_err(|e| UiError {
                 code: "render_unavailable".into(),
@@ -899,6 +950,7 @@ impl Desktop {
 
     /// Image de la vue plan, sélection et aperçu de l'outil tracés par-dessus ; `None` sans
     /// projet.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn frame(&mut self) -> Result<Option<&Image>, UiError> {
         let Some(doc) = self.doc.clone() else {
             return Ok(None);
@@ -929,6 +981,70 @@ impl Desktop {
         }
         self.frame = Some(frame);
         Ok(self.frame.as_ref().map(|f| &f.image))
+    }
+
+    /// Rendu du navigateur (S14.2) : la vue se dessine dans le canevas `canvas`.
+    #[cfg(target_arch = "wasm32")]
+    pub fn attach_canvas(&mut self, renderer: PlanRenderer, canvas: plancraft_render::gpu::Canvas) {
+        self.renderer = Some(renderer);
+        self.canvas = Some(canvas);
+    }
+
+    /// Interface graphique du navigateur retenue (`webgpu`, `webgl2`), si le canevas est prêt.
+    #[cfg(target_arch = "wasm32")]
+    pub fn backend(&self) -> Option<&'static str> {
+        self.renderer.as_ref().map(|r| r.gpu().backend())
+    }
+
+    /// Dessine la vue plan dans le canevas (S14.2/REQ-05) et rend ce qui se trace par-dessus
+    /// (sélection, aperçu de l'outil), en pixels ; `None` sans projet.
+    #[cfg(target_arch = "wasm32")]
+    pub fn present(&mut self) -> Result<Option<Overlay>, UiError> {
+        let Some(doc) = self.doc.clone() else {
+            return Ok(None);
+        };
+        let viewport = self.viewport;
+        let selection = self.selected_ids();
+        let preview = match &self.tool {
+            Tool::Wall(t) => t.preview(),
+            Tool::Place(t) => t.preview(),
+            Tool::Select => Vec::new(),
+        };
+        let mut canvas = self.canvas.take().ok_or_else(|| UiError {
+            code: "render_unavailable".into(),
+            message: i18n::translate(&self.lang, "error-render-unavailable", &Default::default()),
+            path: None,
+        })?;
+        let ws = self.workspace.clone();
+        let ws = ws.lock().unwrap_or_else(|e| e.into_inner());
+        let result = self.renderer().and_then(|renderer| {
+            interactive::present_plan(renderer, &mut canvas, &ws, &doc, PLAN_VIEW, viewport)
+                .map_err(|e| UiError {
+                    code: e.code.clone(),
+                    message: e.code.clone(),
+                    path: (!e.path.is_empty()).then(|| e.path.clone()),
+                })
+        });
+        drop(ws);
+        self.canvas = Some(canvas);
+        let frame = result?;
+        let screen = |pts: &[[f64; 2]]| pts.iter().map(|p| frame.to_screen(*p)).collect();
+        let overlay = Overlay {
+            selection: frame
+                .outlines(&selection)
+                .iter()
+                .map(|l| screen(l))
+                .collect(),
+            preview: if preview.len() >= 2 {
+                screen(&preview)
+            } else {
+                Vec::new()
+            },
+            selection_rgba: interactive::selection_rgba(),
+            preview_rgba: interactive::preview_rgba(),
+        };
+        self.frame = Some(frame);
+        Ok(Some(overlay))
     }
 
     fn selected_ids(&self) -> Vec<ProjectId> {
@@ -1001,7 +1117,9 @@ impl Desktop {
         let advanced_hint = hidden
             .iter()
             .any(|f| !f.value.is_null() && defaults.and_then(|d| d.get(&f.name)) != Some(&f.value));
+        let phase = self.object_state(first.id);
         Ok(Some(Form {
+            phase,
             object_id: first.id.to_string(),
             category: first.category.clone(),
             command: command.clone(),
@@ -1021,6 +1139,40 @@ impl Desktop {
         })?;
         let input = inspector::update_input(&doc, &form, field, value);
         self.execute(&form.command, input)
+    }
+
+    /// Légende des phases du projet affiché et phase de la vue plan (S14.12/REQ-01, REQ-03).
+    pub fn phases(&self) -> Option<phase::Phases> {
+        let doc = self.doc.as_ref()?;
+        let ws = self.ws();
+        let p = &ws.doc(doc).ok()?.project;
+        let view = plancraft_commands::view::view(&ws, doc, PLAN_VIEW)
+            .ok()
+            .and_then(|v| v.phase);
+        Some(phase::legend(p, view))
+    }
+
+    fn created_state(&self) -> Option<&'static str> {
+        let doc = self.doc.as_ref()?;
+        let ws = self.ws();
+        Some(phase::created_state(&ws.doc(doc).ok()?.project).as_str())
+    }
+
+    /// État de phase d'un objet du projet affiché (inspecteur, S14.12/REQ-06).
+    fn object_state(&self, id: ProjectId) -> Option<&'static str> {
+        let doc = self.doc.as_ref()?;
+        let ws = self.ws();
+        plancraft_commands::phase::state_of(&ws.doc(doc).ok()?.project, id).map(|s| s.as_str())
+    }
+
+    /// Phase montrée par la vue plan (S14.12/REQ-04) : `existing`, `demolition`, `project`,
+    /// `overlay`, ou `None` pour tout montrer sans code de phase ; par `phase.view`.
+    pub fn set_view_phase(&mut self, phase: Option<&str>) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute(
+            "phase.view",
+            json!({ "doc": doc, "view_id": PLAN_VIEW, "phase": phase }),
+        )
     }
 
     /// Lignes `from..to` du journal (liste virtualisée, REQ-13).
@@ -1110,6 +1262,13 @@ impl Desktop {
 
     /// Barre d'état.
     pub fn status(&self) -> Status {
+        // Calculés avant la construction : le verrou pris pour le thème vit jusqu'à la fin de
+        // l'expression.
+        let phases = self.phases();
+        let tool_state = match self.tool {
+            Tool::Select => None,
+            Tool::Wall(_) | Tool::Place(_) => self.created_state(),
+        };
         let v = self.view();
         let (project, path) = match &self.doc {
             Some(doc) => {
@@ -1141,6 +1300,8 @@ impl Desktop {
             mode: self.mode().name(),
             tools: plancraft_commands::mode::profile(self.mode()).tools,
             theme: plancraft_commands::theme::current(&self.ws()).name(),
+            phases,
+            tool_state,
         }
     }
 
@@ -1196,6 +1357,7 @@ impl Desktop {
     }
 
     /// Ouvre le pont `mcp --connect` sur le moteur `runtime` (REQ-14).
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn start_bridge(&self, runtime: &tokio::runtime::Handle) -> Result<Bridge, UiError> {
         let log = self.log.clone();
         let generation = self.generation.clone();
@@ -1229,6 +1391,7 @@ impl Desktop {
     }
 
     /// Ferme le pont et retire son fichier.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn stop_bridge(&self, bridge: Bridge) {
         bridge.close(self.env.as_ref());
     }
