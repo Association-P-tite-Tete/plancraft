@@ -81,7 +81,11 @@ error-invalid-continuation = La reprise de la demande de validation est invalide
 error-project-changed = Le projet a changé depuis la demande de validation : une nouvelle demande est posée.
 error-test-failure = Échec simulé à l'étape { $step }.
 error-parcel-not-closed = Le contour saisi par cotes ne se referme pas : écart de { $gap_mm } mm (tolérance { $tolerance_mm } mm).
-error-parcel-not-found = Le projet n'a pas de parcelle.
+error-parcel-not-found = { $source ->
+    [cadastre] Aucune parcelle du cadastre ne correspond à « { $query } ».
+   *[other] Le projet n'a pas de parcelle.
+}
+error-cadastre-unreachable = Le service du cadastre ({ $service }) ne répond pas : vérifiez la connexion à Internet, puis réessayez.
 error-invalid-length = Valeur « { $text } » illisible : tape une longueur positive ou un calcul simple, par exemple 350-7 ou 120/2.
 error-phase-not-applicable = L'objet « { $object_id } » ne porte pas de phase ici : une pièce suit ses murs, un plancher lié au niveau ou à une pièce ne se supprime pas.
 error-device-not-found = L'appareil électrique « { $device_id } » n'existe pas.
