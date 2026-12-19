@@ -144,6 +144,7 @@ pub fn run(app: &AppHandle, name: &str) {
             s.sync_language();
             report(app, r);
         }
+        "compare_variants" => open_compare(app),
         n if n.starts_with("theme:") => {
             let r = s.desktop().set_theme(&n["theme:".len()..]);
             report(app, r);
@@ -274,10 +275,36 @@ pub fn check_updates(app: &AppHandle, asked: bool) {
                 }
             }
             Err(e) if asked => {
-                let e = s.desktop().ui_error(&e);
+                let e = s.desktop().command_ui_error(&e);
                 show_error(&app, &e);
             }
             Err(_) => {}
+        }
+    });
+}
+
+/// Fenêtre de comparaison des variantes côte à côte (S13.3/REQ-05) : une seule, remise au
+/// premier plan si elle est déjà ouverte. Créée sur le fil principal (exigé par certains
+/// systèmes quand l'appel vient d'une commande de l'interface).
+fn open_compare(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(COMPARE) {
+        let _ = w.set_focus();
+        return;
+    }
+    let app2 = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let title = shell(&app2).t("variant-compare-title");
+        let r = tauri::WebviewWindowBuilder::new(
+            &app2,
+            COMPARE,
+            tauri::WebviewUrl::App("index.html#compare".into()),
+        )
+        .title(title)
+        .inner_size(1200.0, 640.0)
+        .min_inner_size(640.0, 400.0)
+        .build();
+        if let Err(e) = r {
+            eprintln!("fenêtre de comparaison : {e}");
         }
     });
 }
@@ -301,3 +328,6 @@ fn install_update(app: &AppHandle) {
         }
     });
 }
+
+/// Étiquette de la fenêtre de comparaison des variantes.
+pub const COMPARE: &str = "compare";
