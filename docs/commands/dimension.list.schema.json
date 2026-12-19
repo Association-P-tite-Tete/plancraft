@@ -242,6 +242,21 @@
             "type": "string"
           },
           {
+            "const": "module_widths",
+            "description": "Largeurs des modules de cuisine en élévation (S10.4).",
+            "type": "string"
+          },
+          {
+            "const": "fitting_heights",
+            "description": "Hauteurs de cuisine en élévation : plan de travail, crédence, meubles hauts (S10.4).",
+            "type": "string"
+          },
+          {
+            "const": "service_height",
+            "description": "Hauteur d'un point de service (prise, sortie de câble, arrivée d'eau) en élévation\n(S10.4).",
+            "type": "string"
+          },
+          {
             "const": "linear",
             "description": "Cote manuelle linéaire (S07.2).",
             "type": "string"
