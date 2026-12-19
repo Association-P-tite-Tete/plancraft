@@ -155,6 +155,10 @@ pub struct Project {
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub assets: BTreeMap<String, Asset>,
+    /// Variantes d'aménagement (S13.3) : différences des autres variantes avec la principale ;
+    /// le reste du projet est la variante courante.
+    #[serde(default, skip_serializing_if = "crate::variant::Variants::is_empty")]
+    pub variants: crate::variant::Variants,
     /// Données d'outils tiers, conservées sans être interprétées.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extensions: Extensions,
@@ -2233,6 +2237,7 @@ impl Project {
             marks: BTreeMap::new(),
             prices: Vec::new(),
             imported_items: Vec::new(),
+            variants: crate::variant::Variants::default(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
