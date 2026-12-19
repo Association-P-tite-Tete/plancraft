@@ -159,3 +159,6 @@ error-invalid-value = La valeur « { $value } » est illisible : nombre, date IS
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+error-texture-too-large = Image trop grande pour une texture : { $width } × { $height } px, { $size } octets (au plus 4096 px de côté et 16 Mio).
+error-unsupported-image = Image non reconnue : une texture doit être un fichier PNG ou JPEG.
+error-invalid-face = La face « { $face } » n'existe pas sur cet objet.

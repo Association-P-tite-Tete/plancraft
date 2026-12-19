@@ -132,3 +132,6 @@ error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was u
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+error-texture-too-large = Image too large for a texture: { $width } × { $height } px, { $size } bytes (at most 4096 px per side and 16 MiB).
+error-unsupported-image = Unrecognised image: a texture must be a PNG or JPEG file.
+error-invalid-face = Face “{ $face }” does not exist on this object.
