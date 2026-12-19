@@ -45,6 +45,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
 | Bibliothèque de l'utilisateur (`block.*`) | [`block.delete`](#blockdelete), [`block.export`](#blockexport), [`block.import`](#blockimport), [`block.list`](#blocklist), [`block.place`](#blockplace), [`block.save`](#blocksave) |
+| Surface privative (loi Carrez) (`carrez.*`) | [`carrez.certificate`](#carrezcertificate), [`carrez.report`](#carrezreport) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
@@ -652,6 +653,83 @@ Sortie :
 Erreurs : `asset_not_found`, `block_name_taken`, `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `object_not_found`.
 
 Schéma : [`commands/block.save.schema.json`](commands/block.save.schema.json)
+
+## Surface privative (loi Carrez) (`carrez.*`)
+
+Surface privative des lots de copropriété, pièce par pièce, avec la règle `<pays>.surface.carrez`
+du référentiel, et attestation PDF par lot.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `carrez.certificate` | read | Écrit l'attestation de surface privative d'un lot en PDF : bien, tableau des pièces, total, date du mesurage, mesureur et mention de méthode. Refusée si la règle n'est pas vérifiée. |
+| `carrez.report` | read | Calcule la surface privative (loi Carrez) de chaque lot, pièce par pièce, avec la règle du pays du projet : surface comptée ou motif d'exclusion, déductions et total en m² à deux décimales. |
+
+### `carrez.certificate`
+
+**read** : Écrit l'attestation de surface privative d'un lot en PDF : bien, tableau des pièces, total, date du mesurage, mesureur et mention de méthode. Refusée si la règle n'est pas vérifiée.
+
+- En bref : entrée `{doc, lot_id, surveyor: {name, company?}, survey_date: "AAAA-MM-JJ", output_path, phase?}` ; sortie `{path, pages, bytes, total_m2}`
+- PDF/A-2b A4 : projet, adresse du chantier, lot, règle et texte source, tableau des pièces (au sol, comptée, motif), total, date du mesurage et mesureur, mention de méthode (surfaces tirées du modèle, à confirmer par un mesurage sur place), ligne de signature. Texte en traits doublé du texte sélectionnable.
+- Refusée tant que la règle de surface privative n'est pas vérifiée (`rule_unverified`, paramètre `rule_id`).
+- Erreurs : `doc_not_found`, `lot_not_found`, `lot_not_concerned`, `rule_missing_for_country`, `rule_unverified`, `invalid_input` (date, mesureur vide), `io_error`
+- Story : S05.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lot_id` | texte | oui |  |
+| `output_path` | texte | oui | Fichier `.pdf` écrit. |
+| `phase` | `existing`, `projected` | non | État mesuré : projeté (par défaut) ou existant. |
+| `survey_date` | texte | oui | Date du mesurage `AAAA-MM-JJ`. |
+| `surveyor` | Surveyor | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bytes` | entier (min 0) | oui |  |
+| `pages` | entier (min 0) | oui |  |
+| `path` | texte | oui |  |
+| `total_m2` | nombre | oui | Surface Carrez attestée, en m² à deux décimales. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `lot_not_concerned`, `lot_not_found`, `rule_missing_for_country`, `rule_unverified`.
+
+Schéma : [`commands/carrez.certificate.schema.json`](commands/carrez.certificate.schema.json)
+
+### `carrez.report`
+
+**read** : Calcule la surface privative (loi Carrez) de chaque lot, pièce par pièce, avec la règle du pays du projet : surface comptée ou motif d'exclusion, déductions et total en m² à deux décimales.
+
+- En bref : entrée `{doc, lot_ids?, phase?: "projected"|"existing"}` ; sortie `{rule: {id, verified}, phase, lots: [{lot_id, number, name?, kind, concerned, reason_key?, measured_mm2, total_mm2, total_m2, rooms: [{room_id, name, level_id, level_name, floor_mm2, area_mm2, area_m2, included, reason_key?, deductions: [{reason_key, area_mm2}]}]}], warnings: [{code, rule_id?, room_id?}]}`
+- Base : contour de la pièce au nu intérieur (S05.1) : murs, cloisons et embrasures de portes et fenêtres sont déjà hors du contour. Déductions de la règle : escaliers et trémies d'escalier (`reason.stairs`), gaines (`reason.ducts`), trémies de vide ; puis parties de hauteur sous `min_height` (`reason.height_below_min`).
+- Exclusions : pièce d'usage exclu par la règle (cave, garage : `reason.carrez.excluded_use`), pièce non fermée (`reason.carrez.not_closed`), lot sous `min_lot_area` (`reason.carrez.small_lot`, total 0, `measured_mm2` garde la somme), lot ni logement ni local professionnel (`concerned: false`, `reason.carrez.not_concerned`).
+- `total_m2` et `area_m2` : arrondis au centième de m².
+- `warnings` : `rule_unverified`, `height_assumed` (pièce sans plafond : hauteur du niveau), `room_not_closed`.
+- Erreurs : `doc_not_found`, `lot_not_found`, `rule_missing_for_country`
+- Story : S05.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lot_ids` | tableau de texte ou `null` | non | Lots à mesurer ; absent : tous. |
+| `phase` | `existing`, `projected` | non | État mesuré : projeté (par défaut) ou existant. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lots` | tableau de CarrezLot | oui |  |
+| `phase` | `existing`, `projected` | oui |  |
+| `rule` | RuleRef | oui |  |
+| `warnings` | tableau de Warning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `lot_not_found`, `rule_missing_for_country`.
+
+Schéma : [`commands/carrez.report.schema.json`](commands/carrez.report.schema.json)
 
 ## Plafonds (`ceiling.*`)
 

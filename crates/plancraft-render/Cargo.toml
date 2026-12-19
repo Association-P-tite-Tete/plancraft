@@ -28,4 +28,5 @@ hayro-syntax = "0.10.0"
 pollster = "1.0.3"
 
 [dev-dependencies]
+plancraft-rules = { version = "0.0.1", path = "../plancraft-rules" }
 gltf = { version = "1.4.1", default-features = false, features = ["utils", "names"] }

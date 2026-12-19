@@ -39,6 +39,7 @@ pub mod appliance;
 pub mod autosave;
 pub mod block;
 mod builtin;
+pub mod carrez;
 pub mod ceiling;
 mod command;
 pub mod confirm;
