@@ -52,8 +52,8 @@ pub mod elevation;
 mod error;
 pub mod estimate;
 pub mod file;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod finish_zone;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod fs;
 pub mod history;
 pub mod i18n;
