@@ -727,6 +727,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::elec_circuit::register(reg)?;
     crate::library::register(reg)?;
     crate::object::register(reg)?;
+    crate::replace::register(reg)?;
     crate::plumbing::register(reg)?;
     crate::pipe::register(reg)?;
     crate::kitchen::register(reg)?;
@@ -758,6 +759,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::proposal::register(reg)?;
     crate::underlay::register(reg)?;
     crate::trace::register(reg)?;
+    crate::sketch::register(reg)?;
     crate::variant::register(reg)?;
     crate::dxf::register(reg)?;
     crate::selection::register(reg)?;
