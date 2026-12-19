@@ -226,6 +226,7 @@ fn facade(p: &Project, az: f64, depth: Option<f64>, lang: &str) -> Drawing {
     let mut edges = Vec::new();
     for level in &p.levels {
         walls(p, level, &frame, &mut faces, &mut edges);
+        roofs(p, level, &frame, &mut faces, &mut edges);
     }
     let clip = Clip {
         u: None,
@@ -380,6 +381,66 @@ fn interior(
 }
 
 /// Faces et arêtes des murs d'un niveau, ouvertures comprises.
+/// Toitures d'un niveau et murs pignons prolongés (S15.4/REQ-09) : arêtes de chaque face, faces
+/// tournées vers l'observateur.
+pub(crate) fn roofs(
+    p: &Project,
+    level: &Level,
+    frame: &Frame,
+    faces: &mut Vec<Face>,
+    edges: &mut Vec<Edge>,
+) {
+    for g in crate::roof::level_roofs(p, level) {
+        for (_, f) in g.faces() {
+            solid_face(&f, frame, Some(g.roof_id), faces, edges);
+        }
+        for gb in &g.gables {
+            for f in gb.faces() {
+                solid_face(&f, frame, Some(gb.wall_id), faces, edges);
+            }
+        }
+    }
+}
+
+/// Face plane d'un solide (sommets trigonométriques vus de l'extérieur) : ses arêtes, et la face
+/// si elle regarde l'observateur.
+fn solid_face(
+    pts: &[[f64; 3]],
+    frame: &Frame,
+    id: Option<ProjectId>,
+    faces: &mut Vec<Face>,
+    edges: &mut Vec<Edge>,
+) {
+    let n = pts.len();
+    if n < 3 {
+        return;
+    }
+    // Normale de Newell.
+    let mut nv = [0.0; 3];
+    for k in 0..n {
+        let (a, b) = (pts[k], pts[(k + 1) % n]);
+        nv[0] += (a[1] - b[1]) * (a[2] + b[2]);
+        nv[1] += (a[2] - b[2]) * (a[0] + b[0]);
+        nv[2] += (a[0] - b[0]) * (a[1] + b[1]);
+        edges.push(edge(
+            frame,
+            [a[0], a[1]],
+            a[2],
+            [b[0], b[1]],
+            b[2],
+            LineKind::Visible,
+            id,
+        ));
+    }
+    let len = (nv[0] * nv[0] + nv[1] * nv[1] + nv[2] * nv[2]).sqrt();
+    if len < 1e-9 || (nv[0] * frame.d[0] + nv[1] * frame.d[1]) / len >= -1e-9 {
+        return; // de dos ou de chant
+    }
+    faces.push(Face {
+        pts: pts.iter().map(|q| frame.p3([q[0], q[1]], q[2])).collect(),
+    });
+}
+
 pub(crate) fn walls(
     p: &Project,
     level: &Level,

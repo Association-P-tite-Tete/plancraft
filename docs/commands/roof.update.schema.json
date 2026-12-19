@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie une toiture : forme, pente, direction du faîtage, débords, épaisseur, hauteur de base.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "no_exterior_walls",
+    "roof_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Reset": {
+        "description": "Paramètre à rendre automatique.",
+        "oneOf": [
+          {
+            "const": "ridge_direction",
+            "description": "Faîtage de nouveau parallèle au plus grand côté.",
+            "type": "string"
+          },
+          {
+            "const": "base_height",
+            "description": "Hauteur de base de nouveau celle du plus haut mur extérieur.",
+            "type": "string"
+          }
+        ]
+      },
+      "RoofShape": {
+        "description": "Forme d'une toiture simple (S15.4).",
+        "oneOf": [
+          {
+            "const": "gable",
+            "description": "Deux pans, faîtage dans la longueur, murs pignons aux deux bouts.",
+            "type": "string"
+          },
+          {
+            "const": "hip",
+            "description": "Quatre pans (croupes aux deux bouts), sans pignon.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "base_height": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "eave_overhang": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "pitch_deg": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "pitch_pct": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "reset": {
+        "description": "Paramètres à rendre automatiques : `ridge_direction`, `base_height`.",
+        "items": {
+          "$ref": "#/$defs/Reset"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "ridge_direction_deg": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "roof_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "shape": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RoofShape"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "thickness": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "verge_overhang": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "roof_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Résultat de création et de modification.",
+    "properties": {
+      "roof_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "`roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant\norienté.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "roof_id",
+      "warnings"
+    ],
+    "title": "RoofOutput",
+    "type": "object"
+  },
+  "title": "roof.update"
+}

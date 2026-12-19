@@ -146,6 +146,9 @@ pub struct ImportInput {
     /// Affiché (vrai par défaut).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible: Option<bool>,
+    /// Calé à l'échelle (S13.1) ; par défaut : vrai si `mm_per_px` est donné.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calibrated: Option<bool>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -310,6 +313,7 @@ impl Mutation<Workspace> for UnderlayImport {
             visible: input.visible.unwrap_or(true),
             lines,
             vector: None,
+            calibrated: input.calibrated.unwrap_or(input.mm_per_px.is_some()),
         };
         let level = d
             .project
@@ -464,6 +468,7 @@ impl Mutation<Workspace> for UnderlayCalibrate {
             u.rotation_deg = normalize(angle - current);
         }
         u.offset = offset_for(u, anchor.px, anchor.at);
+        u.calibrated = true;
         Ok(Done {
             output: CalibrateOutput {
                 underlay_id: u.id,
@@ -480,6 +485,7 @@ impl Mutation<Workspace> for UnderlayCalibrate {
                     offset: Some(before.offset),
                     mm_per_px: Some(before.mm_per_px),
                     rotation_deg: Some(before.rotation_deg),
+                    calibrated: Some(before.calibrated),
                     layers: None,
                 },
             ),
@@ -515,6 +521,9 @@ pub struct UpdateInput {
     /// Rotation en degrés (rétablir un calage).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rotation_deg: Option<f64>,
+    /// Calé à l'échelle (S13.1) ; par défaut, donner `mm_per_px` cale le calque.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calibrated: Option<bool>,
     /// Fond vectoriel (DXF, S12.4/REQ-08) : calques affichés (`true`) ou masqués (`false`),
     /// par nom.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -566,6 +575,7 @@ impl Mutation<Workspace> for UnderlayUpdate {
             offset: None,
             mm_per_px: None,
             rotation_deg: None,
+            calibrated: None,
             layers: None,
         };
         if let Some(v) = input.opacity {
@@ -591,6 +601,13 @@ impl Mutation<Workspace> for UnderlayUpdate {
         if let Some(v) = input.rotation_deg {
             u.rotation_deg = v;
             inverse.rotation_deg = Some(before.rotation_deg);
+        }
+        let calibrated = input
+            .calibrated
+            .or(input.mm_per_px.is_some().then_some(true));
+        if let Some(v) = calibrated {
+            u.calibrated = v;
+            inverse.calibrated = Some(before.calibrated);
         }
         let id = u.id;
         if let Some(wanted) = input.layers {
@@ -685,6 +702,7 @@ impl Mutation<Workspace> for UnderlayDelete {
                     offset: Some(u.offset),
                     locked: Some(u.locked),
                     visible: Some(u.visible),
+                    calibrated: Some(u.calibrated),
                 },
             ),
         })

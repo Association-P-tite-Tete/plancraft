@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Lit les textes de cote d'une page de PDF vectoriel : texte, valeur en mm et position.",
+  "errors": [
+    "asset_not_found",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_underlay_file",
+    "underlay_not_found",
+    "underlay_not_vector"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "underlay_id": {
+        "description": "Calque de fond issu d'une page de PDF vectoriel.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "underlay_id"
+    ],
+    "title": "DimensionsInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ReadDimension": {
+        "properties": {
+          "angle_deg": {
+            "description": "Direction d'écriture dans le projet, en degrés (sens trigonométrique, 0 : vers +x).",
+            "format": "double",
+            "type": "number"
+          },
+          "position": {
+            "description": "Milieu du texte en mm du projet (selon le calage actuel du calque).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "position_px": {
+            "description": "Milieu du texte en pixels de l'image, pour `underlay.calibrate`.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "text": {
+            "description": "Texte tel qu'écrit sur le plan.",
+            "type": "string"
+          },
+          "value_mm": {
+            "description": "Valeur en mm si elle se lit sans ambiguïté (« 4,25 » = 4250 ; un entier sans unité\ncomme « 425 » reste sans valeur : centimètres ou millimètres selon le plan).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "text",
+          "position",
+          "position_px",
+          "angle_deg"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "dimensions": {
+        "items": {
+          "$ref": "#/$defs/ReadDimension"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "dimensions"
+    ],
+    "title": "DimensionsOutput",
+    "type": "object"
+  },
+  "title": "underlay.read_dimensions"
+}

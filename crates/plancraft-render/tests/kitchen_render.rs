@@ -267,3 +267,117 @@ fn s10_2_cuisine_en_l() {
     let img = r.render_3d_with(&p, &View3d::default(), &cam, [640, 480], false);
     reference(&img, "s10-2-3d");
 }
+
+/// Cuisine équipée (S10.3) : linéaire bas et hauts sur le mur du bas, plan de travail, évier et
+/// plaque posés sur le plan, lave-vaisselle encastré, réfrigérateur debout contre le mur de
+/// droite, hotte au-dessus de la plaque.
+fn cuisine_equipee() -> Project {
+    let reg = plancraft_render::command::registry();
+    let mut ws = Workspace::new(Arc::new(TestEnv(AtomicU64::new(1))));
+    let run = |name: &str, input: Value, ws: &mut Workspace| {
+        reg.execute(name, input, ws)
+            .unwrap_or_else(|e| panic!("{name} : {e:?}"))
+            .output
+    };
+    let doc = run("project.new", json!({"name": "Cuisine équipée"}), &mut ws)["doc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let l0 = ws.docs[&doc].project.levels[0].id;
+    let walls = run(
+        "wall.create",
+        json!({"doc": doc, "level_id": l0, "points": [[-100, -100], [3570, -100], [3570, 2600], [-100, 2600]], "closed": true, "thickness": 200}),
+        &mut ws,
+    )["wall_ids"]
+        .clone();
+    let base = run(
+        "kitchen.run.create",
+        json!({"doc": doc, "wall_id": walls[0], "side": "left", "from": 100, "to": 2500, "kind": "base", "preferred_widths": [600]}),
+        &mut ws,
+    )["cabinet_ids"]
+        .clone();
+    run(
+        "kitchen.run.create",
+        json!({"doc": doc, "wall_id": walls[0], "side": "left", "from": 100, "to": 1300, "kind": "wall", "preferred_widths": [600]}),
+        &mut ws,
+    );
+    let wt = run(
+        "kitchen.worktop.create",
+        json!({"doc": doc, "cabinet_ids": base}),
+        &mut ws,
+    )["worktop_id"]
+        .clone();
+    for (kind, x) in [("sink", 900), ("hob", 2100)] {
+        run(
+            "kitchen.appliance.place",
+            json!({"doc": doc, "kind": kind, "worktop_id": wt, "point": [x, 310]}),
+            &mut ws,
+        );
+    }
+    run(
+        "kitchen.appliance.place",
+        json!({"doc": doc, "kind": "dishwasher", "host_cabinet_id": base[0]}),
+        &mut ws,
+    );
+    run(
+        "kitchen.appliance.place",
+        json!({"doc": doc, "kind": "hood", "level_id": l0, "point": [2100, 250]}),
+        &mut ws,
+    );
+    run(
+        "kitchen.appliance.place",
+        json!({"doc": doc, "kind": "fridge", "level_id": l0, "point": [3145, 1500], "rotation_deg": 90}),
+        &mut ws,
+    );
+    ws.docs[&doc].project.clone()
+}
+
+/// S10.3 : appareils hors plan dessinés en plan, plaque et évier par leur découpe ; pavés à la
+/// bonne hauteur en 3D.
+#[test]
+fn s10_3_electromenager() {
+    use plancraft_model::ApplianceKind;
+    let p = cuisine_equipee();
+    let level = &p.levels[0];
+    let scene = plan_scene(&p);
+    let s3 = scene_3d(&p, &View3d::default());
+    for a in &level.appliances {
+        let items: Vec<_> = scene.items.iter().filter(|i| i.object_id == a.id).collect();
+        assert_eq!(items.is_empty(), a.worktop_id.is_some(), "{:?}", a.kind);
+        let part = s3.parts.iter().find(|q| q.object_id == a.id).unwrap();
+        let b = part.bbox();
+        match a.kind {
+            ApplianceKind::Fridge => {
+                assert!(b[0][2].abs() < 0.5 && (b[1][2] - 1850.0).abs() < 0.5);
+            }
+            ApplianceKind::Hood => {
+                assert!(items.iter().all(|i| i.category == "appliance_wall"));
+                assert!((b[0][2] - 1650.0).abs() < 0.5);
+            }
+            ApplianceKind::Hob => assert!((b[0][2] - 908.0).abs() < 0.5),
+            _ => {}
+        }
+    }
+}
+
+/// Vérification de la story S10.3 : images de référence du plan et de la vue 3D.
+#[test]
+fn s10_3_cuisine_equipee() {
+    let p = cuisine_equipee();
+    let mut r = renderer!();
+    let mut v = PlanView {
+        viewport: [760, 600],
+        grid: false,
+        ..PlanView::default()
+    };
+    v.fit([-300.0, -300.0, 3800.0, 2800.0]);
+    let img = r.render(&plan_scene(&p), &v, Some(p.levels[0].id));
+    reference(&img, "s10-3-plan");
+    let cam = Camera3 {
+        position: [1700.0, 2400.0, 2100.0],
+        target: [1700.0, 300.0, 900.0],
+        fov_deg: 70.0,
+    };
+    let img = r.render_3d_with(&p, &View3d::default(), &cam, [640, 480], false);
+    reference(&img, "s10-3-3d");
+}

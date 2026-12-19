@@ -31,3 +31,17 @@ kitchen-worktop-material-quartz = Quartz
 kitchen-worktop-material-ceramic = Ceramic
 kitchen-worktop-material-stainless-steel = Stainless steel
 kitchen-worktop-material-glass = Glass
+
+# Appliances and ergonomics (S10.3)
+kitchen-appliance-place-summary = Places a kitchen appliance in a cabinet, on the worktop (with its cutout) or freestanding.
+kitchen-appliance-delete-summary = Deletes a kitchen appliance and its cutout.
+kitchen-appliance-restore-summary = Restores the appliances of a level (undo).
+kitchen-check-summary = Checks kitchen ergonomics: clearance in front of cabinets, sink, hob and fridge triangle, and clashing doors. Recommendations, not rules.
+kitchen-appliance-kind-hob = Hob
+kitchen-appliance-kind-oven = Oven
+kitchen-appliance-kind-microwave = Microwave
+kitchen-appliance-kind-hood = Cooker hood
+kitchen-appliance-kind-fridge = Fridge
+kitchen-appliance-kind-freezer = Freezer
+kitchen-appliance-kind-dishwasher = Dishwasher
+kitchen-appliance-kind-sink = Sink
