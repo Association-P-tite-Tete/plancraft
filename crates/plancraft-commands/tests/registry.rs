@@ -363,18 +363,14 @@ fn req11_message_francais() {
 fn req12_repli_francais() {
     let (reg, _) = registry();
     let e = err(&reg, "test.echo", json!({"text": 42}));
-    // Clé absente en anglais : texte français (les erreurs sont toutes traduites depuis S26.5,
-    // le repli se vérifie sur un avertissement).
-    let fr_only = "warning-archive-failed";
+    // Clé gardée exprès sans traduction anglaise (catalogue « test ») : repli sur le français.
+    let mut untranslated = plancraft_commands::CommandError::new("invalid_input");
+    untranslated.message_key = "test-untranslated".to_owned();
     assert!(
-        !i18n::has_key("en", fr_only),
+        !i18n::has_key("en", &untranslated.message_key),
         "le test suppose la clé absente en anglais"
     );
-    let args = serde_json::Map::new();
-    assert_eq!(
-        i18n::translate("en", fr_only, &args),
-        i18n::translate("fr", fr_only, &args)
-    );
+    assert_eq!(untranslated.message("en"), untranslated.message("fr"));
     // Langue inconnue : français aussi ; clé traduite : anglais
     assert_eq!(e.message("xx"), e.message("fr"));
     let nf = err(&reg, "nope.nope", json!({}));

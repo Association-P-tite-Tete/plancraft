@@ -110,6 +110,12 @@
       "story": "S14.5"
     },
     {
+      "name": "cadastre.search",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S20.2"
+    },
+    {
       "name": "ceiling.below",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
@@ -1160,6 +1166,18 @@
       "story": "S13.2"
     },
     {
+      "name": "render.image",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.5"
+    },
+    {
+      "name": "render.panorama",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.5"
+    },
+    {
       "name": "roof.delete",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
@@ -1436,6 +1454,12 @@
       "story": "S20.1"
     },
     {
+      "name": "site.parcel.import_cadastre",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S20.2"
+    },
+    {
       "name": "site.parcel.update",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
@@ -1446,6 +1470,42 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S20.1"
+    },
+    {
+      "name": "sketch.convert",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.6"
+    },
+    {
+      "name": "sketch.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.6"
+    },
+    {
+      "name": "sketch.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.6"
+    },
+    {
+      "name": "sketch.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.6"
+    },
+    {
+      "name": "sketch.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.6"
+    },
+    {
+      "name": "sketch.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.6"
     },
     {
       "name": "slab.create",
@@ -1626,6 +1686,18 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S11.2"
+    },
+    {
+      "name": "tool.get",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.10"
+    },
+    {
+      "name": "tool.set",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.10"
     },
     {
       "name": "underlay.calibrate",

@@ -80,7 +80,7 @@ fn req01_req06_bascule_et_profil() {
     assert_eq!(g["mode"], "simple");
     let p = &g["profile"];
     // REQ-06 : outils visibles, propriétés masquées, valeurs par défaut.
-    assert_eq!(p["tools"], json!(["select", "wall", "place"]));
+    assert_eq!(p["tools"], json!(["select", "wall", "partition", "place"]));
     assert!(p["hidden_tools"]
         .as_array()
         .unwrap()
