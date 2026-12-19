@@ -83,6 +83,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
+| Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
 | Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.list`](#rooflist), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
@@ -102,6 +103,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
+| Outil actif (`tool.*`) | [`tool.get`](#toolget), [`tool.set`](#toolset) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
@@ -6689,6 +6691,90 @@ Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_inpu
 
 Schéma : [`commands/proposal.preview.schema.json`](commands/proposal.preview.schema.json)
 
+## Rendus haute définition (`render.*`)
+
+Images du moteur 3D seul (S06.5) : ombres portées, lumière ambiante et lissage des bords par
+multiéchantillonnage, rendu hors écran par tuiles, sans fenêtre (CLI, MCP). Aucun modèle
+génératif n'intervient : les fichiers ne portent aucune métadonnée d'IA. Une image produite ou
+retouchée plus tard par un modèle génératif devra porter le type de source IPTC
+(`Iptc4xmpExt:DigitalSourceType` = `trainedAlgorithmicMedia` ou
+`compositeWithTrainedAlgorithmicMedia`) dans son paquet XMP : `plancraft_render::hd::png_with_metadata`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `render.image` | read | Écrit une image PNG haute définition de la vue 3D (jusqu'à 7680 × 4320) depuis une caméra, avec ombres et lissage, sans modèle génératif. |
+| `render.panorama` | read | Écrit un panorama 360° équirectangulaire (2:1) vu depuis un point du plan. |
+
+### `render.image`
+
+**read** : Écrit une image PNG haute définition de la vue 3D (jusqu'à 7680 × 4320) depuis une caméra, avec ombres et lissage, sans modèle génératif.
+
+- En bref : entrée `{doc, view_id?, camera?: {position, target, fov_deg?}, width_px, height_px, path, watermark?}` ; sortie `{path, width_px, height_px, ai_generated: false}` ; tâche longue par MCP
+- Sans `camera`, celle de la vue 3D (`3d` par défaut) ; les niveaux montrés sont ceux de la vue
+- Taille jusqu'à 7680 × 4320, paysage ou portrait ; `watermark: true` écrit « image non contractuelle » (langue du projet) dans le coin bas droit
+- Erreurs : `render_too_large`, `render_unavailable`, `write_failed`, `view_not_found`
+- Story : S06.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `camera` | CameraInput ou `null` | non |  |
+| `doc` | texte | oui | Document visé. |
+| `height_px` | entier (min 1) | oui |  |
+| `path` | texte | oui | Fichier `.png` écrit. |
+| `view_id` | texte ou `null` | non | Vue 3D d'où viennent la caméra (si `camera` est absent) et les niveaux montrés ; `3d` par défaut. |
+| `watermark` | booléen ou `null` | non | Mention « image non contractuelle » dans le coin bas droit. |
+| `width_px` | entier (min 1) | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ai_generated` | booléen | oui | Toujours faux : l'image vient du moteur 3D seul, sans modèle génératif. |
+| `height_px` | entier (min 0) | oui |  |
+| `path` | texte | oui |  |
+| `width_px` | entier (min 0) | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `render_too_large`, `render_unavailable`, `view_not_found`, `write_failed`.
+
+Schéma : [`commands/render.image.schema.json`](commands/render.image.schema.json)
+
+### `render.panorama`
+
+**read** : Écrit un panorama 360° équirectangulaire (2:1) vu depuis un point du plan.
+
+- En bref : entrée `{doc, position: [x, y], level_id?, height_mm?, width_px, path, view_id?}` ; sortie `{path, width_px, height_px, ai_generated: false}` ; tâche longue par MCP
+- Image équirectangulaire `width_px × width_px/2` (8192 au plus) : milieu de l'image vers `+Y` du plan, longitude croissante vers la droite ; œil à `height_mm` (1 600 par défaut) au-dessus du plancher du niveau (premier niveau par défaut)
+- Six faces de cube rendues avec un pixel de marge, rééchantillonnées en bilinéaire : pas de couture
+- Erreurs : `render_too_large`, `level_not_found`, `invalid_input` (largeur < 64), `render_unavailable`, `write_failed`
+- Story : S06.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `height_mm` | nombre ou `null` | non | Hauteur de l'œil au-dessus du plancher, en mm ; celle de la vue 3D (1 600) par défaut. |
+| `level_id` | texte ou `null` | non | Niveau du point ; le premier niveau par défaut. |
+| `path` | texte | oui | Fichier `.png` écrit. |
+| `position` | tableau de nombre | oui | Point de vue en plan `[x, y]`, en mm. |
+| `view_id` | texte ou `null` | non | Vue 3D d'où viennent les niveaux montrés ; `3d` par défaut. |
+| `width_px` | entier (min 64) | oui | Largeur de l'image ; hauteur moitié (2:1). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ai_generated` | booléen | oui | Toujours faux : l'image vient du moteur 3D seul. |
+| `height_px` | entier (min 0) | oui |  |
+| `path` | texte | oui |  |
+| `width_px` | entier (min 0) | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `render_too_large`, `render_unavailable`, `view_not_found`, `write_failed`.
+
+Schéma : [`commands/render.panorama.schema.json`](commands/render.panorama.schema.json)
+
 ## Toitures (`roof.*`)
 
 Toitures simples à deux ou quatre pans posées sur les murs extérieurs (hors cloisons) d'un niveau.
@@ -9576,6 +9662,71 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `sheet_not_found`, `unknown_field`.
 
 Schéma : [`commands/titleblock.set_fields.schema.json`](commands/titleblock.set_fields.schema.json)
+
+## Outil actif (`tool.*`)
+
+L'outil actif est un état de l'application (hors projet et hors historique), partagé par
+l'interface, la CLI et un client MCP connecté (`mcp --connect`). La barre de commande de
+l'application de bureau (`apps/shared/ui/commandbar/`) le montre : pastille et nom traduit de
+l'outil, une pastille par paramètre tirée du schéma d'entrée de sa commande, nom de la commande
+tel qu'au registre.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `tool.get` | read | Outil actif de l'application, sa commande et ses paramètres. |
+| `tool.set` | session | Active un outil de l'application avec ses paramètres, validés contre le schéma de sa commande ; partagé par l'interface, la ligne de commande et l'assistant. |
+
+### `tool.get`
+
+**read** : Outil actif de l'application, sa commande et ses paramètres.
+
+- En bref : entrée `{}` ; sortie `{tool?, command?, params}` (`tool` absent tant qu'aucun outil n'a été choisi) ; lecture seule
+- Story : S14.10
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `command` | texte ou `null` | non | Commande de l'outil, nom du registre (jamais traduit). |
+| `params` | objet | oui |  |
+| `tool` | texte ou `null` | non | Outil actif ; absent : aucun outil choisi depuis le lancement. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/tool.get.schema.json`](commands/tool.get.schema.json)
+
+### `tool.set`
+
+**session** : Active un outil de l'application avec ses paramètres, validés contre le schéma de sa commande ; partagé par l'interface, la ligne de commande et l'assistant.
+
+- En bref : entrée `{tool, params?}` ; sortie `{tool, command?, params}` ; état d'application, sans annulation
+- `tool` : identifiant d'un outil déclaré au registre (`command.list`, bloc `tools`), ou `select` (aucune commande)
+- `params` : valeurs de l'entrée de la commande de l'outil (longueurs en mm), ajoutées aux valeurs propres de l'outil (`kind` des fenêtres, des prises…) ; validées contre le schéma de la commande sans ses champs obligatoires (le tracé fournit points et cible)
+- Erreurs : `tool_not_found` (`/tool`), `invalid_input` (`/params/<champ>`, ou `/params` pour un champ inconnu) ; dans les deux cas l'outil actif ne change pas
+- Story : S14.10
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `params` | objet ou `null` | non | Valeurs de l'entrée de la commande de l'outil (longueurs en mm), validées contre son schéma ; elles complètent les valeurs de l'outil. Absent : celles de l'outil seules. |
+| `tool` | texte | oui | Outil à activer : un identifiant d'outil du registre (`command.list`), ou `select`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `command` | texte ou `null` | non | Commande de l'outil, nom du registre (jamais traduit). |
+| `params` | objet | oui |  |
+| `tool` | texte ou `null` | non | Outil actif ; absent : aucun outil choisi depuis le lancement. |
+
+Erreurs : `command_not_found`, `invalid_input`, `tool_not_found`.
+
+Schéma : [`commands/tool.set.schema.json`](commands/tool.set.schema.json)
 
 ## Calques de fond (`underlay.*`)
 
