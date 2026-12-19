@@ -421,5 +421,11 @@ fn s18_11_thermique_existant() {
     assert_eq!(w.number("wall_ext_h1"), Some(3.2));
     let old = r.get("fr.thermal.opaque_min_r", "2022-12-31").unwrap();
     assert_eq!(old.number("wall_ext_h1"), Some(2.9));
-    assert!(r.get("fr.thermal.opaque_min_r", "2017-12-31").is_err());
+    let v2007 = r.get("fr.thermal.opaque_min_r", "2017-12-31").unwrap();
+    assert_eq!(v2007.number("wall_ext_h1"), Some(2.3));
+    assert_eq!(v2007.number("roof_flat_h1"), Some(2.5));
+    assert!(r.get("fr.thermal.opaque_min_r", "2007-10-31").is_err());
+    let g = r.get("fr.thermal.glazing", "2026-12-19").unwrap();
+    assert!(!g.version.parameters.contains_key("solar_sw_max_north"));
+    assert_eq!(g.number("nonres_window_sw_max"), Some(0.35));
 }
