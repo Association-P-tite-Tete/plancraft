@@ -54,3 +54,6 @@ material-apply-summary = Assigns a material to an object face, an object, a room
 material-pick-summary = Eyedropper: returns the effective material of a face or an object and the target it comes from.
 material-restore-summary = Restores the project materials and finishes (undo of the material commands).
 material-areas-summary = Returns the area covered by each finish material (walls, floors, ceilings, slabs), for quantities.
+
+# Thermal properties (S19.3)
+material-set-thermal-summary = Records the thermal conductivity λ of a layer material, or its given R value.
