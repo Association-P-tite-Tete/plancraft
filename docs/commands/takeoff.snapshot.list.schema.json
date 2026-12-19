@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les instantanés de métré du projet avec leurs totaux HT et TTC.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Amounts": {
+        "description": "Totaux HT, TVA par taux et TTC (REQ-06).",
+        "properties": {
+          "ht_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ttc_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "vat_by_rate": {
+            "items": {
+              "$ref": "#/$defs/VatTotal"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ht_cents",
+          "vat_by_rate",
+          "ttc_cents"
+        ],
+        "type": "object"
+      },
+      "SnapshotItem": {
+        "description": "Instantané listé.",
+        "properties": {
+          "created_at": {
+            "$ref": "#/$defs/Timestamp"
+          },
+          "lines": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "snapshot_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/$defs/Amounts"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "name",
+          "created_at",
+          "lines",
+          "totals"
+        ],
+        "type": "object"
+      },
+      "Timestamp": {
+        "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+        "type": "string"
+      },
+      "VatTotal": {
+        "description": "TVA d'un taux.",
+        "properties": {
+          "base_ht_cents": {
+            "description": "Base hors taxes à ce taux.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "vat_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "vat_rate": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "vat_rate",
+          "base_ht_cents",
+          "vat_cents"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "snapshots": {
+        "description": "Dans l'ordre de création.",
+        "items": {
+          "$ref": "#/$defs/SnapshotItem"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "snapshots"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "takeoff.snapshot.list"
+}

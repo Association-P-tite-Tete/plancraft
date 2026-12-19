@@ -180,6 +180,8 @@ pub(crate) fn instantiate(
         marks: t.marks,
         // Prix copiés dans le gabarit (S17.4) : bordereau du bureau.
         prices: t.prices,
+        // Instantanés de métré : propres au chantier, jamais repris d'un gabarit (S17.8).
+        takeoff_snapshots: Vec::new(),
         imported_items: t.imported_items,
         // Variantes (S13.3) : le nouveau projet part de la variante courante du gabarit.
         variants: Default::default(),

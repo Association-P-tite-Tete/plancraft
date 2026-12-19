@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Compare deux instantanés de métré, ou un instantané avec l'état courant : écart de quantité et de coût par ligne, lignes ajoutées et supprimées, écart HT et TTC ; export XLSX, ODS ou CSV en option.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "snapshot_not_found",
+    "write_failed"
+  ],
+  "input": {
+    "$defs": {
+      "TableFormat": {
+        "description": "Format du fichier.",
+        "enum": [
+          "xlsx",
+          "ods",
+          "csv"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "format": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TableFormat"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Format de l'export ; par défaut `xlsx`.",
+        "x-plancraft-mode": "simple"
+      },
+      "from": {
+        "description": "Instantané de départ.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "locale": {
+        "description": "Langue des libellés de l'export ; absente : celle du projet.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier où exporter la comparaison (REQ-06) ; absent : pas d'export.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "to": {
+        "description": "Instantané d'arrivée, ou `current` (par défaut) : l'estimation courante, chiffrée avec les\nréglages de l'instantané de départ.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "from"
+    ],
+    "title": "DiffInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Amounts": {
+        "description": "Totaux HT, TVA par taux et TTC (REQ-06).",
+        "properties": {
+          "ht_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ttc_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "vat_by_rate": {
+            "items": {
+              "$ref": "#/$defs/VatTotal"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ht_cents",
+          "vat_by_rate",
+          "ttc_cents"
+        ],
+        "type": "object"
+      },
+      "DiffLine": {
+        "description": "Écart d'une clé de ligne (REQ-03, REQ-04).",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dcost_cents": {
+            "description": "Écart de coût HT, `to - from`, en centimes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "description_key": {
+            "description": "Clé de traduction du libellé de la catégorie.",
+            "type": "string"
+          },
+          "dq": {
+            "description": "Écart de quantité, `to - from`.",
+            "format": "double",
+            "type": "number"
+          },
+          "from_cost_cents": {
+            "description": "Coûts HT de départ et d'arrivée, en centimes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "from_quantity": {
+            "description": "Quantités de départ et d'arrivée (0 pour une ligne ajoutée ou supprimée).",
+            "format": "double",
+            "type": "number"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "description": "Libellé du prix ou nom de l'ouvrage.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lot_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phase": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/$defs/DiffStatus"
+          },
+          "to_cost_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "to_quantity": {
+            "format": "double",
+            "type": "number"
+          },
+          "trade": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "status",
+          "category",
+          "description_key",
+          "unit",
+          "trade",
+          "from_quantity",
+          "to_quantity",
+          "dq",
+          "from_cost_cents",
+          "to_cost_cents",
+          "dcost_cents"
+        ],
+        "type": "object"
+      },
+      "DiffStatus": {
+        "description": "Statut d'une ligne comparée.",
+        "oneOf": [
+          {
+            "const": "added",
+            "description": "Absente de `from`, présente dans `to`.",
+            "type": "string"
+          },
+          {
+            "const": "removed",
+            "description": "Présente dans `from`, absente de `to`.",
+            "type": "string"
+          },
+          {
+            "const": "changed",
+            "description": "Présente des deux côtés, quantité ou coût changé.",
+            "type": "string"
+          }
+        ]
+      },
+      "DiffTotals": {
+        "description": "Totaux comparés (REQ-05).",
+        "properties": {
+          "dht_cents": {
+            "description": "Écart HT, `to - from`, en centimes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "dttc_cents": {
+            "description": "Écart TTC, `to - from`, en centimes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "from": {
+            "$ref": "#/$defs/Amounts"
+          },
+          "to": {
+            "$ref": "#/$defs/Amounts"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "dht_cents",
+          "dttc_cents"
+        ],
+        "type": "object"
+      },
+      "VatTotal": {
+        "description": "TVA d'un taux.",
+        "properties": {
+          "base_ht_cents": {
+            "description": "Base hors taxes à ce taux.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "vat_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "vat_rate": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "vat_rate",
+          "base_ht_cents",
+          "vat_cents"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "lines": {
+        "description": "Clés ajoutées, supprimées ou changées, triées par clé ; les clés identiques sont omises.",
+        "items": {
+          "$ref": "#/$defs/DiffLine"
+        },
+        "type": "array"
+      },
+      "path": {
+        "description": "Fichier écrit, si `path` est donné.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "totals": {
+        "$ref": "#/$defs/DiffTotals"
+      }
+    },
+    "required": [
+      "lines",
+      "totals"
+    ],
+    "title": "DiffOutput",
+    "type": "object"
+  },
+  "title": "takeoff.snapshot.diff"
+}

@@ -32,7 +32,7 @@ pub enum TableFormat {
 }
 
 /// Langue des libellés : celle demandée, sinon celle des documents du projet (`fr`, `en`).
-fn language(p: &Project, locale: Option<&str>) -> String {
+pub(crate) fn language(p: &Project, locale: Option<&str>) -> String {
     let l = locale.unwrap_or(&p.language);
     l.split(['-', '_'])
         .next()
@@ -40,15 +40,15 @@ fn language(p: &Project, locale: Option<&str>) -> String {
         .to_ascii_lowercase()
 }
 
-struct Tr<'a> {
-    lang: &'a str,
+pub(crate) struct Tr<'a> {
+    pub(crate) lang: &'a str,
 }
 
 impl Tr<'_> {
-    fn t(&self, key: &str) -> String {
+    pub(crate) fn t(&self, key: &str) -> String {
         crate::i18n::translate(self.lang, key, &Map::new())
     }
-    fn with(&self, key: &str, name: &str, value: String) -> String {
+    pub(crate) fn with(&self, key: &str, name: &str, value: String) -> String {
         let mut m = Map::new();
         m.insert(name.into(), value.into());
         crate::i18n::translate(self.lang, key, &m)
@@ -61,21 +61,21 @@ impl Tr<'_> {
             fallback.to_owned()
         }
     }
-    fn trade(&self, trade: &str) -> String {
+    pub(crate) fn trade(&self, trade: &str) -> String {
         self.or(&format!("takeoff-trade-{}", trade.replace('_', "-")), trade)
     }
     fn phase(&self, phase: Option<&str>) -> String {
         phase.map_or_else(String::new, |p| self.or(&format!("takeoff-phase-{p}"), p))
     }
-    fn unit(&self, unit: &str) -> String {
+    pub(crate) fn unit(&self, unit: &str) -> String {
         self.or(&format!("export-unit-{unit}"), unit)
     }
-    fn decimal_comma(&self) -> bool {
+    pub(crate) fn decimal_comma(&self) -> bool {
         self.lang != "en"
     }
 }
 
-fn room_name(p: &Project, id: Option<ProjectId>) -> String {
+pub(crate) fn room_name(p: &Project, id: Option<ProjectId>) -> String {
     id.and_then(|id| {
         p.levels
             .iter()
@@ -104,7 +104,7 @@ fn lot_name(p: &Project, id: Option<ProjectId>) -> String {
 }
 
 /// Format d'une quantité selon son unité.
-fn qty_fmt(unit: &str) -> (Fmt, usize) {
+pub(crate) fn qty_fmt(unit: &str) -> (Fmt, usize) {
     match unit {
         "u" => (Fmt::Int, 0),
         "m3" => (Fmt::Dec3, 3),
@@ -119,7 +119,7 @@ fn write_failed(path: &str, detail: String) -> CommandError {
         .at("/path")
 }
 
-fn write(ws: &Workspace, path: &str, bytes: &[u8]) -> Result<(), CommandError> {
+pub(crate) fn write(ws: &Workspace, path: &str, bytes: &[u8]) -> Result<(), CommandError> {
     ws.env()
         .write_file_atomic(path, bytes)
         .map_err(|e| write_failed(path, e.detail))
@@ -248,7 +248,7 @@ fn estimate_label(tr: &Tr<'_>, l: &EstimateLine) -> String {
         .unwrap_or_else(|| tr.t(&l.description_key))
 }
 
-fn cents(c: i64) -> f64 {
+pub(crate) fn cents(c: i64) -> f64 {
     c as f64 / 100.0
 }
 
