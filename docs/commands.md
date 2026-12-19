@@ -66,6 +66,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
 | Bibliothèque d'objets (`library.*`) | [`library.imported.delete`](#libraryimporteddelete), [`library.list`](#librarylist), [`library.place`](#libraryplace), [`library.search`](#librarysearch) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
+| Formats régionaux (`locale.*`) | [`locale.format`](#localeformat), [`locale.parse`](#localeparse) |
 | Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
 | Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore) |
 | Modes simple et avancé (`mode.*`) | [`mode.get`](#modeget), [`mode.set`](#modeset) |
@@ -4048,6 +4049,72 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_foun
 
 Schéma : [`commands/lining.list.schema.json`](commands/lining.list.schema.json)
 
+## Formats régionaux (`locale.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `locale.format` | read | Écrit un nombre, une date ou un montant selon une locale (séparateurs, ordre des dates, symbole de la devise), d'après les données CLDR. |
+| `locale.parse` | read | Lit un nombre saisi avec le séparateur décimal et les séparateurs de milliers d'une locale, et le renvoie sous forme neutre. |
+
+### `locale.format`
+
+**read** : Écrit un nombre, une date ou un montant selon une locale (séparateurs, ordre des dates, symbole de la devise), d'après les données CLDR.
+
+- En bref : entrée `{locale, kind: number|date|currency, value, currency?, style?}` ; sortie `{text}` ; lecture seule
+- Données CLDR compilées (ICU4X, version CLDR notée dans `plancraft_i18n::format::CLDR_VERSION`) ; locale BCP 47 d'une langue livrée (`fr`, `en`), toute région : `fr-FR`, `fr-BE`, `fr-CH`, `fr-CA`, `fr-LU`, `en-US`, `en-GB`
+- `number` : `value` nombre JSON ou texte décimal, chiffres gardés sans arrondi (`1234.5` → `1 234,5` en fr-FR, `1'234,5` en fr-CH, `1,234.5` en en-US). Séparateurs CLDR exacts : espace fine insécable U+202F en fr-FR et fr-BE, espace insécable U+00A0 en fr-CA
+- `date` : `value` date ISO 8601 `AAAA-MM-JJ` ; `style` `short` (par défaut, année entière : `05/12/2026`, `12/5/2026`) ou `long` (`5 décembre 2026`)
+- `currency` : `currency` ISO 4217 obligatoire ; arrondi à l'unité mineure de la devise (demi loin de zéro), symbole placé selon la locale (`1 234,50 €`, `€1,234.50`)
+- Les valeurs du projet restent neutres (INV-9) : seul le texte dépend de la locale
+- Erreurs : `unknown_locale` (étiquette invalide ou langue sans catalogue), `invalid_value` (`path` : `/value` ou `/currency`)
+- Story : S22.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `currency` | texte ou `null` | non | Devise ISO 4217 (`EUR`), obligatoire pour `currency`. |
+| `kind` | `number`, `date`, `currency` | oui | `number`, `date` ou `currency`. |
+| `locale` | texte | oui | Locale BCP 47 (`fr-CH`) d'une langue livrée (`fr`, `en`). |
+| `style` | `short`, `long` ou `null` | non | Style d'une date : `short` (par défaut) ou `long`. |
+| `value` | valeur JSON | oui | Valeur neutre : nombre JSON ou texte décimal (`"1234.50"`) ; date ISO 8601 (`2026-12-05`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `text` | texte | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`, `invalid_value`, `unknown_locale`.
+
+Schéma : [`commands/locale.format.schema.json`](commands/locale.format.schema.json)
+
+### `locale.parse`
+
+**read** : Lit un nombre saisi avec le séparateur décimal et les séparateurs de milliers d'une locale, et le renvoie sous forme neutre.
+
+- En bref : entrée `{locale, text}` ; sortie `{value}` : nombre saisi, rendu sous forme neutre exacte (`2,5` → `"2.5"`) ; lecture seule
+- Accepte le séparateur décimal de la locale, et le point quand il ne sert pas aux milliers ; séparateur de milliers et espaces seulement entre groupes de trois chiffres (`2,5` refusé en en-US)
+- Erreurs : `unknown_locale`, `invalid_value`
+- Story : S22.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `locale` | texte | oui | Locale BCP 47 (`fr-FR`) d'une langue livrée. |
+| `text` | texte | oui | Nombre saisi (`2,5`, `1 234,5`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `value` | texte | oui | Nombre lu, forme neutre exacte (`2.5`). |
+
+Erreurs : `command_not_found`, `invalid_input`, `invalid_value`, `unknown_locale`.
+
+Schéma : [`commands/locale.parse.schema.json`](commands/locale.parse.schema.json)
+
 ## Lots (`lot.*`)
 
 Un lot regroupe des pièces d'un ou de plusieurs niveaux (appartement en duplex, cave, parking,
@@ -6014,6 +6081,7 @@ Schéma : [`commands/project.set_info.schema.json`](commands/project.set_info.sc
 - La juridiction (`FR`, `CA-QC`) applique les valeurs `defaults` des manifestes de ses packs, du pays à la région, sur la table intégrée du pays ; une région sans pack prend celui de son pays. Un champ donné est « fixé » (`overridden`) et gardé quand la juridiction change ; `null` le rend au pack. `units` : `metric`, `imperial` ; `paper` : `a4`, `a3`, `letter`, `legal`, `tabloid` ; `currency` : ISO 4217
 - Le pays (`country`) et la langue des documents (`language`) du projet suivent le profil ; les règles du projet (surfaces, garde-corps, escaliers) sont lues pour la juridiction. Aucune longueur n'est convertie (INV-8) : l'affichage, le papier et les documents relèvent de S22.4, S22.5 et S22.6
 - Pour une juridiction française, `regulatory` reprend `project.regulatory.get` (S18.9), dont les commandes ne changent pas
+- Sans pays (S23.3) : `jurisdiction: "none"` choisit le pack sans pays, juridiction `ZZ` (région inconnue de CLDR) : conseils d'ergonomie seulement, `rules.check` porte l'avertissement `no_regulatory_check` et le cartouche des feuilles la mention traduite « Aucune conformité réglementaire vérifiée »
 - Erreurs : `doc_not_found`, `unknown_jurisdiction` (aucun pack chargé, profil inchangé), `unknown_language` (langue sans catalogue), `invalid_input` (code mal formé)
 - Annulation : `project.restore_locale` remet le profil, le pays et la langue précédents
 - Story : S23.2
@@ -6026,7 +6094,7 @@ Entrée :
 | `doc` | texte | oui | Document visé. |
 | `doc_language` | texte ou `null` | non | Langue des documents (`fr`, `en`) ; `null` : celle du pack ; absente : inchangée. |
 | `graphic_conventions` | texte ou `null` | non | Conventions graphiques ; `null` : celles du pack. |
-| `jurisdiction` | texte ou `null` | non | Juridiction : ISO 3166-1 alpha-2 (`FR`) ou ISO 3166-2 (`CA-QC`) ; ses valeurs par défaut remplacent les champs non fixés. Absente : inchangée. |
+| `jurisdiction` | texte ou `null` | non | Juridiction : ISO 3166-1 alpha-2 (`FR`) ou ISO 3166-2 (`CA-QC`), ou `none` (pack sans pays, juridiction `ZZ`) ; ses valeurs par défaut remplacent les champs non fixés. Absente : inchangée. |
 | `locale` | texte ou `null` | non | Locale des nombres et des dates, BCP 47 (`fr-CA`) ; `null` : celle du pack. |
 | `paper` | `a4`, `a3`, `letter`, `legal`, `tabloid` ou `null` | non | Papier : `a4`, `a3`, `letter`, `legal`, `tabloid` ; `null` : celui du pack. |
 | `units` | `metric`, `imperial` ou `null` | non | Unités : `metric`, `imperial` ; `null` : celles du pack. |
@@ -6612,7 +6680,8 @@ ensuite. Les sorties portent `jurisdiction`, le pack qui a servi la règle. Une 
 
 - En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, jurisdiction, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
 - Profil réglementaire (S18.9) : règles lues à la date de référence du projet (`project.regulatory.set`), seulement celles du profil du projet ; sans profil, toutes les règles et l'avertissement `{code: "profile_missing"}` (sans `rule_id`) en tête de `warnings`
-- Story : S18.1, S18.9, S23.1
+- Sévérités : `error`, `warning`, `info`, `advice` (conseil sans valeur réglementaire, seule sévérité du pack sans pays). Projet sans pays (juridiction `ZZ`, `none`) : avertissement `{code: "no_regulatory_check"}` en fin de `warnings` (S23.3)
+- Story : S18.1, S18.9, S23.1, S23.3
 
 Entrée :
 
@@ -6722,8 +6791,9 @@ Schéma : [`commands/rules.list.schema.json`](commands/rules.list.schema.json)
 
 **read** : Liste les packs de règles chargés : juridiction, parent, version, date de publication, nombre de règles et de règles vérifiées.
 
-- En bref : entrée `{}` ; sortie `{packs: [{jurisdiction, parent?, version, published_on, languages, domains, rules, verified}]}` ; packs embarqués et chargés à chaud, triés par juridiction ; `verified` : règles dont la version en vigueur aujourd'hui est vérifiée
-- Story : S23.1
+- En bref : entrée `{}` ; sortie `{packs: [{jurisdiction, alias?, parent?, version, published_on, languages, domains, rules, verified}]}` ; packs embarqués et chargés à chaud, triés par juridiction ; `verified` : règles dont la version en vigueur aujourd'hui est vérifiée
+- Pack sans pays (S23.3) : juridiction `ZZ`, `alias: "none"` ; `none` est accepté partout où une juridiction est demandée (`rules.list`, `rules.get`, `rules.explain`, `project.set_locale`)
+- Story : S23.1, S23.3
 
 Entrée :
 
