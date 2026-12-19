@@ -23,7 +23,7 @@ use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry}
 pub fn category_of(kind: &str) -> Option<LayerCategory> {
     Some(match kind {
         "wall" | "partition" | "lining" => LayerCategory::Wall,
-        "door" | "window" => LayerCategory::Opening,
+        "door" | "window" | "opening" | "niche" => LayerCategory::Opening,
         "room" => LayerCategory::Room,
         "slab" | "slab_opening" => LayerCategory::Slab,
         "stair" => LayerCategory::Stair,
@@ -565,6 +565,7 @@ pub fn visible_project<'a>(p: &'a Project, hidden: &[ProjectId]) -> std::borrow:
         });
         for w in &mut level.walls {
             w.openings.retain(|o| shown(o.id, "door"));
+            w.niches.retain(|n| shown(n.id, "niche"));
             w.linings.retain(|l| shown(l.id, "lining"));
         }
         level.rooms.retain(|r| shown(r.id, "room"));

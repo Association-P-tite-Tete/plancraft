@@ -126,6 +126,11 @@
             "const": "level",
             "description": "Trait de niveau (REQ-10), en tirets.",
             "type": "string"
+          },
+          {
+            "const": "hidden",
+            "description": "Contour caché dans l'épaisseur d'un mur (linteau, S03.6/REQ-04), en tirets.",
+            "type": "string"
           }
         ]
       },

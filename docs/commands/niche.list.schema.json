@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les niches avec leurs cotes, leur profondeur et l'épaisseur de mur restante.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Seulement les niches de ce niveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "wall_id": {
+        "description": "Seulement les niches de ce mur.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ListedNiche": {
+        "properties": {
+          "depth": {
+            "format": "double",
+            "type": "number"
+          },
+          "height": {
+            "format": "double",
+            "type": "number"
+          },
+          "host_wall_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "niche_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "offset": {
+            "format": "double",
+            "type": "number"
+          },
+          "outline": {
+            "description": "Contour en plan du creux, dans le repère du niveau.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "remaining": {
+            "description": "Épaisseur de mur restant au fond de la niche, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "side": {
+            "$ref": "#/$defs/WallSide"
+          },
+          "sill": {
+            "format": "double",
+            "type": "number"
+          },
+          "width": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "niche_id",
+          "host_wall_id",
+          "level_id",
+          "side",
+          "offset",
+          "width",
+          "height",
+          "sill",
+          "depth",
+          "remaining",
+          "outline"
+        ],
+        "type": "object"
+      },
+      "WallSide": {
+        "description": "Face d'un mur, dans le sens du tracé.",
+        "enum": [
+          "left",
+          "right"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "niches": {
+        "items": {
+          "$ref": "#/$defs/ListedNiche"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "niches"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "niche.list"
+}

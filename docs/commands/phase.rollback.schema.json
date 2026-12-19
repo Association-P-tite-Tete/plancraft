@@ -133,6 +133,22 @@
           }
         ]
       },
+      "Arch": {
+        "additionalProperties": false,
+        "description": "Haut cintré d'une ouverture (S03.6) : arc de cercle passant par les deux bords du tableau à la\nhauteur `height - rise` et par le sommet à `height`.",
+        "properties": {
+          "rise": {
+            "description": "Flèche en mm : hauteur de l'arc au-dessus des naissances (au plus la demi-largeur).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rise"
+        ],
+        "type": "object"
+      },
       "Backsplash": {
         "additionalProperties": false,
         "description": "Crédence d'un plan de travail (S10.2) : panneau contre les murs, du dessus du plan jusqu'à\n`height` (à défaut jusqu'aux meubles hauts).",
@@ -1151,6 +1167,83 @@
           }
         ]
       },
+      "Lintel": {
+        "additionalProperties": false,
+        "description": "Linteau au-dessus d'une ouverture (S03.6/REQ-04), sur toute l'épaisseur du mur.",
+        "properties": {
+          "bearing": {
+            "description": "Appui en mm de chaque côté du tableau.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur du linteau en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "height",
+          "bearing"
+        ],
+        "type": "object"
+      },
+      "Niche": {
+        "additionalProperties": false,
+        "description": "Niche creusée dans une face de mur (S03.6/REQ-03), sur une profondeur inférieure à\nl'épaisseur du mur.",
+        "properties": {
+          "depth": {
+            "description": "Profondeur en mm depuis la face du mur.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "height": {
+            "description": "Hauteur en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "offset": {
+            "description": "Distance en mm entre le départ de la ligne tracée du mur et le bord de la niche.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "side": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face creusée, dans le sens du tracé."
+          },
+          "sill": {
+            "description": "Hauteur du fond de niche en mm depuis le plancher fini du niveau.",
+            "format": "double",
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "width": {
+            "description": "Largeur en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "side",
+          "offset",
+          "width",
+          "height",
+          "depth"
+        ],
+        "type": "object"
+      },
       "ObjectPhase": {
         "additionalProperties": false,
         "description": "Phase d'un objet (S16.2) : création, démolition, caractère provisoire (étaiement,\nprotection).",
@@ -1176,6 +1269,17 @@
         "additionalProperties": false,
         "description": "Ouverture percée dans un mur (S03.4).",
         "properties": {
+          "arch": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Arch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Haut cintré (S03.6/REQ-02) ; absent : rectangulaire."
+          },
           "frame": {
             "description": "Épaisseur d'huisserie en mm, de chaque côté du tableau (0 : sans huisserie).",
             "format": "double",
@@ -1199,6 +1303,17 @@
           },
           "kind": {
             "$ref": "#/$defs/OpeningKind"
+          },
+          "lintel": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Lintel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Linteau dessiné en coupe et en élévation (S03.6/REQ-04)."
           },
           "offset": {
             "description": "Distance en mm entre le départ de la ligne tracée du mur et le bord du tableau.",
@@ -1306,6 +1421,11 @@
           {
             "const": "french_door",
             "description": "Porte-fenêtre à deux vantaux, allège nulle.",
+            "type": "string"
+          },
+          {
+            "const": "free",
+            "description": "Ouverture libre, sans menuiserie (S03.6) : passage, baie de mur porteur, trémie murale.",
             "type": "string"
           }
         ]
@@ -2451,6 +2571,13 @@
             "description": "Doublages posés contre ses faces (S03.3) : ils suivent le mur et disparaissent avec lui.",
             "items": {
               "$ref": "#/$defs/Lining"
+            },
+            "type": "array"
+          },
+          "niches": {
+            "description": "Niches creusées dans une face du mur (S03.6), repérées comme les ouvertures.",
+            "items": {
+              "$ref": "#/$defs/Niche"
             },
             "type": "array"
           },
