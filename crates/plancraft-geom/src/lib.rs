@@ -21,6 +21,7 @@ pub mod ceiling;
 pub mod dimension;
 pub mod dropceiling;
 pub mod elevation;
+pub mod geo;
 pub mod label;
 pub mod roof;
 pub mod roof_skeleton;
