@@ -30,6 +30,9 @@ async function tool(page, name) {
 
 test("REQ-01 à REQ-08 : une maison dessinée à la souris jusqu'au PDF A3 coté", async ({ page }) => {
   page.on("pageerror", (e) => console.log("erreur de la page :", e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error" || m.type() === "warning") console.log(`console ${m.type()} :`, m.text());
+  });
   await page.goto("./");
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
 

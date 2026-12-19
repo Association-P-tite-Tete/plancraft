@@ -26,7 +26,9 @@ async function start() {
       frame = 0;
       try {
         shell?.drawOverlay(JSON.parse(app.present()));
-      } catch {
+      } catch (e) {
+        // Image non présentée : signalée, sinon un canevas resté sur l'image précédente passe inaperçu.
+        console.warn("plancraft: present", e);
         shell?.drawOverlay(null);
       }
       document.documentElement.dataset.frame = String(++frames);
