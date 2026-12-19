@@ -55,6 +55,7 @@ pub mod file;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod fs;
 pub mod history;
+pub mod hvac;
 pub mod i18n;
 pub mod i18n_catalog;
 pub mod icon;

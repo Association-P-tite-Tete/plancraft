@@ -269,6 +269,7 @@ fn aller_retour_par_proprietes() {
                 roofs: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
+                hvac: Vec::new(),
             });
         }
         let opened =
@@ -303,6 +304,7 @@ fn req13_cache_par_contenu() {
             roofs: Vec::new(),
             worktops: Vec::new(),
             appliances: Vec::new(),
+            hvac: Vec::new(),
         });
     }
     // Résultat dérivé fictif par niveau (en attendant les maillages des murs).

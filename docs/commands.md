@@ -55,6 +55,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
+| Hvac (`hvac.*`) | [`hvac.delete`](#hvacdelete), [`hvac.list`](#hvaclist), [`hvac.place`](#hvacplace), [`hvac.restore`](#hvacrestore), [`hvac.update`](#hvacupdate) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
 | Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.model`](#importmodel) |
@@ -2528,6 +2529,168 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `no
 
 Schéma : [`commands/history.undo.schema.json`](commands/history.undo.schema.json)
 
+## Hvac (`hvac.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `hvac.delete` | write | Supprime un équipement de chauffage ou de ventilation. |
+| `hvac.list` | read | Liste les équipements de chauffage et de ventilation par niveau et par pièce, et les types proposés. |
+| `hvac.place` | write | Pose un équipement de chauffage ou de ventilation (radiateur, plancher chauffant, pompe à chaleur, chaudière, ballon, VMC, bouche, entrée d'air) sur un mur, au sol ou au plafond. |
+| `hvac.restore` | write | Rétablit les équipements de chauffage et de ventilation de niveaux tels quels (annulation). |
+| `hvac.update` | write | Modifie un équipement de chauffage ou de ventilation : type, hôte, position, taille, caractéristiques. |
+
+### `hvac.delete`
+
+**write** : Supprime un équipement de chauffage ou de ventilation.
+
+- En bref : entrée `{doc, equipment_id}` ; sortie `{}` ; inverse : `hvac.restore`
+- Erreurs : `doc_not_found`, `equipment_not_found`
+- Story : S19.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `equipment_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `equipment_not_found`, `invalid_input`.
+
+Schéma : [`commands/hvac.delete.schema.json`](commands/hvac.delete.schema.json)
+
+### `hvac.list`
+
+**read** : Liste les équipements de chauffage et de ventilation par niveau et par pièce, et les types proposés.
+
+- En bref : entrée `{doc, level_id?, room_id?, type?}` ; sortie `{equipment: [{equipment_id, level_id, type, mount, room_id?, wall_id?, point, rotation_deg, elevation, size, zone?, area_m2?, power_w?, airflow_m3h?, volume_l?}], types: [{type, mounts, size, wall_elevation, props, label}]}` ; équipements par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `room_id` = pièce qui contient l'équipement (devant sa face au mur, centre de la zone d'un plancher chauffant) ; `types` = catalogue des types proposés, avec leurs supports admis (le premier sert par défaut) et leurs caractéristiques
+- Erreurs : `doc_not_found`
+- Story : S19.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non |  |
+| `room_id` | texte ou `null` | non |  |
+| `type` | `radiator`, `underfloor_heating`, `heat_pump_indoor`, `heat_pump_outdoor`, `boiler`, `water_tank`, `ventilation_unit`, `extract_vent`, `air_inlet` ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `equipment` | tableau de ListedEquipment | oui | Équipements par niveau, puis par pièce (dans l'ordre des pièces, hors pièce à la fin). |
+| `types` | tableau de TypeEntry | oui | Types proposés (REQ-02), avec leurs supports et caractéristiques. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/hvac.list.schema.json`](commands/hvac.list.schema.json)
+
+### `hvac.place`
+
+**write** : Pose un équipement de chauffage ou de ventilation (radiateur, plancher chauffant, pompe à chaleur, chaudière, ballon, VMC, bouche, entrée d'air) sur un mur, au sol ou au plafond.
+
+- En bref : entrée `{doc, type, host: {wall_id?, level_id?, surface?: wall|floor|ceiling}, position?: [x, y], elevation?, rotation_deg?, size?: [l, p, h], zone?: [[x, y]…], props?: {power_w?, airflow_m3h?, volume_l?}, equipment_id?}` ; 9 types : `radiator`, `underfloor_heating` (zone au sol : `zone`, sans `position`), `heat_pump_indoor`, `heat_pump_outdoor`, `boiler`, `water_tank`, `ventilation_unit`, `extract_vent`, `air_inlet` ; avec `wall_id`, l'équipement s'accroche à la face du mur la plus proche de `position`, regarde vers la pièce et suit le mur quand il bouge ; avec `level_id`, il se pose au sol ou au plafond (premier support du type qui n'est pas un mur, ou `surface`), ou au mur le plus proche avec `surface: wall` ; `elevation` = dessous au-dessus du sol fini, par défaut celle du type au mur, 0 au sol, calculée sous le plafond ; taille par défaut celle du catalogue `data/hvac/types.json` ; sortie `{equipment_id, room_id?, level_id, mount, wall_id?, point, elevation}` ; inverse : `hvac.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `wall_not_found`, `invalid_host` (support que le type n'admet pas : entrée d'air au sol ou au plafond, plancher chauffant au mur ; ou aucun mur sur le niveau), `invalid_input` (type inconnu, hôte vide, `position` absente, zone de moins de 3 points ou d'aire nulle, taille nulle, `elevation` au plafond, caractéristique que le type n'admet pas)
+- Story : S19.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `elevation` | nombre ou `null` (min 0.0) | non | Hauteur du dessous au-dessus du sol fini, en mm ; par défaut celle du type au mur, 0 au sol ; refusée au plafond (l'équipement se colle sous le plafond). |
+| `equipment_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `host` | Host | oui | Mur, sol ou plafond (REQ-01). |
+| `position` | tableau de nombre ou `null` | non | Point visé `[x, y]` en mm : centre au sol ou au plafond ; au mur, l'équipement s'accroche à la face la plus proche. Inutile pour un plancher chauffant (`zone`). |
+| `props` | Props ou `null` | non | Puissance, débit ou volume selon le type (REQ-03). |
+| `rotation_deg` | nombre ou `null` | non | Orientation d'un équipement au sol ou au plafond, en degrés (au mur : celle de la face). |
+| `size` | tableau de nombre ou `null` | non | Largeur, profondeur et hauteur en mm ; par défaut celles du type. |
+| `type` | `radiator`, `underfloor_heating`, `heat_pump_indoor`, `heat_pump_outdoor`, `boiler`, `water_tank`, `ventilation_unit`, `extract_vent`, `air_inlet` | oui | Type d'équipement. |
+| `zone` | tableau de tableau de nombre ou `null` | non | Contour de la zone d'un plancher chauffant, en mm (au moins 3 points). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `elevation` | nombre | oui |  |
+| `equipment_id` | texte | oui |  |
+| `level_id` | texte | oui |  |
+| `mount` | `wall`, `floor`, `ceiling` | oui |  |
+| `point` | tableau de nombre | oui | Point posé (sur la face du mur pour un équipement accroché). |
+| `room_id` | texte ou `null` | non | Pièce qui contient l'équipement (REQ-05). |
+| `wall_id` | texte ou `null` | non | Mur d'accroche. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_host`, `invalid_input`, `level_not_found`, `wall_not_found`.
+
+Schéma : [`commands/hvac.place.schema.json`](commands/hvac.place.schema.json)
+
+### `hvac.restore`
+
+**write** : Rétablit les équipements de chauffage et de ventilation de niveaux tels quels (annulation).
+
+- En bref : entrée `{doc, levels: [{level_id, equipment}]}` ; remet les équipements de chauffage et de ventilation des niveaux tels quels ; annulation commune des commandes `hvac.*` et du suivi des murs
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S19.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `levels` | tableau de LevelHvac | oui | Niveaux à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/hvac.restore.schema.json`](commands/hvac.restore.schema.json)
+
+### `hvac.update`
+
+**write** : Modifie un équipement de chauffage ou de ventilation : type, hôte, position, taille, caractéristiques.
+
+- En bref : entrée `{doc, equipment_id, type?, host?, position?, elevation?, rotation_deg?, size?, zone?, props?}` ; repose l'équipement avec les mêmes règles que `hvac.place`, en gardant ce qui n'est pas donné (même mur ou même support, hauteur, taille si le type ne change pas) ; un nouveau type laisse tomber les caractéristiques qu'il n'admet pas ; `props` ne change que les caractéristiques données ; un hôte sur un autre niveau y déplace l'équipement ; sortie comme `hvac.place` ; inverse : `hvac.restore`
+- Erreurs : `doc_not_found`, `equipment_not_found`, `level_not_found`, `wall_not_found`, `invalid_host`, `invalid_input`
+- Story : S19.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `elevation` | nombre ou `null` (min 0.0) | non |  |
+| `equipment_id` | texte | oui |  |
+| `host` | Host ou `null` | non | Nouvel hôte ; par défaut le même (même mur, ou même support du même niveau). |
+| `position` | tableau de nombre ou `null` | non |  |
+| `props` | Props ou `null` | non | Caractéristiques à changer ; les autres restent. |
+| `rotation_deg` | nombre ou `null` | non |  |
+| `size` | tableau de nombre ou `null` | non |  |
+| `type` | `radiator`, `underfloor_heating`, `heat_pump_indoor`, `heat_pump_outdoor`, `boiler`, `water_tank`, `ventilation_unit`, `extract_vent`, `air_inlet` ou `null` | non | Nouveau type ; sa taille par défaut remplace l'ancienne sans `size`, et les caractéristiques qu'il n'admet pas tombent. |
+| `zone` | tableau de tableau de nombre ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `elevation` | nombre | oui |  |
+| `equipment_id` | texte | oui |  |
+| `level_id` | texte | oui |  |
+| `mount` | `wall`, `floor`, `ceiling` | oui |  |
+| `point` | tableau de nombre | oui | Point posé (sur la face du mur pour un équipement accroché). |
+| `room_id` | texte ou `null` | non | Pièce qui contient l'équipement (REQ-05). |
+| `wall_id` | texte ou `null` | non | Mur d'accroche. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `equipment_not_found`, `invalid_host`, `invalid_input`, `level_not_found`, `wall_not_found`.
+
+Schéma : [`commands/hvac.update.schema.json`](commands/hvac.update.schema.json)
+
 ## Textes traduits (`i18n.*`)
 
 | Commande | Nature | Résumé |
@@ -3621,6 +3784,7 @@ Entrée :
 | `electrical_devices` | tableau de ElecDevice ou `null` | non | Appareils électriques (S08.1), pour rétablir un niveau supprimé. |
 | `elevation` | nombre ou `null` | non | Altitude du dessus du plancher en mm ; par défaut, au-dessus du plus haut niveau. |
 | `floor_thickness` | nombre (min 0.0) | oui | Épaisseur du plancher en mm. |
+| `hvac` | tableau de HvacEquipment ou `null` | non | Équipements de chauffage et de ventilation (S19.1), pour rétablir un niveau supprimé. |
 | `kind` | `cellar`, `basement`, `ground_floor`, `storey`, `attic` | oui | Type : `cellar` (cave), `basement` (sous-sol), `ground_floor` (rez-de-chaussée), `storey` (étage), `attic` (combles). |
 | `level_id` | texte ou `null` | non | Identifiant imposé (annulation d'une suppression, rejeu) ; par défaut un nouveau. |
 | `name` | texte | oui | Nom, unique dans le projet (`R+1`). |
