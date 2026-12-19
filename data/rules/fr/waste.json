@@ -1,0 +1,425 @@
+{
+  "comment": "Pack France, domaine waste (S18.12) : tri des déchets de chantier et traçabilité. Règles non vérifiées tant que Cédric ne les a pas relues sur le texte officiel (REQ-06). Résumés reformulés.",
+  "rules": [
+    {
+      "id": "fr.waste.sorting_streams",
+      "country": "FR",
+      "domain": "waste",
+      "summary": {
+        "fr": "Sur un chantier soumis au tri, le producteur ou détenteur trie à la source huit flux, séparés entre eux et des autres déchets : papier et carton, métal, plastique, verre, textiles, bois, fraction minérale (béton, briques, tuiles et céramiques, pierres) et plâtre. Tous ces flux sauf le plâtre peuvent rester mélangés si cela ne nuit pas à leur valorisation, avec une efficacité comparable à une collecte séparée. Les flux non traités sur place sont collectés séparément des autres déchets.",
+        "en": "On a site subject to sorting, the producer or holder sorts eight streams at source, apart from each other and from other waste: paper and cardboard, metal, plastic, glass, textiles, wood, mineral fraction (concrete, bricks, tiles and ceramics, stones) and plaster. All of these except plaster may stay mixed if this does not hinder their recovery, with an efficiency comparable to separate collection. Streams not treated on site are collected apart from other waste."
+      },
+      "versions": [
+        {
+          "valid_from": "2021-07-18",
+          "parameters": {
+            "streams": {
+              "value": [
+                "paper_cardboard",
+                "metal",
+                "plastic",
+                "glass",
+                "textiles",
+                "wood",
+                "mineral_fraction",
+                "plaster"
+              ]
+            },
+            "mixable_streams": {
+              "value": [
+                "paper_cardboard",
+                "metal",
+                "plastic",
+                "glass",
+                "textiles",
+                "wood",
+                "mineral_fraction"
+              ]
+            }
+          },
+          "source": {
+            "text": "Code de l'environnement",
+            "article": "D543-279, D543-281",
+            "version": "D543-279 et D543-281 créés par le décret n° 2021-950 du 16 juillet 2021 (version consolidée au 2026-12-19 ; date d'effet à confirmer)",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043803377",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "code de l'environnement consolidé en PDF de codes.droit.org (édition du 2026-12-19, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2021-07-18",
+          "parameters": {
+            "streams": [
+              "paper_cardboard",
+              "metal",
+              "plastic",
+              "glass",
+              "textiles",
+              "wood",
+              "mineral_fraction",
+              "plaster"
+            ]
+          }
+        },
+        {
+          "name": "chantier en 2025",
+          "date": "2025-06-01",
+          "parameters": {
+            "streams": [
+              "paper_cardboard",
+              "metal",
+              "plastic",
+              "glass",
+              "textiles",
+              "wood",
+              "mineral_fraction",
+              "plaster"
+            ]
+          }
+        },
+        {
+          "name": "en vigueur aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "streams": [
+              "paper_cardboard",
+              "metal",
+              "plastic",
+              "glass",
+              "textiles",
+              "wood",
+              "mineral_fraction",
+              "plaster"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.waste.sorting_exemptions",
+      "country": "FR",
+      "domain": "waste",
+      "summary": {
+        "fr": "Un chantier de construction ou de démolition est dispensé du tri en flux s'il ne peut pas réserver au moins 40 m² au stockage des déchets sur son emprise, ou si tout le chantier produit moins de 10 m³ de déchets. Un producteur qui confie ses déchets au service des collectivités n'y est soumis qu'au-delà de 1 100 litres de déchets par semaine.",
+        "en": "A construction or demolition site is exempt from stream sorting if it cannot set aside at least 40 m² for waste storage within its footprint, or if the whole site produces less than 10 m³ of waste. A producer using the local authority waste service is only subject to it above 1,100 litres of waste per week."
+      },
+      "versions": [
+        {
+          "valid_from": "2021-07-18",
+          "parameters": {
+            "min_storage_area": {
+              "value": 40,
+              "unit": "m2"
+            },
+            "min_total_volume": {
+              "value": 10,
+              "unit": "m3"
+            },
+            "municipal_service_weekly_litres": {
+              "value": 1100,
+              "unit": "l"
+            }
+          },
+          "source": {
+            "text": "Code de l'environnement",
+            "article": "D543-280",
+            "version": "créé par le décret n° 2021-950 du 16 juillet 2021 (version consolidée au 2026-12-19)",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043803240",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "code de l'environnement consolidé en PDF de codes.droit.org (édition du 2026-12-19, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2021-07-18",
+          "parameters": {
+            "min_storage_area": 40,
+            "min_total_volume": 10
+          }
+        },
+        {
+          "name": "chantier en 2025",
+          "date": "2025-06-01",
+          "parameters": {
+            "min_total_volume": 10,
+            "municipal_service_weekly_litres": 1100
+          }
+        },
+        {
+          "name": "en vigueur aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "min_storage_area": 40,
+            "min_total_volume": 10,
+            "municipal_service_weekly_litres": 1100
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.waste.quote_content",
+      "country": "FR",
+      "domain": "waste",
+      "summary": {
+        "fr": "Un devis de construction, de rénovation ou de démolition indique l'estimation de la quantité totale de déchets du chantier, le tri prévu et les déchets collectés à part, le ou les points de collecte (raison sociale, adresse, type d'installation) et le coût estimé de leur gestion et de leur enlèvement.",
+        "en": "A construction, renovation or demolition quote states the estimated total quantity of site waste, the planned sorting and the waste collected separately, the collection point or points (company name, address, type of facility) and the estimated cost of handling and removing it."
+      },
+      "versions": [
+        {
+          "valid_from": "2021-01-01",
+          "parameters": {
+            "required_items": {
+              "value": [
+                "estimated_quantity",
+                "sorting_and_removal",
+                "collection_points",
+                "costs"
+              ]
+            },
+            "max_fine_person_eur": {
+              "value": 3000,
+              "unit": "EUR"
+            },
+            "max_fine_company_eur": {
+              "value": 15000,
+              "unit": "EUR"
+            }
+          },
+          "source": {
+            "text": "Code de l'environnement",
+            "article": "L541-21-2-3 I et III ; D541-45-1 I",
+            "version": "L541-21-2-3 créé par la loi n° 2020-105 du 10 février 2020 (art. 106) ; D541-45-1 créé par le décret n° 2020-1817 du 29 décembre 2020",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000042879507",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "code de l'environnement consolidé en PDF de codes.droit.org (édition du 2026-12-19, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2021-01-01",
+          "parameters": {
+            "required_items": [
+              "estimated_quantity",
+              "sorting_and_removal",
+              "collection_points",
+              "costs"
+            ],
+            "max_fine_company_eur": 15000
+          }
+        },
+        {
+          "name": "chantier en 2025",
+          "date": "2025-06-01",
+          "parameters": {
+            "required_items": [
+              "estimated_quantity",
+              "sorting_and_removal",
+              "collection_points",
+              "costs"
+            ],
+            "max_fine_company_eur": 15000
+          }
+        },
+        {
+          "name": "en vigueur aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "required_items": [
+              "estimated_quantity",
+              "sorting_and_removal",
+              "collection_points",
+              "costs"
+            ],
+            "max_fine_company_eur": 15000
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.waste.deposit_slip",
+      "country": "FR",
+      "domain": "waste",
+      "summary": {
+        "fr": "L'installation qui reçoit les déchets d'un chantier remet gratuitement à l'entreprise un bordereau de dépôt (origine, nature, quantité, date), signé par les deux. L'entreprise garde les bordereaux pour prouver la traçabilité de ses déchets et les transmet au maître d'ouvrage ou à l'autorité qui les demande.",
+        "en": "The facility receiving site waste gives the company, free of charge, a deposit slip (origin, type, quantity, date) signed by both. The company keeps the slips to prove the traceability of its waste and passes them to the client or the authority that asks for them."
+      },
+      "versions": [
+        {
+          "valid_from": "2021-01-01",
+          "parameters": {
+            "free_of_charge": {
+              "value": true
+            },
+            "signed_by_both": {
+              "value": true
+            },
+            "kept_by": {
+              "value": "contractor"
+            }
+          },
+          "source": {
+            "text": "Code de l'environnement",
+            "article": "L541-21-2-3 II ; D541-45-1 II",
+            "version": "L541-21-2-3 créé par la loi n° 2020-105 du 10 février 2020 (art. 106) ; D541-45-1 créé par le décret n° 2020-1817 du 29 décembre 2020",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000041570415",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "code de l'environnement consolidé en PDF de codes.droit.org (édition du 2026-12-19, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2021-01-01",
+          "parameters": {
+            "free_of_charge": true,
+            "signed_by_both": true
+          }
+        },
+        {
+          "name": "chantier en 2025",
+          "date": "2025-06-01",
+          "parameters": {
+            "free_of_charge": true,
+            "signed_by_both": true
+          }
+        },
+        {
+          "name": "en vigueur aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "free_of_charge": true,
+            "signed_by_both": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.waste.register",
+      "country": "FR",
+      "domain": "waste",
+      "summary": {
+        "fr": "Une entreprise qui produit ou expédie des déchets tient à jour un registre chronologique de leur production, de leur expédition et de leur traitement, conservé au moins trois ans. Les ménages en sont dispensés.",
+        "en": "A business that produces or ships waste keeps an up-to-date chronological register of its production, shipment and treatment, kept for at least three years. Households are exempt."
+      },
+      "versions": [
+        {
+          "valid_from": "2022-01-01",
+          "parameters": {
+            "retention_years": {
+              "value": 3,
+              "unit": "year"
+            },
+            "households_exempt": {
+              "value": true
+            }
+          },
+          "source": {
+            "text": "Code de l'environnement",
+            "article": "R541-43 I",
+            "version": "version modifiée par le décret n° 2026-433 du 2 juin 2026 ; durée de conservation de trois ans",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000054196169",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "code de l'environnement consolidé en PDF de codes.droit.org (édition du 2026-12-19, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2022-01-01",
+          "parameters": {
+            "retention_years": 3,
+            "households_exempt": true
+          }
+        },
+        {
+          "name": "chantier en 2025",
+          "date": "2025-06-01",
+          "parameters": {
+            "retention_years": 3,
+            "households_exempt": true
+          }
+        },
+        {
+          "name": "en vigueur aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "retention_years": 3,
+            "households_exempt": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.waste.hazardous_tracking",
+      "country": "FR",
+      "domain": "waste",
+      "summary": {
+        "fr": "Toute personne qui produit des déchets dangereux, dont les déchets amiantés, émet un bordereau électronique de suivi dans le système national de gestion des bordereaux à chaque remise à un tiers ; le destinataire y indique le traitement subi dans le mois qui suit la réception.",
+        "en": "Anyone producing hazardous waste, including asbestos waste, issues an electronic tracking slip in the national tracking system at each hand-over to a third party; the recipient records the treatment carried out within one month of receipt."
+      },
+      "versions": [
+        {
+          "valid_from": "2022-01-01",
+          "parameters": {
+            "electronic_slip": {
+              "value": true
+            },
+            "treatment_update_months": {
+              "value": 1,
+              "unit": "month"
+            }
+          },
+          "source": {
+            "text": "Code de l'environnement",
+            "article": "R541-45 I",
+            "version": "version modifiée par le décret n° 2026-433 du 2 juin 2026",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000054196196",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "code de l'environnement consolidé en PDF de codes.droit.org (édition du 2026-12-19, issue de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2022-01-01",
+          "parameters": {
+            "electronic_slip": true,
+            "treatment_update_months": 1
+          }
+        },
+        {
+          "name": "chantier en 2025",
+          "date": "2025-06-01",
+          "parameters": {
+            "electronic_slip": true,
+            "treatment_update_months": 1
+          }
+        },
+        {
+          "name": "en vigueur aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "electronic_slip": true,
+            "treatment_update_months": 1
+          }
+        }
+      ]
+    }
+  ]
+}
