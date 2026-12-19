@@ -238,6 +238,8 @@
     "sheet.restore": "simple",
     "sheet.revision.add": "simple",
     "sheet.update": "simple",
+    "site.georef.get": "advanced",
+    "site.georef.set": "advanced",
     "site.get": "simple",
     "site.parcel.set": "simple",
     "site.parcel.update": "simple",

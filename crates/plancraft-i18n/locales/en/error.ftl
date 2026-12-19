@@ -124,3 +124,5 @@ error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was u
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+error-unknown-crs = Coordinate system “{ $crs }” is not supported.
+error-no-georef = The project has no georeference: set the system and base point first.

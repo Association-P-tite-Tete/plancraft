@@ -124,6 +124,62 @@ pub struct Drawing {
     pub entities: Vec<Entity>,
 }
 
+impl Drawing {
+    /// Applique une similitude à tout le dessin (S12.13) : `map` transforme les points, `scale`
+    /// les longueurs (hauteurs de texte, espacements de hachure) et `rotation_deg` s'ajoute aux
+    /// angles. Sert à passer en coordonnées projetées.
+    pub fn transform(&mut self, map: &dyn Fn(Point) -> Point, scale: f64, rotation_deg: f64) {
+        fn one(e: &mut Entity, map: &dyn Fn(Point) -> Point, scale: f64, rot: f64) {
+            match e {
+                Entity::Line { a, b, .. } => {
+                    *a = map(*a);
+                    *b = map(*b);
+                }
+                Entity::Polyline { points, .. } => {
+                    for q in points {
+                        *q = map(*q);
+                    }
+                }
+                Entity::Text {
+                    at,
+                    height,
+                    rotation_deg,
+                    ..
+                } => {
+                    *at = map(*at);
+                    *height *= scale;
+                    *rotation_deg = (*rotation_deg + rot).rem_euclid(360.0);
+                }
+                Entity::Hatch { boundary, fill, .. } => {
+                    for q in boundary {
+                        *q = map(*q);
+                    }
+                    if let Fill::Lines {
+                        angle_deg, spacing, ..
+                    } = fill
+                    {
+                        *angle_deg = (*angle_deg + rot).rem_euclid(360.0);
+                        *spacing *= scale;
+                    }
+                }
+                Entity::Dimension {
+                    a, b, line, block, ..
+                } => {
+                    *a = map(*a);
+                    *b = map(*b);
+                    *line = [map(line[0]), map(line[1])];
+                    for e in block {
+                        one(e, map, scale, rot);
+                    }
+                }
+            }
+        }
+        for e in &mut self.entities {
+            one(e, map, scale, rotation_deg);
+        }
+    }
+}
+
 /// Couleur indexée la plus proche (palette de base 1 à 9) ; 7 pour le noir et le blanc.
 pub fn aci(c: [u8; 3]) -> u8 {
     const BASE: [(u8, [u8; 3]); 9] = [
@@ -420,6 +476,16 @@ fn record(w: &mut Writer, kind: &str, subclass: &str, owner: u64) -> u64 {
 
 /// DXF R2013 du dessin, en millimètres.
 pub fn write(d: &Drawing) -> String {
+    write_units(d, INSUNITS_MM)
+}
+
+/// Code `$INSUNITS` des millimètres.
+pub const INSUNITS_MM: i32 = 4;
+/// Code `$INSUNITS` des mètres.
+pub const INSUNITS_M: i32 = 6;
+
+/// DXF R2013 du dessin, dans l'unité de code `$INSUNITS` donnée (4 : mm, 6 : m).
+pub fn write_units(d: &Drawing, insunits: i32) -> String {
     let mut w = Writer {
         out: String::new(),
         next: 1,
@@ -658,7 +724,7 @@ pub fn write(d: &Drawing) -> String {
     w.s(9, "$EXTMAX");
     w.point(10, [x1, y1]);
     w.s(9, "$INSUNITS");
-    w.pair(70, 4);
+    w.pair(70, insunits);
     w.s(9, "$MEASUREMENT");
     w.pair(70, 1);
     w.s(9, "$LUNITS");

@@ -151,3 +151,5 @@ error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+error-unknown-crs = Le système de coordonnées « { $crs } » n'est pas pris en charge.
+error-no-georef = Le projet n'a pas de géoréférence : régler d'abord le système et le point de base.

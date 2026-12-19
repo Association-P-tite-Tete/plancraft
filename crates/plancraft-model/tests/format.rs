@@ -871,6 +871,7 @@ fn s20_1_terrain_et_migration() {
         north_deg: Some(15.0),
         ground_ngf: Some(245_300.0),
         level0_ngf: Some(245_500.0),
+        georef: None,
     };
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -1971,4 +1972,25 @@ fn s03_6_ouvertures_libres_v48() {
     let half = plancraft_model::Arch { rise: 600.0 };
     let disc = std::f64::consts::PI * 600.0 * 600.0 / 2.0;
     assert!((half.segment_area(1200.0) - disc).abs() < 1e-6);
+}
+
+/// S12.13 : géoréférence du terrain, champ facultatif ; un fichier v48 n'a rien à réécrire.
+#[test]
+fn s12_13_georeference_v49() {
+    let v48 = json!({"levels": []});
+    assert_eq!(plancraft_model::v48_to_v49(v48.clone()).unwrap(), v48);
+    let g = plancraft_model::Georef {
+        crs: "EPSG:2154".into(),
+        base_point: plancraft_model::GeorefPoint {
+            e: 651_000.0,
+            n: 6_862_000.0,
+            h: 35.0,
+        },
+        true_north_deg: 90.0,
+    };
+    // Nord à droite : l'axe +X du plan pointe vers le nord.
+    let q = g.to_map([1000.0, 0.0]);
+    assert!((q[0] - 651_000.0).abs() < 1e-9 && (q[1] - 6_862_001.0).abs() < 1e-9);
+    let x = g.x_axis();
+    assert!(x[0].abs() < 1e-12 && (x[1] - 1.0).abs() < 1e-12);
 }

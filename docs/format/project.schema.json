@@ -1607,6 +1607,60 @@
       ],
       "type": "string"
     },
+    "Georef": {
+      "additionalProperties": false,
+      "description": "Géoréférence du projet (S12.13). La géométrie reste en mm locaux autour de l'origine du plan\n(INV-8) ; seuls les exports passent en coordonnées projetées.",
+      "properties": {
+        "base_point": {
+          "$ref": "#/$defs/GeorefPoint",
+          "description": "Coordonnées projetées de l'origine du plan."
+        },
+        "crs": {
+          "description": "Système de coordonnées projeté, `EPSG:<code>` (par exemple `EPSG:2154`, Lambert-93).",
+          "type": "string"
+        },
+        "true_north_deg": {
+          "description": "Direction du nord du système projeté en plan, en degrés dans `[0, 360)`, comptés dans le\nsens horaire depuis l'axe +Y du plan (même convention que `north_deg`).",
+          "format": "double",
+          "maximum": 360.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "crs",
+        "base_point",
+        "true_north_deg"
+      ],
+      "type": "object"
+    },
+    "GeorefPoint": {
+      "additionalProperties": false,
+      "description": "Point de base de la géoréférence : coordonnées projetées de l'origine du plan, en mètres.",
+      "properties": {
+        "e": {
+          "description": "Abscisse (est), en mètres du système projeté.",
+          "format": "double",
+          "type": "number"
+        },
+        "h": {
+          "default": 0.0,
+          "description": "Altitude orthogonale, en mètres.",
+          "format": "double",
+          "type": "number"
+        },
+        "n": {
+          "description": "Ordonnée (nord), en mètres du système projeté.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "e",
+        "n"
+      ],
+      "type": "object"
+    },
     "Guard": {
       "additionalProperties": false,
       "description": "Garde-corps simple le long de côtés d'une trémie (S04.2/REQ-06), en attendant S03.8.",
@@ -4172,6 +4226,17 @@
       "additionalProperties": false,
       "description": "Terrain du projet (S20.1). Altitudes en mm dans le système de nivellement NGF (INV-8),\narrondies au millimètre.",
       "properties": {
+        "georef": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Georef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Géoréférence (S12.13) : système projeté et position de l'origine du plan."
+        },
         "ground_ngf": {
           "description": "Altitude du terrain naturel, en mm NGF.",
           "format": "double",

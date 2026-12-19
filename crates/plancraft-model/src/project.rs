@@ -2478,6 +2478,54 @@ pub struct Site {
     /// Altitude NGF du niveau 0 de la maison (altitude 0 du modèle), en mm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level0_ngf: Option<f64>,
+    /// Géoréférence (S12.13) : système projeté et position de l'origine du plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub georef: Option<Georef>,
+}
+
+/// Point de base de la géoréférence : coordonnées projetées de l'origine du plan, en mètres.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GeorefPoint {
+    /// Abscisse (est), en mètres du système projeté.
+    pub e: f64,
+    /// Ordonnée (nord), en mètres du système projeté.
+    pub n: f64,
+    /// Altitude orthogonale, en mètres.
+    #[serde(default)]
+    pub h: f64,
+}
+
+/// Géoréférence du projet (S12.13). La géométrie reste en mm locaux autour de l'origine du plan
+/// (INV-8) ; seuls les exports passent en coordonnées projetées.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Georef {
+    /// Système de coordonnées projeté, `EPSG:<code>` (par exemple `EPSG:2154`, Lambert-93).
+    pub crs: String,
+    /// Coordonnées projetées de l'origine du plan.
+    pub base_point: GeorefPoint,
+    /// Direction du nord du système projeté en plan, en degrés dans `[0, 360)`, comptés dans le
+    /// sens horaire depuis l'axe +Y du plan (même convention que `north_deg`).
+    #[schemars(range(min = 0.0, max = 360.0))]
+    pub true_north_deg: f64,
+}
+
+impl Georef {
+    /// Coordonnées projetées `[e, n]` en mètres d'un point du plan `[x, y]` en mm.
+    pub fn to_map(&self, p: [f64; 2]) -> [f64; 2] {
+        let (sin, cos) = self.true_north_deg.to_radians().sin_cos();
+        [
+            self.base_point.e + (p[0] * cos - p[1] * sin) / 1000.0,
+            self.base_point.n + (p[0] * sin + p[1] * cos) / 1000.0,
+        ]
+    }
+
+    /// Direction de l'axe +X du plan dans le système projeté `[abscisse, ordonnée]`.
+    pub fn x_axis(&self) -> [f64; 2] {
+        let (sin, cos) = self.true_north_deg.to_radians().sin_cos();
+        [cos, sin]
+    }
 }
 
 impl Site {

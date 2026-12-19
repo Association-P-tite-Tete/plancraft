@@ -362,3 +362,62 @@ fn s12_4_req06_fond_vectoriel_accroche_et_dessine() {
     let un = &p.levels[0].underlays[0];
     assert!(plancraft_render::underlay::vector_paths(un).is_empty());
 }
+
+#[test]
+fn s12_13_req04_dxf_georeference() {
+    let mut t = T::new("fr");
+    // Sans géoréférence : refus explicite.
+    let e = t
+        .run(
+            "export.dxf",
+            json!({"path": "/x.dxf", "georeferenced": true}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "no_georef");
+    t.ok(
+        "site.georef.set",
+        json!({"crs": "EPSG:2154", "base_point": {"e": 651200, "n": 6862300}, "true_north_deg": 90}),
+    );
+    let (out, text) = t.export(json!({"georeferenced": true}));
+    assert_eq!(out["units"], "m");
+    let c = dxf::read(text.as_bytes(), None).unwrap();
+    assert_eq!(c.insunits, Some(6));
+    // Le lecteur ramène les coordonnées en millimètres : on revient aux mètres.
+    let m = |p: &[f64; 2]| [p[0] / 1000.0, p[1] / 1000.0];
+    // Le mur isolé (0, −3000) → (5000, −3000), épais de 200, tourné de 90° : faces de 5 m
+    // parallèles au nord, à E + 2,9 et E + 3,1, de N à N + 5.
+    let murs = c.layers.iter().position(|l| l.name == "Murs").unwrap();
+    let found = c.paths.iter().filter(|p| p.layer == murs).any(|p| {
+        p.points.windows(2).any(|w| {
+            let w = [m(&w[0]), m(&w[1])];
+            let x = w[0][0] - 651200.0;
+            (w[1][0] - w[0][0]).abs() < 1e-6
+                && ((w[1][1] - w[0][1]).abs() - 5.0).abs() < 1e-6
+                && (2.9 - 1e-6..=3.1 + 1e-6).contains(&x)
+                && (w[0][1].min(w[1][1]) - 6862300.0).abs() < 1e-6
+        })
+    });
+    assert!(found, "mur isolé en coordonnées projetées");
+    // Toutes les coordonnées sont près du point de base.
+    for p in c.paths.iter().flat_map(|p| &p.points).map(m) {
+        assert!(
+            (p[0] - 651200.0).abs() < 50.0 && (p[1] - 6862300.0).abs() < 50.0,
+            "{p:?}"
+        );
+    }
+    // Pas de géoréférence sur une feuille.
+    let sheet = t.ok(
+        "sheet.create",
+        json!({"name": "Planche", "format": "A3", "orientation": "landscape"}),
+    )["sheet_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let e = t
+        .run(
+            "export.dxf",
+            json!({"path": "/x.dxf", "sheet_id": sheet, "georeferenced": true}),
+        )
+        .unwrap_err();
+    assert_eq!(e.code, "invalid_input");
+}

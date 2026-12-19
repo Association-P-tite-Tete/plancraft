@@ -1,0 +1,29 @@
+{
+  "description": "Systèmes de coordonnées projetés pris en charge par la géoréférence (S12.13). Codes et noms du registre EPSG public (https://epsg.org) ; `default_for` : pays (ISO 3166-1) dont c'est le système par défaut.",
+  "crs": [
+    {"code": "EPSG:2154", "name": "RGF93 v1 / Lambert-93", "datum": "RGF93", "default_for": ["FR"]},
+    {"code": "EPSG:3942", "name": "RGF93 v1 / CC42", "datum": "RGF93"},
+    {"code": "EPSG:3943", "name": "RGF93 v1 / CC43", "datum": "RGF93"},
+    {"code": "EPSG:3944", "name": "RGF93 v1 / CC44", "datum": "RGF93"},
+    {"code": "EPSG:3945", "name": "RGF93 v1 / CC45", "datum": "RGF93"},
+    {"code": "EPSG:3946", "name": "RGF93 v1 / CC46", "datum": "RGF93"},
+    {"code": "EPSG:3947", "name": "RGF93 v1 / CC47", "datum": "RGF93"},
+    {"code": "EPSG:3948", "name": "RGF93 v1 / CC48", "datum": "RGF93"},
+    {"code": "EPSG:3949", "name": "RGF93 v1 / CC49", "datum": "RGF93"},
+    {"code": "EPSG:3950", "name": "RGF93 v1 / CC50", "datum": "RGF93"},
+    {"code": "EPSG:5490", "name": "RGAF09 / UTM zone 20N", "datum": "RGAF09"},
+    {"code": "EPSG:2972", "name": "RGFG95 / UTM zone 22N", "datum": "RGFG95"},
+    {"code": "EPSG:2975", "name": "RGR92 / UTM zone 40S", "datum": "RGR92"},
+    {"code": "EPSG:4471", "name": "RGM04 / UTM zone 38S", "datum": "RGM04"},
+    {"code": "EPSG:31370", "name": "Belge 1972 / Belgian Lambert 72", "datum": "Reseau National Belge 1972", "default_for": ["BE"]},
+    {"code": "EPSG:3812", "name": "ETRS89 / Belgian Lambert 2008", "datum": "ETRS89"},
+    {"code": "EPSG:2056", "name": "CH1903+ / LV95", "datum": "CH1903+", "default_for": ["CH"]},
+    {"code": "EPSG:2169", "name": "Luxembourg 1930 / Gauss", "datum": "Luxembourg 1930", "default_for": ["LU"]},
+    {"code": "EPSG:27700", "name": "OSGB36 / British National Grid", "datum": "OSGB36", "default_for": ["GB"]},
+    {"code": "EPSG:25830", "name": "ETRS89 / UTM zone 30N", "datum": "ETRS89", "default_for": ["ES"]},
+    {"code": "EPSG:25831", "name": "ETRS89 / UTM zone 31N", "datum": "ETRS89"},
+    {"code": "EPSG:25832", "name": "ETRS89 / UTM zone 32N", "datum": "ETRS89", "default_for": ["DE", "DK"]},
+    {"code": "EPSG:25833", "name": "ETRS89 / UTM zone 33N", "datum": "ETRS89"},
+    {"code": "EPSG:32198", "name": "NAD83 / Quebec Lambert", "datum": "NAD83", "default_for": ["CA"]}
+  ]
+}
