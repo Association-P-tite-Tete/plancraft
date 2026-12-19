@@ -129,3 +129,4 @@ error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $comma
 error-tool-not-found = No tool “{ $tool }” in the registry.
 error-tool-gesture-invalid = The “{ $gesture }” gesture of tool “{ $tool }” does not find its fields in command “{ $command }”.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+error-last-level = Level "{ $name }" is the only one in the project: it cannot be deleted.

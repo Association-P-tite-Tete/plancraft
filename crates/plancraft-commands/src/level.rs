@@ -371,13 +371,23 @@ impl CommandInfo for LevelDelete {
     type Output = Nothing;
     const NAME: &'static str = "level.delete";
     const SUMMARY_KEY: &'static str = "level-delete-summary";
-    const ERRORS: &'static [&'static str] =
-        &["doc_not_found", "level_not_found", "level_not_empty"];
+    const ERRORS: &'static [&'static str] = &[
+        "doc_not_found",
+        "level_not_found",
+        "level_not_empty",
+        "last_level",
+    ];
 }
 impl Mutation<Workspace> for LevelDelete {
     fn run(&self, input: DeleteInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
         let p = &mut ws.doc_mut(&input.doc)?.project;
         let i = index_of(p, input.level_id)?;
+        // S24.6/REQ-07 : un projet garde toujours au moins un niveau.
+        if p.levels.len() == 1 {
+            return Err(CommandError::new("last_level")
+                .param("name", p.levels[i].name.clone())
+                .at("/level_id"));
+        }
         // REQ-09, REQ-10 : objets posés sur le niveau. Chaque nouveau type d'objet ajoute ici son
         // décompte, et à l'inverse la restauration de ses objets.
         let objects = p.levels[i].walls.len()

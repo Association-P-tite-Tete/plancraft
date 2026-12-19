@@ -8,7 +8,9 @@
       "slot": "right",
       "mode": "simple",
       "open": true,
-      "refresh": ["selection.get"]
+      "refresh": [
+        "selection.get"
+      ]
     },
     {
       "id": "library",
@@ -17,7 +19,10 @@
       "slot": "right",
       "mode": "simple",
       "open": true,
-      "refresh": ["library.search", "block.list"]
+      "refresh": [
+        "library.search",
+        "block.list"
+      ]
     },
     {
       "id": "journal",
@@ -26,7 +31,9 @@
       "slot": "right",
       "mode": "simple",
       "open": true,
-      "refresh": ["history.list"]
+      "refresh": [
+        "history.list"
+      ]
     },
     {
       "id": "phases",
@@ -35,7 +42,21 @@
       "slot": "right",
       "mode": "advanced",
       "open": false,
-      "refresh": ["phase.list"]
+      "refresh": [
+        "phase.list"
+      ]
+    },
+    {
+      "id": "levels",
+      "component": "levels",
+      "icon": "levels",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": [
+        "level.list",
+        "layer.list"
+      ]
     }
   ]
 }
