@@ -18,3 +18,7 @@ warning-roof-simplified = The wall outline is not a rectangle: the roof covers i
 warning-cutout-too-close-to-edge = Cutout { $distance } mm from the worktop edge, below the { $min } mm minimum.
 warning-cutout-outside-worktop = A cutout extends beyond the worktop: its cabinets have changed.
 warning-worktop-too-long = Worktop piece of { $length } mm, longer than the material's { $max_length } mm: joint proposed.
+warning-archive-failed = The previous version could not be archived: { $detail }.
+warning-asset-missing = A project asset is missing from the file: { $asset_id }.
+warning-autosave-failed = The recovery save could not be written: { $detail }.
+warning-recovery-available = A recovery save newer than the file exists ({ $at }).
