@@ -146,7 +146,7 @@ fn req05_suit_la_pente() {
 }
 
 /// REQ-06 : garde-corps de mezzanine à 900 mm, règle à 1000 mm : écart signalé avec l'id de la
-/// règle ; règles non vérifiées signalées. Vides trop grands : écart sur la règle des vides.
+/// règle ; règles non vérifiées signalées (seule la règle des vides l'est encore). Vides trop grands : écart sur la règle des vides.
 #[test]
 fn req06_controle_par_le_referentiel() {
     let mut t = T::new();
@@ -163,7 +163,8 @@ fn req06_controle_par_le_referentiel() {
         .iter()
         .map(|w| w["rule_id"].as_str().unwrap())
         .collect();
-    assert!(w.contains(&"fr.safety.guardrail_height"));
+    // Hauteur vérifiée par Cédric (S18.6) ; règle des vides encore réservée.
+    assert!(!w.contains(&"fr.safety.guardrail_height"));
     assert!(w.contains(&"fr.construction.guardrail_gaps"));
     // Barreaux à 150 mm d'entraxe : vide de 130 mm au-delà du petit gabarit.
     let wide = t
