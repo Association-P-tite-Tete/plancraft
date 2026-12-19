@@ -160,7 +160,7 @@ fn positive(command: &str, field: &str, v: Option<f64>) -> Result<(), CommandErr
 
 // --- Référentiel -----------------------------------------------------------------------------
 
-fn rule<'a>(p: &Project) -> Option<Resolved<'a>> {
+pub(crate) fn rule<'a>(p: &Project) -> Option<Resolved<'a>> {
     Referential::builtin()
         .find(
             &p.locale.jurisdiction,
@@ -172,7 +172,7 @@ fn rule<'a>(p: &Project) -> Option<Resolved<'a>> {
 }
 
 /// Les prises en petite section ont leur propre maximum (paramètres `sockets_small_*`).
-fn small_sockets(r: &Resolved<'_>, usage: CircuitUsage, section: f64) -> bool {
+pub(crate) fn small_sockets(r: &Resolved<'_>, usage: CircuitUsage, section: f64) -> bool {
     usage == CircuitUsage::Sockets
         && r.number("sockets_small_section")
             .is_some_and(|s| section <= s + 1e-9)
@@ -180,7 +180,7 @@ fn small_sockets(r: &Resolved<'_>, usage: CircuitUsage, section: f64) -> bool {
 
 /// Section et calibre proposés pour un usage (REQ-09), la section donnée choisissant le calibre
 /// des prises en petite section.
-fn proposed(
+pub(crate) fn proposed(
     r: &Resolved<'_>,
     usage: CircuitUsage,
     section: Option<f64>,
@@ -1495,5 +1495,6 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(ElecCircuitAssign)?;
     reg.register_mutation(ElecCircuitUnassign)?;
     reg.register_query(ElecCircuitList)?;
+    crate::elec_check::register(reg)?;
     Ok(())
 }

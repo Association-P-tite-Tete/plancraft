@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Contrôle l'installation électrique dessinée par rapport aux règles du pays à la date du projet : équipement des pièces, circuits spécialisés, points par circuit, protections.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "default": null,
+        "description": "Niveau contrôlé ; absent : tout le projet. Avec un niveau, seuls ses pièces et ses\ntableaux sont contrôlés.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "CheckInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Finding": {
+        "description": "Écart (REQ-06).",
+        "properties": {
+          "circuit_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "found": {
+            "format": "double",
+            "type": "number"
+          },
+          "key": {
+            "description": "`sockets`, `worktop_sockets`, `lights`, `controls`, `dedicated_circuit`,\n`dedicated_circuits`, `worktop_circuit`, `points_per_circuit`, `section`, `breaker`,\n`rcd_count`, `circuits_per_rcd`, `rcd_type`, `lighting_circuits`.",
+            "type": "string"
+          },
+          "message_key": {
+            "description": "Clé du message reformulé (`elec-check-finding-<clé>`).",
+            "type": "string"
+          },
+          "panel_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "required": {
+            "format": "double",
+            "type": "number"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "key",
+          "found",
+          "required",
+          "message_key"
+        ],
+        "type": "object"
+      },
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "date": {
+        "description": "Date de référence du projet.",
+        "type": "string"
+      },
+      "edition": {
+        "description": "Version des règles par pièce appliquée (texte de la source), ou vide sans règle.",
+        "type": "string"
+      },
+      "findings": {
+        "items": {
+          "$ref": "#/$defs/Finding"
+        },
+        "type": "array"
+      },
+      "rule_ids": {
+        "description": "Règles lues.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "edition",
+      "date",
+      "rule_ids",
+      "findings",
+      "warnings"
+    ],
+    "title": "CheckOutput",
+    "type": "object"
+  },
+  "title": "elec.check"
+}
