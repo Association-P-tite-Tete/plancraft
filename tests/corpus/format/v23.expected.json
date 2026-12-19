@@ -821,7 +821,7 @@
   "preferences": {
     "wall_thickness": 200.0
   },
-  "schema_version": 50,
+  "schema_version": 51,
   "sections": [
     {
       "id": "019b76da-a800-7000-8000-000000000039",
