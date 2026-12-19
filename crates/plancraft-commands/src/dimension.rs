@@ -79,7 +79,15 @@ pub fn compute(p: &Project, t: Target) -> Result<Dimensions, CommandError> {
         Target::Elevation(id) => {
             let e = crate::elevation::find(p, id)?;
             let d = crate::elevation::drawing(p, e)?;
-            Ok(dimension::elevation(p, e, &d, &st, &p.language))
+            let kitchen = crate::kitchen_services::chains(p, e, &d);
+            Ok(dimension::elevation_with(
+                p,
+                e,
+                &d,
+                &st,
+                &p.language,
+                kitchen,
+            ))
         }
     }
 }
