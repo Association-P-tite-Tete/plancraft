@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Rétablit les données de ventilation du projet telles quelles (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "AirTransfer": {
+        "additionalProperties": false,
+        "description": "Passage de transit d'air d'une porte intérieure (S19.2/REQ-05) : détalonnage ou grille.",
+        "properties": {
+          "grille": {
+            "description": "Grille de transfert dans le vantail ou au-dessus de la porte.",
+            "type": "boolean"
+          },
+          "undercut_mm": {
+            "description": "Hauteur du détalonnage sous le vantail, en mm.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Ventilation": {
+        "additionalProperties": false,
+        "description": "Données de ventilation du projet (S19.2).",
+        "properties": {
+          "doors": {
+            "additionalProperties": {
+              "$ref": "#/$defs/AirTransfer"
+            },
+            "description": "Par identifiant de porte.",
+            "type": "object"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "ventilation": {
+        "$ref": "#/$defs/Ventilation",
+        "description": "Données de ventilation du projet, telles quelles.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "ventilation"
+    ],
+    "title": "RestoreInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "ventilation.restore"
+}

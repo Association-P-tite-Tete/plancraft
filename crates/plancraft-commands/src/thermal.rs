@@ -153,7 +153,7 @@ pub fn walltype_r(p: &Project, ty: &WallType) -> Option<f64> {
         .sum()
 }
 
-fn lining_depth(w: &Wall, side: WallSide, t: f64) -> f64 {
+pub(crate) fn lining_depth(w: &Wall, side: WallSide, t: f64) -> f64 {
     w.linings
         .iter()
         .filter(|l| {
@@ -165,7 +165,7 @@ fn lining_depth(w: &Wall, side: WallSide, t: f64) -> f64 {
         .sum()
 }
 
-fn room_at(level: &Level, q: [f64; 2]) -> Option<&plancraft_model::Room> {
+pub(crate) fn room_at(level: &Level, q: [f64; 2]) -> Option<&plancraft_model::Room> {
     level
         .rooms
         .iter()

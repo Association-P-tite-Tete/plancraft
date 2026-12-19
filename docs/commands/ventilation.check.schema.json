@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Contrôle la ventilation du logement pièce par pièce : bouche d'extraction dans chaque pièce humide, entrée d'air dans chaque pièce principale, débits extraits selon le nombre de pièces principales et passage de transit d'air sous les portes intérieures.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "lot_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "lot_id": {
+        "description": "Logement contrôlé ; absent : tout le projet.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "CheckInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Finding": {
+        "description": "Écart d'une pièce.",
+        "properties": {
+          "found": {
+            "description": "Valeur trouvée : nombre de bouches ou d'entrées d'air, débit en m³/h ; absente quand une\nbouche n'a pas de débit.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "key": {
+            "description": "`extract_missing`, `air_inlet_missing`, `extract_rate`, `extract_rate_unknown`,\n`air_transfer_missing`.",
+            "type": "string"
+          },
+          "opening_id": {
+            "description": "Porte sans passage de transit.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "required": {
+            "description": "Valeur exigée (nombre minimal, débit en m³/h).",
+            "format": "double",
+            "type": "number"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "room_id",
+          "key",
+          "required"
+        ],
+        "type": "object"
+      },
+      "RuleWarning": {
+        "description": "Avertissement attaché à un résultat calculé avec une règle.",
+        "properties": {
+          "code": {
+            "description": "`rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "findings": {
+        "items": {
+          "$ref": "#/$defs/Finding"
+        },
+        "type": "array"
+      },
+      "main_rooms": {
+        "description": "Nombre de pièces principales du logement.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "rule_ids": {
+        "description": "Règles appliquées.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "warnings": {
+        "description": "`rule_unverified` pour chaque règle non vérifiée appliquée.",
+        "items": {
+          "$ref": "#/$defs/RuleWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "rule_ids",
+      "findings",
+      "warnings",
+      "main_rooms"
+    ],
+    "title": "CheckOutput",
+    "type": "object"
+  },
+  "title": "ventilation.check"
+}

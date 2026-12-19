@@ -2028,3 +2028,28 @@ fn s13_3_variantes_v47() {
     assert_eq!(back, p);
     assert_eq!(plancraft_model::variant::active(&back), main);
 }
+
+/// S19.2 : passages de transit d'air des portes (v50), omis quand vides.
+#[test]
+fn s19_2_ventilation_v50() {
+    let v49 = json!({"levels": []});
+    assert_eq!(plancraft_model::v49_to_v50(v49.clone()).unwrap(), v49);
+    let mut p = sample();
+    assert!(serde_json::to_value(&p)
+        .unwrap()
+        .get("ventilation")
+        .is_none());
+    p.ventilation.doors.insert(
+        id(92),
+        plancraft_model::AirTransfer {
+            undercut_mm: Some(15.0),
+            grille: false,
+        },
+    );
+    let v = serde_json::to_value(&p).unwrap();
+    let d = &v["ventilation"]["doors"][id(92).to_string()];
+    assert_eq!(d["undercut_mm"], 15.0);
+    assert!(d.get("grille").is_none());
+    let back: Project = serde_json::from_value(v).unwrap();
+    assert_eq!(back, p);
+}

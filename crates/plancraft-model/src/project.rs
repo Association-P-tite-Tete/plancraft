@@ -162,6 +162,9 @@ pub struct Project {
     /// Données thermiques (S19.3) : conductivités des matériaux, menuiseries, pièces chauffées.
     #[serde(default, skip_serializing_if = "Thermal::is_empty")]
     pub thermal: Thermal,
+    /// Données de ventilation (S19.2) : passages de transit d'air des portes.
+    #[serde(default, skip_serializing_if = "Ventilation::is_empty")]
+    pub ventilation: Ventilation,
     /// Données d'outils tiers, conservées sans être interprétées.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extensions: Extensions,
@@ -2223,6 +2226,7 @@ impl Project {
             imported_items: Vec::new(),
             variants: crate::variant::Variants::default(),
             thermal: Thermal::default(),
+            ventilation: Ventilation::default(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }
@@ -3312,6 +3316,41 @@ pub struct Thermal {
 impl Thermal {
     pub fn is_empty(&self) -> bool {
         self.materials.is_empty() && self.openings.is_empty() && self.heated_rooms.is_empty()
+    }
+}
+
+/// Passage de transit d'air d'une porte intérieure (S19.2/REQ-05) : détalonnage ou grille.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AirTransfer {
+    /// Hauteur du détalonnage sous le vantail, en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub undercut_mm: Option<f64>,
+    /// Grille de transfert dans le vantail ou au-dessus de la porte.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub grille: bool,
+}
+
+impl AirTransfer {
+    /// La porte laisse passer l'air.
+    pub fn passes_air(&self) -> bool {
+        self.grille || self.undercut_mm.is_some_and(|u| u > 0.0)
+    }
+}
+
+/// Données de ventilation du projet (S19.2).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Ventilation {
+    /// Par identifiant de porte.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub doors: BTreeMap<ProjectId, AirTransfer>,
+}
+
+impl Ventilation {
+    pub fn is_empty(&self) -> bool {
+        self.doors.is_empty()
     }
 }
 
