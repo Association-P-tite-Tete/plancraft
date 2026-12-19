@@ -66,6 +66,7 @@
     "export.gltf",
     "export.ifc",
     "export.obj",
+    "export.usdz",
     "floortype.create",
     "floortype.delete",
     "floortype.list",

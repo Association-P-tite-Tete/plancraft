@@ -12,6 +12,7 @@ error-doc-not-found = Le document « { $doc } » n'est pas ouvert.
 error-file-not-found = Le fichier « { $path } » est introuvable.
 error-file-corrupted = Le fichier « { $path } » est endommagé : il ne peut pas être ouvert.
 error-io-error = Erreur d'accès au fichier « { $path } ».
+error-export-too-large = Le fichier dépasserait { $max_bytes } octets ({ $bytes } octets), même avec les textures réduites au plus petit.
 error-path-required = Indiquez le fichier où enregistrer le projet.
 error-asset-too-large = La ressource est trop grosse ({ $size } octets, maximum { $max }).
 error-unsupported-media-type = Type de fichier non pris en charge : { $media_type }.

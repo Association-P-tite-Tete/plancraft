@@ -52,7 +52,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Électricité (`elec.*`) | [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
-| Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf) |
+| Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf), [`export.usdz`](#exportusdz) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
@@ -2104,6 +2104,7 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 | `export.ifc` | read | Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces). |
 | `export.obj` | read | Exporte la maison en 3D au format OBJ, avec son fichier de matériaux MTL et ses textures, en mètres. |
 | `export.pdf` | read | Exporte des feuilles en PDF vectoriel, une page par feuille, à l'échelle exacte (polices intégrées, PDF/A-2b en option). |
+| `export.usdz` | read | Exporte la maison en 3D au format USDZ pour la réalité augmentée des téléphones : grandeur réelle ou échelle de maquette, matériaux PBR et textures réduites pour tenir sous la taille maximale (25 Mo par défaut). |
 
 ### `export.dxf`
 
@@ -2281,6 +2282,40 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `sheet_not_found`.
 
 Schéma : [`commands/export.pdf.schema.json`](commands/export.pdf.schema.json)
+
+### `export.usdz`
+
+**read** : Exporte la maison en 3D au format USDZ pour la réalité augmentée des téléphones : grandeur réelle ou échelle de maquette, matériaux PBR et textures réduites pour tenir sous la taille maximale (25 Mo par défaut).
+
+- En bref : entrée `{doc, path, scale?, max_bytes?, levels?, phase?}` ; sortie `{path, bytes, texture_reductions?}` ; lecture seule, tâche longue par MCP
+- Même scène, mêmes matériaux et même repère que `export.gltf` (mètres, axe +y) ; couche USDA `scene.usda` en tête du paquet, textures sous `textures/`, fichiers non compressés alignés sur 64 octets
+- `scale` : 1 par défaut (grandeur réelle), 50 pour une maquette au 1:50 ; le GLB de la même scène reste disponible par `export.gltf`
+- `max_bytes` : 25 Mo par défaut ; les textures sont réduites de moitié tant que le paquet dépasse ; `texture_reductions` compte les réductions
+- Erreurs : `level_not_found`, `invalid_input` (échelle nulle ou négative), `export_too_large` (trop lourd même textures au plus petit), `io_error`
+- Story : S12.14
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `levels` | tableau de texte ou `null` | non | Niveaux exportés ; par défaut tous. |
+| `max_bytes` | entier ou `null` (min 0) | non | Taille maximale du fichier en octets (25 Mo par défaut) ; les textures sont réduites pour tenir dessous. |
+| `path` | texte | oui | Fichier écrit (`.usdz`). |
+| `phase` | `existing`, `demolition`, `project`, `overlay` ou `null` | non | Phase exportée ; par défaut tout le modèle. |
+| `scale` | nombre ou `null` | non | Échelle de maquette : 1 (défaut) pour la grandeur réelle, 50 pour le 1:50. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bytes` | entier (min 0) | oui | Taille du fichier, en octets. |
+| `path` | texte | oui |  |
+| `texture_reductions` | entier (min 0) | non | Nombre de réductions de moitié des textures faites pour tenir sous `max_bytes`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `export_too_large`, `invalid_input`, `io_error`, `level_not_found`.
+
+Schéma : [`commands/export.usdz.schema.json`](commands/export.usdz.schema.json)
 
 ## Types de planchers (`floortype.*`)
 

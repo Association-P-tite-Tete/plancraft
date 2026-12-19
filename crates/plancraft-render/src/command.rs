@@ -715,6 +715,8 @@ pub fn registry() -> Registry<Workspace> {
         .expect("export.gltf valide");
     reg.register_query(crate::export3d::ExportObj)
         .expect("export.obj valide");
+    reg.register_query(crate::export3d::ExportUsdz)
+        .expect("export.usdz valide");
     reg.register_query(crate::proposal::ProposalPreview::new(Adapter::Auto))
         .expect("proposal.preview valide");
     reg.register_query(crate::variant::VariantCompare::new(Adapter::Auto))
@@ -738,6 +740,8 @@ pub fn registry() -> Registry<Workspace> {
         .expect("export.gltf valide");
     reg.register_query(crate::export3d::ExportObj)
         .expect("export.obj valide");
+    reg.register_query(crate::export3d::ExportUsdz)
+        .expect("export.usdz valide");
     reg
 }
 

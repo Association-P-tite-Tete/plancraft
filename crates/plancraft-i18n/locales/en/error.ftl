@@ -124,3 +124,4 @@ error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was u
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+error-export-too-large = The file would exceed { $max_bytes } bytes ({ $bytes } bytes), even with textures reduced to the smallest size.

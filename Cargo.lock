@@ -2186,6 +2186,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tobj",
+ "zip",
 ]
 
 [[package]]
@@ -2238,6 +2239,7 @@ dependencies = [
  "skrifa 0.42.1",
  "web-sys",
  "wgpu",
+ "zip",
 ]
 
 [[package]]

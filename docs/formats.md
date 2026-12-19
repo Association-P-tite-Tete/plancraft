@@ -23,7 +23,7 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 | Nuage de points E57 (`e57`) | ASTM E2807 | lecture | prévu | .e57 | e57 | MIT | S12.7 |
 | Annotations BCF (`bcf`) | BCF 3.0 | lecture et écriture | prévu | .bcf | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.11 |
 | Exigences d'information IDS (`ids`) | IDS 1.0 | lecture | prévu | .ids | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.12 |
-| USDZ (réalité augmentée) (`usdz`) | USDZ | écriture | prévu | .usdz | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.14 |
+| USDZ (réalité augmentée) (`usdz`) | USDZ (USDA texte, UsdPreviewSurface) | écriture | partiel | .usdz | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.14 |
 
 ## Manques des formats partiels
 
@@ -33,3 +33,4 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 - **DWG (par conversion DXF)** : import: TEXT, MTEXT, HATCH, 3D
 - **glTF** : export : binaire .glb seulement ; import : objets de bibliothèque (pas de scène), maillages triangulés ; import : ni animations, ni peaux, ni extensions KHR ; texture de couleur seule
 - **OBJ** : import : objets de bibliothèque (pas de scène) ; unités en mètres et axe vertical +y supposés ; MTL : couleur, transparence, rugosité (Pr), métal (Pm), texture de couleur (map_Kd)
+- **USDZ (réalité augmentée)** : export seulement ; scène de l'export glTF (pas de sol) ; couleur de base texturée seule (pas de carte de rugosité ni de normales)

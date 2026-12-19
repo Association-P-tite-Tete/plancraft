@@ -140,13 +140,16 @@ crates/plancraft-io/src/registry.rs | Projet PlanCraft
 crates/plancraft-io/src/registry.rs | Projet au format ouvert SH3D
 crates/plancraft-io/src/registry.rs | SVG des vues
 crates/plancraft-io/src/registry.rs | TIFF : stocké converti en PNG ; GIF et BMP refusés
+crates/plancraft-io/src/registry.rs | USDZ (USDA texte, UsdPreviewSurface)
 crates/plancraft-io/src/registry.rs | USDZ (réalité augmentée)
 crates/plancraft-io/src/registry.rs | Wavefront OBJ et MTL
 crates/plancraft-io/src/registry.rs | calques facultatifs du PDF : affichés tels que le document les règle
 crates/plancraft-io/src/registry.rs | classification par pays : aucun pack n'en fournit encore
+crates/plancraft-io/src/registry.rs | couleur de base texturée seule (pas de carte de rugosité ni de normales)
 crates/plancraft-io/src/registry.rs | doublages exportés en objets génériques
 crates/plancraft-io/src/registry.rs | escaliers sans forme
 crates/plancraft-io/src/registry.rs | export : binaire .glb seulement
+crates/plancraft-io/src/registry.rs | export seulement ; scène de l'export glTF (pas de sol)
 crates/plancraft-io/src/registry.rs | format ouvert (archive ZIP et Home.xml)
 crates/plancraft-io/src/registry.rs | gltf (lecture) ; écrivain du projet
 crates/plancraft-io/src/registry.rs | import : ni animations, ni peaux, ni extensions KHR ; texture de couleur seule
@@ -165,6 +168,14 @@ crates/plancraft-io/src/registry.rs | écriture
 crates/plancraft-io/src/underlay.rs | fichier illisible : {e}
 crates/plancraft-io/src/underlay.rs | format non pris en charge
 crates/plancraft-io/src/underlay.rs | image vide
+crates/plancraft-io/src/usdz.rs |                 float inputs:roughness = {}\n                float inputs:metallic = {}\n                float inputs:opacity = {}\n                token outputs:surface\n            }}
+crates/plancraft-io/src/usdz.rs |             def Shader \"Surface\"\n            {\n                uniform token info:id = \"UsdPreviewSurface\"\n
+crates/plancraft-io/src/usdz.rs |         def Material \"M{k}\"\n        {{\n            token outputs:surface.connect = <{path}/Surface.outputs:surface>\n
+crates/plancraft-io/src/usdz.rs |     def Scope \"Materials\"\n    {\n
+crates/plancraft-io/src/usdz.rs | \n            def Shader \"Texture\"\n            {{\n                uniform token info:id = \"UsdUVTexture\"\n                asset inputs:file = @{}@\n                float2 inputs:st.connect = <{path}/Uv.outputs:result>\n                token inputs:wrapS = \"repeat\"\n                token inputs:wrapT = \"repeat\"\n                float3 outputs:rgb\n            }}\n\n            def Shader \"Uv\"\n            {{\n                uniform token info:id = \"UsdPrimvarReader_float2\"\n                string inputs:varname = \"st\"\n                float2 outputs:result\n            }}
+crates/plancraft-io/src/usdz.rs | \n{pad}def Xform \"{name}\"\n{pad}{{
+crates/plancraft-io/src/usdz.rs | def Xform \"{root}\" (\n    kind = \"component\"\n)\n{{
+crates/plancraft-io/src/usdz.rs | {inner}def Mesh \"Mesh{k}\" (\n{inner}    prepend apiSchemas = [\"MaterialBindingAPI\"]\n{inner})\n{inner}{{
 crates/plancraft-mcp/src/lib.rs | Catalogue des commandes PlanCraft
 crates/plancraft-mcp/src/lib.rs | Schéma JSON de project.json
 crates/plancraft-mcp/src/lib.rs | outil inconnu : {name}
