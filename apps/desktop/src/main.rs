@@ -149,6 +149,8 @@ struct UiState {
     levels: Option<Value>,
     inspector: Option<plancraft_desktop::inspector::Form>,
     selection_count: usize,
+    /// Variantes du projet (S13.3/REQ-05), pour le sélecteur et la comparaison.
+    variants: Option<Value>,
     /// « Remplacer partout » pour la sélection (S14.6).
     replace: Option<plancraft_desktop::replace::Options>,
     /// Panneaux déclarés visibles et leur disposition (S24.2).
@@ -178,6 +180,7 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
             None
         },
         selection_count,
+        variants: if open { d.variants().ok() } else { None },
         replace: if open {
             d.replace_options().ok().flatten()
         } else {
@@ -207,6 +210,31 @@ fn ui_call(
         shell.refresh();
     }
     out
+}
+
+/// Montre et édite une autre variante (S13.3/REQ-05).
+#[tauri::command]
+fn ui_switch_variant(
+    shell: tauri::State<'_, Arc<Shell>>,
+    variant_id: String,
+) -> Result<(), String> {
+    shell.desktop().switch_variant(&variant_id).map_err(err)?;
+    shell.refresh();
+    Ok(())
+}
+
+/// Indicateurs et plans de 2 à 4 variantes, pour la fenêtre de comparaison (S13.3/REQ-05).
+#[tauri::command]
+fn ui_compare_variants(
+    shell: tauri::State<'_, Arc<Shell>>,
+    variant_ids: Vec<String>,
+    width: u32,
+    height: u32,
+) -> Result<Value, String> {
+    shell
+        .desktop()
+        .compare_variants(&variant_ids, width, height)
+        .map_err(err)
 }
 
 #[tauri::command]
@@ -445,6 +473,8 @@ fn main() {
             ui_thumbnail,
             ui_blocks,
             ui_save_block,
+            ui_switch_variant,
+            ui_compare_variants,
             ui_replace_all,
             ui_action,
             ui_call
