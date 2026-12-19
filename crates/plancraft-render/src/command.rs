@@ -745,13 +745,16 @@ pub fn registry() -> Registry<Workspace> {
     reg
 }
 
-/// Requêtes du bureau absentes du navigateur (S14.2/REQ-02) : elles relisent une image du GPU.
+/// Requêtes du bureau absentes du navigateur (S14.2/REQ-02) : elles relisent une image du GPU,
+/// ou désignent un pixel d'une telle image (`view.plan.pick`, S02.8, pour la vue du client IA).
 pub const DESKTOP_ONLY: &[&str] = &[
     "export.dxf",
     "export.pdf",
     "proposal.preview",
     "variant.compare",
+    "view.app",
     "view.export",
+    "view.plan.pick",
     "view.render",
 ];
 
