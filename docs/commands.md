@@ -49,6 +49,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
+| Lucarnes (`dormer.*`) | [`dormer.create`](#dormercreate), [`dormer.delete`](#dormerdelete), [`dormer.update`](#dormerupdate) |
 | Électricité (`elec.*`) | [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
@@ -80,7 +81,8 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
-| Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.generate`](#roofgenerate), [`roof.list`](#rooflist), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
+| Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.list`](#rooflist), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
+| Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist), [`rules.packs.list`](#rulespackslist), [`rules.packs.load`](#rulespacksload) |
@@ -1136,6 +1138,103 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `wall_not_found`, `wall_too_thin`.
 
 Schéma : [`commands/door.place.schema.json`](commands/door.place.schema.json)
+
+## Lucarnes (`dormer.*`)
+
+Lucarnes posées sur un pan de toiture, qu'elles percent (S15.1). La position est le milieu du pied
+de la façade, en plan ; la façade est verticale, parallèle à l'égout du pan.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `dormer.create` | write | Crée une lucarne (jacobine, rampante ou chien-assis) qui perce un pan de toiture. |
+| `dormer.delete` | write | Supprime une lucarne ; le pan n'est plus percé. |
+| `dormer.update` | write | Modifie une lucarne : pan, type, position, largeur, hauteur, pente de son toit. |
+
+### `dormer.create`
+
+**write** : Crée une lucarne (jacobine, rampante ou chien-assis) qui perce un pan de toiture.
+
+- En bref : entrée `{doc, roof_id, plane_id, kind: "gable"|"shed"|"reverse", position: [x, y], width_mm, height_mm, slope_deg?, dormer_id?}` ; `gable` jacobine (deux versants, 45° par défaut), `shed` rampante (un tiers de la pente du pan, 5° au moins), `reverse` chien-assis (15°, pente inverse) ; sortie `{dormer_id}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `dormer_out_of_plane` (emprise hors du pan ou toit qui ne rejoint pas le pan), `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- Story : S15.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `dormer_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `height_mm` | nombre | oui | Hauteur de la façade au-dessus du pan, en mm. |
+| `kind` | `gable`, `shed`, `reverse` | oui | `gable` (jacobine), `shed` (rampante) ou `reverse` (chien-assis). |
+| `plane_id` | entier (min 0) | oui | Numéro du côté qui porte le pan percé. |
+| `position` | tableau de nombre | oui | Milieu du pied de la façade, en plan `[x, y]`. |
+| `roof_id` | texte | oui |  |
+| `slope_deg` | nombre ou `null` | non | Pente du toit de la lucarne, en degrés ; par défaut 45 (jacobine), un tiers du pan (rampante, 5 au moins) ou 15 (chien-assis). |
+| `width_mm` | nombre | oui | Largeur de la façade, en mm. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dormer_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `dormer_out_of_plane`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `roof_not_found`.
+
+Schéma : [`commands/dormer.create.schema.json`](commands/dormer.create.schema.json)
+
+### `dormer.delete`
+
+**write** : Supprime une lucarne ; le pan n'est plus percé.
+
+- En bref : entrée `{doc, dormer_id}` ; sortie `{}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `dormer_not_found`
+- Story : S15.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `dormer_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `dormer_not_found`, `invalid_input`.
+
+Schéma : [`commands/dormer.delete.schema.json`](commands/dormer.delete.schema.json)
+
+### `dormer.update`
+
+**write** : Modifie une lucarne : pan, type, position, largeur, hauteur, pente de son toit.
+
+- En bref : entrée `{doc, dormer_id, plane_id?, kind?, position?, width_mm?, height_mm?, slope_deg?}` ; sortie `{dormer_id}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- Story : S15.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `dormer_id` | texte | oui |  |
+| `height_mm` | nombre ou `null` | non |  |
+| `kind` | `gable`, `shed`, `reverse` ou `null` | non |  |
+| `plane_id` | entier ou `null` (min 0) | non |  |
+| `position` | tableau de nombre ou `null` | non |  |
+| `slope_deg` | nombre ou `null` | non |  |
+| `width_mm` | nombre ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dormer_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `invalid_input`, `invalid_slope`, `no_exterior_walls`.
+
+Schéma : [`commands/dormer.update.schema.json`](commands/dormer.update.schema.json)
 
 ## Électricité (`elec.*`)
 
@@ -6487,13 +6586,23 @@ Schéma : [`commands/proposal.preview.schema.json`](commands/proposal.preview.sc
 Toitures simples à deux ou quatre pans posées sur les murs extérieurs (hors cloisons) d'un niveau.
 Seuls les paramètres sont enregistrés (`Level.roofs`) ; pans, faîtage et pignons sont recalculés
 depuis les murs à chaque lecture : la toiture suit les murs qui bougent et la hauteur des pignons
-n'est jamais écrite dans les murs. Rendu en 3D (catégorie `roof`), en façade et en coupe.
+n'est jamais écrite dans les murs. Rendu en 3D (catégorie `roof`), en façade, en coupe et en plan
+(traits tiretés au-dessus de la coupe ; plan de toiture : style `toiture`).
+
+Toitures par pans (S15.1) : le premier `roof.edge.set` ou `roof.plane.update` fait suivre à la
+toiture le vrai contour des murs (plan en L ou en T), un réglage par côté (`Roof.edges`). Les côtés
+se numérotent depuis le sommet le plus bas puis le plus à gauche, sens trigonométrique, de la même
+façon en toiture simple ; le pan `plane_id` est celui que porte le côté de même numéro. Le dessus
+est le squelette droit pondéré du contour élargi des débords (une vitesse par pente, les pignons
+immobiles) : faîtages, arêtiers et noues en découlent.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `roof.delete` | write | Supprime une toiture ; les murs pignons reprennent leur hauteur. |
+| `roof.edge.set` | write | Fait d'un côté de la toiture un égout, un pignon ou une croupe ; la toiture suit alors le vrai contour des murs. |
 | `roof.generate` | write | Génère une toiture à deux ou quatre pans sur les murs extérieurs d'un niveau : pente en degrés ou en pourcentage, débords d'égout et de rive, épaisseur du complexe ; les murs pignons montent jusqu'au rampant. |
 | `roof.list` | read | Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face. |
+| `roof.plane.update` | write | Règle un pan de toiture : pente (plus de 0 à 75°), débord d'égout et débord de rive ; faîtages, arêtiers et noues sont recalculés. |
 | `roof.restore` | write | Rétablit les toitures d'un niveau (annulation). |
 | `roof.update` | write | Modifie une toiture : forme, pente, direction du faîtage, débords, épaisseur, hauteur de base. |
 
@@ -6519,6 +6628,34 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `roof_not_found`.
 
 Schéma : [`commands/roof.delete.schema.json`](commands/roof.delete.schema.json)
+
+### `roof.edge.set`
+
+**write** : Fait d'un côté de la toiture un égout, un pignon ou une croupe ; la toiture suit alors le vrai contour des murs.
+
+- En bref : entrée `{doc, roof_id, edge_index, kind: "eave"|"gable"|"hip"}` ; fait du côté un égout, un pignon (vertical, mur prolongé) ou une croupe ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `edge_not_found`, `no_exterior_walls`
+- Story : S15.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `edge_index` | entier (min 0) | oui | Numéro du côté (`roof.list` : `edges`). |
+| `kind` | `eave`, `gable`, `hip` | oui | `eave` (égout), `gable` (pignon) ou `hip` (croupe). |
+| `roof_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `roof_id` | texte | oui |  |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `edge_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
+
+Schéma : [`commands/roof.edge.set.schema.json`](commands/roof.edge.set.schema.json)
 
 ### `roof.generate`
 
@@ -6560,10 +6697,11 @@ Schéma : [`commands/roof.generate.schema.json`](commands/roof.generate.schema.j
 
 **read** : Liste les toitures avec leurs pans, leur faîtage, leurs pignons et les plans de plafond rampant dérivés de leur sous-face.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{roofs: [{roof_id, level_id, roof, computed?, error?}]}` ; `computed` = `{rectangle, pans: [{outline, heights}], ridge, eave_z, vertical_thickness, gables: [{wall_id, base, top}], ceiling_planes, warnings}` ; `error` = `no_exterior_walls` quand les murs extérieurs ont disparu
+- En bref : entrée `{doc, level_id?}` ; sortie `{roofs: [{roof_id, level_id, roof, computed?, error?}]}` ; `computed` = `{rectangle, edges: [{segment, kind, slope_deg, eave_overhang, verge_overhang}], pans: [{plane_id, slope_deg, pieces: [{outline, heights}]}], lines: [{kind, a, b}], dormers: [{id, footprint}], windows: [{id, footprint}], ridge, eave_z, vertical_thickness, gables: [{wall_id, base, top}], ceiling_planes, warnings}` ; `error` = `no_exterior_walls` quand les murs extérieurs ont disparu
+- `lines.kind` : `ridge` (faîtage), `hip` (arêtier), `valley` (noue), `rake` (rive), `eave` (égout) ; avertissements `dormer_out_of_plane` et `opening_out_of_plane` quand une lucarne ou une fenêtre sort de son pan après un changement (elle n'est plus dessinée)
 - `ceiling_planes` se passe tel quel à `ceiling.set` (`planes`) pour dériver le plafond rampant des combles de la sous-face (S04.4)
 - Erreurs : `doc_not_found`, `level_not_found`
-- Story : S15.4
+- Story : S15.4, S15.1
 
 Entrée :
 
@@ -6581,6 +6719,37 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/roof.list.schema.json`](commands/roof.list.schema.json)
+
+### `roof.plane.update`
+
+**write** : Règle un pan de toiture : pente (plus de 0 à 75°), débord d'égout et débord de rive ; faîtages, arêtiers et noues sont recalculés.
+
+- En bref : entrée `{doc, roof_id, plane_id, slope_deg?, eave_overhang_mm?, verge_overhang_mm?}` ; pente du pan (plus de 0, au plus 75°), débord d'égout, débord de rive aux pignons voisins (le plus grand réglé l'emporte) ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
+- Les égouts restent à la même altitude au droit des murs quelles que soient les pentes ; le pan plat (0°) est hors périmètre
+- Erreurs : `doc_not_found`, `roof_not_found`, `edge_not_found`, `invalid_slope`, `no_exterior_walls`, `invalid_input`
+- Story : S15.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `eave_overhang_mm` | nombre ou `null` | non | Débord d'égout du pan, en mm. |
+| `plane_id` | entier (min 0) | oui | Numéro du côté qui porte le pan. |
+| `roof_id` | texte | oui |  |
+| `slope_deg` | nombre ou `null` | non | Pente du pan, en degrés (plus de 0, au plus 75). |
+| `verge_overhang_mm` | nombre ou `null` | non | Débord de rive aux pignons voisins du pan, en mm. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `roof_id` | texte | oui |  |
+| `warnings` | tableau de texte | oui | `roof_simplified` : contour non rectangulaire, toiture posée sur le rectangle englobant orienté. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `edge_not_found`, `invalid_input`, `invalid_slope`, `no_exterior_walls`, `roof_not_found`.
+
+Schéma : [`commands/roof.plane.update.schema.json`](commands/roof.plane.update.schema.json)
 
 ### `roof.restore`
 
@@ -6640,6 +6809,68 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
 
 Schéma : [`commands/roof.update.schema.json`](commands/roof.update.schema.json)
+
+## Fenêtres de toit (`roof_window.*`)
+
+Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `roof_window.delete` | write | Retire une fenêtre de toit ; le pan n'est plus percé. |
+| `roof_window.place` | write | Perce un pan de toiture d'une fenêtre de toit aux dimensions données. |
+
+### `roof_window.delete`
+
+**write** : Retire une fenêtre de toit ; le pan n'est plus percé.
+
+- En bref : entrée `{doc, window_id}` ; sortie `{}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `opening_not_found`
+- Story : S15.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `window_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_not_found`.
+
+Schéma : [`commands/roof_window.delete.schema.json`](commands/roof_window.delete.schema.json)
+
+### `roof_window.place`
+
+**write** : Perce un pan de toiture d'une fenêtre de toit aux dimensions données.
+
+- En bref : entrée `{doc, roof_id, plane_id, position: [x, y], width_mm, height_mm, window_id?}` ; `position` = centre en plan, largeur le long de l'égout, hauteur dans la pente (emprise en plan : hauteur × cos de la pente) ; sortie `{window_id}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `opening_out_of_plane`, `no_exterior_walls`, `invalid_input`
+- Story : S15.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `height_mm` | nombre | oui | Hauteur dans la pente, en mm. |
+| `plane_id` | entier (min 0) | oui | Numéro du côté qui porte le pan percé. |
+| `position` | tableau de nombre | oui | Centre de la fenêtre, en plan `[x, y]`. |
+| `roof_id` | texte | oui |  |
+| `width_mm` | nombre | oui | Largeur le long de l'égout, en mm. |
+| `window_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `window_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `opening_out_of_plane`, `roof_not_found`.
+
+Schéma : [`commands/roof_window.place.schema.json`](commands/roof_window.place.schema.json)
 
 ## Pièces (`room.*`)
 
