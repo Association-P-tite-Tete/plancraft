@@ -1,0 +1,22 @@
+{
+  "comment": "Gabarit de pack (S23.10) : copier ce dossier en data/rules/<code en minuscules>/, remplacer XY par le code ISO du pays (ISO 3166-1 alpha-2) ou de la région (ISO 3166-2), puis suivre docs/guides/ajouter-un-pays.md. Jamais chargé par l'application.",
+  "jurisdiction": "XY",
+  "version": "0.1.0",
+  "published_on": "2026-12-19",
+  "languages": [
+    "fr",
+    "en"
+  ],
+  "domains": [
+    "surface"
+  ],
+  "defaults": {
+    "doc_language": "fr",
+    "locale": "fr-FR",
+    "units": "metric",
+    "paper": "a4",
+    "currency": "EUR",
+    "vat_profile": "fr",
+    "graphic_conventions": "fr"
+  }
+}
