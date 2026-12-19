@@ -6,6 +6,8 @@
     "annotation.restore": "simple",
     "annotation.text": "simple",
     "annotation.update": "simple",
+    "app.language.get": "simple",
+    "app.language.set": "simple",
     "archive.list": "simple",
     "archive.restore": "simple",
     "asset.add": "simple",

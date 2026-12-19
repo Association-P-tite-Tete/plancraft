@@ -3794,6 +3794,7 @@ version = "0.0.1"
 dependencies = [
  "fixed_decimal",
  "fluent-bundle",
+ "fluent-langneg",
  "fluent-syntax",
  "icu_calendar",
  "icu_datetime",

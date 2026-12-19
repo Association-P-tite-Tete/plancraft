@@ -61,6 +61,7 @@ pub mod icon;
 pub mod imported;
 pub mod io;
 pub mod kitchen;
+pub mod language;
 pub mod layer;
 pub mod level;
 pub mod library;

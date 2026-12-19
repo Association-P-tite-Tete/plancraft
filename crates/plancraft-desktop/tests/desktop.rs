@@ -640,3 +640,48 @@ fn s14_11_journal_survol_et_retour_cible() {
     assert_eq!(walls(&mut d).len(), 1);
     assert!(d.strings().contains_key("journal-back-here"));
 }
+
+/// S22.2 : langue du système à la première ouverture, changée à chaud, gardée hors projet.
+#[test]
+fn s22_2_langue_changee_a_chaud() {
+    let _g = gpu();
+    let dir = Dir::new("langue");
+    let env = || Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
+    // REQ-01 : système en en-GB, aucune langue choisie : anglais.
+    let mut d = Desktop::with_adapter(env(), "en-GB", Adapter::Software);
+    assert_eq!(d.lang(), "en");
+    assert_eq!(d.strings()["menu-file"], "File");
+    // Système dans une langue non livrée : français.
+    assert_eq!(
+        Desktop::with_adapter(env(), "de-DE", Adapter::Software).lang(),
+        "fr"
+    );
+    d.new_project("Langue").unwrap();
+    // REQ-02 : changement sans redémarrer, textes de l'interface et messages dans la langue.
+    d.set_language("fr").unwrap();
+    assert_eq!(d.lang(), "fr");
+    assert_eq!(d.strings()["menu-file"], "Fichier");
+    assert_eq!(d.strings()["prefs-language-title"], "Langue");
+    assert_eq!(d.strings()["prefs-language-name-en"], "English");
+    assert!(!d.modified(), "la langue ne touche pas le projet");
+    assert_eq!(d.status().project.as_deref(), Some("Langue"));
+    // REQ-05 : langue non livrée refusée, langue inchangée, message dans la langue active.
+    let e = d.set_language("xx").unwrap_err();
+    assert_eq!(e.code, "unknown_language");
+    assert!(
+        e.message.contains("xx") && e.message.contains("livrée"),
+        "{}",
+        e.message
+    );
+    assert_eq!(d.lang(), "fr");
+    d.set_language("en").unwrap();
+    assert!(d
+        .set_language("xx")
+        .unwrap_err()
+        .message
+        .contains("available"));
+    // REQ-03 : redémarrage, même système en en-GB mais choix gardé.
+    d.set_language("fr").unwrap();
+    let d2 = Desktop::with_adapter(env(), "en-GB", Adapter::Software);
+    assert_eq!(d2.lang(), "fr");
+}

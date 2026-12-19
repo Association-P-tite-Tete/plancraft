@@ -414,6 +414,11 @@ pub struct Workspace {
     pub ui_theme: Option<crate::theme::Theme>,
     /// Thème du système, fourni par l'hôte (sombre ou non) : résout le thème `system`.
     pub system_dark: bool,
+    /// Langue de l'interface choisie dans la session (S22.2) ; absente : préférence gardée.
+    pub ui_language: Option<String>,
+    /// Langues du système, fournies par l'hôte dans l'ordre de préférence (`en-GB`, `fr`) :
+    /// langue de l'interface quand aucune n'est choisie (S22.2/REQ-01).
+    pub system_languages: Vec<String>,
     /// Opérations d'historique gardées en mémoire par document (S01.3/REQ-12).
     pub history_limit: usize,
     /// Réglages de la sauvegarde automatique (S01.7).
@@ -440,6 +445,8 @@ impl Workspace {
             ui_mode: None,
             ui_theme: None,
             system_dark: false,
+            ui_language: None,
+            system_languages: Vec::new(),
             history_limit: DEFAULT_HISTORY_LIMIT,
             autosave: AutosaveSettings::default(),
             next_doc: 1,
@@ -734,6 +741,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::imported::register_commands(reg)?;
     crate::mode::register(reg)?;
     crate::theme::register(reg)?;
+    crate::language::register(reg)?;
     crate::icon::register(reg)?;
     crate::block::register(reg)?;
     crate::describe::register(reg)?;

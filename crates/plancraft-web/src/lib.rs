@@ -87,12 +87,10 @@ impl App {
     /// Application neuve, interface dans la langue `lang` (repli sur le français).
     pub fn new(lang: &str) -> Self {
         let env = Arc::new(WebEnv::default());
-        let lang = plancraft_desktop::lang::ui_language(Some(lang));
-        LANG.with(|l| *l.borrow_mut() = lang.clone());
-        Self {
-            desktop: Desktop::new(env.clone(), &lang),
-            env,
-        }
+        // Langue gardée par l'utilisateur, sinon celle du navigateur négociée (S22.2/REQ-01).
+        let desktop = Desktop::new(env.clone(), lang);
+        LANG.with(|l| *l.borrow_mut() = desktop.lang().to_owned());
+        Self { desktop, env }
     }
 
     pub fn desktop(&mut self) -> &mut Desktop {
@@ -115,6 +113,9 @@ impl App {
         let d = &mut self.desktop;
         Ok(match name {
             "ui_state" => {
+                // Langue changée par `app.language.set` : messages du pont dans la nouvelle.
+                d.sync_language();
+                LANG.with(|l| *l.borrow_mut() = d.lang().to_owned());
                 let open = d.doc().is_some();
                 let selection_count = if open {
                     d.selection().map(|s| s.object_ids.len()).unwrap_or(0)
@@ -220,6 +221,10 @@ impl App {
     fn action(&mut self, name: &str) -> Result<Value, WebError> {
         let d = &mut self.desktop;
         match name {
+            n if n.starts_with("language:") => {
+                d.set_language(&n["language:".len()..])?;
+                LANG.with(|l| *l.borrow_mut() = d.lang().to_owned());
+            }
             "new" => {
                 let title = d
                     .strings()
