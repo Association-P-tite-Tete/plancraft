@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remplace partout un modèle (article de la bibliothèque ou modèle d'ouverture) par un autre de la même catégorie, en gardant position, orientation, hôte et niveau ; portée possible : niveau, pièce ou sélection.",
+  "errors": [
+    "category_mismatch",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "item_not_found",
+    "level_not_found",
+    "room_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Scope": {
+        "additionalProperties": false,
+        "properties": {
+          "level_id": {
+            "description": "Seulement ce niveau.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "object_ids": {
+            "description": "Seulement ces objets ou ouvertures (la sélection).",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "room_id": {
+            "description": "Seulement dans cette pièce (objet dont le centre y est ; ouverture d'un mur qui la borde).",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "scope": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Scope"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Portée ; absente : tout le projet.",
+        "x-plancraft-mode": "simple"
+      },
+      "source_model_id": {
+        "description": "Modèle remplacé : article de la bibliothèque, ou `opening:<sorte>:<largeur>x<hauteur>`.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "target_model_id": {
+        "description": "Modèle mis à la place, de la même catégorie.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "source_model_id",
+      "target_model_id"
+    ],
+    "title": "ReplaceInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Skipped": {
+        "description": "Occurrence laissée telle quelle.",
+        "properties": {
+          "object_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason": {
+            "description": "`does_not_fit` : la cible ne tient pas dans l'hôte.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "object_id",
+          "reason"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "replaced": {
+        "description": "Occurrences remplacées.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "skipped": {
+        "items": {
+          "$ref": "#/$defs/Skipped"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "replaced",
+      "skipped"
+    ],
+    "title": "ReplaceOutput",
+    "type": "object"
+  },
+  "title": "object.replace_all"
+}
