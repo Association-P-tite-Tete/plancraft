@@ -215,6 +215,13 @@ impl Mutation<Workspace> for LayerCreate {
             inverse: restore_inverse(before),
         })
     }
+
+    /// Rejeu déterministe (S26.4) : l'identifiant créé est enregistré dans l'historique.
+    fn recorded_input(&self, input: &serde_json::Value, output: &LayerOutput) -> serde_json::Value {
+        let mut v = input.clone();
+        v["layer_id"] = serde_json::Value::String(output.layer_id.to_string());
+        v
+    }
 }
 
 // --- layer.update ----------------------------------------------------------------------------

@@ -79,6 +79,8 @@ pub fn asset_extension(media_type: &str) -> Option<&'static str> {
         "image/svg+xml" => "svg",
         "application/pdf" => "pdf",
         "model/gltf-binary" => "glb",
+        // Plan DXF source d'un calque (S12.4) : gardé pour le rejeu de l'historique (S26.4).
+        "image/vnd.dxf" => "dxf",
         _ => return None,
     })
 }

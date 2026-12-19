@@ -71,6 +71,12 @@ enum Cmd {
         #[command(subcommand)]
         what: DocsCmd,
     },
+    /// Outils de développement (S26.4).
+    #[command(hide = true)]
+    Dev {
+        #[command(subcommand)]
+        what: DevCmd,
+    },
     /// Serveur MCP (spécification 2026-07-28) : stdio par défaut, Streamable HTTP avec --http,
     /// application de bureau ouverte avec --connect.
     Mcp {
@@ -89,6 +95,23 @@ enum Cmd {
 enum ConfirmArg {
     Ask,
     Auto,
+}
+
+#[derive(Subcommand)]
+enum DevCmd {
+    /// Écrit le projet témoin `tests/corpus/format/vNN.plancraft` depuis l'historique git ; avec
+    /// --check, vérifie seulement qu'il est identique au fichier versionné (code 1 sinon).
+    CorpusFormat {
+        /// Version du format.
+        #[arg(long)]
+        version: u32,
+        /// Vérifie sans rien écrire.
+        #[arg(long)]
+        check: bool,
+        /// Racine du dépôt.
+        #[arg(long, default_value = ".")]
+        repo: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -359,6 +382,23 @@ fn main() -> ExitCode {
         Cmd::Docs {
             what: DocsCmd::Formats { check, dir },
         } => docs_formats(&dir, check),
+        Cmd::Dev {
+            what:
+                DevCmd::CorpusFormat {
+                    version,
+                    check,
+                    repo,
+                },
+        } => match plancraft_cli::dev::corpus_format(std::path::Path::new(&repo), version, check) {
+            Ok(path) => {
+                eprintln!("{}", path.display());
+                exit::OK
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                1
+            }
+        },
     };
     ExitCode::from(code as u8)
 }

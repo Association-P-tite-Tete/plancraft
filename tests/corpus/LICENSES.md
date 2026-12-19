@@ -54,3 +54,16 @@ fait les conversions par des outils indépendants.
 
 Outils de production (non lus comme corpus) : `tools/make_corpus.sh` et
 `tools/plan-maison-plain-pied.svg` (plan exporté par `view.export`, MIT).
+
+## Témoins du format de projet (S26.4)
+
+Hors corpus d'échange : un projet par version du format, pour vérifier les migrations.
+
+| Fichiers | Licence | Auteur | Source |
+| --- | --- | --- | --- |
+| `format/vNN.plancraft` | CC0-1.0 | Projet PlanCraft | produits par le projet : `plancraft-cli dev corpus-format --version NN`, binaire du dernier commit de chaque version |
+| `format/vNN.expected.json` | CC0-1.0 | Projet PlanCraft | produits par le projet : projet migré, test `format_versions.rs` (`PLANCRAFT_UPDATE_CORPUS=1`) |
+| `format/fields.json` | CC0-1.0 | Projet PlanCraft | produit par le projet : `scripts/checks/format_corpus.py fields` |
+| `format/scripts/steps.json` | CC0-1.0 | Projet PlanCraft | écrit à la main : étapes des témoins |
+| `format/scripts/files/temoin.dxf`, `temoin.glb` | CC0-1.0 | Projet PlanCraft | écrits à la main (deux lignes DXF R12, un triangle glTF) |
+| `format/tools/corpus_driver.rs` | MIT OR Apache-2.0 | Projet PlanCraft | pilote du format v1 (CLI sans `run`) |
