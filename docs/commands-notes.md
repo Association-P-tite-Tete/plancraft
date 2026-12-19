@@ -773,6 +773,29 @@ aucun calcul réglementaire ici (surface Carrez : S05.6).
 - Erreurs : `doc_not_found`, `lot_not_found` (identifiant de `lot_ids` inconnu)
 - Story : S05.5
 
+# Domaine carrez : Surface privative (loi Carrez)
+
+Surface privative des lots de copropriété, pièce par pièce, avec la règle `<pays>.surface.carrez`
+du référentiel, et attestation PDF par lot.
+
+## carrez.report
+
+- En bref : entrée `{doc, lot_ids?, phase?: "projected"|"existing"}` ; sortie `{rule: {id, verified}, phase, lots: [{lot_id, number, name?, kind, concerned, reason_key?, measured_mm2, total_mm2, total_m2, rooms: [{room_id, name, level_id, level_name, floor_mm2, area_mm2, area_m2, included, reason_key?, deductions: [{reason_key, area_mm2}]}]}], warnings: [{code, rule_id?, room_id?}]}`
+- Base : contour de la pièce au nu intérieur (S05.1) : murs, cloisons et embrasures de portes et fenêtres sont déjà hors du contour. Déductions de la règle : escaliers et trémies d'escalier (`reason.stairs`), gaines (`reason.ducts`), trémies de vide ; puis parties de hauteur sous `min_height` (`reason.height_below_min`).
+- Exclusions : pièce d'usage exclu par la règle (cave, garage : `reason.carrez.excluded_use`), pièce non fermée (`reason.carrez.not_closed`), lot sous `min_lot_area` (`reason.carrez.small_lot`, total 0, `measured_mm2` garde la somme), lot ni logement ni local professionnel (`concerned: false`, `reason.carrez.not_concerned`).
+- `total_m2` et `area_m2` : arrondis au centième de m².
+- `warnings` : `rule_unverified`, `height_assumed` (pièce sans plafond : hauteur du niveau), `room_not_closed`.
+- Erreurs : `doc_not_found`, `lot_not_found`, `rule_missing_for_country`
+- Story : S05.6
+
+## carrez.certificate
+
+- En bref : entrée `{doc, lot_id, surveyor: {name, company?}, survey_date: "AAAA-MM-JJ", output_path, phase?}` ; sortie `{path, pages, bytes, total_m2}`
+- PDF/A-2b A4 : projet, adresse du chantier, lot, règle et texte source, tableau des pièces (au sol, comptée, motif), total, date du mesurage et mesureur, mention de méthode (surfaces tirées du modèle, à confirmer par un mesurage sur place), ligne de signature. Texte en traits doublé du texte sélectionnable.
+- Refusée tant que la règle de surface privative n'est pas vérifiée (`rule_unverified`, paramètre `rule_id`).
+- Erreurs : `doc_not_found`, `lot_not_found`, `lot_not_concerned`, `rule_missing_for_country`, `rule_unverified`, `invalid_input` (date, mesureur vide), `io_error`
+- Story : S05.6
+
 # Domaine planning_area : Surfaces d'urbanisme
 
 Surface de plancher et emprise au sol des formulaires de déclaration préalable et de permis,

@@ -471,6 +471,11 @@ impl Workspace {
         Arc::make_mut(rules).add(pack)
     }
 
+    /// Remplace les packs de règles de la session (référentiel de test, règle modifiée).
+    pub fn set_referential(&mut self, referential: plancraft_rules::Referential) {
+        self.rules = Some(Arc::new(referential));
+    }
+
     /// Règle la validation des commandes suivantes (S02.7) : mode et réponses par point.
     pub fn set_confirmation(&mut self, confirmation: crate::confirm::Confirmation) {
         self.confirmation = confirmation;
@@ -719,6 +724,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::io::register(reg)?;
     crate::surface::register(reg)?;
     crate::lot::register(reg)?;
+    crate::carrez::register(reg)?;
     crate::planning_area::register(reg)?;
     crate::slab_opening::register(reg)?;
     crate::stair::register(reg)?;

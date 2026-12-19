@@ -120,3 +120,5 @@ error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
 error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
+error-rule-unverified = Rule "{ $rule_id }" is not verified against the official text: the certificate cannot be issued.
+error-lot-not-concerned = Unit "{ $lot_id }" is neither a dwelling nor professional premises: no private floor area.

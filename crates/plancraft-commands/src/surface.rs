@@ -137,7 +137,7 @@ pub struct ReportOutput {
 }
 
 /// Catégorie d'exclusion de la règle qui correspond à l'usage d'une pièce.
-fn use_category(usage: RoomUsage) -> Option<&'static str> {
+pub(crate) fn use_category(usage: RoomUsage) -> Option<&'static str> {
     match usage {
         RoomUsage::Garage => Some("garages"),
         RoomUsage::Cellar => Some("cellars"),
@@ -157,7 +157,7 @@ fn level_category(kind: LevelKind) -> Option<&'static str> {
 }
 
 /// Liste de chaînes d'un paramètre de la règle.
-fn list(r: &Resolved<'_>, name: &str) -> Vec<String> {
+pub(crate) fn list(r: &Resolved<'_>, name: &str) -> Vec<String> {
     r.version
         .parameters
         .get(name)
@@ -171,7 +171,7 @@ fn list(r: &Resolved<'_>, name: &str) -> Vec<String> {
 }
 
 /// Aire d'une région de plusieurs morceaux (une pièce coupée en deux par une trémie).
-fn area(r: &Region) -> f64 {
+pub(crate) fn area(r: &Region) -> f64 {
     plancraft_geom::slabs::area(r)
 }
 
@@ -186,7 +186,10 @@ fn region(poly: &[[f64; 2]]) -> Region {
 
 /// Ouvrages du niveau à déduire, par motif : emprise des escaliers et trémies d'escalier, gaines
 /// et conduits, autres trémies (vides : pas de plancher).
-fn works(p: &Project, level: &Level) -> Vec<(&'static str, Option<&'static str>, Region)> {
+pub(crate) fn works(
+    p: &Project,
+    level: &Level,
+) -> Vec<(&'static str, Option<&'static str>, Region)> {
     let mut stairs: Vec<Region> = level
         .slab_openings
         .iter()

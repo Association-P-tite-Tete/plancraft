@@ -18,6 +18,8 @@
     "block.list": "simple",
     "block.place": "simple",
     "block.save": "simple",
+    "carrez.certificate": "simple",
+    "carrez.report": "simple",
     "ceiling.below": "simple",
     "ceiling.height_at": "simple",
     "ceiling.set": "simple",

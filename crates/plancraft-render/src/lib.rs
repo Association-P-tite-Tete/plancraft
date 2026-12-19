@@ -9,6 +9,7 @@
 #![cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
 
 pub mod annotation;
+pub mod carrez;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod command;
 pub mod dimension;
