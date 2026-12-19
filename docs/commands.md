@@ -4322,6 +4322,20 @@ Sortie :
 
 Erreurs : `command_not_found`, `invalid_input`, `invalid_value`, `unknown_locale`.
 
+Exemple :
+
+```sh
+plancraft-cli run --command locale.format '{"currency":"EUR","kind":"currency","locale":"fr-FR","value":"1234.5"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "text": "1 234,50 €"
+}
+```
+
 Schéma : [`commands/locale.format.schema.json`](commands/locale.format.schema.json)
 
 ### `locale.parse`
@@ -4347,6 +4361,20 @@ Sortie :
 | `value` | texte | oui | Nombre lu, forme neutre exacte (`2.5`). |
 
 Erreurs : `command_not_found`, `invalid_input`, `invalid_value`, `unknown_locale`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command locale.parse '{"locale":"fr-FR","text":"1 234,5"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "value": "1234.5"
+}
+```
 
 Schéma : [`commands/locale.parse.schema.json`](commands/locale.parse.schema.json)
 
