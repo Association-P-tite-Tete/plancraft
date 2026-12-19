@@ -147,3 +147,7 @@ error-cutout-not-found = La découpe « { $cutout_id } » n'existe pas.
 error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop_id } ».
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
+error-above-structural-ceiling = Le faux plafond ({ $height } mm, épaisseur { $thickness } mm) dépasse le plafond porteur ({ $structural } mm).
+error-ceiling-not-found = Faux plafond « { $ceiling_id } » introuvable.
+error-boxing-not-found = Coffrage « { $boxing_id } » introuvable.
+error-invalid-path = Tracé invalide : au moins deux points, sans segment nul.

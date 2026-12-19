@@ -686,6 +686,81 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
                 &mut out,
             );
         }
+        // Faux plafonds en m², coffrages en ml et m² de faces vues (S04.6/REQ-06).
+        for d in &level.drop_ceilings {
+            let k = key(&|h| {
+                lvl(h);
+                hash_of(d, h);
+                rooms.hash(h);
+                hash_of(&p.lots, h);
+            });
+            cached(
+                d.id,
+                k,
+                &|| {
+                    let region = plancraft_geom::dropceiling::polygon_of(level, d);
+                    let area = plancraft_geom::slabs::area(region) / 1e6;
+                    let material = d
+                        .type_id
+                        .clone()
+                        .or_else(|| Some(crate::dropceiling::DEFAULT_CEILING_MATERIAL.to_owned()));
+                    c.line(
+                        level,
+                        "drop_ceiling",
+                        "",
+                        None,
+                        material,
+                        area,
+                        d.room_id,
+                        d.id,
+                    )
+                    .into_iter()
+                    .collect()
+                },
+                &mut out,
+            );
+        }
+        for b in &level.boxings {
+            let k = key(&|h| {
+                lvl(h);
+                hash_of(b, h);
+                rooms.hash(h);
+                hash_of(&p.lots, h);
+            });
+            cached(
+                b.id,
+                k,
+                &|| {
+                    let room = b.points.first().and_then(|q| room_at(level, *q));
+                    let len = b.length();
+                    let mut v: Vec<Line> = c
+                        .line(
+                            level,
+                            "boxing",
+                            "",
+                            snake(&b.against),
+                            None,
+                            len / 1000.0,
+                            room,
+                            b.id,
+                        )
+                        .into_iter()
+                        .collect();
+                    v.extend(c.line(
+                        level,
+                        "boxing_face",
+                        "",
+                        snake(&b.against),
+                        None,
+                        len * b.face_width() / 1e6,
+                        room,
+                        b.id,
+                    ));
+                    v
+                },
+                &mut out,
+            );
+        }
         for sh in &level.takeoff_shapes {
             let k = key(&|h| {
                 lvl(h);

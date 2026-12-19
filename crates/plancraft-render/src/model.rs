@@ -154,6 +154,38 @@ pub fn plan_scene(p: &Project) -> Scene {
                 }
             }
         }
+        // Faux plafonds et coffrages (S04.6/REQ-05) : au-dessus du plan de coupe, en trait
+        // interrompu.
+        for d in &level.drop_ceilings {
+            for ring in plancraft_geom::dropceiling::polygon_of(level, d) {
+                let shape = Shape::Polygon(ring.clone());
+                items.push(Item {
+                    text: None,
+                    object_id: d.id,
+                    level_id: level.id,
+                    category: "hidden".into(),
+                    version: fingerprint(shape.points()),
+                    shape,
+                    layers: Vec::new(),
+                    stroke: true,
+                });
+            }
+        }
+        for b in &level.boxings {
+            for band in plancraft_geom::dropceiling::boxing_bands(b) {
+                let shape = Shape::Polygon(band);
+                items.push(Item {
+                    text: None,
+                    object_id: b.id,
+                    level_id: level.id,
+                    category: "hidden".into(),
+                    version: fingerprint(shape.points()),
+                    shape,
+                    layers: Vec::new(),
+                    stroke: true,
+                });
+            }
+        }
         // Escaliers (S04.3/REQ-11) : emprise, nez de marche (en pointillé au-delà de la ligne de
         // coupe), ligne de foulée et flèche de montée.
         for st in &level.stairs {

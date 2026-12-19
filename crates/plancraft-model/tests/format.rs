@@ -42,6 +42,8 @@ fn sample() -> Project {
         roofs: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
+        drop_ceilings: Vec::new(),
+        boxings: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -65,6 +67,8 @@ fn sample() -> Project {
         roofs: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
+        drop_ceilings: Vec::new(),
+        boxings: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -186,6 +190,8 @@ fn req05_aller_retour_par_proprietes() {
                 roofs: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
+                drop_ceilings: Vec::new(),
+                boxings: Vec::new(),
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
             });
@@ -1956,4 +1962,20 @@ fn s13_3_variantes_v47() {
     let back: Project = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
     assert_eq!(back, p);
     assert_eq!(plancraft_model::variant::active(&back), main);
+}
+
+/// S04.6 : faux plafonds et coffrages, champs facultatifs ; un fichier v47 n'a rien à réécrire.
+#[test]
+fn s04_6_faux_plafonds_v48() {
+    let v47 = json!({"levels": []});
+    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
+    let b = plancraft_model::Boxing {
+        id: id(80),
+        points: vec![[0.0, 0.0], [3000.0, 0.0]],
+        width: 200.0,
+        height: 200.0,
+        against: plancraft_model::BoxingAgainst::Wall,
+    };
+    assert_eq!(b.length(), 3000.0);
+    assert_eq!(b.face_width(), 400.0);
 }
