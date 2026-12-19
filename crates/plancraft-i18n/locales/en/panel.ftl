@@ -32,7 +32,6 @@ panel-journal-name = Journal
 panel-phases-name = Phases
 panel-empty = No project open
 panel-close = Close panel
-menu-view-panels = Panels
 
 # Takeoff and estimate panel (S24.12)
 panel-takeoff-name = Takeoff
