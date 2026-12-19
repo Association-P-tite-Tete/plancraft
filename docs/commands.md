@@ -93,7 +93,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
 | Surfaces (`surface.*`) | [`surface.report`](#surfacereport) |
-| Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
+| Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate), [`takeoff.snapshot.create`](#takeoffsnapshotcreate), [`takeoff.snapshot.delete`](#takeoffsnapshotdelete), [`takeoff.snapshot.diff`](#takeoffsnapshotdiff), [`takeoff.snapshot.list`](#takeoffsnapshotlist), [`takeoff.snapshot.restore`](#takeoffsnapshotrestore) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
@@ -8484,6 +8484,11 @@ Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema
 | `takeoff.shape.delete` | write | Supprime une forme de métré. |
 | `takeoff.shape.restore` | write | Remet les formes de métré d'un niveau telles qu'elles étaient (annulation). |
 | `takeoff.shape.update` | write | Modifie une forme de métré : tracé, nom, catégorie, lot de travaux, lot, phase ou hauteur. |
+| `takeoff.snapshot.create` | write | Fige le métré et l'estimation du projet sous un nom et une date (devis signé), avec la marge et les réglages utilisés. |
+| `takeoff.snapshot.delete` | write | Supprime un instantané de métré. |
+| `takeoff.snapshot.diff` | read | Compare deux instantanés de métré, ou un instantané avec l'état courant : écart de quantité et de coût par ligne, lignes ajoutées et supprimées, écart HT et TTC ; export XLSX, ODS ou CSV en option. |
+| `takeoff.snapshot.list` | read | Liste les instantanés de métré du projet avec leurs totaux HT et TTC. |
+| `takeoff.snapshot.restore` | write | Remet les instantanés de métré du projet tels qu'ils étaient (annulation). |
 
 ### `takeoff.compute`
 
@@ -8704,6 +8709,143 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `lot_not_found`, `shape_not_found`.
 
 Schéma : [`commands/takeoff.shape.update.schema.json`](commands/takeoff.shape.update.schema.json)
+
+### `takeoff.snapshot.create`
+
+**write** : Fige le métré et l'estimation du projet sous un nom et une date (devis signé), avec la marge et les réglages utilisés.
+
+- En bref : entrée `{doc, name, margin_pct?, overrides?}` ; sortie `{snapshot_id, created_at, lines, totals}` ; annulation : supprime l'instantané
+- Fige dans le projet (`takeoff_snapshots`, format v49) les lignes d'estimation de `estimate.build` (quantité, prix unitaire, marge, total HT, taux de TVA, lot de travaux, phase, pièce, lot) et les totaux HT, TVA par taux et TTC, avec la marge et les réglages utilisés
+- L'instantané ne change plus ensuite, même si le modèle ou les prix changent ; le rejeu de l'historique garde son identifiant et sa date
+- Erreurs : `snapshot_name_taken` (nom déjà pris dans le projet)
+- Story : S17.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `created_at` | texte ou `null` | non | Date imposée (rejeu de l'historique) ; par défaut maintenant. |
+| `doc` | texte | oui | Document visé. |
+| `margin_pct` | nombre ou `null` | non | Marge globale de l'estimation figée, comme `estimate.build`. |
+| `name` | texte | oui | Nom de l'instantané (ex. `Devis signé`), unique dans le projet. |
+| `overrides` | tableau de Override | non | Réglages par ligne ou lot de travaux, comme `estimate.build`. |
+| `snapshot_id` | texte ou `null` | non | Identifiant imposé (rejeu de l'historique) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `created_at` | texte | oui |  |
+| `lines` | entier (min 0) | oui | Lignes figées. |
+| `snapshot_id` | texte | oui |  |
+| `totals` | Amounts | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `snapshot_name_taken`.
+
+Schéma : [`commands/takeoff.snapshot.create.schema.json`](commands/takeoff.snapshot.create.schema.json)
+
+### `takeoff.snapshot.delete`
+
+**write** : Supprime un instantané de métré.
+
+- En bref : entrée `{doc, snapshot_id}` ; sortie `{}` ; annulation : recrée l'instantané
+- Erreurs : `snapshot_not_found`
+- Story : S17.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `snapshot_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `snapshot_not_found`.
+
+Schéma : [`commands/takeoff.snapshot.delete.schema.json`](commands/takeoff.snapshot.delete.schema.json)
+
+### `takeoff.snapshot.diff`
+
+**read** : Compare deux instantanés de métré, ou un instantané avec l'état courant : écart de quantité et de coût par ligne, lignes ajoutées et supprimées, écart HT et TTC ; export XLSX, ODS ou CSV en option.
+
+- En bref : entrée `{doc, from, to?, path?, format?, locale?}` ; sortie `{lines: [{key, status, dq, dcost_cents, …}], totals: {from, to, dht_cents, dttc_cents}, path?}` ; requête
+- `to` : un autre instantané, ou `current` (par défaut) : l'estimation courante, chiffrée avec la marge et les réglages de l'instantané `from`
+- Lignes regroupées par clé stable : catégorie, code du prix (sans prix : sorte et matériau), pièce, lot et phase ; statut `added`, `removed` ou `changed` ; les clés sans écart sont omises
+- Écarts `to - from` : quantité (`dq`, au millième) et coût HT en centimes par clé, HT et TTC pour le total
+- Export avec `path` : XLSX par défaut, ODS ou CSV (module de `estimate.export`) ; une feuille d'écarts, écarts en formules, puis écart des lignes et totaux HT et TTC avant, après et écart
+- Erreurs : `snapshot_not_found`, `write_failed`
+- Story : S17.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `format` | `xlsx`, `ods`, `csv` ou `null` | non | Format de l'export ; par défaut `xlsx`. |
+| `from` | texte | oui | Instantané de départ. |
+| `locale` | texte ou `null` | non | Langue des libellés de l'export ; absente : celle du projet. |
+| `path` | texte ou `null` | non | Fichier où exporter la comparaison (REQ-06) ; absent : pas d'export. |
+| `to` | texte ou `null` | non | Instantané d'arrivée, ou `current` (par défaut) : l'estimation courante, chiffrée avec les réglages de l'instantané de départ. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lines` | tableau de DiffLine | oui | Clés ajoutées, supprimées ou changées, triées par clé ; les clés identiques sont omises. |
+| `path` | texte ou `null` | non | Fichier écrit, si `path` est donné. |
+| `totals` | DiffTotals | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `snapshot_not_found`, `write_failed`.
+
+Schéma : [`commands/takeoff.snapshot.diff.schema.json`](commands/takeoff.snapshot.diff.schema.json)
+
+### `takeoff.snapshot.list`
+
+**read** : Liste les instantanés de métré du projet avec leurs totaux HT et TTC.
+
+- En bref : entrée `{doc}` ; sortie `{snapshots: [{snapshot_id, name, created_at, lines, totals}]}` ; requête
+- Story : S17.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `snapshots` | tableau de SnapshotItem | oui | Dans l'ordre de création. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/takeoff.snapshot.list.schema.json`](commands/takeoff.snapshot.list.schema.json)
+
+### `takeoff.snapshot.restore`
+
+**write** : Remet les instantanés de métré du projet tels qu'ils étaient (annulation).
+
+- En bref : entrée `{doc, snapshots}` ; sortie `{}` ; remet les instantanés du projet tels quels (inverse des deux commandes précédentes)
+- Story : S17.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `snapshots` | tableau de TakeoffSnapshot | oui | Instantanés du projet, tels quels. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/takeoff.snapshot.restore.schema.json`](commands/takeoff.snapshot.restore.schema.json)
 
 ## Gabarits (`template.*`)
 

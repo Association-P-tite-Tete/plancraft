@@ -4382,6 +4382,186 @@
         }
       ]
     },
+    "SnapshotLine": {
+      "additionalProperties": false,
+      "description": "Ligne d'estimation figée.",
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description_key": {
+          "description": "Clé de traduction du libellé de la catégorie.",
+          "type": "string"
+        },
+        "key": {
+          "description": "Clé de comparaison : catégorie, code du prix (ou sorte et matériau), pièce, lot et phase.",
+          "type": "string"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line_id": {
+          "description": "Ligne de métré d'origine.",
+          "type": "string"
+        },
+        "lot_id": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "margin_pct": {
+          "format": "double",
+          "type": "number"
+        },
+        "phase": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "price_label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quantity": {
+          "format": "double",
+          "type": "number"
+        },
+        "room_id": {
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "total_ht_cents": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "trade": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "unit_price_cents": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "vat_rate": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "key",
+        "line_id",
+        "category",
+        "description_key",
+        "quantity",
+        "unit",
+        "unit_price_cents",
+        "margin_pct",
+        "total_ht_cents",
+        "vat_rate",
+        "trade"
+      ],
+      "type": "object"
+    },
+    "SnapshotOverride": {
+      "additionalProperties": false,
+      "description": "Réglage d'estimation gardé avec l'instantané : marge d'une ligne ou d'un lot de travaux, prix\nimposé à une ligne. Le même que celui de `estimate.build`.",
+      "properties": {
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "margin_pct": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "trade": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "SnapshotTotals": {
+      "additionalProperties": false,
+      "description": "Totaux figés.",
+      "properties": {
+        "ht_cents": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "ttc_cents": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "vat_by_rate": {
+          "items": {
+            "$ref": "#/$defs/SnapshotVat"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ht_cents",
+        "ttc_cents"
+      ],
+      "type": "object"
+    },
+    "SnapshotVat": {
+      "additionalProperties": false,
+      "description": "TVA d'un taux, figée.",
+      "properties": {
+        "base_ht_cents": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "vat_cents": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "vat_rate": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "vat_rate",
+        "base_ht_cents",
+        "vat_cents"
+      ],
+      "type": "object"
+    },
     "Stair": {
       "additionalProperties": false,
       "description": "Escalier paramétrique entre deux niveaux (S04.3). Seuls les paramètres sont enregistrés :\nhauteur à monter, marches et contrôles se recalculent quand les niveaux bougent.",
@@ -4567,6 +4747,55 @@
         "name",
         "category",
         "points"
+      ],
+      "type": "object"
+    },
+    "TakeoffSnapshot": {
+      "additionalProperties": false,
+      "description": "Instantané de métré et d'estimation (REQ-01).",
+      "properties": {
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/SnapshotLine"
+          },
+          "type": "array"
+        },
+        "margin_pct": {
+          "description": "Marge globale de l'estimation figée, en pour cent.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Nom, unique dans le projet.",
+          "type": "string"
+        },
+        "overrides": {
+          "description": "Réglages par ligne ou lot de travaux de l'estimation figée.",
+          "items": {
+            "$ref": "#/$defs/SnapshotOverride"
+          },
+          "type": "array"
+        },
+        "totals": {
+          "$ref": "#/$defs/SnapshotTotals"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "created_at",
+        "lines",
+        "totals"
       ],
       "type": "object"
     },
@@ -5558,6 +5787,13 @@
     "site": {
       "$ref": "#/$defs/Site",
       "description": "Terrain du projet (S20.1) : contour de la parcelle, nord, altitudes NGF ; absent : aucun\nterrain saisi."
+    },
+    "takeoff_snapshots": {
+      "description": "Instantanés de métré et d'estimation (S17.8), dans l'ordre de création.",
+      "items": {
+        "$ref": "#/$defs/TakeoffSnapshot"
+      },
+      "type": "array"
     },
     "variants": {
       "$ref": "#/$defs/Variants",

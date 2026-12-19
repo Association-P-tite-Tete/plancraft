@@ -37,3 +37,9 @@ takeoff-trade-electrical = Electrical
 takeoff-trade-finishes = Painting and finishes
 takeoff-trade-demolition = Demolition
 takeoff-trade-other = Other
+# Takeoff snapshots (S17.8)
+takeoff-snapshot-create-summary = Freezes the project takeoff and estimate under a name and a date (signed quote), with the margin and settings used.
+takeoff-snapshot-list-summary = Lists the project takeoff snapshots with their totals excluding and including VAT.
+takeoff-snapshot-delete-summary = Deletes a takeoff snapshot.
+takeoff-snapshot-restore-summary = Puts the project takeoff snapshots back as they were (undo).
+takeoff-snapshot-diff-summary = Compares two takeoff snapshots, or a snapshot with the current state: quantity and cost difference per line, added and removed lines, difference excluding and including VAT; optional XLSX, ODS or CSV export.

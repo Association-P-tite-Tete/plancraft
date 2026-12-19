@@ -147,6 +147,9 @@ pub struct Project {
     /// Prix copiés dans le projet (S17.4/REQ-03), triés par code, avec leur date de copie.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub prices: Vec<crate::Price>,
+    /// Instantanés de métré et d'estimation (S17.8), dans l'ordre de création.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub takeoff_snapshots: Vec<crate::TakeoffSnapshot>,
     /// Objets 3D importés (S12.5) : modèles glTF ou OBJ ajoutés à la bibliothèque du projet,
     /// posables comme les objets du catalogue ; le maillage est une ressource `.glb` normalisée.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -2270,6 +2273,7 @@ impl Project {
             schedules: Vec::new(),
             marks: BTreeMap::new(),
             prices: Vec::new(),
+            takeoff_snapshots: Vec::new(),
             imported_items: Vec::new(),
             variants: crate::variant::Variants::default(),
             assets: BTreeMap::new(),

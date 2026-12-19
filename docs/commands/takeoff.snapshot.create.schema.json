@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Fige le métré et l'estimation du projet sous un nom et une date (devis signé), avec la marge et les réglages utilisés.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "snapshot_name_taken"
+  ],
+  "input": {
+    "$defs": {
+      "Override": {
+        "additionalProperties": false,
+        "description": "Réglage d'une ligne ou d'un lot de travaux (REQ-05).",
+        "properties": {
+          "code": {
+            "description": "Code du prix à appliquer à la ligne (avec `line_id` seulement).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line_id": {
+            "description": "Ligne de métré visée ; ou bien `trade`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "margin_pct": {
+            "description": "Marge en pour cent, à la place de la marge globale.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "trade": {
+            "description": "Lot de travaux visé (toutes ses lignes).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Timestamp": {
+        "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "created_at": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Timestamp"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Date imposée (rejeu de l'historique) ; par défaut maintenant.",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "margin_pct": {
+        "description": "Marge globale de l'estimation figée, comme `estimate.build`.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "name": {
+        "description": "Nom de l'instantané (ex. `Devis signé`), unique dans le projet.",
+        "minLength": 1,
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "overrides": {
+        "description": "Réglages par ligne ou lot de travaux, comme `estimate.build`.",
+        "items": {
+          "$ref": "#/$defs/Override"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "snapshot_id": {
+        "description": "Identifiant imposé (rejeu de l'historique) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "name"
+    ],
+    "title": "CreateInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "Amounts": {
+        "description": "Totaux HT, TVA par taux et TTC (REQ-06).",
+        "properties": {
+          "ht_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ttc_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "vat_by_rate": {
+            "items": {
+              "$ref": "#/$defs/VatTotal"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ht_cents",
+          "vat_by_rate",
+          "ttc_cents"
+        ],
+        "type": "object"
+      },
+      "Timestamp": {
+        "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+        "type": "string"
+      },
+      "VatTotal": {
+        "description": "TVA d'un taux.",
+        "properties": {
+          "base_ht_cents": {
+            "description": "Base hors taxes à ce taux.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "vat_cents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "vat_rate": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "vat_rate",
+          "base_ht_cents",
+          "vat_cents"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "created_at": {
+        "$ref": "#/$defs/Timestamp"
+      },
+      "lines": {
+        "description": "Lignes figées.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "snapshot_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "totals": {
+        "$ref": "#/$defs/Amounts"
+      }
+    },
+    "required": [
+      "snapshot_id",
+      "created_at",
+      "lines",
+      "totals"
+    ],
+    "title": "CreateOutput",
+    "type": "object"
+  },
+  "title": "takeoff.snapshot.create"
+}

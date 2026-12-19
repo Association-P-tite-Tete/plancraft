@@ -2444,6 +2444,40 @@ de PDF y est rasterisée à la finesse du zoom.
 - Erreurs : `write_failed`
 - Story : S17.6
 
+## takeoff.snapshot.create
+
+- En bref : entrée `{doc, name, margin_pct?, overrides?}` ; sortie `{snapshot_id, created_at, lines, totals}` ; annulation : supprime l'instantané
+- Fige dans le projet (`takeoff_snapshots`, format v49) les lignes d'estimation de `estimate.build` (quantité, prix unitaire, marge, total HT, taux de TVA, lot de travaux, phase, pièce, lot) et les totaux HT, TVA par taux et TTC, avec la marge et les réglages utilisés
+- L'instantané ne change plus ensuite, même si le modèle ou les prix changent ; le rejeu de l'historique garde son identifiant et sa date
+- Erreurs : `snapshot_name_taken` (nom déjà pris dans le projet)
+- Story : S17.8
+
+## takeoff.snapshot.list
+
+- En bref : entrée `{doc}` ; sortie `{snapshots: [{snapshot_id, name, created_at, lines, totals}]}` ; requête
+- Story : S17.8
+
+## takeoff.snapshot.delete
+
+- En bref : entrée `{doc, snapshot_id}` ; sortie `{}` ; annulation : recrée l'instantané
+- Erreurs : `snapshot_not_found`
+- Story : S17.8
+
+## takeoff.snapshot.restore
+
+- En bref : entrée `{doc, snapshots}` ; sortie `{}` ; remet les instantanés du projet tels quels (inverse des deux commandes précédentes)
+- Story : S17.8
+
+## takeoff.snapshot.diff
+
+- En bref : entrée `{doc, from, to?, path?, format?, locale?}` ; sortie `{lines: [{key, status, dq, dcost_cents, …}], totals: {from, to, dht_cents, dttc_cents}, path?}` ; requête
+- `to` : un autre instantané, ou `current` (par défaut) : l'estimation courante, chiffrée avec la marge et les réglages de l'instantané `from`
+- Lignes regroupées par clé stable : catégorie, code du prix (sans prix : sorte et matériau), pièce, lot et phase ; statut `added`, `removed` ou `changed` ; les clés sans écart sont omises
+- Écarts `to - from` : quantité (`dq`, au millième) et coût HT en centimes par clé, HT et TTC pour le total
+- Export avec `path` : XLSX par défaut, ODS ou CSV (module de `estimate.export`) ; une feuille d'écarts, écarts en formules, puis écart des lignes et totaux HT et TTC avant, après et écart
+- Erreurs : `snapshot_not_found`, `write_failed`
+- Story : S17.8
+
 # Domaine variant : Variantes d'aménagement
 
 Options A/B/C d'un même projet (cuisine ouverte ou fermée…), sans le dupliquer. La variante

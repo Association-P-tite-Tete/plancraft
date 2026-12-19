@@ -1959,6 +1959,54 @@ fn s13_3_variantes_v47() {
     assert_eq!(plancraft_model::variant::active(&back), main);
 }
 
+#[test]
+fn s17_8_instantanes_de_metre_v49() {
+    use plancraft_model::{SnapshotLine, SnapshotTotals, TakeoffSnapshot, Timestamp};
+    let mut p = sample();
+    p.takeoff_snapshots.push(TakeoffSnapshot {
+        id: plancraft_model::ProjectId::nil(),
+        name: "Devis signé".into(),
+        created_at: Timestamp("2026-12-19T10:00:00Z".into()),
+        margin_pct: Some(15.0),
+        overrides: Vec::new(),
+        lines: vec![SnapshotLine {
+            key: "partition|CLO|-|-|-".into(),
+            line_id: "partition:1".into(),
+            category: "partition".into(),
+            description_key: "takeoff-category-partition".into(),
+            label: None,
+            code: Some("CLO".into()),
+            price_label: Some("Placo".into()),
+            quantity: 10.0,
+            unit: "m2".into(),
+            unit_price_cents: 3450,
+            margin_pct: 15.0,
+            total_ht_cents: 39675,
+            vat_rate: 10.0,
+            trade: "partitions".into(),
+            phase: None,
+            lot_id: None,
+            room_id: None,
+        }],
+        totals: SnapshotTotals {
+            ht_cents: 39675,
+            vat_by_rate: Vec::new(),
+            ttc_cents: 43643,
+        },
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["takeoff_snapshots"][0]["name"], "Devis signé");
+    let mut bad = v.clone();
+    bad["takeoff_snapshots"][0]["lines"][0]["extra"] = json!(1);
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+    let empty: Value = serde_json::from_slice(&write_project(&sample())).unwrap();
+    assert!(empty.get("takeoff_snapshots").is_none());
+    let old = json!({"a": 1});
+    assert_eq!(plancraft_model::v48_to_v49(old.clone()).unwrap(), old);
+}
+
 /// S03.6 : ouvertures libres, hauts cintrés, linteaux et niches ; champs facultatifs, un fichier
 /// v47 n'a rien à réécrire.
 #[test]
