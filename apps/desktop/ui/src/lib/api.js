@@ -32,5 +32,6 @@ export const api = {
   thumbnail: (itemId, size) => backend.call("ui_thumbnail", { itemId, size }),
   blocks: () => backend.call("ui_blocks"),
   saveBlock: (name) => backend.call("ui_save_block", { name }),
+  replaceAll: (target, scope) => backend.call("ui_replace_all", { target, scope }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };

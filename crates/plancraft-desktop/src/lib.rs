@@ -12,6 +12,7 @@ pub mod journal;
 pub mod lang;
 pub mod log;
 pub mod phase;
+pub mod replace;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -56,6 +57,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "panel-library-",
     "mode-",
     "theme-",
+    "replace_all-",
     "web-",
 ];
 
@@ -1013,6 +1015,38 @@ impl Desktop {
     }
 
     /// Sélection partagée (REQ-07).
+    /// « Remplacer partout » pour la sélection (S14.6) : modèle source, occurrences et cibles
+    /// de la même catégorie ; rien si la sélection n'est ni un objet ni une ouverture.
+    pub fn replace_options(&mut self) -> Result<Option<replace::Options>, UiError> {
+        let doc = self.doc_or_err()?;
+        let ids = self.selection()?.object_ids;
+        let ws = self.ws();
+        let p = &ws.doc(&doc).map_err(|e| self.error(&e))?.project;
+        Ok(replace::options(p, &ids, &self.lang))
+    }
+
+    /// Remplace le modèle de la sélection par `target` (`object.replace_all`), dans la portée
+    /// `scope` : `project`, `level` (niveau affiché) ou `selection`.
+    pub fn replace_all(&mut self, target: &str, scope: &str) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        let source = self
+            .replace_options()?
+            .ok_or_else(|| UiError {
+                code: "nothing_selected".into(),
+                message: i18n::translate(&self.lang, "replace_all-nothing", &Default::default()),
+                path: None,
+            })?
+            .source
+            .model_id;
+        let mut input = json!({ "doc": doc, "source_model_id": source, "target_model_id": target });
+        match scope {
+            "level" => input["scope"] = json!({ "level_id": self.active_level() }),
+            "selection" => input["scope"] = json!({ "object_ids": self.selection()?.object_ids }),
+            _ => {}
+        }
+        self.execute("object.replace_all", input)
+    }
+
     pub fn selection(&mut self) -> Result<SelectionOutput, UiError> {
         let doc = self.doc_or_err()?;
         let out = {
