@@ -68,11 +68,11 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Bibliothèque d'objets (`library.*`) | [`library.imported.delete`](#libraryimporteddelete), [`library.list`](#librarylist), [`library.place`](#libraryplace), [`library.search`](#librarysearch) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
 | Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
-| Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore) |
+| Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore), [`material.set_thermal`](#materialset_thermal) |
 | Modes simple et avancé (`mode.*`) | [`mode.get`](#modeget), [`mode.set`](#modeset) |
 | Modèle (`model.*`) | [`model.compare`](#modelcompare) |
 | Objets (`object.*`) | [`object.delete`](#objectdelete), [`object.get`](#objectget), [`object.move`](#objectmove), [`object.resize`](#objectresize), [`object.restore`](#objectrestore), [`object.rotate`](#objectrotate), [`object.set_layer`](#objectset_layer), [`object.update`](#objectupdate) |
-| Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
+| Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.set_thermal`](#openingset_thermal), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
@@ -81,7 +81,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.generate`](#roofgenerate), [`roof.list`](#rooflist), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
-| Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
+| Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.set_heated`](#roomset_heated), [`room.update`](#roomupdate) |
 | Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist), [`rules.packs.list`](#rulespackslist), [`rules.packs.load`](#rulespacksload) |
 | Schedule (`schedule.*`) | [`schedule.categories`](#schedulecategories), [`schedule.compute`](#schedulecompute), [`schedule.create`](#schedulecreate), [`schedule.delete`](#scheduledelete), [`schedule.place`](#scheduleplace), [`schedule.renumber`](#schedulerenumber), [`schedule.restore`](#schedulerestore), [`schedule.unplace`](#scheduleunplace), [`schedule.update`](#scheduleupdate) |
@@ -96,6 +96,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
+| Thermal (`thermal.*`) | [`thermal.report`](#thermalreport), [`thermal.restore`](#thermalrestore) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
@@ -4400,6 +4401,7 @@ Schéma : [`commands/lot.update.schema.json`](commands/lot.update.schema.json)
 | `material.list` | read | Renvoie la bibliothèque de matériaux (fournis et propres au projet) par famille, avec couleur, texture et licence. |
 | `material.pick` | read | Pipette : renvoie le matériau effectif d'une face ou d'un objet et la cible dont il vient. |
 | `material.restore` | write | Remet les matériaux et finitions du projet (annulation des commandes de matériaux). |
+| `material.set_thermal` | write | Enregistre la conductivité thermique λ d'un matériau de couche, ou sa résistance R fournie. |
 
 ### `material.apply`
 
@@ -4572,6 +4574,33 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/material.restore.schema.json`](commands/material.restore.schema.json)
+
+### `material.set_thermal`
+
+**write** : Enregistre la conductivité thermique λ d'un matériau de couche, ou sa résistance R fournie.
+
+- En bref : entrée `{doc, material_id, lambda_w_mk?, r_m2k_w?}` ; enregistre la conductivité λ (W/(m·K)) ou la résistance fournie R (m²·K/W, qui prime) d'un matériau de la bibliothèque ou du projet, dans `thermal.materials` ; sans l'une ni l'autre, retire les données du matériau ; sortie `{material_id}` ; inverse : `thermal.restore`
+- Erreurs : `doc_not_found`, `invalid_input` (matériau inconnu, valeur nulle ou négative)
+- Story : S19.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lambda_w_mk` | nombre ou `null` | non | Conductivité λ en W/(m·K) ; absente avec `r_m2k_w` absent : retire les données. |
+| `material_id` | texte | oui | Matériau de la bibliothèque ou du projet. |
+| `r_m2k_w` | nombre ou `null` | non | Résistance fournie en m²·K/W ; prime sur λ. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `material_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/material.set_thermal.schema.json`](commands/material.set_thermal.schema.json)
 
 ## Modes simple et avancé (`mode.*`)
 
@@ -4925,6 +4954,7 @@ fenêtre (`invalid_input` sur `/kind`).
 | `opening.delete` | write | Retire une ouverture ; le mur se referme. |
 | `opening.list` | read | Liste les ouvertures avec leurs cotes, leur passage libre et le logement d'un galandage. |
 | `opening.restore` | write | Remet une ouverture telle qu'elle était (annulation). |
+| `opening.set_thermal` | write | Enregistre le coefficient Uw et le facteur solaire Sw de fenêtres ou de portes-fenêtres. |
 | `opening.update` | write | Modifie une ouverture (position, cotes, type) ou inverse ses paumelles ou son côté d'ouverture. |
 
 ### `opening.delete`
@@ -4997,6 +5027,31 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_out_of_wall`, `opening_overlap`, `opening_too_high`, `wall_not_found`, `wall_too_thin`.
 
 Schéma : [`commands/opening.restore.schema.json`](commands/opening.restore.schema.json)
+
+### `opening.set_thermal`
+
+**write** : Enregistre le coefficient Uw et le facteur solaire Sw de fenêtres ou de portes-fenêtres.
+
+- En bref : entrée `{doc, opening_ids, uw?, sw?}` ; enregistre Uw (W/(m²·K)) et Sw (0 à 1) des ouvertures données, dans `thermal.openings` ; une valeur absente reste ; sortie `{}` ; inverse : `thermal.restore`
+- Erreurs : `doc_not_found`, `opening_not_found`, `invalid_input` (liste vide, Uw nul, Sw hors de 0..1)
+- Story : S19.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `opening_ids` | tableau de texte | oui | Fenêtres et portes-fenêtres (toute ouverture est admise). |
+| `sw` | nombre ou `null` (min 0.0, max 1.0) | non | Sw, de 0 à 1. |
+| `uw` | nombre ou `null` | non | Uw en W/(m²·K). |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `opening_not_found`.
+
+Schéma : [`commands/opening.set_thermal.schema.json`](commands/opening.set_thermal.schema.json)
 
 ### `opening.update`
 
@@ -6512,6 +6567,7 @@ projet. Usages : `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`,
 | `room.detect` | write | Recalcule les pièces d'un niveau depuis les murs, cloisons et doublages en gardant les identifiants. |
 | `room.list` | read | Liste les pièces avec leur nom, leur usage, leur contour et leur état. |
 | `room.restore` | write | Remet les pièces d'un niveau telles qu'elles étaient (annulation). |
+| `room.set_heated` | write | Indique si des pièces sont chauffées ou non. |
 | `room.update` | write | Modifie le nom, l'usage ou la couleur d'une pièce. |
 
 ### `room.detect`
@@ -6589,6 +6645,30 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/room.restore.schema.json`](commands/room.restore.schema.json)
+
+### `room.set_heated`
+
+**write** : Indique si des pièces sont chauffées ou non.
+
+- En bref : entrée `{doc, room_ids, heated}` ; enregistre l'état chauffé des pièces dans `thermal.heated_rooms` ; une pièce sans état donné est chauffée, sauf usage garage, cave, combles ou véranda ; sortie `{}` ; inverse : `thermal.restore`
+- Erreurs : `doc_not_found`, `room_not_found`, `invalid_input`
+- Story : S19.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `heated` | booléen | oui |  |
+| `room_ids` | tableau de texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `room_not_found`.
+
+Schéma : [`commands/room.set_heated.schema.json`](commands/room.set_heated.schema.json)
 
 ### `room.update`
 
@@ -8779,6 +8859,64 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/theme.set.schema.json`](commands/theme.set.schema.json)
+
+## Thermal (`thermal.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `thermal.report` | read | Liste les parois déperditives (entre une pièce chauffée et l'extérieur ou une pièce non chauffée) avec leur surface, leur résistance R, leur coefficient U et leur orientation, et les menuiseries qu'elles portent avec Uw et Sw. |
+| `thermal.restore` | write | Rétablit les données thermiques du projet telles quelles (annulation). |
+
+### `thermal.report`
+
+**read** : Liste les parois déperditives (entre une pièce chauffée et l'extérieur ou une pièce non chauffée) avec leur surface, leur résistance R, leur coefficient U et leur orientation, et les menuiseries qu'elles portent avec Uw et Sw.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, side, room_id, other_room_id?, boundary, from, to, area_mm2, layers: [{material_id?, thickness_mm, r_m2k_w?}], r_layers_m2k_w?, r_m2k_w?, u_w_m2k?, orientation_deg, thermal_data_missing}], windows: [{opening_id, wall_id, kind, area_mm2, boundary, orientation_deg, uw?, sw?, thermal_data_missing}], rooms: [{room_id, level_id, heated}], warnings}` ; chaque mur est parcouru par pas de 100 mm : une portion est déperditive quand un côté est une pièce chauffée et l'autre l'extérieur (`exterior`) ou une pièce non chauffée (`unheated`) ; `side` = face côté chauffé ; couches de l'extérieur (face droite) vers l'intérieur, doublages compris ; R d'une couche = R fourni, sinon épaisseur / λ ; `r_m2k_w` = somme + résistances superficielles de `data/thermal/surface_resistances.json` (flux horizontal ; vers un local non chauffé, Rse = Rsi) ; `area_mm2` = longueur × hauteur du mur moins les baies dont le milieu est dans la portion ; `orientation_deg` = azimut de la face froide depuis le nord (`site.north_deg`, nord en haut sinon), sens horaire ; `warnings` porte `thermal_data_missing` pour une paroi dont une couche n'a ni λ ni R (mur sans type compris) et pour une menuiserie sans Uw. Planchers et toitures pas encore traités.
+- Erreurs : `doc_not_found`
+- Story : S19.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `rooms` | tableau de ReportRoom | oui | Pièces et leur état chauffé. |
+| `walls` | tableau de ReportWall | oui |  |
+| `warnings` | tableau de Warning | oui | `thermal_data_missing` (paroi ou menuiserie sans donnée). |
+| `windows` | tableau de ReportWindow | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/thermal.report.schema.json`](commands/thermal.report.schema.json)
+
+### `thermal.restore`
+
+**write** : Rétablit les données thermiques du projet telles quelles (annulation).
+
+- En bref : entrée `{doc, thermal}` ; remet les données thermiques du projet telles quelles ; annulation commune de `material.set_thermal`, `opening.set_thermal` et `room.set_heated`
+- Erreurs : `doc_not_found`
+- Story : S19.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `thermal` | Thermal | oui | Données thermiques du projet, telles quelles. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/thermal.restore.schema.json`](commands/thermal.restore.schema.json)
 
 ## Titleblock (`titleblock.*`)
 

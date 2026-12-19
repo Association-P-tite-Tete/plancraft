@@ -1,0 +1,28 @@
+{
+  "comment": "Résistances superficielles conventionnelles (S19.3/REQ-03), en m²·K/W, selon le sens du flux de chaleur : intérieure (rsi) et extérieure (rse). Vers un local non chauffé, la face opposée prend la résistance intérieure (rsi) au lieu de rse. Valeurs conventionnelles publiées dans les règles Th-U (fascicule « Parois opaques ») et reprises par les guides publics ; à relire par une personne.",
+  "source": {
+    "text": "Règles Th-U, fascicule « Parois opaques » (ministère chargé de la construction), § résistances superficielles ; valeurs recoupées sur Knauf (performance thermique des parois) et un cours STI2D-AC (académie de La Réunion)",
+    "url": "https://rt-re-batiment.developpement-durable.gouv.fr/IMG/pdf/4-fascicule_parois_opaques_methodes.pdf",
+    "also": [
+      "https://knauf.com/fr-FR/competences/thermique-efficacite-energetique/performance-thermique",
+      "https://etab.ac-reunion.fr/wp-content/uploads/sites/114/2015/10/Thermique-STI2DAC.pdf"
+    ],
+    "consulted_on": "2026-12-19",
+    "consulted_via": "extraits de moteur de recherche ; le fascicule lui-même n'a pas été lu",
+    "status": "unverified"
+  },
+  "directions": {
+    "horizontal": {
+      "rsi": 0.13,
+      "rse": 0.04
+    },
+    "upward": {
+      "rsi": 0.1,
+      "rse": 0.04
+    },
+    "downward": {
+      "rsi": 0.17,
+      "rse": 0.04
+    }
+  }
+}

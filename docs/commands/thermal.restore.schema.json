@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Rétablit les données thermiques du projet telles quelles (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "MaterialThermal": {
+        "additionalProperties": false,
+        "description": "Caractéristiques thermiques d'un matériau de couche (S19.3/REQ-01) : conductivité, ou\nrésistance fournie (qui prime, pour une couche d'épaisseur quelconque : bloc, lame d'air).",
+        "properties": {
+          "lambda_w_mk": {
+            "description": "Conductivité thermique λ, en W/(m·K).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "r_m2k_w": {
+            "description": "Résistance thermique de la couche, en m²·K/W.",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "OpeningThermal": {
+        "additionalProperties": false,
+        "description": "Caractéristiques thermiques d'une menuiserie (S19.3/REQ-04).",
+        "properties": {
+          "sw": {
+            "description": "Facteur solaire Sw, de 0 à 1.",
+            "format": "double",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "uw": {
+            "description": "Coefficient de transmission thermique Uw, en W/(m²·K).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Thermal": {
+        "additionalProperties": false,
+        "description": "Données thermiques du projet (S19.3).",
+        "properties": {
+          "heated_rooms": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "Pièces dont l'état chauffé est donné, par identifiant ; les autres suivent leur usage\n(garage, cave, combles, véranda : non chauffés).",
+            "type": "object"
+          },
+          "materials": {
+            "additionalProperties": {
+              "$ref": "#/$defs/MaterialThermal"
+            },
+            "description": "Par identifiant de matériau (bibliothèque ou projet).",
+            "type": "object"
+          },
+          "openings": {
+            "additionalProperties": {
+              "$ref": "#/$defs/OpeningThermal"
+            },
+            "description": "Par identifiant d'ouverture.",
+            "type": "object"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "thermal": {
+        "$ref": "#/$defs/Thermal",
+        "description": "Données thermiques du projet, telles quelles.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "thermal"
+    ],
+    "title": "RestoreInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "thermal.restore"
+}

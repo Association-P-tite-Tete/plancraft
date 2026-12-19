@@ -2621,6 +2621,31 @@
       ],
       "type": "object"
     },
+    "MaterialThermal": {
+      "additionalProperties": false,
+      "description": "Caractéristiques thermiques d'un matériau de couche (S19.3/REQ-01) : conductivité, ou\nrésistance fournie (qui prime, pour une couche d'épaisseur quelconque : bloc, lame d'air).",
+      "properties": {
+        "lambda_w_mk": {
+          "description": "Conductivité thermique λ, en W/(m·K).",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "r_m2k_w": {
+          "description": "Résistance thermique de la couche, en m²·K/W.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "ObjectPhase": {
       "additionalProperties": false,
       "description": "Phase d'un objet (S16.2) : création, démolition, caractère provisoire (étaiement,\nprotection).",
@@ -2779,6 +2804,32 @@
           "type": "string"
         }
       ]
+    },
+    "OpeningThermal": {
+      "additionalProperties": false,
+      "description": "Caractéristiques thermiques d'une menuiserie (S19.3/REQ-04).",
+      "properties": {
+        "sw": {
+          "description": "Facteur solaire Sw, de 0 à 1.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "uw": {
+          "description": "Coefficient de transmission thermique Uw, en W/(m²·K).",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
     },
     "Orientation": {
       "description": "Orientation d'une feuille.",
@@ -4689,6 +4740,34 @@
       ],
       "type": "object"
     },
+    "Thermal": {
+      "additionalProperties": false,
+      "description": "Données thermiques du projet (S19.3).",
+      "properties": {
+        "heated_rooms": {
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "description": "Pièces dont l'état chauffé est donné, par identifiant ; les autres suivent leur usage\n(garage, cave, combles, véranda : non chauffés).",
+          "type": "object"
+        },
+        "materials": {
+          "additionalProperties": {
+            "$ref": "#/$defs/MaterialThermal"
+          },
+          "description": "Par identifiant de matériau (bibliothèque ou projet).",
+          "type": "object"
+        },
+        "openings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/OpeningThermal"
+          },
+          "description": "Par identifiant d'ouverture.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
     "Timestamp": {
       "description": "Instant en UTC au format RFC 3339, ex. `2026-12-07T13:45:00Z`.",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
@@ -5615,6 +5694,10 @@
     "site": {
       "$ref": "#/$defs/Site",
       "description": "Terrain du projet (S20.1) : contour de la parcelle, nord, altitudes NGF ; absent : aucun\nterrain saisi."
+    },
+    "thermal": {
+      "$ref": "#/$defs/Thermal",
+      "description": "Données thermiques (S19.3) : conductivités des matériaux, menuiseries, pièces chauffées."
     },
     "variants": {
       "$ref": "#/$defs/Variants",
