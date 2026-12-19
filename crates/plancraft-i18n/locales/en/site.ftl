@@ -3,6 +3,7 @@
 # Site (S20.1)
 site-parcel-set-summary = Creates or replaces the project parcel: outline drawn or entered as lengths and left turns.
 site-parcel-update-summary = Moves a vertex of the parcel.
+site-parcel-import-cadastre-summary = Creates or replaces the project parcel with its official cadastral outline, optionally with the existing buildings; places the plan at its geographic position.
 site-set-north-summary = Sets the north direction on plan (degrees, clockwise from the top of the sheet).
 site-set-altitude-summary = Sets the NGF altitude of the natural ground and of the house level 0 (metres).
 site-restore-summary = Restores the project site (undo of site commands).
