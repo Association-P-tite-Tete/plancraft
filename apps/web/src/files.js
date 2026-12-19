@@ -3,6 +3,7 @@
 // garder chaque projet enregistré dans le navigateur. Le cœur lit et écrit en mémoire ; rien
 // ne part vers un serveur.
 const EXT = ".plancraft";
+const MIME = { pdf: "application/pdf", dxf: "image/vnd.dxf", svg: "image/svg+xml", png: "image/png" };
 const TYPES = [{ description: "PlanCraft", accept: { "application/octet-stream": [EXT] } }];
 
 /**
@@ -100,10 +101,26 @@ export function pageFiles(app, backend, storage, onstored = () => {}) {
     return null;
   }
 
+  /** S14.22 : exporte le projet (pdf, dxf, svg, png) par le cœur puis télécharge le fichier. */
+  function exportAs(format) {
+    const { path, name } = backend().raw("web_export", { format });
+    const bytes = app.file(path);
+    const url = URL.createObjectURL(new Blob([bytes], { type: MIME[format] ?? "application/octet-stream" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.dataset.export = format;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return { name, size: bytes.length };
+  }
+
   async function openStored(name) {
     handle = null;
     await load(name, await storage.get(name));
   }
 
-  return { run, openStored, load };
+  return { run, openStored, load, exportAs };
 }

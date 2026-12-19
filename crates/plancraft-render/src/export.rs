@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::command::{plan_drawing_scaled, RenderInput, ViewRender};
 use crate::scene::Scene;
-use crate::{Adapter, Image, PlanRenderer, UnderlayLayer};
+use crate::{Adapter, Image, Raster2d, UnderlayLayer};
 
 /// Côté maximal d'une image exportée, en pixels (REQ-07).
 pub const MAX_EXPORT_SIDE: u32 = 16_384;
@@ -126,6 +126,7 @@ impl CommandInfo for ViewExport {
         "invalid_scale",
         "unsupported_view",
         "image_too_large",
+        "render_too_large",
         "render_unavailable",
         "io_error",
     ];
@@ -357,13 +358,14 @@ impl Query<Workspace> for ViewExport {
                     }
                     ExportFormat::Png => {
                         let size = image_size(input.width_px, input.height_px, aspect);
+                        browser_limit(size)?;
                         let mut v = d.view.clone();
                         v.viewport = size;
                         v.fit(e);
                         let mut guard = self.render.renderer()?;
                         let r = guard.as_mut().expect("rendu créé");
                         let img = with_background(r, input.background, |r| {
-                            let tile = r.gpu().max_texture_side().min(TILE);
+                            let tile = r.tile_side().min(TILE);
                             tiled(size, tile, |[x, y, tw, th], done, total| {
                                 ws.progress((done * 90 / total) as u8, Self::SUMMARY_KEY)?;
                                 let mut t = v.clone();
@@ -397,18 +399,18 @@ impl Query<Workspace> for ViewExport {
 
 /// Rendu avec le fond demandé, puis fond habituel rétabli ; fond transparent : couleurs
 /// ramenées en couleurs droites.
-fn with_background(
-    r: &mut PlanRenderer,
+fn with_background<R: Raster2d>(
+    r: &mut R,
     background: Option<Background>,
-    render: impl FnOnce(&mut PlanRenderer) -> Result<Image, CommandError>,
+    render: impl FnOnce(&mut R) -> Result<Image, CommandError>,
 ) -> Result<Image, CommandError> {
-    r.gpu().set_background(match background {
+    r.set_background(match background {
         Some(Background::Transparent) => Some([0.0, 0.0, 0.0, 0.0]),
         Some(Background::White) => Some([1.0, 1.0, 1.0, 1.0]),
         None => None,
     });
     let img = render(r);
-    r.gpu().set_background(None);
+    r.set_background(None);
     let mut img = img?;
     if background == Some(Background::Transparent) {
         img.unpremultiply();
@@ -438,23 +440,51 @@ impl ViewExport {
             v.visible_levels = Some(vec![level]);
         }
         let size = image_size(input.width_px, input.height_px, 16.0 / 9.0);
-        let cam = v.camera(p);
-        let mut guard = self.render.renderer()?;
-        let r = guard.as_mut().expect("rendu créé");
-        let img = with_background(r, input.background, |r| {
-            let tile = r.gpu().max_texture_side().min(TILE);
-            tiled(size, tile, |t, done, total| {
-                ws.progress((done * 90 / total) as u8, Self::SUMMARY_KEY)?;
-                Ok(r.render_3d_tile(p, &v, &cam, size, t, true))
-            })
-        })?;
-        let out = ViewExportOutput {
-            path: input.path.clone(),
-            width: f64::from(img.width),
-            height: f64::from(img.height),
-            unit: "px".into(),
-            scale: "perspective".into(),
-        };
-        Ok((img.to_png(), out))
+        browser_limit(size)?;
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = (p, v, size);
+            Err(CommandError::new("render_unavailable").param("detail", "3d"))
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let cam = v.camera(p);
+            let mut guard = self.render.renderer()?;
+            let r = guard.as_mut().expect("rendu créé");
+            let img = with_background(r, input.background, |r| {
+                let tile = r.tile_side().min(TILE);
+                tiled(size, tile, |t, done, total| {
+                    ws.progress((done * 90 / total) as u8, Self::SUMMARY_KEY)?;
+                    Ok(r.render_3d_tile(p, &v, &cam, size, t, true))
+                })
+            })?;
+            let out = ViewExportOutput {
+                path: input.path.clone(),
+                width: f64::from(img.width),
+                height: f64::from(img.height),
+                unit: "px".into(),
+                scale: "perspective".into(),
+            };
+            Ok((img.to_png(), out))
+        }
     }
+}
+
+/// Côté maximal d'une image exportée dans le navigateur, en pixels (S14.22/REQ-10) : la mémoire
+/// d'un onglet est comptée.
+pub const BROWSER_MAX_SIDE: u32 = 8192;
+
+/// Refus d'une image trop grande pour le navigateur ; sans effet au bureau.
+fn browser_limit(size: [u32; 2]) -> Result<(), CommandError> {
+    check_side(size, cfg!(target_arch = "wasm32"))
+}
+
+/// `render_too_large` si `browser` et qu'un côté dépasse [`BROWSER_MAX_SIDE`].
+pub fn check_side(size: [u32; 2], browser: bool) -> Result<(), CommandError> {
+    if browser && size.iter().any(|s| *s > BROWSER_MAX_SIDE) {
+        return Err(CommandError::new("render_too_large")
+            .param("max", BROWSER_MAX_SIDE)
+            .at("/width_px"));
+    }
+    Ok(())
 }

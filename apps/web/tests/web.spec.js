@@ -45,7 +45,7 @@ test("REQ-01, REQ-05 : chargée sans installation, vue dessinée par WebGPU ou W
   expect(await walls(page)).toBe(1);
 });
 
-test("REQ-02 : même registre que le bureau (moins les relectures d'image)", async ({ page }) => {
+test("REQ-02 : même registre que le bureau, exports compris (S14.22/REQ-08)", async ({ page }) => {
   await start(page);
   const out = await call(page, "web_execute", { name: "command.list", input: {} });
   const names = out.commands.map((c) => c.name).filter((n) => !n.startsWith("test."));
@@ -105,4 +105,33 @@ test("REQ-08 : relance sans réseau après un premier chargement", async ({ page
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
   await expect(page.locator("[data-project]")).toHaveText("Nouveau projet");
   await context.setOffline(false);
+});
+
+test("S14.22 REQ-01, REQ-03 : export DXF et SVG depuis le menu, téléchargés sans réseau", async ({ page }) => {
+  await start(page);
+  const requests = [];
+  page.on("request", (r) => {
+    if (!/^(blob|data):/.test(r.url())) requests.push(r.url());
+  });
+  await page.evaluate(() => {
+    const p = window.plancraft;
+    const levels = p.backend.raw("ui_state").levels;
+    p.app.call("web_execute", JSON.stringify({
+      name: "wall.create",
+      input: { doc: p.doc(), level_id: levels.active, points: [[0, 0], [5000, 0]], thickness: 200 },
+    }));
+  });
+  // Menu d'export de S14.22 remplacé par le dialogue Exporter (S24.16).
+  for (const [format, head] of [["dxf", "SECTION"], ["svg", "<svg"]]) {
+    await page.locator("[data-file=export]").click();
+    const dialog = page.locator("[data-export-dialog=export]");
+    await dialog.locator(`[data-format=${format}]`).click();
+    const [download] = await Promise.all([page.waitForEvent("download"), dialog.locator("[data-action=export]").click()]);
+    expect(download.suggestedFilename()).toBe(`Nouveau projet.${format}`);
+    await dialog.locator("[data-action=close]").click();
+    const path = join(mkdtempSync(join(tmpdir(), "plancraft-web-")), `plan.${format}`);
+    await download.saveAs(path);
+    expect(readFileSync(path, "utf8")).toContain(head);
+  }
+  expect(requests).toEqual([]);
 });

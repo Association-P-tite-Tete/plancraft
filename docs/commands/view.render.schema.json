@@ -8,6 +8,7 @@
     "invalid_input",
     "level_not_found",
     "object_not_found",
+    "render_too_large",
     "render_unavailable",
     "view_not_found"
   ],
