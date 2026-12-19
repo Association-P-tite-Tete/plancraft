@@ -106,6 +106,7 @@ pub mod template;
 pub mod testing;
 pub mod theme;
 pub mod titleblock;
+pub mod trace;
 pub mod underlay;
 pub mod view;
 pub mod view3d;

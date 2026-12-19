@@ -289,7 +289,14 @@ fn ressources_catalogue_et_schema() {
         .iter()
         .map(|r| r["uri"].as_str().unwrap())
         .collect();
-    assert_eq!(uris, ["plancraft://commands", "plancraft://schema/project"]);
+    assert_eq!(
+        uris,
+        [
+            "plancraft://commands",
+            "plancraft://schema/project",
+            "plancraft://guides/trace-from-plan"
+        ]
+    );
 
     let r = c.call("resources/read", json!({ "uri": "plancraft://commands" }));
     let text = r["result"]["contents"][0]["text"].as_str().unwrap();
@@ -310,6 +317,24 @@ fn ressources_catalogue_et_schema() {
     let text = r["result"]["contents"][0]["text"].as_str().unwrap();
     let schema: Value = serde_json::from_str(text).unwrap();
     assert!(schema["$schema"].as_str().unwrap().contains("2020-12"));
+
+    // S13.1/REQ-09 : procédure de décalque en français.
+    let r = c.call(
+        "resources/read",
+        json!({ "uri": "plancraft://guides/trace-from-plan" }),
+    );
+    let guide = &r["result"]["contents"][0];
+    assert_eq!(guide["mimeType"], "text/markdown", "{r}");
+    let text = guide["text"].as_str().unwrap();
+    assert!(text.starts_with("# Décalquer un plan existant"), "{text}");
+    for step in [
+        "underlay.calibrate",
+        "underlay.detect_lines",
+        "wall.create",
+        "model.compare",
+    ] {
+        assert!(text.contains(step), "étape {step} absente du guide");
+    }
 
     let r = c.call("resources/read", json!({ "uri": "plancraft://rien" }));
     // 2026-07-28 : ressource introuvable = paramètres invalides.

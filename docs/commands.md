@@ -69,6 +69,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
 | Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore) |
 | Modes simple et avancé (`mode.*`) | [`mode.get`](#modeget), [`mode.set`](#modeset) |
+| Modèle (`model.*`) | [`model.compare`](#modelcompare) |
 | Objets (`object.*`) | [`object.delete`](#objectdelete), [`object.get`](#objectget), [`object.move`](#objectmove), [`object.resize`](#objectresize), [`object.restore`](#objectrestore), [`object.rotate`](#objectrotate), [`object.set_layer`](#objectset_layer), [`object.update`](#objectupdate) |
 | Ouvertures (`opening.*`) | [`opening.delete`](#openingdelete), [`opening.list`](#openinglist), [`opening.restore`](#openingrestore), [`opening.update`](#openingupdate) |
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
@@ -95,7 +96,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
-| Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.import`](#underlayimport), [`underlay.update`](#underlayupdate) |
+| Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
@@ -4537,6 +4538,45 @@ Sortie de la commande :
 
 Schéma : [`commands/mode.set.schema.json`](commands/mode.set.schema.json)
 
+## Modèle (`model.*`)
+
+Contrôles qui portent sur le modèle entier.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `model.compare` | read | Compare le projet à un projet de référence : murs et ouvertures appariés, écart de position de chacun et éléments sans correspondant. |
+
+### `model.compare`
+
+**read** : Compare le projet à un projet de référence : murs et ouvertures appariés, écart de position de chacun et éléments sans correspondant.
+
+- En bref : entrée `{doc, reference_path, level_id?}` ; sortie `{pairs: [{object_id, reference_id, kind, max_deviation_mm, height_deviation_mm?}], unmatched: {ours, reference}, max_deviation_mm}` ; lecture seule
+- Compare les murs et les ouvertures d'un niveau (le premier par défaut) à ceux d'un projet de référence (`.plancraft` ou `project.json`) : niveau homologue par altitude, sinon par rang
+- Murs appariés s'ils sont parallèles (5°), proches (écart latéral au plus l'épaisseur) et se recouvrent d'au moins la moitié du plus court ; écart = plus grand écart des extrémités d'axe ou d'épaisseur. Ouvertures : même famille (porte ou fenêtre), centres à moins d'une largeur ; écart = distance des centres ou différence de largeur ; écart de hauteur à part
+- Sert à mesurer un décalque (banc `tests/eval/trace/`) ou deux variantes d'un projet
+- Erreurs : `file_not_found`, `file_corrupted`, `schema_too_new`, `invalid_project`, `level_not_found`, `io_error`
+- Story : S13.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Niveau du document à comparer ; par défaut tous (le niveau de référence est celui de même altitude, sinon de même rang). |
+| `reference_path` | texte | oui | Projet de référence : archive `.plancraft` ou `project.json` de l'hôte. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `max_deviation_mm` | nombre | oui | Plus grand écart des paires, en mm (0 sans paire). |
+| `pairs` | tableau de ComparedPair | oui |  |
+| `unmatched` | Unmatched | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `file_corrupted`, `file_not_found`, `invalid_input`, `invalid_project`, `io_error`, `level_not_found`, `schema_too_new`.
+
+Schéma : [`commands/model.compare.schema.json`](commands/model.compare.schema.json)
+
 ## Objets (`object.*`)
 
 Accès à un objet quelconque du projet par son identifiant, quelle que soit sa catégorie ;
@@ -8736,7 +8776,9 @@ de PDF y est rasterisée à la finesse du zoom.
 | --- | --- | --- |
 | `underlay.calibrate` | write | Cale un calque de fond : deux points de l'image et leur distance réelle donnent l'échelle ; un angle et une ancre l'orientent et le placent. |
 | `underlay.delete` | write | Supprime un calque de fond. |
+| `underlay.detect_lines` | read | Détecte les segments rectilignes d'un calque de fond calé et les regroupe en murs probables (axe, épaisseur), en mm du projet. |
 | `underlay.import` | write | Pose une image (PNG, JPEG, TIFF, WebP) ou une page de PDF comme calque de fond d'un niveau, à décalquer. |
+| `underlay.read_dimensions` | read | Lit les textes de cote d'une page de PDF vectoriel : texte, valeur en mm et position. |
 | `underlay.update` | write | Règle l'opacité, le verrou, la visibilité ou la position d'un calque de fond. |
 
 ### `underlay.calibrate`
@@ -8794,6 +8836,38 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `underlay_not_f
 
 Schéma : [`commands/underlay.delete.schema.json`](commands/underlay.delete.schema.json)
 
+### `underlay.detect_lines`
+
+**read** : Détecte les segments rectilignes d'un calque de fond calé et les regroupe en murs probables (axe, épaisseur), en mm du projet.
+
+- En bref : entrée `{doc, underlay_id, min_length_mm?, angle_snap_deg?}` ; sortie `{source, segments: [{a, b, confidence, kind, width_mm}], wall_candidates: [{axis, thickness_mm, confidence}]}` ; lecture seule, rien n'est créé
+- Le calque doit être calé (`underlay.calibrate`, `mm_per_px` donné à l'import ou à `underlay.update`, ou fond DXF) : sinon `underlay_not_calibrated`. Coordonnées de sortie en mm dans le projet
+- `source` : `vector` (traits du DXF, ou du PDF vectoriel) ou `raster` (image ou PDF numérisé : détecteur de segments a contrario, d'après Grompone von Gioi et al., *LSD: a Line Segment Detector*, IPOL 2012). `kind` : `stroke` (trait fin, axe du trait) ou `edge` (bord d'une surface pleine, mur poché)
+- `min_length_mm` : longueur minimale (100 par défaut) ; `angle_snap_deg` : arrondit les directions au multiple donné (ex. 90 pour un plan orthogonal)
+- Murs candidats : paires de lignes parallèles se faisant face, épaisseur 40 à 700 mm, axes raccordés aux angles. Une aide : l'agent ou l'utilisateur vérifie avant `wall.create`
+- Story : S13.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_snap_deg` | nombre ou `null` (min 0.0, max 180.0) | non | Pas d'angle, en degrés (ex. 90 ou 45) : les segments presque orientés sur un multiple sont redressés (à moins de la moitié du pas, 5° au plus). |
+| `doc` | texte | oui | Document visé. |
+| `min_length_mm` | nombre ou `null` (min 0.0) | non | Longueur minimale des segments rendus, en mm (100 par défaut). |
+| `underlay_id` | texte | oui | Calque de fond calé (`underlay.calibrate`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `segments` | tableau de DetectedSegment | oui | Segments rectilignes, du plus long au plus court. |
+| `source` | `vector`, `raster` | oui |  |
+| `wall_candidates` | tableau de WallCandidateOut | oui | Paires de traits parallèles proches : murs probables, du plus sûr au moins sûr. |
+
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_underlay_file`, `underlay_not_calibrated`, `underlay_not_found`.
+
+Schéma : [`commands/underlay.detect_lines.schema.json`](commands/underlay.detect_lines.schema.json)
+
 ### `underlay.import`
 
 **write** : Pose une image (PNG, JPEG, TIFF, WebP) ou une page de PDF comme calque de fond d'un niveau, à décalquer.
@@ -8811,6 +8885,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `asset_id` | texte ou `null` | non | Ressource déjà chargée dans le document (empreinte SHA-256, `asset.add`). |
+| `calibrated` | booléen ou `null` | non | Calé à l'échelle (S13.1) ; par défaut : vrai si `mm_per_px` est donné. |
 | `doc` | texte | oui | Document visé. |
 | `level_id` | texte | oui | Niveau sous lequel poser le calque. |
 | `lines` | booléen ou `null` | non | Page de PDF vectorielle : importer aussi ses traits comme segments accrochables (REQ-12). |
@@ -8838,6 +8913,32 @@ Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_fo
 
 Schéma : [`commands/underlay.import.schema.json`](commands/underlay.import.schema.json)
 
+### `underlay.read_dimensions`
+
+**read** : Lit les textes de cote d'une page de PDF vectoriel : texte, valeur en mm et position.
+
+- En bref : entrée `{doc, underlay_id}` ; sortie `{dimensions: [{text, value_mm?, position, position_px, angle_deg}]}` ; lecture seule
+- PDF vectoriel seulement (textes de la page) : sinon `underlay_not_vector`. Pour une image, lire les cotes sur l'image elle-même
+- `value_mm` : `4,25` ou `4.25` sans unité = mètres ; `425 cm`, `4250 mm` ; exposant des centimètres `2,50⁵` = 2 505 mm ; un entier sans unité reste sans valeur (centimètres ou millimètres selon le plan)
+- Story : S13.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `underlay_id` | texte | oui | Calque de fond issu d'une page de PDF vectoriel. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dimensions` | tableau de ReadDimension | oui |  |
+
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_underlay_file`, `underlay_not_found`, `underlay_not_vector`.
+
+Schéma : [`commands/underlay.read_dimensions.schema.json`](commands/underlay.read_dimensions.schema.json)
+
 ### `underlay.update`
 
 **write** : Règle l'opacité, le verrou, la visibilité ou la position d'un calque de fond.
@@ -8851,6 +8952,7 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `calibrated` | booléen ou `null` | non | Calé à l'échelle (S13.1) ; par défaut, donner `mm_per_px` cale le calque. |
 | `doc` | texte | oui | Document visé. |
 | `layers` | objet ou `null` | non | Fond vectoriel (DXF, S12.4/REQ-08) : calques affichés (`true`) ou masqués (`false`), par nom. |
 | `locked` | booléen ou `null` | non | Verrou : un calque verrouillé ne se cale ni ne se déplace. |
