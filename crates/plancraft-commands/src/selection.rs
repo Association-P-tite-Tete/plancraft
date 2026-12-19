@@ -30,7 +30,8 @@ pub enum SelectionMode {
 pub fn update_command(category: &str) -> Option<&'static str> {
     Some(match category {
         "wall" | "partition" => "wall.update",
-        "door" | "window" => "opening.update",
+        "door" | "window" | "opening" => "opening.update",
+        "niche" => "niche.update",
         "room" => "room.update",
         "slab" => "slab.update",
         "slab_opening" => "slab_opening.update",
