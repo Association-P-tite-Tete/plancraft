@@ -2,17 +2,14 @@
   // Barre d'outils (S14.1/REQ-02, REQ-04) : outils de la vue plan, annuler et rétablir, tout
   // voir, sélecteur de niveau, indicateur « assistant connecté » (REQ-14).
   import { api } from "./lib/api.js";
-  import selectIcon from "../../../../assets/icons/outils/select.svg";
-  import wallIcon from "../../../../assets/icons/outils/wall.svg";
-  import undoIcon from "../../../../assets/icons/outils/undo.svg";
-  import redoIcon from "../../../../assets/icons/outils/redo.svg";
-  import planIcon from "../../../../assets/icons/outils/plan.svg";
-  import levelsIcon from "../../../../assets/icons/outils/levels.svg";
+  import Icon from "../../../shared/ui/Icon.svelte";
+  import { nameKey } from "../../../shared/ui/icons.js";
+  import PhaseLegend from "../../../shared/ui/phase/PhaseLegend.svelte";
 
   let { state, t, run } = $props();
   const tools = [
-    { name: "select", icon: selectIcon },
-    { name: "wall", icon: wallIcon },
+    { name: "select", icon: "select" },
+    { name: "wall", icon: "wall" },
   ];
   let open = $derived(Boolean(state.status.project));
   // S14.3/REQ-03 : seuls les outils du profil du mode sont montrés.
@@ -30,23 +27,23 @@
       title={t(`tool-${tool.name}`)}
       onclick={() => run(api.setTool(tool.name))}
     >
-      <img src={tool.icon} alt="" />{t(`tool-${tool.name}`)}
+      <Icon id={tool.icon} />{t(`tool-${tool.name}`)}
     </button>
   {/each}
 </div>
 <span class="sep"></span>
 <button type="button" data-action="undo" disabled={!open} title={t("menu-edit-undo")} onclick={() => run(api.action("undo"))}>
-  <img src={undoIcon} alt={t("menu-edit-undo")} />
+  <Icon id="undo" label={t(nameKey("undo"))} />
 </button>
 <button type="button" data-action="redo" disabled={!open} title={t("menu-edit-redo")} onclick={() => run(api.action("redo"))}>
-  <img src={redoIcon} alt={t("menu-edit-redo")} />
+  <Icon id="redo" label={t(nameKey("redo"))} />
 </button>
 <button type="button" data-action="fit" disabled={!open} title={t("menu-view-fit")} onclick={() => run(api.action("fit"))}>
-  <img src={planIcon} alt={t("menu-view-fit")} />
+  <Icon id="plan" label={t("menu-view-fit")} />
 </button>
 <span class="sep"></span>
 <label class="level">
-  <img src={levelsIcon} alt="" />
+  <Icon id="levels" size={18} />
   <span>{t("app-level")}</span>
   <select
     data-level
@@ -59,6 +56,31 @@
     {/each}
   </select>
 </label>
+{#if (state.variants?.variants?.length ?? 0) > 1}
+  <span class="sep"></span>
+  <label class="variant">
+    <span>{t("variant-label")}</span>
+    <select
+      data-variant
+      value={state.variants.variants.find((v) => v.active)?.variant_id ?? ""}
+      onchange={(e) => run(api.switchVariant(e.currentTarget.value))}
+    >
+      {#each state.variants.variants as v (v.variant_id)}
+        <option value={v.variant_id}>{v.name}</option>
+      {/each}
+    </select>
+  </label>
+  <button type="button" data-action="compare_variants" onclick={() => run(api.action("compare_variants"))}>
+    {t("variant-compare")}
+  </button>
+{/if}
+<span class="sep"></span>
+<PhaseLegend
+  phases={state.status.phases}
+  toolState={state.status.tool_state}
+  {t}
+  onView={(phase) => run(api.setViewPhase(phase))}
+/>
 <span class="spacer"></span>
 {#if state.status.tool === "wall"}
   <span class="hint">{t("tool-wall-hint")}</span>
@@ -81,7 +103,7 @@
 
 <style>
   .group { display: flex; gap: 2px; }
+  .variant { display: inline-flex; align-items: center; gap: 6px; }
   .level { display: inline-flex; align-items: center; gap: 6px; }
-  .level img { width: 18px; height: 18px; }
   .hint { color: var(--muted); font-size: 12px; margin-right: 12px; }
 </style>

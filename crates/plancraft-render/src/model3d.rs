@@ -285,6 +285,7 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         cabinets(level, &mut parts);
         roofs(p, level, &mut parts);
         worktops(p, level, &mut parts);
+        appliances(p, level, &mut parts);
     }
     parts.retain(|part| !part.is_empty());
     let boxes: Vec<[P3; 2]> = parts.iter().map(Part::bbox).collect();
@@ -332,19 +333,9 @@ fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     let base = level.elevation;
     for (i, w) in level.walls.iter().enumerate() {
         let f = WallFrame::of(w, types);
-        // Baies : bande traversant le mur, de l'allège au linteau.
-        let cuts: Vec<(Region, f64, f64)> = w
-            .openings
-            .iter()
-            .map(|o| {
-                let [s, e] = o.span();
-                (
-                    ring_region(&f.rect(s, e, f.lo - 10.0, f.hi + 10.0)),
-                    o.sill,
-                    o.head_height(),
-                )
-            })
-            .collect();
+        // Baies : bande traversant le mur, de l'allège au linteau ; niches : creux depuis leur
+        // face (S03.6).
+        let cuts = wall_cuts(&f, w);
         for layer in &geom.layers[i] {
             let region: Region = layer.polygons.iter().flat_map(|q| ring_region(q)).collect();
             let mut part = Part::new(w.id, level.id, "wall", layer.material_id.clone());
@@ -395,6 +386,49 @@ fn walls(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     }
 }
 
+/// Tranches d'un haut cintré en 3D (S03.6/REQ-02).
+const ARCH_SLICES: usize = 8;
+
+/// Découpes d'un mur `(bande en plan, bas, haut)` : baies sur toute l'épaisseur (un haut cintré
+/// en tranches de largeur décroissante), niches depuis leur face.
+fn wall_cuts(f: &WallFrame, w: &plancraft_model::Wall) -> Vec<(Region, f64, f64)> {
+    let mut cuts = Vec::new();
+    for o in &w.openings {
+        let [s, e] = o.span();
+        let through = |a: f64, b: f64| ring_region(&f.rect(a, b, f.lo - 10.0, f.hi + 10.0));
+        match o.arch {
+            None => cuts.push((through(s, e), o.sill, o.head_height())),
+            Some(arch) => {
+                let spring = o.springing();
+                cuts.push((through(s, e), o.sill, spring));
+                let r = arch.radius(o.width);
+                let (c, cz) = ((s + e) / 2.0, o.head_height() - r);
+                for k in 0..ARCH_SLICES {
+                    let z0 = spring + arch.rise * k as f64 / ARCH_SLICES as f64;
+                    let z1 = spring + arch.rise * (k + 1) as f64 / ARCH_SLICES as f64;
+                    let zm = (z0 + z1) / 2.0 - cz;
+                    let half = (r * r - zm * zm).max(0.0).sqrt();
+                    cuts.push((through(c - half, c + half), z0, z1));
+                }
+            }
+        }
+    }
+    for n in &w.niches {
+        let [s, e] = n.span();
+        let [o1, o2] = plancraft_geom::niche_band(f, n);
+        let (o1, o2) = match n.side {
+            WallSide::Left => (o1, o2 + 10.0),
+            WallSide::Right => (o1 - 10.0, o2),
+        };
+        cuts.push((
+            ring_region(&f.rect(s, e, o1, o2)),
+            n.sill,
+            n.sill + n.height,
+        ));
+    }
+    cuts
+}
+
 /// Prisme d'une région de `base` à `base + height`, privé des baies `(bande, allège, linteau)` :
 /// tranches horizontales entre les hauteurs remarquables.
 fn pierced(part: &mut Part, region: &Region, cuts: &[(Region, f64, f64)], base: f64, height: f64) {
@@ -423,6 +457,10 @@ fn pierced(part: &mut Part, region: &Region, cuts: &[(Region, f64, f64)], base: 
 /// Menuiserie d'une baie : cadre et vitrage d'une fenêtre ; huisserie et vantail ouvert à 90°
 /// d'une porte battante.
 fn joinery(f: &WallFrame, o: &Opening, level: &Level, base: f64, parts: &mut Vec<Part>) {
+    // Ouverture libre (S03.6) : pas de menuiserie.
+    if o.kind.is_free() {
+        return;
+    }
     let [s, e] = o.span();
     let (z0, z1) = (base + o.sill, base + o.head_height());
     let fr = o.frame.max(MIN_FRAME).min((e - s) / 4.0);
@@ -916,6 +954,85 @@ fn worktops(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             }
             parts.push(panel);
         }
+    }
+}
+
+const APPLIANCE_STEEL: [u8; 4] = [178, 182, 186, 255];
+const APPLIANCE_DARK: [u8; 4] = [40, 40, 44, 255];
+
+/// Pavé `[lo, hi]` dans le repère local d'un appareil (z depuis `z0`).
+fn appliance_box(
+    part: &mut Part,
+    a: &plancraft_model::Appliance,
+    z0: f64,
+    lo: [f64; 3],
+    hi: [f64; 3],
+) {
+    let at = |x: f64, y: f64, z: f64| {
+        let q = plancraft_commands::appliance::to_level_a(a, [x, y]);
+        [q[0], q[1], z0 + z]
+    };
+    let v = [
+        at(lo[0], lo[1], lo[2]),
+        at(hi[0], lo[1], lo[2]),
+        at(hi[0], hi[1], lo[2]),
+        at(lo[0], hi[1], lo[2]),
+        at(lo[0], lo[1], hi[2]),
+        at(hi[0], lo[1], hi[2]),
+        at(hi[0], hi[1], hi[2]),
+        at(lo[0], hi[1], hi[2]),
+    ];
+    for [i, j, k, l] in [
+        [0, 3, 2, 1],
+        [4, 5, 6, 7],
+        [0, 1, 5, 4],
+        [1, 2, 6, 5],
+        [2, 3, 7, 6],
+        [3, 0, 4, 7],
+    ] {
+        part.quad(v[i], v[j], v[k], v[l]);
+    }
+}
+
+/// Électroménager (S10.3) : appareil debout ou en hauteur en pavé ; encastré, sa façade seule
+/// devant celle du meuble ; plaque en plaque sombre sur le plan ; évier en cuve sous le plan.
+fn appliances(_p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    use plancraft_model::ApplianceKind;
+    for a in &level.appliances {
+        let mut part = Part::new(a.id, level.id, "furniture", None);
+        let z0 = level.elevation + a.elevation;
+        let (w, d, h) = (a.width / 2.0, a.depth / 2.0, a.height);
+        match (a.kind, a.worktop_id.is_some(), a.host_cabinet_id.is_some()) {
+            (ApplianceKind::Hob, true, _) => {
+                part.rgba = Some(APPLIANCE_DARK);
+                appliance_box(&mut part, a, z0, [-w, -d, 0.0], [w, d, 6.0]);
+            }
+            (ApplianceKind::Sink, true, _) => {
+                part.rgba = Some(APPLIANCE_STEEL);
+                appliance_box(
+                    &mut part,
+                    a,
+                    z0,
+                    [-w + 40.0, -d + 40.0, 0.0],
+                    [w - 40.0, d - 40.0, 2.0],
+                );
+            }
+            (_, _, true) => {
+                part.rgba = Some(APPLIANCE_STEEL);
+                appliance_box(
+                    &mut part,
+                    a,
+                    z0,
+                    [-w + 2.0, d - FRONT, 0.0],
+                    [w - 2.0, d + 2.0, h],
+                );
+            }
+            _ => {
+                part.rgba = Some(APPLIANCE_STEEL);
+                appliance_box(&mut part, a, z0, [-w, -d, 0.0], [w, d, h]);
+            }
+        }
+        parts.push(part);
     }
 }
 

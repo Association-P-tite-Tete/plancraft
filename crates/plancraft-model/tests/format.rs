@@ -40,7 +40,9 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        sketch_blocks: Vec::new(),
         worktops: Vec::new(),
+        appliances: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -62,7 +64,9 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        sketch_blocks: Vec::new(),
         worktops: Vec::new(),
+        appliances: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -182,7 +186,9 @@ fn req05_aller_retour_par_proprietes() {
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
+                sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
+                appliances: Vec::new(),
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
             });
@@ -371,6 +377,7 @@ fn s03_1_migration_v2_vers_v3_preferences_et_murs() {
         category: Default::default(),
         linings: Vec::new(),
         openings: Vec::new(),
+        niches: Vec::new(),
     });
     let bytes = write_project(&p);
     let text = String::from_utf8(bytes.clone()).unwrap();
@@ -897,6 +904,7 @@ fn s12_1_calques_de_fond_et_migration() {
         visible: false,
         lines: vec![[[0.0, 10.0], [100.0, 10.0]]],
         vector: None,
+        calibrated: false,
     });
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -1565,6 +1573,7 @@ fn s12_4_fond_vectoriel_v37() {
                 },
             ],
         }),
+        calibrated: true,
     });
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -1866,10 +1875,115 @@ fn s15_4_toitures_v44() {
     assert_eq!(plancraft_model::v43_to_v44(v43.clone()).unwrap(), v43);
 }
 
-/// S15.1 : réglages par côté, lucarnes et fenêtres de toit (format v45), relus à l'identique ;
-/// une toiture simple n'écrit aucun de ces champs ; un fichier v44 n'a rien à réécrire.
+/// S10.3 : électroménager (format v45), relu à l'identique ; un fichier v44 n'a rien à réécrire.
 #[test]
-fn s15_1_toitures_par_pans_v45() {
+fn s10_3_electromenager_v45() {
+    use plancraft_model::{Appliance, ApplianceKind, ProjectId};
+    let mut p = sample();
+    p.levels[0].appliances.push(Appliance {
+        id: ProjectId::from_u128(301),
+        kind: ApplianceKind::Dishwasher,
+        point: [300.0, 285.0],
+        rotation_deg: 0.0,
+        width: 600.0,
+        depth: 570.0,
+        height: 820.0,
+        elevation: 0.0,
+        host_cabinet_id: Some(ProjectId::from_u128(302)),
+        worktop_id: None,
+        cutout_id: None,
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let a = &v["levels"][0]["appliances"][0];
+    assert_eq!(a["kind"], "dishwasher");
+    assert!(a.get("elevation").is_none(), "nul omis");
+    let v44 = json!({"levels": []});
+    assert_eq!(plancraft_model::v44_to_v45(v44.clone()).unwrap(), v44);
+}
+
+/// S13.1 : fond de plan calé (format v46) relu à l'identique ; la migration v45 → v46 marque
+/// calés les calques déjà mis à l'échelle et les fonds vectoriels.
+#[test]
+fn s13_1_fond_cale_v46() {
+    let mut p = sample();
+    p.levels[0].underlays.push(plancraft_model::Underlay {
+        id: plancraft_model::ProjectId::from_u128(93),
+        name: None,
+        asset_id: "ef".repeat(32),
+        page: None,
+        width_px: 100,
+        height_px: 80,
+        mm_per_px: 20.0,
+        rotation_deg: 0.0,
+        offset: [0.0, 1600.0],
+        opacity: 0.5,
+        locked: false,
+        visible: true,
+        lines: Vec::new(),
+        vector: None,
+        calibrated: true,
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["levels"][0]["underlays"][0]["calibrated"], true);
+
+    let v45 = json!({"levels": [{"underlays": [
+        {"mm_per_px": 10.0},
+        {"mm_per_px": 16.5},
+        {"mm_per_px": 10.0, "vector": {"mm_per_unit": 1.0, "layers": []}}
+    ]}]});
+    let v46 = plancraft_model::v45_to_v46(v45).unwrap();
+    let u = &v46["levels"][0]["underlays"];
+    assert!(
+        u[0].get("calibrated").is_none(),
+        "échelle d'import : non calé"
+    );
+    assert_eq!(u[1]["calibrated"], true);
+    assert_eq!(u[2]["calibrated"], true);
+}
+
+/// S13.3 : variantes d'aménagement, champ facultatif ; un fichier v46 n'a rien à réécrire.
+#[test]
+fn s13_3_variantes_v47() {
+    let v46 = json!({"levels": []});
+    assert_eq!(plancraft_model::v46_to_v47(v46.clone()).unwrap(), v46);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p).unwrap().get("variants").is_none(),
+        "vide omis"
+    );
+    let main = p.id;
+    p.variants.list.push(plancraft_model::variant::Variant {
+        id: id(70),
+        name: "B".into(),
+        overrides: Default::default(),
+    });
+    let back: Project = serde_json::from_value(serde_json::to_value(&p).unwrap()).unwrap();
+    assert_eq!(back, p);
+    assert_eq!(plancraft_model::variant::active(&back), main);
+}
+
+/// S03.6 : ouvertures libres, hauts cintrés, linteaux et niches ; champs facultatifs, un fichier
+/// v47 n'a rien à réécrire.
+#[test]
+fn s03_6_ouvertures_libres_v48() {
+    let v47 = json!({"levels": []});
+    assert_eq!(plancraft_model::v47_to_v48(v47.clone()).unwrap(), v47);
+    let a = plancraft_model::Arch { rise: 300.0 };
+    assert!((a.radius(1200.0) - 750.0).abs() < 1e-9);
+    // Plein cintre : demi-disque.
+    let half = plancraft_model::Arch { rise: 600.0 };
+    let disc = std::f64::consts::PI * 600.0 * 600.0 / 2.0;
+    assert!((half.segment_area(1200.0) - disc).abs() < 1e-6);
+}
+
+/// S15.1 : réglages par côté, lucarnes et fenêtres de toit (format v49), relus à l'identique ;
+/// une toiture simple n'écrit aucun de ces champs ; un fichier v48 n'a rien à réécrire.
+#[test]
+fn s15_1_toitures_par_pans_v49() {
     use plancraft_model::{
         Dormer, DormerKind, ProjectId, Roof, RoofEdge, RoofEdgeKind, RoofShape, RoofWindow,
     };
@@ -1932,14 +2046,33 @@ fn s15_1_toitures_par_pans_v45() {
     assert_eq!(r["edges"][1]["kind"], "gable");
     assert_eq!(r["dormers"][0]["kind"], "shed");
     assert!(r["edges"][0].get("verge_overhang").is_none(), "absent omis");
-    let v44 = json!({"levels": []});
-    assert_eq!(plancraft_model::v44_to_v45(v44.clone()).unwrap(), v44);
+    let v48 = json!({"levels": []});
+    assert_eq!(plancraft_model::v48_to_v49(v48.clone()).unwrap(), v48);
 }
 
-/// S15.2 : charpente d'une toiture (format v46), relue à l'identique ; sans charpente, rien
-/// d'écrit ; un fichier v45 n'a rien à réécrire.
+/// S13.6 : blocs d'esquisse (format v50), relus à l'identique ; un fichier v49 n'a rien à réécrire.
 #[test]
-fn s15_2_charpente_v46() {
+fn s13_6_esquisse_v50() {
+    use plancraft_model::{ProjectId, RoomUsage, SketchBlock};
+    let mut p = sample();
+    p.levels[0].sketch_blocks.push(SketchBlock {
+        id: ProjectId::from_u128(401),
+        name: "Séjour".into(),
+        polygon: vec![[0.0, 0.0], [5000.0, 0.0], [5000.0, 4000.0], [0.0, 4000.0]],
+        usage: Some(RoomUsage::Living),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["levels"][0]["sketch_blocks"][0]["usage"], "living");
+    let v49 = json!({"levels": []});
+    assert_eq!(plancraft_model::v49_to_v50(v49.clone()).unwrap(), v49);
+}
+
+/// S15.2 : charpente d'une toiture (format v51), relue à l'identique ; sans charpente, rien
+/// d'écrit ; un fichier v50 n'a rien à réécrire.
+#[test]
+fn s15_2_charpente_v51() {
     use plancraft_model::{
         Framing, FramingSections, FramingSystem, ProjectId, Roof, RoofShape, TimberSection,
     };
@@ -1982,6 +2115,6 @@ fn s15_2_charpente_v46() {
     assert_eq!(f["system"], "traditional");
     assert_eq!(f["sections"]["rafter"]["height"], 175.0);
     assert!(f["sections"].get("purlin").is_none());
-    let v45 = json!({"levels": []});
-    assert_eq!(plancraft_model::v45_to_v46(v45.clone()).unwrap(), v45);
+    let v50 = json!({"levels": []});
+    assert_eq!(plancraft_model::v50_to_v51(v50.clone()).unwrap(), v50);
 }

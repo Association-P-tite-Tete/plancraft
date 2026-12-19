@@ -145,7 +145,7 @@ pub fn is_base(c: &Cabinet) -> bool {
 }
 
 /// Point du niveau `p` dans le repère local du meuble `c` (+y = devant).
-fn local(c: &Cabinet, p: Point) -> Point {
+pub(crate) fn local(c: &Cabinet, p: Point) -> Point {
     let up = crate::object::front(c.rotation_deg);
     let right = [up[1], -up[0]];
     let d = sub(p, c.point);
@@ -697,7 +697,7 @@ fn worktop_not_found(id: ProjectId) -> CommandError {
         .at("/worktop_id")
 }
 
-fn find(p: &Project, id: ProjectId) -> Result<(usize, usize), CommandError> {
+pub(crate) fn find(p: &Project, id: ProjectId) -> Result<(usize, usize), CommandError> {
     p.levels
         .iter()
         .enumerate()
@@ -711,7 +711,7 @@ fn find(p: &Project, id: ProjectId) -> Result<(usize, usize), CommandError> {
 }
 
 /// Identifiant déjà pris par un plan, une découpe ou une crédence.
-fn taken(p: &Project, id: ProjectId) -> bool {
+pub(crate) fn taken(p: &Project, id: ProjectId) -> bool {
     p.levels.iter().flat_map(|l| &l.worktops).any(|w| {
         w.id == id
             || w.cutouts.iter().any(|c| c.id == id)
@@ -1194,48 +1194,21 @@ impl Mutation<Workspace> for CutoutAdd {
         if taken(p, id) {
             return Err(invalid(Self::NAME, "/cutout_id"));
         }
-        let level = &p.levels[li];
-        let w = &level.worktops[wi];
-        let rotation_deg = input.rotation_deg.unwrap_or_else(|| {
-            let cabs = covered(level, w);
-            cabs.iter()
-                .find(|c| {
-                    let q = local(c, input.center);
-                    q[0].abs() <= c.width / 2.0
-                        && q[1] >= -c.depth / 2.0
-                        && q[1] <= c.depth / 2.0 + w.front_overhang
-                })
-                .or_else(|| {
-                    cabs.iter().min_by(|a, b| {
-                        len(sub(a.point, input.center)).total_cmp(&len(sub(b.point, input.center)))
-                    })
-                })
-                .map_or(0.0, |c| c.rotation_deg)
-        });
-        let cutout = Cutout {
-            id,
-            kind: input.kind,
-            center: input.center,
-            width: input.width,
-            depth: input.depth,
-            rotation_deg,
-        };
-        let outline = geometry(level, &p.wall_types, w).outline;
-        if area(&difference(&ring_region(&cutout_rect(&cutout)), &outline)) > 1.0 {
-            return Err(CommandError::new("cutout_outside_worktop")
-                .param("worktop_id", w.id.to_string())
-                .at("/center"));
-        }
-        let level_id = level.id;
+        let level_id = p.levels[li].id;
         let before = p.levels[li].worktops.clone();
-        let polygon = ring_out(&cutout_rect(&cutout));
-        p.levels[li].worktops[wi].cutouts.push(cutout);
-        let level = &p.levels[li];
-        let warnings = geometry(level, &p.wall_types, &level.worktops[wi])
-            .warnings
-            .into_iter()
-            .filter(|x| x.cutout_id == Some(id))
-            .collect();
+        let (polygon, warnings) = add_cutout(
+            p,
+            (li, wi),
+            Cutout {
+                id,
+                kind: input.kind,
+                center: input.center,
+                width: input.width,
+                depth: input.depth,
+                rotation_deg: 0.0,
+            },
+            input.rotation_deg,
+        )?;
         Ok(Done {
             output: CutoutOutput {
                 cutout_id: id,
@@ -1251,6 +1224,51 @@ impl Mutation<Workspace> for CutoutAdd {
         v["cutout_id"] = Value::String(output.cutout_id.to_string());
         v
     }
+}
+
+/// Perce le plan `wi` du niveau `li` de la découpe `c` (orientation `rotation`, sinon celle du
+/// meuble sous son centre) : `cutout_outside_worktop` si elle sort du plan. Rend ses coins et ses
+/// avertissements.
+pub(crate) fn add_cutout(
+    p: &mut Project,
+    (li, wi): (usize, usize),
+    mut c: Cutout,
+    rotation: Option<f64>,
+) -> Result<(Vec<[f64; 2]>, Vec<WorktopWarning>), CommandError> {
+    let level = &p.levels[li];
+    let w = &level.worktops[wi];
+    c.rotation_deg = rotation.unwrap_or_else(|| {
+        let cabs = covered(level, w);
+        cabs.iter()
+            .find(|k| {
+                let q = local(k, c.center);
+                q[0].abs() <= k.width / 2.0
+                    && q[1] >= -k.depth / 2.0
+                    && q[1] <= k.depth / 2.0 + w.front_overhang
+            })
+            .or_else(|| {
+                cabs.iter().min_by(|a, b| {
+                    len(sub(a.point, c.center)).total_cmp(&len(sub(b.point, c.center)))
+                })
+            })
+            .map_or(0.0, |k| k.rotation_deg)
+    });
+    let outline = geometry(level, &p.wall_types, w).outline;
+    if area(&difference(&ring_region(&cutout_rect(&c)), &outline)) > 1.0 {
+        return Err(CommandError::new("cutout_outside_worktop")
+            .param("worktop_id", w.id.to_string())
+            .at("/center"));
+    }
+    let id = c.id;
+    let polygon = ring_out(&cutout_rect(&c));
+    p.levels[li].worktops[wi].cutouts.push(c);
+    let level = &p.levels[li];
+    let warnings = geometry(level, &p.wall_types, &level.worktops[wi])
+        .warnings
+        .into_iter()
+        .filter(|x| x.cutout_id == Some(id))
+        .collect();
+    Ok((polygon, warnings))
 }
 
 // --- kitchen.cutout.delete -------------------------------------------------------------------

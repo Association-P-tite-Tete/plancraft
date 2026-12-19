@@ -265,6 +265,9 @@ fn req14_assistant_calls_reach_the_log_and_the_view() {
         (last.command.as_str(), last.origin),
         ("wall.create", LogOrigin::Mcp)
     );
+    // S14.11/REQ-02 : l'opération de l'assistant porte son étiquette dans le journal.
+    let op = &d.journal_rows(0, 1)[0];
+    assert_eq!((op.command.as_str(), op.origin), ("wall.create", "agent"));
     assert!(d.generation() > g0);
     d.stop_bridge(bridge);
 }
@@ -494,4 +497,267 @@ fn s14_7_theme_sans_recharger() {
     assert!(s.contains_key("theme-dark") && s.contains_key("menu-view-theme"));
     // Nouvelle session : thème conservé.
     assert_eq!(app(&dir).status().theme, "dark");
+}
+
+/// S13.3/REQ-05 : sélecteur de variante et comparaison de 2 à 4 variantes côte à côte.
+#[test]
+fn s13_3_variantes_dans_l_interface() {
+    let _g = gpu();
+    let dir = Dir::new("variantes");
+    let mut d = app(&dir);
+    d.new_project("Variantes").unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    let main = d.variants().unwrap()["variants"][0]["variant_id"].clone();
+    assert_eq!(
+        d.variants().unwrap()["variants"].as_array().unwrap().len(),
+        1
+    );
+    let mut ids = vec![main.as_str().unwrap().to_owned()];
+    for name in ["Option A", "Option B"] {
+        let out = d
+            .execute("variant.create", json!({ "doc": doc, "name": name }))
+            .unwrap();
+        ids.push(out["variant_id"].as_str().unwrap().to_owned());
+    }
+
+    // Bascule depuis l'interface : la variante devient la courante, l'annulation revient.
+    d.switch_variant(&ids[1]).unwrap();
+    let list = d.variants().unwrap();
+    let active: Vec<&str> = list["variants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|v| v["active"] == json!(true))
+        .map(|v| v["variant_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(active, [ids[1].as_str()]);
+    d.undo().unwrap();
+    assert_eq!(d.variants().unwrap()["variants"][0]["active"], json!(true));
+
+    // Côte à côte : 3 variantes, indicateurs pour chacune.
+    let out = d.compare_variants(&ids, 320, 240).unwrap();
+    let figures = out["variants"].as_array().unwrap();
+    assert_eq!(figures.len(), 3);
+    for (f, id) in figures.iter().zip(&ids) {
+        assert_eq!(f["variant_id"], json!(id));
+        assert!(f["floor_mm2"].is_number());
+        assert!(f["rooms"].is_number());
+    }
+    // 1 ou 5 variantes : refusé.
+    assert_eq!(
+        d.compare_variants(&ids[..1], 320, 240).unwrap_err().code,
+        "invalid_input"
+    );
+    let five = vec![ids[0].clone(); 5];
+    assert_eq!(
+        d.compare_variants(&five, 320, 240).unwrap_err().code,
+        "invalid_input"
+    );
+    assert!(d.strings().contains_key("variant-compare-title"));
+}
+
+/// S14.6 : « Remplacer partout » depuis la sélection, puis annulation en une fois.
+#[test]
+fn s14_6_remplacer_partout_depuis_la_selection() {
+    let _g = gpu();
+    let dir = Dir::new("remplacer");
+    let mut d = app(&dir);
+    draw_wall(&mut d);
+    let doc = d.doc().unwrap().to_owned();
+    let wall = walls(&mut d)[0]["wall_id"].as_str().unwrap().to_owned();
+    let mut doors = Vec::new();
+    for offset in [400.0, 1600.0, 2800.0] {
+        let out = d
+            .execute(
+                "door.place",
+                json!({"doc": doc, "wall_id": wall, "offset": offset, "width": 830,
+                       "height": 2040, "kind": "swing", "hinge_side": "end", "opens_to": "left"}),
+            )
+            .expect("door.place");
+        doors.push(out["opening_id"].as_str().unwrap().to_owned());
+    }
+    d.execute(
+        "door.place",
+        json!({"doc": doc, "wall_id": wall, "offset": 3500.0, "width": 730,
+              "height": 2040, "kind": "swing", "hinge_side": "end", "opens_to": "left"}),
+    )
+    .ok();
+    d.execute(
+        "selection.set",
+        json!({"doc": doc, "object_ids": [doors[0]]}),
+    )
+    .unwrap();
+
+    let opts = d.replace_options().unwrap().expect("options");
+    assert_eq!(opts.category, "door");
+    assert_eq!(opts.count, 3);
+    assert_eq!(opts.source.model_id, "opening:swing:830x2040");
+    assert_eq!(opts.source.name, "Battante 830 × 2040");
+
+    let out = d.replace_all("opening:swing:930x2040", "project").unwrap();
+    assert_eq!(out["replaced"], 3);
+    let widths = |d: &mut Desktop| {
+        let out = d.execute("opening.list", json!({ "doc": doc })).unwrap();
+        out["openings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|o| doors.iter().any(|id| o["opening_id"] == *id))
+            .map(|o| o["width"].as_f64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(widths(&mut d), vec![930.0; 3]);
+    d.undo().unwrap();
+    assert_eq!(widths(&mut d), vec![830.0; 3]);
+
+    // Sans sélection : rien à proposer, et une erreur traduite.
+    d.execute("selection.set", json!({"doc": doc, "object_ids": []}))
+        .unwrap();
+    assert!(d.replace_options().unwrap().is_none());
+    let e = d
+        .replace_all("opening:swing:930x2040", "project")
+        .unwrap_err();
+    assert_eq!(e.message, "Sélectionner un objet ou une ouverture.");
+}
+
+/// S14.21 : vignette en volume demandée par le panneau Bibliothèque.
+#[test]
+fn s14_21_vignette_du_panneau() {
+    let dir = Dir::new("vignettes");
+    let mut d = app(&dir);
+    let out = d.thumbnail("washbasin", 64).unwrap();
+    assert_eq!(out["source"], "drawn");
+    assert!(out["png_base64"]
+        .as_str()
+        .unwrap()
+        .starts_with("iVBORw0KGgo"));
+    assert_eq!(
+        d.thumbnail("inconnu", 64).unwrap_err().code,
+        "item_not_found"
+    );
+}
+
+#[test]
+fn s14_12_legende_des_phases() {
+    let _g = gpu();
+    let dir = Dir::new("phases");
+    let mut d = app(&dir);
+    d.new_project("Phases").unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    let level = d.levels().unwrap()["active"].clone();
+    let p = d.status().phases.expect("légende");
+    assert!(!p.shown, "projet vide : légende repliée");
+    let ids = d
+        .execute(
+            "wall.create",
+            json!({ "doc": doc, "level_id": level, "points": [[0.0, 0.0], [4000.0, 0.0], [4000.0, 3000.0]] }),
+        )
+        .unwrap()["wall_ids"]
+        .clone();
+    // Tout existant : légende repliée (REQ-01).
+    d.execute(
+        "phase.set",
+        json!({ "doc": doc, "object_ids": ids, "created": "existing" }),
+    )
+    .unwrap();
+    let p = d.status().phases.unwrap();
+    assert!(!p.shown);
+    assert_eq!(p.states[0].count, 2);
+    // Une cloison démolie : légende dépliée, jaune contourné à l'encre.
+    d.execute(
+        "phase.demolish",
+        json!({ "doc": doc, "object_ids": [ids[1]] }),
+    )
+    .unwrap();
+    let p = d.status().phases.unwrap();
+    assert!(p.shown);
+    let demolished = p.states.iter().find(|s| s.state == "demolished").unwrap();
+    assert_eq!(
+        (
+            demolished.count,
+            demolished.line.as_str(),
+            demolished.ink_outline
+        ),
+        (1, "dashed", true)
+    );
+    // REQ-03 : couleur réglée dans le projet.
+    d.execute(
+        "phase.style",
+        json!({ "doc": doc, "state": "new", "color": "#0000AA" }),
+    )
+    .unwrap();
+    let p = d.status().phases.unwrap();
+    assert_eq!(p.states[2].color, "#0000AA");
+    // REQ-04 : bascule de la vue par phase.view.
+    d.set_view_phase(Some("demolition")).unwrap();
+    assert_eq!(d.status().phases.unwrap().view_phase, Some("demolition"));
+    render(&mut d);
+    d.set_view_phase(None).unwrap();
+    assert_eq!(d.status().phases.unwrap().view_phase, None);
+    // REQ-05 : outil de création actif → état de l'objet créé.
+    assert_eq!(d.status().tool_state, None);
+    d.set_tool("wall").unwrap();
+    assert_eq!(d.status().tool_state, Some("new"));
+    d.set_tool("select").unwrap();
+    // REQ-06 : état de l'objet sélectionné dans l'inspecteur.
+    d.execute(
+        "selection.set",
+        json!({ "doc": doc, "object_ids": [ids[1]] }),
+    )
+    .unwrap();
+    assert_eq!(d.inspector().unwrap().unwrap().phase, Some("demolished"));
+    assert!(d.strings().contains_key("legend-phase-demolished"));
+}
+
+#[test]
+fn s14_11_journal_survol_et_retour_cible() {
+    let _g = gpu();
+    let dir = Dir::new("journal");
+    let mut d = app(&dir);
+    d.new_project("Journal").unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    let level = d.levels().unwrap()["active"].clone();
+    let mut ids = Vec::new();
+    for i in 0..3 {
+        let y = 3000.0 * f64::from(i);
+        let out = d
+            .execute(
+                "wall.create",
+                json!({ "doc": doc, "level_id": level, "points": [[0.0, y], [4000.0, y]] }),
+            )
+            .unwrap();
+        ids.push(out["wall_ids"][0].as_str().unwrap().to_owned());
+    }
+    // REQ-01 : la plus récente en tête, commande, résumé traduit, origine.
+    let rows = d.journal_rows(0, 100);
+    assert_eq!(rows.len(), 3);
+    assert_eq!(d.status().history_len, 3);
+    assert!(rows
+        .iter()
+        .all(|r| r.command == "wall.create" && r.origin == "user"));
+    assert_eq!(
+        rows[0].summary,
+        "Trace des murs droits suivant une ligne de points"
+    );
+    // REQ-06 : survol de la deuxième opération → son mur est surligné.
+    let hovered = d.hover_op(Some(&rows[1].op_id));
+    assert!(hovered.iter().any(|h| h.to_string() == ids[1]));
+    assert!(!hovered.iter().any(|h| h.to_string() == ids[0]));
+    render(&mut d);
+    assert!(d.hover_op(None).is_empty());
+    // REQ-04 : revenir à la première opération : il reste un mur.
+    let first = rows[2].op_id.clone();
+    let out = d.undo_to(&first).unwrap();
+    assert_eq!(out["undone"].as_array().unwrap().len(), 2);
+    assert_eq!(walls(&mut d).len(), 1);
+    let rows = d.journal_rows(0, 100);
+    assert_eq!(
+        rows.iter().map(|r| r.undone).collect::<Vec<_>>(),
+        [true, true, false]
+    );
+    assert_eq!(d.status().history_applied, 1);
+    // REQ-05 : opération inconnue, rien n'est annulé.
+    assert_eq!(d.undo_to("inconnu").unwrap_err().code, "op_not_found");
+    assert_eq!(walls(&mut d).len(), 1);
+    assert!(d.strings().contains_key("journal-back-here"));
 }

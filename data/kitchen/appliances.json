@@ -1,0 +1,28 @@
+{
+  "comment": "Électroménager (S10.3) : dimensions par défaut, pose (worktop : sur le plan de travail avec découpe ; cabinet : encastré dans un meuble ; free : pose libre), découpe, porte (side : battante, drop : abattante ; depth = débattement devant l'appareil) et besoins électriques et en eau pour S10.4 (device : type d'appareil électrique ; circuit : usage du circuit ; fixture : type d'appareil sanitaire ; height : hauteur de pose par défaut du point). Valeurs courantes décrites par le projet ; recommandations d'ergonomie réglables, sans portée réglementaire. Services (S10.4) : match_distance = distance en plan au plus entre un appareil et le point qui couvre son besoin ; worktop_outlet_height = hauteur des prises posées au-dessus du plan de travail ; cutout_band = marge en hauteur autour du plan où un point dans une découpe est signalé. Le nombre réglementaire de prises est contrôlé par S08.4. Toutes les mesures en mm.",
+  "ergonomics": {"clearance": 900, "triangle": [3600, 6600]},
+  "services": {"match_distance": 1000, "worktop_outlet_height": 1100, "cutout_band": 100},
+  "appliances": [
+    {"kind": "hob", "mount": "worktop", "width": 600, "depth": 520, "height": 50, "cutout": [560, 490],
+     "needs": {"electrical": {"device": "hob", "circuit": "cooking", "height": 150}}},
+    {"kind": "oven", "mount": "cabinet", "width": 595, "depth": 550, "height": 595, "tall_elevation": 900,
+     "door": {"swing": "drop", "depth": 500},
+     "needs": {"electrical": {"device": "oven", "circuit": "oven", "height": 150}}},
+    {"kind": "microwave", "mount": "cabinet", "width": 595, "depth": 400, "height": 380, "tall_elevation": 1500,
+     "door": {"swing": "side", "depth": 300},
+     "needs": {"electrical": {"device": "socket", "circuit": "sockets", "height": 1100}}},
+    {"kind": "hood", "mount": "free", "width": 600, "depth": 500, "height": 150, "elevation": 1650,
+     "needs": {"electrical": {"device": "cable_outlet", "circuit": "other", "height": 2000}}},
+    {"kind": "fridge", "mount": "free", "width": 600, "depth": 650, "height": 1850,
+     "door": {"swing": "side", "depth": 600},
+     "needs": {"electrical": {"device": "socket", "circuit": "sockets", "height": 200}}},
+    {"kind": "freezer", "mount": "free", "width": 600, "depth": 650, "height": 850,
+     "door": {"swing": "side", "depth": 600},
+     "needs": {"electrical": {"device": "socket", "circuit": "freezer", "height": 200}}},
+    {"kind": "dishwasher", "mount": "cabinet", "width": 600, "depth": 570, "height": 820,
+     "door": {"swing": "drop", "depth": 600},
+     "needs": {"electrical": {"device": "dishwasher", "circuit": "dishwasher", "height": 150}, "water": {"fixture": "dishwasher"}}},
+    {"kind": "sink", "mount": "worktop", "width": 800, "depth": 500, "height": 200, "cutout": [780, 480],
+     "needs": {"water": {"fixture": "sink"}}}
+  ]
+}

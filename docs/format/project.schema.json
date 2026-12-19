@@ -127,6 +127,146 @@
         }
       ]
     },
+    "Appliance": {
+      "additionalProperties": false,
+      "description": "Appareil électroménager (S10.3) : boîte paramétrique. Repère local : origine au centre de\nl'emprise ; +y = devant. Encastré dans un meuble, il en suit la position ; posé sur un plan\nde travail (plaque, évier), il est lié à sa découpe.",
+      "properties": {
+        "cutout_id": {
+          "description": "Découpe liée du plan de travail.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "depth": {
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "elevation": {
+          "description": "Hauteur du dessous au-dessus du sol fini, en mm.",
+          "format": "double",
+          "type": "number"
+        },
+        "height": {
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "host_cabinet_id": {
+          "description": "Meuble hôte (encastrement).",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ApplianceKind"
+        },
+        "point": {
+          "description": "Centre de l'emprise en plan, en mm dans le repère du niveau.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "rotation_deg": {
+          "description": "Orientation en degrés : à 0°, le devant regarde vers +y.",
+          "format": "double",
+          "type": "number"
+        },
+        "width": {
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "worktop_id": {
+          "description": "Plan de travail qui le porte.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "point",
+        "width",
+        "depth",
+        "height"
+      ],
+      "type": "object"
+    },
+    "ApplianceKind": {
+      "description": "Type d'appareil électroménager (S10.3).",
+      "oneOf": [
+        {
+          "enum": [
+            "oven",
+            "microwave"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "hob",
+          "description": "Plaque de cuisson.",
+          "type": "string"
+        },
+        {
+          "const": "hood",
+          "description": "Hotte.",
+          "type": "string"
+        },
+        {
+          "const": "fridge",
+          "description": "Réfrigérateur.",
+          "type": "string"
+        },
+        {
+          "const": "freezer",
+          "description": "Congélateur.",
+          "type": "string"
+        },
+        {
+          "const": "dishwasher",
+          "description": "Lave-vaisselle.",
+          "type": "string"
+        },
+        {
+          "const": "sink",
+          "description": "Évier.",
+          "type": "string"
+        }
+      ]
+    },
+    "Arch": {
+      "additionalProperties": false,
+      "description": "Haut cintré d'une ouverture (S03.6) : arc de cercle passant par les deux bords du tableau à la\nhauteur `height - rise` et par le sommet à `height`.",
+      "properties": {
+        "rise": {
+          "description": "Flèche en mm : hauteur de l'arc au-dessus des naissances (au plus la demi-largeur).",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "rise"
+      ],
+      "type": "object"
+    },
     "AreaUnit": {
       "description": "Unité de surface affichée.",
       "enum": [
@@ -1424,6 +1564,27 @@
         }
       ]
     },
+    "Entry": {
+      "description": "Différence d'une entrée avec la principale.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "L'entrée vaut cette valeur dans la variante.",
+          "properties": {
+            "set": true
+          },
+          "required": [
+            "set"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "removed",
+          "description": "L'entrée n'existe pas dans la variante (élément supprimé, champ absent).",
+          "type": "string"
+        }
+      ]
+    },
     "Finishes": {
       "additionalProperties": false,
       "description": "Affectations de finitions (S06.7/REQ-03, REQ-04), du moins au plus précis. Les matériaux\nsont désignés par leur identifiant (bibliothèque ou projet).",
@@ -2054,6 +2215,13 @@
       "additionalProperties": false,
       "description": "Niveau du projet. Un demi-niveau est un niveau ordinaire à altitude intermédiaire.",
       "properties": {
+        "appliances": {
+          "description": "Électroménager du niveau (S10.3) : dans un meuble, sur un plan de travail ou en pose libre.",
+          "items": {
+            "$ref": "#/$defs/Appliance"
+          },
+          "type": "array"
+        },
         "cabinets": {
           "description": "Meubles de cuisine du niveau (S10.1) : caissons paramétriques et fileurs.",
           "items": {
@@ -2124,6 +2292,13 @@
           "description": "Pièces du niveau (S05.1), recalculées depuis les murs ; nom, usage et couleur sont\nsaisis.",
           "items": {
             "$ref": "#/$defs/Room"
+          },
+          "type": "array"
+        },
+        "sketch_blocks": {
+          "description": "Blocs de pièces de l'esquisse (S13.6) : contours intérieurs, à convertir en murs et\npièces par `sketch.convert`.",
+          "items": {
+            "$ref": "#/$defs/SketchBlock"
           },
           "type": "array"
         },
@@ -2317,6 +2492,29 @@
           "type": "string"
         }
       ]
+    },
+    "Lintel": {
+      "additionalProperties": false,
+      "description": "Linteau au-dessus d'une ouverture (S03.6/REQ-04), sur toute l'épaisseur du mur.",
+      "properties": {
+        "bearing": {
+          "description": "Appui en mm de chaque côté du tableau.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "height": {
+          "description": "Hauteur du linteau en mm.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "height",
+        "bearing"
+      ],
+      "type": "object"
     },
     "LocaleField": {
       "description": "Champ du profil pays.",
@@ -2533,6 +2731,60 @@
       ],
       "type": "object"
     },
+    "Niche": {
+      "additionalProperties": false,
+      "description": "Niche creusée dans une face de mur (S03.6/REQ-03), sur une profondeur inférieure à\nl'épaisseur du mur.",
+      "properties": {
+        "depth": {
+          "description": "Profondeur en mm depuis la face du mur.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "height": {
+          "description": "Hauteur en mm.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "offset": {
+          "description": "Distance en mm entre le départ de la ligne tracée du mur et le bord de la niche.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "side": {
+          "$ref": "#/$defs/WallSide",
+          "description": "Face creusée, dans le sens du tracé."
+        },
+        "sill": {
+          "description": "Hauteur du fond de niche en mm depuis le plancher fini du niveau.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "width": {
+          "description": "Largeur en mm.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "side",
+        "offset",
+        "width",
+        "height",
+        "depth"
+      ],
+      "type": "object"
+    },
     "ObjectPhase": {
       "additionalProperties": false,
       "description": "Phase d'un objet (S16.2) : création, démolition, caractère provisoire (étaiement,\nprotection).",
@@ -2558,6 +2810,17 @@
       "additionalProperties": false,
       "description": "Ouverture percée dans un mur (S03.4).",
       "properties": {
+        "arch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Arch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Haut cintré (S03.6/REQ-02) ; absent : rectangulaire."
+        },
         "frame": {
           "description": "Épaisseur d'huisserie en mm, de chaque côté du tableau (0 : sans huisserie).",
           "format": "double",
@@ -2581,6 +2844,17 @@
         },
         "kind": {
           "$ref": "#/$defs/OpeningKind"
+        },
+        "lintel": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Lintel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Linteau dessiné en coupe et en élévation (S03.6/REQ-04)."
         },
         "offset": {
           "description": "Distance en mm entre le départ de la ligne tracée du mur et le bord du tableau.",
@@ -2688,6 +2962,11 @@
         {
           "const": "french_door",
           "description": "Porte-fenêtre à deux vantaux, allège nulle.",
+          "type": "string"
+        },
+        {
+          "const": "free",
+          "description": "Ouverture libre, sans menuiserie (S03.6) : passage, baie de mur porteur, trémie murale.",
           "type": "string"
         }
       ]
@@ -4323,6 +4602,50 @@
       },
       "type": "object"
     },
+    "SketchBlock": {
+      "additionalProperties": false,
+      "description": "Bloc de pièce d'une esquisse (S13.6) : contour intérieur orthogonal d'une future pièce.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "description": "Nom donné à la pièce (« Séjour »).",
+          "type": "string"
+        },
+        "polygon": {
+          "description": "Contour intérieur `[x, y]` en mm, côtés horizontaux ou verticaux.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoomUsage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Usage donné à la pièce."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "polygon"
+      ],
+      "type": "object"
+    },
     "Slab": {
       "additionalProperties": false,
       "description": "Plancher d'un niveau (S04.1).",
@@ -4770,6 +5093,10 @@
           "description": "Ressource du projet (empreinte SHA-256) : image PNG, JPEG, WebP ou document PDF.",
           "type": "string"
         },
+        "calibrated": {
+          "description": "Calé à l'échelle (S13.1) : par `underlay.calibrate`, par une échelle donnée à l'import ou\nà la mise à jour, ou fond vectoriel DXF (mis à l'échelle par ses unités). Un fond non calé\nne se décalque pas.",
+          "type": "boolean"
+        },
         "height_px": {
           "description": "Hauteur de l'image en pixels.",
           "format": "uint32",
@@ -4894,6 +5221,68 @@
           "type": "string"
         }
       ]
+    },
+    "Variant": {
+      "additionalProperties": false,
+      "description": "Variante autre que la principale.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "description": "Nom affiché (« B — cuisine ouverte »).",
+          "type": "string"
+        },
+        "overrides": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Entry"
+          },
+          "description": "Différences avec la principale, par chemin d'entrée ; vide tant que la variante est\ncourante (ses différences sont alors dans le corps du projet).",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Variants": {
+      "additionalProperties": false,
+      "description": "Variantes du projet.",
+      "properties": {
+        "active": {
+          "description": "Variante courante, montrée et éditée ; absente : la principale.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "list": {
+          "description": "Autres variantes, dans l'ordre de création.",
+          "items": {
+            "$ref": "#/$defs/Variant"
+          },
+          "type": "array"
+        },
+        "main_name": {
+          "description": "Nom de la variante principale ; absent : nom par défaut dans la langue de l'interface.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "main_patch": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Entry"
+          },
+          "description": "Version principale des entrées modifiées par la variante courante (vide si la courante\nest la principale).",
+          "type": "object"
+        }
+      },
+      "type": "object"
     },
     "VectorLayer": {
       "description": "Calque d'un fond vectoriel.",
@@ -5146,6 +5535,13 @@
           "description": "Doublages posés contre ses faces (S03.3) : ils suivent le mur et disparaissent avec lui.",
           "items": {
             "$ref": "#/$defs/Lining"
+          },
+          "type": "array"
+        },
+        "niches": {
+          "description": "Niches creusées dans une face du mur (S03.6), repérées comme les ouvertures.",
+          "items": {
+            "$ref": "#/$defs/Niche"
           },
           "type": "array"
         },
@@ -5617,6 +6013,10 @@
     "site": {
       "$ref": "#/$defs/Site",
       "description": "Terrain du projet (S20.1) : contour de la parcelle, nord, altitudes NGF ; absent : aucun\nterrain saisi."
+    },
+    "variants": {
+      "$ref": "#/$defs/Variants",
+      "description": "Variantes d'aménagement (S13.3) : différences des autres variantes avec la principale ;\nle reste du projet est la variante courante."
     },
     "views": {
       "description": "Vues enregistrées (S06.6) : niveau, calques visibles, phase, échelle, style et cadrage,\nréappliqués à la demande ; elles dessinent toujours l'état courant du modèle (REQ-07).",

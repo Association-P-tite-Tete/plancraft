@@ -31,3 +31,20 @@ kitchen-worktop-material-quartz = Quartz
 kitchen-worktop-material-ceramic = Céramique
 kitchen-worktop-material-stainless-steel = Inox
 kitchen-worktop-material-glass = Verre
+
+# Électroménager et ergonomie (S10.3)
+kitchen-appliance-place-summary = Pose un appareil électroménager dans un meuble, sur le plan de travail (avec sa découpe) ou librement.
+kitchen-appliance-delete-summary = Supprime un appareil électroménager et sa découpe.
+kitchen-appliance-restore-summary = Rétablit l'électroménager d'un niveau (annulation).
+kitchen-check-summary = Contrôle l'ergonomie de la cuisine : passages devant les meubles, triangle évier, plaque, réfrigérateur et portes qui se heurtent. Recommandations, pas des règles.
+kitchen-appliance-kind-hob = Plaque de cuisson
+kitchen-appliance-kind-oven = Four
+kitchen-appliance-kind-microwave = Micro-ondes
+kitchen-appliance-kind-hood = Hotte
+kitchen-appliance-kind-fridge = Réfrigérateur
+kitchen-appliance-kind-freezer = Congélateur
+kitchen-appliance-kind-dishwasher = Lave-vaisselle
+kitchen-appliance-kind-sink = Évier
+kitchen-elevations-summary = Crée une élévation intérieure cotée par mur portant des meubles de cuisine (les élévations déjà présentes sont gardées).
+kitchen-services-sync-summary = Liste les besoins électriques et en eau des appareils de cuisine sans point correspondant, crée en option les points manquants et les prises de plan de travail, et signale les points cachés par un meuble haut ou dans une découpe.
+kitchen-elevation-name = Élévation cuisine { $n }

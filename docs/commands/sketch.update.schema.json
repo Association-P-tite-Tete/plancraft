@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Déplace, redimensionne, renomme un bloc d'esquisse ou change son usage.",
+  "errors": [
+    "block_not_found",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_polygon"
+  ],
+  "input": {
+    "$defs": {
+      "RoomUsage": {
+        "description": "Usage d'une pièce (S05.1/REQ-07) ; libellés traduits par `room-usage-<usage>`.",
+        "enum": [
+          "living",
+          "dining",
+          "kitchen",
+          "bedroom",
+          "office",
+          "bathroom",
+          "shower_room",
+          "wc",
+          "hallway",
+          "entrance",
+          "laundry",
+          "storage",
+          "dressing",
+          "garage",
+          "cellar",
+          "attic",
+          "technical_room",
+          "veranda",
+          "other"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "block_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "name": {
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "points": {
+        "description": "Nouveau contour (déplacement, redimensionnement), accroché comme à la création.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "minItems": 4,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "snap": {
+        "format": "double",
+        "minimum": 0.0,
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "usage": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/RoomUsage"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Usage ; `null` l'efface.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "block_id"
+    ],
+    "title": "UpdateBlockInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "area_mm2": {
+        "description": "Surface intérieure du bloc, en mm² (REQ-02).",
+        "format": "double",
+        "type": "number"
+      },
+      "block_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "points": {
+        "description": "Contour posé, après accrochage.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "block_id",
+      "points",
+      "area_mm2"
+    ],
+    "title": "BlockOutput",
+    "type": "object"
+  },
+  "title": "sketch.update"
+}

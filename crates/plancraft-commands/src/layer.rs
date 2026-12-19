@@ -23,12 +23,12 @@ use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry}
 pub fn category_of(kind: &str) -> Option<LayerCategory> {
     Some(match kind {
         "wall" | "partition" | "lining" => LayerCategory::Wall,
-        "door" | "window" => LayerCategory::Opening,
+        "door" | "window" | "opening" | "niche" => LayerCategory::Opening,
         "room" => LayerCategory::Room,
         "slab" | "slab_opening" => LayerCategory::Slab,
         "stair" => LayerCategory::Stair,
         "electrical" => LayerCategory::Electrical,
-        "furniture" | "cabinet" | "worktop" => LayerCategory::Furniture,
+        "furniture" | "cabinet" | "worktop" | "appliance" => LayerCategory::Furniture,
         "plumbing" | "pipe" => LayerCategory::Plumbing,
         _ => return None,
     })
@@ -565,6 +565,7 @@ pub fn visible_project<'a>(p: &'a Project, hidden: &[ProjectId]) -> std::borrow:
         });
         for w in &mut level.walls {
             w.openings.retain(|o| shown(o.id, "door"));
+            w.niches.retain(|n| shown(n.id, "niche"));
             w.linings.retain(|l| shown(l.id, "lining"));
         }
         level.rooms.retain(|r| shown(r.id, "room"));
@@ -581,6 +582,7 @@ pub fn visible_project<'a>(p: &'a Project, hidden: &[ProjectId]) -> std::borrow:
         level.pipes.retain(|x| shown(x.id, "pipe"));
         level.cabinets.retain(|x| shown(x.id, "cabinet"));
         level.worktops.retain(|x| shown(x.id, "worktop"));
+        level.appliances.retain(|x| shown(x.id, "appliance"));
     }
     std::borrow::Cow::Owned(v)
 }

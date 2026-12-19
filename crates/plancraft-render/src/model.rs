@@ -180,6 +180,8 @@ pub fn plan_scene(p: &Project) -> Scene {
         items.extend(crate::kitchen::items(level));
         // Plans de travail, découpes et crédences (S10.2), par-dessus les meubles bas.
         items.extend(crate::kitchen::worktop_items(level, &p.wall_types));
+        // Électroménager (S10.3).
+        items.extend(crate::kitchen::appliance_items(level));
         // Réseaux de plomberie (S09.2/REQ-09) : un trait par réseau (eau froide, eau chaude,
         // évacuation), au-dessus des appareils sanitaires.
         for x in &level.pipes {
@@ -436,7 +438,8 @@ pub fn door_symbol(f: &WallFrame, o: &Opening) -> Vec<(Shape, &'static str)> {
             swing(a, 1.0);
             swing(b, -1.0);
         }
-        OpeningKind::Sliding | OpeningKind::Fixed => {}
+        // Ouverture libre (S03.6) : pas de menuiserie.
+        OpeningKind::Sliding | OpeningKind::Fixed | OpeningKind::Free => {}
         OpeningKind::SlidingSurface => {
             // Panneau fermé devant la baie, débordant de part et d'autre, rail le long de la face.
             let lap = 40.0;

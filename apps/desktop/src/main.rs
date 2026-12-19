@@ -149,6 +149,10 @@ struct UiState {
     levels: Option<Value>,
     inspector: Option<plancraft_desktop::inspector::Form>,
     selection_count: usize,
+    /// Variantes du projet (S13.3/REQ-05), pour le sélecteur et la comparaison.
+    variants: Option<Value>,
+    /// « Remplacer partout » pour la sélection (S14.6).
+    replace: Option<plancraft_desktop::replace::Options>,
 }
 
 #[tauri::command]
@@ -171,7 +175,38 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
             None
         },
         selection_count,
+        variants: if open { d.variants().ok() } else { None },
+        replace: if open {
+            d.replace_options().ok().flatten()
+        } else {
+            None
+        },
     })
+}
+
+/// Montre et édite une autre variante (S13.3/REQ-05).
+#[tauri::command]
+fn ui_switch_variant(
+    shell: tauri::State<'_, Arc<Shell>>,
+    variant_id: String,
+) -> Result<(), String> {
+    shell.desktop().switch_variant(&variant_id).map_err(err)?;
+    shell.refresh();
+    Ok(())
+}
+
+/// Indicateurs et plans de 2 à 4 variantes, pour la fenêtre de comparaison (S13.3/REQ-05).
+#[tauri::command]
+fn ui_compare_variants(
+    shell: tauri::State<'_, Arc<Shell>>,
+    variant_ids: Vec<String>,
+    width: u32,
+    height: u32,
+) -> Result<Value, String> {
+    shell
+        .desktop()
+        .compare_variants(&variant_ids, width, height)
+        .map_err(err)
 }
 
 #[tauri::command]
@@ -199,6 +234,17 @@ fn ui_set_level(shell: tauri::State<'_, Arc<Shell>>, level_id: String) -> Result
     Ok(())
 }
 
+/// Phase montrée par la vue plan, depuis la légende (S14.12/REQ-04).
+#[tauri::command]
+fn ui_set_view_phase(
+    shell: tauri::State<'_, Arc<Shell>>,
+    phase: Option<String>,
+) -> Result<(), String> {
+    let r = shell.desktop().set_view_phase(phase.as_deref()).map(|_| ());
+    shell.refresh();
+    r.map_err(err)
+}
+
 /// Type d'erreur d'analyse d'un identifiant de niveau.
 mod uuid_error {
     pub type Error = <plancraft_model::ProjectId as std::str::FromStr>::Err;
@@ -220,6 +266,31 @@ fn ui_log_rows(shell: tauri::State<'_, Arc<Shell>>, from: usize, to: usize) -> V
     shell.desktop().log_rows(from, to)
 }
 
+/// Lignes du journal des opérations, la plus récente en tête (S14.11).
+#[tauri::command]
+fn ui_journal_rows(
+    shell: tauri::State<'_, Arc<Shell>>,
+    from: usize,
+    to: usize,
+) -> Vec<plancraft_desktop::journal::JournalRow> {
+    shell.desktop().journal_rows(from, to)
+}
+
+/// « Revenir ici » : annule les opérations plus récentes que `op_id` (S14.11/REQ-04).
+#[tauri::command]
+fn ui_undo_to(shell: tauri::State<'_, Arc<Shell>>, op_id: String) -> Result<(), String> {
+    let r = shell.desktop().undo_to(&op_id).map(|_| ());
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Survol d'une opération du journal : ses objets sont surlignés dans la vue (S14.11/REQ-06).
+#[tauri::command]
+fn ui_hover_op(shell: tauri::State<'_, Arc<Shell>>, op_id: Option<String>) {
+    shell.desktop().hover_op(op_id.as_deref());
+    shell.dirty.store(true, Ordering::SeqCst);
+}
+
 /// Catalogue de la bibliothèque pour le panneau (S14.4) : une catégorie, ou une recherche.
 #[tauri::command]
 fn ui_library(
@@ -233,6 +304,16 @@ fn ui_library(
         .map_err(err)
 }
 
+/// Vignette en volume d'un objet (S14.21), pour le panneau Bibliothèque.
+#[tauri::command]
+fn ui_thumbnail(
+    shell: tauri::State<'_, Arc<Shell>>,
+    item_id: String,
+    size: u32,
+) -> Result<Value, String> {
+    shell.desktop().thumbnail(&item_id, size).map_err(err)
+}
+
 /// Blocs de la bibliothèque de l'utilisateur (S14.5).
 #[tauri::command]
 fn ui_blocks(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
@@ -243,6 +324,18 @@ fn ui_blocks(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
 #[tauri::command]
 fn ui_save_block(shell: tauri::State<'_, Arc<Shell>>, name: String) -> Result<Value, String> {
     let r = shell.desktop().save_block(&name);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Remplace le modèle de la sélection partout dans la portée choisie (S14.6).
+#[tauri::command]
+fn ui_replace_all(
+    shell: tauri::State<'_, Arc<Shell>>,
+    target: String,
+    scope: String,
+) -> Result<Value, String> {
+    let r = shell.desktop().replace_all(&target, &scope);
     shell.refresh();
     r.map_err(err)
 }
@@ -308,11 +401,19 @@ fn main() {
             ui_set_tool,
             ui_set_mode,
             ui_set_level,
+            ui_set_view_phase,
             ui_set_property,
             ui_log_rows,
+            ui_journal_rows,
+            ui_undo_to,
+            ui_hover_op,
             ui_library,
+            ui_thumbnail,
             ui_blocks,
             ui_save_block,
+            ui_switch_variant,
+            ui_compare_variants,
+            ui_replace_all,
             ui_action
         ])
         .setup(move |app| {

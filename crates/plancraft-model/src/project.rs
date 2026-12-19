@@ -155,6 +155,10 @@ pub struct Project {
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub assets: BTreeMap<String, Asset>,
+    /// Variantes d'aménagement (S13.3) : différences des autres variantes avec la principale ;
+    /// le reste du projet est la variante courante.
+    #[serde(default, skip_serializing_if = "crate::variant::Variants::is_empty")]
+    pub variants: crate::variant::Variants,
     /// Données d'outils tiers, conservées sans être interprétées.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extensions: Extensions,
@@ -270,6 +274,9 @@ pub struct Wall {
     /// suivent le mur et disparaissent avec lui.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub openings: Vec<Opening>,
+    /// Niches creusées dans une face du mur (S03.6), repérées comme les ouvertures.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub niches: Vec<Niche>,
 }
 
 /// Épaisseur de mur minimale pour loger une porte à galandage, en mm (S03.4/REQ-08).
@@ -299,9 +306,16 @@ pub enum OpeningKind {
     Fixed,
     /// Porte-fenêtre à deux vantaux, allège nulle.
     FrenchDoor,
+    /// Ouverture libre, sans menuiserie (S03.6) : passage, baie de mur porteur, trémie murale.
+    Free,
 }
 
 impl OpeningKind {
+    /// Ouverture libre (S03.6), sans menuiserie.
+    pub fn is_free(self) -> bool {
+        self == Self::Free
+    }
+
     /// Type de fenêtre (S03.5) plutôt que de porte (S03.4).
     pub fn is_window(self) -> bool {
         matches!(
@@ -408,6 +422,87 @@ pub struct Opening {
     /// Position de la menuiserie dans le mur (fenêtres ; absent : en tableau).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setting: Option<WindowSetting>,
+    /// Haut cintré (S03.6/REQ-02) ; absent : rectangulaire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arch: Option<Arch>,
+    /// Linteau dessiné en coupe et en élévation (S03.6/REQ-04).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lintel: Option<Lintel>,
+}
+
+/// Haut cintré d'une ouverture (S03.6) : arc de cercle passant par les deux bords du tableau à la
+/// hauteur `height - rise` et par le sommet à `height`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Arch {
+    /// Flèche en mm : hauteur de l'arc au-dessus des naissances (au plus la demi-largeur).
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub rise: f64,
+}
+
+/// Linteau au-dessus d'une ouverture (S03.6/REQ-04), sur toute l'épaisseur du mur.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Lintel {
+    /// Hauteur du linteau en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: f64,
+    /// Appui en mm de chaque côté du tableau.
+    #[schemars(range(min = 0.0))]
+    pub bearing: f64,
+}
+
+/// Niche creusée dans une face de mur (S03.6/REQ-03), sur une profondeur inférieure à
+/// l'épaisseur du mur.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Niche {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Face creusée, dans le sens du tracé.
+    pub side: WallSide,
+    /// Distance en mm entre le départ de la ligne tracée du mur et le bord de la niche.
+    #[schemars(range(min = 0.0))]
+    pub offset: f64,
+    /// Largeur en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub width: f64,
+    /// Hauteur en mm.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: f64,
+    /// Hauteur du fond de niche en mm depuis le plancher fini du niveau.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0))]
+    pub sill: f64,
+    /// Profondeur en mm depuis la face du mur.
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub depth: f64,
+}
+
+impl Niche {
+    /// Intervalle `[début, fin]` le long de la ligne tracée du mur.
+    pub fn span(&self) -> [f64; 2] {
+        [self.offset, self.offset + self.width]
+    }
+
+    /// Surface de face en mm².
+    pub fn face_area(&self) -> f64 {
+        self.width * self.height
+    }
+}
+
+impl Arch {
+    /// Rayon en mm de l'arc de corde `width`.
+    pub fn radius(&self, width: f64) -> f64 {
+        (width * width / 4.0 + self.rise * self.rise) / (2.0 * self.rise)
+    }
+
+    /// Surface en mm² du segment de cercle entre la corde `width` et l'arc.
+    pub fn segment_area(&self, width: f64) -> f64 {
+        let r = self.radius(width);
+        let d = r - self.rise;
+        r * r * (d / r).clamp(-1.0, 1.0).acos() - d * (width / 2.0)
+    }
 }
 
 fn is_zero(v: &f64) -> bool {
@@ -463,6 +558,53 @@ impl Opening {
     /// Intervalle `[début, fin]` du tableau le long de la ligne tracée du mur.
     pub fn span(&self) -> [f64; 2] {
         [self.offset, self.offset + self.width]
+    }
+
+    /// Surface de la baie en mm² : rectangle, moins les écoinçons d'un haut cintré (S03.6).
+    pub fn face_area(&self) -> f64 {
+        match self.arch {
+            Some(a) => self.width * (self.height - a.rise) + a.segment_area(self.width),
+            None => self.width * self.height,
+        }
+    }
+
+    /// Hauteur des naissances d'un haut cintré (ou du linteau), depuis le plancher.
+    pub fn springing(&self) -> f64 {
+        self.head_height() - self.arch.map_or(0.0, |a| a.rise)
+    }
+
+    /// Profil de la baie dans le plan du mur : points `[s, z]` (s le long du tracé, z depuis
+    /// le plancher), sens trigonométrique, l'arc découpé en `n` segments.
+    pub fn profile(&self, n: usize) -> Vec<[f64; 2]> {
+        let [a, b] = self.span();
+        let (z0, z1) = (self.sill, self.head_height());
+        match self.arch {
+            None => vec![[a, z0], [b, z0], [b, z1], [a, z1]],
+            Some(arch) => {
+                let r = arch.radius(self.width);
+                let (cs, cz) = ((a + b) / 2.0, z1 - r);
+                let half = (self.width / 2.0 / r).clamp(-1.0, 1.0).asin();
+                let mut pts = vec![[a, z0], [b, z0]];
+                let n = n.max(2);
+                for k in 0..=n {
+                    // de la naissance droite à la naissance gauche, en passant par le sommet
+                    let t =
+                        std::f64::consts::FRAC_PI_2 - half + 2.0 * half * (k as f64) / (n as f64);
+                    pts.push([cs + r * t.cos(), cz + r * t.sin()]);
+                }
+                pts
+            }
+        }
+    }
+
+    /// Intervalle `[début, fin]` du linteau le long du tracé, appuis compris.
+    pub fn lintel_span(&self) -> Option<[f64; 2]> {
+        self.lintel.map(|l| {
+            [
+                self.offset - l.bearing,
+                self.offset + self.width + l.bearing,
+            ]
+        })
     }
 }
 
@@ -792,9 +934,16 @@ pub struct Level {
     /// débords et pignons sont recalculés depuis les murs à chaque lecture.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub roofs: Vec<Roof>,
+    /// Blocs de pièces de l'esquisse (S13.6) : contours intérieurs, à convertir en murs et
+    /// pièces par `sketch.convert`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sketch_blocks: Vec<SketchBlock>,
     /// Plans de travail du niveau (S10.2), avec leurs découpes et leur crédence.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub worktops: Vec<Worktop>,
+    /// Électroménager du niveau (S10.3) : dans un meuble, sur un plan de travail ou en pose libre.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub appliances: Vec<Appliance>,
 }
 
 /// Forme d'une toiture simple (S15.4).
@@ -1099,6 +1248,11 @@ pub struct Underlay {
     /// l'image (un pixel = un millimètre du dessin). Absent pour une image ou un PDF.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vector: Option<VectorUnderlay>,
+    /// Calé à l'échelle (S13.1) : par `underlay.calibrate`, par une échelle donnée à l'import ou
+    /// à la mise à jour, ou fond vectoriel DXF (mis à l'échelle par ses unités). Un fond non calé
+    /// ne se décalque pas.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub calibrated: bool,
 }
 
 /// Contenu d'un fond vectoriel (S12.4/REQ-06).
@@ -1136,6 +1290,11 @@ pub struct VectorPath {
 }
 
 impl Underlay {
+    /// Calé à l'échelle : calage explicite ou fond vectoriel (S13.1/REQ-10).
+    pub fn is_calibrated(&self) -> bool {
+        self.calibrated || self.vector.is_some()
+    }
+
     /// Point du projet (mm) du pixel `px = [u, v]` de l'image.
     pub fn to_project(&self, px: [f64; 2]) -> [f64; 2] {
         let (s, c) = self.rotation_deg.to_radians().sin_cos();
@@ -1710,6 +1869,60 @@ pub struct Cabinet {
     pub style: Option<String>,
 }
 
+/// Type d'appareil électroménager (S10.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ApplianceKind {
+    /// Plaque de cuisson.
+    Hob,
+    Oven,
+    Microwave,
+    /// Hotte.
+    Hood,
+    /// Réfrigérateur.
+    Fridge,
+    /// Congélateur.
+    Freezer,
+    /// Lave-vaisselle.
+    Dishwasher,
+    /// Évier.
+    Sink,
+}
+
+/// Appareil électroménager (S10.3) : boîte paramétrique. Repère local : origine au centre de
+/// l'emprise ; +y = devant. Encastré dans un meuble, il en suit la position ; posé sur un plan
+/// de travail (plaque, évier), il est lié à sa découpe.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Appliance {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub kind: ApplianceKind,
+    /// Centre de l'emprise en plan, en mm dans le repère du niveau.
+    pub point: [f64; 2],
+    /// Orientation en degrés : à 0°, le devant regarde vers +y.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub rotation_deg: f64,
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    #[schemars(range(min = 1.0))]
+    pub depth: f64,
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
+    /// Hauteur du dessous au-dessus du sol fini, en mm.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub elevation: f64,
+    /// Meuble hôte (encastrement).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_cabinet_id: Option<ProjectId>,
+    /// Plan de travail qui le porte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktop_id: Option<ProjectId>,
+    /// Découpe liée du plan de travail.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cutout_id: Option<ProjectId>,
+}
+
 /// Plan de travail de cuisine (S10.2) : il couvre des meubles bas du niveau. Seuls ses réglages
 /// sont enregistrés ; son contour (union des emprises des meubles couverts, débords compris, murs
 /// déduits) et ses joints se calculent à la lecture, et suivent donc les meubles.
@@ -1978,6 +2191,20 @@ pub enum RoomUsage {
     Other,
 }
 
+/// Bloc de pièce d'une esquisse (S13.6) : contour intérieur orthogonal d'une future pièce.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SketchBlock {
+    pub id: ProjectId,
+    /// Nom donné à la pièce (« Séjour »).
+    pub name: String,
+    /// Contour intérieur `[x, y]` en mm, côtés horizontaux ou verticaux.
+    pub polygon: Vec<[f64; 2]>,
+    /// Usage donné à la pièce.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<RoomUsage>,
+}
+
 /// État d'une pièce.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -2206,7 +2433,9 @@ impl Project {
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
+                sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
+                appliances: Vec::new(),
             }],
             info: ProjectInfo::default(),
             site: Site::default(),
@@ -2230,6 +2459,7 @@ impl Project {
             marks: BTreeMap::new(),
             prices: Vec::new(),
             imported_items: Vec::new(),
+            variants: crate::variant::Variants::default(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }

@@ -5,6 +5,7 @@
   // (S14.5) : blocs de l'utilisateur (`block.list`, `block.place`) et enregistrement de la
   // sélection (`block.save`).
   import { api } from "./lib/api.js";
+  import VolumeThumb from "../../../shared/ui/library/VolumeThumb.svelte";
 
   let { open = true, selected = 0, t, run } = $props();
   let tab = $state("catalog");
@@ -126,7 +127,7 @@
           disabled={!open}
           onclick={() => run(api.setTool(`place:${item.item_id}`))}
         >
-          <img src={thumb(item.thumbnail)} alt="" width="64" height="64" />
+          <VolumeThumb itemId={item.item_id} svg={item.thumbnail} load={api.thumbnail} />
           <span>{item.name}</span>
         </button>
       </li>
