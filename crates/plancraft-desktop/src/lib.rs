@@ -66,6 +66,8 @@ pub const UI_PREFIXES: &[&str] = &[
     "theme-",
     "commandbar-",
     "gesture-",
+    "prefs-",
+    "variant-",
     "replace_all-",
     "web-",
 ];
@@ -259,7 +261,9 @@ pub struct Overlay {
 }
 
 impl Desktop {
-    /// Application sur un espace de travail neuf, interface dans la langue `lang`.
+    /// Application sur un espace de travail neuf. `lang` : langue du système (`en-GB`,
+    /// `fr_FR.UTF-8`) ; l'interface prend la langue choisie par l'utilisateur s'il en a gardé
+    /// une, sinon la langue livrée la plus proche de `lang`, sinon le français (S22.2/REQ-01).
     pub fn new(env: Arc<dyn Env>, lang: &str) -> Self {
         Self::with_adapter(env, lang, Adapter::Auto)
     }
@@ -286,14 +290,19 @@ impl Desktop {
         };
         let kinds = field("kind");
         let summaries = field("summary_key");
+        let mut workspace = Workspace::new(env.clone());
+        workspace.system_languages = vec![lang.to_owned()];
+        // Préférences relues avant d'afficher la fenêtre (S25.2/REQ-04, REQ-10).
+        plancraft_commands::prefs::apply_startup(&mut workspace);
+        let lang = plancraft_commands::language::current(&workspace);
         Self {
             registry: Arc::new(registry),
-            workspace: Arc::new(Mutex::new(Workspace::new(env.clone()))),
+            workspace: Arc::new(Mutex::new(workspace)),
             env,
             kinds,
             summaries,
             hover: Vec::new(),
-            lang: lang.to_owned(),
+            lang,
             doc: None,
             log: Arc::default(),
             generation: Arc::default(),
@@ -315,8 +324,63 @@ impl Desktop {
         self.workspace.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Langue de l'interface (S22.2).
     pub fn lang(&self) -> &str {
         &self.lang
+    }
+
+    /// Relit la langue de l'interface (changée par `app.language.set`, depuis l'interface ou
+    /// par l'assistant) ; vrai si elle a changé : textes, menus et étiquettes sont à refaire
+    /// (S22.2/REQ-02).
+    pub fn sync_language(&mut self) -> bool {
+        let lang = plancraft_commands::language::current(&self.ws());
+        if lang == self.lang {
+            return false;
+        }
+        self.lang = lang;
+        // Étiquettes du plan mises en cache dans la langue précédente.
+        if let Some(r) = self.renderer.as_mut() {
+            r.invalidate();
+        }
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        true
+    }
+
+    /// Change la langue de l'interface par `app.language.set`, sans redémarrer (S22.2/REQ-02).
+    pub fn set_language(&mut self, lang: &str) -> Result<(), UiError> {
+        self.execute("app.language.set", json!({ "lang": lang }))
+            .map(|_| ())
+    }
+
+    /// Fenêtre Préférences (S25.2/REQ-13) : schéma et groupes de `prefs.schema`, valeurs de
+    /// `prefs.get`. La fenêtre est générée de là, sans liste de champs à elle.
+    pub fn prefs(&mut self) -> Result<Value, UiError> {
+        let mut form = self.execute("prefs.schema", json!({}))?;
+        let values = self.execute("prefs.get", json!({}))?;
+        form["values"] = values["values"].clone();
+        form["defaults"] = values["defaults"].clone();
+        Ok(form)
+    }
+
+    /// Préférences rechargées du stockage (navigateur : stockage local relu au lancement) :
+    /// sauvegarde automatique et langue appliquées (S25.2/REQ-04, REQ-12).
+    pub fn apply_preferences(&mut self) {
+        plancraft_commands::prefs::apply_startup(&mut self.ws());
+        self.sync_language();
+    }
+
+    /// Règle une préférence par `prefs.set` (appliquée tout de suite).
+    pub fn set_pref(&mut self, key: &str, value: Value) -> Result<(), UiError> {
+        let mut values = serde_json::Map::new();
+        values.insert(key.to_owned(), value);
+        self.execute("prefs.set", json!({ "values": values }))
+            .map(|_| ())
+    }
+
+    /// Rétablit les valeurs par défaut des clés `keys` (toutes si vide) par `prefs.reset`.
+    pub fn reset_prefs(&mut self, keys: &[String]) -> Result<(), UiError> {
+        self.execute("prefs.reset", json!({ "keys": keys }))
+            .map(|_| ())
     }
 
     /// Document affiché.
@@ -357,6 +421,10 @@ impl Desktop {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .push(name, LogOrigin::Ui, error);
+        }
+        // Langue à chaud, par sa commande ou par les préférences (S22.2, S25.2/REQ-11).
+        if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
+            self.sync_language();
         }
         result.map_err(|e| self.error(&e))
     }
@@ -447,6 +515,50 @@ impl Desktop {
         let mut list = self.execute("level.list", json!({ "doc": doc }))?;
         list["active"] = json!(self.active_level());
         Ok(list)
+    }
+
+    /// Variantes du projet (S13.3/REQ-05) : `variant.list`, la courante marquée `active`.
+    pub fn variants(&mut self) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute("variant.list", json!({ "doc": doc }))
+    }
+
+    /// Montre et édite la variante `variant_id` (`variant.switch`, annulable). L'outil en cours
+    /// repart sur le niveau affiché.
+    pub fn switch_variant(&mut self, variant_id: &str) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        self.execute(
+            "variant.switch",
+            json!({ "doc": doc, "variant_id": variant_id }),
+        )?;
+        self.restart_tool();
+        Ok(())
+    }
+
+    /// Indicateurs et plans de deux à quatre variantes côte à côte (S13.3/REQ-05), au niveau
+    /// affiché : `variant.compare`.
+    pub fn compare_variants(
+        &mut self,
+        variant_ids: &[String],
+        width: u32,
+        height: u32,
+    ) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        if !(2..=4).contains(&variant_ids.len()) {
+            let mut params = serde_json::Map::new();
+            params.insert("count".to_owned(), json!(variant_ids.len()));
+            return Err(UiError {
+                code: "invalid_input".into(),
+                message: i18n::translate(&self.lang, "variant-compare-count", &params),
+                path: Some("/variant_ids".into()),
+            });
+        }
+        let mut input = json!({ "doc": doc, "variant_ids": variant_ids,
+                                "width": width, "height": height });
+        if let Some(level) = self.active_level() {
+            input["level_id"] = json!(level);
+        }
+        self.execute("variant.compare", input)
     }
 
     fn active_level(&self) -> Option<ProjectId> {

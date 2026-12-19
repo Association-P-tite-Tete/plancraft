@@ -865,6 +865,63 @@ fn outils_cuisine_et_toiture() {
     assert_eq!(d.selection().unwrap().selection[0].category, "roof");
 }
 
+/// S13.3/REQ-05 : sélecteur de variante et comparaison de 2 à 4 variantes côte à côte.
+#[test]
+fn s13_3_variantes_dans_l_interface() {
+    let _g = gpu();
+    let dir = Dir::new("variantes");
+    let mut d = app(&dir);
+    d.new_project("Variantes").unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    let main = d.variants().unwrap()["variants"][0]["variant_id"].clone();
+    assert_eq!(
+        d.variants().unwrap()["variants"].as_array().unwrap().len(),
+        1
+    );
+    let mut ids = vec![main.as_str().unwrap().to_owned()];
+    for name in ["Option A", "Option B"] {
+        let out = d
+            .execute("variant.create", json!({ "doc": doc, "name": name }))
+            .unwrap();
+        ids.push(out["variant_id"].as_str().unwrap().to_owned());
+    }
+
+    // Bascule depuis l'interface : la variante devient la courante, l'annulation revient.
+    d.switch_variant(&ids[1]).unwrap();
+    let list = d.variants().unwrap();
+    let active: Vec<&str> = list["variants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|v| v["active"] == json!(true))
+        .map(|v| v["variant_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(active, [ids[1].as_str()]);
+    d.undo().unwrap();
+    assert_eq!(d.variants().unwrap()["variants"][0]["active"], json!(true));
+
+    // Côte à côte : 3 variantes, indicateurs pour chacune.
+    let out = d.compare_variants(&ids, 320, 240).unwrap();
+    let figures = out["variants"].as_array().unwrap();
+    assert_eq!(figures.len(), 3);
+    for (f, id) in figures.iter().zip(&ids) {
+        assert_eq!(f["variant_id"], json!(id));
+        assert!(f["floor_mm2"].is_number());
+        assert!(f["rooms"].is_number());
+    }
+    // 1 ou 5 variantes : refusé.
+    assert_eq!(
+        d.compare_variants(&ids[..1], 320, 240).unwrap_err().code,
+        "invalid_input"
+    );
+    let five = vec![ids[0].clone(); 5];
+    assert_eq!(
+        d.compare_variants(&five, 320, 240).unwrap_err().code,
+        "invalid_input"
+    );
+    assert!(d.strings().contains_key("variant-compare-title"));
+}
+
 /// S14.6 : « Remplacer partout » depuis la sélection, puis annulation en une fois.
 #[test]
 fn s14_6_remplacer_partout_depuis_la_selection() {
@@ -1069,4 +1126,81 @@ fn s14_11_journal_survol_et_retour_cible() {
     assert_eq!(d.undo_to("inconnu").unwrap_err().code, "op_not_found");
     assert_eq!(walls(&mut d).len(), 1);
     assert!(d.strings().contains_key("journal-back-here"));
+}
+
+/// S22.2 : langue du système à la première ouverture, changée à chaud, gardée hors projet.
+#[test]
+fn s22_2_langue_changee_a_chaud() {
+    let _g = gpu();
+    let dir = Dir::new("langue");
+    let env = || Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
+    // REQ-01 : système en en-GB, aucune langue choisie : anglais.
+    let mut d = Desktop::with_adapter(env(), "en-GB", Adapter::Software);
+    assert_eq!(d.lang(), "en");
+    assert_eq!(d.strings()["menu-file"], "File");
+    // Système dans une langue non livrée : français.
+    assert_eq!(
+        Desktop::with_adapter(env(), "de-DE", Adapter::Software).lang(),
+        "fr"
+    );
+    d.new_project("Langue").unwrap();
+    // REQ-02 : changement sans redémarrer, textes de l'interface et messages dans la langue.
+    d.set_language("fr").unwrap();
+    assert_eq!(d.lang(), "fr");
+    assert_eq!(d.strings()["menu-file"], "Fichier");
+    assert_eq!(d.strings()["prefs-language-title"], "Langue");
+    assert_eq!(d.strings()["prefs-language-name-en"], "English");
+    assert!(!d.modified(), "la langue ne touche pas le projet");
+    assert_eq!(d.status().project.as_deref(), Some("Langue"));
+    // REQ-05 : langue non livrée refusée, langue inchangée, message dans la langue active.
+    let e = d.set_language("xx").unwrap_err();
+    assert_eq!(e.code, "unknown_language");
+    assert!(
+        e.message.contains("xx") && e.message.contains("livrée"),
+        "{}",
+        e.message
+    );
+    assert_eq!(d.lang(), "fr");
+    d.set_language("en").unwrap();
+    assert!(d
+        .set_language("xx")
+        .unwrap_err()
+        .message
+        .contains("available"));
+    // REQ-03 : redémarrage, même système en en-GB mais choix gardé.
+    d.set_language("fr").unwrap();
+    let d2 = Desktop::with_adapter(env(), "en-GB", Adapter::Software);
+    assert_eq!(d2.lang(), "fr");
+}
+
+/// S25.2 : préférences relues au démarrage (sauvegarde automatique) et langue à chaud.
+#[test]
+fn s25_2_preferences_au_demarrage() {
+    let _g = gpu();
+    let dir = Dir::new("prefs");
+    let env = || Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
+    let mut d = Desktop::with_adapter(env(), "fr-FR", Adapter::Software);
+    d.execute(
+        "prefs.set",
+        json!({"values": {"autosave.interval_s": 300, "autosave.keep_archives": 3}}),
+    )
+    .unwrap();
+    // REQ-11 : la langue change sans redémarrer.
+    d.execute("prefs.set", json!({"values": {"language": "en"}}))
+        .unwrap();
+    assert_eq!(d.lang(), "en");
+    assert_eq!(d.strings()["menu-file"], "File");
+    // REQ-13 : fenêtre générée depuis le schéma, un groupe par `groups`.
+    let form = d.prefs().unwrap();
+    assert_eq!(form["groups"].as_array().unwrap().len(), 6);
+    assert_eq!(form["values"]["autosave.interval_s"], 300);
+    d.set_pref("theme", json!("dark")).unwrap();
+    d.reset_prefs(&["theme".to_owned()]).unwrap();
+    assert_eq!(d.prefs().unwrap()["values"]["theme"], "system");
+    // REQ-04, REQ-10 : relu et appliqué au lancement suivant.
+    let mut d = Desktop::with_adapter(env(), "fr-FR", Adapter::Software);
+    assert_eq!(d.lang(), "en");
+    let s = d.execute("autosave.configure", json!({})).unwrap();
+    assert_eq!(s["interval_s"], 300);
+    assert_eq!(s["keep_archives"], 3);
 }

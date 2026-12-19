@@ -35,8 +35,14 @@ export const api = {
   thumbnail: (itemId, size) => backend.call("ui_thumbnail", { itemId, size }),
   blocks: () => backend.call("ui_blocks"),
   saveBlock: (name) => backend.call("ui_save_block", { name }),
+  switchVariant: (variantId) => backend.call("ui_switch_variant", { variantId }),
+  compareVariants: (variantIds, width, height) =>
+    backend.call("ui_compare_variants", { variantIds, width, height }),
   replaceAll: (target, scope) => backend.call("ui_replace_all", { target, scope }),
   /** Appel générique d'un panneau (S24.2) : une commande du registre, sa sortie JSON. */
   call: (command, args = {}) => backend.call("ui_call", { command, args }),
+  prefs: () => backend.call("ui_prefs"),
+  setPref: (key, value) => backend.call("ui_set_pref", { key, value }),
+  resetPrefs: (keys) => backend.call("ui_reset_prefs", { keys }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };

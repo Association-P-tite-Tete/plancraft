@@ -416,6 +416,11 @@ pub struct Workspace {
     pub system_dark: bool,
     /// Outil actif de l'application (S14.10), partagé par l'interface, la CLI et l'agent.
     pub active_tool: Option<crate::active_tool::ActiveTool>,
+    /// Langue de l'interface choisie dans la session (S22.2) ; absente : préférence gardée.
+    pub ui_language: Option<String>,
+    /// Langues du système, fournies par l'hôte dans l'ordre de préférence (`en-GB`, `fr`) :
+    /// langue de l'interface quand aucune n'est choisie (S22.2/REQ-01).
+    pub system_languages: Vec<String>,
     /// Opérations d'historique gardées en mémoire par document (S01.3/REQ-12).
     pub history_limit: usize,
     /// Réglages de la sauvegarde automatique (S01.7).
@@ -443,6 +448,8 @@ impl Workspace {
             ui_theme: None,
             system_dark: false,
             active_tool: None,
+            ui_language: None,
+            system_languages: Vec::new(),
             history_limit: DEFAULT_HISTORY_LIMIT,
             autosave: AutosaveSettings::default(),
             next_doc: 1,
@@ -739,6 +746,8 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::mode::register(reg)?;
     crate::ui_layout::register(reg)?;
     crate::theme::register(reg)?;
+    crate::language::register(reg)?;
+    crate::prefs::register(reg)?;
     crate::icon::register(reg)?;
     crate::block::register(reg)?;
     crate::describe::register(reg)?;
@@ -763,6 +772,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::proposal::register(reg)?;
     crate::underlay::register(reg)?;
     crate::trace::register(reg)?;
+    crate::sketch::register(reg)?;
     crate::variant::register(reg)?;
     crate::dxf::register(reg)?;
     crate::selection::register(reg)?;
