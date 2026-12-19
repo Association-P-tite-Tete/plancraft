@@ -43,8 +43,8 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 
 ## command.list
 
-- En bref : entrée `{}` ; sortie `{commands: [{name, kind, summary_key}]}` triées par nom
-- Story : S02.1
+- En bref : entrée `{trade?}` ; sortie `{commands: [{name, kind, summary_key, tools?}]}` triées par nom ; `tools` : outils de l'interface qui exécutent la commande `{id, trade, icon, rank, level, shortcut?, defaults?}` (S14.9), absent si aucun ; `trade` ne garde que les commandes ayant un outil de ce métier (`structure`, `openings`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions`, `layout`)
+- Story : S02.1, S14.9
 
 ## command.describe
 
@@ -2644,6 +2644,26 @@ Contrôles qui portent sur le modèle entier.
 - Retire un objet importé de la bibliothèque du projet ; la ressource reste dans le projet
 - Erreurs : `item_not_found`, `item_in_use` (`count` objets posés)
 - Story : S12.5
+# Domaine locale : Formats régionaux
+
+## locale.format
+
+- En bref : entrée `{locale, kind: number|date|currency, value, currency?, style?}` ; sortie `{text}` ; lecture seule
+- Données CLDR compilées (ICU4X, version CLDR notée dans `plancraft_i18n::format::CLDR_VERSION`) ; locale BCP 47 d'une langue livrée (`fr`, `en`), toute région : `fr-FR`, `fr-BE`, `fr-CH`, `fr-CA`, `fr-LU`, `en-US`, `en-GB`
+- `number` : `value` nombre JSON ou texte décimal, chiffres gardés sans arrondi (`1234.5` → `1 234,5` en fr-FR, `1'234,5` en fr-CH, `1,234.5` en en-US). Séparateurs CLDR exacts : espace fine insécable U+202F en fr-FR et fr-BE, espace insécable U+00A0 en fr-CA
+- `date` : `value` date ISO 8601 `AAAA-MM-JJ` ; `style` `short` (par défaut, année entière : `05/12/2026`, `12/5/2026`) ou `long` (`5 décembre 2026`)
+- `currency` : `currency` ISO 4217 obligatoire ; arrondi à l'unité mineure de la devise (demi loin de zéro), symbole placé selon la locale (`1 234,50 €`, `€1,234.50`)
+- Les valeurs du projet restent neutres (INV-9) : seul le texte dépend de la locale
+- Erreurs : `unknown_locale` (étiquette invalide ou langue sans catalogue), `invalid_value` (`path` : `/value` ou `/currency`)
+- Story : S22.3
+
+## locale.parse
+
+- En bref : entrée `{locale, text}` ; sortie `{value}` : nombre saisi, rendu sous forme neutre exacte (`2,5` → `"2.5"`) ; lecture seule
+- Accepte le séparateur décimal de la locale, et le point quand il ne sert pas aux milliers ; séparateur de milliers et espaces seulement entre groupes de trois chiffres (`2,5` refusé en en-US)
+- Erreurs : `unknown_locale`, `invalid_value`
+- Story : S22.3
+
 # Domaine selection : Sélection partagée
 
 ## selection.set
@@ -2659,6 +2679,27 @@ Contrôles qui portent sur le modèle entier.
 - En bref : entrée `{doc}` ; sortie identique à `selection.set`
 - Les objets supprimés depuis sont retirés de la réponse
 - Story : S14.1
+
+# Domaine tool : Outil actif
+
+L'outil actif est un état de l'application (hors projet et hors historique), partagé par
+l'interface, la CLI et un client MCP connecté (`mcp --connect`). La barre de commande de
+l'application de bureau (`apps/shared/ui/commandbar/`) le montre : pastille et nom traduit de
+l'outil, une pastille par paramètre tirée du schéma d'entrée de sa commande, nom de la commande
+tel qu'au registre.
+
+## tool.set
+
+- En bref : entrée `{tool, params?}` ; sortie `{tool, command?, params}` ; état d'application, sans annulation
+- `tool` : identifiant d'un outil déclaré au registre (`command.list`, bloc `tools`), ou `select` (aucune commande)
+- `params` : valeurs de l'entrée de la commande de l'outil (longueurs en mm), ajoutées aux valeurs propres de l'outil (`kind` des fenêtres, des prises…) ; validées contre le schéma de la commande sans ses champs obligatoires (le tracé fournit points et cible)
+- Erreurs : `tool_not_found` (`/tool`), `invalid_input` (`/params/<champ>`, ou `/params` pour un champ inconnu) ; dans les deux cas l'outil actif ne change pas
+- Story : S14.10
+
+## tool.get
+
+- En bref : entrée `{}` ; sortie `{tool?, command?, params}` (`tool` absent tant qu'aucun outil n'a été choisi) ; lecture seule
+- Story : S14.10
 # Domaine mode : Modes simple et avancé
 
 ## mode.set
@@ -2857,3 +2898,73 @@ la grille `0 0 32 32`, l'absence de texte et les couleurs (valeurs de `design/to
 - Le libellé français du manifeste n'est pas renvoyé : le nom affiché vient de la clé `icon-<id>-name` de la langue choisie
 - Erreur : `invalid_input` (style ou famille inconnus)
 - Story : S14.8
+
+# Domaine render : Rendus haute définition
+
+Images du moteur 3D seul (S06.5) : ombres portées, lumière ambiante et lissage des bords par
+multiéchantillonnage, rendu hors écran par tuiles, sans fenêtre (CLI, MCP). Aucun modèle
+génératif n'intervient : les fichiers ne portent aucune métadonnée d'IA. Une image produite ou
+retouchée plus tard par un modèle génératif devra porter le type de source IPTC
+(`Iptc4xmpExt:DigitalSourceType` = `trainedAlgorithmicMedia` ou
+`compositeWithTrainedAlgorithmicMedia`) dans son paquet XMP : `plancraft_render::hd::png_with_metadata`.
+
+## render.image
+
+- En bref : entrée `{doc, view_id?, camera?: {position, target, fov_deg?}, width_px, height_px, path, watermark?}` ; sortie `{path, width_px, height_px, ai_generated: false}` ; tâche longue par MCP
+- Sans `camera`, celle de la vue 3D (`3d` par défaut) ; les niveaux montrés sont ceux de la vue
+- Taille jusqu'à 7680 × 4320, paysage ou portrait ; `watermark: true` écrit « image non contractuelle » (langue du projet) dans le coin bas droit
+- Erreurs : `render_too_large`, `render_unavailable`, `write_failed`, `view_not_found`
+- Story : S06.5
+
+## render.panorama
+
+- En bref : entrée `{doc, position: [x, y], level_id?, height_mm?, width_px, path, view_id?}` ; sortie `{path, width_px, height_px, ai_generated: false}` ; tâche longue par MCP
+- Image équirectangulaire `width_px × width_px/2` (8192 au plus) : milieu de l'image vers `+Y` du plan, longitude croissante vers la droite ; œil à `height_mm` (1 600 par défaut) au-dessus du plancher du niveau (premier niveau par défaut)
+- Six faces de cube rendues avec un pixel de marge, rééchantillonnées en bilinéaire : pas de couture
+- Erreurs : `render_too_large`, `level_not_found`, `invalid_input` (largeur < 64), `render_unavailable`, `write_failed`
+- Story : S06.5
+
+# Domaine sketch : Esquisse par blocs de pièces
+
+Esquisse d'un niveau en blocs de pièces (`Level.sketch_blocks`) : chaque bloc est le contour
+intérieur d'une future pièce (côtés horizontaux ou verticaux), avec un nom et un usage. Les blocs se
+posent en s'accrochant aux blocs voisins, puis `sketch.convert` les remplace par des murs
+extérieurs, des cloisons et des pièces nommées. Le domaine s'appelle `sketch` parce que `block.*`
+désigne la bibliothèque de l'utilisateur (S14.5).
+
+## sketch.create
+
+- En bref : entrée `{doc, level_id, points, name, usage?, snap?, block_id?}` ; les côtés à moins de `snap` mm (défaut 100, 0 : sans) des côtés d'un bloc voisin s'y posent (translation du bloc) ; sortie `{block_id, points, area_mm2}` ; inverse : `sketch.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_polygon` (moins de 4 sommets, côté oblique ou nul), `invalid_input` (nom vide après retrait des espaces, identifiant déjà pris, `snap` négatif)
+- Story : S13.6
+
+## sketch.update
+
+- En bref : entrée `{doc, block_id, points?, name?, usage?, snap?}` (`usage: null` efface l'usage) ; le nouveau contour s'accroche comme à la création ; sortie `{block_id, points, area_mm2}` ; inverse : `sketch.restore`
+- Erreurs : `doc_not_found`, `block_not_found`, `invalid_polygon`, `invalid_input`
+- Story : S13.6
+
+## sketch.delete
+
+- En bref : entrée `{doc, block_id}` ; sortie `{}` ; inverse : `sketch.restore`
+- Erreurs : `doc_not_found`, `block_not_found`
+- Story : S13.6
+
+## sketch.restore
+
+- En bref : entrée `{doc, level_id, blocks}` ; remet les blocs du niveau tels quels (annulation commune des commandes `sketch.*`) ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S13.6
+
+## sketch.list
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{blocks: [{block_id, level_id, name, usage?, points, area_mm2}], total_mm2}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S13.6
+
+## sketch.convert
+
+- En bref : entrée `{doc, level_id, block_ids?, exterior_type_id?, partition_type_id?, wall_ids?}` ; sortie `{walls, rooms}` (murs extérieurs puis cloisons ; pièces dans l'ordre des blocs) ; inverse : `command.sequence` qui retire murs et pièces et rend les blocs, en une étape
+- Les blocs gardent leurs dimensions intérieures : le contour extérieur devient la face intérieure des murs extérieurs (corps vers l'extérieur) ; deux blocs voisins sont écartés de l'épaisseur de la cloison, posée sur l'axe de l'écart ; les pièces détectées prennent le nom et l'usage de leur bloc ; les blocs convertis quittent l'esquisse ; les murs déjà présents ne changent pas
+- Erreurs : `doc_not_found`, `level_not_found`, `block_not_found`, `blocks_overlap` (paramètre `block_ids` : les blocs en cause), `invalid_polygon`, `walltype_not_found`, `wall_too_short`
+- Story : S13.6

@@ -165,13 +165,8 @@ crates/plancraft-io/src/registry.rs | écriture
 crates/plancraft-io/src/underlay.rs | fichier illisible : {e}
 crates/plancraft-io/src/underlay.rs | format non pris en charge
 crates/plancraft-io/src/underlay.rs | image vide
-crates/plancraft-mcp/src/lib.rs | Catalogue des commandes PlanCraft
-crates/plancraft-mcp/src/lib.rs | Schéma JSON de project.json
-crates/plancraft-mcp/src/lib.rs | outil inconnu : {name}
-crates/plancraft-mcp/src/lib.rs | ressource inconnue : {uri}
 crates/plancraft-mcp/src/lib.rs | sauvegarde automatique : {}
 crates/plancraft-mcp/src/lib.rs | serveur MCP 2026-07-28 sur http://{}/mcp
-crates/plancraft-mcp/src/lib.rs | valeur inconnue : {v} (auto ou ask)
 crates/plancraft-model/src/archive.rs | ZIP illisible : {e}
 crates/plancraft-model/src/archive.rs | chemin refusé dans l'archive : {name}
 crates/plancraft-model/src/archive.rs | empreinte fausse : {}

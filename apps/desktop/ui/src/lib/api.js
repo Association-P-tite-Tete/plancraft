@@ -19,6 +19,8 @@ export const REFRESH = "plancraft://refresh";
 export const api = {
   state: () => backend.call("ui_state"),
   setTool: (name) => backend.call("ui_set_tool", { name }),
+  setToolParam: (name, value) => backend.call("ui_set_tool_param", { name, value }),
+  typeLength: (text) => backend.call("ui_type_length", { text }),
   setMode: (mode) => backend.call("ui_set_mode", { mode }),
   setLevel: (levelId) => backend.call("ui_set_level", { levelId }),
   setViewPhase: (phase) => backend.call("ui_set_view_phase", { phase }),
@@ -32,6 +34,9 @@ export const api = {
   thumbnail: (itemId, size) => backend.call("ui_thumbnail", { itemId, size }),
   blocks: () => backend.call("ui_blocks"),
   saveBlock: (name) => backend.call("ui_save_block", { name }),
+  switchVariant: (variantId) => backend.call("ui_switch_variant", { variantId }),
+  compareVariants: (variantIds, width, height) =>
+    backend.call("ui_compare_variants", { variantIds, width, height }),
   replaceAll: (target, scope) => backend.call("ui_replace_all", { target, scope }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
 };

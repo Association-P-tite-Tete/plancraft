@@ -423,6 +423,8 @@ pub struct Workspace {
     pub ui_theme: Option<crate::theme::Theme>,
     /// Thème du système, fourni par l'hôte (sombre ou non) : résout le thème `system`.
     pub system_dark: bool,
+    /// Outil actif de l'application (S14.10), partagé par l'interface, la CLI et l'agent.
+    pub active_tool: Option<crate::active_tool::ActiveTool>,
     /// Opérations d'historique gardées en mémoire par document (S01.3/REQ-12).
     pub history_limit: usize,
     /// Réglages de la sauvegarde automatique (S01.7).
@@ -449,6 +451,7 @@ impl Workspace {
             ui_mode: None,
             ui_theme: None,
             system_dark: false,
+            active_tool: None,
             history_limit: DEFAULT_HISTORY_LIMIT,
             autosave: AutosaveSettings::default(),
             next_doc: 1,
@@ -771,9 +774,11 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::proposal::register(reg)?;
     crate::underlay::register(reg)?;
     crate::trace::register(reg)?;
+    crate::sketch::register(reg)?;
     crate::variant::register(reg)?;
     crate::dxf::register(reg)?;
     crate::selection::register(reg)?;
+    crate::active_tool::register(reg)?;
     crate::history::register(reg)
 }
 
@@ -782,6 +787,9 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
 pub fn registry() -> Registry<Workspace> {
     let mut reg = Registry::new();
     register(&mut reg).expect("commandes du projet valides");
+    // Outils de l'interface (S14.9) : une déclaration invalide arrête la construction.
+    reg.declare_tools(crate::tools::TOOLS)
+        .unwrap_or_else(|e| panic!("outils du registre invalides : {} {:?}", e.code, e.params));
     reg
 }
 

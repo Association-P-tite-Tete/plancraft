@@ -716,6 +716,10 @@ pub fn registry() -> Registry<Workspace> {
         .expect("view.export valide");
     reg.register_query(crate::sun_study::SunStudy::new(Adapter::Auto))
         .expect("sun.study valide");
+    reg.register_query(crate::hd::RenderImage::new(Adapter::Auto))
+        .expect("render.image valide");
+    reg.register_query(crate::hd::RenderPanorama::new(Adapter::Auto))
+        .expect("render.panorama valide");
     reg.register_query(crate::dxf::ExportDxf)
         .expect("export.dxf valide");
     reg.register_query(crate::export3d::ExportGltf)
@@ -753,6 +757,8 @@ pub const DESKTOP_ONLY: &[&str] = &[
     "export.dxf",
     "export.pdf",
     "proposal.preview",
+    "render.image",
+    "render.panorama",
     "sun.study",
     "variant.compare",
     "view.export",
