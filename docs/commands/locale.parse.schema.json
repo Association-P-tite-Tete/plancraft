@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "locale-parse-summary",
+  "description": "Lit un nombre saisi avec le séparateur décimal et les séparateurs de milliers d'une locale, et le renvoie sous forme neutre.",
   "errors": [
     "command_not_found",
     "invalid_input",

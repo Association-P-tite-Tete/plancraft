@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "elec-bom-summary",
+  "description": "Nomenclature électrique : appareils par type, protections du tableau et longueurs de câble par section, pour le chiffrage.",
   "errors": [
     "command_not_found",
     "doc_not_found",
