@@ -1258,9 +1258,10 @@ objets au sol ne s'accrochent pas.
 
 ## library.search
 
-- En bref : entrée `{query, language?}` ; objets dont le nom ou les mots-clés contiennent tous les mots de la recherche (sans accents ni majuscules) ; sans `language`, cherche dans toutes les langues ; sortie `{items}` comme `library.list`
+- En bref : entrée `{query, lang?, category?}` ; objets dont le nom ou les mots-clés, dans **n'importe quelle langue livrée**, contiennent tous les mots de la recherche (sans accents ni majuscules) : « bathtub » trouve la baignoire en interface française ; `lang` = langue des noms rendus (celle de l'interface, français par défaut), elle ne restreint pas la recherche (`language`, ancien nom, reste accepté) ; sortie `{items}` comme `library.list`, chaque objet avec `matched_lang` (langue qui correspond, celle de l'interface d'abord)
+- Chaque objet du catalogue a nom, mots-clés et description en français et en anglais (`library-item-<id>`, `-keywords`, `-description` dans `locales/<langue>/library.ftl`) ; un manque fait échouer la CI
 - Erreurs : aucune propre
-- Story : S14.4
+- Story : S14.4, S22.9
 
 ## library.thumbnail
 
