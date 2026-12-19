@@ -13,8 +13,9 @@ pub fn gps(bytes: &[u8]) -> Option<(f64, f64)> {
         b"MM" => false,
         _ => return None,
     };
+    // Décalages lus dans le fichier : toute addition est vérifiée (fichier forgé, wasm32).
     let u16_at = |o: usize| -> Option<u16> {
-        let b = tiff.get(o..o + 2)?;
+        let b = tiff.get(o..o.checked_add(2)?)?;
         Some(if le {
             u16::from_le_bytes([b[0], b[1]])
         } else {
@@ -22,7 +23,7 @@ pub fn gps(bytes: &[u8]) -> Option<(f64, f64)> {
         })
     };
     let u32_at = |o: usize| -> Option<u32> {
-        let b = tiff.get(o..o + 4)?;
+        let b = tiff.get(o..o.checked_add(4)?)?;
         let a = [b[0], b[1], b[2], b[3]];
         Some(if le {
             u32::from_le_bytes(a)
@@ -34,9 +35,9 @@ pub fn gps(bytes: &[u8]) -> Option<(f64, f64)> {
     let entry = |ifd: usize, tag: u16| -> Option<usize> {
         let n = usize::from(u16_at(ifd)?);
         (0..n)
-            .map(|i| ifd + 2 + i * 12)
+            .map_while(|i| ifd.checked_add(2)?.checked_add(i.checked_mul(12)?))
             .find(|e| u16_at(*e) == Some(tag))
-            .map(|e| e + 8)
+            .and_then(|e| e.checked_add(8))
     };
     let ifd0 = u32_at(4)? as usize;
     let gps_ifd = u32_at(entry(ifd0, 0x8825)?)? as usize;
@@ -44,8 +45,9 @@ pub fn gps(bytes: &[u8]) -> Option<(f64, f64)> {
         let at = u32_at(entry(gps_ifd, tag)?)? as usize;
         let mut deg = 0.0;
         for (i, div) in [1.0, 60.0, 3600.0].into_iter().enumerate() {
-            let n = f64::from(u32_at(at + i * 8)?);
-            let d = f64::from(u32_at(at + i * 8 + 4)?);
+            let o = at.checked_add(i * 8)?;
+            let n = f64::from(u32_at(o)?);
+            let d = f64::from(u32_at(o.checked_add(4)?)?);
             if d == 0.0 {
                 return None;
             }
@@ -70,8 +72,8 @@ fn exif_tiff(bytes: &[u8]) -> Option<&[u8]> {
     if !bytes.starts_with(&[0xFF, 0xD8]) {
         return None;
     }
-    let mut i = 2;
-    while i + 4 <= bytes.len() {
+    let mut i: usize = 2;
+    while i.checked_add(4).is_some_and(|e| e <= bytes.len()) {
         if bytes[i] != 0xFF {
             return None;
         }
@@ -81,11 +83,11 @@ fn exif_tiff(bytes: &[u8]) -> Option<&[u8]> {
             return None;
         }
         let len = usize::from(u16::from_be_bytes([bytes[i + 2], bytes[i + 3]]));
-        let body = bytes.get(i + 4..i + 2 + len)?;
+        let body = bytes.get(i + 4..i.checked_add(2 + len)?)?;
         if marker == 0xE1 && body.starts_with(b"Exif\0\0") {
             return Some(&body[6..]);
         }
-        i += 2 + len;
+        i = i.checked_add(2 + len)?;
     }
     None
 }
@@ -146,6 +148,13 @@ mod tests {
         jpeg.extend(exif_gps_segment(47.3220, -5.0415));
         jpeg.extend([0xFF, 0xD9]);
         let (lat, lon) = gps(&jpeg).unwrap();
+        // Décalages forgés au bord de l'espace d'adresses : aucune position, pas de panique.
+        for at in [4usize, 10, 22] {
+            let mut forged = jpeg.clone();
+            let tiff = forged.windows(6).position(|w| w == b"Exif\0\0").unwrap() + 6;
+            forged[tiff + at..tiff + at + 4].copy_from_slice(&[0xFF; 4]);
+            let _ = gps(&forged);
+        }
         assert!((lat - 47.3220).abs() < 1e-5, "{lat}");
         assert!((lon + 5.0415).abs() < 1e-5, "{lon}");
         assert_eq!(gps(&[0xFF, 0xD8, 0xFF, 0xD9]), None);
