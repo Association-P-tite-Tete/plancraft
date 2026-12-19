@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Règle le motif de la texture sur une face : taille du motif, rotation, décalage ; annulable.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_face",
+    "invalid_input",
+    "object_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "face": {
+        "description": "Face : `left`/`right` (mur), `floor`/`ceiling` (pièce), `top`/`bottom` (plancher).",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "object_id": {
+        "description": "Objet porteur de la face : mur, pièce ou plancher.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "offset_mm": {
+        "description": "Décalage du motif `[u, v]`, en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "reset": {
+        "description": "Remet le placement par défaut avant d'appliquer les autres champs.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "rotation_deg": {
+        "description": "Rotation du motif, en degrés.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "scale_mm": {
+        "description": "Côté du motif, en mm ; `null` : celui du matériau.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "object_id",
+      "face"
+    ],
+    "title": "TextureSetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "TextureOut": {
+        "properties": {
+          "offset_mm": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "format": "double",
+            "type": "number"
+          },
+          "scale_mm": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "rotation_deg",
+          "offset_mm"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "face": {
+        "type": "string"
+      },
+      "object_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "texture": {
+        "$ref": "#/$defs/TextureOut",
+        "description": "Placement effectif : côté du motif (celui du matériau s'il n'est pas réglé), rotation,\ndécalage."
+      }
+    },
+    "required": [
+      "object_id",
+      "face",
+      "texture"
+    ],
+    "title": "TextureSetOutput",
+    "type": "object"
+  },
+  "title": "material.texture.set"
+}

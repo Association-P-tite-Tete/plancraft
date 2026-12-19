@@ -69,7 +69,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
 | Formats régionaux (`locale.*`) | [`locale.format`](#localeformat), [`locale.parse`](#localeparse) |
 | Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
-| Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore) |
+| Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore), [`material.texture.set`](#materialtextureset) |
 | Modes simple et avancé (`mode.*`) | [`mode.get`](#modeget), [`mode.set`](#modeset) |
 | Modèle (`model.*`) | [`model.compare`](#modelcompare) |
 | Niches (`niche.*`) | [`niche.delete`](#nichedelete), [`niche.list`](#nichelist), [`niche.place`](#nicheplace), [`niche.restore`](#nicherestore), [`niche.update`](#nicheupdate) |
@@ -4491,10 +4491,11 @@ Schéma : [`commands/lot.update.schema.json`](commands/lot.update.schema.json)
 | --- | --- | --- |
 | `material.apply` | write | Affecte un matériau à une face d'objet, un objet, une pièce, un niveau ou tout le projet ; la cible la plus précise l'emporte. |
 | `material.areas` | read | Renvoie la surface couverte par chaque matériau de finition (murs, sols, plafonds, planchers), pour les métrés. |
-| `material.create` | write | Ajoute un matériau au projet : nom, famille, couleur, texture en ressource avec sa licence déclarée, rugosité, hachure. |
+| `material.create` | write | Ajoute un matériau au projet : nom, famille, couleur, texture (ressource ou image PNG/JPEG importée) avec sa licence déclarée, rugosité, hachure. |
 | `material.list` | read | Renvoie la bibliothèque de matériaux (fournis et propres au projet) par famille, avec couleur, texture et licence. |
 | `material.pick` | read | Pipette : renvoie le matériau effectif d'une face ou d'un objet et la cible dont il vient. |
 | `material.restore` | write | Remet les matériaux et finitions du projet (annulation des commandes de matériaux). |
+| `material.texture.set` | write | Règle le motif de la texture sur une face : taille du motif, rotation, décalage ; annulable. |
 
 ### `material.apply`
 
@@ -4555,19 +4556,22 @@ Schéma : [`commands/material.areas.schema.json`](commands/material.areas.schema
 
 ### `material.create`
 
-**write** : Ajoute un matériau au projet : nom, famille, couleur, texture en ressource avec sa licence déclarée, rugosité, hachure.
+**write** : Ajoute un matériau au projet : nom, famille, couleur, texture (ressource ou image PNG/JPEG importée) avec sa licence déclarée, rugosité, hachure.
 
-- En bref : entrée `{doc, name, family, color, texture_asset?, texture_scale_mm?, roughness?, hatch?, license?, material_id?}` ; sortie `{material_id}` ; inverse : `material.restore` (supprime)
-- Texture : ressource du projet ajoutée par `asset.add` ; elle ne peut plus être retirée tant qu'un matériau l'utilise (`asset_in_use`)
+- En bref : entrée `{doc, name, family, color, texture_asset?, texture_path?, texture_scale_mm?, roughness?, hatch?, license?, material_id?}` ; sortie `{material_id, texture_asset?}` ; inverse : `material.restore` (supprime), plus le retrait de la ressource créée
+- Texture : ressource du projet déjà ajoutée par `asset.add` (`texture_asset`), ou image PNG ou JPEG lue sur l'hôte (`texture_path`, S06.9) enregistrée comme ressource du projet (`texture_asset` en sortie) ; une seule des deux ; la ressource ne peut plus être retirée tant qu'un matériau l'utilise (`asset_in_use`)
+- Image : au plus 4096 px de côté et 16 Mio, sinon `texture_too_large` (`width`, `height`, `size`) ; autre format : `unsupported_image`
+- `texture_scale_mm` : côté du motif (1000 mm par défaut)
 - Licence obligatoire avec une texture : identifiant SPDX CC0-1.0 ou CC-BY-* (sans NC ni ND) et auteur ; sinon `license_required`
-- Identifiant `prj-…` par défaut
-- Erreurs : `license_required`, `asset_not_found`, `invalid_input` (couleur `#rrggbb`, rugosité de 0 à 1, hachure inconnue)
-- Story : S06.7
+- Identifiant `prj-…` par défaut ; le rejeu reprend l'image depuis l'historique (`blob`)
+- Erreurs : `license_required`, `asset_not_found`, `texture_too_large`, `unsupported_image`, `file_not_found`, `io_error`, `invalid_input` (couleur `#rrggbb`, rugosité de 0 à 1, hachure inconnue, deux sources de texture)
+- Story : S06.7, S06.9
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `blob` | texte ou `null` | non | Texture déjà chargée dans le document, par son empreinte (rejeu de `texture_path`). |
 | `color` | texte | oui | Couleur de base, `#rrggbb`. |
 | `doc` | texte | oui | Document visé. |
 | `family` | texte | oui | Famille (`paint`, `tile`, `flooring`, `wood`…). |
@@ -4577,6 +4581,7 @@ Entrée :
 | `name` | texte | oui |  |
 | `roughness` | nombre ou `null` | non | Rugosité, de 0 (brillant) à 1 (mat) ; 0,9 par défaut. |
 | `texture_asset` | texte ou `null` | non | Texture : identifiant d'une ressource du projet (`asset.add`). |
+| `texture_path` | texte ou `null` | non | Texture : image PNG ou JPEG de l'hôte, ajoutée aux ressources du projet (S06.9/REQ-09) ; 4 096 × 4 096 px et 16 Mio au plus. |
 | `texture_scale_mm` | nombre ou `null` | non | Côté d'un motif de la texture, en mm. |
 
 Sortie :
@@ -4584,8 +4589,9 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `material_id` | texte | oui |  |
+| `texture_asset` | texte ou `null` | non | Ressource ajoutée pour la texture (`texture_path`). |
 
-Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `license_required`.
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `license_required`, `texture_too_large`, `unsupported_image`.
 
 Schéma : [`commands/material.create.schema.json`](commands/material.create.schema.json)
 
@@ -4594,9 +4600,10 @@ Schéma : [`commands/material.create.schema.json`](commands/material.create.sche
 **read** : Renvoie la bibliothèque de matériaux (fournis et propres au projet) par famille, avec couleur, texture et licence.
 
 - En bref : entrée `{doc, family?}` ; sortie `{materials, families}` ; requête
-- Bibliothèque fournie (`data/materials.json`, créée par le projet, CC0-1.0, couleurs unies) puis matériaux du projet ; chacun avec nom traduit (`name_key` pour la bibliothèque), famille, couleur, texture, échelle de texture, rugosité, hachure, licence et origine (`builtin` ou `project`)
+- Bibliothèque fournie (`data/materials.json`, créée par le projet, CC0-1.0) puis matériaux du projet ; chacun avec nom traduit (`name_key` pour la bibliothèque), famille, couleur, texture, rugosité, hachure, licence et origine (`builtin` ou `project`)
+- `texture` (S06.9) : `{texture_id, source, side_mm, family?, license}` ; `source` = `builtin` (image de `assets/textures`, 24 textures CC0 dessinées par le projet : carrelage, parquet, brique, pierre, enduit, béton, bois, moquette) ou `asset` (ressource du projet) ; `side_mm` = côté du motif ; absente : couleur unie
 - `families` : familles présentes, nommées dans la langue du projet
-- Story : S06.7
+- Story : S06.7, S06.9
 
 Entrée :
 
@@ -4649,7 +4656,7 @@ Schéma : [`commands/material.pick.schema.json`](commands/material.pick.schema.j
 **write** : Remet les matériaux et finitions du projet (annulation des commandes de matériaux).
 
 - En bref : entrée `{doc, materials, finishes}` ; sortie `{}` ; inverse d'elle-même
-- Inverse des commandes `material.create` et `material.apply`
+- Inverse des commandes `material.create`, `material.apply` et `material.texture.set`
 - Story : S06.7
 
 Entrée :
@@ -4667,6 +4674,42 @@ Aucun champ.
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/material.restore.schema.json`](commands/material.restore.schema.json)
+
+### `material.texture.set`
+
+**write** : Règle le motif de la texture sur une face : taille du motif, rotation, décalage ; annulable.
+
+- En bref : entrée `{doc, object_id, face, scale_mm?, rotation_deg?, offset_mm?: [u, v], reset?}` ; sortie `{object_id, face, texture: {scale_mm?, rotation_deg, offset_mm}}` ; inverse : `material.restore` (réglage précédent)
+- Placement du motif de la texture sur une face nommée (comme `material.apply` : `left`/`right` d'un mur, `floor`/`ceiling` d'une pièce, `top`/`bottom` d'un plancher) ; enregistré dans `project.json` (`finishes.textures`), même sans finition posée
+- `scale_mm` : le motif se répète tous les `scale_mm` mm (`null` : côté du motif du matériau) ; `rotation_deg` ramené entre 0 et 360 ; `offset_mm` : origine du motif sur la face ; champs absents gardés ; `reset` repart du placement par défaut
+- Coordonnées sur la face, en mm : le long du mur depuis son départ et en hauteur depuis le niveau ; en plan (x, y) pour un sol, un plafond ou un plancher
+- Vue 3D : texture filtrée avec mipmaps ; sans texture utilisable (image illisible, GPU sans tableau de textures assez grand), couleur de base du matériau
+- Erreurs : `object_not_found`, `invalid_face`, `invalid_input` (échelle ≤ 0, nombres non finis)
+- Story : S06.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `face` | texte | oui | Face : `left`/`right` (mur), `floor`/`ceiling` (pièce), `top`/`bottom` (plancher). |
+| `object_id` | texte | oui | Objet porteur de la face : mur, pièce ou plancher. |
+| `offset_mm` | tableau de nombre ou `null` | non | Décalage du motif `[u, v]`, en mm. |
+| `reset` | booléen | non | Remet le placement par défaut avant d'appliquer les autres champs. |
+| `rotation_deg` | nombre ou `null` | non | Rotation du motif, en degrés. |
+| `scale_mm` | nombre ou `null` | non | Côté du motif, en mm ; `null` : celui du matériau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `face` | texte | oui |  |
+| `object_id` | texte | oui |  |
+| `texture` | TextureOut | oui | Placement effectif : côté du motif (celui du matériau s'il n'est pas réglé), rotation, décalage. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_face`, `invalid_input`, `object_not_found`.
+
+Schéma : [`commands/material.texture.set.schema.json`](commands/material.texture.set.schema.json)
 
 ## Modes simple et avancé (`mode.*`)
 
