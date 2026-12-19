@@ -45,6 +45,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
 | Bibliothèque de l'utilisateur (`block.*`) | [`block.delete`](#blockdelete), [`block.export`](#blockexport), [`block.import`](#blockimport), [`block.list`](#blocklist), [`block.place`](#blockplace), [`block.save`](#blocksave) |
+| Cadastre (`cadastre.*`) | [`cadastre.search`](#cadastresearch) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
@@ -68,6 +69,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Repères d'altitude (`level_mark.*`) | [`level_mark.create`](#level_markcreate) |
 | Bibliothèque d'objets (`library.*`) | [`library.imported.delete`](#libraryimporteddelete), [`library.list`](#librarylist), [`library.place`](#libraryplace), [`library.search`](#librarysearch), [`library.thumbnail`](#librarythumbnail) |
 | Doublages (`lining.*`) | [`lining.create`](#liningcreate), [`lining.delete`](#liningdelete), [`lining.list`](#lininglist) |
+| Formats régionaux (`locale.*`) | [`locale.format`](#localeformat), [`locale.parse`](#localeparse) |
 | Lots (`lot.*`) | [`lot.assign_rooms`](#lotassign_rooms), [`lot.create`](#lotcreate), [`lot.delete`](#lotdelete), [`lot.report`](#lotreport), [`lot.restore`](#lotrestore), [`lot.update`](#lotupdate) |
 | Material (`material.*`) | [`material.apply`](#materialapply), [`material.areas`](#materialareas), [`material.create`](#materialcreate), [`material.list`](#materiallist), [`material.pick`](#materialpick), [`material.restore`](#materialrestore) |
 | Modes simple et avancé (`mode.*`) | [`mode.get`](#modeget), [`mode.set`](#modeset) |
@@ -82,6 +84,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
+| Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
 | Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.list`](#rooflist), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
@@ -91,7 +94,8 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Sélection partagée (`selection.*`) | [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
 | Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.update`](#sheetupdate) |
-| Terrain (`site.*`) | [`site.get`](#siteget), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
+| Terrain (`site.*`) | [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
+| Esquisse par blocs de pièces (`sketch.*`) | [`sketch.convert`](#sketchconvert), [`sketch.create`](#sketchcreate), [`sketch.delete`](#sketchdelete), [`sketch.list`](#sketchlist), [`sketch.restore`](#sketchrestore), [`sketch.update`](#sketchupdate) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
@@ -100,6 +104,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
+| Outil actif (`tool.*`) | [`tool.get`](#toolget), [`tool.set`](#toolset) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
@@ -657,6 +662,42 @@ Erreurs : `asset_not_found`, `block_name_taken`, `command_not_found`, `doc_not_f
 
 Schéma : [`commands/block.save.schema.json`](commands/block.save.schema.json)
 
+## Cadastre (`cadastre.*`)
+
+Recherche dans le plan cadastral ouvert français (S20.2), par des services publics sans clé
+d'API : géocodage de la Base Adresse Nationale et parcelles du PCI Express, servis par la
+Géoplateforme de l'IGN (Licence Ouverte Etalab 2.0). Les requêtes passent par l'hôte ; sans
+réseau, `cadastre_unreachable`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `cadastre.search` | read | Cherche les parcelles du cadastre d'une adresse ou d'une référence cadastrale (commune, section, numéro). |
+
+### `cadastre.search`
+
+**read** : Cherche les parcelles du cadastre d'une adresse ou d'une référence cadastrale (commune, section, numéro).
+
+- En bref : entrée `{query: "adresse" | "identifiant cadastral" | {insee, section, number}}` ; sortie `{parcels: [{id, address, city, section, number, area_m2, distance_m?}]}` ; lecture seule
+- Adresse : géocodée, puis jusqu'à 5 parcelles les plus proches du point trouvé, de la plus proche à la plus lointaine (`distance_m`), avec l'adresse trouvée. Identifiant cadastral à 14 caractères (espaces et minuscules tolérés) ou référence décomposée : la parcelle elle-même ; section complétée à 2 caractères, numéro à 4 chiffres.
+- `area_m2` : contenance cadastrale. Aucune parcelle : `parcel_not_found` ; service injoignable : `cadastre_unreachable`.
+- Story : S20.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `query` | texte ou ParcelReference | oui | Adresse postale, identifiant cadastral (`21231000AB0123`) ou `{insee, section, number}`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `parcels` | tableau de Candidate | oui | Parcelles candidates, la plus probable en premier. |
+
+Erreurs : `cadastre_unreachable`, `command_not_found`, `invalid_input`, `parcel_not_found`.
+
+Schéma : [`commands/cadastre.search.schema.json`](commands/cadastre.search.schema.json)
+
 ## Plafonds (`ceiling.*`)
 
 Plafond d'une pièce : un ou plusieurs pans inclinés. Un pan part d'une ligne basse (deux points)
@@ -803,12 +844,14 @@ Schéma : [`commands/command.describe.schema.json`](commands/command.describe.sc
 
 **read** : Liste toutes les commandes du registre, triées par nom.
 
-- En bref : entrée `{}` ; sortie `{commands: [{name, kind, summary_key}]}` triées par nom
-- Story : S02.1
+- En bref : entrée `{trade?}` ; sortie `{commands: [{name, kind, summary_key, tools?}]}` triées par nom ; `tools` : outils de l'interface qui exécutent la commande `{id, trade, icon, rank, level, shortcut?, defaults?}` (S14.9), absent si aucun ; `trade` ne garde que les commandes ayant un outil de ce métier (`structure`, `openings`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions`, `layout`)
+- Story : S02.1, S14.9
 
 Entrée :
 
-Aucun champ.
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `trade` | texte ou `null` | non | Seulement les commandes qui déclarent un outil de ce métier (S14.9/REQ-02) : `structure`, `openings`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions`, `layout`. |
 
 Sortie :
 
@@ -3142,6 +3185,7 @@ Schéma : [`commands/kitchen.appliance.restore.schema.json`](commands/kitchen.ap
 
 - En bref : entrée `{doc, worktop_id, height_mm?, thickness_mm?, material_id?, backsplash_id?}` ; crédence le long des bords du plan contre les murs ; sans `height_mm`, du dessus du plan au dessous des meubles hauts qui le surplombent (600 mm s'il n'y en a pas) ; remplace la crédence existante ; sortie `{backsplash_id, height, segments}` ; inverse : `kitchen.worktop.restore`
 - Erreurs : `doc_not_found`, `worktop_not_found`, `material_not_found`, `invalid_input`
+- Bureau : outil « Crédence », sur le plan de travail sélectionné
 - Story : S10.2
 
 Entrée :
@@ -3340,6 +3384,7 @@ Schéma : [`commands/kitchen.check.schema.json`](commands/kitchen.check.schema.j
 
 - En bref : entrée `{doc, worktop_id, kind: "sink"|"hob"|"other", center: [x, y], width, depth, rotation_deg?, cutout_id?}` ; `width` le long du plan, `depth` en travers ; orientation par défaut celle du meuble sous le centre ; sortie `{cutout_id, polygon, warnings}` ; `warnings` = `cutout_too_close_to_edge` (`distance`, `min`) ; inverse : `kitchen.worktop.restore`
 - Erreurs : `doc_not_found`, `worktop_not_found`, `cutout_outside_worktop`, `invalid_input`
+- Bureau : outil « Découpe », un clic sur le plan de travail pose la découpe (taille dans la barre de commande)
 - Story : S10.2
 
 Entrée :
@@ -3564,6 +3609,7 @@ Schéma : [`commands/kitchen.services.sync.schema.json`](commands/kitchen.servic
 
 - En bref : entrée `{doc, cabinet_ids, thickness_mm?, front_overhang?, side_overhangs?: [gauche, droite], material_id?, max_length_mm?, min_cutout_edge_mm?, worktop_id?}` ; meubles bas posés au sol, d'un même niveau, sans autre plan ; épaisseur par défaut celle du matériau ; `material_id` du catalogue des plans (`laminate` par défaut) ou des matériaux du projet ; sortie `{worktop_id, polygon, polygons, joints: [{kind: "corner"|"length", from, to}], top, warnings}` ; `polygon` = plus grand anneau du contour, `top` = dessus du plan au-dessus du sol fini ; inverse : `kitchen.worktop.restore`
 - Erreurs : `doc_not_found`, `cabinet_not_found`, `material_not_found`, `invalid_input` (liste vide ou en double, meuble haut ou colonne, meubles de niveaux différents, meuble déjà sous un plan, dimension négative)
+- Bureau : outil « Plan de travail » de la palette Cuisine et bains, sur les meubles sélectionnés (bouton Appliquer de la barre de commande ou Entrée)
 - Story : S10.2
 
 Entrée :
@@ -3905,6 +3951,7 @@ Entrée :
 | `roofs` | tableau de Roof ou `null` | non | Toitures (S15.4), pour rétablir un niveau supprimé. |
 | `room_counter` | entier ou `null` (min 0) | non | Compteur de pièces à remettre (annulation de `level.delete`). |
 | `rooms` | tableau de Room ou `null` | non | Pièces à remettre sur le niveau (annulation de `level.delete`). |
+| `sketch_blocks` | tableau de SketchBlock ou `null` | non | Blocs d'esquisse (S13.6), pour rétablir un niveau supprimé. |
 | `slab_openings` | tableau de SlabOpening ou `null` | non | Trémies à remettre (annulation de `level.delete`). |
 | `slabs` | tableau de Slab ou `null` | non | Planchers à remettre (annulation de `level.delete`) ; par défaut le plancher du niveau (S04.1/REQ-01). |
 | `stairs` | tableau de Stair ou `null` | non | Escaliers (S04.3), pour rétablir un niveau supprimé. |
@@ -4348,6 +4395,72 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
 Schéma : [`commands/lining.list.schema.json`](commands/lining.list.schema.json)
+
+## Formats régionaux (`locale.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `locale.format` | read | Écrit un nombre, une date ou un montant selon une locale (séparateurs, ordre des dates, symbole de la devise), d'après les données CLDR. |
+| `locale.parse` | read | Lit un nombre saisi avec le séparateur décimal et les séparateurs de milliers d'une locale, et le renvoie sous forme neutre. |
+
+### `locale.format`
+
+**read** : Écrit un nombre, une date ou un montant selon une locale (séparateurs, ordre des dates, symbole de la devise), d'après les données CLDR.
+
+- En bref : entrée `{locale, kind: number|date|currency, value, currency?, style?}` ; sortie `{text}` ; lecture seule
+- Données CLDR compilées (ICU4X, version CLDR notée dans `plancraft_i18n::format::CLDR_VERSION`) ; locale BCP 47 d'une langue livrée (`fr`, `en`), toute région : `fr-FR`, `fr-BE`, `fr-CH`, `fr-CA`, `fr-LU`, `en-US`, `en-GB`
+- `number` : `value` nombre JSON ou texte décimal, chiffres gardés sans arrondi (`1234.5` → `1 234,5` en fr-FR, `1'234,5` en fr-CH, `1,234.5` en en-US). Séparateurs CLDR exacts : espace fine insécable U+202F en fr-FR et fr-BE, espace insécable U+00A0 en fr-CA
+- `date` : `value` date ISO 8601 `AAAA-MM-JJ` ; `style` `short` (par défaut, année entière : `05/12/2026`, `12/5/2026`) ou `long` (`5 décembre 2026`)
+- `currency` : `currency` ISO 4217 obligatoire ; arrondi à l'unité mineure de la devise (demi loin de zéro), symbole placé selon la locale (`1 234,50 €`, `€1,234.50`)
+- Les valeurs du projet restent neutres (INV-9) : seul le texte dépend de la locale
+- Erreurs : `unknown_locale` (étiquette invalide ou langue sans catalogue), `invalid_value` (`path` : `/value` ou `/currency`)
+- Story : S22.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `currency` | texte ou `null` | non | Devise ISO 4217 (`EUR`), obligatoire pour `currency`. |
+| `kind` | `number`, `date`, `currency` | oui | `number`, `date` ou `currency`. |
+| `locale` | texte | oui | Locale BCP 47 (`fr-CH`) d'une langue livrée (`fr`, `en`). |
+| `style` | `short`, `long` ou `null` | non | Style d'une date : `short` (par défaut) ou `long`. |
+| `value` | valeur JSON | oui | Valeur neutre : nombre JSON ou texte décimal (`"1234.50"`) ; date ISO 8601 (`2026-12-05`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `text` | texte | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`, `invalid_value`, `unknown_locale`.
+
+Schéma : [`commands/locale.format.schema.json`](commands/locale.format.schema.json)
+
+### `locale.parse`
+
+**read** : Lit un nombre saisi avec le séparateur décimal et les séparateurs de milliers d'une locale, et le renvoie sous forme neutre.
+
+- En bref : entrée `{locale, text}` ; sortie `{value}` : nombre saisi, rendu sous forme neutre exacte (`2,5` → `"2.5"`) ; lecture seule
+- Accepte le séparateur décimal de la locale, et le point quand il ne sert pas aux milliers ; séparateur de milliers et espaces seulement entre groupes de trois chiffres (`2,5` refusé en en-US)
+- Erreurs : `unknown_locale`, `invalid_value`
+- Story : S22.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `locale` | texte | oui | Locale BCP 47 (`fr-FR`) d'une langue livrée. |
+| `text` | texte | oui | Nombre saisi (`2,5`, `1 234,5`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `value` | texte | oui | Nombre lu, forme neutre exacte (`2.5`). |
+
+Erreurs : `command_not_found`, `invalid_input`, `invalid_value`, `unknown_locale`.
+
+Schéma : [`commands/locale.parse.schema.json`](commands/locale.parse.schema.json)
 
 ## Lots (`lot.*`)
 
@@ -6695,6 +6808,90 @@ Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_inpu
 
 Schéma : [`commands/proposal.preview.schema.json`](commands/proposal.preview.schema.json)
 
+## Rendus haute définition (`render.*`)
+
+Images du moteur 3D seul (S06.5) : ombres portées, lumière ambiante et lissage des bords par
+multiéchantillonnage, rendu hors écran par tuiles, sans fenêtre (CLI, MCP). Aucun modèle
+génératif n'intervient : les fichiers ne portent aucune métadonnée d'IA. Une image produite ou
+retouchée plus tard par un modèle génératif devra porter le type de source IPTC
+(`Iptc4xmpExt:DigitalSourceType` = `trainedAlgorithmicMedia` ou
+`compositeWithTrainedAlgorithmicMedia`) dans son paquet XMP : `plancraft_render::hd::png_with_metadata`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `render.image` | read | Écrit une image PNG haute définition de la vue 3D (jusqu'à 7680 × 4320) depuis une caméra, avec ombres et lissage, sans modèle génératif. |
+| `render.panorama` | read | Écrit un panorama 360° équirectangulaire (2:1) vu depuis un point du plan. |
+
+### `render.image`
+
+**read** : Écrit une image PNG haute définition de la vue 3D (jusqu'à 7680 × 4320) depuis une caméra, avec ombres et lissage, sans modèle génératif.
+
+- En bref : entrée `{doc, view_id?, camera?: {position, target, fov_deg?}, width_px, height_px, path, watermark?}` ; sortie `{path, width_px, height_px, ai_generated: false}` ; tâche longue par MCP
+- Sans `camera`, celle de la vue 3D (`3d` par défaut) ; les niveaux montrés sont ceux de la vue
+- Taille jusqu'à 7680 × 4320, paysage ou portrait ; `watermark: true` écrit « image non contractuelle » (langue du projet) dans le coin bas droit
+- Erreurs : `render_too_large`, `render_unavailable`, `write_failed`, `view_not_found`
+- Story : S06.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `camera` | CameraInput ou `null` | non |  |
+| `doc` | texte | oui | Document visé. |
+| `height_px` | entier (min 1) | oui |  |
+| `path` | texte | oui | Fichier `.png` écrit. |
+| `view_id` | texte ou `null` | non | Vue 3D d'où viennent la caméra (si `camera` est absent) et les niveaux montrés ; `3d` par défaut. |
+| `watermark` | booléen ou `null` | non | Mention « image non contractuelle » dans le coin bas droit. |
+| `width_px` | entier (min 1) | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ai_generated` | booléen | oui | Toujours faux : l'image vient du moteur 3D seul, sans modèle génératif. |
+| `height_px` | entier (min 0) | oui |  |
+| `path` | texte | oui |  |
+| `width_px` | entier (min 0) | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `render_too_large`, `render_unavailable`, `view_not_found`, `write_failed`.
+
+Schéma : [`commands/render.image.schema.json`](commands/render.image.schema.json)
+
+### `render.panorama`
+
+**read** : Écrit un panorama 360° équirectangulaire (2:1) vu depuis un point du plan.
+
+- En bref : entrée `{doc, position: [x, y], level_id?, height_mm?, width_px, path, view_id?}` ; sortie `{path, width_px, height_px, ai_generated: false}` ; tâche longue par MCP
+- Image équirectangulaire `width_px × width_px/2` (8192 au plus) : milieu de l'image vers `+Y` du plan, longitude croissante vers la droite ; œil à `height_mm` (1 600 par défaut) au-dessus du plancher du niveau (premier niveau par défaut)
+- Six faces de cube rendues avec un pixel de marge, rééchantillonnées en bilinéaire : pas de couture
+- Erreurs : `render_too_large`, `level_not_found`, `invalid_input` (largeur < 64), `render_unavailable`, `write_failed`
+- Story : S06.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `height_mm` | nombre ou `null` | non | Hauteur de l'œil au-dessus du plancher, en mm ; celle de la vue 3D (1 600) par défaut. |
+| `level_id` | texte ou `null` | non | Niveau du point ; le premier niveau par défaut. |
+| `path` | texte | oui | Fichier `.png` écrit. |
+| `position` | tableau de nombre | oui | Point de vue en plan `[x, y]`, en mm. |
+| `view_id` | texte ou `null` | non | Vue 3D d'où viennent les niveaux montrés ; `3d` par défaut. |
+| `width_px` | entier (min 64) | oui | Largeur de l'image ; hauteur moitié (2:1). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ai_generated` | booléen | oui | Toujours faux : l'image vient du moteur 3D seul. |
+| `height_px` | entier (min 0) | oui |  |
+| `path` | texte | oui |  |
+| `width_px` | entier (min 0) | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `render_too_large`, `render_unavailable`, `view_not_found`, `write_failed`.
+
+Schéma : [`commands/render.panorama.schema.json`](commands/render.panorama.schema.json)
+
 ## Toitures (`roof.*`)
 
 Toitures simples à deux ou quatre pans posées sur les murs extérieurs (hors cloisons) d'un niveau.
@@ -6778,6 +6975,7 @@ Schéma : [`commands/roof.edge.set.schema.json`](commands/roof.edge.set.schema.j
 - En bref : entrée `{doc, level_id, shape: "gable"|"hip", pitch_deg? | pitch_pct?, ridge_direction_deg?, eave_overhang?, verge_overhang?, thickness?, base_height?, roof_id?}` (défauts : 35°, égout 400, rive 200, complexe 250 mm, base = haut du plus haut mur extérieur) ; contour non rectangulaire : toiture sur le rectangle englobant orienté et avertissement `roof_simplified` ; deux pans : faîtage parallèle au plus grand côté sauf direction donnée, murs pignons prolongés jusqu'à la sous-face ; sortie `{roof_id, warnings}` ; inverse : `roof.restore`
 - La pente se donne en degrés ou en pourcentage, jamais les deux ; l'épaisseur se mesure perpendiculairement au pan ; la sous-face passe par la face extérieure des murs à la hauteur de base
 - Erreurs : `doc_not_found`, `level_not_found`, `no_exterior_walls`, `invalid_input` (pente hors de 1 à 80°, deux pentes, débord négatif, épaisseur sous 1 mm, hauteur de base non positive)
+- Bureau : outil « Toiture » de la palette Structure, sur le niveau actif (forme, pente et débords dans la barre de commande)
 - Story : S15.4
 
 Entrée :
@@ -8139,6 +8337,7 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `site.get` | read | Renvoie le terrain du projet : parcelle avec surface et périmètre, nord, altitudes NGF. |
+| `site.parcel.import_cadastre` | write | Crée ou remplace la parcelle du projet par son contour officiel du cadastre, avec en option les bâtiments existants ; place le plan dans sa position géographique. |
 | `site.parcel.set` | write | Crée ou remplace la parcelle du projet : contour dessiné ou saisi par cotes (longueurs et déviations à gauche). |
 | `site.parcel.update` | write | Déplace un sommet de la parcelle. |
 | `site.restore` | write | Remet le terrain du projet (annulation des commandes de terrain). |
@@ -8171,6 +8370,43 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/site.get.schema.json`](commands/site.get.schema.json)
+
+### `site.parcel.import_cadastre`
+
+**write** : Crée ou remplace la parcelle du projet par son contour officiel du cadastre, avec en option les bâtiments existants ; place le plan dans sa position géographique.
+
+- En bref : entrée `{doc, parcel_id, buildings?: bool}` (identifiant cadastral à 14 caractères donné par `cadastre.search`) ; sortie `{parcel_id, area_mm2, source, geo, buildings, north_deg}` ; inverse : `site.restore`
+- Remplace la parcelle par son contour officiel du plan cadastral (service WFS de la Géoplateforme de l'IGN, données PCI Express sous Licence Ouverte Etalab 2.0). Coordonnées projetées en Lambert-93 (EPSG:2154 ; outre-mer : UTM, EPSG:5490, 2972, 2975, 4471), puis ramenées au repère du plan en mm autour d'une origine arrondie au mètre, enregistrée dans `site.geo` (gardée si le plan est déjà placé dans la même projection).
+- `area_mm2` : surface du contour ; `source.contenance_m2` : contenance cadastrale (surface fiscale), qui peut en différer. `source` donne aussi la référence, le millésime (`vintage`, édition des données publiée par le service, `null` si illisible), la date d'import et la licence.
+- `buildings: true` : emprises des bâtiments existants qui recouvrent la parcelle d'au moins 1 m², enregistrées comme contours de référence (`site.reference_buildings`, nature `hard` ou `light`) et tracées avec la parcelle ; sans l'option, les contours de référence précédents sont retirés.
+- Nord : posé d'après la convergence des méridiens au centre de la parcelle si le nord du projet n'est pas encore réglé (`north_deg` de la sortie), inchangé sinon (`north_deg: null`).
+- Service injoignable, délai dépassé ou réponse illisible : `cadastre_unreachable` (`service`), projet inchangé ; parcelle inconnue : `parcel_not_found`. Commande longue (tâche MCP).
+- L'historique enregistre le résultat lu : annuler puis rétablir, ou rejouer l'historique, ne refait aucune requête.
+- Story : S20.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `buildings` | booléen | non | Importe aussi les emprises des bâtiments existants qui recouvrent la parcelle (REQ-04). |
+| `doc` | texte | oui | Document visé. |
+| `parcel_id` | texte | oui | Identifiant cadastral de la parcelle (14 caractères), donné par `cadastre.search`. |
+| `resolved` | Imported ou `null` | non | Réservé à l'historique : résultat déjà lu, rejoué sans requête. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Surface du contour en mm² (géométrique ; la contenance cadastrale est dans `source`). |
+| `buildings` | entier (min 0) | oui | Nombre d'emprises de bâtiments importées. |
+| `geo` | GeoReference | oui | Position géographique du plan. |
+| `north_deg` | nombre ou `null` | non | Nord posé par l'import (degrés), `null` si le nord du projet était déjà réglé. |
+| `parcel_id` | texte | oui | Identifiant de la parcelle dans le projet. |
+| `source` | ParcelSource | oui | Provenance : référence, millésime, date d'import, licence, contenance. |
+
+Erreurs : `cadastre_unreachable`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `parcel_not_found`.
+
+Schéma : [`commands/site.parcel.import_cadastre.schema.json`](commands/site.parcel.import_cadastre.schema.json)
 
 ### `site.parcel.set`
 
@@ -8345,6 +8581,190 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/site.set_north.schema.json`](commands/site.set_north.schema.json)
+
+## Esquisse par blocs de pièces (`sketch.*`)
+
+Esquisse d'un niveau en blocs de pièces (`Level.sketch_blocks`) : chaque bloc est le contour
+intérieur d'une future pièce (côtés horizontaux ou verticaux), avec un nom et un usage. Les blocs se
+posent en s'accrochant aux blocs voisins, puis `sketch.convert` les remplace par des murs
+extérieurs, des cloisons et des pièces nommées. Le domaine s'appelle `sketch` parce que `block.*`
+désigne la bibliothèque de l'utilisateur (S14.5).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `sketch.convert` | write | Convertit les blocs d'esquisse en murs extérieurs, cloisons et pièces nommées, en gardant leurs dimensions intérieures. |
+| `sketch.create` | write | Pose un bloc de pièce dans l'esquisse d'un niveau (contour intérieur, nom, usage), accroché aux blocs voisins. |
+| `sketch.delete` | write | Supprime un bloc d'esquisse. |
+| `sketch.list` | read | Liste les blocs d'esquisse avec leur surface. |
+| `sketch.restore` | write | Remet les blocs d'esquisse d'un niveau (annulation des commandes d'esquisse). |
+| `sketch.update` | write | Déplace, redimensionne, renomme un bloc d'esquisse ou change son usage. |
+
+### `sketch.convert`
+
+**write** : Convertit les blocs d'esquisse en murs extérieurs, cloisons et pièces nommées, en gardant leurs dimensions intérieures.
+
+- En bref : entrée `{doc, level_id, block_ids?, exterior_type_id?, partition_type_id?, wall_ids?}` ; sortie `{walls, rooms}` (murs extérieurs puis cloisons ; pièces dans l'ordre des blocs) ; inverse : `command.sequence` qui retire murs et pièces et rend les blocs, en une étape
+- Les blocs gardent leurs dimensions intérieures : le contour extérieur devient la face intérieure des murs extérieurs (corps vers l'extérieur) ; deux blocs voisins sont écartés de l'épaisseur de la cloison, posée sur l'axe de l'écart ; les pièces détectées prennent le nom et l'usage de leur bloc ; les blocs convertis quittent l'esquisse ; les murs déjà présents ne changent pas
+- Erreurs : `doc_not_found`, `level_not_found`, `block_not_found`, `blocks_overlap` (paramètre `block_ids` : les blocs en cause), `invalid_polygon`, `walltype_not_found`, `wall_too_short`
+- Story : S13.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `block_ids` | tableau de texte ou `null` | non | Blocs à convertir ; par défaut tous ceux du niveau. |
+| `doc` | texte | oui | Document visé. |
+| `exterior_type_id` | texte ou `null` | non | Type des murs extérieurs ; par défaut des murs de l'épaisseur des préférences du projet. |
+| `level_id` | texte | oui | Niveau des blocs. |
+| `partition_type_id` | texte ou `null` | non | Type des cloisons ; par défaut la cloison 72/48. |
+| `wall_ids` | tableau de texte ou `null` | non | Identifiants imposés des murs créés, dans l'ordre de la sortie (rejeu). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `rooms` | tableau de texte | oui | Pièces des blocs, dans l'ordre des blocs convertis. |
+| `walls` | tableau de texte | oui | Murs créés : murs extérieurs puis cloisons. |
+
+Erreurs : `block_not_found`, `blocks_overlap`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `level_not_found`, `wall_too_short`, `walltype_not_found`.
+
+Schéma : [`commands/sketch.convert.schema.json`](commands/sketch.convert.schema.json)
+
+### `sketch.create`
+
+**write** : Pose un bloc de pièce dans l'esquisse d'un niveau (contour intérieur, nom, usage), accroché aux blocs voisins.
+
+- En bref : entrée `{doc, level_id, points, name, usage?, snap?, block_id?}` ; les côtés à moins de `snap` mm (défaut 100, 0 : sans) des côtés d'un bloc voisin s'y posent (translation du bloc) ; sortie `{block_id, points, area_mm2}` ; inverse : `sketch.restore`
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_polygon` (moins de 4 sommets, côté oblique ou nul), `invalid_input` (nom vide après retrait des espaces, identifiant déjà pris, `snap` négatif)
+- Story : S13.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `block_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui | Niveau de l'esquisse. |
+| `name` | texte | oui | Nom de la pièce (« Séjour »). |
+| `points` | tableau de tableau de nombre | oui | Contour intérieur de la pièce `[x, y]` en mm, côtés horizontaux ou verticaux (au moins 4 sommets). |
+| `snap` | nombre ou `null` (min 0.0) | non | Distance en mm sous laquelle les côtés se posent sur ceux des blocs voisins (défaut 100 ; 0 : pas d'accrochage). |
+| `usage` | `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`, `shower_room`, `wc`, `hallway`, `entrance`, `laundry`, `storage`, `dressing`, `garage`, `cellar`, `attic`, `technical_room`, `veranda`, `other` ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Surface intérieure du bloc, en mm² (REQ-02). |
+| `block_id` | texte | oui |  |
+| `points` | tableau de tableau de nombre | oui | Contour posé, après accrochage. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`, `level_not_found`.
+
+Schéma : [`commands/sketch.create.schema.json`](commands/sketch.create.schema.json)
+
+### `sketch.delete`
+
+**write** : Supprime un bloc d'esquisse.
+
+- En bref : entrée `{doc, block_id}` ; sortie `{}` ; inverse : `sketch.restore`
+- Erreurs : `doc_not_found`, `block_not_found`
+- Story : S13.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `block_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `block_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/sketch.delete.schema.json`](commands/sketch.delete.schema.json)
+
+### `sketch.list`
+
+**read** : Liste les blocs d'esquisse avec leur surface.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{blocks: [{block_id, level_id, name, usage?, points, area_mm2}], total_mm2}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S13.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Niveau ; par défaut tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `blocks` | tableau de BlockInfo | oui |  |
+| `total_mm2` | nombre | oui | Surface totale des blocs listés, en mm². |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/sketch.list.schema.json`](commands/sketch.list.schema.json)
+
+### `sketch.restore`
+
+**write** : Remet les blocs d'esquisse d'un niveau (annulation des commandes d'esquisse).
+
+- En bref : entrée `{doc, level_id, blocks}` ; remet les blocs du niveau tels quels (annulation commune des commandes `sketch.*`) ; sortie `{}`
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S13.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `blocks` | tableau de SketchBlock | oui | Blocs du niveau à remettre, tels quels. |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/sketch.restore.schema.json`](commands/sketch.restore.schema.json)
+
+### `sketch.update`
+
+**write** : Déplace, redimensionne, renomme un bloc d'esquisse ou change son usage.
+
+- En bref : entrée `{doc, block_id, points?, name?, usage?, snap?}` (`usage: null` efface l'usage) ; le nouveau contour s'accroche comme à la création ; sortie `{block_id, points, area_mm2}` ; inverse : `sketch.restore`
+- Erreurs : `doc_not_found`, `block_not_found`, `invalid_polygon`, `invalid_input`
+- Story : S13.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `block_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+| `name` | texte ou `null` | non |  |
+| `points` | tableau de tableau de nombre ou `null` | non | Nouveau contour (déplacement, redimensionnement), accroché comme à la création. |
+| `snap` | nombre ou `null` (min 0.0) | non |  |
+| `usage` | `living`, `dining`, `kitchen`, `bedroom`, `office`, `bathroom`, `shower_room`, `wc`, `hallway`, `entrance`, `laundry`, `storage`, `dressing`, `garage`, `cellar`, `attic`, `technical_room`, `veranda`, `other` ou `null` | non | Usage ; `null` l'efface. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Surface intérieure du bloc, en mm² (REQ-02). |
+| `block_id` | texte | oui |  |
+| `points` | tableau de tableau de nombre | oui | Contour posé, après accrochage. |
+
+Erreurs : `block_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygon`.
+
+Schéma : [`commands/sketch.update.schema.json`](commands/sketch.update.schema.json)
 
 ## Planchers (`slab.*`)
 
@@ -9360,6 +9780,71 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `sheet_not_found`, `unknown_field`.
 
 Schéma : [`commands/titleblock.set_fields.schema.json`](commands/titleblock.set_fields.schema.json)
+
+## Outil actif (`tool.*`)
+
+L'outil actif est un état de l'application (hors projet et hors historique), partagé par
+l'interface, la CLI et un client MCP connecté (`mcp --connect`). La barre de commande de
+l'application de bureau (`apps/shared/ui/commandbar/`) le montre : pastille et nom traduit de
+l'outil, une pastille par paramètre tirée du schéma d'entrée de sa commande, nom de la commande
+tel qu'au registre.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `tool.get` | read | Outil actif de l'application, sa commande et ses paramètres. |
+| `tool.set` | session | Active un outil de l'application avec ses paramètres, validés contre le schéma de sa commande ; partagé par l'interface, la ligne de commande et l'assistant. |
+
+### `tool.get`
+
+**read** : Outil actif de l'application, sa commande et ses paramètres.
+
+- En bref : entrée `{}` ; sortie `{tool?, command?, params}` (`tool` absent tant qu'aucun outil n'a été choisi) ; lecture seule
+- Story : S14.10
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `command` | texte ou `null` | non | Commande de l'outil, nom du registre (jamais traduit). |
+| `params` | objet | oui |  |
+| `tool` | texte ou `null` | non | Outil actif ; absent : aucun outil choisi depuis le lancement. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/tool.get.schema.json`](commands/tool.get.schema.json)
+
+### `tool.set`
+
+**session** : Active un outil de l'application avec ses paramètres, validés contre le schéma de sa commande ; partagé par l'interface, la ligne de commande et l'assistant.
+
+- En bref : entrée `{tool, params?}` ; sortie `{tool, command?, params}` ; état d'application, sans annulation
+- `tool` : identifiant d'un outil déclaré au registre (`command.list`, bloc `tools`), ou `select` (aucune commande)
+- `params` : valeurs de l'entrée de la commande de l'outil (longueurs en mm), ajoutées aux valeurs propres de l'outil (`kind` des fenêtres, des prises…) ; validées contre le schéma de la commande sans ses champs obligatoires (le tracé fournit points et cible)
+- Erreurs : `tool_not_found` (`/tool`), `invalid_input` (`/params/<champ>`, ou `/params` pour un champ inconnu) ; dans les deux cas l'outil actif ne change pas
+- Story : S14.10
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `params` | objet ou `null` | non | Valeurs de l'entrée de la commande de l'outil (longueurs en mm), validées contre son schéma ; elles complètent les valeurs de l'outil. Absent : celles de l'outil seules. |
+| `tool` | texte | oui | Outil à activer : un identifiant d'outil du registre (`command.list`), ou `select`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `command` | texte ou `null` | non | Commande de l'outil, nom du registre (jamais traduit). |
+| `params` | objet | oui |  |
+| `tool` | texte ou `null` | non | Outil actif ; absent : aucun outil choisi depuis le lancement. |
+
+Erreurs : `command_not_found`, `invalid_input`, `tool_not_found`.
+
+Schéma : [`commands/tool.set.schema.json`](commands/tool.set.schema.json)
 
 ## Calques de fond (`underlay.*`)
 
