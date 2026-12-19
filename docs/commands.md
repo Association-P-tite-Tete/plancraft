@@ -41,6 +41,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Domaine | Commandes |
 | --- | --- |
 | Annotation (`annotation.*`) | [`annotation.delete`](#annotationdelete), [`annotation.leader`](#annotationleader), [`annotation.list`](#annotationlist), [`annotation.restore`](#annotationrestore), [`annotation.text`](#annotationtext), [`annotation.update`](#annotationupdate) |
+| Application (`app.*`) | [`app.language.get`](#applanguageget), [`app.language.set`](#applanguageset) |
 | Archives (`archive.*`) | [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
@@ -80,9 +81,11 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
 | Plomberie (`plumb.*`) | [`plumb.check`](#plumbcheck), [`plumb.fixture.delete`](#plumbfixturedelete), [`plumb.fixture.list`](#plumbfixturelist), [`plumb.fixture.place`](#plumbfixtureplace), [`plumb.fixture.update`](#plumbfixtureupdate), [`plumb.pipe.create`](#plumbpipecreate), [`plumb.pipe.delete`](#plumbpipedelete), [`plumb.pipe.list`](#plumbpipelist), [`plumb.pipe.restore`](#plumbpiperestore), [`plumb.pipe.update`](#plumbpipeupdate) |
+| Préférences de l'application (`prefs.*`) | [`prefs.get`](#prefsget), [`prefs.reset`](#prefsreset), [`prefs.schema`](#prefsschema), [`prefs.set`](#prefsset) |
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
+| Projets récents (`recent.*`) | [`recent.forget`](#recentforget), [`recent.list`](#recentlist) |
 | Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
 | Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.list`](#rooflist), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace) |
@@ -300,6 +303,95 @@ Sortie :
 Erreurs : `annotation_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
 
 Schéma : [`commands/annotation.update.schema.json`](commands/annotation.update.schema.json)
+
+## Application (`app.*`)
+
+Réglages de l'application propres à l'utilisateur, gardés dans ses préférences et jamais dans le
+projet.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `app.language.get` | read | Donne la langue active de l'interface et les langues livrées. |
+| `app.language.set` | session | Change la langue de l'interface, appliquée tout de suite et gardée dans les préférences de l'utilisateur (jamais dans le projet). |
+
+### `app.language.get`
+
+**read** : Donne la langue active de l'interface et les langues livrées.
+
+- En bref : entrée `{}` ; sortie `{lang, available}` ; sans langue choisie, `lang` est la langue livrée la plus proche des langues du système (négociation `fluent-langneg`, `en-GB` → `en`), sinon le français
+- Story : S22.2
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `available` | tableau de texte | oui | Langues livrées. |
+| `lang` | texte | oui | Langue active de l'interface. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command app.language.get '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "available": [
+    "en",
+    "fr"
+  ],
+  "lang": "fr"
+}
+```
+
+Schéma : [`commands/app.language.get.schema.json`](commands/app.language.get.schema.json)
+
+### `app.language.set`
+
+**session** : Change la langue de l'interface, appliquée tout de suite et gardée dans les préférences de l'utilisateur (jamais dans le projet).
+
+- En bref : entrée `{lang}` (langue livrée : `fr`, `en` ; casse indifférente) ; sortie `{lang}` ; hors historique (préférence `language` de l'utilisateur, `preferences/app.json`, S25.2) ; pour revenir en arrière, rappeler la commande avec la langue précédente
+- Les hôtes reprennent la langue tout de suite, sans redémarrer : textes des panneaux, menus, messages d'erreur, étiquettes du plan (cache vidé) ; la langue des documents produits ne change pas (S22.6)
+- Erreur : `unknown_language` (langue non livrée, la langue ne change pas)
+- Story : S22.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lang` | texte | oui | Code de langue livrée (`fr`, `en`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lang` | texte | oui | Langue désormais active. |
+
+Erreurs : `command_not_found`, `invalid_input`, `unknown_language`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command app.language.set '{"lang":"en"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "lang": "en"
+}
+```
+
+Schéma : [`commands/app.language.set.schema.json`](commands/app.language.set.schema.json)
 
 ## Archives (`archive.*`)
 
@@ -6081,6 +6173,139 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `pipe_not_found
 
 Schéma : [`commands/plumb.pipe.update.schema.json`](commands/plumb.pipe.update.schema.json)
 
+## Préférences de l'application (`prefs.*`)
+
+Préférences du poste de travail (S25.2), décrites par un schéma unique et rangées dans
+`preferences/app.json` (`{version: 1, values}`) du stockage de l'application, jamais dans le
+projet. `mode.*`, `theme.*` et `app.language.*` lisent et écrivent les mêmes valeurs ; les anciens
+fichiers `preferences/mode.json`, `theme.json`, `language.json` sont repris une fois. Les hôtes
+appliquent au démarrage la sauvegarde automatique (`autosave.configure`). `prefs.set` et
+`prefs.reset` ne sont pas offertes aux agents MCP (outils absents, `command_not_found`) : un agent
+lit les préférences sans régler le poste.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `prefs.get` | read | Lit les préférences de l'application (toutes, ou les clés demandées), valeurs par défaut comprises. |
+| `prefs.reset` | session | Remet des préférences de l'application (ou toutes) à leur valeur par défaut. |
+| `prefs.schema` | read | Donne le schéma de toutes les préférences de l'application, avec leur valeur par défaut, leur libellé et leurs groupes. |
+| `prefs.set` | session | Enregistre des préférences de l'application, hors du projet ; une valeur hors schéma est refusée sans rien enregistrer. |
+
+### `prefs.get`
+
+**read** : Lit les préférences de l'application (toutes, ou les clés demandées), valeurs par défaut comprises.
+
+- En bref : entrée `{keys?}` ; sortie `{values, defaults}` ; `defaults` liste les clés qui ont leur valeur par défaut ; la langue par défaut est la langue livrée la plus proche du système
+- Erreur : `invalid_input` (clé inconnue)
+- Story : S25.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `country`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés voulues ; absentes : toutes. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `defaults` | tableau de texte | oui | Préférences qui ont leur valeur par défaut. |
+| `values` | objet | oui | Valeur de chaque préférence demandée. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command prefs.get '{"keys":["units.length"]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "defaults": [
+    "units.length"
+  ],
+  "values": {
+    "units.length": "mm"
+  }
+}
+```
+
+Schéma : [`commands/prefs.get.schema.json`](commands/prefs.get.schema.json)
+
+### `prefs.reset`
+
+**session** : Remet des préférences de l'application (ou toutes) à leur valeur par défaut.
+
+- En bref : entrée `{keys?}` (absentes ou vides : toutes) ; remet les clés à leur valeur par défaut ; sortie `{values, defaults}`
+- Erreurs : `invalid_input`, `storage_failed`
+- Story : S25.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `keys` | tableau de `autosave.enabled`, `autosave.interval_s`, `autosave.keep_archives`, `country`, `files.default_dir`, `files.recent_max`, `grid.step_mm`, `grid.visible`, `language`, `mode`, `snap.angle_step_deg`, `snap.enabled`, `snap.tolerance_px`, `theme`, `units.area`, `units.length` ou `null` | non | Clés à remettre à leur valeur par défaut ; absentes ou vides : toutes. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `defaults` | tableau de texte | oui | Préférences qui ont leur valeur par défaut. |
+| `values` | objet | oui | Valeur de chaque préférence demandée. |
+
+Erreurs : `command_not_found`, `invalid_input`, `storage_failed`.
+
+Schéma : [`commands/prefs.reset.schema.json`](commands/prefs.reset.schema.json)
+
+### `prefs.schema`
+
+**read** : Donne le schéma de toutes les préférences de l'application, avec leur valeur par défaut, leur libellé et leurs groupes.
+
+- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 16 préférences (dont `country`, pays des nouveaux projets, S25.1), chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers
+- Story : S25.2
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `groups` | tableau de GroupOut | oui | Groupes de la fenêtre Préférences, dans l'ordre. |
+| `schema` | valeur JSON | oui | Schéma JSON de toutes les préférences : `default` et `x-plancraft-label` sur chacune. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/prefs.schema.schema.json`](commands/prefs.schema.schema.json)
+
+### `prefs.set`
+
+**session** : Enregistre des préférences de l'application, hors du projet ; une valeur hors schéma est refusée sans rien enregistrer.
+
+- En bref : entrée `{values: {clé: valeur}}` ; sortie `{values, defaults}` des clés écrites ; hors historique et hors projet ; une valeur hors schéma refuse tout l'appel sans rien enregistrer ; mode, thème et langue s'appliquent tout de suite
+- Erreurs : `invalid_input`, `storage_failed` (stockage de l'application indisponible)
+- Story : S25.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `values` | PrefValues | oui | Valeurs à enregistrer, par clé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `defaults` | tableau de texte | oui | Préférences qui ont leur valeur par défaut. |
+| `values` | objet | oui | Valeur de chaque préférence demandée. |
+
+Erreurs : `command_not_found`, `invalid_input`, `storage_failed`.
+
+Schéma : [`commands/prefs.set.schema.json`](commands/prefs.set.schema.json)
+
 ## Pricebook (`pricebook.*`)
 
 | Commande | Nature | Résumé |
@@ -6336,9 +6561,11 @@ Schéma : [`commands/project.get_locale.schema.json`](commands/project.get_local
 
 **session** : Crée un projet d'un niveau « RDC » et l'ouvre dans l'espace de travail.
 
-- En bref : entrée `{name, country?, language?, template_id?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
-- Erreurs : `template_not_found`
-- Story : S01.1, S01.6
+- En bref : entrée `{name, country?, language?, template_id?, levels?, units?}` (pays ISO 3166-1, défaut `FR` ; langue BCP 47, défaut celle du pays) ; sortie `{doc, project_id}` ; projet d'un niveau `RDC` aux unités par défaut du pays ; avec `template_id` (S01.6), niveaux, calques, préférences, bibliothèques et fiche concepteur viennent du gabarit (`maison-individuelle` : RDC et R+1), pays et langue aussi sauf s'ils sont donnés
+- `levels: {count, basement}` (S25.1) : `count` niveaux hors sol, rez-de-chaussée compris (1 à 5), étages ajoutés au-dessus (`R+1`, `R+2`… en français, `Floor 1`… en anglais) ; `basement: true` ajoute une `Cave` sous le rez-de-chaussée ; hauteurs reprises du rez-de-chaussée. `{count: 2, basement: true}` donne Cave, RDC, R+1.
+- `units: {length?, area?}` (S25.1) : unités d'affichage (`millimeter`, `centimeter`, `meter`, `foot_inch` ; `square_meter`, `square_foot`) ; le fichier garde des millimètres (INV-8).
+- Erreurs : `template_not_found`, `invalid_input` (niveaux hors de 1 à 5)
+- Story : S01.1, S01.6, S25.1
 
 Entrée :
 
@@ -6346,8 +6573,10 @@ Entrée :
 | --- | --- | --- | --- |
 | `country` | texte ou `null` | non | Pays, code ISO 3166-1 alpha-2 (défaut `FR`). |
 | `language` | texte ou `null` | non | Langue des documents, BCP 47 (défaut : celle du pays). |
+| `levels` | NewLevels ou `null` | non | Niveaux à créer (S25.1/REQ-11) : niveaux hors sol, rez-de-chaussée compris, et cave. |
 | `name` | texte | oui | Nom du projet. |
 | `template_id` | texte ou `null` | non | Gabarit de départ (S01.6) : `maison-individuelle` ou identifiant d'un gabarit de l'utilisateur (`template.list`). |
+| `units` | NewUnits ou `null` | non | Unités d'affichage (S25.1/REQ-08) ; par défaut celles du pays. Le fichier garde des millimètres (INV-8). |
 
 Sortie :
 
@@ -6482,7 +6711,8 @@ Schéma : [`commands/project.restore_locale.schema.json`](commands/project.resto
 **session** : Enregistre le document dans un fichier .plancraft (écriture sûre).
 
 - En bref : entrée `{doc, path?}` (défaut : fichier du document) ; sortie `{path, bytes, warnings}` ; écriture dans un fichier temporaire puis renommage ; la version précédente du fichier devient une archive datée (`archive_failed` en avertissement si impossible) ; la récupération du projet est retirée
-- Story : S01.2
+- S25.1 : l'archive reçoit `thumbnail.png`, vignette du plan (rez-de-chaussée) de 256 × 192 pixels, et le projet passe en tête des projets récents (`recent.list`) ; `project.open` fait de même avec la vignette de l'archive
+- Story : S01.2, S25.1
 
 Entrée :
 
@@ -6696,6 +6926,81 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `proposal_not_found`, `render_unavailable`, `view_not_found`.
 
 Schéma : [`commands/proposal.preview.schema.json`](commands/proposal.preview.schema.json)
+
+## Projets récents (`recent.*`)
+
+Projets récents du poste (S25.1), rangés dans `preferences/recent.json` du stockage de
+l'application (`{version: 1, items: [{path, name, opened_at}]}`), jamais dans le projet : un chemin
+récent est une donnée personnelle locale. `project.open` et `project.save` mettent le projet en
+tête, sans doublon ; au-delà de 20, le plus ancien sort. La vignette de chaque récent
+(`thumbnail.png` de l'archive, 256 × 192 pixels) est copiée sous `preferences/recent/`. Dans le
+navigateur, la page garde ces entrées dans le stockage local de l'origine et un récent existe s'il
+est parmi les projets gardés. La préférence `files.recent_max` (S25.2) règle seulement la longueur
+du menu Fichier > Récents ; l'écran d'accueil montre les 20.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `recent.forget` | session | Retire un chemin des projets récents du poste. |
+| `recent.list` | read | Liste les projets récents (au plus 20), du plus récent au plus ancien, avec leur vignette. |
+
+### `recent.forget`
+
+**session** : Retire un chemin des projets récents du poste.
+
+- En bref : entrée `{path}` ; sortie `{removed}` ; retire le chemin et sa vignette ; préférence du poste, offerte à l'interface et à la CLI mais pas aux agents MCP (`command_not_found`)
+- Erreurs : `invalid_input` (chemin vide), `storage_failed`
+- Story : S25.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `path` | texte | oui | Chemin à retirer des récents. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `removed` | booléen | oui | Le chemin était dans les récents. |
+
+Erreurs : `command_not_found`, `invalid_input`, `storage_failed`.
+
+Schéma : [`commands/recent.forget.schema.json`](commands/recent.forget.schema.json)
+
+### `recent.list`
+
+**read** : Liste les projets récents (au plus 20), du plus récent au plus ancien, avec leur vignette.
+
+- En bref : entrée `{}` ; sortie `{items: [{path, name, opened_at, exists, thumbnail?}]}`, au plus 20, du plus récent au plus ancien ; `exists: false` quand le fichier n'est plus à son chemin ; `thumbnail` = PNG en base64
+- Story : S25.1
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `items` | tableau de RecentItem | oui | Au plus 20 projets, du plus récent au plus ancien. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command recent.list '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "items": []
+}
+```
+
+Schéma : [`commands/recent.list.schema.json`](commands/recent.list.schema.json)
 
 ## Rendus haute définition (`render.*`)
 
