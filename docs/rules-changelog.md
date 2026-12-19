@@ -19,6 +19,9 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-19 — S18.11 exigences thermiques de l'existant, relecture (#379)
+- `fr.thermal.opaque_min_r`, `fr.thermal.glazing`, `fr.thermal.climate_zone` : ajoutées : versions 2007-2017 des parois opaques, Ug strict, protections solaires et Sw du non-résidentiel séparés, fenêtres de toit et coffres (arrêté du 3 mai 2007, art. 3 à 13, Légifrance, 2026-12-19) ; `fr.thermal.opaque_min_r` et `fr.thermal.glazing` `verified` le 2026-12-19 (Association P'tite Tête) ; `fr.thermal.climate_zone` reste `unverified` (correspondances à recouper).
+
 ## 2026-12-17 — S08.3 circuits et tableau électrique (#321)
 - `fr.electrical.circuits` : ajoutée, deux versions (avant et depuis le 2025-09-01), `unverified`
   (relecture humaine à faire, norme non lue par l'IA).
