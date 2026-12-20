@@ -192,3 +192,6 @@ error-recovery-unreadable = The project recovery cannot be read; it is kept in t
 # S25.9
 error-format-unknown = Unrecognized format for "{ $name }": this file can be neither opened nor imported.
 error-format-not-supported = "{ $name }" is in the { $format_id } format, which PlanCraft cannot read yet.
+
+# S25.2
+error-storage-failed = The preferences cannot be saved to "{ $path }".
