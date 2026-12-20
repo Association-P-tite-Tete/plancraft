@@ -285,6 +285,11 @@
             "type": "string"
           },
           {
+            "const": "site_plan",
+            "description": "Plan de masse (S20.3).",
+            "type": "string"
+          },
+          {
             "const": "missing",
             "description": "La vue posée n'existe plus (élévation ou coupe supprimée) : cadre vide.",
             "type": "string"
@@ -299,6 +304,13 @@
               "$ref": "#/$defs/FieldValue"
             },
             "type": "array"
+          },
+          "notice": {
+            "description": "Mention portée par le cartouche dans la langue du projet : « aucune conformité\nréglementaire vérifiée » pour un projet sans pays (S23.3/REQ-04).",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "titleblock_id": {
             "type": "string"

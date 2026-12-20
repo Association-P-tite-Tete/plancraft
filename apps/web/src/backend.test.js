@@ -61,3 +61,43 @@ describe("nom de fichier", () => {
     expect(fileName("")).toBe("PlanCraft.plancraft");
   });
 });
+
+describe("appel générique des panneaux (S24.2)", () => {
+  function coreWithKinds() {
+    const calls = [];
+    return {
+      calls,
+      call(name, args) {
+        const a = JSON.parse(args);
+        calls.push([name, a]);
+        if (name === "web_writes") return JSON.stringify(a.command !== "level.list");
+        if (name === "ui_call" && a.command === "wall.delete") {
+          throw { code: "wall_not_found", message: "Le mur n'existe pas." };
+        }
+        return JSON.stringify({ command: a.command });
+      },
+    };
+  }
+
+  it("REQ-07 : une écriture prévient les panneaux en moins de 100 ms, une lecture non", async () => {
+    const b = webBackend(coreWithKinds(), { redraw() {}, file() {} });
+    const seen = vi.fn();
+    await b.listen("plancraft://refresh", seen);
+    expect(await b.call("ui_call", { command: "level.list", args: {} })).toEqual({ command: "level.list" });
+    await Promise.resolve();
+    expect(seen).not.toHaveBeenCalled();
+    const t0 = performance.now();
+    await b.call("ui_call", { command: "wall.create", args: {} });
+    await new Promise((r) => queueMicrotask(r));
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(performance.now() - t0).toBeLessThan(100);
+  });
+
+  it("REQ-06 : erreur {code, message} de la commande", async () => {
+    const b = webBackend(coreWithKinds(), { redraw() {}, file() {} });
+    await expect(b.call("ui_call", { command: "wall.delete", args: { wall_id: "x" } })).rejects.toMatchObject({
+      code: "wall_not_found",
+      message: "Le mur n'existe pas.",
+    });
+  });
+});

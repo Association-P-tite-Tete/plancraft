@@ -5,6 +5,7 @@ library-category-bathroom = Salle de bain
 library-category-bedroom = Chambre
 library-category-dining = Salle à manger
 library-category-entry = Entrée
+library-category-ifc = Maquette IFC
 library-category-kitchen = Cuisine
 library-category-laundry = Buanderie
 library-category-leisure = Loisirs

@@ -154,6 +154,35 @@ pub fn write_archive(
     zip.finish().expect("fin du ZIP en mémoire").into_inner()
 }
 
+/// Taille décompressée maximale d'une archive (toutes entrées confondues) : 1 Gio (S26.2/REQ-05).
+/// Au-delà, l'archive est refusée avant d'allouer (bombe ZIP).
+pub const MAX_DECOMPRESSED: u64 = 1 << 30;
+
+/// Lit une entrée ZIP dans la limite de `budget` octets restants, décompte fait. La taille annoncée
+/// par l'en-tête est contrôlée avant toute allocation, puis la lecture s'arrête à la limite (un
+/// en-tête peut mentir).
+pub fn read_zip_entry(
+    entry: &mut dyn Read,
+    declared: u64,
+    budget: &mut u64,
+) -> Result<Vec<u8>, String> {
+    // Code stable (comme les autres raisons techniques), pas un texte affiché.
+    let too_big = || "decompressed_too_large".to_owned();
+    if declared > *budget {
+        return Err(too_big());
+    }
+    let mut buf = Vec::with_capacity(declared.min(16 << 20) as usize);
+    entry
+        .take(*budget + 1)
+        .read_to_end(&mut buf)
+        .map_err(|e| e.to_string())?;
+    if buf.len() as u64 > *budget {
+        return Err(too_big());
+    }
+    *budget -= buf.len() as u64;
+    Ok(buf)
+}
+
 /// Ouvre une archive : contrôle des chemins, des empreintes du manifeste, puis lecture du projet
 /// (validation et migrations de S01.1).
 pub fn read_archive(bytes: &[u8]) -> Result<OpenedArchive, ArchiveError> {
@@ -161,6 +190,7 @@ pub fn read_archive(bytes: &[u8]) -> Result<OpenedArchive, ArchiveError> {
     let mut zip = ZipArchive::new(Cursor::new(bytes))
         .map_err(|e| corrupted(format!("ZIP illisible : {e}")))?;
     let mut content: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    let mut budget = MAX_DECOMPRESSED;
     for i in 0..zip.len() {
         let mut f = zip
             .by_index(i)
@@ -175,8 +205,8 @@ pub fn read_archive(bytes: &[u8]) -> Result<OpenedArchive, ArchiveError> {
         if !is_safe_path(&name) {
             return Err(corrupted(format!("chemin refusé dans l'archive : {name}")));
         }
-        let mut buf = Vec::with_capacity(f.size() as usize);
-        f.read_to_end(&mut buf)
+        let declared = f.size();
+        let buf = read_zip_entry(&mut f, declared, &mut budget)
             .map_err(|e| corrupted(format!("{name} : {e}")))?;
         content.insert(name, buf);
     }
