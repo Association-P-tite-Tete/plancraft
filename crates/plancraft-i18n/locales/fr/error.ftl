@@ -6,6 +6,7 @@ error-invalid-command-name = Le nom de commande « { $name } » est invalide : i
 error-invalid-input = Entrée invalide pour la commande « { $command } » (champ « { $field } »).
 error-invalid-output = La commande « { $command } » a produit une sortie invalide.
 error-template-not-found = Le gabarit « { $template_id } » n'existe pas.
+error-sample-unavailable = Le projet d'exemple n'est pas disponible ({ $detail }).
 error-invalid-project = Le fichier de projet est invalide (champ « { $field } »).
 error-schema-too-new = Ce projet a été enregistré par une version plus récente de PlanCraft (format { $found }, version prise en charge : { $supported }).
 error-doc-not-found = Le document « { $doc } » n'est pas ouvert.
@@ -88,6 +89,8 @@ error-parcel-not-found = { $source ->
     [cadastre] Aucune parcelle du cadastre ne correspond à « { $query } ».
    *[other] Le projet n'a pas de parcelle.
 }
+error-parcel-missing = Le projet n'a pas de parcelle : dessinez-la ou importez-la du cadastre avant le plan de masse.
+error-feature-not-found = L'élément de terrain « { $feature_id } » n'existe pas.
 error-cadastre-unreachable = Le service du cadastre ({ $service }) ne répond pas : vérifiez la connexion à Internet, puis réessayez.
 error-invalid-length = Valeur « { $text } » illisible : tape une longueur positive ou un calcul simple, par exemple 350-7 ou 120/2.
 error-phase-not-applicable = L'objet « { $object_id } » ne porte pas de phase ici : une pièce suit ses murs, un plancher lié au niveau ou à une pièce ne se supprime pas.
@@ -172,7 +175,15 @@ error-unknown-trade = L'outil « { $tool } » de la commande « { $command } » 
 error-unknown-icon = L'outil « { $tool } » de la commande « { $command } » déclare une icône absente du manifeste : « { $icon } ».
 error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande « { $command } »).
 error-tool-not-found = Aucun outil « { $tool } » au registre.
+error-tool-gesture-invalid = Le geste « { $gesture } » de l'outil « { $tool } » ne trouve pas ses champs dans la commande « { $command } ».
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+error-invalid-sh3d = Fichier .sh3d illisible : { $detail }
+error-unknown-method = La méthode « { $method } » n'existe pas dans le pack du projet (méthodes : { $allowed }).
+
+# Codes déclarés sans message jusqu'au contrôle de complétude du registre (S26.5).
+error-anchor-not-found = L'accroche de cote « { $field } » ne désigne aucun objet de la vue.
+error-dimension-not-found = La cote « { $dimension_id } » n'existe pas.
+error-unsupported-view = La vue « { $view } » ne s'exporte pas au format { $format }.
 
 # S25.10
 error-recovery-not-found = Aucune récupération pour le projet « { $project_id } ».

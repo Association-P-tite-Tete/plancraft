@@ -41,7 +41,8 @@ fn req07_tool_set_active_l_outil_avec_ses_parametres() {
     .unwrap();
     assert_eq!(
         out,
-        json!({ "tool": "wall", "command": "wall.create", "params": { "thickness": 200.0 } })
+        json!({ "tool": "wall", "command": "wall.create", "params": { "thickness": 200.0 },
+                "gesture": "polyline" })
     );
     assert_eq!(run(&mut ws, "tool.get", json!({})).unwrap(), out);
     // État d'application : rien dans l'historique, aucun document requis.
@@ -58,7 +59,11 @@ fn req07_les_valeurs_de_l_outil_sont_completees() {
     )
     .unwrap();
     assert_eq!(out["command"], "window.place");
-    assert_eq!(out["params"], json!({ "kind": "double", "width": 900.0 }));
+    assert_eq!(
+        out["params"],
+        json!({ "kind": "double", "width": 900.0, "height": 1150.0 })
+    );
+    assert_eq!(out["gesture"], "host");
     // Sans paramètres : les valeurs de l'outil seules ; `select` n'a pas de commande.
     let out = run(&mut ws, "tool.set", json!({ "tool": "outlet" })).unwrap();
     assert_eq!(out["params"], json!({ "kind": "socket" }));

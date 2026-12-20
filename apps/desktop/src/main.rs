@@ -192,6 +192,9 @@ struct UiState {
     variants: Option<Value>,
     /// « Remplacer partout » pour la sélection (S14.6).
     replace: Option<plancraft_desktop::replace::Options>,
+    /// Panneaux déclarés visibles et leur disposition (S24.2).
+    panels: Value,
+    layout: Value,
 }
 
 #[tauri::command]
@@ -224,7 +227,30 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
         } else {
             None
         },
+        panels: d.panels().unwrap_or_default(),
+        layout: d.layout().unwrap_or_default(),
     })
+}
+
+/// Appel générique d'un panneau (S24.2/REQ-04) : une commande du registre, sa sortie JSON ou
+/// l'erreur `{code, message}` traduite (REQ-06) ; une écriture prévient les panneaux (REQ-07).
+#[tauri::command]
+fn ui_call(
+    shell: tauri::State<'_, Arc<Shell>>,
+    command: String,
+    args: Option<Value>,
+) -> Result<Value, UiError> {
+    let (out, writes) = {
+        let mut d = shell.desktop();
+        (
+            d.ui_call(&command, args.unwrap_or(Value::Null)),
+            d.writes(&command),
+        )
+    };
+    if writes {
+        shell.refresh();
+    }
+    out
 }
 
 /// Montre et édite une autre variante (S13.3/REQ-05).
@@ -546,7 +572,8 @@ fn main() {
             ui_prefs,
             ui_set_pref,
             ui_reset_prefs,
-            ui_action
+            ui_action,
+            ui_call
         ])
         .setup(move |app| {
             let shell = setup_shell.clone();

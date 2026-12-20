@@ -311,7 +311,9 @@ fn ressources_catalogue_et_schema() {
             "plancraft://commands",
             "plancraft://schema/project",
             "plancraft://instructions",
-            "plancraft://guides/trace-from-plan"
+            "plancraft://guides/trace-from-plan",
+            // Vue du projet, extension MCP Apps (S02.8).
+            "ui://plancraft/view"
         ]
     );
 
@@ -391,7 +393,7 @@ fn s23_1_packs_de_regles() {
         .expect("pack FR listé")
         .clone();
     assert!(fr["version"].as_str().is_some_and(|v| !v.is_empty()));
-    assert_eq!(fr["rules"], 27);
+    assert_eq!(fr["rules"], 40);
     assert!(fr["verified"].as_u64().unwrap() >= 1);
     let xx = concat!(
         env!("CARGO_MANIFEST_DIR"),

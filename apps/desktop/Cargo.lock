@@ -4048,11 +4048,13 @@ dependencies = [
  "image",
  "plancraft-geom",
  "plancraft-model",
+ "quick-xml",
  "schemars 1.2.3",
  "serde",
  "serde_json",
  "sha2",
  "tobj",
+ "zip",
 ]
 
 [[package]]

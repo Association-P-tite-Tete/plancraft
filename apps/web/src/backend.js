@@ -47,10 +47,13 @@ export function webBackend(app, page) {
       changed();
       return out;
     }
+    // Appel générique d'un panneau (S24.2) : seule une commande d'écriture prévient les
+    // panneaux, sinon un panneau qui relit sur rafraîchissement bouclerait.
+    const writes = name === "ui_call" ? raw("web_writes", { command: args?.command }) : !READS.has(name);
     try {
       return raw(name, args);
     } finally {
-      if (!READS.has(name)) changed();
+      if (writes) changed();
     }
   }
 
