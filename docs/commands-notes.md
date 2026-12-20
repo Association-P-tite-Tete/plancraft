@@ -2777,6 +2777,56 @@ cuisine d'une sélection, à leurs positions relatives au point d'insertion, ave
 - Le bloc garde son identifiant : réimporter le même fichier le remplace. Un autre bloc du même nom : `block_name_taken`, sauf `overwrite` (l'autre bloc est retiré)
 - Erreurs : `file_not_found`, `invalid_block` (`detail` : pas une archive, `block.json` absent ou invalide, version plus récente, ressource absente), `block_name_taken`, `io_error`
 - Story : S14.5
+# Domaine app : Application
+
+Réglages de l'application propres à l'utilisateur, gardés dans ses préférences et jamais dans le
+projet.
+
+## app.language.set
+
+- En bref : entrée `{lang}` (langue livrée : `fr`, `en` ; casse indifférente) ; sortie `{lang}` ; hors historique (préférence `language` de l'utilisateur, `preferences/app.json`, S25.2) ; pour revenir en arrière, rappeler la commande avec la langue précédente
+- Les hôtes reprennent la langue tout de suite, sans redémarrer : textes des panneaux, menus, messages d'erreur, étiquettes du plan (cache vidé) ; la langue des documents produits ne change pas (S22.6)
+- Erreur : `unknown_language` (langue non livrée, la langue ne change pas)
+- Story : S22.2
+
+## app.language.get
+
+- En bref : entrée `{}` ; sortie `{lang, available}` ; sans langue choisie, `lang` est la langue livrée la plus proche des langues du système (négociation `fluent-langneg`, `en-GB` → `en`), sinon le français
+- Story : S22.2
+
+# Domaine prefs : Préférences de l'application
+
+Préférences du poste de travail (S25.2), décrites par un schéma unique et rangées dans
+`preferences/app.json` (`{version: 1, values}`) du stockage de l'application, jamais dans le
+projet. `mode.*`, `theme.*` et `app.language.*` lisent et écrivent les mêmes valeurs ; les anciens
+fichiers `preferences/mode.json`, `theme.json`, `language.json` sont repris une fois. Les hôtes
+appliquent au démarrage la sauvegarde automatique (`autosave.configure`). `prefs.set` et
+`prefs.reset` ne sont pas offertes aux agents MCP (outils absents, `command_not_found`) : un agent
+lit les préférences sans régler le poste.
+
+## prefs.schema
+
+- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 15 préférences, chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers
+- Story : S25.2
+
+## prefs.get
+
+- En bref : entrée `{keys?}` ; sortie `{values, defaults}` ; `defaults` liste les clés qui ont leur valeur par défaut ; la langue par défaut est la langue livrée la plus proche du système
+- Erreur : `invalid_input` (clé inconnue)
+- Story : S25.2
+
+## prefs.set
+
+- En bref : entrée `{values: {clé: valeur}}` ; sortie `{values, defaults}` des clés écrites ; hors historique et hors projet ; une valeur hors schéma refuse tout l'appel sans rien enregistrer ; mode, thème et langue s'appliquent tout de suite
+- Erreurs : `invalid_input`, `storage_failed` (stockage de l'application indisponible)
+- Story : S25.2
+
+## prefs.reset
+
+- En bref : entrée `{keys?}` (absentes ou vides : toutes) ; remet les clés à leur valeur par défaut ; sortie `{values, defaults}`
+- Erreurs : `invalid_input`, `storage_failed`
+- Story : S25.2
+
 # Domaine theme : Thème et jetons de design
 
 Jetons de design : fichier unique `design/tokens.json` (couleurs claires et sombres des métiers, des
@@ -2912,6 +2962,19 @@ la grille `0 0 32 32`, l'absence de texte et les couleurs (valeurs de `design/to
 - Erreur : `invalid_input` (style ou famille inconnus)
 - Story : S14.8
 
+## update.check
+
+- En bref : entrée `{}` ; sortie `{available, version?, notes_url?}` ; interroge une fois le manifeste `latest.json` de la dernière version publiée (adresse fixe, un seul en-tête propre : `User-Agent: PlanCraft/<version> (<système>; <architecture>)`), abandon après 10 s ; rien d'autre n'est téléchargé
+- Seulement dans l'application de bureau construite avec une clé de mise à jour ; ailleurs (navigateur, CLI, serveur MCP) `not_applicable`. Pas offerte aux agents MCP (un agent ne met pas à jour le poste). Au démarrage, l'application la fait d'elle-même si la préférence `updates.check` est active (par défaut)
+- Erreurs : `update_unreachable`, `not_applicable`
+- Story : S25.8
+
+## update.install
+
+- En bref : entrée `{version}` (celle annoncée par `update.check`) ; sortie `{installed, restart_required}` ; télécharge le paquet, vérifie sa signature minisign avec la clé publique de l'application, puis l'installe ; jamais sans un clic de l'utilisateur (bouton Installer du bandeau)
+- Refusée si un projet ouvert a des modifications non enregistrées ; remplace l'application (la version précédente reste téléchargeable depuis la page des versions)
+- Erreurs : `update_signature_invalid` (rien n'est installé), `unsaved_changes`, `update_unreachable`, `not_applicable`
+- Story : S25.8
 # Domaine render : Rendus haute définition
 
 Images du moteur 3D seul (S06.5) : ombres portées, lumière ambiante et lissage des bords par

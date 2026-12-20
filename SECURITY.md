@@ -42,8 +42,17 @@ Chaque version GitHub contient, pour chaque fichier publié :
 
 - `*.sigstore.json` : signature sigstore sans clé, liée au workflow `release.yml` de ce dépôt ;
 - une attestation de provenance (SLSA) enregistrée par GitHub ;
-- `*.cdx.json` : la nomenclature logicielle (SBOM CycloneDX) de chaque crate ;
-- `SHA256SUMS` : les sommes de contrôle.
+- `*.cdx.json` : la nomenclature logicielle (SBOM CycloneDX) de chaque crate, et
+  `plancraft-desktop-<version>.cdx.json` pour l'application de bureau (dépendances Rust et npm) ;
+- `SHA256SUMS` : les sommes de contrôle de tous les fichiers.
+
+Fichiers publiés (S25.7) : archives de la CLI, installateurs de l'application de bureau (Windows
+`.msi` et `-setup.exe`, macOS `.dmg` universel, Linux `.deb` et `.AppImage`) et archive de
+l'application navigateur (`plancraft-web-<version>.tar.gz`, fichiers statiques à servir tels quels).
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing
+```
 
 Avec [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) :
 
@@ -61,8 +70,35 @@ gh attestation verify plancraft-cli-v0.1.0-x86_64-unknown-linux-gnu.tar.gz \
   --repo Association-P-tite-Tete/plancraft
 ```
 
-Les binaires de l'application de bureau seront en plus signés par les mécanismes des systèmes
-(Windows, macOS) quand elle sera publiée.
+Les installateurs Windows et macOS sont en plus signés par les mécanismes des systèmes
+(Authenticode ; signature Apple et notarisation) quand les certificats sont disponibles. Sinon, ils
+sont publiés non signés et les notes de la version le disent : Windows SmartScreen ou macOS
+Gatekeeper avertissent alors à l'ouverture, et l'intégrité se vérifie par sigstore comme ci-dessus.
+
+## Mises à jour de l'application
+
+L'application de bureau vérifie au démarrage s'il existe une version plus récente (désactivable dans
+Préférences > Mises à jour). La requête vise l'adresse fixe
+`https://github.com/Association-P-tite-Tete/plancraft/releases/latest/download/latest.json` et
+n'envoie que la version, le système et l'architecture. Une mise à jour ne s'installe qu'après un
+clic, et seulement si la signature minisign du paquet correspond à la clé publique intégrée à
+l'application ; sinon rien n'est installé.
+
+Clé de mise à jour (une paire minisign propre au projet, distincte des signatures sigstore) :
+
+1. La générer hors du dépôt : `npx @tauri-apps/cli signer generate -w plancraft-updates.key`
+   (avec un mot de passe).
+2. Secrets du dépôt : `TAURI_SIGNING_PRIVATE_KEY` (contenu de `plancraft-updates.key`) et
+   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` ; variable du dépôt : `TAURI_UPDATER_PUBKEY` (contenu de
+   `plancraft-updates.key.pub`).
+3. Garder deux copies chiffrées hors ligne de la clé privée et de son mot de passe (par exemple
+   dans deux gestionnaires de mots de passe de deux membres du bureau). **Perdre cette clé empêche
+   toute mise à jour automatique** : les utilisateurs devraient réinstaller à la main une version
+   portant une nouvelle clé.
+4. Ne jamais mettre la clé privée dans le dépôt (il est public). La clé de test de
+   `crates/plancraft-desktop/tests/fixtures/update/` ne sert qu'aux tests.
+
+Sans ces secrets, une version publiée n'a pas de `latest.json` et l'application n'annonce rien.
 
 ## Dépendances
 

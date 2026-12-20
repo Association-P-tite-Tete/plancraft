@@ -30,6 +30,7 @@ plancraft-render = { path = "../../crates/plancraft-render" }
 tauri = { version = "=2.13.0", features = ["unstable"] }
 tauri-runtime-wry = "=2.13.0"
 tauri-plugin-dialog = "=2.9.0"
+tauri-plugin-updater = "=2.14.1"
 wgpu = "30.0.2"
 pollster = "1.0.3"
 serde = { version = "1.0.230", features = ["derive"] }

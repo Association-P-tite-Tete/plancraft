@@ -100,6 +100,50 @@ pub fn run(app: &AppHandle, name: &str) {
             let r = s.desktop().zoom_center(f);
             report(app, r);
         }
+        "prefs" => {
+            // Fenêtre Préférences (S25.2/REQ-13), générée depuis `prefs.schema`.
+            if let Some(w) = app.get_webview_window(crate::PREFS) {
+                let _ = w.set_focus();
+            } else {
+                let r = tauri::WebviewWindowBuilder::new(
+                    app,
+                    crate::PREFS,
+                    tauri::WebviewUrl::App("index.html#prefs".into()),
+                )
+                .title(s.t("prefs-title"))
+                .inner_size(560.0, 640.0)
+                .build();
+                if let Err(e) = r {
+                    eprintln!("plancraft : fenêtre Préférences : {e}");
+                }
+            }
+        }
+        // Mises à jour (S25.8).
+        "update_check" => check_updates(app, true),
+        "update_install" => install_update(app),
+        "update_notes" => {
+            if let Some(r) = s.desktop().status().update {
+                if let Ok(url) = r.notes_url.parse() {
+                    let _ = tauri::WebviewWindowBuilder::new(
+                        app,
+                        "update-notes",
+                        tauri::WebviewUrl::External(url),
+                    )
+                    .title(s.t("update-notes"))
+                    .inner_size(900.0, 700.0)
+                    .build();
+                }
+            }
+        }
+        "update_later" => {
+            s.desktop().dismiss_update();
+            s.refresh();
+        }
+        n if n.starts_with("language:") => {
+            let r = s.desktop().set_language(&n["language:".len()..]);
+            s.sync_language();
+            report(app, r);
+        }
         "compare_variants" => open_compare(app),
         n if n.starts_with("theme:") => {
             let r = s.desktop().set_theme(&n["theme:".len()..]);
@@ -202,6 +246,43 @@ pub fn confirm_close(app: &AppHandle, then: impl FnOnce() + Send + 'static) {
         });
 }
 
+/// Vérifie les mises à jour hors du fil de la fenêtre et du verrou de l'application (délai de
+/// 10 s au plus, REQ-09). `asked` : menu Aide (préférence ignorée, résultat dit à l'utilisateur) ;
+/// sinon vérification du démarrage, muette et soumise à la préférence `updates.check`.
+pub fn check_updates(app: &AppHandle, asked: bool) {
+    let Some(updater) = shell(app).desktop().updater(!asked) else {
+        if asked {
+            let e = shell(app)
+                .desktop()
+                .execute("update.check", serde_json::json!({}));
+            report(app, e);
+        }
+        return;
+    };
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let s = shell(&app);
+        match updater.check() {
+            Ok(found) => {
+                let none = found.is_none();
+                s.desktop().announce_update(found);
+                s.refresh();
+                if asked && none {
+                    app.dialog()
+                        .message(s.t("update-none"))
+                        .title(s.t("update-menu-check"))
+                        .show(|_| {});
+                }
+            }
+            Err(e) if asked => {
+                let e = s.desktop().command_ui_error(&e);
+                show_error(&app, &e);
+            }
+            Err(_) => {}
+        }
+    });
+}
+
 /// Fenêtre de comparaison des variantes côte à côte (S13.3/REQ-05) : une seule, remise au
 /// premier plan si elle est déjà ouverte. Créée sur le fil principal (exigé par certains
 /// systèmes quand l'appel vient d'une commande de l'interface).
@@ -224,6 +305,26 @@ fn open_compare(app: &AppHandle) {
         .build();
         if let Err(e) = r {
             eprintln!("fenêtre de comparaison : {e}");
+        }
+    });
+}
+
+/// Bouton Installer du bandeau (REQ-06) : projet modifié refusé (REQ-07), signature vérifiée
+/// (REQ-05), puis redémarrage demandé.
+fn install_update(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let s = shell(&app);
+        let r = s.desktop().install_update();
+        match r {
+            Ok(out) if out["installed"] == true => {
+                app.dialog()
+                    .message(s.t("update-restart"))
+                    .title(s.t("update-menu-check"))
+                    .show(|_| {});
+                s.refresh();
+            }
+            other => report(&app, other),
         }
     });
 }

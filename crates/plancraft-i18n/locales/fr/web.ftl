@@ -9,3 +9,4 @@ web-no-gpu = Ce navigateur n'offre ni WebGPU ni WebGL2 : la vue plan ne peut pas
 web-view = Vue plan
 web-error-argument = Argument absent ou invalide : { $name }
 web-error-call = Appel inconnu : { $name }
+web-close = Fermer

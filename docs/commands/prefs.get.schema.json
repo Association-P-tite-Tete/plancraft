@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Lit les préférences de l'application (toutes, ou les clés demandées), valeurs par défaut comprises.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "PrefKey": {
+        "enum": [
+          "autosave.enabled",
+          "autosave.interval_s",
+          "autosave.keep_archives",
+          "files.default_dir",
+          "files.recent_max",
+          "grid.step_mm",
+          "grid.visible",
+          "language",
+          "mode",
+          "snap.angle_step_deg",
+          "snap.enabled",
+          "snap.tolerance_px",
+          "theme",
+          "units.area",
+          "units.length",
+          "updates.check"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "keys": {
+        "default": null,
+        "description": "Clés voulues ; absentes : toutes.",
+        "items": {
+          "$ref": "#/$defs/PrefKey"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "title": "GetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "defaults": {
+        "description": "Préférences qui ont leur valeur par défaut.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "values": {
+        "additionalProperties": true,
+        "description": "Valeur de chaque préférence demandée.",
+        "type": "object"
+      }
+    },
+    "required": [
+      "values",
+      "defaults"
+    ],
+    "title": "ValuesOutput",
+    "type": "object"
+  },
+  "title": "prefs.get"
+}

@@ -250,6 +250,8 @@ impl PlanCraftServer {
             .into_iter()
             .flatten()
             .filter_map(|c| c["name"].as_str())
+            // Réglages du poste de l'utilisateur : interface et CLI seulement (S25.2).
+            .filter(|name| !plancraft_commands::prefs::INTERFACE_ONLY.contains(name))
             .filter_map(|name| self.tool(name))
             .collect()
     }
@@ -653,6 +655,14 @@ impl PlanCraftServer {
     ) -> Result<CallToolResponse, McpError> {
         // Le serveur décide seul : une commande longue devient une tâche si le client déclare
         // l'extension ; sinon l'appel reste direct (S02.6/REQ-03).
+        if plancraft_commands::prefs::INTERFACE_ONLY.contains(&request.name.as_ref()) {
+            return self
+                .error_result(
+                    &request.name,
+                    &CommandError::new("command_not_found").param("name", request.name.to_string()),
+                )
+                .map(Into::into);
+        }
         let tasks = context
             .client_capabilities()
             .is_some_and(|c| c.supports_tasks());

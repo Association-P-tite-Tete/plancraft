@@ -15,6 +15,7 @@ pub mod log;
 pub mod palette;
 pub mod phase;
 pub mod replace;
+pub mod update;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -57,10 +58,12 @@ pub const UI_PREFIXES: &[&str] = &[
     "legend-phase-",
     "journal-",
     "status-",
+    "update-",
     "log-",
     "panel-library-",
     "mode-",
     "theme-",
+    "prefs-",
     "commandbar-",
     "variant-",
     "replace_all-",
@@ -203,6 +206,8 @@ pub struct Status {
     /// État que portera l'objet créé par l'outil actif (S14.12/REQ-05) ; absent pour la
     /// sélection.
     pub tool_state: Option<&'static str>,
+    /// Version plus récente annoncée, pour le bandeau de mise à jour (S25.8/REQ-04).
+    pub update: Option<plancraft_commands::update::Release>,
 }
 
 /// L'application : espace de travail, document affiché, outil, journal, rendu.
@@ -236,6 +241,8 @@ pub struct Desktop {
     summaries: BTreeMap<String, String>,
     /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
     hover: Vec<ProjectId>,
+    /// Version annoncée par la vérification, tant que l'utilisateur ne l'a pas écartée.
+    update: Option<plancraft_commands::update::Release>,
 }
 
 /// Tracés par-dessus la vue du navigateur (S14.2), en pixels du canevas.
@@ -250,7 +257,9 @@ pub struct Overlay {
 }
 
 impl Desktop {
-    /// Application sur un espace de travail neuf, interface dans la langue `lang`.
+    /// Application sur un espace de travail neuf. `lang` : langue du système (`en-GB`,
+    /// `fr_FR.UTF-8`) ; l'interface prend la langue choisie par l'utilisateur s'il en a gardé
+    /// une, sinon la langue livrée la plus proche de `lang`, sinon le français (S22.2/REQ-01).
     pub fn new(env: Arc<dyn Env>, lang: &str) -> Self {
         Self::with_adapter(env, lang, Adapter::Auto)
     }
@@ -277,14 +286,20 @@ impl Desktop {
         };
         let kinds = field("kind");
         let summaries = field("summary_key");
+        let mut workspace = Workspace::new(env.clone());
+        workspace.system_languages = vec![lang.to_owned()];
+        // Préférences relues avant d'afficher la fenêtre (S25.2/REQ-04, REQ-10).
+        plancraft_commands::prefs::apply_startup(&mut workspace);
+        let lang = plancraft_commands::language::current(&workspace);
         Self {
             registry: Arc::new(registry),
-            workspace: Arc::new(Mutex::new(Workspace::new(env.clone()))),
+            workspace: Arc::new(Mutex::new(workspace)),
             env,
             kinds,
             summaries,
             hover: Vec::new(),
-            lang: lang.to_owned(),
+            update: None,
+            lang,
             doc: None,
             log: Arc::default(),
             generation: Arc::default(),
@@ -305,8 +320,63 @@ impl Desktop {
         self.workspace.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Langue de l'interface (S22.2).
     pub fn lang(&self) -> &str {
         &self.lang
+    }
+
+    /// Relit la langue de l'interface (changée par `app.language.set`, depuis l'interface ou
+    /// par l'assistant) ; vrai si elle a changé : textes, menus et étiquettes sont à refaire
+    /// (S22.2/REQ-02).
+    pub fn sync_language(&mut self) -> bool {
+        let lang = plancraft_commands::language::current(&self.ws());
+        if lang == self.lang {
+            return false;
+        }
+        self.lang = lang;
+        // Étiquettes du plan mises en cache dans la langue précédente.
+        if let Some(r) = self.renderer.as_mut() {
+            r.invalidate();
+        }
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        true
+    }
+
+    /// Change la langue de l'interface par `app.language.set`, sans redémarrer (S22.2/REQ-02).
+    pub fn set_language(&mut self, lang: &str) -> Result<(), UiError> {
+        self.execute("app.language.set", json!({ "lang": lang }))
+            .map(|_| ())
+    }
+
+    /// Fenêtre Préférences (S25.2/REQ-13) : schéma et groupes de `prefs.schema`, valeurs de
+    /// `prefs.get`. La fenêtre est générée de là, sans liste de champs à elle.
+    pub fn prefs(&mut self) -> Result<Value, UiError> {
+        let mut form = self.execute("prefs.schema", json!({}))?;
+        let values = self.execute("prefs.get", json!({}))?;
+        form["values"] = values["values"].clone();
+        form["defaults"] = values["defaults"].clone();
+        Ok(form)
+    }
+
+    /// Préférences rechargées du stockage (navigateur : stockage local relu au lancement) :
+    /// sauvegarde automatique et langue appliquées (S25.2/REQ-04, REQ-12).
+    pub fn apply_preferences(&mut self) {
+        plancraft_commands::prefs::apply_startup(&mut self.ws());
+        self.sync_language();
+    }
+
+    /// Règle une préférence par `prefs.set` (appliquée tout de suite).
+    pub fn set_pref(&mut self, key: &str, value: Value) -> Result<(), UiError> {
+        let mut values = serde_json::Map::new();
+        values.insert(key.to_owned(), value);
+        self.execute("prefs.set", json!({ "values": values }))
+            .map(|_| ())
+    }
+
+    /// Rétablit les valeurs par défaut des clés `keys` (toutes si vide) par `prefs.reset`.
+    pub fn reset_prefs(&mut self, keys: &[String]) -> Result<(), UiError> {
+        self.execute("prefs.reset", json!({ "keys": keys }))
+            .map(|_| ())
     }
 
     /// Document affiché.
@@ -322,6 +392,11 @@ impl Desktop {
     /// Le compteur lui-même, à surveiller sans verrouiller l'application.
     pub fn generation_counter(&self) -> Arc<AtomicU64> {
         self.generation.clone()
+    }
+
+    /// Erreur de commande traduite pour l'interface.
+    pub fn command_ui_error(&self, e: &CommandError) -> UiError {
+        self.error(e)
     }
 
     fn error(&self, e: &CommandError) -> UiError {
@@ -347,6 +422,10 @@ impl Desktop {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .push(name, LogOrigin::Ui, error);
+        }
+        // Langue à chaud, par sa commande ou par les préférences (S22.2, S25.2/REQ-11).
+        if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
+            self.sync_language();
         }
         result.map_err(|e| self.error(&e))
     }
@@ -1772,7 +1851,66 @@ impl Desktop {
             command_bar,
             phases,
             tool_state,
+            update: self.update.clone(),
         }
+    }
+
+    /// Branche la vérification et l'installation des mises à jour (bureau seulement, S25.8).
+    pub fn set_updater(&mut self, updater: Arc<dyn plancraft_commands::update::Updater>) {
+        self.ws().updater = Some(updater);
+    }
+
+    /// Vérification au démarrage (S25.8/REQ-01, REQ-02, REQ-09) : une requête au plus, si la
+    /// préférence `updates.check` est active ; une erreur est tue. Rend la version annoncée,
+    /// gardée pour le bandeau. La coquille fait la même chose hors du verrou de l'application
+    /// ([`Desktop::updater`] puis [`Desktop::announce_update`]) pour ne pas figer la fenêtre.
+    pub fn startup_update_check(&mut self) -> Option<plancraft_commands::update::Release> {
+        let found = self.updater(true).and_then(|u| u.check().ok().flatten());
+        self.announce_update(found.clone());
+        found
+    }
+
+    /// Vérificateur branché ; au démarrage (`startup`), seulement si la préférence
+    /// `updates.check` est active (REQ-02).
+    pub fn updater(&self, startup: bool) -> Option<Arc<dyn plancraft_commands::update::Updater>> {
+        let ws = self.ws();
+        if startup && !plancraft_commands::update::check_enabled(&ws) {
+            return None;
+        }
+        ws.updater.clone()
+    }
+
+    /// Version annoncée pour le bandeau (REQ-04) ; `None` le retire.
+    pub fn announce_update(&mut self, release: Option<plancraft_commands::update::Release>) {
+        self.update = release;
+    }
+
+    /// Menu Aide > Rechercher des mises à jour : `update.check`, bandeau mis à jour.
+    pub fn check_updates(&mut self) -> Result<Value, UiError> {
+        let out = self.execute("update.check", json!({}))?;
+        self.update = out["version"]
+            .as_str()
+            .map(|v| plancraft_commands::update::Release {
+                version: v.to_owned(),
+                notes_url: out["notes_url"].as_str().unwrap_or_default().to_owned(),
+            });
+        Ok(out)
+    }
+
+    /// Bouton Installer du bandeau (S25.8/REQ-06, REQ-07) : `update.install` de la version
+    /// annoncée.
+    pub fn install_update(&mut self) -> Result<Value, UiError> {
+        let Some(r) = self.update.clone() else {
+            return Ok(json!({ "installed": false, "restart_required": false }));
+        };
+        let out = self.execute("update.install", json!({ "version": r.version }))?;
+        self.update = None;
+        Ok(out)
+    }
+
+    /// Bouton Plus tard : le bandeau disparaît jusqu'au prochain démarrage.
+    pub fn dismiss_update(&mut self) {
+        self.update = None;
     }
 
     /// Change de thème par `theme.set`, sans recharger le projet (S14.7/REQ-06).

@@ -1,12 +1,23 @@
-# Publication d'une version (S00.6) : binaires, SBOM, signatures et attestation de provenance.
+# Publication d'une version (S00.6, S25.7) : CLI, installateurs du bureau, application navigateur,
+# SBOM, sommes, signatures et attestation de provenance.
 #
-# - Étiquette v* poussée sur main : la version GitHub est créée avec tous les fichiers.
-# - PR qui modifie ce workflow, ou lancement manuel : tout est produit et vérifié, rien n'est publié
-#   (fichiers disponibles en artefact de l'exécution). C'est la « version de test » de la story.
+# - Étiquette v* poussée sur main : la version GitHub est créée EN BROUILLON avec tous les fichiers
+#   et des notes générées (S25.7/REQ-12) ; on la publie ensuite à la main.
+# - PR qui modifie ce workflow ou scripts/release.py, ou lancement manuel : tout est construit et
+#   vérifié, rien n'est publié (fichiers en artefact de l'exécution), REQ-14.
 #
 # Signature : sigstore sans clé (cosign sign-blob, certificat lié à ce workflow), un fichier
-# <binaire>.sigstore.json par fichier publié. La signature de code des systèmes (Windows SignPath,
-# notarisation macOS) s'ajoutera avec l'application de bureau. Vérification : voir SECURITY.md.
+# <fichier>.sigstore.json par fichier publié. Signature des systèmes (REQ-08, REQ-09) : seulement si
+# les secrets sont présents, sinon installateur publié non signé et noté dans les notes de version.
+#   Windows : WINDOWS_CERTIFICATE (PFX en base64), WINDOWS_CERTIFICATE_PASSWORD.
+#   macOS   : APPLE_CERTIFICATE (P12 en base64), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
+#             notarisation par clé d'API : APPLE_API_KEY (identifiant), APPLE_API_ISSUER,
+#             APPLE_API_KEY_P8 (contenu du fichier .p8).
+# Mises à jour (S25.8) : secret TAURI_SIGNING_PRIVATE_KEY (+ TAURI_SIGNING_PRIVATE_KEY_PASSWORD) et
+# variable TAURI_UPDATER_PUBKEY (clé publique, base64) : paquets de mise à jour signés et
+# latest.json publiés. Sans eux, sur une étiquette : ni latest.json ni clé dans l'application.
+# Essai à blanc (PR, lancement manuel) : clé de test générée pour l'exécution, jamais publiée.
+# Vérification : voir SECURITY.md.
 name: Version
 on:
   push:
@@ -14,6 +25,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - scripts/release.py
       - deny.toml
   workflow_dispatch:
 
@@ -25,8 +37,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # REQ-13 : l'étiquette égale la version de tous les fichiers, et l'étiquette est sur main (REQ-01),
+  # avant toute construction. Hors étiquette, la version du dépôt sert de nom d'essai.
+  version:
+    name: Version cohérente
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: v
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            tag="$GITHUB_REF_NAME"
+            git fetch -q origin main
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+              || { echo "::error::l'étiquette $tag n'est pas sur main"; exit 1; }
+          else
+            tag="v$(python3 -c 'import sys; sys.path.insert(0, "scripts"); import release; print(release.versions()["Cargo.toml"])')"
+          fi
+          python3 scripts/release.py check-version "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - run: python3 -m unittest discover -s scripts/tests -p "test_release.py"
+
   build:
     name: Binaires (${{ matrix.target }})
+    needs: version
     strategy:
       fail-fast: true
       matrix:
@@ -58,14 +96,232 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # REQ-02 à REQ-04, REQ-08, REQ-09 : installateurs de l'application de bureau.
+  desktop:
+    name: Installateurs (${{ matrix.name }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-24.04, bundles: "deb,appimage", target: "" }
+          - { name: Windows, os: windows-latest, bundles: "msi,nsis", target: "" }
+          - { name: macOS, os: macos-latest, bundles: "app,dmg", target: universal-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERTIFICATE != '' && secrets.WINDOWS_CERTIFICATE_PASSWORD != '' }}
+      HAS_APPLE_CERT: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_SIGNING_IDENTITY != '' }}
+      HAS_APPLE_NOTARY: ${{ secrets.APPLE_API_KEY != '' && secrets.APPLE_API_ISSUER != '' && secrets.APPLE_API_KEY_P8 != '' }}
+      HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' && vars.TAURI_UPDATER_PUBKEY != '' }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/ui/package-lock.json
+      - name: Dépendances système (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev
+      - name: Panneaux (Svelte)
+        working-directory: apps/desktop/ui
+        run: npm ci
+
+      # Signature Windows : signtool appelé par Tauri sur chaque exécutable et installateur
+      # (bundle.windows.signCommand, %1 = fichier à signer).
+      - name: Certificat Windows
+        if: runner.os == 'Windows' && env.HAS_WINDOWS_CERT == 'true'
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          pfx="$RUNNER_TEMP/plancraft.pfx"
+          echo "$WINDOWS_CERTIFICATE" | base64 --decode > "$pfx"
+          signtool=$(ls -d "/c/Program Files (x86)/Windows Kits/10/bin/"*/x64/signtool.exe | sort -V | tail -1)
+          python3 - "$signtool" "$pfx" > "$RUNNER_TEMP/sign.json" <<'PY'
+          import json, os, subprocess, sys
+          tool = subprocess.run(["cygpath", "-w", sys.argv[1]], capture_output=True, text=True).stdout.strip()
+          pfx = subprocess.run(["cygpath", "-w", sys.argv[2]], capture_output=True, text=True).stdout.strip()
+          print(json.dumps({"bundle": {"windows": {"signCommand": {"cmd": tool, "args": [
+              "sign", "/f", pfx, "/p", os.environ["WINDOWS_CERTIFICATE_PASSWORD"], "/fd", "sha256",
+              "/tr", "http://timestamp.digicert.com", "/td", "sha256", "%1"]}}}}))
+          PY
+          echo "TAURI_EXTRA_CONFIG=$RUNNER_TEMP/sign.json" >> "$GITHUB_ENV"
+      # S25.8/REQ-08 : clé de mise à jour. Étiquette : celle du projet si elle existe ; essai à blanc :
+      # clé de test jetable (la clé publique de test n'est jamais publiée).
+      - name: Clé de mise à jour
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          if [ "$HAS_UPDATER_KEY" = true ]; then
+            key="$TAURI_SIGNING_PRIVATE_KEY"; pass="$TAURI_SIGNING_PRIVATE_KEY_PASSWORD"; pub="$TAURI_UPDATER_PUBKEY"
+          elif [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+            ./apps/desktop/ui/node_modules/.bin/tauri signer generate --ci -p "" -w "$RUNNER_TEMP/essai.key" >/dev/null
+            key=$(cat "$RUNNER_TEMP/essai.key"); pass=""; pub=$(cat "$RUNNER_TEMP/essai.key.pub")
+          else
+            echo "Étiquette sans clé de mise à jour : pas de latest.json." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "TAURI_SIGNING_PRIVATE_KEY<<CLE"; echo "$key"; echo "CLE"
+            echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$pass"
+            echo "UPDATER_PUBKEY=$pub"
+          } >> "$GITHUB_ENV"
+          echo "::add-mask::$pass"
+          python3 - "$pub" > "$RUNNER_TEMP/updater.json" <<'PY'
+          import json, sys
+          print(json.dumps({"bundle": {"createUpdaterArtifacts": True}, "plugins": {"updater": {
+              "pubkey": sys.argv[1],
+              "endpoints": ["https://github.com/Association-P-tite-Tete/plancraft/releases/latest/download/latest.json"]}}}))
+          PY
+          echo "TAURI_UPDATER_CONFIG=$RUNNER_TEMP/updater.json" >> "$GITHUB_ENV"
+      - name: Clé de notarisation macOS
+        if: runner.os == 'macOS' && env.HAS_APPLE_CERT == 'true' && env.HAS_APPLE_NOTARY == 'true'
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/notary.p8"
+          echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/notary.p8" >> "$GITHUB_ENV"
+
+      - name: Paquets
+        working-directory: apps/desktop
+        env:
+          APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && secrets.APPLE_SIGNING_IDENTITY || '' }}
+          APPLE_API_KEY: ${{ runner.os == 'macOS' && env.HAS_APPLE_NOTARY == 'true' && secrets.APPLE_API_KEY || '' }}
+          APPLE_API_ISSUER: ${{ runner.os == 'macOS' && env.HAS_APPLE_NOTARY == 'true' && secrets.APPLE_API_ISSUER || '' }}
+        run: |
+          # Variables vides = pas de signature : Tauri les ignore seulement si elles sont absentes.
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_API_KEY APPLE_API_ISSUER; do
+            [ -n "${!v}" ] || unset "$v"
+          done
+          args=(--bundles "${{ matrix.bundles }}")
+          if [ -n "${{ matrix.target }}" ]; then args+=(--target "${{ matrix.target }}"); fi
+          if [ -n "${TAURI_EXTRA_CONFIG:-}" ]; then args+=(--config "$TAURI_EXTRA_CONFIG"); fi
+          if [ -n "${TAURI_UPDATER_CONFIG:-}" ]; then args+=(--config "$TAURI_UPDATER_CONFIG"); fi
+          ./ui/node_modules/.bin/tauri build "${args[@]}"
+
+      # Installateurs rangés dans dist/, contrôlés, et marqueur « non signé » (REQ-09).
+      - name: Contrôle des installateurs
+        run: |
+          mkdir -p dist marks
+          b=apps/desktop/target/release/bundle
+          case "${{ runner.os }}" in
+            Linux)
+              cp $b/deb/*.deb $b/appimage/*.AppImage dist/
+              dpkg-deb --info dist/*.deb
+              file dist/*.AppImage | grep -q ELF ;;
+            Windows)
+              cp $b/msi/*.msi $b/nsis/*-setup.exe dist/
+              if [ "$HAS_WINDOWS_CERT" = true ]; then
+                powershell -NoProfile -Command "Get-ChildItem dist | ForEach-Object { \$s = Get-AuthenticodeSignature \$_.FullName; if (\$s.Status -ne 'Valid') { throw \"\$(\$_.Name) : \$(\$s.Status)\" } }"
+              else
+                echo "Windows (MSI, NSIS)" > marks/unsigned-windows.txt
+              fi ;;
+            macOS)
+              b=apps/desktop/target/universal-apple-darwin/release/bundle
+              cp $b/dmg/*.dmg dist/
+              lipo -info $b/macos/PlanCraft.app/Contents/MacOS/plancraft | tee /dev/stderr | grep -q "x86_64 arm64\|arm64 x86_64"
+              if [ "$HAS_APPLE_CERT" = true ] && [ "$HAS_APPLE_NOTARY" = true ]; then
+                spctl --assess --type execute --verbose $b/macos/PlanCraft.app
+              else
+                echo "macOS (DMG)" > marks/unsigned-macos.txt
+              fi ;;
+          esac
+          ls -l dist marks | tee -a "$GITHUB_STEP_SUMMARY"
+      # Paquets de mise à jour signés (S25.8) : signatures .sig et, sous macOS, l'archive .app.tar.gz.
+      - name: Paquets de mise à jour
+        if: env.TAURI_UPDATER_CONFIG != ''
+        run: |
+          mkdir -p updater
+          for f in $(find apps/desktop/target -path '*/release/bundle/*' -name '*.sig'); do
+            pkg="${f%.sig}"
+            case "$pkg" in
+              *.AppImage|*-setup.exe|*.app.tar.gz) cp "$pkg" "$f" updater/ ;;
+            esac
+          done
+          if [ "${{ runner.os }}" = macOS ]; then cp updater/*.app.tar.gz dist/; fi
+          echo "$UPDATER_PUBKEY" > updater/pubkey.b64
+          ls -l updater
+      - uses: actions/upload-artifact@v4
+        if: env.TAURI_UPDATER_CONFIG != ''
+        with:
+          name: updater-${{ matrix.name }}
+          path: updater/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marks-${{ matrix.name }}
+          path: marks/
+          if-no-files-found: ignore
+
+  # REQ-05 : application navigateur, archive de fichiers statiques.
+  web:
+    name: Application navigateur
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - name: wasm-bindgen-cli
+        run: |
+          v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
+          echo "WASM_BINDGEN_VERSION=$v" >> "$GITHUB_ENV"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@${{ env.WASM_BINDGEN_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Construction et archive
+        working-directory: apps/web
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          npm ci
+          npm run wasm
+          npm run build
+          test -f dist/index.html && test -f dist/sw.js && ls dist/assets/*.wasm
+          nom="plancraft-web-$TAG"
+          mkdir -p ../../dist
+          cp -r dist "$nom"
+          cp ../../LICENSE-MIT ../../LICENSE-APACHE "$nom"/
+          tar czf "../../dist/$nom.tar.gz" "$nom"
+          tar tzf "../../dist/$nom.tar.gz" | grep -E "index.html|sw.js|\.wasm$"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: dist/*
+          if-no-files-found: error
+
   publish:
-    name: SBOM, signatures, provenance
-    needs: build
+    name: SBOM, signatures, provenance, version
+    needs: [version, build, desktop, web]
     runs-on: ubuntu-latest
     permissions:
       contents: write       # création de la version GitHub (étiquette seulement)
       id-token: write       # signature sigstore sans clé et attestation
       attestations: write   # attestation de provenance
+      pull-requests: read   # notes de version
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install
@@ -74,15 +330,41 @@ jobs:
           pattern: bin-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: web
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: marks-*
+          path: marks
+          merge-multiple: true
 
-      # REQ-03 : SBOM CycloneDX de chaque crate du workspace (dépendances transitives comprises)
+      # S00.6/REQ-03 : SBOM CycloneDX de chaque crate du workspace (dépendances transitives comprises)
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-cyclonedx
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: SBOM
         run: |
           cargo cyclonedx --format json --spec-version 1.5
-          for f in crates/*/*.cdx.json; do cp "$f" "dist/$(basename "$f" .cdx.json)-${GITHUB_REF_NAME//\//-}.cdx.json"; done
+          for f in crates/*/*.cdx.json; do cp "$f" "dist/$(basename "$f" .cdx.json)-${TAG}.cdx.json"; done
+          # REQ-10 : application de bureau = coquille Rust + panneaux npm, dans un seul SBOM.
+          (cd apps/desktop && cargo cyclonedx --format json --spec-version 1.5)
+          (cd apps/desktop/ui && npm ci --ignore-scripts && npx --yes @cyclonedx/cyclonedx-npm@7.0.1 \
+            --output-format JSON --output-file "$RUNNER_TEMP/desktop-npm.cdx.json")
+          python3 scripts/release.py merge-sbom "dist/plancraft-desktop-${TAG}.cdx.json" \
+            apps/desktop/*.cdx.json "$RUNNER_TEMP/desktop-npm.cdx.json" \
+            --name plancraft-desktop --version "${TAG#v}"
+          python3 scripts/release.py check-sbom "dist/plancraft-desktop-${TAG}.cdx.json"
           python3 - <<'PY'
           import glob, json
           for f in sorted(glob.glob("dist/*.cdx.json")):
@@ -90,11 +372,49 @@ jobs:
               print(f, d["bomFormat"], d["specVersion"], len(d.get("components", [])), "composants")
           PY
 
+      # S25.8/REQ-08 : manifeste de mise à jour, signatures vérifiées par minisign avec la clé
+      # publique utilisée pour construire (projet sur une étiquette, test en essai à blanc).
+      # Un dossier par système (updater/updater-<système>/) : chacun porte sa clé publique.
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: updater-*
+          path: updater
+      - name: Manifeste de mise à jour
+        run: |
+          if ! ls updater/*/*.sig >/dev/null 2>&1; then
+            echo "Pas de paquet de mise à jour signé : pas de latest.json." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          sudo apt-get install -y -q minisign
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          pub=$(cat updater/*/pubkey.b64 | sort -u)
+          if [ "$(echo "$pub" | wc -l)" = 1 ]; then
+            mkdir -p updater/all
+            find updater -path updater/all -prune -o -type f ! -name pubkey.b64 -exec cp {} updater/all/ \;
+            python3 scripts/release.py latest-json --tag "$TAG" --dir updater/all --pubkey "$pub" \
+              --base-url "$base" --out dist/latest.json
+            cat dist/latest.json >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+            # Essai sans clé du projet : une clé d'essai par système, chaque paquet vérifié avec la
+            # sienne ; pas de latest.json publié.
+            for d in updater/updater-*; do
+              python3 scripts/release.py latest-json --tag "$TAG" --dir "$d" --pubkey "$(cat "$d/pubkey.b64")" \
+                --base-url "$base" --out "$RUNNER_TEMP/latest-$(basename "$d").json"
+            done
+            echo "Essai : signatures de mise à jour vérifiées système par système." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::clés de mise à jour différentes"; exit 1
+          fi
+
+      # REQ-06 : sommes de tous les fichiers (installateurs, archives, SBOM)
       - name: Sommes de contrôle
         working-directory: dist
-        run: sha256sum * > SHA256SUMS && cat SHA256SUMS
+        run: |
+          sha256sum * > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
 
-      # REQ-04 : signature de chaque fichier publié (binaires, SBOM, sommes)
+      # REQ-07 : signature sigstore de chaque fichier publié (sommes comprises)
       - uses: sigstore/cosign-installer@v3
       - name: Signatures
         working-directory: dist
@@ -112,26 +432,51 @@ jobs:
               --certificate-oidc-issuer https://token.actions.githubusercontent.com "$f"
           done
 
-      # REQ-05 : attestation de provenance SLSA des binaires et des SBOM
+      # S00.6/REQ-05 : attestation de provenance SLSA des binaires, installateurs et SBOM
       - uses: actions/attest-build-provenance@v3
         with:
           subject-path: |
             dist/*.tar.gz
             dist/*.zip
+            dist/*.deb
+            dist/*.AppImage
+            dist/*.msi
+            dist/*.exe
+            dist/*.dmg
             dist/*.cdx.json
       - name: Vérification de l'attestation
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for f in dist/*.tar.gz dist/*.zip; do gh attestation verify "$f" --repo "$GITHUB_REPOSITORY"; done
+          for f in dist/*.tar.gz dist/*.zip dist/*.deb dist/*.AppImage dist/*.msi dist/*.exe dist/*.dmg; do
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY"
+          done
+
+      # REQ-11 : notes groupées par épique ; REQ-09 : installateurs non signés.
+      - name: Notes de version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            python3 scripts/release.py notes --tag "$TAG" --repo "$GITHUB_REPOSITORY" --unsigned-dir marks --out notes.md
+          else
+            # Essai à blanc : les 30 dernières PR fusionnées.
+            gh api "repos/$GITHUB_REPOSITORY/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=50" \
+              --jq '[.[] | select(.merged_at) | {number, title}][:30]' > "$RUNNER_TEMP/prs.json"
+            python3 scripts/release.py notes --tag "$TAG" --prs "$RUNNER_TEMP/prs.json" --unsigned-dir marks --out notes.md
+          fi
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
           name: version-${{ github.run_id }}
-          path: dist/*
+          path: |
+            dist/*
+            notes.md
 
-      - name: Version GitHub
+      # REQ-12 : version en brouillon, publiée ensuite à la main.
+      - name: Version GitHub (brouillon)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        run: gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --notes-file notes.md --title "PlanCraft $TAG"

@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Enregistre des préférences de l'application, hors du projet ; une valeur hors schéma est refusée sans rien enregistrer.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "storage_failed"
+  ],
+  "input": {
+    "$defs": {
+      "PrefValues": {
+        "additionalProperties": false,
+        "properties": {
+          "autosave.enabled": {
+            "default": true,
+            "type": "boolean",
+            "x-plancraft-label": "prefs-autosave-enabled"
+          },
+          "autosave.interval_s": {
+            "default": 120,
+            "maximum": 3600,
+            "minimum": 30,
+            "type": "integer",
+            "x-plancraft-label": "prefs-autosave-interval-s"
+          },
+          "autosave.keep_archives": {
+            "default": 10,
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer",
+            "x-plancraft-label": "prefs-autosave-keep-archives"
+          },
+          "files.default_dir": {
+            "default": "",
+            "type": "string",
+            "x-plancraft-label": "prefs-files-default-dir"
+          },
+          "files.recent_max": {
+            "default": 10,
+            "maximum": 50,
+            "minimum": 0,
+            "type": "integer",
+            "x-plancraft-label": "prefs-files-recent-max"
+          },
+          "grid.step_mm": {
+            "default": 100,
+            "maximum": 10000,
+            "minimum": 10,
+            "type": "integer",
+            "x-plancraft-label": "prefs-grid-step-mm"
+          },
+          "grid.visible": {
+            "default": true,
+            "type": "boolean",
+            "x-plancraft-label": "prefs-grid-visible"
+          },
+          "language": {
+            "default": "fr",
+            "enum": [
+              "en",
+              "fr"
+            ],
+            "type": "string",
+            "x-plancraft-label": "prefs-language"
+          },
+          "mode": {
+            "default": "advanced",
+            "enum": [
+              "simple",
+              "advanced"
+            ],
+            "type": "string",
+            "x-plancraft-label": "prefs-mode"
+          },
+          "snap.angle_step_deg": {
+            "default": 15,
+            "maximum": 90,
+            "minimum": 1,
+            "type": "integer",
+            "x-plancraft-label": "prefs-snap-angle-step-deg"
+          },
+          "snap.enabled": {
+            "default": true,
+            "type": "boolean",
+            "x-plancraft-label": "prefs-snap-enabled"
+          },
+          "snap.tolerance_px": {
+            "default": 8,
+            "maximum": 30,
+            "minimum": 2,
+            "type": "integer",
+            "x-plancraft-label": "prefs-snap-tolerance-px"
+          },
+          "theme": {
+            "default": "system",
+            "enum": [
+              "light",
+              "dark",
+              "system"
+            ],
+            "type": "string",
+            "x-plancraft-label": "prefs-theme"
+          },
+          "units.area": {
+            "default": "m2",
+            "enum": [
+              "m2",
+              "ft2"
+            ],
+            "type": "string",
+            "x-plancraft-label": "prefs-units-area"
+          },
+          "units.length": {
+            "default": "mm",
+            "enum": [
+              "mm",
+              "cm",
+              "m",
+              "in",
+              "ft-in"
+            ],
+            "type": "string",
+            "x-plancraft-label": "prefs-units-length"
+          },
+          "updates.check": {
+            "default": true,
+            "type": "boolean",
+            "x-plancraft-label": "prefs-updates-check"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "values": {
+        "$ref": "#/$defs/PrefValues",
+        "description": "Valeurs à enregistrer, par clé.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "values"
+    ],
+    "title": "SetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "defaults": {
+        "description": "Préférences qui ont leur valeur par défaut.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "values": {
+        "additionalProperties": true,
+        "description": "Valeur de chaque préférence demandée.",
+        "type": "object"
+      }
+    },
+    "required": [
+      "values",
+      "defaults"
+    ],
+    "title": "ValuesOutput",
+    "type": "object"
+  },
+  "title": "prefs.set"
+}

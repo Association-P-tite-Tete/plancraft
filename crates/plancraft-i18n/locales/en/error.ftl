@@ -43,7 +43,7 @@ error-layer-not-found = Layer "{ $layer_id }" does not exist.
 error-layer-protected = Layer "{ $layer }" is the default layer of a category: it cannot be deleted.
 error-layer-locked = Layer "{ $layer }" is locked: its objects cannot be modified.
 error-unknown-jurisdiction = No rule pack is loaded for jurisdiction "{ $jurisdiction }" (loaded packs: { $loaded }).
-error-unknown-language = Language "{ $language }" is not available for documents (languages: { $allowed }).
+error-unknown-language = Language "{ $language }" is not available (languages: { $allowed }).
 error-invalid-profile = Unknown regulatory profile: "{ $profile }". Allowed profiles: { $allowed }.
 error-invalid-date = Invalid date: "{ $date }". Expected format: YYYY-MM-DD.
 error-template-name-taken = A template named "{ $name }" already exists.
@@ -173,3 +173,9 @@ error-unknown-icon = Tool “{ $tool }” of command “{ $command }” declares
 error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $command }”).
 error-tool-not-found = No tool “{ $tool }” in the registry.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+
+# Updates (S25.8)
+error-not-applicable = This action is not available here (updates are handled only by the desktop application, with an update key configured).
+error-unsaved-changes = Some projects have unsaved changes: { $docs }. Save them before updating.
+error-update-unreachable = The update server does not answer.
+error-update-signature-invalid = The update signature does not match the project key: nothing was installed.

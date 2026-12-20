@@ -73,7 +73,7 @@ error-layer-not-found = Le calque « { $layer_id } » n'existe pas.
 error-layer-protected = Le calque « { $layer } » est le calque par défaut d'une catégorie : il ne peut pas être supprimé.
 error-layer-locked = Le calque « { $layer } » est verrouillé : ses objets ne peuvent pas être modifiés.
 error-unknown-jurisdiction = Aucun pack de règles chargé pour la juridiction « { $jurisdiction } » (packs chargés : { $loaded }).
-error-unknown-language = La langue « { $language } » n'est pas disponible pour les documents (langues : { $allowed }).
+error-unknown-language = La langue « { $language } » n'est pas livrée (langues : { $allowed }).
 error-invalid-profile = Profil réglementaire inconnu : « { $profile } ». Profils possibles : { $allowed }.
 error-invalid-date = Date invalide : « { $date } ». Format attendu : AAAA-MM-JJ.
 error-template-name-taken = Un gabarit nommé « { $name } » existe déjà.
@@ -172,3 +172,9 @@ error-unknown-icon = L'outil « { $tool } » de la commande « { $command } » d
 error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande « { $command } »).
 error-tool-not-found = Aucun outil « { $tool } » au registre.
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+
+# Mises à jour (S25.8)
+error-not-applicable = Cette action n'est pas disponible ici (mises à jour gérées seulement par l'application de bureau, avec une clé de mise à jour configurée).
+error-unsaved-changes = Des projets ont des modifications non enregistrées : { $docs }. Enregistrez-les avant de mettre à jour.
+error-update-unreachable = Le serveur de mise à jour ne répond pas.
+error-update-signature-invalid = La signature de la mise à jour ne correspond pas à la clé du projet : rien n'a été installé.
