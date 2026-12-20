@@ -19,6 +19,9 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-19 — S18.11 exigences thermiques de l'existant, relecture (#379)
+- `fr.thermal.opaque_min_r`, `fr.thermal.glazing`, `fr.thermal.climate_zone` : ajoutées : versions 2007-2017 des parois opaques, Ug strict, protections solaires et Sw du non-résidentiel séparés, fenêtres de toit et coffres (arrêté du 3 mai 2007, art. 3 à 13, Légifrance, 2026-12-19) ; `fr.thermal.opaque_min_r` et `fr.thermal.glazing` `verified` le 2026-12-19 (Association P'tite Tête) ; `fr.thermal.climate_zone` reste `unverified` (correspondances à recouper).
+
 ## 2026-12-19 — S18.14 validité des diagnostics, relecture (#366)
 - `fr.diagnostics.dpe`, `fr.diagnostics.lead`, `fr.diagnostics.termites`, `fr.diagnostics.gas`, `fr.diagnostics.electrical`, `fr.diagnostics.asbestos`, `fr.diagnostics.risks`, `fr.diagnostics.sanitation`, `fr.diagnostics.measurement` : ajoutées ; limites strictes en mois calendaires, exception plomb, certificat gaz visé, amiante sans validité illimitée, mesurages distincts (CCH, CSP, lois de 1965 et 1989, Légifrance, 2026-12-19) ; `verified` le 2026-12-19 (Association P'tite Tête).
 
