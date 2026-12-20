@@ -6,6 +6,7 @@ error-invalid-command-name = Le nom de commande « { $name } » est invalide : i
 error-invalid-input = Entrée invalide pour la commande « { $command } » (champ « { $field } »).
 error-invalid-output = La commande « { $command } » a produit une sortie invalide.
 error-template-not-found = Le gabarit « { $template_id } » n'existe pas.
+error-sample-unavailable = Le projet d'exemple n'est pas disponible ({ $detail }).
 error-invalid-project = Le fichier de projet est invalide (champ « { $field } »).
 error-schema-too-new = Ce projet a été enregistré par une version plus récente de PlanCraft (format { $found }, version prise en charge : { $supported }).
 error-doc-not-found = Le document « { $doc } » n'est pas ouvert.
@@ -181,6 +182,11 @@ error-viewpoint-not-found = Le point de vue « { $viewpoint_id } » n'existe pas
 error-invalid-bcf = Fichier BCF illisible : { $detail }
 error-invalid-sh3d = Fichier .sh3d illisible : { $detail }
 error-unknown-method = La méthode « { $method } » n'existe pas dans le pack du projet (méthodes : { $allowed }).
+
+# Codes déclarés sans message jusqu'au contrôle de complétude du registre (S26.5).
+error-anchor-not-found = L'accroche de cote « { $field } » ne désigne aucun objet de la vue.
+error-dimension-not-found = La cote « { $dimension_id } » n'existe pas.
+error-unsupported-view = La vue « { $view } » ne s'exporte pas au format { $format }.
 
 # S25.10
 error-recovery-not-found = Aucune récupération pour le projet « { $project_id } ».

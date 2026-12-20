@@ -467,6 +467,10 @@ impl CommandInfo for LocaleFormat {
     const NAME: &'static str = "locale.format";
     const SUMMARY_KEY: &'static str = "locale-format-summary";
     const ERRORS: &'static [&'static str] = &["unknown_locale", "invalid_value"];
+    const EXAMPLES: &'static [crate::command::Example] = &[crate::command::Example {
+        input: r#"{"locale": "fr-FR", "kind": "currency", "value": "1234.5", "currency": "EUR"}"#,
+        output: r#"{"text": "1\u202f234,50\u00a0€"}"#,
+    }];
 }
 
 impl Query<Workspace> for LocaleFormat {
@@ -520,6 +524,10 @@ impl CommandInfo for LocaleParse {
     const NAME: &'static str = "locale.parse";
     const SUMMARY_KEY: &'static str = "locale-parse-summary";
     const ERRORS: &'static [&'static str] = &["unknown_locale", "invalid_value"];
+    const EXAMPLES: &'static [crate::command::Example] = &[crate::command::Example {
+        input: r#"{"locale": "fr-FR", "text": "1 234,5"}"#,
+        output: r#"{"value": "1234.5"}"#,
+    }];
 }
 
 impl Query<Workspace> for LocaleParse {

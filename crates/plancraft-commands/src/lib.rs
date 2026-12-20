@@ -37,6 +37,7 @@
 pub mod active_tool;
 pub mod annotation;
 pub mod appliance;
+pub mod audit;
 pub mod autosave;
 pub mod block;
 mod builtin;
@@ -102,6 +103,7 @@ pub mod roof;
 pub mod room;
 pub mod room_label;
 pub mod rules;
+pub mod sample;
 pub mod saved_view;
 pub mod schedule;
 pub mod section;
