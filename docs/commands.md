@@ -4881,22 +4881,25 @@ Schéma : [`commands/library.place.schema.json`](commands/library.place.schema.j
 
 **read** : Cherche des objets de la bibliothèque par leur nom ou leurs mots-clés.
 
-- En bref : entrée `{query, language?}` ; objets dont le nom ou les mots-clés contiennent tous les mots de la recherche (sans accents ni majuscules) ; sans `language`, cherche dans toutes les langues ; sortie `{items}` comme `library.list`
+- En bref : entrée `{query, lang?, category?}` ; objets dont le nom ou les mots-clés, dans **n'importe quelle langue livrée**, contiennent tous les mots de la recherche (sans accents ni majuscules) : « bathtub » trouve la baignoire en interface française ; `lang` = langue des noms rendus (celle de l'interface, français par défaut), elle ne restreint pas la recherche (`language`, ancien nom, reste accepté) ; sortie `{items}` comme `library.list`, chaque objet avec `matched_lang` (langue qui correspond, celle de l'interface d'abord)
+- Chaque objet du catalogue a nom, mots-clés et description en français et en anglais (`library-item-<id>`, `-keywords`, `-description` dans `locales/<langue>/library.ftl`) ; un manque fait échouer la CI
 - Erreurs : aucune propre
-- Story : S14.4
+- Story : S14.4, S22.9
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `language` | texte ou `null` | non | Langue où chercher ; absente : toutes les langues du catalogue (noms rendus en français). |
-| `query` | texte | oui | Texte cherché dans les noms et mots-clés traduits (sans tenir compte des majuscules ni des accents) ; tous les mots doivent y être. |
+| `category` | texte ou `null` | non | Catégorie à laquelle limiter la recherche. |
+| `lang` | texte ou `null` | non | Langue des noms rendus (celle de l'interface) ; absente : le français. Ne restreint pas la recherche (S22.9). |
+| `language` | texte ou `null` | non | Ancien nom de `lang` (S14.4), gardé pour les appelants existants. |
+| `query` | texte | oui | Texte cherché dans les noms et mots-clés de toutes les langues livrées (sans tenir compte des majuscules ni des accents) ; tous les mots doivent y être (S22.9/REQ-03, REQ-04). |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `items` | tableau de ListedItem | oui |  |
+| `items` | tableau de FoundItem | oui |  |
 
 Erreurs : `command_not_found`, `invalid_input`.
 
