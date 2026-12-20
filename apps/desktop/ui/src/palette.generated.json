@@ -23,7 +23,7 @@
           "shortcut": "C"
         },
         {
-          "available": false,
+          "available": true,
           "command": "lining.create",
           "icon": "lining",
           "id": "lining",
@@ -31,7 +31,7 @@
           "rank": 30
         },
         {
-          "available": false,
+          "available": true,
           "command": "slab.create",
           "icon": "slab",
           "id": "slab",
@@ -39,7 +39,7 @@
           "rank": 40
         },
         {
-          "available": false,
+          "available": true,
           "command": "slab_opening.create",
           "icon": "shaft",
           "id": "shaft",
@@ -47,12 +47,20 @@
           "rank": 50
         },
         {
-          "available": false,
+          "available": true,
           "command": "stair.create",
           "icon": "stair",
           "id": "stair",
           "level": "simple",
           "rank": 60
+        },
+        {
+          "available": true,
+          "command": "roof.generate",
+          "icon": "roof",
+          "id": "roof",
+          "level": "simple",
+          "rank": 70
         }
       ]
     },
@@ -61,7 +69,7 @@
       "id": "openings",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "door.place",
           "icon": "door",
           "id": "door",
@@ -70,7 +78,7 @@
           "shortcut": "P"
         },
         {
-          "available": false,
+          "available": true,
           "command": "window.place",
           "icon": "window",
           "id": "window",
@@ -79,7 +87,7 @@
           "shortcut": "F"
         },
         {
-          "available": false,
+          "available": true,
           "command": "window.place",
           "icon": "frenchdoor",
           "id": "frenchdoor",
@@ -93,7 +101,7 @@
       "id": "rooms",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "room.detect",
           "icon": "rooms",
           "id": "rooms",
@@ -101,7 +109,7 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "annotation.text",
           "icon": "text",
           "id": "text",
@@ -109,7 +117,7 @@
           "rank": 20
         },
         {
-          "available": false,
+          "available": true,
           "command": "schedule.create",
           "icon": "table",
           "id": "table",
@@ -123,7 +131,7 @@
       "id": "electricity",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "elec.place",
           "icon": "outlet",
           "id": "outlet",
@@ -131,7 +139,7 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "elec.place",
           "icon": "switch",
           "id": "switch",
@@ -139,7 +147,7 @@
           "rank": 20
         },
         {
-          "available": false,
+          "available": true,
           "command": "elec.place",
           "icon": "light",
           "id": "light",
@@ -147,7 +155,7 @@
           "rank": 30
         },
         {
-          "available": false,
+          "available": true,
           "command": "elec.panel.create",
           "icon": "panel",
           "id": "panel",
@@ -155,7 +163,7 @@
           "rank": 40
         },
         {
-          "available": false,
+          "available": true,
           "command": "elec.circuit.create",
           "icon": "circuit",
           "id": "circuit",
@@ -169,7 +177,7 @@
       "id": "water",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "plumb.pipe.create",
           "icon": "drop",
           "id": "drop",
@@ -177,7 +185,7 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "plumb.pipe.create",
           "icon": "drain",
           "id": "drain",
@@ -185,7 +193,7 @@
           "rank": 20
         },
         {
-          "available": false,
+          "available": true,
           "command": "plumb.fixture.place",
           "icon": "sink",
           "id": "sink",
@@ -193,7 +201,7 @@
           "rank": 30
         },
         {
-          "available": false,
+          "available": true,
           "command": "plumb.fixture.place",
           "icon": "wc",
           "id": "wc",
@@ -201,7 +209,7 @@
           "rank": 40
         },
         {
-          "available": false,
+          "available": true,
           "command": "plumb.fixture.place",
           "icon": "shower",
           "id": "shower",
@@ -215,7 +223,7 @@
       "id": "kitchen_bath",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "kitchen.cabinet.place",
           "icon": "cabinet",
           "id": "cabinet",
@@ -223,7 +231,7 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "kitchen.worktop.create",
           "icon": "worktop",
           "id": "worktop",
@@ -231,7 +239,23 @@
           "rank": 20
         },
         {
-          "available": false,
+          "available": true,
+          "command": "kitchen.cutout.add",
+          "icon": "cutout",
+          "id": "cutout",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "kitchen.backsplash.create",
+          "icon": "backsplash",
+          "id": "backsplash",
+          "level": "simple",
+          "rank": 26
+        },
+        {
+          "available": true,
           "command": "kitchen.appliance.place",
           "icon": "kitchen",
           "id": "kitchen",
@@ -245,7 +269,7 @@
       "id": "dimensions",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "dimension.create",
           "icon": "dims",
           "id": "dimension",
@@ -254,7 +278,7 @@
           "shortcut": "D"
         },
         {
-          "available": false,
+          "available": true,
           "command": "dimension.temporary",
           "icon": "measure",
           "id": "measure",
@@ -262,7 +286,7 @@
           "rank": 20
         },
         {
-          "available": false,
+          "available": true,
           "command": "section.create",
           "icon": "section",
           "id": "section",
@@ -270,7 +294,7 @@
           "rank": 30
         },
         {
-          "available": false,
+          "available": true,
           "command": "elevation.create",
           "icon": "elevation",
           "id": "elevation",
@@ -284,7 +308,7 @@
       "id": "layout",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "sheet.create",
           "icon": "sheet",
           "id": "sheet",
@@ -318,12 +342,20 @@
           "shortcut": "C"
         },
         {
-          "available": false,
+          "available": true,
           "command": "stair.create",
           "icon": "stair",
           "id": "stair",
           "level": "simple",
           "rank": 60
+        },
+        {
+          "available": true,
+          "command": "roof.generate",
+          "icon": "roof",
+          "id": "roof",
+          "level": "simple",
+          "rank": 70
         }
       ]
     },
@@ -332,7 +364,7 @@
       "id": "openings",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "door.place",
           "icon": "door",
           "id": "door",
@@ -341,7 +373,7 @@
           "shortcut": "P"
         },
         {
-          "available": false,
+          "available": true,
           "command": "window.place",
           "icon": "window",
           "id": "window",
@@ -350,7 +382,7 @@
           "shortcut": "F"
         },
         {
-          "available": false,
+          "available": true,
           "command": "window.place",
           "icon": "frenchdoor",
           "id": "frenchdoor",
@@ -364,7 +396,7 @@
       "id": "rooms",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "room.detect",
           "icon": "rooms",
           "id": "rooms",
@@ -372,7 +404,7 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "annotation.text",
           "icon": "text",
           "id": "text",
@@ -386,7 +418,7 @@
       "id": "electricity",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "elec.place",
           "icon": "outlet",
           "id": "outlet",
@@ -394,7 +426,7 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "elec.place",
           "icon": "switch",
           "id": "switch",
@@ -402,7 +434,7 @@
           "rank": 20
         },
         {
-          "available": false,
+          "available": true,
           "command": "elec.place",
           "icon": "light",
           "id": "light",
@@ -416,7 +448,7 @@
       "id": "water",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "plumb.fixture.place",
           "icon": "sink",
           "id": "sink",
@@ -424,7 +456,7 @@
           "rank": 30
         },
         {
-          "available": false,
+          "available": true,
           "command": "plumb.fixture.place",
           "icon": "wc",
           "id": "wc",
@@ -432,7 +464,7 @@
           "rank": 40
         },
         {
-          "available": false,
+          "available": true,
           "command": "plumb.fixture.place",
           "icon": "shower",
           "id": "shower",
@@ -446,7 +478,7 @@
       "id": "kitchen_bath",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "kitchen.cabinet.place",
           "icon": "cabinet",
           "id": "cabinet",
@@ -454,7 +486,7 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "kitchen.worktop.create",
           "icon": "worktop",
           "id": "worktop",
@@ -462,7 +494,23 @@
           "rank": 20
         },
         {
-          "available": false,
+          "available": true,
+          "command": "kitchen.cutout.add",
+          "icon": "cutout",
+          "id": "cutout",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "kitchen.backsplash.create",
+          "icon": "backsplash",
+          "id": "backsplash",
+          "level": "simple",
+          "rank": 26
+        },
+        {
+          "available": true,
           "command": "kitchen.appliance.place",
           "icon": "kitchen",
           "id": "kitchen",
@@ -476,7 +524,7 @@
       "id": "dimensions",
       "tools": [
         {
-          "available": false,
+          "available": true,
           "command": "dimension.temporary",
           "icon": "measure",
           "id": "measure",

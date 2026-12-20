@@ -5,7 +5,8 @@
     "command_not_found",
     "doc_not_found",
     "invalid_input",
-    "level_not_found"
+    "level_not_found",
+    "unknown_method"
   ],
   "input": {
     "$defs": {
@@ -36,6 +37,14 @@
       "level_id": {
         "description": "Seulement ce niveau.",
         "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "method": {
+        "description": "Méthode de calcul du pack du projet (`fr.habitable`, `fr.carrez`, `ch.sia416`) ;\nabsente : la méthode par défaut du pack (S23.4).",
         "type": [
           "string",
           "null"
@@ -108,6 +117,28 @@
           "name",
           "rooms",
           "totals"
+        ],
+        "type": "object"
+      },
+      "ReportMethod": {
+        "description": "Méthode de calcul appliquée (S23.4), à rappeler en tête des tableaux.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label_key": {
+            "description": "Clé du nom de la méthode (`surface-method-fr-habitable`).",
+            "type": "string"
+          },
+          "reference": {
+            "description": "Référence du texte (`CCH, art. R156-1`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label_key",
+          "reference"
         ],
         "type": "object"
       },
@@ -246,6 +277,17 @@
           "$ref": "#/$defs/LevelSurface"
         },
         "type": "array"
+      },
+      "method": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ReportMethod"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Méthode appliquée (S23.4) ; absente quand le pack n'en déclare aucune."
       },
       "phase": {
         "$ref": "#/$defs/ReportPhase"

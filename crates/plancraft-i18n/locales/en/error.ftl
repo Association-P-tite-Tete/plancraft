@@ -43,7 +43,7 @@ error-layer-not-found = Layer "{ $layer_id }" does not exist.
 error-layer-protected = Layer "{ $layer }" is the default layer of a category: it cannot be deleted.
 error-layer-locked = Layer "{ $layer }" is locked: its objects cannot be modified.
 error-unknown-jurisdiction = No rule pack is loaded for jurisdiction "{ $jurisdiction }" (loaded packs: { $loaded }).
-error-unknown-language = Language "{ $language }" is not available for documents (languages: { $allowed }).
+error-unknown-language = Language "{ $language }" is not available (languages: { $allowed }).
 error-invalid-profile = Unknown regulatory profile: "{ $profile }". Allowed profiles: { $allowed }.
 error-invalid-date = Invalid date: "{ $date }". Expected format: YYYY-MM-DD.
 error-template-name-taken = A template named "{ $name }" already exists.
@@ -59,6 +59,8 @@ error-parcel-not-found = { $source ->
     [cadastre] No cadastral parcel matches “{ $query }”.
    *[other] The project has no parcel.
 }
+error-parcel-missing = The project has no parcel: draw it or import it from the cadastre before the site plan.
+error-feature-not-found = Site element “{ $feature_id }” does not exist.
 error-cadastre-unreachable = The cadastre service ({ $service }) is not responding: check the Internet connection, then try again.
 error-invalid-length = Cannot read “{ $text }”: type a positive length or a simple calculation, such as 350-7 or 120/2.
 error-phase-not-applicable = Object "{ $object_id }" has no phase here: a room follows its walls, and a floor tied to a level or a room cannot be deleted.
@@ -127,6 +129,7 @@ error-edge-not-found = The roof has no side number { $edge_index }.
 error-dormer-not-found = Dormer "{ $dormer_id }" does not exist.
 error-dormer-out-of-plane = Dormer "{ $dormer_id }" goes beyond its roof plane.
 error-opening-out-of-plane = Roof window "{ $opening_id }" goes beyond its roof plane.
+error-framing-not-found = Framing "{ $framing_id }" does not exist.
 error-worktop-not-found = Worktop "{ $worktop_id }" does not exist.
 error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
 error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
@@ -163,10 +166,24 @@ error-invalid-value = Value "{ $value }" cannot be read: expected a number, an I
 error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was undone.
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
+error-above-structural-ceiling = The suspended ceiling ({ $height } mm, { $thickness } mm thick) is above the structural ceiling ({ $structural } mm).
+error-ceiling-not-found = Suspended ceiling "{ $ceiling_id }" not found.
+error-boxing-not-found = Boxing "{ $boxing_id }" not found.
+error-invalid-path = Invalid path: at least two points, no zero-length segment.
 error-render-too-large = Render too large: { $width } × { $height } pixels requested, at most { $max_width } × { $max_height }.
 error-unknown-trade = Tool “{ $tool }” of command “{ $command }” declares an unknown trade: “{ $trade }”.
 error-unknown-icon = Tool “{ $tool }” of command “{ $command }” declares an icon missing from the manifest: “{ $icon }”.
 error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $command }”).
 error-tool-not-found = No tool “{ $tool }” in the registry.
+error-tool-gesture-invalid = The “{ $gesture }” gesture of tool “{ $tool }” does not find its fields in command “{ $command }”.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
 error-invalid-sh3d = Unreadable .sh3d file: { $detail }
+error-unknown-method = Method "{ $method }" does not exist in the project's pack (methods: { $allowed }).
+
+# S25.10
+error-recovery-not-found = No recovery for project "{ $project_id }".
+error-recovery-unreadable = The project recovery cannot be read; it is kept in the folder "{ $folder }".
+
+# S25.9
+error-format-unknown = Unrecognized format for "{ $name }": this file can be neither opened nor imported.
+error-format-not-supported = "{ $name }" is in the { $format_id } format, which PlanCraft cannot read yet.

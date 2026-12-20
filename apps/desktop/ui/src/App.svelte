@@ -71,6 +71,10 @@
           await api.setToolParam(name, value);
           await refresh();
         }}
+        applyTool={async () => {
+          await api.applyTool();
+          await refresh();
+        }}
         typeLength={async (text) => {
           await api.typeLength(text);
           await refresh();

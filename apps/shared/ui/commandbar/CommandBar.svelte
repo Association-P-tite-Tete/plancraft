@@ -9,7 +9,7 @@
   import { tradeColor } from "../rail/rail.js";
   import { search, shownValue } from "./commandbar.js";
 
-  let { bar, trades = [], disabled = false, t, pick, setParam, typeLength } = $props();
+  let { bar, trades = [], disabled = false, t, pick, setParam, typeLength, applyTool } = $props();
   let query = $state("");
   let found = $derived(search(trades, t, query));
   let error = $state(null);
@@ -128,6 +128,13 @@
         </label>
       {/if}
     </div>
+    {#if bar.apply === true}
+      <button type="button" class="chip apply" data-apply title={t("commandbar-apply-hint")} {disabled} onclick={() => apply(applyTool())}>
+        {t("commandbar-apply")}
+      </button>
+    {:else if bar.apply === false}
+      <span class="hint" data-place-hint>{t("commandbar-place-hint")}</span>
+    {/if}
     <code class="command" data-command>{bar.command}</code>
     <button type="button" class="quit" title={t("commandbar-quit")} onclick={() => apply(pick("select"))}>✕</button>
   {:else}
@@ -197,7 +204,8 @@
   }
   .key { color: var(--muted); }
   .param input[type="text"] { width: 7em; }
-  .hidden { color: var(--muted); font-style: italic; }
+  .hidden, .hint { color: var(--muted); font-style: italic; }
+  .apply { font-weight: 600; border-color: var(--accent); }
   .command {
     font-family: var(--font-mono);
     color: var(--muted);

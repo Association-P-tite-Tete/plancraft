@@ -561,9 +561,10 @@ fn s14_9_rail_et_palette() {
         "outil gardé pour la chaîne suivante"
     );
 
-    // Un outil pas encore conduit à la souris est refusé avec un message.
+    // S24.1 : chaque outil déclaré est conduit par son geste ; un outil inconnu est refusé.
     d.set_mode("advanced").unwrap();
-    assert_eq!(d.set_tool("outlet").unwrap_err().code, "tool_unavailable");
+    d.set_tool("outlet").unwrap();
+    assert_eq!(d.status().tool, "outlet");
 }
 
 /// S14.9/REQ-08 : les palettes de l'interface (jeu d'essai des tests d'interface) sont celles du
@@ -760,6 +761,108 @@ fn s14_10_barre_de_l_interface_a_jour() {
         got == want,
         "{path} périmé : relancer avec PLANCRAFT_UPDATE_FIXTURES=1"
     );
+}
+
+/// Outils de bureau des stories livrées : plan de travail, crédence, découpe (S10.2) et toiture
+/// (S15.4), exécutés depuis la palette avec le contexte tiré du schéma de leur commande.
+#[test]
+fn outils_cuisine_et_toiture() {
+    let _g = gpu();
+    let dir = Dir::new("outils-bureau");
+    let mut d = app(&dir);
+    d.new_project("Cuisine").unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    let level = d.levels().unwrap()["active"].clone();
+    // Pièce de 4 × 3 m tracée par commande.
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "closed": true,
+                "points": [[0.0, 0.0], [4000.0, 0.0], [4000.0, 3000.0], [0.0, 3000.0]] }),
+    )
+    .unwrap();
+    let mut cabinets = Vec::new();
+    for x in [400.0, 1000.0] {
+        let out = d
+            .execute(
+                "kitchen.cabinet.place",
+                json!({ "doc": doc, "level_id": level, "kind": "base", "width_mm": 600.0,
+                        "point": [x, 400.0] }),
+            )
+            .unwrap();
+        cabinets.push(out["cabinet_id"].clone());
+    }
+    let palette = d.status().palette;
+    let kitchen = palette.iter().find(|t| t.id == "kitchen_bath").unwrap();
+    for id in ["worktop", "cutout", "backsplash"] {
+        let t = kitchen.tools.iter().find(|t| t.id == id).unwrap();
+        assert!(t.available, "{id}");
+    }
+
+    // Plan de travail : sans meuble sélectionné, message clair ; puis sur la sélection.
+    d.set_tool("worktop").unwrap();
+    let bar = d.status().command_bar.unwrap();
+    assert_eq!(bar.command.as_deref(), Some("kitchen.worktop.create"));
+    assert_eq!(bar.apply, Some(true));
+    assert!(bar.fields.iter().any(|f| f.name == "thickness_mm"));
+    let err = d.apply_tool().unwrap_err();
+    assert_eq!(err.code, "selection_required");
+    assert!(err.message.contains("Meuble de cuisine"), "{}", err.message);
+    d.execute(
+        "selection.set",
+        json!({ "doc": doc, "object_ids": cabinets, "mode": "replace" }),
+    )
+    .unwrap();
+    d.set_tool_param("thickness_mm", json!("4 cm")).unwrap();
+    d.key("Enter").unwrap();
+    assert_eq!(d.status().tool, "select");
+    let sel = d.selection().unwrap().selection;
+    assert_eq!(sel.len(), 1);
+    assert_eq!(sel[0].category, "worktop");
+    let worktop = sel[0].id;
+    let list = d.execute("kitchen.list", json!({ "doc": doc })).unwrap();
+    assert!(
+        list.to_string().contains("40.0"),
+        "épaisseur 40 mm : {list}"
+    );
+
+    // Crédence : sur le plan de travail sélectionné.
+    d.set_tool("backsplash").unwrap();
+    d.apply_tool().unwrap();
+
+    // Découpe : un clic sur le plan de travail pose un évier de la taille de la barre.
+    d.set_tool("cutout").unwrap();
+    let bar = d.status().command_bar.unwrap();
+    assert_eq!(bar.apply, None);
+    assert_eq!(bar.hint.as_deref(), Some("gesture-hint-point"));
+    let _ = render(&mut d);
+    // Centre du plan de travail, lu dans son contour.
+    let list = d.execute("kitchen.list", json!({ "doc": doc })).unwrap();
+    let poly = list["worktops"][0]["polygons"][0]
+        .as_array()
+        .unwrap()
+        .clone();
+    let n = poly.len() as f64;
+    let c = |i: usize| poly.iter().map(|p| p[i].as_f64().unwrap()).sum::<f64>() / n;
+    let px = d.to_screen([c(0), c(1)]).unwrap();
+    d.pointer(Pointer::Click(px)).unwrap();
+    assert_eq!(
+        d.status().tool,
+        "cutout",
+        "outil gardé pour la découpe suivante"
+    );
+    let list = d.execute("kitchen.list", json!({ "doc": doc })).unwrap();
+    let text = list.to_string();
+    assert!(text.contains(&worktop.to_string()));
+    assert!(text.contains("\"sink\""), "découpe d'évier : {text}");
+
+    // Toiture : sur le niveau actif, deux pans par défaut, pente choisie dans la barre.
+    d.set_tool("roof").unwrap();
+    d.set_tool_param("pitch_deg", json!("35")).unwrap();
+    d.apply_tool().unwrap();
+    let roofs = d.execute("roof.list", json!({ "doc": doc })).unwrap();
+    let text = roofs.to_string();
+    assert!(text.contains("gable") && text.contains("35"), "{text}");
+    assert_eq!(d.selection().unwrap().selection[0].category, "roof");
 }
 
 /// S13.3/REQ-05 : sélecteur de variante et comparaison de 2 à 4 variantes côte à côte.
@@ -1023,4 +1126,164 @@ fn s14_11_journal_survol_et_retour_cible() {
     assert_eq!(d.undo_to("inconnu").unwrap_err().code, "op_not_found");
     assert_eq!(walls(&mut d).len(), 1);
     assert!(d.strings().contains_key("journal-back-here"));
+}
+
+/// S25.10 : après un arrêt brutal, la reprise propose la récupération (REQ-01 à REQ-05).
+#[test]
+fn s25_10_reprise_apres_arret_brutal() {
+    let dir = Dir::new("reprise");
+    let path = dir.0.join("maison.plancraft");
+    let p = path.to_str().unwrap();
+    {
+        let mut d = app(&dir);
+        assert!(!d.begin_session());
+        d.execute("autosave.configure", json!({ "interval_s": 1 }))
+            .unwrap();
+        d.new_project("Maison").unwrap();
+        d.save(Some(p)).unwrap();
+        let doc = d.doc().unwrap().to_owned();
+        let level = d.levels().unwrap()["active"].clone();
+        d.execute(
+            "wall.create",
+            json!({ "doc": doc, "level_id": level, "points": [[0, 0], [4000, 0]], "thickness": 200 }),
+        )
+        .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        let tick = d.execute("autosave.tick", json!({})).unwrap();
+        assert_eq!(tick["written"], json!([doc]));
+        // Arrêt brutal : ni end_session ni fermeture.
+    }
+    let saved = std::fs::read(&path).unwrap();
+    let mut d = app(&dir);
+    assert!(d.begin_session(), "arrêt non propre détecté");
+    let items = d.recoveries().unwrap();
+    assert_eq!(items.len(), 1);
+    let id = items[0]["project_id"].as_str().unwrap().to_owned();
+    // Comparer : un mur seulement dans la récupération, rien d'ouvert ni de retiré.
+    let cmp = d.compare_recovery(&id).unwrap().expect("fichier d'origine");
+    assert_eq!(
+        cmp["unmatched"]["ours"].as_array().unwrap().len(),
+        1,
+        "{cmp}"
+    );
+    assert!(d.doc().is_none());
+    assert_eq!(d.recoveries().unwrap().len(), 1);
+    // Restaurer : projet modifié, lié au fichier, fichier inchangé.
+    d.restore_recovery(&id).unwrap();
+    assert!(d.modified());
+    assert_eq!(d.path().as_deref(), Some(p));
+    assert_eq!(walls(&mut d).len(), 1);
+    assert_eq!(std::fs::read(&path).unwrap(), saved);
+    d.end_session();
+    assert!(!dir.0.join("donnees/session.lock").exists());
+}
+
+/// S25.9 : double-clic et dépôt passent par `file.open_any` (REQ-02, REQ-04, REQ-07, REQ-08).
+#[test]
+fn s25_9_open_any_opens_once_and_imports_into_the_shown_project() {
+    let dir = Dir::new("open-any");
+    let path = dir.0.join("maison.plancraft");
+    let mut d = app(&dir);
+    d.new_project("Maison").unwrap();
+    d.save(Some(path.to_str().unwrap())).unwrap();
+    d.close().unwrap();
+    let p = path.to_str().unwrap();
+    assert_eq!(d.detect(p).unwrap(), "plancraft");
+    let first = d.open_any(p).unwrap();
+    assert_eq!(first["action"], "opened");
+    let doc = d.doc().unwrap().to_owned();
+    // REQ-04 : le même fichier transmis deux fois reste un seul document.
+    let again = d.open_any(p).unwrap();
+    assert_eq!(again["already_open"], true);
+    assert_eq!(d.doc(), Some(doc.as_str()));
+    // REQ-07, REQ-08 : deux fichiers déposés, deux résultats, importés dans le projet affiché.
+    let corpus = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus");
+    let dropped = [
+        corpus.join("dxf/ezdxf-small-r14.dxf"),
+        corpus.join("pdf_underlay/imagemagick-plan.png"),
+    ];
+    let results: Vec<Value> = dropped
+        .iter()
+        .map(|f| d.open_any(f.to_str().unwrap()).unwrap())
+        .collect();
+    assert_eq!(results[0]["command"], "import.dxf");
+    assert_eq!(results[1]["command"], "underlay.import");
+    assert!(results.iter().all(|r| r["doc"] == doc.as_str()));
+    assert_eq!(d.doc(), Some(doc.as_str()));
+    // REQ-09 : format inconnu, message traduit qui nomme le fichier.
+    let junk = dir.0.join("bruit.bin");
+    std::fs::write(&junk, [0u8, 159, 3, 250, 7, 1, 0, 200]).unwrap();
+    let e = d.open_any(junk.to_str().unwrap()).unwrap_err();
+    assert_eq!(e.code, "format_unknown");
+    assert!(e.message.contains("bruit.bin"), "{}", e.message);
+}
+
+/// S25.9/REQ-01 : l'installateur associe `.plancraft` à l'application, avec une icône.
+#[test]
+fn s25_9_installer_declares_the_file_association() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../apps/desktop");
+    let conf: Value =
+        serde_json::from_str(&std::fs::read_to_string(root.join("tauri.conf.json")).unwrap())
+            .unwrap();
+    let assoc = conf["bundle"]["fileAssociations"].as_array().unwrap();
+    assert!(assoc.iter().any(|a| a["ext"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e == "plancraft")
+        && a["mimeType"] == "application/x-plancraft"));
+    let icons = conf["bundle"]["icon"].as_array().unwrap();
+    for ext in ["png", "ico", "icns"] {
+        let icon = icons
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|i| i.ends_with(ext))
+            .unwrap_or_else(|| panic!("icône .{ext} absente : {icons:?}"));
+        assert!(root.join(icon).is_file(), "{icon}");
+    }
+}
+
+/// S22.2 : langue du système à la première ouverture, changée à chaud, gardée hors projet.
+#[test]
+fn s22_2_langue_changee_a_chaud() {
+    let _g = gpu();
+    let dir = Dir::new("langue");
+    let env = || Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
+    // REQ-01 : système en en-GB, aucune langue choisie : anglais.
+    let mut d = Desktop::with_adapter(env(), "en-GB", Adapter::Software);
+    assert_eq!(d.lang(), "en");
+    assert_eq!(d.strings()["menu-file"], "File");
+    // Système dans une langue non livrée : français.
+    assert_eq!(
+        Desktop::with_adapter(env(), "de-DE", Adapter::Software).lang(),
+        "fr"
+    );
+    d.new_project("Langue").unwrap();
+    // REQ-02 : changement sans redémarrer, textes de l'interface et messages dans la langue.
+    d.set_language("fr").unwrap();
+    assert_eq!(d.lang(), "fr");
+    assert_eq!(d.strings()["menu-file"], "Fichier");
+    assert_eq!(d.strings()["prefs-language-title"], "Langue");
+    assert_eq!(d.strings()["prefs-language-name-en"], "English");
+    assert!(!d.modified(), "la langue ne touche pas le projet");
+    assert_eq!(d.status().project.as_deref(), Some("Langue"));
+    // REQ-05 : langue non livrée refusée, langue inchangée, message dans la langue active.
+    let e = d.set_language("xx").unwrap_err();
+    assert_eq!(e.code, "unknown_language");
+    assert!(
+        e.message.contains("xx") && e.message.contains("livrée"),
+        "{}",
+        e.message
+    );
+    assert_eq!(d.lang(), "fr");
+    d.set_language("en").unwrap();
+    assert!(d
+        .set_language("xx")
+        .unwrap_err()
+        .message
+        .contains("available"));
+    // REQ-03 : redémarrage, même système en en-GB mais choix gardé.
+    d.set_language("fr").unwrap();
+    let d2 = Desktop::with_adapter(env(), "en-GB", Adapter::Software);
+    assert_eq!(d2.lang(), "fr");
 }
