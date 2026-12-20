@@ -43,6 +43,8 @@ fn sample() -> Project {
         sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
+        drop_ceilings: Vec::new(),
+        boxings: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -67,6 +69,8 @@ fn sample() -> Project {
         sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
+        drop_ceilings: Vec::new(),
+        boxings: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -189,6 +193,8 @@ fn req05_aller_retour_par_proprietes() {
                 sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
+                drop_ceilings: Vec::new(),
+                boxings: Vec::new(),
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
             });
@@ -2069,6 +2075,22 @@ fn s13_6_esquisse_v50() {
     assert_eq!(plancraft_model::v49_to_v50(v49.clone()).unwrap(), v49);
 }
 
+/// S04.6 : faux plafonds et coffrages, champs facultatifs ; un fichier v51 n'a rien à réécrire.
+#[test]
+fn s04_6_faux_plafonds_v52() {
+    let v51 = json!({"levels": []});
+    assert_eq!(plancraft_model::v51_to_v52(v51.clone()).unwrap(), v51);
+    let b = plancraft_model::Boxing {
+        id: id(80),
+        points: vec![[0.0, 0.0], [3000.0, 0.0]],
+        width: 200.0,
+        height: 200.0,
+        against: plancraft_model::BoxingAgainst::Wall,
+    };
+    assert_eq!(b.length(), 3000.0);
+    assert_eq!(b.face_width(), 400.0);
+}
+
 /// S20.2 : parcelle importée (provenance, position géographique, bâtiments existants) relue à
 /// l'identique ; un fichier v50 n'a rien à réécrire.
 #[test]
@@ -2107,10 +2129,10 @@ fn s20_2_parcelle_importee_v51() {
     assert_eq!(v["site"]["parcel"]["source"]["contenance_m2"], json!(740.0));
 }
 
-/// S06.9 : placement des textures par face (format v52), relu à l'identique ; valeurs par
-/// défaut omises ; un fichier v51 n'a rien à réécrire.
+/// S06.9 : placement des textures par face (format v53), relu à l'identique ; valeurs par
+/// défaut omises ; un fichier v52 n'a rien à réécrire.
 #[test]
-fn s06_9_textures_v52() {
+fn s06_9_textures_v53() {
     use plancraft_model::{ProjectId, TextureTransform};
     let mut p = sample();
     let mut faces = std::collections::BTreeMap::new();
@@ -2129,6 +2151,6 @@ fn s06_9_textures_v52() {
     let t = &v["finishes"]["textures"][ProjectId::from_u128(501).to_string()]["floor"];
     assert_eq!(t["scale_mm"], 1200.0);
     assert!(t.get("offset_mm").is_none(), "décalage nul omis");
-    let v51 = json!({"levels": []});
-    assert_eq!(plancraft_model::v51_to_v52(v51.clone()).unwrap(), v51);
+    let v52 = json!({"levels": []});
+    assert_eq!(plancraft_model::v52_to_v53(v52.clone()).unwrap(), v52);
 }
