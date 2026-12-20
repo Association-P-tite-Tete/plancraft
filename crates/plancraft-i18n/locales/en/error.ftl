@@ -181,6 +181,10 @@ error-category-mismatch = Different categories: “{ $source }” cannot be repl
 error-invalid-sh3d = Unreadable .sh3d file: { $detail }
 error-unknown-method = Method "{ $method }" does not exist in the project's pack (methods: { $allowed }).
 
+error-anchor-not-found = Dimension anchor “{ $field }” points to no object of the view.
+error-dimension-not-found = Dimension “{ $dimension_id }” does not exist.
+error-unsupported-view = View “{ $view }” cannot be exported as { $format }.
+
 # S25.10
 error-recovery-not-found = No recovery for project "{ $project_id }".
 error-recovery-unreadable = The project recovery cannot be read; it is kept in the folder "{ $folder }".

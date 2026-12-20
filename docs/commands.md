@@ -49,7 +49,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Coffrages (`boxing.*`) | [`boxing.create`](#boxingcreate), [`boxing.delete`](#boxingdelete), [`boxing.list`](#boxinglist), [`boxing.restore`](#boxingrestore), [`boxing.update`](#boxingupdate) |
 | Cadastre (`cadastre.*`) | [`cadastre.search`](#cadastresearch) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
-| Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
+| Registre (`command.*`) | [`command.audit`](#commandaudit), [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Rapports d'incident (`crash.*`) | [`crash.report`](#crashreport) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
@@ -1047,9 +1047,57 @@ Schéma : [`commands/ceiling.set.schema.json`](commands/ceiling.set.schema.json)
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `command.audit` | read | Contrôle la complétude des commandes du registre : exemples, exemples rejoués, messages d'erreur traduits, mode, annulation et résumés ; rend les manques de chaque commande. |
 | `command.describe` | read | Décrit une commande : schémas d'entrée et de sortie, codes d'erreur. |
 | `command.list` | read | Liste toutes les commandes du registre, triées par nom. |
 | `command.sequence` | write | Exécute une suite de commandes dans l'ordre (annulation d'une commande suivie de la détection des pièces). |
+
+### `command.audit`
+
+**read** : Contrôle la complétude des commandes du registre : exemples, exemples rejoués, messages d'erreur traduits, mode, annulation et résumés ; rend les manques de chaque commande.
+
+- En bref : entrée `{names?, checks?}` ; sortie `{commands: [{name, missing: [{check, detail, excepted}]}], total, failing}` ; contrôles `example`, `example_run` (sortie validée contre le schéma), `error_key` et `summary` (fr, en), `mode` (`data/modes/marks.json`), `inverse` (exemple puis inverse : projet identique) ; manques admis listés dans `data/registry/audit_exceptions.json` (raison et story de suivi obligatoires) ; `plancraft docs audit --check` échoue en CI sur tout manque hors exceptions
+- Story : S26.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `checks` | tableau de texte ou `null` | non | Contrôles faits (`example`, `example_run`, `error_key`, `mode`, `inverse`, `summary`) ; absents : tous. |
+| `names` | tableau de texte ou `null` | non | Commandes contrôlées ; absentes : toutes. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `commands` | tableau de Audited | oui | Une ligne par commande contrôlée, dans l'ordre des noms. |
+| `failing` | entier (min 0) | oui | Commandes qui ont au moins un manque hors exceptions. |
+| `total` | entier (min 0) | oui | Nombre de commandes contrôlées. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command command.audit '{"checks":["summary","mode"],"names":["command.list"]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "commands": [
+    {
+      "missing": [],
+      "name": "command.list"
+    }
+  ],
+  "failing": 0,
+  "total": 1
+}
+```
+
+Schéma : [`commands/command.audit.schema.json`](commands/command.audit.schema.json)
 
 ### `command.describe`
 
@@ -2772,7 +2820,7 @@ Sortie :
 | `path` | texte | oui |  |
 | `proxies` | tableau de texte | oui | Objets sans équivalent IFC pris en charge, exportés en `IfcBuildingElementProxy`. |
 
-Erreurs : `command_not_found`, `document_not_found`, `invalid_input`, `io_error`, `unsupported_schema`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `unsupported_schema`.
 
 Schéma : [`commands/export.ifc.schema.json`](commands/export.ifc.schema.json)
 
@@ -5016,6 +5064,20 @@ Sortie :
 
 Erreurs : `command_not_found`, `invalid_input`, `invalid_value`, `unknown_locale`.
 
+Exemple :
+
+```sh
+plancraft-cli run --command locale.format '{"currency":"EUR","kind":"currency","locale":"fr-FR","value":"1234.5"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "text": "1 234,50 €"
+}
+```
+
 Schéma : [`commands/locale.format.schema.json`](commands/locale.format.schema.json)
 
 ### `locale.parse`
@@ -5041,6 +5103,20 @@ Sortie :
 | `value` | texte | oui | Nombre lu, forme neutre exacte (`2.5`). |
 
 Erreurs : `command_not_found`, `invalid_input`, `invalid_value`, `unknown_locale`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command locale.parse '{"locale":"fr-FR","text":"1 234,5"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "value": "1234.5"
+}
+```
 
 Schéma : [`commands/locale.parse.schema.json`](commands/locale.parse.schema.json)
 

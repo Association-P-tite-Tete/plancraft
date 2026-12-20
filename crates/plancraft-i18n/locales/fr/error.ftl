@@ -180,6 +180,11 @@ error-category-mismatch = Catégories différentes : « { $source } » ne peut p
 error-invalid-sh3d = Fichier .sh3d illisible : { $detail }
 error-unknown-method = La méthode « { $method } » n'existe pas dans le pack du projet (méthodes : { $allowed }).
 
+# Codes déclarés sans message jusqu'au contrôle de complétude du registre (S26.5).
+error-anchor-not-found = L'accroche de cote « { $field } » ne désigne aucun objet de la vue.
+error-dimension-not-found = La cote « { $dimension_id } » n'existe pas.
+error-unsupported-view = La vue « { $view } » ne s'exporte pas au format { $format }.
+
 # S25.10
 error-recovery-not-found = Aucune récupération pour le projet « { $project_id } ».
 error-recovery-unreadable = La récupération du projet ne peut pas être lue ; elle est gardée dans le dossier « { $folder } ».
