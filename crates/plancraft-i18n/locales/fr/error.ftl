@@ -172,3 +172,7 @@ error-unknown-icon = L'outil « { $tool } » de la commande « { $command } » d
 error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande « { $command } »).
 error-tool-not-found = Aucun outil « { $tool } » au registre.
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+
+# S25.9
+error-format-unknown = Format de « { $name } » non reconnu : ce fichier ne peut être ni ouvert ni importé.
+error-format-not-supported = « { $name } » est au format { $format_id }, que PlanCraft ne sait pas encore lire.
