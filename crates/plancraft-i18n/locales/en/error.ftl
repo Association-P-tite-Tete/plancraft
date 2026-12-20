@@ -180,6 +180,7 @@ error-category-mismatch = Different categories: “{ $source }” cannot be repl
 error-issue-not-found = Issue “{ $issue_id }” does not exist.
 error-viewpoint-not-found = Viewpoint “{ $viewpoint_id }” does not exist in this issue.
 error-invalid-bcf = Unreadable BCF file: { $detail }
+error-unknown-method = Method "{ $method }" does not exist in the project's pack (methods: { $allowed }).
 
 # S25.10
 error-recovery-not-found = No recovery for project "{ $project_id }".

@@ -15,7 +15,7 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 | PDF ou image en calque de décalque (`pdf_underlay`) | PDF 1.7 (une page) ; PNG, JPEG, TIFF, WebP | lecture | partiel | .pdf .png .jpg .jpeg .tif .tiff .webp | hayro (PDF) ; image (images) | MIT OR Apache-2.0 | S12.1 |
 | IFC (export) (`ifc4`) | IFC 4 ADD2 TC1, vue de référence | écriture | partiel | .ifc | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.2 |
 | BCF (remarques liées aux objets) (`bcf`) | 3.0 | lecture et écriture | partiel | .bcf | zip, quick-xml | MIT | S12.11 |
-| IFC (import) (`ifc4_import`) | IFC 4, IFC 4.3 | lecture | prévu | .ifc | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.3 |
+| IFC (import) (`ifc4_import`) | IFC 4 ADD2 TC1, IFC 4.3 ADD2 (STEP) | lecture | partiel | .ifc | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.3 |
 | DXF (`dxf`) | R2013 (AC1027) | lecture et écriture | partiel | .dxf | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.4 |
 | DWG (par conversion DXF) (`dwg`) | selon l'outil de conversion | lecture et écriture | partiel | .dwg | outil externe appelé en processus séparé, jamais lié : dwg2dxf et dxf2dwg de LibreDWG ou convertisseur déjà installé | GPL-3.0 (outil externe, hors produit) | S12.4 |
 | glTF (`gltf`) | glTF 2.0 | lecture et écriture | partiel | .gltf .glb | gltf (lecture) ; écrivain du projet | MIT OR Apache-2.0 | S12.5 |
@@ -30,6 +30,7 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 - **PDF ou image en calque de décalque** : PDF protégé par mot de passe ; calques facultatifs du PDF : affichés tels que le document les règle ; traits vectoriels : tracés seulement, sans le texte ni les images ; TIFF : stocké converti en PNG ; GIF et BMP refusés
 - **IFC (export)** : classification par pays : aucun pack n'en fournit encore ; doublages exportés en objets génériques ; escaliers sans forme
 - **BCF (remarques liées aux objets)** : lignes, plans de coupe, images posées et couleurs des points de vue ignorés ; documents joints et extraits de modèle ignorés
+- **IFC (import)** : IFCXML et IFCZIP ; IFC2X3 refusé ; murs courbes ou en L : objets maillés ; découpes booléennes : emprise de l'opérande principal ; profils paramétrés autres que rectangle et cercle (I, L, T, U…) : objet ignoré ; escaliers, toitures, réseaux : objets maillés
 - **DXF** : import: TEXT, MTEXT, HATCH, 3D ; import: binaire
 - **DWG (par conversion DXF)** : import: TEXT, MTEXT, HATCH, 3D
 - **glTF** : export : binaire .glb seulement ; import : objets de bibliothèque (pas de scène), maillages triangulés ; import : ni animations, ni peaux, ni extensions KHR ; texture de couleur seule

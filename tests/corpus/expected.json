@@ -190,6 +190,190 @@
     "textures": 0,
     "triangles": 630
   },
+  "ifc/buildingsmart-simple-scene-ifc4.ifc": {
+    "by_class": {
+      "IFCBUILDINGELEMENTPROXY": {
+        "meshed": 3,
+        "read": 3,
+        "rebuilt": 0,
+        "skipped": 0
+      },
+      "IFCCHIMNEY": {
+        "meshed": 0,
+        "read": 1,
+        "rebuilt": 0,
+        "skipped": 1
+      },
+      "IFCFURNITURE": {
+        "meshed": 1,
+        "read": 1,
+        "rebuilt": 0,
+        "skipped": 0
+      },
+      "IFCROOF": {
+        "meshed": 0,
+        "read": 1,
+        "rebuilt": 0,
+        "skipped": 1
+      },
+      "IFCSLAB": {
+        "meshed": 2,
+        "read": 3,
+        "rebuilt": 1,
+        "skipped": 0
+      },
+      "IFCSPACE": {
+        "meshed": 0,
+        "read": 2,
+        "rebuilt": 2,
+        "skipped": 0
+      },
+      "IFCWALL": {
+        "meshed": 0,
+        "read": 4,
+        "rebuilt": 4,
+        "skipped": 0
+      }
+    },
+    "mm_per_unit": 1.0,
+    "schema": "IFC4",
+    "storeys": [
+      {
+        "elevation": 0.0,
+        "meshes": 6,
+        "openings": 0,
+        "slabs": 1,
+        "spaces": 2,
+        "walls": 4
+      }
+    ]
+  },
+  "ifc/buildingsmart-simple-scene-ifc4x3.ifc": {
+    "by_class": {
+      "IFCBUILDINGELEMENTPROXY": {
+        "meshed": 2,
+        "read": 2,
+        "rebuilt": 0,
+        "skipped": 0
+      },
+      "IFCCHIMNEY": {
+        "meshed": 0,
+        "read": 1,
+        "rebuilt": 0,
+        "skipped": 1
+      },
+      "IFCEARTHWORKSFILL": {
+        "meshed": 1,
+        "read": 1,
+        "rebuilt": 0,
+        "skipped": 0
+      },
+      "IFCFURNITURE": {
+        "meshed": 1,
+        "read": 1,
+        "rebuilt": 0,
+        "skipped": 0
+      },
+      "IFCROOF": {
+        "meshed": 0,
+        "read": 1,
+        "rebuilt": 0,
+        "skipped": 1
+      },
+      "IFCSLAB": {
+        "meshed": 2,
+        "read": 3,
+        "rebuilt": 1,
+        "skipped": 0
+      },
+      "IFCSPACE": {
+        "meshed": 0,
+        "read": 2,
+        "rebuilt": 2,
+        "skipped": 0
+      },
+      "IFCWALL": {
+        "meshed": 0,
+        "read": 4,
+        "rebuilt": 4,
+        "skipped": 0
+      }
+    },
+    "mm_per_unit": 1.0,
+    "schema": "IFC4X3_ADD2",
+    "storeys": [
+      {
+        "elevation": 0.0,
+        "meshes": 6,
+        "openings": 0,
+        "slabs": 1,
+        "spaces": 2,
+        "walls": 4
+      }
+    ]
+  },
+  "ifc/plancraft-maison-r1-cave.ifc": {
+    "by_class": {
+      "IFCDOOR": {
+        "meshed": 0,
+        "read": 6,
+        "rebuilt": 6,
+        "skipped": 0
+      },
+      "IFCSLAB": {
+        "meshed": 0,
+        "read": 3,
+        "rebuilt": 3,
+        "skipped": 0
+      },
+      "IFCSPACE": {
+        "meshed": 0,
+        "read": 6,
+        "rebuilt": 6,
+        "skipped": 0
+      },
+      "IFCWALL": {
+        "meshed": 0,
+        "read": 15,
+        "rebuilt": 15,
+        "skipped": 0
+      },
+      "IFCWINDOW": {
+        "meshed": 0,
+        "read": 6,
+        "rebuilt": 6,
+        "skipped": 0
+      }
+    },
+    "mm_per_unit": 1.0,
+    "schema": "IFC4",
+    "storeys": [
+      {
+        "elevation": -2400.0,
+        "meshes": 0,
+        "openings": 1,
+        "slabs": 1,
+        "spaces": 1,
+        "walls": 4
+      },
+      {
+        "elevation": 0.0,
+        "meshes": 0,
+        "openings": 5,
+        "slabs": 1,
+        "spaces": 2,
+        "walls": 5
+      },
+      {
+        "elevation": 2700.0,
+        "meshes": 0,
+        "openings": 6,
+        "slabs": 1,
+        "spaces": 3,
+        "walls": 6
+      }
+    ]
+  },
   "obj/cube-quadrangles.obj": {
     "bbox_mm": [
       0.0,

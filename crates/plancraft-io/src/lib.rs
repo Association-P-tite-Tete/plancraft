@@ -4,7 +4,8 @@
 //! version, son niveau de prise en charge, ce qui manque, l'extension, la bibliothèque ou l'outil
 //! externe utilisé et sa licence. La table `docs/formats.md` en est générée
 //! (`plancraft-cli docs formats`). Les lecteurs et écrivains arrivent avec leurs stories : [`underlay`] lit les fonds de plan
-//! (images et pages de PDF, S12.1), [`dxf`] écrit et lit le DXF (S12.4).
+//! (images et pages de PDF, S12.1), [`dxf`] écrit et lit le DXF (S12.4), [`ifc`] écrit l'IFC4 (S12.2) et lit
+//! l'IFC4 et l'IFC 4.3 (S12.3).
 
 pub mod bcf;
 pub mod dxf;

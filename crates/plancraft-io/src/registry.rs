@@ -234,16 +234,26 @@ pub fn formats() -> Vec<Format> {
             license: "MIT",
             story: "S12.11",
         },
-        planned(
-            "ifc4_import",
-            "IFC (import)",
-            "IFC 4, IFC 4.3",
-            Read,
-            ".ifc",
-            OWN,
-            OWN_LICENSE,
-            "S12.3",
-        ),
+        // S12.3 : lecteur STEP écrit dans le projet ; reconstruction par classe, maillage de repli.
+        Format {
+            id: "ifc4_import",
+            name: "IFC (import)",
+            version: "IFC 4 ADD2 TC1, IFC 4.3 ADD2 (STEP)".into(),
+            direction: Read,
+            level: Level::Partial,
+            missing: vec![
+                "IFCXML et IFCZIP",
+                "IFC2X3 refusé",
+                "murs courbes ou en L : objets maillés",
+                "découpes booléennes : emprise de l'opérande principal",
+                "profils paramétrés autres que rectangle et cercle (I, L, T, U…) : objet ignoré",
+                "escaliers, toitures, réseaux : objets maillés",
+            ],
+            extension: ".ifc",
+            library: OWN,
+            license: OWN_LICENSE,
+            story: "S12.3",
+        },
         // S12.4 : écrivain et lecteur du projet (la bibliothèque `dxf` n'écrit pas les hachures).
         // Manques : entités lues mais laissées de côté à l'import (codes DXF).
         Format {

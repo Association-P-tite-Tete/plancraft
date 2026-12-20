@@ -5,6 +5,7 @@ library-category-bathroom = Bathroom
 library-category-bedroom = Bedroom
 library-category-dining = Dining room
 library-category-entry = Hallway
+library-category-ifc = IFC model
 library-category-kitchen = Kitchen
 library-category-laundry = Laundry
 library-category-leisure = Leisure
