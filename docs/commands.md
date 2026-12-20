@@ -49,7 +49,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Coffrages (`boxing.*`) | [`boxing.create`](#boxingcreate), [`boxing.delete`](#boxingdelete), [`boxing.list`](#boxinglist), [`boxing.restore`](#boxingrestore), [`boxing.update`](#boxingupdate) |
 | Cadastre (`cadastre.*`) | [`cadastre.search`](#cadastresearch) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
-| Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
+| Registre (`command.*`) | [`command.audit`](#commandaudit), [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Rapports d'incident (`crash.*`) | [`crash.report`](#crashreport) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
@@ -65,7 +65,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
-| Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.ifc`](#importifc), [`import.ifc.restore`](#importifcrestore), [`import.model`](#importmodel) |
+| Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.ifc`](#importifc), [`import.ifc.restore`](#importifcrestore), [`import.model`](#importmodel), [`import.sh3d`](#importsh3d) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
 | Cuisine (`kitchen.*`) | [`kitchen.appliance.delete`](#kitchenappliancedelete), [`kitchen.appliance.place`](#kitchenapplianceplace), [`kitchen.appliance.restore`](#kitchenappliancerestore), [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.check`](#kitchencheck), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.elevations`](#kitchenelevations), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.services.sync`](#kitchenservicessync), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
@@ -96,6 +96,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist), [`rules.packs.list`](#rulespackslist), [`rules.packs.load`](#rulespacksload) |
+| Projet d'exemple (`sample.*`) | [`sample.open`](#sampleopen) |
 | Schedule (`schedule.*`) | [`schedule.categories`](#schedulecategories), [`schedule.compute`](#schedulecompute), [`schedule.create`](#schedulecreate), [`schedule.delete`](#scheduledelete), [`schedule.place`](#scheduleplace), [`schedule.renumber`](#schedulerenumber), [`schedule.restore`](#schedulerestore), [`schedule.unplace`](#scheduleunplace), [`schedule.update`](#scheduleupdate) |
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Sélection partagée (`selection.*`) | [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
@@ -112,10 +113,11 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Outil actif (`tool.*`) | [`tool.get`](#toolget), [`tool.set`](#toolset) |
-| Panneaux de l'interface (`ui.*`) | [`ui.layout.get`](#uilayoutget), [`ui.layout.set`](#uilayoutset), [`ui.panels.list`](#uipanelslist), [`ui.views.close`](#uiviewsclose), [`ui.views.list`](#uiviewslist), [`ui.views.open`](#uiviewsopen), [`ui.views.split`](#uiviewssplit) |
+| Visite guidée (`tour.*`) | [`tour.set`](#tourset), [`tour.status`](#tourstatus) |
+| Panneaux de l'interface (`ui.*`) | [`ui.layout.get`](#uilayoutget), [`ui.layout.set`](#uilayoutset), [`ui.panels.list`](#uipanelslist) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
-| Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
+| Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.app`](#viewapp), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.pick`](#viewplanpick), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
@@ -1045,9 +1047,57 @@ Schéma : [`commands/ceiling.set.schema.json`](commands/ceiling.set.schema.json)
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `command.audit` | read | Contrôle la complétude des commandes du registre : exemples, exemples rejoués, messages d'erreur traduits, mode, annulation et résumés ; rend les manques de chaque commande. |
 | `command.describe` | read | Décrit une commande : schémas d'entrée et de sortie, codes d'erreur. |
 | `command.list` | read | Liste toutes les commandes du registre, triées par nom. |
 | `command.sequence` | write | Exécute une suite de commandes dans l'ordre (annulation d'une commande suivie de la détection des pièces). |
+
+### `command.audit`
+
+**read** : Contrôle la complétude des commandes du registre : exemples, exemples rejoués, messages d'erreur traduits, mode, annulation et résumés ; rend les manques de chaque commande.
+
+- En bref : entrée `{names?, checks?}` ; sortie `{commands: [{name, missing: [{check, detail, excepted}]}], total, failing}` ; contrôles `example`, `example_run` (sortie validée contre le schéma), `error_key` et `summary` (fr, en), `mode` (`data/modes/marks.json`), `inverse` (exemple puis inverse : projet identique) ; manques admis listés dans `data/registry/audit_exceptions.json` (raison et story de suivi obligatoires) ; `plancraft docs audit --check` échoue en CI sur tout manque hors exceptions
+- Story : S26.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `checks` | tableau de texte ou `null` | non | Contrôles faits (`example`, `example_run`, `error_key`, `mode`, `inverse`, `summary`) ; absents : tous. |
+| `names` | tableau de texte ou `null` | non | Commandes contrôlées ; absentes : toutes. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `commands` | tableau de Audited | oui | Une ligne par commande contrôlée, dans l'ordre des noms. |
+| `failing` | entier (min 0) | oui | Commandes qui ont au moins un manque hors exceptions. |
+| `total` | entier (min 0) | oui | Nombre de commandes contrôlées. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command command.audit '{"checks":["summary","mode"],"names":["command.list"]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "commands": [
+    {
+      "missing": [],
+      "name": "command.list"
+    }
+  ],
+  "failing": 0,
+  "total": 1
+}
+```
+
+Schéma : [`commands/command.audit.schema.json`](commands/command.audit.schema.json)
 
 ### `command.describe`
 
@@ -2033,9 +2083,9 @@ Schéma : [`commands/elec.link_restore.schema.json`](commands/elec.link_restore.
 
 **read** : Liste les appareils électriques par pièce, avec type, hauteur et circuit.
 
-- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}], links?: [{link_id, control_id, target_id, assembly}], warnings?}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` = circuit qui alimente l'appareil (S08.3) ; `symbol_set` = jeu de symboles du pays du projet ; `links` = liaisons de commande dont un appareil est listé, avec le montage du point (S08.2) ; `warnings` porte `elec_light_without_control` pour chaque point lumineux listé sans commande ; un filtre inconnu donne une liste vide
+- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}], links?: [{link_id, control_id, target_id, assembly}], warnings?}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` = circuit qui alimente l'appareil (S08.3) ; `symbol_set` = jeu de symboles de la convention graphique du projet (`locale.graphic_conventions`, déclarée par le pack ; jeu français à défaut, S23.5) ; `links` = liaisons de commande dont un appareil est listé, avec le montage du point (S08.2) ; `warnings` porte `elec_light_without_control` pour chaque point lumineux listé sans commande, et `symbol_fallback {set, kind}` pour chaque type listé dont le symbole manque au jeu actif (symbole français utilisé, S23.5) ; un filtre inconnu donne une liste vide
 - Erreurs : `doc_not_found`
-- Story : S08.1, S08.2, S08.3
+- Story : S08.1, S08.2, S08.3, S23.5
 
 Entrée :
 
@@ -2051,7 +2101,7 @@ Sortie :
 | --- | --- | --- | --- |
 | `devices` | tableau de ListedDevice | oui | Appareils par niveau puis par pièce (dans l'ordre des pièces, hors pièce à la fin). |
 | `links` | tableau de ListedLink | oui | Liaisons de commande dont au moins un appareil est listé (S08.2). |
-| `symbol_set` | texte | oui | Jeu de symboles utilisé pour le pays du projet (`fr` à défaut). |
+| `symbol_set` | texte | oui | Jeu de symboles de la convention graphique du projet (`fr` à défaut, S23.5). |
 | `warnings` | tableau de Warning | oui | Avertissements : point lumineux listé sans commande (`elec_light_without_control`, S08.2/REQ-07). |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
@@ -2770,7 +2820,7 @@ Sortie :
 | `path` | texte | oui |  |
 | `proxies` | tableau de texte | oui | Objets sans équivalent IFC pris en charge, exportés en `IfcBuildingElementProxy`. |
 
-Erreurs : `command_not_found`, `document_not_found`, `invalid_input`, `io_error`, `unsupported_schema`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `unsupported_schema`.
 
 Schéma : [`commands/export.ifc.schema.json`](commands/export.ifc.schema.json)
 
@@ -3377,6 +3427,7 @@ Fichiers d'autres logiciels posés dans le projet ouvert.
 | `import.ifc` | write | Importe une maquette IFC4 ou IFC 4.3 (nouveau projet ou fusion) : niveaux, murs, dalles, portes, fenêtres et pièces éditables, autres objets en maillages, avec un rapport par classe IFC. |
 | `import.ifc.restore` | write | Remet les niveaux, types de planchers et objets importés tels qu'avant une fusion IFC (annulation de l'import). |
 | `import.model` | write | Ajoute un modèle 3D glTF ou OBJ à la bibliothèque du projet comme objet posable, avec sa licence et son contour vu de dessus. |
+| `import.sh3d` | session | Importe un projet .sh3d dans un nouveau document : niveaux, murs, pièces, portes, fenêtres et meubles (objet le plus proche de la bibliothèque ou boîte). |
 
 ### `import.dxf`
 
@@ -3532,6 +3583,37 @@ Sortie :
 Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `invalid_model`, `io_error`, `license_required`, `model_too_complex`, `unsupported_media_type`.
 
 Schéma : [`commands/import.model.schema.json`](commands/import.model.schema.json)
+
+### `import.sh3d`
+
+**session** : Importe un projet .sh3d dans un nouveau document : niveaux, murs, pièces, portes, fenêtres et meubles (objet le plus proche de la bibliothèque ou boîte).
+
+- En bref : entrée `{path, furniture?: match|box|skip, name?}` ; sortie `{doc, report: {levels, walls, rooms, openings, furniture: {matched, boxed, skipped}, ignored}}` ; nouveau document (sans annulation), tâche longue par MCP
+- Lecture de l'entrée `Home.xml` de l'archive, d'après la description XML publique du format (centimètres convertis en mm, axe Y inversé) ; les modèles 3D et textures du fichier ne sont pas lus (licences inconnues)
+- Niveaux (altitude, hauteur, épaisseur de plancher), murs (tracé, épaisseur, hauteur ; courbes ramenés à la corde, en pente à leur plus grande hauteur), pièces (nom repris par la pièce détectée qui les recouvre), portes et fenêtres dans le mur le plus proche du même niveau (largeur, hauteur, allège ; fenêtre d'après le nom, sinon allège > 300 mm)
+- Meubles : `match` (défaut) prend l'objet de la bibliothèque désigné par un mot du nom (français ou anglais), de dimensions les plus proches, sinon une boîte aux mêmes dimensions (objet du projet) ; `box` : toujours une boîte ; `skip` : ignorés
+- `ignored` compte ce qui n'est pas repris : murs nuls, portes et fenêtres sans mur, lignes, cotes, textes, caméras…
+- Erreurs : archive ou XML illisible, `Home.xml` absent : `invalid_sh3d` ; `file_not_found`, `io_error`
+- Story : S12.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `furniture` | `match`, `box`, `skip` | non |  |
+| `name` | texte ou `null` | non | Nom du projet créé ; absent : celui du fichier, sinon le nom du fichier. |
+| `path` | texte | oui | Fichier `.sh3d` lu. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document créé. |
+| `report` | ImportReport | oui |  |
+
+Erreurs : `command_not_found`, `file_not_found`, `invalid_input`, `invalid_sh3d`, `io_error`.
+
+Schéma : [`commands/import.sh3d.schema.json`](commands/import.sh3d.schema.json)
 
 ## Échanges (`io.*`)
 
@@ -4982,6 +5064,20 @@ Sortie :
 
 Erreurs : `command_not_found`, `invalid_input`, `invalid_value`, `unknown_locale`.
 
+Exemple :
+
+```sh
+plancraft-cli run --command locale.format '{"currency":"EUR","kind":"currency","locale":"fr-FR","value":"1234.5"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "text": "1 234,50 €"
+}
+```
+
 Schéma : [`commands/locale.format.schema.json`](commands/locale.format.schema.json)
 
 ### `locale.parse`
@@ -5007,6 +5103,20 @@ Sortie :
 | `value` | texte | oui | Nombre lu, forme neutre exacte (`2.5`). |
 
 Erreurs : `command_not_found`, `invalid_input`, `invalid_value`, `unknown_locale`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command locale.parse '{"locale":"fr-FR","text":"1 234,5"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "value": "1234.5"
+}
+```
 
 Schéma : [`commands/locale.parse.schema.json`](commands/locale.parse.schema.json)
 
@@ -6426,8 +6536,8 @@ entre de plus de 1 mm dans un mur est posé quand même, avec l'avertissement
 
 **read** : Contrôle les évacuations : pentes hors de la plage du référentiel, contre-pentes, diamètres trop petits.
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`)
-- Story : S09.2
+- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`) ; une règle de pente sans maximum ne produit pas de `slope_high` ; une règle de diamètre sans minimum par appareil (`sizing: to_verify`) ne produit pas de `diameter_small` et ajoute l'avertissement `diameter_to_verify` (aussi en sortie de `plumb.pipe.create` et `plumb.pipe.update`, qui ne proposent alors pas de diamètre)
+- Story : S09.2, S18.6
 
 Entrée :
 
@@ -8246,6 +8356,63 @@ Sortie :
 Erreurs : `command_not_found`, `file_not_found`, `invalid_input`, `invalid_pack`, `io_error`, `pack_conflict`.
 
 Schéma : [`commands/rules.packs.load.schema.json`](commands/rules.packs.load.schema.json)
+
+## Projet d'exemple (`sample.*`)
+
+Le projet d'exemple (`assets/samples/maison-plain-pied.plancraft`) est une maison de plain-pied
+d'environ 93 m² dessinée par le projet, sous la licence du dépôt et sans objet tiers : murs,
+cloisons, portes et fenêtres, 5 pièces, cotes automatiques, cuisine, électricité et une feuille A3.
+Il est produit par le script `scripts/samples/make_sample.json` (`plancraft-cli run`) ; le test
+`cargo test -p plancraft-cli --test sample` le rejoue et le compare au fichier fourni
+(`PLANCRAFT_UPDATE_SAMPLE=1` pour le régénérer après un changement de format).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `sample.open` | session | Ouvre une copie du projet d'exemple fourni (maison de plain-pied d'environ 90 m²), sans chemin de fichier : l'enregistrer demande un nouveau chemin. |
+
+### `sample.open`
+
+**session** : Ouvre une copie du projet d'exemple fourni (maison de plain-pied d'environ 90 m²), sans chemin de fichier : l'enregistrer demande un nouveau chemin.
+
+- En bref : entrée `{language?}` ; sortie `{doc, project_id}` ; ouvre une copie sans chemin de fichier
+- La copie reçoit un identifiant de projet et des dates propres ; son historique est vide
+- Enregistrer la copie demande un chemin (`project.save` sans `path` : `path_required`) : le fichier fourni reste intact
+- Sans exemple dans la langue demandée, l'exemple français est ouvert
+- Annulation : `project.close`
+- Erreur : `sample_unavailable` (exemple illisible)
+- Story : S25.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `language` | texte ou `null` | non | Langue de l'exemple (BCP 47) ; sans exemple dans cette langue, l'exemple français. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Identifiant du document ouvert. |
+| `project_id` | texte | oui | Identifiant de la copie, propre à chaque ouverture. |
+
+Erreurs : `command_not_found`, `invalid_input`, `sample_unavailable`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command sample.open '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "doc": "doc-1",
+  "project_id": "01a24f84-4c00-7000-8000-000000000001"
+}
+```
+
+Schéma : [`commands/sample.open.schema.json`](commands/sample.open.schema.json)
 
 ## Schedule (`schedule.*`)
 
@@ -10656,6 +10823,84 @@ Erreurs : `command_not_found`, `invalid_input`, `tool_not_found`.
 
 Schéma : [`commands/tool.set.schema.json`](commands/tool.set.schema.json)
 
+## Visite guidée (`tour.*`)
+
+Visite de l'interface en 6 étapes, déclarées dans `data/ui/tour.json` (rail des métiers, vue, barre
+de commande, inspecteur, journal, exporter) ; chaque étape vise une zone marquée `data-tour="<id>"`
+et ses textes sont les clés `tour-*` de `locales/<langue>/tour.ftl`. Composant partagé
+`apps/shared/ui/tour/Tour.svelte`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `tour.set` | session | Enregistre l'état de la visite guidée : terminée, passée ou à reproposer ; préférence de l'utilisateur, hors du projet. |
+| `tour.status` | read | Donne l'état de la visite guidée (nouvelle, terminée ou passée), s'il faut la proposer au démarrage et ses étapes. |
+
+### `tour.set`
+
+**session** : Enregistre l'état de la visite guidée : terminée, passée ou à reproposer ; préférence de l'utilisateur, hors du projet.
+
+- En bref : entrée `{state, step?}` ; sortie `{state}` ; hors historique (préférence de l'utilisateur, rien n'est écrit dans le projet)
+- L'état est gardé dans les données de l'utilisateur (`preferences/tour.json`) ; `new` fait reproposer la visite
+- Erreur : `invalid_input` (`step` hors de 1 au nombre d'étapes)
+- Story : S25.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `state` | `new`, `done`, `skipped` | oui | `new` (la visite sera reproposée), `done` ou `skipped`. |
+| `step` | entier ou `null` (min 1) | non | Dernière étape affichée, de 1 au nombre d'étapes. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `state` | `new`, `done`, `skipped` | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command tour.set '{"state":"skipped","step":2}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "state": "skipped"
+}
+```
+
+Schéma : [`commands/tour.set.schema.json`](commands/tour.set.schema.json)
+
+### `tour.status`
+
+**read** : Donne l'état de la visite guidée (nouvelle, terminée ou passée), s'il faut la proposer au démarrage et ses étapes.
+
+- En bref : entrée `{}` ; sortie `{state, step?, offer, steps}` ; `state` = `new`, `done` ou `skipped`
+- `offer` est vrai tant que la visite n'a été ni terminée ni passée : l'écran d'accueil propose alors la visite et le projet d'exemple
+- `steps` : étapes de la visite dans l'ordre, avec `id`, `target`, `title_key` et `body_key`
+- Story : S25.6
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `offer` | booléen | oui | Vrai si l'écran d'accueil doit proposer la visite et l'exemple (REQ-05, REQ-08). |
+| `state` | `new`, `done`, `skipped` | oui | `new` (à proposer au démarrage), `done` ou `skipped`. |
+| `step` | entier ou `null` (min 0) | non | Dernière étape affichée (à partir de 1). |
+| `steps` | tableau de TourStep | oui | Étapes de la visite, dans l'ordre (REQ-06). |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/tour.status.schema.json`](commands/tour.status.schema.json)
+
 ## Panneaux de l'interface (`ui.*`)
 
 | Commande | Nature | Résumé |
@@ -10663,10 +10908,6 @@ Schéma : [`commands/tool.set.schema.json`](commands/tool.set.schema.json)
 | `ui.layout.get` | read | Donne la disposition des panneaux : ouverts par emplacement, onglet actif, tailles. |
 | `ui.layout.set` | session | Enregistre la disposition des panneaux ; préférence de l'utilisateur, hors du projet. |
 | `ui.panels.list` | read | Donne les panneaux de l'interface visibles dans le mode courant : nom, icône, emplacement, commandes qui les rafraîchissent. |
-| `ui.views.close` | session | Ferme un onglet de vue ; l'onglet du plan ne se ferme pas. |
-| `ui.views.list` | read | Donne les onglets de vues ouverts dans la zone de dessin, le partage et l'onglet actif de chaque moitié. |
-| `ui.views.open` | session | Ouvre une vue (3D, coupe, élévation, feuille) dans un onglet actif, ou active son onglet déjà ouvert. |
-| `ui.views.split` | session | Partage la zone de dessin en deux vues côte à côte, part de gauche entre 20 et 80 %. |
 
 ### `ui.layout.get`
 
@@ -10817,115 +11058,6 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/ui.panels.list.schema.json`](commands/ui.panels.list.schema.json)
-
-### `ui.views.close`
-
-**session** : Ferme un onglet de vue ; l'onglet du plan ne se ferme pas.
-
-- En bref : entrée `{doc, tab_id}` ; sortie `{tabs}` (onglets restants) ; hors historique, le projet ne change pas
-- Erreurs : `tab_not_found` ; `tab_not_closable` (le plan)
-- Story : S24.3
-
-Entrée :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `doc` | texte | oui | Document visé. |
-| `tab_id` | texte | oui |  |
-
-Sortie :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `tabs` | tableau de texte | oui | Onglets restants. |
-
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `tab_not_closable`, `tab_not_found`.
-
-Schéma : [`commands/ui.views.close.schema.json`](commands/ui.views.close.schema.json)
-
-### `ui.views.list`
-
-**read** : Donne les onglets de vues ouverts dans la zone de dessin, le partage et l'onglet actif de chaque moitié.
-
-- En bref : entrée `{doc}` ; sortie `{tabs: [{tab_id, kind, id?, title, pane}], split, ratio, active: {left, right?}}` ; lecture
-- `kind` : `plan`, `3d`, `section`, `elevation` ou `sheet` ; le plan du niveau actif est toujours le premier onglet et ne se ferme pas
-- Onglets de la session, sinon ceux gardés pour ce projet dans les données de l'utilisateur (`ui/tabs/<empreinte du chemin>.json`, projet enregistré seulement), sinon le plan seul ; un onglet dont la vue n'existe plus est retiré (REQ-12)
-- Story : S24.3
-
-Entrée :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `doc` | texte | oui | Document visé. |
-
-Sortie :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `active` | Active | oui |  |
-| `ratio` | nombre | oui |  |
-| `split` | booléen | oui |  |
-| `tabs` | tableau de Tab | oui |  |
-
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
-
-Schéma : [`commands/ui.views.list.schema.json`](commands/ui.views.list.schema.json)
-
-### `ui.views.open`
-
-**session** : Ouvre une vue (3D, coupe, élévation, feuille) dans un onglet actif, ou active son onglet déjà ouvert.
-
-- En bref : entrée `{doc, view: {kind, id?}, pane?}` ; sortie `{tab_id, title}` ; hors historique (affichage)
-- Une vue déjà ouverte est activée sans second onglet ; `pane: "right"` l'ouvre dans la moitié droite et partage la zone de dessin
-- Erreurs : `view_not_found` (vue absente du projet, onglets inchangés) ; `invalid_input` (`/view/id` manquant pour une coupe, une élévation ou une feuille)
-- Les outils Coupe et Élévation de l'application ouvrent la vue créée par cette commande (REQ-09, REQ-10)
-- Story : S24.3
-
-Entrée :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `doc` | texte | oui | Document visé. |
-| `pane` | `left`, `right` ou `null` | non | Moitié où ouvrir l'onglet ; `right` partage la zone de dessin. |
-| `view` | ViewRef | oui |  |
-
-Sortie :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `tab_id` | texte | oui |  |
-| `title` | texte | oui |  |
-
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
-
-Schéma : [`commands/ui.views.open.schema.json`](commands/ui.views.open.schema.json)
-
-### `ui.views.split`
-
-**session** : Partage la zone de dessin en deux vues côte à côte, part de gauche entre 20 et 80 %.
-
-- En bref : entrée `{doc, split, ratio?}` ; sortie `{split, ratio}` ; hors historique
-- `ratio` : part de la moitié gauche, ramenée entre 0,2 et 0,8 ; dans la moitié 3D, la souris pilote `view.3d.orbit` (sans historique)
-- Story : S24.3
-
-Entrée :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `doc` | texte | oui | Document visé. |
-| `ratio` | nombre ou `null` | non | Part de la moitié gauche, ramenée entre 0,2 et 0,8. |
-| `split` | booléen | oui |  |
-
-Sortie :
-
-| Champ | Type | Obligatoire | Description |
-| --- | --- | --- | --- |
-| `ratio` | nombre | oui |  |
-| `split` | booléen | oui |  |
-
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
-
-Schéma : [`commands/ui.views.split.schema.json`](commands/ui.views.split.schema.json)
 
 ## Calques de fond (`underlay.*`)
 
@@ -11342,6 +11474,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 | `view.3d.pick` | read | Donne l'objet visible sous un pixel de la vue 3D, le même que la sélection en plan. |
 | `view.3d.set_camera` | session | Place la caméra de la vue 3D à une position, tournée vers un point visé. |
 | `view.3d.walk` | session | Fait avancer, reculer, pivoter ou glisser de côté la caméra de visite, à hauteur d'œil, sans traverser les murs. |
+| `view.app` | read | Ouvre la vue plan ou 3D interactive du projet dans le client IA (MCP Apps), ou en donne l'image PNG et un résumé. |
 | `view.apply` | session | Applique une vue enregistrée à une vue ouverte : niveau, calques visibles, phase, échelle, style et cadrage. |
 | `view.delete` | write | Supprime une vue enregistrée. |
 | `view.export` | read | Exporte une vue en SVG à l'échelle (calques nommés, textes éditables) ou en PNG haute définition, fond blanc ou transparent. |
@@ -11349,6 +11482,7 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 | `view.get` | read | Décrit la vue plan : niveau, style, échelle, centre, zoom, partie visible, pas de grille. |
 | `view.list` | read | Liste les vues enregistrées du projet avec leur nom, leur sorte et leurs réglages. |
 | `view.pan` | session | Déplace la vue plan. |
+| `view.plan.pick` | read | Donne l'objet sous un pixel d'une image de la vue plan, pour le sélectionner. |
 | `view.plan.set` | write | Règle la vue plan : niveau affiché, hauteur de coupe, style, échelle, grille. |
 | `view.render` | read | Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs. |
 | `view.restore` | write | Remet les vues enregistrées (annulation des commandes de vues enregistrées). |
@@ -11545,6 +11679,57 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
 
 Schéma : [`commands/view.3d.walk.schema.json`](commands/view.3d.walk.schema.json)
+
+### `view.app`
+
+**read** : Ouvre la vue plan ou 3D interactive du projet dans le client IA (MCP Apps), ou en donne l'image PNG et un résumé.
+
+- En bref : vue du projet dans le client IA (extension MCP Apps) ; entrée `{doc, mode?: "plan"|"3d", level_id?, image?: bool, width?, height?}` ; sortie `{resource_uri, doc, mode, level_id?, image_png?, summary}` ; `resource_uri` = `ui://plancraft/view`, ressource d'interface HTML autonome (type `text/html;profile=mcp-app`, sans réseau, CSP stricte) que l'outil MCP désigne dans `_meta.ui.resourceUri` ; `summary` résume le projet dans sa langue (niveaux, murs, ouvertures, pièces) ; `image: true` (par défaut) rend aussi l'image PNG de la vue (comme `view.render`) ; par MCP, un client qui déclare l'extension `io.modelcontextprotocol/ui` reçoit le résumé seul (la vue demande ses images par `view.render`), un autre client l'image et le résumé en contenu ; la vue ne passe que par des outils : `view.render`, `view.plan.pick`, `view.3d.pick`, `view.3d.orbit` (glisser en 3D) et `selection.set`, puis transmet l'objet cliqué à l'agent (`ui/update-model-context`) ; CLI : image PNG en base64 seulement ; lecture seule
+- Erreurs : `doc_not_found`, `level_not_found`, `image_too_large`, `render_unavailable`
+- Story : S02.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `height` | entier ou `null` (min 1) | non | Hauteur de l'image en pixels (768 par défaut, 4096 au plus). |
+| `image` | booléen | non | Rendre l'image PNG de la vue (par défaut). Le serveur MCP passe `false` quand le client affiche la ressource d'interface, qui demande elle-même ses images. |
+| `level_id` | texte ou `null` | non | Niveau montré ; par défaut celui de la vue. |
+| `mode` | `plan`, `3d` | non | `plan` (par défaut) ou `3d`. |
+| `width` | entier ou `null` (min 1) | non | Largeur de l'image en pixels (1024 par défaut, 4096 au plus). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé, repris pour la vue. |
+| `image_png` | texte ou `null` | non | Image PNG de la vue, encodée en base64 (absente si `image` vaut `false`). |
+| `level_id` | texte ou `null` | non | Niveau demandé. |
+| `mode` | `plan`, `3d` | oui | Mode affiché. |
+| `resource_uri` | texte | oui | Ressource d'interface à afficher (`ui://plancraft/view`). |
+| `summary` | texte | oui | Résumé du projet dans sa langue. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `render_unavailable`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command view.app '{"image":false}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "doc": "doc-1",
+  "mode": "plan",
+  "resource_uri": "ui://plancraft/view",
+  "summary": "Projet « Maison » : 1 niveau(x), 0 mur(s), 0 ouverture(s), 0 pièce(s). Vue plan."
+}
+```
+
+Schéma : [`commands/view.app.schema.json`](commands/view.app.schema.json)
 
 ### `view.apply`
 
@@ -11746,6 +11931,53 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
 
 Schéma : [`commands/view.pan.schema.json`](commands/view.pan.schema.json)
+
+### `view.plan.pick`
+
+**read** : Donne l'objet sous un pixel d'une image de la vue plan, pour le sélectionner.
+
+- En bref : entrée `{doc, view?: "plan"|view_id, level_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; sortie `{object_id?, category?, point}` : l'objet sous le pixel d'une image de `view.render` rendue avec les mêmes `view`, `level_id` et taille (même cadrage), à 4 pixels près, le plus récent dessiné en cas de recouvrement (un mur passe devant la pièce qu'il borde) ; `category` = catégorie dessinée (`wall`, `opening`, `room`…) ; `point` = point cliqué en mm ; rien hors des objets ; sans GPU ; enregistrée avec le rendu
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `image_too_large`
+- Story : S02.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Niveau, comme `view.render`. |
+| `pixel` | tableau de nombre | oui | Pixel cliqué `[x, y]`, origine en haut à gauche. |
+| `view` | texte | non | Vue plan visée (`plan` par défaut), comme `view.render`. |
+| `viewport` | tableau de entier (min 0) ou `null` | non | Taille de l'image en pixels `[largeur, hauteur]` (1 024 × 768 par défaut, comme `view.render`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `category` | texte ou `null` | non | Catégorie dessinée de l'objet (`wall`, `opening`, `room`…). |
+| `object_id` | texte ou `null` | non | Objet sous le pixel ; absent : rien. |
+| `point` | tableau de nombre | oui | Point cliqué `[x, y]` en mm. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `view_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command view.plan.pick '{"pixel":[512,384]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "point": [
+    4000.0,
+    4000.0
+  ]
+}
+```
+
+Schéma : [`commands/view.plan.pick.schema.json`](commands/view.plan.pick.schema.json)
 
 ### `view.plan.set`
 

@@ -48,6 +48,7 @@ error-invalid-profile = Unknown regulatory profile: "{ $profile }". Allowed prof
 error-invalid-date = Invalid date: "{ $date }". Expected format: YYYY-MM-DD.
 error-template-name-taken = A template named "{ $name }" already exists.
 error-template-not-found = Template "{ $template_id }" does not exist.
+error-sample-unavailable = The sample project is not available ({ $detail }).
 error-cancelled = The command was stopped on request.
 error-input-required = The user must confirm before the command is applied.
 error-confirmation-declined = The proposal was declined: the project is unchanged.
@@ -179,7 +180,12 @@ error-tool-gesture-invalid = The “{ $gesture }” gesture of tool “{ $tool }
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
 error-tab-not-found = The tab "{ $tab_id }" is not open.
 error-tab-not-closable = The plan tab cannot be closed.
+error-invalid-sh3d = Unreadable .sh3d file: { $detail }
 error-unknown-method = Method "{ $method }" does not exist in the project's pack (methods: { $allowed }).
+
+error-anchor-not-found = Dimension anchor “{ $field }” points to no object of the view.
+error-dimension-not-found = Dimension “{ $dimension_id }” does not exist.
+error-unsupported-view = View “{ $view }” cannot be exported as { $format }.
 
 # S25.10
 error-recovery-not-found = No recovery for project "{ $project_id }".
