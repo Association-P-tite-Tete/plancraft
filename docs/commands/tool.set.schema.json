@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Active un outil de l'application avec ses paramètres, validés contre le schéma de sa commande ; partagé par l'interface, la ligne de commande et l'assistant.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "tool_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "params": {
+        "additionalProperties": true,
+        "default": null,
+        "description": "Valeurs de l'entrée de la commande de l'outil (longueurs en mm), validées contre son\nschéma ; elles complètent les valeurs de l'outil. Absent : celles de l'outil seules.",
+        "type": [
+          "object",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "tool": {
+        "description": "Outil à activer : un identifiant d'outil du registre (`command.list`), ou `select`.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "tool"
+    ],
+    "title": "SetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Outil actif, tel que `tool.set` et `tool.get` le rendent.",
+    "properties": {
+      "command": {
+        "description": "Commande de l'outil, nom du registre (jamais traduit).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "params": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "tool": {
+        "description": "Outil actif ; absent : aucun outil choisi depuis le lancement.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "params"
+    ],
+    "title": "ToolOutput",
+    "type": "object"
+  },
+  "title": "tool.set"
+}
