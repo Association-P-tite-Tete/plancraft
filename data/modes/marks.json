@@ -281,6 +281,7 @@
     "sheet.list": "simple",
     "sheet.restore": "simple",
     "sheet.revision.add": "simple",
+    "sheet.table.move": "simple",
     "sheet.update": "simple",
     "site.feature.delete": "simple",
     "site.feature.place": "simple",

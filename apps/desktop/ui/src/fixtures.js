@@ -2,6 +2,13 @@
 import panelsData from "../../../../data/ui/panels.json";
 import palettes from "./palette.generated.json";
 export const strings = {
+  "panel-sheets-name": "Feuilles",
+  "panel-sheets-new": "Nouvelle feuille",
+  "panel-sheets-new-name": "Feuille",
+  "panel-sheets-viewports": "{ $count } vue(s)",
+  "sheet-editor-scale": "Échelle",
+  "sheet-editor-clipped": "La vue dépasse son cadre",
+  "sheet-editor-revision-add": "Ajouter",
   "views-tab-plan": "Plan",
   "views-tab-3d": "3D",
   "views-split": "Partager la vue",

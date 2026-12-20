@@ -1880,6 +1880,13 @@ cartouche : S11.2.
 - `scale` : échelle effective ; `window` : partie du dessin visible dans le cadre ; `clipped` : le dessin déborde du cadre et y est rogné ; `missing` : l'élévation ou la coupe posée a été supprimée (cadre vide).
 - Story : S11.1
 
+## sheet.table.move
+
+- En bref : entrée `{doc, table_id, position: [x, y]}` (coin haut gauche, mm papier, arrondi au 0,1 mm) ; sortie `{table_id, position}` ; annulation `sheet.restore`
+- Erreurs : `table_not_found` (tableau posé nulle part, projet inchangé) ; `invalid_input` (`/position` hors de la feuille)
+- L'éditeur de feuilles du bureau l'appelle une seule fois au relâchement d'un tableau glissé ; il pose les vues par `viewport.add` et les nomenclatures par `schedule.place` au point cliqué
+- Story : S24.11
+
 # Domaine viewport : Fenêtres de vue
 
 Fenêtres de vue (S11.1) : une vue enregistrée (S06.6, dessinée en plan avec son niveau, ses

@@ -195,6 +195,8 @@ struct UiState {
     layout: Value,
     /// Onglets de vues de la zone de dessin (S24.3).
     views: Value,
+    /// Éditeur de la feuille ouverte (S24.11).
+    sheet_edit: Value,
 }
 
 #[tauri::command]
@@ -230,6 +232,7 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
         panels: d.panels().unwrap_or_default(),
         layout: d.layout().unwrap_or_default(),
         views: d.views_state(),
+        sheet_edit: d.sheet_state(),
     })
 }
 
@@ -252,6 +255,20 @@ fn ui_call(
         shell.refresh();
     }
     out
+}
+
+/// Pose d'une vue ou d'une nomenclature au prochain clic sur la feuille ouverte (S24.11).
+#[tauri::command]
+fn ui_sheet_place(
+    shell: tauri::State<'_, Arc<Shell>>,
+    kind: Option<String>,
+    id: Option<String>,
+) -> Result<(), UiError> {
+    let r = shell
+        .desktop()
+        .sheet_place_ui(kind.as_deref(), id.as_deref());
+    shell.refresh();
+    r
 }
 
 /// Montre et édite une autre variante (S13.3/REQ-05).
@@ -544,7 +561,8 @@ fn main() {
             ui_compare_variants,
             ui_replace_all,
             ui_action,
-            ui_call
+            ui_call,
+            ui_sheet_place
         ])
         .setup(move |app| {
             let shell = setup_shell.clone();

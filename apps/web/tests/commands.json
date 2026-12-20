@@ -276,6 +276,7 @@
     "sheet.list",
     "sheet.restore",
     "sheet.revision.add",
+    "sheet.table.move",
     "sheet.update",
     "site.feature.delete",
     "site.feature.place",

@@ -1598,6 +1598,12 @@
       "story": "S11.2"
     },
     {
+      "name": "sheet.table.move",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans feuille ni tableau posé : aucun appel réussi à montrer sans poser d'abord une nomenclature (voir tests/sheet_table.rs).",
+      "story": "S24.11"
+    },
+    {
       "name": "sheet.update",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",

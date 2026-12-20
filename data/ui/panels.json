@@ -36,6 +36,15 @@
       "mode": "advanced",
       "open": false,
       "refresh": ["phase.list"]
+    },
+    {
+      "id": "sheets",
+      "component": "sheets",
+      "icon": "sheet",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["sheet.list", "view.list"]
     }
   ]
 }
