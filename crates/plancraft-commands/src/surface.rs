@@ -387,7 +387,13 @@ pub fn report_using(
                     }
                 }
                 if let Some(t) = threshold {
-                    let low = plancraft_geom::ceiling::below(&rest, room.ceiling.as_ref(), flat, t);
+                    let low = crate::ceiling::below_with_drops(
+                        level,
+                        &rest,
+                        room.ceiling.as_ref(),
+                        flat,
+                        t,
+                    );
                     let a = area(&low);
                     if a > 1.0 {
                         exclusions.push(Exclusion {

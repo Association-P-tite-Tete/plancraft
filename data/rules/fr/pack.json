@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "published_on": "2026-12-12",
   "languages": ["fr", "en"],
-  "domains": ["decence", "electrical", "plumbing", "safety", "stairs", "surface"],
+  "domains": ["decence", "dpe", "electrical", "plumbing", "safety", "stairs", "surface", "tax", "ventilation"],
   "defaults": {
     "doc_language": "fr",
     "locale": "fr-FR",
