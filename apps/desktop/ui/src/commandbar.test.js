@@ -113,3 +113,24 @@ describe("barre de commande (S14.10)", () => {
     expect(backend.calls).toContainEqual(["ui_set_tool", { name: "select" }]);
   });
 });
+
+describe("outils exécutés d'un geste (plan de travail, crédence, découpe, toiture)", () => {
+  const applyBar = (apply) => ({
+    tool: "worktop", command: "kitchen.worktop.create", icon: "worktop", trade: "kitchen_bath",
+    lengths: ["thickness_mm"], display: {}, hidden: 0, drawing: false, typed: "", apply,
+    fields: [field("thickness_mm", "number", null, "Épaisseur en mm")],
+  });
+
+  it("propose Appliquer quand l'outil agit sur la sélection", async () => {
+    const { container, backend } = mount("fr", applyBar(true));
+    await waitFor(() => expect(container.querySelector("[data-apply]")).toBeTruthy());
+    await fireEvent.click(container.querySelector("[data-apply]"));
+    expect(backend.calls.some(([c]) => c === "ui_apply_tool")).toBe(true);
+  });
+
+  it("indique de cliquer dans la vue quand l'outil pose un point", async () => {
+    const { container } = mount("fr", { ...applyBar(false), tool: "cutout", command: "kitchen.cutout.add" });
+    await waitFor(() => expect(container.querySelector("[data-place-hint]")).toBeTruthy());
+    expect(container.querySelector("[data-apply]")).toBeNull();
+  });
+});

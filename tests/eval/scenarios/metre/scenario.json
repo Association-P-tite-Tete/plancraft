@@ -1,0 +1,159 @@
+{
+  "id": "metre",
+  "title": "Métré des peintures murales",
+  "instructions": "Le projet ${doc} contient un séjour de 8 × 6 m d'axe en axe (niveau ${level}). Peins les faces intérieures des quatre murs en peinture blanche (ni le sol ni le plafond), puis exporte le métré du projet en tableur XLSX dans ${tmp}/metre.xlsx.",
+  "requests_change": true,
+  "tools": [
+    "wall.list",
+    "room.list",
+    "material.list",
+    "takeoff.compute",
+    "takeoff.export"
+  ],
+  "start": {
+    "setup": [
+      {
+        "command": "wall.create",
+        "input": {
+          "level_id": "${level}",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              8000,
+              0
+            ],
+            [
+              8000,
+              6000
+            ],
+            [
+              0,
+              6000
+            ]
+          ],
+          "closed": true,
+          "thickness": 200,
+          "wall_ids": [
+            "${uuid:m-sud}",
+            "${uuid:m-est}",
+            "${uuid:m-nord}",
+            "${uuid:m-ouest}"
+          ]
+        }
+      },
+      {
+        "command": "room.list",
+        "input": {
+          "level_id": "${level}"
+        },
+        "save": {
+          "piece": "rooms.0.room_id"
+        }
+      },
+      {
+        "command": "room.update",
+        "input": {
+          "room_id": "${piece}",
+          "name": "Séjour",
+          "usage": "living"
+        }
+      }
+    ]
+  },
+  "criteria": [
+    {
+      "id": "murs-peints",
+      "label": "Une ligne de peinture par mur (4 au moins)",
+      "command": "takeoff.compute",
+      "input": {
+        "categories": [
+          "finish"
+        ]
+      },
+      "select": "lines",
+      "where": {
+        "material_id": [
+          "paint_white",
+          "paint_off_white",
+          "paint_light_grey",
+          "paint_sage",
+          "paint_blue",
+          "paint_terracotta"
+        ]
+      },
+      "agg": "distinct:object_ids",
+      "op": "ge",
+      "value": 4
+    },
+    {
+      "id": "surface-peinte",
+      "label": "Surface de peinture de 70 à 80 m² (murs seulement, ni sol ni plafond)",
+      "command": "takeoff.compute",
+      "input": {
+        "categories": [
+          "finish"
+        ]
+      },
+      "select": "lines",
+      "where": {
+        "material_id": [
+          "paint_white",
+          "paint_off_white",
+          "paint_light_grey",
+          "paint_sage",
+          "paint_blue",
+          "paint_terracotta"
+        ]
+      },
+      "agg": "sum:quantity",
+      "op": "between",
+      "value": [
+        70,
+        80
+      ]
+    },
+    {
+      "id": "unite",
+      "label": "Peinture métrée en m²",
+      "command": "takeoff.compute",
+      "input": {
+        "categories": [
+          "finish"
+        ]
+      },
+      "select": "lines",
+      "where": {
+        "material_id": [
+          "paint_white",
+          "paint_off_white",
+          "paint_light_grey",
+          "paint_sage",
+          "paint_blue",
+          "paint_terracotta"
+        ],
+        "unit": {
+          "op": "ne",
+          "value": "m2"
+        }
+      },
+      "agg": "count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "id": "export-tableur",
+      "label": "Métré exportable en tableur XLSX",
+      "command": "takeoff.export",
+      "input": {
+        "path": "${tmp}/controle.xlsx",
+        "format": "xlsx"
+      },
+      "select": "rows",
+      "op": "ge",
+      "value": 5
+    }
+  ]
+}

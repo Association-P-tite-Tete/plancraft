@@ -353,6 +353,8 @@ pub enum DormerPart {
 #[derive(Debug, Clone, PartialEq)]
 pub struct DormerGeometry {
     pub id: ProjectId,
+    /// Côté qui porte le pan percé.
+    pub plane: usize,
     pub faces: Vec<(DormerPart, Vec<P3>)>,
     /// Emprise en plan (convexe, trigonométrique).
     pub footprint: Vec<Point>,
@@ -362,6 +364,8 @@ pub struct DormerGeometry {
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowGeometry {
     pub id: ProjectId,
+    /// Côté qui porte le pan percé.
+    pub plane: usize,
     /// Contour du vitrage, sur le dessus du pan (trigonométrique vu de dessus).
     pub outline: Vec<P3>,
     pub footprint: Vec<Point>,
@@ -1107,7 +1111,7 @@ fn gables(
 
 /// Intervalle `[t0, t1]` de `t ∈ [0, 1]` où le segment `a → b` est dans le polygone convexe
 /// trigonométrique.
-fn clip_segment_convex(a: Point, b: Point, poly: &[Point]) -> Option<[f64; 2]> {
+pub(crate) fn clip_segment_convex(a: Point, b: Point, poly: &[Point]) -> Option<[f64; 2]> {
     let (mut t0, mut t1) = (0.0f64, 1.0f64);
     let n = poly.len();
     if n < 3 {
@@ -1386,6 +1390,7 @@ pub fn dormer(d: &plancraft_model::Dormer, pan: &Pan, e: &OutlineEdge) -> Option
     };
     Some(DormerGeometry {
         id: d.id,
+        plane: d.plane as usize,
         faces,
         footprint,
     })
@@ -1417,6 +1422,7 @@ pub fn window(
         .collect();
     Some(WindowGeometry {
         id: w.id,
+        plane: w.plane as usize,
         outline,
         footprint,
     })

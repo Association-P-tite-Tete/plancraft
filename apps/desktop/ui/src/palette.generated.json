@@ -53,6 +53,14 @@
           "id": "stair",
           "level": "simple",
           "rank": 60
+        },
+        {
+          "available": true,
+          "command": "roof.generate",
+          "icon": "roof",
+          "id": "roof",
+          "level": "simple",
+          "rank": 70
         }
       ]
     },
@@ -223,12 +231,28 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "kitchen.worktop.create",
           "icon": "worktop",
           "id": "worktop",
           "level": "simple",
           "rank": 20
+        },
+        {
+          "available": true,
+          "command": "kitchen.cutout.add",
+          "icon": "cutout",
+          "id": "cutout",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "kitchen.backsplash.create",
+          "icon": "backsplash",
+          "id": "backsplash",
+          "level": "simple",
+          "rank": 26
         },
         {
           "available": false,
@@ -324,6 +348,14 @@
           "id": "stair",
           "level": "simple",
           "rank": 60
+        },
+        {
+          "available": true,
+          "command": "roof.generate",
+          "icon": "roof",
+          "id": "roof",
+          "level": "simple",
+          "rank": 70
         }
       ]
     },
@@ -454,12 +486,28 @@
           "rank": 10
         },
         {
-          "available": false,
+          "available": true,
           "command": "kitchen.worktop.create",
           "icon": "worktop",
           "id": "worktop",
           "level": "simple",
           "rank": 20
+        },
+        {
+          "available": true,
+          "command": "kitchen.cutout.add",
+          "icon": "cutout",
+          "id": "cutout",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "kitchen.backsplash.create",
+          "icon": "backsplash",
+          "id": "backsplash",
+          "level": "simple",
+          "rank": 26
         },
         {
           "available": false,

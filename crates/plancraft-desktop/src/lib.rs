@@ -65,6 +65,9 @@ pub const UI_PREFIXES: &[&str] = &[
     "variant-",
     "replace_all-",
     "web-",
+    "recovery-",
+    "crash-",
+    "drop-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
@@ -93,6 +96,20 @@ pub enum Tool {
     Wall(Box<WallTool>),
     /// Pose d'un objet de la bibliothèque (S14.4/REQ-06) : un clic le pose et le sélectionne.
     Place(PlaceTool),
+    /// Outil qui exécute sa commande d'un geste : plan de travail, découpe, crédence, toiture.
+    Apply(ApplyTool),
+}
+
+/// Outil qui exécute sa commande d'un geste. Les champs obligatoires de contexte viennent de
+/// l'application, d'après le schéma d'entrée de la commande : document, niveau actif, objets
+/// sélectionnés (`<catégorie>_ids`), objet visé (`<catégorie>_id` : sous le clic, sinon
+/// sélectionné), point cliqué (`center`, `point`). Les autres valeurs sont les paramètres de la
+/// barre de commande (S14.10).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ApplyTool {
+    pub id: &'static str,
+    pub command: &'static str,
+    pub params: serde_json::Map<String, Value>,
 }
 
 impl Tool {
@@ -102,6 +119,7 @@ impl Tool {
             Tool::Wall(t) if t.command == "partition.create" => "partition",
             Tool::Wall(_) => "wall",
             Tool::Place(_) => "place",
+            Tool::Apply(t) => t.id,
         }
     }
 }
@@ -188,6 +206,9 @@ pub struct Status {
     /// État que portera l'objet créé par l'outil actif (S14.12/REQ-05) ; absent pour la
     /// sélection.
     pub tool_state: Option<&'static str>,
+    /// Glisser-déposer en cours (S25.9) : clé du texte de la zone de dépôt (`drop-open` ou
+    /// `drop-import`), absent hors survol.
+    pub dropping: Option<&'static str>,
 }
 
 /// L'application : espace de travail, document affiché, outil, journal, rendu.
@@ -221,6 +242,8 @@ pub struct Desktop {
     summaries: BTreeMap<String, String>,
     /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
     hover: Vec<ProjectId>,
+    /// Fichiers survolés pendant un glisser-déposer (S25.9) : clé du texte de la zone de dépôt.
+    dropping: Option<&'static str>,
 }
 
 /// Tracés par-dessus la vue du navigateur (S14.2), en pixels du canevas.
@@ -269,6 +292,7 @@ impl Desktop {
             kinds,
             summaries,
             hover: Vec::new(),
+            dropping: None,
             lang: lang.to_owned(),
             doc: None,
             log: Arc::default(),
@@ -355,6 +379,81 @@ impl Desktop {
     pub fn open(&mut self, path: &str) -> Result<String, UiError> {
         let out = self.execute("project.open", json!({ "path": path }))?;
         self.show(out["doc"].as_str().unwrap_or_default())
+    }
+
+    /// Démarrage de l'application (S25.10/REQ-02) : pose la marque de session ; rend `true`
+    /// si la session précédente ne s'est pas terminée normalement.
+    pub fn begin_session(&mut self) -> bool {
+        plancraft_commands::recovery::begin_session(&mut self.ws())
+    }
+
+    /// Fermeture normale de l'application : retire la marque de session.
+    pub fn end_session(&self) {
+        plancraft_commands::recovery::end_session(&self.ws());
+    }
+
+    /// Récupérations à proposer au démarrage (REQ-01, REQ-03) : plus récentes que leur fichier,
+    /// ou illisibles (REQ-10).
+    pub fn recoveries(&mut self) -> Result<Vec<Value>, UiError> {
+        let out = self.execute("recovery.list", json!({}))?;
+        Ok(out["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|i| i["newer_than_file"] == true || i["unreadable"] == true)
+            .cloned()
+            .collect())
+    }
+
+    /// Restaurer (REQ-04) : la récupération devient le projet affiché, modifié, lié à son
+    /// fichier d'origine.
+    pub fn restore_recovery(&mut self, project_id: &str) -> Result<String, UiError> {
+        let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
+        self.show(out["doc"].as_str().unwrap_or_default())
+    }
+
+    /// Comparer à l'enregistré (REQ-03) : écart entre la récupération et son fichier
+    /// (`model.compare`), sans rien ouvrir ni retirer. `None` sans fichier d'origine.
+    pub fn compare_recovery(&mut self, project_id: &str) -> Result<Option<Value>, UiError> {
+        let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
+        let doc = out["doc"].as_str().unwrap_or_default().to_owned();
+        let path = self.ws().doc(&doc).ok().and_then(|d| d.path.clone());
+        let result = match path {
+            Some(p) => self
+                .execute("model.compare", json!({ "doc": doc, "reference_path": p }))
+                .map(Some),
+            None => Ok(None),
+        };
+        // Document de comparaison retiré sans `project.close`, qui effacerait la récupération.
+        self.ws().docs.remove(&doc);
+        result
+    }
+
+    /// Abandonner (REQ-05) : la récupération va dans les archives datées.
+    pub fn discard_recovery(&mut self, project_id: &str) -> Result<Value, UiError> {
+        self.execute("recovery.discard", json!({ "project_id": project_id }))
+    }
+
+    /// Format reconnu d'un fichier (S25.9/REQ-06), pour savoir avant `open_any` si le projet
+    /// affiché sera remplacé (`plancraft`) ou recevra un import.
+    pub fn detect(&self, path: &str) -> Result<&'static str, UiError> {
+        plancraft_commands::open_any::detect_path(&self.ws(), path).map_err(|e| self.error(&e))
+    }
+
+    /// Ouvre ou importe un fichier par `file.open_any` (S25.9/REQ-05, REQ-07, REQ-08) : un
+    /// projet est affiché (le même s'il l'est déjà, REQ-04), un import va dans le projet
+    /// affiché, ou dans un projet créé pour lui.
+    pub fn open_any(&mut self, path: &str) -> Result<Value, UiError> {
+        let mut input = json!({ "path": path });
+        if let Some(doc) = &self.doc {
+            input["doc"] = doc.clone().into();
+        }
+        let out = self.execute("file.open_any", input)?;
+        let doc = out["doc"].as_str().unwrap_or_default().to_owned();
+        if self.doc.as_deref() != Some(doc.as_str()) {
+            self.show(&doc)?;
+        }
+        Ok(out)
     }
 
     fn show(&mut self, doc: &str) -> Result<String, UiError> {
@@ -564,6 +663,11 @@ impl Desktop {
         Some(v)
     }
 
+    /// Point du projet (mm) → pixels de la vue.
+    pub fn to_screen(&self, world: [f64; 2]) -> Option<[f64; 2]> {
+        self.view().map(|v| v.to_screen(world))
+    }
+
     fn to_world(&self, px: [f64; 2]) -> Option<[f64; 2]> {
         self.view().map(|v| v.to_world(px))
     }
@@ -667,7 +771,17 @@ impl Desktop {
                 self.tune(&mut t);
                 Tool::Wall(Box::new(t))
             }
-            _ => Tool::Select,
+            _ => match palette::apply_tool(name) {
+                Some((id, command)) => {
+                    self.doc_or_err()?;
+                    Tool::Apply(ApplyTool {
+                        id,
+                        command,
+                        params: self.shared_params(name),
+                    })
+                }
+                None => Tool::Select,
+            },
         };
         let shared = (name == active_tool::SELECT || palette::tool(&self.registry, name).is_some())
             .then_some(name);
@@ -732,8 +846,10 @@ impl Desktop {
         if at.tool != self.tool.name() && self.set_tool(&at.tool).is_err() {
             self.tool = Tool::Select;
         }
-        if let Tool::Wall(t) = &mut self.tool {
-            t.params = at.params.clone();
+        match &mut self.tool {
+            Tool::Wall(t) => t.params = at.params.clone(),
+            Tool::Apply(t) => t.params = at.params.clone(),
+            Tool::Select | Tool::Place(_) => {}
         }
         // `set_tool` a pu retenir l'outil sans ses paramètres : l'état reçu fait foi.
         self.ws().active_tool = Some(at.clone());
@@ -798,9 +914,13 @@ impl Desktop {
                 ))
             })
             .collect();
+        let apply = match &self.tool {
+            Tool::Apply(t) => Some(!self.needs_point(t.command)),
+            _ => None,
+        };
         let (drawing, typed) = match &self.tool {
             Tool::Wall(t) => (!t.points().is_empty(), t.typed().to_owned()),
-            Tool::Select | Tool::Place(_) => (false, String::new()),
+            Tool::Select | Tool::Place(_) | Tool::Apply(_) => (false, String::new()),
         };
         Some(commandbar::CommandBar {
             icon: declared.map(|(_, t)| t.icon.clone()),
@@ -813,6 +933,7 @@ impl Desktop {
             hidden,
             drawing,
             typed,
+            apply,
         })
     }
 
@@ -839,11 +960,143 @@ impl Desktop {
         }
         let out = self.execute("tool.set", json!({ "tool": at.tool, "params": params }))?;
         let params = out["params"].as_object().cloned().unwrap_or_default();
-        if let Tool::Wall(t) = &mut self.tool {
-            t.params = params;
+        match &mut self.tool {
+            Tool::Wall(t) => t.params = params,
+            Tool::Apply(t) => t.params = params,
+            Tool::Select | Tool::Place(_) => {}
         }
         let seen = self.ws().active_tool.clone();
         self.shared_seen = seen;
+        Ok(())
+    }
+
+    /// La commande attend un point cliqué (`center` ou `point` obligatoire).
+    fn needs_point(&self, command: &str) -> bool {
+        self.registry
+            .input_schema(command)
+            .ok()
+            .and_then(|s| s["required"].as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .any(|r| r == "center" || r == "point")
+    }
+
+    /// Exécute l'outil actif sans point (touche Entrée ou bouton Appliquer de la barre).
+    pub fn apply_tool(&mut self) -> Result<(), UiError> {
+        self.sync_tool();
+        let Tool::Apply(t) = &self.tool else {
+            return Err(self.ui_error("tool_not_found", "commandbar-no-tool", json!({})));
+        };
+        let t = t.clone();
+        self.run_apply(&t, None, None)
+    }
+
+    /// Entrée de la commande de l'outil : paramètres, puis contexte tiré du schéma.
+    fn apply_input(
+        &mut self,
+        t: &ApplyTool,
+        at: Option<[f64; 2]>,
+        hit: Option<ProjectId>,
+    ) -> Result<Value, UiError> {
+        let doc = self.doc_or_err()?;
+        let schema = self
+            .registry
+            .input_schema(t.command)
+            .map_err(|e| self.error(&e))?
+            .clone();
+        let required: Vec<String> = schema["required"]
+            .as_array()
+            .map(|r| {
+                r.iter()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let selection = self.selection().map(|s| s.selection).unwrap_or_default();
+        let hit_category = hit.and_then(|id| {
+            let ws = self.ws();
+            let d = ws.doc(&doc).ok()?;
+            plancraft_commands::describe::find_object(&d.project, id).map(|o| o.category)
+        });
+        let mut input = t.params.clone();
+        input.insert("doc".into(), json!(doc));
+        if schema["properties"].get("level_id").is_some() && !input.contains_key("level_id") {
+            if let Some(level) = self.active_level() {
+                input.insert("level_id".into(), json!(level));
+            }
+        }
+        for name in &required {
+            if input.contains_key(name) {
+                continue;
+            }
+            let value = if let Some(cat) = name.strip_suffix("_ids") {
+                let ids: Vec<ProjectId> = selection
+                    .iter()
+                    .filter(|o| o.category == cat)
+                    .map(|o| o.id)
+                    .collect();
+                (!ids.is_empty()).then(|| json!(ids))
+            } else if let Some(cat) = name.strip_suffix("_id") {
+                hit.filter(|_| hit_category == Some(cat))
+                    .or_else(|| selection.iter().find(|o| o.category == cat).map(|o| o.id))
+                    .map(|id| json!(id))
+            } else if name == "center" || name == "point" {
+                at.map(|p| json!(p))
+            } else {
+                None
+            };
+            match value {
+                Some(v) => {
+                    input.insert(name.clone(), v);
+                }
+                None if name == "center" || name == "point" => {
+                    return Err(self.ui_error(
+                        "point_required",
+                        "commandbar-needs-point",
+                        json!({}),
+                    ));
+                }
+                None => {
+                    let cat = name.trim_end_matches("_ids").trim_end_matches("_id");
+                    let object = i18n::translate(
+                        &self.lang,
+                        &format!("inspector-category-{cat}"),
+                        &Default::default(),
+                    );
+                    return Err(self.ui_error(
+                        "selection_required",
+                        "commandbar-needs-object",
+                        json!({ "object": object }),
+                    ));
+                }
+            }
+        }
+        Ok(Value::Object(input))
+    }
+
+    /// Exécute l'outil ; sans point à poser, l'objet créé est sélectionné et l'outil rendu.
+    fn run_apply(
+        &mut self,
+        t: &ApplyTool,
+        at: Option<[f64; 2]>,
+        hit: Option<ProjectId>,
+    ) -> Result<(), UiError> {
+        let input = self.apply_input(t, at, hit)?;
+        let out = self.execute(t.command, input)?;
+        if at.is_none() {
+            let created = out.as_object().and_then(|o| {
+                o.iter()
+                    .find(|(k, v)| k.ends_with("_id") && v.is_string())
+                    .map(|(_, v)| v.clone())
+            });
+            if let (Some(id), Ok(doc)) = (created, self.doc_or_err()) {
+                let _ = self.execute(
+                    "selection.set",
+                    json!({ "doc": doc, "object_ids": [id], "mode": "replace" }),
+                );
+            }
+            self.select_tool();
+        }
         Ok(())
     }
 
@@ -908,7 +1161,23 @@ impl Desktop {
                     json!({ "doc": doc, "object_ids": ids, "mode": "replace" }),
                 )?;
             }
-            (Tool::Select, Pointer::Move(_)) => {}
+            (Tool::Select | Tool::Apply(_), Pointer::Move(_)) => {}
+            (Tool::Apply(t), Pointer::Click(_)) => {
+                let t = t.clone();
+                if self.needs_point(t.command) {
+                    let hit = self.pick(px);
+                    self.run_apply(&t, Some(world), hit)?;
+                } else {
+                    // Sans point à poser, un clic sélectionne ce sur quoi l'outil agira.
+                    let hit = self.pick(px);
+                    let doc = self.doc_or_err()?;
+                    let ids: Vec<ProjectId> = hit.into_iter().collect();
+                    self.execute(
+                        "selection.set",
+                        json!({ "doc": doc, "object_ids": ids, "mode": "replace" }),
+                    )?;
+                }
+            }
             (Tool::Wall(_), _) => {
                 let ev = match event {
                     Pointer::Move(_) => ToolEvent::Move(world),
@@ -1112,6 +1381,16 @@ impl Desktop {
             }
             return Ok(());
         }
+        if let Tool::Apply(_) = &self.tool {
+            return match key {
+                "Enter" => self.apply_tool(),
+                "Escape" => {
+                    self.select_tool();
+                    Ok(())
+                }
+                _ => Ok(()),
+            };
+        }
         if matches!(self.tool, Tool::Select) && self.object_key(key)? {
             return Ok(());
         }
@@ -1130,7 +1409,7 @@ impl Desktop {
                 self.execute("selection.set", json!({ "doc": doc, "object_ids": [] }))?;
                 Ok(())
             }
-            Tool::Select | Tool::Place(_) => Ok(()),
+            Tool::Select | Tool::Place(_) | Tool::Apply(_) => Ok(()),
             Tool::Wall(_) => self.tool_event(ev),
         }
     }
@@ -1201,7 +1480,7 @@ impl Desktop {
         let preview = match &self.tool {
             Tool::Wall(t) => t.preview(),
             Tool::Place(t) => t.preview(),
-            Tool::Select => Vec::new(),
+            Tool::Select | Tool::Apply(_) => Vec::new(),
         };
         let ws = self.workspace.clone();
         let ws = ws.lock().unwrap_or_else(|e| e.into_inner());
@@ -1248,7 +1527,7 @@ impl Desktop {
         let preview = match &self.tool {
             Tool::Wall(t) => t.preview(),
             Tool::Place(t) => t.preview(),
-            Tool::Select => Vec::new(),
+            Tool::Select | Tool::Apply(_) => Vec::new(),
         };
         let mut canvas = self.canvas.take().ok_or_else(|| UiError {
             code: "render_unavailable".into(),
@@ -1539,7 +1818,7 @@ impl Desktop {
         let phases = self.phases();
         let tool_state = match self.tool {
             Tool::Select => None,
-            Tool::Wall(_) | Tool::Place(_) => self.created_state(),
+            Tool::Wall(_) | Tool::Place(_) | Tool::Apply(_) => self.created_state(),
         };
         let v = self.view();
         let (project, path) = match &self.doc {
@@ -1564,7 +1843,7 @@ impl Desktop {
             cursor: self.cursor,
             drawing_length: match &self.tool {
                 Tool::Wall(t) => t.current_length(),
-                Tool::Select | Tool::Place(_) => None,
+                Tool::Select | Tool::Place(_) | Tool::Apply(_) => None,
             },
             assistants: self.assistants.load(Ordering::SeqCst),
             log_len: self.log_len(),
@@ -1577,7 +1856,28 @@ impl Desktop {
             command_bar,
             phases,
             tool_state,
+            dropping: self.dropping,
         }
+    }
+
+    /// Survol de fichiers pendant un glisser-déposer (S25.9) : `Some(chemins)` au survol, `None`
+    /// à la sortie ou au dépôt. Texte « Importer dans le projet » quand un projet est affiché
+    /// et que tous les fichiers s'y importent, « Ouvrir » sinon.
+    pub fn set_dropping(&mut self, paths: Option<&[String]>) {
+        self.dropping = paths.map(|paths| {
+            let imports = self.doc.is_some()
+                && !paths.is_empty()
+                && paths.iter().all(|p| {
+                    self.detect(p).is_ok_and(|f| {
+                        plancraft_commands::open_any::command_for(f).is_some() && f != "plancraft"
+                    })
+                });
+            if imports {
+                "drop-import"
+            } else {
+                "drop-open"
+            }
+        });
     }
 
     /// Change de thème par `theme.set`, sans recharger le projet (S14.7/REQ-06).
