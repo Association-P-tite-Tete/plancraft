@@ -131,6 +131,9 @@ pub struct CreateInput {
     /// Garde-corps (S03.8), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub railings: Option<Vec<plancraft_model::Railing>>,
+    /// Blocs d'esquisse (S13.6), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sketch_blocks: Option<Vec<plancraft_model::SketchBlock>>,
     /// Plans de travail (S10.2), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktops: Option<Vec<plancraft_model::Worktop>>,
@@ -205,6 +208,7 @@ impl Mutation<Workspace> for LevelCreate {
             cabinets: input.cabinets.unwrap_or_default(),
             roofs: input.roofs.unwrap_or_default(),
             railings: input.railings.unwrap_or_default(),
+            sketch_blocks: input.sketch_blocks.unwrap_or_default(),
             worktops: input.worktops.unwrap_or_default(),
             appliances: input.appliances.unwrap_or_default(),
         };
@@ -398,6 +402,7 @@ impl Mutation<Workspace> for LevelDelete {
             + p.levels[i].cabinets.len()
             + p.levels[i].roofs.len()
             + p.levels[i].railings.len()
+            + p.levels[i].sketch_blocks.len()
             + p.levels[i].worktops.len()
             + p.levels[i].appliances.len();
         if objects > 0 && !input.force.unwrap_or(false) {
@@ -435,6 +440,7 @@ impl Mutation<Workspace> for LevelDelete {
                     cabinets: (!level.cabinets.is_empty()).then_some(level.cabinets),
                     roofs: (!level.roofs.is_empty()).then_some(level.roofs),
                     railings: (!level.railings.is_empty()).then_some(level.railings),
+                    sketch_blocks: (!level.sketch_blocks.is_empty()).then_some(level.sketch_blocks),
                     worktops: (!level.worktops.is_empty()).then_some(level.worktops),
                     appliances: (!level.appliances.is_empty()).then_some(level.appliances),
                 },

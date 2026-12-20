@@ -459,3 +459,63 @@ fn req12_tache_longue() {
     let reg = registry();
     assert!(reg.is_long_running("export.ifc"));
 }
+
+/// Points 2D des contours (IFCPOLYLINE) atteints depuis l'entité `start`.
+fn profile_points(e: &HashMap<u32, (String, String)>, start: u32) -> Vec<[f64; 2]> {
+    let mut seen = std::collections::HashSet::new();
+    let mut todo = vec![start];
+    let mut out = Vec::new();
+    while let Some(id) = todo.pop() {
+        if !seen.insert(id) {
+            continue;
+        }
+        let (name, args) = &e[&id];
+        if name == "IFCCARTESIANPOINT" {
+            continue;
+        }
+        let refs = args
+            .split(|c: char| !(c == '#' || c.is_ascii_digit()))
+            .filter_map(|r| r.strip_prefix('#')?.parse::<u32>().ok());
+        for r in refs {
+            if name == "IFCPOLYLINE" {
+                let a = e[&r].1.trim_matches(|c| c == '(' || c == ')');
+                let v: Vec<f64> = a.split(',').map(|x| x.parse().unwrap()).collect();
+                out.push([v[0], v[1]]);
+            } else {
+                todo.push(r);
+            }
+        }
+    }
+    out
+}
+
+/// Raccords d'angle : le volume du mur couvre l'angle extérieur (pas de carré manquant), comme
+/// son contour en plan ; constat de l'aller-retour IFC de S12.9.
+#[test]
+fn req03_murs_raccordes_aux_angles() {
+    let mut t = T::new();
+    t.reference();
+    // Étage : quatre murs de 200 sur l'axe 6000 × 4000.
+    let wall = t.ws.docs[&t.doc].project.levels[1].walls[0].clone();
+    assert_eq!((wall.start, wall.end), ([0.0, 0.0], [6000.0, 0.0]));
+    let (_, text) = t.export(json!({}));
+    let e = entities(&text);
+    let (_, args) = of_type(&e, "IFCWALL")
+        .into_iter()
+        .find(|(_, a)| first_arg(a) == ifc_guid(&wall.id.to_string()))
+        .expect("mur sud de l'étage");
+    let shape: u32 = args
+        .split(',')
+        .nth(6)
+        .unwrap()
+        .trim_start_matches('#')
+        .parse()
+        .unwrap();
+    let pts = profile_points(&e, shape);
+    let has = |p: [f64; 2]| {
+        pts.iter()
+            .any(|q| (q[0] - p[0]).abs() < 1e-6 && (q[1] - p[1]).abs() < 1e-6)
+    };
+    assert!(has([-100.0, -100.0]) && has([6100.0, -100.0]), "{pts:?}");
+    assert!(has([100.0, 100.0]) && has([5900.0, 100.0]), "{pts:?}");
+}

@@ -1906,6 +1906,50 @@
           }
         ]
       },
+      "SketchBlock": {
+        "additionalProperties": false,
+        "description": "Bloc de pièce d'une esquisse (S13.6) : contour intérieur orthogonal d'une future pièce.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Nom donné à la pièce (« Séjour »).",
+            "type": "string"
+          },
+          "polygon": {
+            "description": "Contour intérieur `[x, y]` en mm, côtés horizontaux ou verticaux.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/RoomUsage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Usage donné à la pièce."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "polygon"
+        ],
+        "type": "object"
+      },
       "Slab": {
         "additionalProperties": false,
         "description": "Plancher d'un niveau (S04.1).",
@@ -2854,6 +2898,17 @@
         "description": "Pièces à remettre sur le niveau (annulation de `level.delete`).",
         "items": {
           "$ref": "#/$defs/Room"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "sketch_blocks": {
+        "description": "Blocs d'esquisse (S13.6), pour rétablir un niveau supprimé.",
+        "items": {
+          "$ref": "#/$defs/SketchBlock"
         },
         "type": [
           "array",

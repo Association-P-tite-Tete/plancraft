@@ -268,6 +268,7 @@ fn aller_retour_par_proprietes() {
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
                 railings: Vec::new(),
+                sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
             });
@@ -303,6 +304,7 @@ fn req13_cache_par_contenu() {
             cabinets: Vec::new(),
             roofs: Vec::new(),
             railings: Vec::new(),
+            sketch_blocks: Vec::new(),
             worktops: Vec::new(),
             appliances: Vec::new(),
         });
