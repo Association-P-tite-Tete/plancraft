@@ -1434,9 +1434,10 @@ objets au sol ne s'accrochent pas.
 
 ## library.search
 
-- En bref : entrée `{query, language?}` ; objets dont le nom ou les mots-clés contiennent tous les mots de la recherche (sans accents ni majuscules) ; sans `language`, cherche dans toutes les langues ; sortie `{items}` comme `library.list`
+- En bref : entrée `{query, lang?, category?}` ; objets dont le nom ou les mots-clés, dans **n'importe quelle langue livrée**, contiennent tous les mots de la recherche (sans accents ni majuscules) : « bathtub » trouve la baignoire en interface française ; `lang` = langue des noms rendus (celle de l'interface, français par défaut), elle ne restreint pas la recherche (`language`, ancien nom, reste accepté) ; sortie `{items}` comme `library.list`, chaque objet avec `matched_lang` (langue qui correspond, celle de l'interface d'abord)
+- Chaque objet du catalogue a nom, mots-clés et description en français et en anglais (`library-item-<id>`, `-keywords`, `-description` dans `locales/<langue>/library.ftl`) ; un manque fait échouer la CI
 - Erreurs : aucune propre
-- Story : S14.4
+- Story : S14.4, S22.9
 
 ## library.thumbnail
 
@@ -2913,6 +2914,33 @@ tel qu'au registre.
 - Erreur : `invalid_input` (panneau inconnu, chemin `/slots/<emplacement>`)
 - Les panneaux appellent le registre par `ui_call(command, args)` (bureau : commande Tauri ; navigateur : `app.call`), jamais par une fonction propre au panneau
 - Story : S24.2
+
+## ui.views.list
+
+- En bref : entrée `{doc}` ; sortie `{tabs: [{tab_id, kind, id?, title, pane}], split, ratio, active: {left, right?}}` ; lecture
+- `kind` : `plan`, `3d`, `section`, `elevation` ou `sheet` ; le plan du niveau actif est toujours le premier onglet et ne se ferme pas
+- Onglets de la session, sinon ceux gardés pour ce projet dans les données de l'utilisateur (`ui/tabs/<empreinte du chemin>.json`, projet enregistré seulement), sinon le plan seul ; un onglet dont la vue n'existe plus est retiré (REQ-12)
+- Story : S24.3
+
+## ui.views.open
+
+- En bref : entrée `{doc, view: {kind, id?}, pane?}` ; sortie `{tab_id, title}` ; hors historique (affichage)
+- Une vue déjà ouverte est activée sans second onglet ; `pane: "right"` l'ouvre dans la moitié droite et partage la zone de dessin
+- Erreurs : `view_not_found` (vue absente du projet, onglets inchangés) ; `invalid_input` (`/view/id` manquant pour une coupe, une élévation ou une feuille)
+- Les outils Coupe et Élévation de l'application ouvrent la vue créée par cette commande (REQ-09, REQ-10)
+- Story : S24.3
+
+## ui.views.close
+
+- En bref : entrée `{doc, tab_id}` ; sortie `{tabs}` (onglets restants) ; hors historique, le projet ne change pas
+- Erreurs : `tab_not_found` ; `tab_not_closable` (le plan)
+- Story : S24.3
+
+## ui.views.split
+
+- En bref : entrée `{doc, split, ratio?}` ; sortie `{split, ratio}` ; hors historique
+- `ratio` : part de la moitié gauche, ramenée entre 0,2 et 0,8 ; dans la moitié 3D, la souris pilote `view.3d.orbit` (sans historique)
+- Story : S24.3
 
 # Domaine block : Bibliothèque de l'utilisateur
 

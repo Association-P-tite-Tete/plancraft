@@ -19,6 +19,9 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-19 — S18.13 seuils RE2020 des extensions, relecture (#384)
+- `fr.thermal_new.extension_regime`, `fr.thermal_new.application_dates` : bornes strictes, version 2022 refaite (R. 172-3 historique, arrêté du 4 août 2021 art. 3 II), grille des surélévations de juillet 2026, dates d'application précisées ; sources Légifrance consultées le 2026-12-19 ; `verified` le 2026-12-19 (Association P'tite Tête).
+
 ## 2026-12-19 — S18.6 garde-corps, escaliers et DTU, relecture (#382)
 - `fr.construction.guardrail_gaps`, `fr.construction.dtu_editions`, `fr.plumbing.waste_slope`, `fr.plumbing.waste_diameter`, `fr.safety.guardrail_height`, `fr.safety.window_guard`, `fr.stairs.blondel`, `fr.stairs.riser_height`, `fr.stairs.headroom`, `fr.stairs.new_dwelling` : ajoutées ou modifiées. `verified` le 2026-12-19 (Association P'tite Tête) : `fr.safety.guardrail_height`, `fr.safety.window_guard` (CCH R. 134-59), `fr.stairs.new_dwelling` (arrêté du 24 décembre 2015, art. 12), `fr.stairs.blondel`, `fr.stairs.headroom` (calepin « Escalier en bois », 2018), `fr.construction.dtu_editions`. Restent `unverified` : `fr.stairs.riser_height` (repère à confirmer), `fr.construction.guardrail_gaps` (NF P01-012), `fr.plumbing.waste_slope` et `fr.plumbing.waste_diameter` (NF DTU 60.11 P2 : plafond de 3 % et minima par appareil retirés).
 

@@ -1904,6 +1904,12 @@
       "story": "S24.2"
     },
     {
+      "name": "ui.views.close",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf où seul l'onglet Plan est ouvert, et le Plan ne se ferme pas : aucun appel réussi à montrer sans ouvrir d'abord un onglet (voir les tests de S24.3).",
+      "story": "S24.3"
+    },
+    {
       "name": "underlay.calibrate",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",

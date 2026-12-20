@@ -116,7 +116,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Outil actif (`tool.*`) | [`tool.get`](#toolget), [`tool.set`](#toolset) |
 | Visite guidée (`tour.*`) | [`tour.set`](#tourset), [`tour.status`](#tourstatus) |
-| Panneaux de l'interface (`ui.*`) | [`ui.layout.get`](#uilayoutget), [`ui.layout.set`](#uilayoutset), [`ui.panels.list`](#uipanelslist) |
+| Panneaux de l'interface (`ui.*`) | [`ui.layout.get`](#uilayoutget), [`ui.layout.set`](#uilayoutset), [`ui.panels.list`](#uipanelslist), [`ui.views.close`](#uiviewsclose), [`ui.views.list`](#uiviewslist), [`ui.views.open`](#uiviewsopen), [`ui.views.split`](#uiviewssplit) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.app`](#viewapp), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.pick`](#viewplanpick), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
@@ -5104,22 +5104,25 @@ Schéma : [`commands/library.place.schema.json`](commands/library.place.schema.j
 
 **read** : Cherche des objets de la bibliothèque par leur nom ou leurs mots-clés.
 
-- En bref : entrée `{query, language?}` ; objets dont le nom ou les mots-clés contiennent tous les mots de la recherche (sans accents ni majuscules) ; sans `language`, cherche dans toutes les langues ; sortie `{items}` comme `library.list`
+- En bref : entrée `{query, lang?, category?}` ; objets dont le nom ou les mots-clés, dans **n'importe quelle langue livrée**, contiennent tous les mots de la recherche (sans accents ni majuscules) : « bathtub » trouve la baignoire en interface française ; `lang` = langue des noms rendus (celle de l'interface, français par défaut), elle ne restreint pas la recherche (`language`, ancien nom, reste accepté) ; sortie `{items}` comme `library.list`, chaque objet avec `matched_lang` (langue qui correspond, celle de l'interface d'abord)
+- Chaque objet du catalogue a nom, mots-clés et description en français et en anglais (`library-item-<id>`, `-keywords`, `-description` dans `locales/<langue>/library.ftl`) ; un manque fait échouer la CI
 - Erreurs : aucune propre
-- Story : S14.4
+- Story : S14.4, S22.9
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `language` | texte ou `null` | non | Langue où chercher ; absente : toutes les langues du catalogue (noms rendus en français). |
-| `query` | texte | oui | Texte cherché dans les noms et mots-clés traduits (sans tenir compte des majuscules ni des accents) ; tous les mots doivent y être. |
+| `category` | texte ou `null` | non | Catégorie à laquelle limiter la recherche. |
+| `lang` | texte ou `null` | non | Langue des noms rendus (celle de l'interface) ; absente : le français. Ne restreint pas la recherche (S22.9). |
+| `language` | texte ou `null` | non | Ancien nom de `lang` (S14.4), gardé pour les appelants existants. |
+| `query` | texte | oui | Texte cherché dans les noms et mots-clés de toutes les langues livrées (sans tenir compte des majuscules ni des accents) ; tous les mots doivent y être (S22.9/REQ-03, REQ-04). |
 
 Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `items` | tableau de ListedItem | oui |  |
+| `items` | tableau de FoundItem | oui |  |
 
 Erreurs : `command_not_found`, `invalid_input`.
 
@@ -11131,6 +11134,10 @@ Schéma : [`commands/tour.status.schema.json`](commands/tour.status.schema.json)
 | `ui.layout.get` | read | Donne la disposition des panneaux : ouverts par emplacement, onglet actif, tailles. |
 | `ui.layout.set` | session | Enregistre la disposition des panneaux ; préférence de l'utilisateur, hors du projet. |
 | `ui.panels.list` | read | Donne les panneaux de l'interface visibles dans le mode courant : nom, icône, emplacement, commandes qui les rafraîchissent. |
+| `ui.views.close` | session | Ferme un onglet de vue ; l'onglet du plan ne se ferme pas. |
+| `ui.views.list` | read | Donne les onglets de vues ouverts dans la zone de dessin, le partage et l'onglet actif de chaque moitié. |
+| `ui.views.open` | session | Ouvre une vue (3D, coupe, élévation, feuille) dans un onglet actif, ou active son onglet déjà ouvert. |
+| `ui.views.split` | session | Partage la zone de dessin en deux vues côte à côte, part de gauche entre 20 et 80 %. |
 
 ### `ui.layout.get`
 
@@ -11281,6 +11288,171 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/ui.panels.list.schema.json`](commands/ui.panels.list.schema.json)
+
+### `ui.views.close`
+
+**session** : Ferme un onglet de vue ; l'onglet du plan ne se ferme pas.
+
+- En bref : entrée `{doc, tab_id}` ; sortie `{tabs}` (onglets restants) ; hors historique, le projet ne change pas
+- Erreurs : `tab_not_found` ; `tab_not_closable` (le plan)
+- Story : S24.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `tab_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `tabs` | tableau de texte | oui | Onglets restants. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `tab_not_closable`, `tab_not_found`.
+
+Schéma : [`commands/ui.views.close.schema.json`](commands/ui.views.close.schema.json)
+
+### `ui.views.list`
+
+**read** : Donne les onglets de vues ouverts dans la zone de dessin, le partage et l'onglet actif de chaque moitié.
+
+- En bref : entrée `{doc}` ; sortie `{tabs: [{tab_id, kind, id?, title, pane}], split, ratio, active: {left, right?}}` ; lecture
+- `kind` : `plan`, `3d`, `section`, `elevation` ou `sheet` ; le plan du niveau actif est toujours le premier onglet et ne se ferme pas
+- Onglets de la session, sinon ceux gardés pour ce projet dans les données de l'utilisateur (`ui/tabs/<empreinte du chemin>.json`, projet enregistré seulement), sinon le plan seul ; un onglet dont la vue n'existe plus est retiré (REQ-12)
+- Story : S24.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `active` | Active | oui |  |
+| `ratio` | nombre | oui |  |
+| `split` | booléen | oui |  |
+| `tabs` | tableau de Tab | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command ui.views.list '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "active": {
+    "left": "plan"
+  },
+  "ratio": 0.5,
+  "split": false,
+  "tabs": [
+    {
+      "kind": "plan",
+      "pane": "left",
+      "tab_id": "plan",
+      "title": "Plan"
+    }
+  ]
+}
+```
+
+Schéma : [`commands/ui.views.list.schema.json`](commands/ui.views.list.schema.json)
+
+### `ui.views.open`
+
+**session** : Ouvre une vue (3D, coupe, élévation, feuille) dans un onglet actif, ou active son onglet déjà ouvert.
+
+- En bref : entrée `{doc, view: {kind, id?}, pane?}` ; sortie `{tab_id, title}` ; hors historique (affichage)
+- Une vue déjà ouverte est activée sans second onglet ; `pane: "right"` l'ouvre dans la moitié droite et partage la zone de dessin
+- Erreurs : `view_not_found` (vue absente du projet, onglets inchangés) ; `invalid_input` (`/view/id` manquant pour une coupe, une élévation ou une feuille)
+- Les outils Coupe et Élévation de l'application ouvrent la vue créée par cette commande (REQ-09, REQ-10)
+- Story : S24.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `pane` | `left`, `right` ou `null` | non | Moitié où ouvrir l'onglet ; `right` partage la zone de dessin. |
+| `view` | ViewRef | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `tab_id` | texte | oui |  |
+| `title` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command ui.views.open '{"view":{"kind":"3d"}}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "tab_id": "3d",
+  "title": "3D"
+}
+```
+
+Schéma : [`commands/ui.views.open.schema.json`](commands/ui.views.open.schema.json)
+
+### `ui.views.split`
+
+**session** : Partage la zone de dessin en deux vues côte à côte, part de gauche entre 20 et 80 %.
+
+- En bref : entrée `{doc, split, ratio?}` ; sortie `{split, ratio}` ; hors historique
+- `ratio` : part de la moitié gauche, ramenée entre 0,2 et 0,8 ; dans la moitié 3D, la souris pilote `view.3d.orbit` (sans historique)
+- Story : S24.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `ratio` | nombre ou `null` | non | Part de la moitié gauche, ramenée entre 0,2 et 0,8. |
+| `split` | booléen | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ratio` | nombre | oui |  |
+| `split` | booléen | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command ui.views.split '{"split":true}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "ratio": 0.5,
+  "split": true
+}
+```
+
+Schéma : [`commands/ui.views.split.schema.json`](commands/ui.views.split.schema.json)
 
 ## Calques de fond (`underlay.*`)
 

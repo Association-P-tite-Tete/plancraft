@@ -181,6 +181,8 @@ error-category-mismatch = Different categories: “{ $source }” cannot be repl
 error-issue-not-found = Issue “{ $issue_id }” does not exist.
 error-viewpoint-not-found = Viewpoint “{ $viewpoint_id }” does not exist in this issue.
 error-invalid-bcf = Unreadable BCF file: { $detail }
+error-tab-not-found = The tab "{ $tab_id }" is not open.
+error-tab-not-closable = The plan tab cannot be closed.
 error-invalid-sh3d = Unreadable .sh3d file: { $detail }
 error-unknown-method = Method "{ $method }" does not exist in the project's pack (methods: { $allowed }).
 
