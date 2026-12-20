@@ -111,9 +111,26 @@ fn req05_repli_sur_le_francais_et_journal() {
 #[test]
 fn req08_messages_et_completude() {
     assert_eq!(i18n::completeness("fr"), Some(1.0));
-    let en = i18n::completeness("en").unwrap();
-    assert!(en > 0.5 && en < 1.0, "{en}");
+    // S22.2/REQ-04 : anglais complet (les clés de test ne comptent pas).
+    assert_eq!(
+        i18n::completeness("en"),
+        Some(1.0),
+        "{:?}",
+        i18n::untranslated("en")
+    );
     let m = i18n::messages("fr").unwrap();
     assert_eq!(m["room-default-name"], "Pièce {$n}");
     assert!(i18n::messages("xx").is_none());
+}
+
+/// S22.2/REQ-01 : langue du système négociée parmi les langues livrées, sinon le français.
+#[test]
+fn s22_2_negociation_de_la_langue() {
+    assert_eq!(i18n::negotiate(&["en-GB"]), "en");
+    assert_eq!(i18n::negotiate(&["en_US.UTF-8"]), "en");
+    assert_eq!(i18n::negotiate(&["fr_CH@euro"]), "fr");
+    assert_eq!(i18n::negotiate(&["de-DE", "en"]), "en");
+    assert_eq!(i18n::negotiate(&["de-DE"]), "fr");
+    assert_eq!(i18n::negotiate(&[]), "fr");
+    assert_eq!(i18n::negotiate(&["n'importe quoi"]), "fr");
 }

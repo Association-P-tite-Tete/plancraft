@@ -106,6 +106,11 @@ pub fn run(app: &AppHandle, name: &str) {
             report(app, r);
         }
         "compare_variants" => open_compare(app),
+        n if n.starts_with("language:") => {
+            let r = s.desktop().set_language(&n["language:".len()..]);
+            s.sync_language();
+            report(app, r);
+        }
         n if n.starts_with("theme:") => {
             let r = s.desktop().set_theme(&n["theme:".len()..]);
             report(app, r);
