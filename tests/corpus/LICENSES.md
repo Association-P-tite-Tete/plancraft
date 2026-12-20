@@ -51,6 +51,9 @@ fait les conversions par des outils indépendants.
 | `obj/cube-quadrangles.obj` | MIT | Projet PlanCraft | écrit à la main : faces à quatre sommets, normales, coordonnées de texture |
 | `obj/cube-quadrangles.mtl` | MIT | Projet PlanCraft | écrit à la main : matériau du cube |
 | `obj/tabouret-indices-negatifs.obj` | MIT | Projet PlanCraft | écrit à la main : indices négatifs, plusieurs objets, sans MTL |
+| `bcf/bcf-client-mur.bcf` | MIT | Projet PlanCraft | écrit par la bibliothèque libre tierce bcf-client 0.9.0 (`scripts/ci/check_bcf.py --make-fixture`) |
+| `bcf/bcf-client-orthogonal.bcf` | MIT | Projet PlanCraft | écrit par bcf-client 0.9.0 (`scripts/ci/check_bcf.py --make-orthogonal`) |
+| `bcf/plancraft-deux-remarques.bcf` | MIT | Projet PlanCraft | produit par le projet : `bcf.export`, test `crates/plancraft-commands/tests/bcf.rs` |
 | `sh3d/maison-deux-niveaux.sh3d` | MIT | Projet PlanCraft | écrit par l'équipe : `tools/make_sh3d.py` |
 | `sh3d/studio-sans-niveau.sh3d` | MIT | Projet PlanCraft | écrit par l'équipe : `tools/make_sh3d.py` |
 | `sh3d/atelier-mur-courbe.sh3d` | MIT | Projet PlanCraft | écrit par l'équipe : `tools/make_sh3d.py` |

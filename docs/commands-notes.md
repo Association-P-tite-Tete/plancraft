@@ -2232,6 +2232,44 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 - Validation : la CI valide l'export du projet de référence contre `data/ids/export-ifc.ids` (IDS 1.0) et calcule chaque forme avec un outil libre (`scripts/ci/check_ifc.py`)
 - Story : S12.2
 
+## issue.create
+
+- En bref : entrée `{doc, title, description?, object_ids?, comment?, author?, snapshot_asset_id?}` ; sortie `{issue_id, ifc_guids}` ; inverse : `issue.restore`
+- Remarque de type `Issue`, statut `Open`, un point de vue : caméra de la vue 3D du document, objets `object_ids` (la sélection du document par défaut) désignés par leur GlobalId IFC (celui de `export.ifc`), capture facultative (ressource PNG ou JPEG déjà chargée)
+- Story : S12.11
+
+## issue.list
+
+- En bref : entrée `{doc}` ; sortie `{issues: [{issue_id, title, status, topic_type, author, created_at, comments, viewpoints, object_ids, missing_guids}]}` ; lecture seule
+- `object_ids` : objets du projet retrouvés par leur GlobalId ; `missing_guids` : GlobalId sans objet dans le projet (gardés)
+- Story : S12.11
+
+## issue.open
+
+- En bref : entrée `{doc, issue_id, viewpoint_id?}` ; sortie `{view_id, camera, object_ids, missing_guids}` ; état d'affichage, sans annulation
+- La vue 3D `3d` reprend la caméra du point de vue (premier par défaut ; point visé à 10 m dans la direction de visée, angle de champ) et la sélection devient les objets liés
+- Story : S12.11
+
+## issue.restore
+
+- En bref : inverse commun des commandes de remarques : remet la liste complète des remarques
+- Story : S12.11
+
+## bcf.export
+
+- En bref : entrée `{doc, path, topic_ids?}` ; sortie `{path, topics, bytes}` ; lecture seule
+- BCF 3.0 (spécification publique BCF-XML de buildingSMART) : `bcf.version`, `project.bcfp`, `extensions.xml` (types et statuts employés), un dossier par sujet (`markup.bcf`, points de vue `.bcfv`, captures). Caméras en mètres dans le repère de l'IFC exporté ; objets sélectionnés par GlobalId IFC
+- Validation : la CI valide l'export du projet de référence contre les schémas XSD BCF 3.0 et le relit avec une bibliothèque BCF libre tierce (`scripts/ci/check_bcf.py`)
+- Story : S12.11
+
+## bcf.import
+
+- En bref : entrée `{doc, path}` ; sortie `{topics, linked, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`
+- Sujets, commentaires, points de vue (caméra perspective ou orthogonale, sélection) et captures (PNG, JPEG : ressources du projet). Un sujet de même GUID qu'une remarque existante la remplace. GlobalId sans objet dans le projet : remarque gardée, avertissement (REQ-05)
+- Ignorés : lignes, plans de coupe, images posées, couleurs, documents joints, extraits de modèle
+- BCF 2.1 et autres versions : `unsupported_version` (structure différente) ; archive ou XML illisible : `invalid_bcf`
+- Story : S12.11
+
 ## export.dxf
 
 - En bref : entrée `{doc, view_id? | sheet_id?, level_id?, path, format?: dxf|dwg, version?: "R2013"}` ; sortie `{path, entities, layers, version, units}` ; lecture seule, tâche longue par MCP

@@ -219,6 +219,21 @@ pub fn formats() -> Vec<Format> {
             license: OWN_LICENSE,
             story: "S12.2",
         },
+        Format {
+            id: "bcf",
+            name: "BCF (remarques liées aux objets)",
+            version: "3.0".into(),
+            direction: Both,
+            level: Level::Partial,
+            missing: vec![
+                "lignes, plans de coupe, images posées et couleurs des points de vue ignorés",
+                "documents joints et extraits de modèle ignorés",
+            ],
+            extension: ".bcf",
+            library: "zip, quick-xml",
+            license: "MIT",
+            story: "S12.11",
+        },
         // S12.3 : lecteur STEP écrit dans le projet ; reconstruction par classe, maillage de repli.
         Format {
             id: "ifc4_import",
@@ -324,16 +339,6 @@ pub fn formats() -> Vec<Format> {
             "e57",
             "MIT",
             "S12.7",
-        ),
-        planned(
-            "bcf",
-            "Annotations BCF",
-            "BCF 3.0",
-            Both,
-            ".bcf",
-            OWN,
-            OWN_LICENSE,
-            "S12.11",
         ),
         planned(
             "ids",

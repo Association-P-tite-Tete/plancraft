@@ -744,6 +744,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::i18n_catalog::register(reg)?;
     crate::ceiling::register(reg)?;
     crate::io::register(reg)?;
+    crate::issue::register(reg)?;
     crate::sh3d::register(reg)?;
     crate::surface::register(reg)?;
     crate::lot::register(reg)?;

@@ -221,6 +221,17 @@ fn summary(format: &str, path: &Path) -> Value {
                 Err(e) => json!({"error": e.code}),
             }
         }
+        "bcf" => match plancraft_io::bcf::read(&bytes) {
+            Ok(a) => json!({
+                "topics": a.issues.len(),
+                "comments": a.issues.iter().map(|i| i.comments.len()).sum::<usize>(),
+                "viewpoints": a.issues.iter().map(|i| i.viewpoints.len()).sum::<usize>(),
+                "cameras": a.issues.iter().flat_map(|i| &i.viewpoints).filter(|v| v.camera.is_some()).count(),
+                "ifc_guids": a.issues.iter().flat_map(|i| &i.viewpoints).map(|v| v.ifc_guids.len()).sum::<usize>(),
+                "snapshots": a.snapshots.len(),
+            }),
+            Err(e) => json!({"error": format!("{e:?}")}),
+        },
         "dxf" => match dxf::read(&bytes, None) {
             Ok(c) => {
                 let mut bb = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];

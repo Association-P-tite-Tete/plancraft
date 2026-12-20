@@ -45,6 +45,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Archives (`archive.*`) | [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
+| Bcf (`bcf.*`) | [`bcf.export`](#bcfexport), [`bcf.import`](#bcfimport) |
 | Bibliothèque de l'utilisateur (`block.*`) | [`block.delete`](#blockdelete), [`block.export`](#blockexport), [`block.import`](#blockimport), [`block.list`](#blocklist), [`block.place`](#blockplace), [`block.save`](#blocksave) |
 | Coffrages (`boxing.*`) | [`boxing.create`](#boxingcreate), [`boxing.delete`](#boxingdelete), [`boxing.list`](#boxinglist), [`boxing.restore`](#boxingrestore), [`boxing.update`](#boxingupdate) |
 | Cadastre (`cadastre.*`) | [`cadastre.search`](#cadastresearch) |
@@ -67,6 +68,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
 | Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.ifc`](#importifc), [`import.ifc.restore`](#importifcrestore), [`import.model`](#importmodel), [`import.sh3d`](#importsh3d) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
+| Issue (`issue.*`) | [`issue.create`](#issuecreate), [`issue.list`](#issuelist), [`issue.open`](#issueopen), [`issue.restore`](#issuerestore) |
 | Cuisine (`kitchen.*`) | [`kitchen.appliance.delete`](#kitchenappliancedelete), [`kitchen.appliance.place`](#kitchenapplianceplace), [`kitchen.appliance.restore`](#kitchenappliancerestore), [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.check`](#kitchencheck), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.elevations`](#kitchenelevations), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.services.sync`](#kitchenservicessync), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
 | Legend (`legend.*`) | [`legend.create`](#legendcreate) |
@@ -579,6 +581,71 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/autosave.tick.schema.json`](commands/autosave.tick.schema.json)
+
+## Bcf (`bcf.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `bcf.export` | read | Exporte les remarques en BCF 3.0 (sujets, commentaires, points de vue, captures). |
+| `bcf.import` | write | Importe un fichier BCF 3.0 : crée les remarques et les relie aux objets de même GlobalId IFC. |
+
+### `bcf.export`
+
+**read** : Exporte les remarques en BCF 3.0 (sujets, commentaires, points de vue, captures).
+
+- En bref : entrée `{doc, path, topic_ids?}` ; sortie `{path, topics, bytes}` ; lecture seule
+- BCF 3.0 (spécification publique BCF-XML de buildingSMART) : `bcf.version`, `project.bcfp`, `extensions.xml` (types et statuts employés), un dossier par sujet (`markup.bcf`, points de vue `.bcfv`, captures). Caméras en mètres dans le repère de l'IFC exporté ; objets sélectionnés par GlobalId IFC
+- Validation : la CI valide l'export du projet de référence contre les schémas XSD BCF 3.0 et le relit avec une bibliothèque BCF libre tierce (`scripts/ci/check_bcf.py`)
+- Story : S12.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `path` | texte | oui | Fichier `.bcf` écrit. |
+| `topic_ids` | tableau de texte ou `null` | non | Remarques exportées ; absent : toutes. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bytes` | entier (min 0) | oui |  |
+| `path` | texte | oui |  |
+| `topics` | entier (min 0) | oui | Nombre de sujets écrits. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `issue_not_found`.
+
+Schéma : [`commands/bcf.export.schema.json`](commands/bcf.export.schema.json)
+
+### `bcf.import`
+
+**write** : Importe un fichier BCF 3.0 : crée les remarques et les relie aux objets de même GlobalId IFC.
+
+- En bref : entrée `{doc, path}` ; sortie `{topics, linked, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`
+- Sujets, commentaires, points de vue (caméra perspective ou orthogonale, sélection) et captures (PNG, JPEG : ressources du projet). Un sujet de même GUID qu'une remarque existante la remplace. GlobalId sans objet dans le projet : remarque gardée, avertissement (REQ-05)
+- Ignorés : lignes, plans de coupe, images posées, couleurs, documents joints, extraits de modèle
+- BCF 2.1 et autres versions : `unsupported_version` (structure différente) ; archive ou XML illisible : `invalid_bcf`
+- Story : S12.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `path` | texte | oui | Fichier `.bcf` lu (BCF 3.0). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `linked` | entier (min 0) | oui | Liens résolus vers des objets du projet. |
+| `topics` | entier (min 0) | oui | Remarques créées ou remplacées (même GUID de sujet). |
+| `warnings` | tableau de ImportWarning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_bcf`, `invalid_input`, `io_error`, `unsupported_version`.
+
+Schéma : [`commands/bcf.import.schema.json`](commands/bcf.import.schema.json)
 
 ## Bibliothèque de l'utilisateur (`block.*`)
 
@@ -3676,6 +3743,162 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/io.formats.list.schema.json`](commands/io.formats.list.schema.json)
+
+## Issue (`issue.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `issue.create` | write | Crée une remarque liée à des objets, avec la caméra de la vue 3D, un commentaire et une capture. |
+| `issue.list` | read | Liste les remarques avec leurs objets liés et les GlobalId IFC sans objet dans le projet. |
+| `issue.open` | session | Ouvre une remarque : la vue 3D reprend la caméra du point de vue et les objets liés sont sélectionnés. |
+| `issue.restore` | write | Remet les remarques du projet (annulation des commandes de remarques). |
+
+### `issue.create`
+
+**write** : Crée une remarque liée à des objets, avec la caméra de la vue 3D, un commentaire et une capture.
+
+- En bref : entrée `{doc, title, description?, object_ids?, comment?, author?, snapshot_asset_id?}` ; sortie `{issue_id, ifc_guids}` ; inverse : `issue.restore`
+- Remarque de type `Issue`, statut `Open`, un point de vue : caméra de la vue 3D du document, objets `object_ids` (la sélection du document par défaut) désignés par leur GlobalId IFC (celui de `export.ifc`), capture facultative (ressource PNG ou JPEG déjà chargée)
+- Story : S12.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `author` | texte ou `null` | non | Auteur (`PlanCraft` par défaut). |
+| `comment` | texte ou `null` | non | Premier commentaire. |
+| `description` | texte ou `null` | non |  |
+| `doc` | texte | oui |  |
+| `object_ids` | tableau de texte ou `null` | non | Objets concernés ; absent : la sélection du document. |
+| `snapshot_asset_id` | texte ou `null` | non | Capture : ressource du projet déjà chargée (`asset.add`), PNG ou JPEG. |
+| `title` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ifc_guids` | tableau de texte | oui | GlobalId IFC des objets liés. |
+| `issue_id` | texte | oui |  |
+
+Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command issue.create '{"comment":"Portée à confirmer.","object_ids":[],"title":"Linteau à vérifier"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "ifc_guids": [],
+  "issue_id": "01a24f84-4c00-7000-8000-000000000003"
+}
+```
+
+Schéma : [`commands/issue.create.schema.json`](commands/issue.create.schema.json)
+
+### `issue.list`
+
+**read** : Liste les remarques avec leurs objets liés et les GlobalId IFC sans objet dans le projet.
+
+- En bref : entrée `{doc}` ; sortie `{issues: [{issue_id, title, status, topic_type, author, created_at, comments, viewpoints, object_ids, missing_guids}]}` ; lecture seule
+- `object_ids` : objets du projet retrouvés par leur GlobalId ; `missing_guids` : GlobalId sans objet dans le projet (gardés)
+- Story : S12.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `issues` | tableau de IssueSummary | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command issue.list '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "issues": []
+}
+```
+
+Schéma : [`commands/issue.list.schema.json`](commands/issue.list.schema.json)
+
+### `issue.open`
+
+**session** : Ouvre une remarque : la vue 3D reprend la caméra du point de vue et les objets liés sont sélectionnés.
+
+- En bref : entrée `{doc, issue_id, viewpoint_id?}` ; sortie `{view_id, camera, object_ids, missing_guids}` ; état d'affichage, sans annulation
+- La vue 3D `3d` reprend la caméra du point de vue (premier par défaut ; point visé à 10 m dans la direction de visée, angle de champ) et la sélection devient les objets liés
+- Story : S12.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `issue_id` | texte | oui |  |
+| `viewpoint_id` | texte ou `null` | non | Point de vue ; absent : le premier. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `camera` | booléen | oui | Caméra appliquée. |
+| `missing_guids` | tableau de texte | oui | GlobalId sans objet dans le projet. |
+| `object_ids` | tableau de texte | oui | Objets sélectionnés. |
+| `view_id` | texte | oui | Vue 3D réglée. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `issue_not_found`, `viewpoint_not_found`.
+
+Schéma : [`commands/issue.open.schema.json`](commands/issue.open.schema.json)
+
+### `issue.restore`
+
+**write** : Remet les remarques du projet (annulation des commandes de remarques).
+
+- En bref : inverse commun des commandes de remarques : remet la liste complète des remarques
+- Story : S12.11
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `issues` | tableau de Issue | oui | Remarques complètes à remettre. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command issue.restore '{"issues":[]}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/issue.restore.schema.json`](commands/issue.restore.schema.json)
 
 ## Cuisine (`kitchen.*`)
 
