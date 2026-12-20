@@ -34,7 +34,7 @@ pub const REFRESH: &str = "plancraft://refresh";
 /// Libellé de la fenêtre principale.
 pub const MAIN: &str = "main";
 /// Panneaux (webviews enfants) et leur ancre dans `index.html`.
-pub const PANELS: [&str; 3] = ["toolbar", "side", "status"];
+pub const PANELS: [&str; 5] = ["toolbar", "rail", "side", "commandbar", "status"];
 
 /// État partagé par la boucle d'évènements, le fil de rendu et les panneaux.
 pub struct Shell {
@@ -197,6 +197,8 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
     // Langue changée par l'assistant (pont MCP) : textes et menus refaits.
     shell.sync_language();
     let mut d = shell.desktop();
+    // Outil choisi par un assistant (`tool.set`) : la barre de commande le suit (S14.10).
+    d.sync_tool();
     let open = d.doc().is_some();
     let selection_count = if open {
         d.selection().map(|s| s.object_ids.len()).unwrap_or(0)
@@ -253,6 +255,35 @@ fn ui_set_tool(shell: tauri::State<'_, Arc<Shell>>, name: String) -> Result<(), 
     shell.desktop().set_tool(&name).map_err(err)?;
     shell.refresh();
     Ok(())
+}
+
+/// Paramètre de l'outil actif changé dans la barre de commande (S14.10/REQ-03, REQ-04).
+#[tauri::command]
+fn ui_set_tool_param(
+    shell: tauri::State<'_, Arc<Shell>>,
+    name: String,
+    value: Value,
+) -> Result<(), String> {
+    let r = shell.desktop().set_tool_param(&name, value);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Longueur tapée dans la barre de commande pendant un tracé (S14.10/REQ-05).
+#[tauri::command]
+fn ui_type_length(shell: tauri::State<'_, Arc<Shell>>, text: String) -> Result<(), String> {
+    let r = shell.desktop().type_length(&text);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Outil exécuté d'un geste, bouton Appliquer de la barre de commande (plan de travail,
+/// crédence, toiture).
+#[tauri::command]
+fn ui_apply_tool(shell: tauri::State<'_, Arc<Shell>>) -> Result<(), String> {
+    let r = shell.desktop().apply_tool();
+    shell.refresh();
+    r.map_err(err)
 }
 
 /// Bascule simple / avancé (S14.3/REQ-01), sans recharger la fenêtre.
@@ -398,7 +429,9 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
     };
     for (label, r) in [
         ("toolbar", l.toolbar()),
+        ("rail", l.rail()),
         ("side", l.side()),
+        ("commandbar", l.commandbar()),
         ("status", l.status()),
     ] {
         if let Some(w) = window.get_webview(label) {
@@ -441,6 +474,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             ui_state,
             ui_set_tool,
+            ui_set_tool_param,
+            ui_type_length,
+            ui_apply_tool,
             ui_set_mode,
             ui_set_level,
             ui_set_view_phase,
@@ -493,7 +529,9 @@ fn main() {
             let l = shell.layout(&window).expect("taille de la fenêtre");
             for (label, r) in [
                 ("toolbar", l.toolbar()),
+                ("rail", l.rail()),
                 ("side", l.side()),
+                ("commandbar", l.commandbar()),
                 ("status", l.status()),
             ] {
                 let panel = window.add_child(
