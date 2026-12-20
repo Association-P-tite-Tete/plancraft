@@ -263,9 +263,9 @@ fn s23_1_req10_liste_des_packs() {
     assert!(fr.get("parent").is_none());
     assert_eq!(fr["version"], "1.0.0");
     assert_eq!(fr["published_on"], "2026-12-12");
-    assert_eq!(fr["rules"], 21);
+    assert_eq!(fr["rules"], 27);
     let verified = fr["verified"].as_u64().unwrap();
-    assert!((1..21).contains(&verified), "{verified}");
+    assert!((1..27).contains(&verified), "{verified}");
 }
 
 #[test]
