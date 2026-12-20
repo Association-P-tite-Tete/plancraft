@@ -2027,6 +2027,18 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
 - Story : S02.4, S06.2 (vue `3d`)
 
+## view.app
+
+- En bref : vue du projet dans le client IA (extension MCP Apps) ; entrée `{doc, mode?: "plan"|"3d", level_id?, image?: bool, width?, height?}` ; sortie `{resource_uri, doc, mode, level_id?, image_png?, summary}` ; `resource_uri` = `ui://plancraft/view`, ressource d'interface HTML autonome (type `text/html;profile=mcp-app`, sans réseau, CSP stricte) que l'outil MCP désigne dans `_meta.ui.resourceUri` ; `summary` résume le projet dans sa langue (niveaux, murs, ouvertures, pièces) ; `image: true` (par défaut) rend aussi l'image PNG de la vue (comme `view.render`) ; par MCP, un client qui déclare l'extension `io.modelcontextprotocol/ui` reçoit le résumé seul (la vue demande ses images par `view.render`), un autre client l'image et le résumé en contenu ; la vue ne passe que par des outils : `view.render`, `view.plan.pick`, `view.3d.pick`, `view.3d.orbit` (glisser en 3D) et `selection.set`, puis transmet l'objet cliqué à l'agent (`ui/update-model-context`) ; CLI : image PNG en base64 seulement ; lecture seule
+- Erreurs : `doc_not_found`, `level_not_found`, `image_too_large`, `render_unavailable`
+- Story : S02.8
+
+## view.plan.pick
+
+- En bref : entrée `{doc, view?: "plan"|view_id, level_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; sortie `{object_id?, category?, point}` : l'objet sous le pixel d'une image de `view.render` rendue avec les mêmes `view`, `level_id` et taille (même cadrage), à 4 pixels près, le plus récent dessiné en cas de recouvrement (un mur passe devant la pièce qu'il borde) ; `category` = catégorie dessinée (`wall`, `opening`, `room`…) ; `point` = point cliqué en mm ; rien hors des objets ; sans GPU ; enregistrée avec le rendu
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `image_too_large`
+- Story : S02.8
+
 ## view.export
 
 - En bref : entrée `{doc, view: "plan"|"elevation"|"section"|"3d", view_id?, level_id?, format: "svg"|"png", path, scale?, width_px?, height_px?, background?: "white"|"transparent"}` ; sortie `{path, width, height, unit, scale}` (mm pour le SVG, pixels pour le PNG) ; sans annulation (fichier écrit)
