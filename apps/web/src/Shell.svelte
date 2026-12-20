@@ -214,6 +214,7 @@
   {/if}
   <div class="toolbar"><App panel="toolbar" /></div>
   <nav class="rail"><App panel="rail" /></nav>
+  <div class="viewtabs"><App panel="views" /></div>
   <main bind:this={host} class="view">
     {#if !gpu}
       <p class="nogpu" role="alert" data-no-gpu>{t("web-no-gpu")}</p>
@@ -256,8 +257,8 @@
   .web {
     display: grid;
     grid-template-columns: 220px 1fr 320px;
-    grid-template-rows: auto 44px 1fr 26px;
-    grid-template-areas: "files files files" "toolbar toolbar toolbar" "rail view side" "status status status";
+    grid-template-rows: auto 44px auto 1fr 26px;
+    grid-template-areas: "files files files" "toolbar toolbar toolbar" "rail viewtabs side" "rail view side" "status status status";
     height: 100vh;
   }
   .files { grid-area: files; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
@@ -265,6 +266,7 @@
   .stored { position: absolute; top: 40px; left: 8px; z-index: 2; margin: 0; padding: 6px; list-style: none; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); min-width: 240px; }
   .muted { color: var(--muted); padding: 4px 6px; }
   .toolbar { grid-area: toolbar; }
+  .viewtabs { grid-area: viewtabs; min-width: 0; }
   .rail { grid-area: rail; min-height: 0; overflow: auto; }
   .view { grid-area: view; position: relative; overflow: hidden; min-width: 0; min-height: 0; }
   .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }

@@ -1,0 +1,48 @@
+// S24.3/REQ-14 : onglets de vues dans le navigateur, mêmes commandes que le bureau.
+import { test, expect } from "@playwright/test";
+
+async function start(page) {
+  page.on("pageerror", (e) => console.log("erreur de la page :", e.message));
+  await page.goto("./");
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+}
+
+const views = (page) => page.evaluate(() => window.plancraft.backend.raw("ui_state").views);
+
+test("REQ-14 : ouvrir la 3D, partager, outil Coupe ; mêmes onglets que le bureau", async ({ page }) => {
+  await start(page);
+  await expect(page.locator("[data-view-tab]")).toHaveCount(1);
+  await expect(page.locator('[data-view-tab="plan"]')).toBeVisible();
+
+  // Ouvrir la 3D depuis la barre : nouvel onglet actif ; le navigateur dit qu'il montre le plan.
+  await page.locator("[data-view-open-3d]").click();
+  await expect(page.locator('[data-view-tab="3d"]')).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("[data-view-elsewhere]")).toBeVisible();
+  // Partager : plan à gauche, 3D à droite.
+  await page.locator("[data-view-split]").click();
+  let v = await views(page);
+  expect(v.split).toBe(true);
+  expect(v.active).toEqual({ left: "plan", right: "3d" });
+
+  // Coupe créée par le registre puis ouverte : un onglet de plus, actif à gauche.
+  const id = await page.evaluate(() => {
+    const p = window.plancraft;
+    const level = p.backend.raw("ui_state").levels.active;
+    const out = JSON.parse(p.app.call("web_execute", JSON.stringify({
+      name: "section.create",
+      input: { doc: p.doc(), level_id: level, line: [[0, -1000], [0, 1000]], look: "left" },
+    })));
+    return out.view_id;
+  });
+  await page.evaluate(
+    (vid) => window.plancraft.backend.call("ui_call", { command: "ui.views.open", args: { view: { kind: "section", id: vid } } }),
+    id,
+  );
+  await expect(page.locator(`[data-view-tab="${id}"]`)).toHaveAttribute("aria-selected", "true");
+  v = await views(page);
+  expect(v.tabs.map((t) => t.tab_id)).toEqual(["plan", "3d", id]);
+
+  // Fermer l'onglet de la coupe.
+  await page.locator(`[data-view-close="${id}"]`).click();
+  await expect(page.locator("[data-view-tab]")).toHaveCount(2);
+});

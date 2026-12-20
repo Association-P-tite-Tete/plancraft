@@ -18,6 +18,7 @@ pub mod log;
 pub mod palette;
 pub mod phase;
 pub mod replace;
+pub mod views;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -62,6 +63,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "status-",
     "log-",
     "panel-",
+    "views-",
     "mode-",
     "theme-",
     "prefs-",
@@ -233,6 +235,15 @@ pub struct Desktop {
     assistants: Arc<AtomicUsize>,
     tool: Tool,
     viewport: [u32; 2],
+    /// Zone de dessin entière (S24.3) ; `viewport` est la part du plan.
+    area: [u32; 2],
+    /// Abscisse de la vue plan dans la zone de dessin, en pixels (S24.3).
+    plan_offset: [f64; 2],
+    /// Type de la vue survolée en dernier (S24.3).
+    last_pane: Option<plancraft_commands::ui_views::ViewKind>,
+    /// Image composée des deux moitiés (S24.3).
+    #[cfg(not(target_arch = "wasm32"))]
+    composed: Option<Image>,
     cursor: Option<[f64; 2]>,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     adapter: Adapter,
@@ -318,6 +329,11 @@ impl Desktop {
             assistants: Arc::default(),
             tool: Tool::Select,
             viewport: [800, 600],
+            area: [800, 600],
+            plan_offset: [0.0, 0.0],
+            last_pane: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            composed: None,
             cursor: None,
             adapter,
             renderer: None,
@@ -430,6 +446,10 @@ impl Desktop {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .push(name, LogOrigin::Ui, error);
+        }
+        if !read && result.is_ok() {
+            // Onglets ouverts, fermés ou vues supprimées : la zone de dessin se redécoupe.
+            self.relayout();
         }
         // Langue à chaud, par sa commande ou par les préférences (S22.2, S25.2/REQ-11).
         if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
@@ -667,15 +687,16 @@ impl Desktop {
 
     /// Taille de la vue centrale, en pixels physiques.
     pub fn resize(&mut self, width: u32, height: u32) {
-        self.viewport = [width.max(1), height.max(1)];
-        self.sync_viewport();
+        self.area = [width.max(1), height.max(1)];
+        self.viewport = self.area;
+        self.relayout();
     }
 
     /// Taille de la fenêtre reportée sur la vue plan du document (état d'affichage de la
     /// session, comme le centre et le zoom). Pas par `view.plan.set` : cette commande modifie le
     /// projet et entre dans l'historique, alors qu'une fenêtre redimensionnée ne change rien au
     /// projet.
-    fn sync_viewport(&mut self) {
+    pub(crate) fn sync_viewport(&mut self) {
         let Some(doc) = self.doc.clone() else {
             return;
         };
@@ -696,6 +717,9 @@ impl Desktop {
 
     /// Zoom d'un facteur autour du pixel `px` (molette).
     pub fn zoom_at(&mut self, factor: f64, px: [f64; 2]) -> Result<(), UiError> {
+        if factor > 0.0 && self.orbit(0.0, 0.0, 1.0 / factor, Some(px))? {
+            return Ok(());
+        }
         let doc = self.doc_or_err()?;
         let center = self.to_world(px);
         let mut input = json!({ "doc": doc, "view_id": PLAN_VIEW, "factor": factor });
@@ -717,6 +741,9 @@ impl Desktop {
 
     /// Glisse la vue de `(dx, dy)` pixels (le dessin suit le pointeur).
     pub fn pan_px(&mut self, dx: f64, dy: f64) -> Result<(), UiError> {
+        if self.orbit(dx, dy, 1.0, None)? {
+            return Ok(());
+        }
         let doc = self.doc_or_err()?;
         let k = {
             let ws = self.ws();
@@ -743,11 +770,17 @@ impl Desktop {
 
     /// Point du projet (mm) → pixels de la vue.
     pub fn to_screen(&self, world: [f64; 2]) -> Option<[f64; 2]> {
-        self.view().map(|v| v.to_screen(world))
+        let o = self.plan_offset;
+        self.view().map(|v| {
+            let p = v.to_screen(world);
+            [p[0] + o[0], p[1] + o[1]]
+        })
     }
 
     fn to_world(&self, px: [f64; 2]) -> Option<[f64; 2]> {
-        self.view().map(|v| v.to_world(px))
+        let o = self.plan_offset;
+        self.view()
+            .map(|v| v.to_world([px[0] - o[0], px[1] - o[1]]))
     }
 
     /// Outil actif.
@@ -964,7 +997,9 @@ impl Desktop {
                 let out = self
                     .apply_input(&call, None, hit)
                     .and_then(|input| self.execute(command, input));
-                if out.is_ok() {
+                if let Ok(v) = &out {
+                    let v = v.clone();
+                    self.open_created(command, &v);
                     if let Tool::Gesture(t) = &mut self.tool {
                         t.done();
                     }
@@ -1408,6 +1443,10 @@ impl Desktop {
         let px = match event {
             Pointer::Move(p) | Pointer::Click(p) => p,
         };
+        // Moitié qui ne montre pas le plan (S24.3).
+        if self.drag.is_none() && self.pointer_elsewhere(px, matches!(event, Pointer::Click(_)))? {
+            return Ok(());
+        }
         let Some(world) = self.to_world(px) else {
             return Ok(());
         };
@@ -1772,6 +1811,8 @@ impl Desktop {
 
     fn pick(&mut self, px: [f64; 2]) -> Option<ProjectId> {
         let frame = self.frame.take()?;
+        // Pixel de la zone de dessin → pixel de la vue plan (S24.3).
+        let px = [px[0] - self.plan_offset[0], px[1] - self.plan_offset[1]];
         let hit = self
             .renderer()
             .ok()
@@ -1780,10 +1821,51 @@ impl Desktop {
         hit
     }
 
-    /// Image de la vue plan, sélection et aperçu de l'outil tracés par-dessus ; `None` sans
-    /// projet.
+    /// Image de la zone de dessin : la vue plan (sélection et aperçu de l'outil tracés
+    /// par-dessus) ou les onglets affichés côte à côte (S24.3) ; `None` sans projet.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn frame(&mut self) -> Result<Option<&Image>, UiError> {
+        let panes = self.panes();
+        if panes.len() <= 1
+            && panes
+                .first()
+                .is_none_or(|p| p.tab.kind == plancraft_commands::ui_views::ViewKind::Plan)
+        {
+            self.composed = None;
+            return self.plan_image();
+        }
+        // Onglets (S24.3) : chaque moitié rendue à sa taille, réunies dans une image.
+        let [w, h] = self.area;
+        let mut out = Image {
+            width: w,
+            height: h,
+            rgba: vec![255; (w * h * 4) as usize],
+        };
+        for p in panes {
+            if p.tab.kind == plancraft_commands::ui_views::ViewKind::Plan {
+                if let Some(img) = self.plan_image()? {
+                    let img = img.clone();
+                    views::blit(&mut out, &img, p.x, p.width);
+                }
+            } else {
+                let img = self.render_tab(&p.tab, p.width, h)?;
+                views::blit(&mut out, &img, p.x, p.width);
+            }
+            // Séparateur des deux moitiés.
+            if p.x > 0 {
+                for y in 0..h {
+                    let i = ((y * w + p.x) * 4) as usize;
+                    out.rgba[i..i + 4].copy_from_slice(&[160, 160, 160, 255]);
+                }
+            }
+        }
+        self.composed = Some(out);
+        Ok(self.composed.as_ref())
+    }
+
+    /// Image de la vue plan seule, sélection et aperçu de l'outil tracés par-dessus.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn plan_image(&mut self) -> Result<Option<&Image>, UiError> {
         self.sync_tool();
         let Some(doc) = self.doc.clone() else {
             return Ok(None);
