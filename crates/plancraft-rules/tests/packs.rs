@@ -89,6 +89,7 @@ fn req01_req02_manifeste_france_valide_et_complet() {
     for d in [
         "construction",
         "decence",
+        "diagnostics",
         "dpe",
         "electrical",
         "plumbing",
@@ -224,6 +225,15 @@ fn req06_migration_france_identifiants_inchanges() {
         "fr.electrical.rooms",
         "fr.plumbing.waste_diameter",
         "fr.plumbing.waste_slope",
+        "fr.diagnostics.asbestos",
+        "fr.diagnostics.dpe",
+        "fr.diagnostics.electrical",
+        "fr.diagnostics.gas",
+        "fr.diagnostics.lead",
+        "fr.diagnostics.measurement",
+        "fr.diagnostics.risks",
+        "fr.diagnostics.sanitation",
+        "fr.diagnostics.termites",
         "fr.safety.guardrail_height",
         "fr.safety.smoke_detector",
         "fr.safety.window_guard",
@@ -257,7 +267,7 @@ fn req06_migration_france_identifiants_inchanges() {
     ] {
         assert!(ids.contains(&id), "{id}");
     }
-    assert_eq!(ids.iter().filter(|i| i.starts_with("fr.")).count(), 42);
+    assert_eq!(ids.iter().filter(|i| i.starts_with("fr.")).count(), 51);
 }
 
 #[test]
@@ -413,9 +423,9 @@ fn req09_packs_livres_valides_embarques_et_testes() {
 #[test]
 fn req10_nombre_de_regles_verifiees() {
     let fr = Referential::builtin().pack("FR").unwrap();
-    assert_eq!(fr.rules().len(), 42);
+    assert_eq!(fr.rules().len(), 51);
     let verified = fr.verified("2026-12-12");
-    assert!((1..42).contains(&verified), "{verified}");
+    assert!((1..51).contains(&verified), "{verified}");
     assert_eq!(test_pack("xx").verified("2026-12-12"), 0);
 }
 
