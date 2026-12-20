@@ -1,0 +1,16 @@
+{
+  "steps": [
+    {
+      "propose": "Cotes automatiques du plan",
+      "steps": [
+        {
+          "command": "dimension.auto",
+          "input": {
+            "view_id": "plan",
+            "interior": false
+          }
+        }
+      ]
+    }
+  ]
+}

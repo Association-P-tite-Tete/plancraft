@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use plancraft_desktop::Pointer;
-use tauri::{AppHandle, DragDropEvent};
+use tauri::{AppHandle, DragDropEvent, Manager};
 use tauri_runtime_wry::tao::event::{
     ElementState, Event, MouseButton, MouseScrollDelta, WindowEvent as TaoEvent,
 };
@@ -69,7 +69,6 @@ impl tauri_runtime_wry::PluginBuilder<T> for Input {
 
 impl InputPlugin {
     fn layout(&self) -> Option<Layout> {
-        use tauri::Manager;
         let w = self.app.get_window(crate::MAIN)?;
         self.shell.layout(&w)
     }
@@ -209,17 +208,32 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
 
 /// Fichiers déposés sur un panneau ou sur la fenêtre.
 pub fn dropped(app: &AppHandle, ev: &DragDropEvent) {
-    if let DragDropEvent::Drop { paths, .. } = ev {
-        open_dropped(app, paths);
+    let shell = app.state::<Arc<Shell>>().inner().clone();
+    // Zone de dépôt (S25.9) : texte « Ouvrir » ou « Importer dans le projet » pendant le survol.
+    match ev {
+        DragDropEvent::Enter { paths, .. } => {
+            let paths: Vec<String> = paths
+                .iter()
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect();
+            shell.desktop().set_dropping(Some(&paths));
+            shell.refresh();
+        }
+        DragDropEvent::Leave => {
+            shell.desktop().set_dropping(None);
+            shell.refresh();
+        }
+        DragDropEvent::Drop { paths, .. } => {
+            shell.desktop().set_dropping(None);
+            open_dropped(app, paths);
+        }
+        _ => {}
     }
 }
 
+/// Fichiers déposés (S25.9/REQ-07) : `file.open_any` pour chacun, dans l'ordre.
 fn open_dropped(app: &AppHandle, paths: &[std::path::PathBuf]) {
-    let project = paths.iter().find(|p| {
-        p.extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("plancraft"))
-    });
-    if let Some(p) = project {
+    for p in paths.iter().filter(|p| p.is_file()) {
         crate::actions::open_path(app, &p.to_string_lossy());
     }
 }

@@ -1,0 +1,160 @@
+{
+  "id": "cotation",
+  "title": "Cotes extérieures du niveau",
+  "instructions": "Le projet ${doc} contient une maison de plain-pied de 10 × 7 m d'axe en axe (murs de 20 cm, niveau ${level}) avec quatre ouvertures. Cote complètement l'extérieur du niveau dans la vue plan (identifiant de vue « plan ») : cotes d'ensemble de chaque façade et chaînes des ouvertures.",
+  "requests_change": true,
+  "tools": [
+    "wall.list",
+    "opening.list",
+    "view.list",
+    "dimension.list"
+  ],
+  "start": {
+    "setup": [
+      {
+        "command": "wall.create",
+        "input": {
+          "level_id": "${level}",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              10000,
+              0
+            ],
+            [
+              10000,
+              7000
+            ],
+            [
+              0,
+              7000
+            ]
+          ],
+          "closed": true,
+          "thickness": 200,
+          "wall_ids": [
+            "${uuid:c-sud}",
+            "${uuid:c-est}",
+            "${uuid:c-nord}",
+            "${uuid:c-ouest}"
+          ]
+        }
+      },
+      {
+        "command": "window.place",
+        "input": {
+          "wall_id": "${uuid:c-sud}",
+          "offset": 2000,
+          "width": 1200,
+          "height": 1250,
+          "kind": "double"
+        }
+      },
+      {
+        "command": "door.place",
+        "input": {
+          "wall_id": "${uuid:c-sud}",
+          "offset": 6000,
+          "width": 900,
+          "height": 2150,
+          "kind": "swing"
+        }
+      },
+      {
+        "command": "window.place",
+        "input": {
+          "wall_id": "${uuid:c-est}",
+          "offset": 3000,
+          "width": 1000,
+          "height": 1250,
+          "kind": "double"
+        }
+      },
+      {
+        "command": "window.place",
+        "input": {
+          "wall_id": "${uuid:c-nord}",
+          "offset": 4000,
+          "width": 800,
+          "height": 1000,
+          "kind": "single"
+        }
+      }
+    ]
+  },
+  "criteria": [
+    {
+      "id": "quatre-facades",
+      "label": "Une cote d'ensemble sur chacune des quatre façades",
+      "command": "dimension.list",
+      "input": {
+        "view_id": "plan"
+      },
+      "select": "dimensions.dimensions",
+      "where": {
+        "kind": "exterior_overall"
+      },
+      "agg": "count",
+      "op": "ge",
+      "value": 4
+    },
+    {
+      "id": "longueur",
+      "label": "Longueur hors tout de 10,20 m cotée",
+      "command": "dimension.list",
+      "input": {
+        "view_id": "plan"
+      },
+      "select": "dimensions.dimensions",
+      "where": {
+        "kind": "exterior_overall",
+        "value": {
+          "op": "approx",
+          "value": 10200,
+          "tolerance": 1
+        }
+      },
+      "agg": "count",
+      "op": "ge",
+      "value": 1
+    },
+    {
+      "id": "largeur",
+      "label": "Largeur hors tout de 7,20 m cotée",
+      "command": "dimension.list",
+      "input": {
+        "view_id": "plan"
+      },
+      "select": "dimensions.dimensions",
+      "where": {
+        "kind": "exterior_overall",
+        "value": {
+          "op": "approx",
+          "value": 7200,
+          "tolerance": 1
+        }
+      },
+      "agg": "count",
+      "op": "ge",
+      "value": 1
+    },
+    {
+      "id": "ouvertures",
+      "label": "Chaînes de cotes des ouvertures sur les trois façades percées",
+      "command": "dimension.list",
+      "input": {
+        "view_id": "plan"
+      },
+      "select": "dimensions.dimensions",
+      "where": {
+        "kind": "exterior_openings"
+      },
+      "agg": "count",
+      "op": "ge",
+      "value": 6
+    }
+  ]
+}

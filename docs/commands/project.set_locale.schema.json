@@ -89,7 +89,7 @@
         "x-plancraft-mode": "simple"
       },
       "jurisdiction": {
-        "description": "Juridiction : ISO 3166-1 alpha-2 (`FR`) ou ISO 3166-2 (`CA-QC`) ; ses valeurs par défaut\nremplacent les champs non fixés. Absente : inchangée.",
+        "description": "Juridiction : ISO 3166-1 alpha-2 (`FR`) ou ISO 3166-2 (`CA-QC`), ou `none` (pack sans\npays, juridiction `ZZ`) ; ses valeurs par défaut remplacent les champs non fixés. Absente :\ninchangée.",
         "type": [
           "string",
           "null"
