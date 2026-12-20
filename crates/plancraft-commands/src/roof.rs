@@ -44,7 +44,7 @@ pub const DEFAULT_THICKNESS: f64 = 250.0;
 /// Pente admise, en degrés.
 const PITCH_RANGE: std::ops::RangeInclusive<f64> = 1.0..=80.0;
 
-fn roof_not_found(id: ProjectId) -> CommandError {
+pub(crate) fn roof_not_found(id: ProjectId) -> CommandError {
     CommandError::new("roof_not_found")
         .param("roof_id", id.to_string())
         .at("/roof_id")
@@ -54,7 +54,7 @@ fn no_exterior_walls(level: ProjectId) -> CommandError {
     CommandError::new("no_exterior_walls").param("level_id", level.to_string())
 }
 
-fn find(p: &Project, id: ProjectId) -> Option<(usize, usize)> {
+pub(crate) fn find(p: &Project, id: ProjectId) -> Option<(usize, usize)> {
     p.levels
         .iter()
         .enumerate()
@@ -98,7 +98,7 @@ fn check(command: &str, r: &Roof) -> Result<(), CommandError> {
     Ok(())
 }
 
-fn geometry(p: &Project, level: &Level, r: &Roof) -> Result<RoofGeometry, CommandError> {
+pub(crate) fn geometry(p: &Project, level: &Level, r: &Roof) -> Result<RoofGeometry, CommandError> {
     compute(p, level, r).map_err(|e| match e {
         RoofError::NoExteriorWalls => no_exterior_walls(level.id),
     })
@@ -127,7 +127,7 @@ fn all_warnings(g: &RoofGeometry, r: &Roof) -> Vec<String> {
     w
 }
 
-fn restore_inverse(doc: String, level: &Level) -> Inverse {
+pub(crate) fn restore_inverse(doc: String, level: &Level) -> Inverse {
     Inverse::new(
         RoofRestore::NAME,
         RestoreInput {
@@ -230,6 +230,7 @@ impl Mutation<Workspace> for RoofGenerate {
             edges: Vec::new(),
             dormers: Vec::new(),
             windows: Vec::new(),
+            framing: None,
         };
         check(Self::NAME, &roof)?;
         let g = geometry(p, &p.levels[li], &roof)?;
@@ -514,7 +515,32 @@ pub struct RoofComputed {
     pub gables: Vec<ListedGable>,
     /// Plans de plafond rampant dérivés de la sous-face (entrée `planes` de `ceiling.set`).
     pub ceiling_planes: Vec<CeilingPlane>,
+    /// Charpente calculée (S15.2), si la toiture en a une.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub framing: Option<ListedFraming>,
     /// `roof_simplified`, `dormer_out_of_plane`, `opening_out_of_plane`.
+    pub warnings: Vec<String>,
+}
+
+/// Pièce de charpente calculée.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedMember {
+    #[serde(rename = "type")]
+    pub kind: plancraft_geom::framing::MemberKind,
+    /// Axe `[x, y, z]`, en mm.
+    pub a: [f64; 3],
+    pub b: [f64; 3],
+    pub w_mm: f64,
+    pub h_mm: f64,
+    pub length_mm: f64,
+}
+
+/// Charpente calculée.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ListedFraming {
+    pub framing_id: ProjectId,
+    pub members: Vec<ListedMember>,
+    /// `framing_not_sized` (toujours), `framing_partial`.
     pub warnings: Vec<String>,
 }
 
@@ -585,6 +611,29 @@ impl RoofComputed {
                 })
                 .collect(),
             ceiling_planes: g.ceiling_planes(level),
+            framing: r.framing.as_ref().map(|f| {
+                let fg = plancraft_geom::framing::compute(g, f);
+                let mut warnings = vec![crate::framing::NOT_SIZED.to_owned()];
+                if fg.partial {
+                    warnings.push("framing_partial".into());
+                }
+                ListedFraming {
+                    framing_id: f.id,
+                    members: fg
+                        .members
+                        .iter()
+                        .map(|m| ListedMember {
+                            kind: m.kind,
+                            a: m.a,
+                            b: m.b,
+                            w_mm: m.section.width,
+                            h_mm: m.section.height,
+                            length_mm: m.length(),
+                        })
+                        .collect(),
+                    warnings,
+                }
+            }),
             warnings: all_warnings(g, r),
         }
     }
@@ -748,8 +797,11 @@ fn find_window(p: &Project, id: ProjectId) -> Option<(usize, usize, usize)> {
     })
 }
 
-fn id_taken(p: &Project, id: ProjectId) -> bool {
-    find(p, id).is_some() || find_dormer(p, id).is_some() || find_window(p, id).is_some()
+pub(crate) fn id_taken(p: &Project, id: ProjectId) -> bool {
+    find(p, id).is_some()
+        || find_dormer(p, id).is_some()
+        || find_window(p, id).is_some()
+        || crate::framing::find_framing(p, id).is_some()
 }
 
 // --- roof.edge.set ---------------------------------------------------------------------------

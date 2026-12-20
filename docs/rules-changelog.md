@@ -22,6 +22,15 @@ Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'histor
 ## 2026-12-19 — S18.12 tri des déchets de chantier (#368)
 - `fr.waste.sorting_streams`, `fr.waste.sorting_exemptions`, `fr.waste.quote_content`, `fr.waste.deposit_slip`, `fr.waste.register`, `fr.waste.hazardous_tracking` : ajoutées (code de l'environnement, Légifrance, consulté le 2026-12-19) ; relues sans correction, `verified` le 2026-12-19 (Association P'tite Tête).
 
+## 2026-12-19 — S18.5 NF C 15-100 du logement, relecture (#346)
+- `fr.electrical.circuits`, `fr.electrical.rooms`, `fr.electrical.dedicated`, `fr.electrical.installation` : trois périodes (avant A5, A5 à partir du 2015-11-28, série 2024 à partir du 2025-09-01), séjour à l'arrondi supérieur de S/4 (minimum 5 jusqu'à 28 m², au moins 7 au-delà), socles comptés un par un dès A5, petite cuisine à 3 prises, différentiels par circuit, éclairage 2024 selon les pièces principales, recharge de véhicule si prévue (guides publics consultés le 2026-12-19, norme non lue) ; restent `unverified`.
+
+## 2026-12-19 — S18.10 aération, gaz et détecteur de fumée (#374)
+- `fr.safety.smoke_detector`, `fr.ventilation.principles`, `fr.ventilation.extract_rates`, `fr.ventilation.reduced_rates`, `fr.ventilation.reduced_h2_h3`, `fr.ventilation.gas_appliance_air` : ajoutées (arrêtés du 24 mars 1982 et du 23 février 2018, CCH R. 142-2, consultés le 2026-12-19) ; relues sans correction, `verified` le 2026-12-19 (Association P'tite Tête).
+
+## 2026-12-19 — S18.7 TVA des travaux et DPE (#375)
+- `fr.dpe.primary_energy_factor`, `fr.dpe.class_thresholds`, `fr.dpe.input_data`, `fr.tax.standard_rate`, `fr.tax.renovation_rate`, `fr.tax.energy_renovation_rate`, `fr.tax.client_statement` : ajoutées (CGI, arrêtés DPE, consultés le 2026-12-19) ; relues sans correction, `verified` le 2026-12-19 (Association P'tite Tête).
+
 ## 2026-12-19 — S23.3 pack des projets sans pays (#337)
 - Pack `data/rules/zz/` (juridiction `ZZ`, alias `none`), recommandations d'ergonomie seulement
   (`nature: practice`, sévérité `advice`) : `zz.ergonomics.corridor_width`,

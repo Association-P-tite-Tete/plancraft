@@ -43,7 +43,7 @@ error-layer-not-found = Layer "{ $layer_id }" does not exist.
 error-layer-protected = Layer "{ $layer }" is the default layer of a category: it cannot be deleted.
 error-layer-locked = Layer "{ $layer }" is locked: its objects cannot be modified.
 error-unknown-jurisdiction = No rule pack is loaded for jurisdiction "{ $jurisdiction }" (loaded packs: { $loaded }).
-error-unknown-language = Language "{ $language }" is not available for documents (languages: { $allowed }).
+error-unknown-language = Language "{ $language }" is not available (languages: { $allowed }).
 error-invalid-profile = Unknown regulatory profile: "{ $profile }". Allowed profiles: { $allowed }.
 error-invalid-date = Invalid date: "{ $date }". Expected format: YYYY-MM-DD.
 error-template-name-taken = A template named "{ $name }" already exists.
@@ -127,6 +127,7 @@ error-edge-not-found = The roof has no side number { $edge_index }.
 error-dormer-not-found = Dormer "{ $dormer_id }" does not exist.
 error-dormer-out-of-plane = Dormer "{ $dormer_id }" goes beyond its roof plane.
 error-opening-out-of-plane = Roof window "{ $opening_id }" goes beyond its roof plane.
+error-framing-not-found = Framing "{ $framing_id }" does not exist.
 error-worktop-not-found = Worktop "{ $worktop_id }" does not exist.
 error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
 error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
@@ -172,4 +173,13 @@ error-unknown-trade = Tool “{ $tool }” of command “{ $command }” declare
 error-unknown-icon = Tool “{ $tool }” of command “{ $command }” declares an icon missing from the manifest: “{ $icon }”.
 error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $command }”).
 error-tool-not-found = No tool “{ $tool }” in the registry.
+error-tool-gesture-invalid = The “{ $gesture }” gesture of tool “{ $tool }” does not find its fields in command “{ $command }”.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+
+# S25.10
+error-recovery-not-found = No recovery for project "{ $project_id }".
+error-recovery-unreadable = The project recovery cannot be read; it is kept in the folder "{ $folder }".
+
+# S25.9
+error-format-unknown = Unrecognized format for "{ $name }": this file can be neither opened nor imported.
+error-format-not-supported = "{ $name }" is in the { $format_id } format, which PlanCraft cannot read yet.
