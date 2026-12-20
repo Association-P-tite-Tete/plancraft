@@ -60,6 +60,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf) |
 | Fichiers (`file.*`) | [`file.open_any`](#fileopen_any) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
+| Charpente (`framing.*`) | [`framing.bom`](#framingbom), [`framing.delete`](#framingdelete), [`framing.generate`](#framinggenerate), [`framing.update`](#framingupdate) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
@@ -2873,6 +2874,144 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/floortype.list.schema.json`](commands/floortype.list.schema.json)
+
+## Charpente (`framing.*`)
+
+Charpente d'une toiture (S15.2), une par toiture, rangée dans la toiture (`Roof.framing`) :
+système, entraxe, portée des chevrons entre appuis, sections saisies. Les pièces sont recalculées
+à chaque lecture (`roof.list` : `computed.framing`) et suivent pentes, murs, lucarnes et fenêtres
+de toit. **Aucune section n'est dimensionnée** : chaque sortie porte l'avertissement
+`framing_not_sized` ; les sections par défaut sont des valeurs courantes de départ, à faire valider
+par un professionnel. Rendu en 3D (catégorie `framing`). Annulation commune : `roof.restore`.
+
+Traditionnelle : sablière sur chaque mur d'égout, faîtière, arêtiers et noues sous les lignes de
+même nom, pannes intermédiaires pour que la portée horizontale des chevrons ne dépasse pas
+`purlin_span_mm` (3 000 par défaut), chevrons à l'entraxe (le premier et le dernier au nu des
+rives, d'où 18 chevrons par pan de 10 m à 600), interrompus au droit des lucarnes et fenêtres de
+toit, avec deux chevêtres par trémie. Fermettes : en W, perpendiculaires au faîtage principal,
+arbalétriers sous la sous-face (débords compris), entrait entre les faces extérieures des murs,
+quatre diagonales ; une travée dont le profil n'est pas un toit à deux versants (aile en retour,
+pignon) n'en reçoit pas et la charpente est signalée `framing_partial`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `framing.bom` | read | Nomenclature des bois de charpente : pièces par type, section et longueur, avec le volume de bois. |
+| `framing.delete` | write | Supprime la charpente d'une toiture. |
+| `framing.generate` | write | Génère la charpente d'une toiture, traditionnelle (sablières, faîtière, pannes, chevrons) ou en fermettes en W, à l'entraxe et aux sections saisis. |
+| `framing.update` | write | Modifie une charpente : système, entraxe, portée des chevrons, sections. |
+
+### `framing.bom`
+
+**read** : Nomenclature des bois de charpente : pièces par type, section et longueur, avec le volume de bois.
+
+- En bref : entrée `{doc, framing_id?}` (toutes les charpentes par défaut) ; sortie `{members: [{type, label, section, w_mm, h_mm, length_mm, qty, volume_mm3}], volume_mm3, warnings}` ; pièces regroupées par type, section et longueur d'axe arrondie au mm ; `label` dans la langue du projet ; volume total = somme des lignes
+- Erreurs : `doc_not_found`, `framing_not_found`
+- Story : S15.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `framing_id` | texte ou `null` | non | Charpente ; par défaut toutes celles du projet. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `members` | tableau de BomLine | oui |  |
+| `volume_mm3` | nombre | oui | Volume de bois total, en mm³ (somme des lignes). |
+| `warnings` | tableau de texte | oui | `framing_not_sized` (toujours) et `framing_partial`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `framing_not_found`, `invalid_input`.
+
+Schéma : [`commands/framing.bom.schema.json`](commands/framing.bom.schema.json)
+
+### `framing.delete`
+
+**write** : Supprime la charpente d'une toiture.
+
+- En bref : entrée `{doc, framing_id}` ; sortie `{}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `framing_not_found`
+- Story : S15.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `framing_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `framing_not_found`, `invalid_input`.
+
+Schéma : [`commands/framing.delete.schema.json`](commands/framing.delete.schema.json)
+
+### `framing.generate`
+
+**write** : Génère la charpente d'une toiture, traditionnelle (sablières, faîtière, pannes, chevrons) ou en fermettes en W, à l'entraxe et aux sections saisis.
+
+- En bref : entrée `{doc, roof_id, system: "traditional"|"trusses", spacing_mm, sections?: {wall_plate|ridge|purlin|rafter|hip|valley|trimmer|top_chord|bottom_chord|web: {w_mm, h_mm}}, purlin_span_mm?, framing_id?}` ; remplace la charpente existante de la toiture ; sortie `{framing_id, members, warnings}` (`members` = nombre de pièces) ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `no_exterior_walls`, `invalid_input` (entraxe hors de 200 à 1 500 mm, portée sous 500 mm, section non positive)
+- Story : S15.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `framing_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `purlin_span_mm` | nombre ou `null` | non | Portée horizontale maximale des chevrons entre appuis, en mm (3 000 par défaut). |
+| `roof_id` | texte | oui |  |
+| `sections` | SectionsInput | non | Sections par type de pièce ; absentes : sections par défaut (non dimensionnées). |
+| `spacing_mm` | nombre | oui | Entraxe des chevrons ou des fermettes, en mm (200 à 1 500). |
+| `system` | `traditional`, `trusses` | oui | `traditional` (pannes et chevrons) ou `trusses` (fermettes en W). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `framing_id` | texte | oui |  |
+| `members` | entier (min 0) | oui | Nombre de pièces calculées. |
+| `warnings` | tableau de texte | oui | `framing_not_sized` toujours (sections à faire valider par un professionnel) ; `framing_partial` si des travées n'ont pas reçu de fermette. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
+
+Schéma : [`commands/framing.generate.schema.json`](commands/framing.generate.schema.json)
+
+### `framing.update`
+
+**write** : Modifie une charpente : système, entraxe, portée des chevrons, sections.
+
+- En bref : entrée `{doc, framing_id, system?, spacing_mm?, sections?, purlin_span_mm?}` ; les sections non données sont gardées ; sortie `{framing_id, members, warnings}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `framing_not_found`, `no_exterior_walls`, `invalid_input`
+- Story : S15.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `framing_id` | texte | oui |  |
+| `purlin_span_mm` | nombre ou `null` | non |  |
+| `sections` | SectionsInput ou `null` | non | Sections à changer ; les autres sont gardées. |
+| `spacing_mm` | nombre ou `null` | non |  |
+| `system` | `traditional`, `trusses` ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `framing_id` | texte | oui |  |
+| `members` | entier (min 0) | oui | Nombre de pièces calculées. |
+| `warnings` | tableau de texte | oui | `framing_not_sized` toujours (sections à faire valider par un professionnel) ; `framing_partial` si des travées n'ont pas reçu de fermette. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `framing_not_found`, `invalid_input`, `no_exterior_walls`.
+
+Schéma : [`commands/framing.update.schema.json`](commands/framing.update.schema.json)
 
 ## Historique (`history.*`)
 
