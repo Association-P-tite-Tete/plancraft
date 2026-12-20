@@ -450,8 +450,6 @@ fn s18_10_ventilation_gaz_detecteur() {
     assert_eq!(sd.version.source.article, "R142-2");
 }
 
-
-
 /// S18.13 : régime RE2020 des extensions et dates d'application, sourcés, datés, au moins trois
 /// cas dont un au seuil exact ; RT 2012 en 2022, régimes alternatifs à partir de 2023 (REQ-01, REQ-02).
 #[test]
