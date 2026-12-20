@@ -73,7 +73,7 @@ error-layer-not-found = Le calque « { $layer_id } » n'existe pas.
 error-layer-protected = Le calque « { $layer } » est le calque par défaut d'une catégorie : il ne peut pas être supprimé.
 error-layer-locked = Le calque « { $layer } » est verrouillé : ses objets ne peuvent pas être modifiés.
 error-unknown-jurisdiction = Aucun pack de règles chargé pour la juridiction « { $jurisdiction } » (packs chargés : { $loaded }).
-error-unknown-language = La langue « { $language } » n'est pas disponible pour les documents (langues : { $allowed }).
+error-unknown-language = La langue « { $language } » n'est pas livrée (langues : { $allowed }).
 error-invalid-profile = Profil réglementaire inconnu : « { $profile } ». Profils possibles : { $allowed }.
 error-invalid-date = Date invalide : « { $date } ». Format attendu : AAAA-MM-JJ.
 error-template-name-taken = Un gabarit nommé « { $name } » existe déjà.
@@ -172,6 +172,7 @@ error-unknown-trade = L'outil « { $tool } » de la commande « { $command } » 
 error-unknown-icon = L'outil « { $tool } » de la commande « { $command } » déclare une icône absente du manifeste : « { $icon } ».
 error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande « { $command } »).
 error-tool-not-found = Aucun outil « { $tool } » au registre.
+error-tool-gesture-invalid = Le geste « { $gesture } » de l'outil « { $tool } » ne trouve pas ses champs dans la commande « { $command } ».
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
 
 # S25.10
