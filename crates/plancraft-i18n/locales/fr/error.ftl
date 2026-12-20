@@ -179,6 +179,7 @@ error-category-mismatch = Catégories différentes : « { $source } » ne peut p
 error-issue-not-found = La remarque « { $issue_id } » n'existe pas.
 error-viewpoint-not-found = Le point de vue « { $viewpoint_id } » n'existe pas dans cette remarque.
 error-invalid-bcf = Fichier BCF illisible : { $detail }
+error-invalid-sh3d = Fichier .sh3d illisible : { $detail }
 error-unknown-method = La méthode « { $method } » n'existe pas dans le pack du projet (méthodes : { $allowed }).
 
 # S25.10
