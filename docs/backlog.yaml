@@ -29,6 +29,7 @@ epics:
       - {id: S01.6, titre: "Gabarits de projet et fiche client / concepteur", priorite: mvp, mode: tous, ca: ["Projet créé depuis un gabarit", "Un projet peut devenir gabarit", "Fiche client et concepteur reprise par le cartouche (S11.2)"]}
       - {id: S01.7, titre: "Sauvegarde automatique et archives datées", priorite: mvp, mode: tous, ca: ["Sauvegarde automatique à intervalle réglable", "Archives datées restaurables", "Aucune perte après un arrêt brutal"]}
       - {id: S01.8, titre: "Niveau voisin affiché en fantôme", priorite: mvp, mode: tous, ca: ["Niveau inférieur ou supérieur affiché en grisé", "Accrochage possible sur le niveau fantôme"]}
+      - {id: S01.9, titre: "Copier, coller, dupliquer, symétrie et réseau d'éléments", priorite: mvp, mode: tous, ca: ["Copier-coller entre niveaux et entre projets ouverts", "Symétrie et réseau linéaire ou polaire en une commande annulable", "Liens internes (baies dans leur mur, pièces) reconstruits"]}
   - id: E02
     titre: Registre de commandes, CLI et serveur MCP
     but: Une seule API de commandes pour l'interface, la CLI et l'IA.
@@ -56,6 +57,7 @@ epics:
       - {id: S03.8, titre: "Garde-corps, rambardes et clôtures paramétriques", priorite: v1, mode: tous, ca: ["Poteaux, barreaux ou panneaux, espacement ou nombre imposé", "Hauteur contrôlée selon les règles vérifiées par S18.6"]}
       - {id: S03.9, titre: "Revêtements muraux et zones de matériau (faïence, crédence, soubassement)", priorite: v1, mode: tous, ca: ["Zone de revêtement posée sur une partie de mur", "Surfaces versées au moteur de métrés (E17)"]}
       - {id: S03.10, titre: "Murs rampants et pignons qui suivent la toiture", priorite: v1, mode: avance, ca: ["Haut de mur suivant la pente du toit", "Pignon généré depuis le toit"]}
+      - {id: S03.11, titre: "Édition des murs : scinder, joindre, prolonger, décaler", priorite: mvp, mode: tous, ca: ["Scinder un mur en un point sans perdre ses baies", "Joindre deux murs alignés de même type", "Prolonger ou raccourcir jusqu'à un autre mur, décaler une chaîne de murs"]}
   - id: E04
     titre: Sols, plafonds, escaliers
     but: Planchers, trémies et escaliers entre niveaux.
@@ -90,6 +92,8 @@ epics:
       - {id: S06.6, titre: "Vues enregistrées (calques, échelle, style) : électricité, démolition, plomberie", priorite: mvp, mode: tous, ca: ["Commande view.save (CLI + MCP)", "Vue = jeu de calques + phase + échelle + style", "Vue réutilisée sur une planche"]}
       - {id: S06.7, titre: "Matériaux et finitions : bibliothèque, pipette et pinceau", priorite: mvp, mode: tous, ca: ["Matériau appliqué à un objet, une pièce, un niveau ou au projet", "Pipette pour reprendre un matériau", "Matériaux sous licence libre"]}
       - {id: S06.8, titre: "Nord, géolocalisation et ensoleillement", priorite: v1, mode: tous, ca: ["Flèche nord et position géographique", "Ombres à une date et une heure données"]}
+      - {id: S06.9, titre: "Textures des matériaux en 3D et dans les rendus", priorite: v1, mode: tous, ca: ["Textures CC0 fournies pour les matériaux de la bibliothèque", "Échelle et rotation de la texture par finition", "Même aspect en vue 3D temps réel et en rendu HD"]}
+      - {id: S06.10, titre: "Coupes et élévations complètes : doublages, toiture, meubles, escaliers", priorite: v1, mode: avance, ca: ["Doublages, faux plafonds, toitures, escaliers et meubles coupés ou vus", "Hachures selon le matériau", "Mêmes dessins en PDF, SVG et DXF"]}
   - id: E07
     titre: Cotation et annotations
     but: Plans cotés à la française.
@@ -159,6 +163,7 @@ epics:
       - {id: S12.16, titre: "Export COBie (espaces et équipements)", priorite: v2, mode: avance, ca: ["Tableur des espaces, équipements et fiches d'exploitation", "Validé contre le gabarit officiel"]}
       - {id: S12.17, titre: "Export de maquette imprimable (STL, 3MF)", priorite: v2, mode: tous, ca: ["Maillage fermé à l'échelle choisie", "Niveaux séparables"]}
       - {id: S12.18, titre: "Export du terrain et du plan de masse (CityJSON ou LandXML)", priorite: v2, mode: avance, ca: ["Format retenu après étude documentée", "Parcelle, bâti et altitudes exportés"]}
+      - {id: S12.19, titre: "Export IFC complet : toiture, escaliers, garde-corps, mobilier, équipements", priorite: v1, mode: avance, ca: ["Toitures, escaliers, garde-corps, faux plafonds, meubles et équipements écrits en IFC 4", "Relecture sans erreur par IfcOpenShell en CI", "Contrôle IDS de l'export étendu"]}
   - id: E13
     titre: Pilotage IA de bout en bout
     but: L'IA construit et modifie un projet à partir de croquis, photos, scans, PDF ou demandes.
@@ -169,6 +174,7 @@ epics:
       - {id: S13.4, titre: "Scan LiDAR → modèle", priorite: v2, mode: avance, ca: ["Import d'un scan pièce par pièce"]}
       - {id: S13.5, titre: "Cas de référence : maison R+1 avec cave (~90 m²)", priorite: mvp, mode: tous, ca: ["Projet complet généré par l'IA : plans cotés, élec, eau, cuisine, A0, IFC"]}
       - {id: S13.6, titre: "Esquisse par blocs de pièces convertis en murs", priorite: v1, mode: simple, ca: ["Blocs de pièces dimensionnés puis assemblés", "Conversion en murs et pièces en une commande"]}
+      - {id: S13.7, titre: "Banc d'évaluation du pilotage IA (10 scénarios de bout en bout)", priorite: v1, mode: tous, ca: ["10 scénarios écrits avec résultat attendu mesurable", "Note par scénario publiée à chaque exécution nocturne", "Scénarios jouables par un agent simulé sans clé"]}
   - id: E14
     titre: Modes simple et avancé, interface
     but: Une interface qui s'adapte au niveau de l'utilisateur.
@@ -194,6 +200,7 @@ epics:
       - {id: S14.19, titre: "Relevé de chantier guidé mur par mur", priorite: v1, mode: tous, ca: ["Saisie des longueurs mur après mur avec croquis de progression", "Photo et ouverture rattachées à un mur", "Valider ou reprendre à la voix"]}
       - {id: S14.20, titre: "Télémètre laser connecté pour le relevé", priorite: v2, mode: tous, ca: ["Mesure reçue d'un télémètre Bluetooth au protocole publié ou documenté", "Saisie manuelle toujours possible"]}
       - {id: S14.21, titre: "Vignettes en volume de la bibliothèque d'objets", priorite: v1, mode: tous, ca: ["Chaque objet de la bibliothèque a une vignette de style volume", "Vignette générée depuis le modèle 3D de l'objet quand il existe"]}
+      - {id: S14.22, titre: "Exports et rendus dans le navigateur", priorite: v1, mode: tous, ca: ["PDF, DXF, SVG et PNG exportés depuis le navigateur", "Aperçus de proposition et comparaison de variantes dans le navigateur", "Liste des commandes réservées au bureau vide"]}
   - id: E15
     titre: Toiture et charpente (après MVP)
     but: Toitures, charpente bois et leurs quantitatifs (les métrés généraux sont dans E17).
@@ -202,6 +209,7 @@ epics:
       - {id: S15.2, titre: "Charpente (fermes, pannes, chevrons)", priorite: v2, mode: avance, ca: ["Nomenclature des bois"]}
       - {id: S15.3, titre: "Métrés de toiture et charpente (bois, couverture)", priorite: v2, mode: avance, ca: ["Quantités de bois, couverture et zinguerie versées au moteur de métrés (E17)"]}
       - {id: S15.4, titre: "Toiture simple générée (2 ou 4 pans, débords)", priorite: mvp, mode: tous, ca: ["Toit généré depuis les murs extérieurs", "Visible en façades, coupes et 3D", "Lucarnes et toits complexes restent dans S15.1"]}
+      - {id: S15.5, titre: "Toiture en vue plan : contour, faîtage et poignées", priorite: v1, mode: tous, ca: ["Contour, faîtages, arêtiers et noues dessinés en plan", "Poignées de pente, de débord et de direction du faîtage", "Toiture sélectionnable dans la vue plan"]}
   - id: E16
     titre: Phasage de rénovation (existant, démoli, projeté)
     but: Produire les plans d'état des lieux, de démolition et de projet depuis un seul modèle, et compter séparément ce qui est démoli et construit.
@@ -222,6 +230,7 @@ epics:
       - {id: S17.6, titre: "Export CSV / XLSX / ODS des métrés et estimations", priorite: mvp, mode: tous, ca: ["Commande estimate.export", "Fichiers ouverts sans retouche dans un tableur", "Export ODS (format ouvert) en plus de CSV et XLSX"]}
       - {id: S17.7, titre: "Synchronisation avec Dolibarr (prix et devis)", priorite: v1, mode: avance, ca: ["Commande pricebook.sync : produits et services importés depuis l'API Dolibarr", "Estimation envoyée en devis brouillon", "Aucun identifiant stocké en clair dans le projet"]}
       - {id: S17.8, titre: "Instantanés de métré comparables", priorite: v1, mode: avance, ca: ["Instantané figé et daté", "Écart de quantités et de coût entre deux instantanés"]}
+      - {id: S17.9, titre: "Nomenclatures des objets, sanitaires et équipements", priorite: v1, mode: tous, ca: ["Meubles, sanitaires, électroménager et équipements CVC dans les nomenclatures", "Propriétés lisibles par catégorie (dimensions, marque, référence)", "Repères en plan comme les autres nomenclatures"]}
   - id: E18
     titre: Règles françaises vérifiées (Légifrance, AFNOR)
     but: Ne coder une règle française qu'après l'avoir vérifiée sur sa source officielle, et garder la trace de cette vérification.
@@ -297,3 +306,50 @@ epics:
       - {id: S23.9, titre: "Pack Québec", priorite: v1, mode: tous, ca: ["Code de construction du Québec (bâtiment, électricité) identifié, versions et dates relevées", "Unités mixtes métriques et impériales gérées (S22.4)", "Règles et tests du pack"]}
       - {id: S23.10, titre: "Guide « ajouter un pays »", priorite: v1, mode: tous, ca: ["Gabarit de pack et checklist de sourçage", "Règles clean-room : reformulation, aucune norme payante recopiée", "Exemple complet"]}
       - {id: S23.11, titre: "Cadrage de la vague 2 (Espagne, Italie, Allemagne, Royaume-Uni, États-Unis)", priorite: v2, mode: tous, ca: ["Pour chaque pays : textes principaux, accès aux normes, licences des données ouvertes", "Stories détaillées produites"]}
+  - id: E24
+    titre: Parcours complet dans l'interface (bureau et navigateur)
+    but: Chaque fonction du registre est atteignable à la souris et au clavier, dans le bureau comme dans le navigateur, sans passer par la CLI.
+    stories:
+      - {id: S24.1, titre: "Gestes génériques des outils déclarés au registre", priorite: mvp, mode: tous, ca: ["Point, point sur un hôte, segment, polyligne, polygone et rectangle", "Le geste est déclaré par l'outil, jamais codé par outil dans l'interface", "Aperçu dans la vue et saisie des longueurs au clavier"]}
+      - {id: S24.2, titre: "Panneaux déclarés au registre et appel générique", priorite: mvp, mode: tous, ca: ["Un panneau est déclaré en données et monté par le bureau et le navigateur", "Un seul appel générique de commande depuis les panneaux", "Disposition des panneaux enregistrée"]}
+      - {id: S24.3, titre: "Onglets de vues : 3D, coupes, élévations et feuilles dans la fenêtre", priorite: mvp, mode: tous, ca: ["Ouvrir une vue 3D, une coupe, une élévation ou une feuille en onglet", "Deux vues côte à côte synchronisées sur la sélection", "Créer une coupe ou une élévation depuis le plan"]}
+      - {id: S24.4, titre: "Ouvertures posées à la souris (porte, fenêtre, ouverture libre, niche)", priorite: mvp, mode: tous, ca: ["Pose par clic sur un mur avec aperçu et cotes de position", "Sens d'ouverture et côté inversés par poignée ou touche", "Déplacement le long du mur"]}
+      - {id: S24.5, titre: "Planchers, trémies, escaliers, plafonds et garde-corps à la souris", priorite: mvp, mode: tous, ca: ["Contours dessinés ou repris d'une pièce", "Escalier posé par deux points avec contrôle immédiat", "Garde-corps le long d'un bord ou d'une trémie"]}
+      - {id: S24.6, titre: "Panneau Niveaux et calques", priorite: mvp, mode: tous, ca: ["Créer, renommer, réordonner et régler les niveaux", "Calques visibles et verrouillés par vue", "Niveau fantôme choisi depuis le panneau"]}
+      - {id: S24.7, titre: "Panneau Pièces, surfaces et lots", priorite: mvp, mode: tous, ca: ["Liste des pièces avec usage et surfaces", "Renommer et changer l'usage depuis la liste", "Lots, Carrez et tantièmes consultables"]}
+      - {id: S24.8, titre: "Électricité à la souris : appareils, liaisons, tableau et circuits", priorite: mvp, mode: tous, ca: ["Pose des appareils par outil avec accroche murale", "Liaisons de commande tracées d'un clic à l'autre", "Panneau Tableau : circuits, protections, schéma unifilaire"]}
+      - {id: S24.9, titre: "Plomberie à la souris : outil Réseau et sanitaires", priorite: mvp, mode: tous, ca: ["Réseau tracé en polyligne avec pente et diamètre", "Raccordement automatique aux sanitaires", "Contrôles du réseau affichés sur le plan"]}
+      - {id: S24.10, titre: "Cotes et annotations à la souris", priorite: mvp, mode: tous, ca: ["Cote linéaire, angulaire et rayon accrochées aux objets", "Texte, repère à flèche et repère de niveau", "Édition du texte en place"]}
+      - {id: S24.11, titre: "Éditeur de feuilles : vues, échelles, cartouche, tableaux, révisions", priorite: mvp, mode: tous, ca: ["Glisser une vue sur une feuille à une échelle normalisée", "Cartouche, nomenclatures et révisions éditables", "Aperçu à l'échelle du papier"]}
+      - {id: S24.12, titre: "Panneau Métrés et estimation", priorite: mvp, mode: tous, ca: ["Métrés par lot, pièce ou phase", "Bordereau de prix, bouton Figer les prix", "Export tableur depuis le panneau"]}
+      - {id: S24.13, titre: "Panneau Conformité : contrôles, explications, aller à l'objet", priorite: mvp, mode: tous, ca: ["Résultats de tous les contrôles réunis", "Explication de la règle et de sa source", "Clic sur un résultat : objet sélectionné et cadré"]}
+      - {id: S24.14, titre: "Panneau Matériaux et pinceau", priorite: v1, mode: tous, ca: ["Matériaux du projet et de la bibliothèque", "Pinceau et pipette sur les faces", "Surfaces par matériau"]}
+      - {id: S24.15, titre: "Panneau Terrain : parcelle, cadastre, plan de masse, soleil", priorite: v1, mode: tous, ca: ["Recherche d'adresse et import de la parcelle", "Plan de masse et retraits", "Réglage du nord, de la date et de l'heure du soleil"]}
+      - {id: S24.16, titre: "Dialogue Exporter et imprimer", priorite: mvp, mode: tous, ca: ["Choix du format, des feuilles et des options", "Impression par le système depuis le PDF produit", "Export long avec progression et annulation"]}
+      - {id: S24.17, titre: "Sélection multiple, poignées, déplacer et tourner à la souris", priorite: mvp, mode: tous, ca: ["Sélection par rectangle, ajout et retrait", "Poignées de déplacement, rotation et étirement", "Copier, coller, symétrie et réseau depuis la sélection"]}
+      - {id: S24.18, titre: "Accrochages, grille et repères réglables", priorite: mvp, mode: tous, ca: ["Accrochages extrémité, milieu, perpendiculaire, intersection, grille", "Angles contraints au pas réglable", "Repères de construction posés et effacés"]}
+      - {id: S24.19, titre: "Rénovation à la souris : démolir, phase active, désordres", priorite: v1, mode: tous, ca: ["Démolir un élément d'un clic", "Phase active choisie dans la barre", "Désordres et photos posés sur le plan"]}
+      - {id: S24.20, titre: "Chauffage, ventilation et thermique dans l'interface", priorite: v1, mode: tous, ca: ["Pose des équipements CVC par outil", "Caractéristiques thermiques saisies dans l'inspecteur", "Rapports thermique et ventilation dans un panneau"]}
+  - id: E25
+    titre: Démarrage, préférences, aide et distribution
+    but: Installer, démarrer, régler, apprendre et mettre à jour PlanCraft sans aide extérieure.
+    stories:
+      - {id: S25.1, titre: "Écran d'accueil : récents, gabarits, nouveau projet guidé", priorite: mvp, mode: tous, ca: ["Projets récents avec vignette", "Nouveau projet guidé : pays, unités, niveaux", "Ouverture d'un gabarit ou d'un fichier"]}
+      - {id: S25.2, titre: "Préférences de l'application", priorite: mvp, mode: tous, ca: ["Langue, unités par défaut, thème, sauvegarde automatique, accrochages", "Préférences rangées hors du projet", "Mêmes préférences dans le bureau et le navigateur"]}
+      - {id: S25.3, titre: "Raccourcis clavier personnalisables et aide-mémoire", priorite: v1, mode: tous, ca: ["Raccourcis modifiables avec détection des conflits", "Aide-mémoire imprimable généré", "Retour aux raccourcis d'origine"]}
+      - {id: S25.4, titre: "Aide contextuelle intégrée", priorite: v1, mode: tous, ca: ["F1 ouvre l'aide de l'outil ou du panneau actif", "Aide lisible hors ligne", "Liens vers le guide utilisateur"]}
+      - {id: S25.5, titre: "Guide utilisateur en français et en anglais", priorite: mvp, mode: tous, ca: ["Guide par tâche : dessiner, coter, mettre en page, exporter", "Captures générées par la CI", "Publié avec le site"]}
+      - {id: S25.6, titre: "Projet d'exemple et visite guidée au premier lancement", priorite: v1, mode: tous, ca: ["Projet d'exemple ouvert en un clic", "Visite guidée de 6 étapes, interrompable", "Visite relançable depuis l'aide"]}
+      - {id: S25.7, titre: "Installateurs Windows, macOS, Linux et publication des versions", priorite: mvp, mode: tous, ca: ["Installateurs construits par la CI à chaque étiquette de version", "Notes de version générées", "SBOM et sommes de contrôle publiés"]}
+      - {id: S25.8, titre: "Mises à jour signées de l'application", priorite: v1, mode: tous, ca: ["Vérification des mises à jour au démarrage, désactivable", "Paquet signé vérifié avant installation", "Aucune donnée personnelle envoyée"]}
+      - {id: S25.9, titre: "Ouvrir par double-clic et glisser-déposer des fichiers", priorite: mvp, mode: tous, ca: ["Fichier .plancraft associé à l'application", "Glisser un fichier dans la fenêtre l'ouvre ou l'importe selon son format", "Une seule instance de l'application"]}
+      - {id: S25.10, titre: "Récupération après plantage et rapport d'incident local", priorite: mvp, mode: tous, ca: ["Au redémarrage, proposition de restaurer la dernière sauvegarde automatique", "Rapport d'incident écrit localement, envoyé seulement par l'utilisateur", "Aucune télémétrie"]}
+  - id: E26
+    titre: "Qualité : performance, robustesse, bout en bout"
+    but: Tenir les promesses de performance sur de grands projets, résister aux fichiers abîmés et vérifier les parcours complets.
+    stories:
+      - {id: S26.1, titre: "Banc grand projet : immeuble de 20 logements", priorite: v1, mode: tous, ca: ["Projet de référence de 4 niveaux et 20 logements", "Ouverture, rendu et métrés mesurés en CI", "Régression signalée"]}
+      - {id: S26.2, titre: "Fuzzing des lecteurs de fichiers", priorite: v1, mode: tous, ca: ["Lecteurs .plancraft, DXF, IFC, glTF, OBJ et PDF fuzzés", "Aucun plantage sur le corpus de fuzzing", "Fuzzing nocturne en CI"]}
+      - {id: S26.3, titre: "Scénario de bout en bout dans le navigateur : maison dessinée jusqu'au PDF", priorite: mvp, mode: tous, ca: ["Maison dessinée à la souris dans le navigateur", "Cotes, feuille et export PDF", "Exécuté en CI sur trois navigateurs"]}
+      - {id: S26.4, titre: "Toutes les versions du format ouvertes sans perte", priorite: mvp, mode: tous, ca: ["Un projet témoin par version du format", "Migration vers la version courante sans perte", "Ajouté automatiquement à chaque nouvelle version"]}
+      - {id: S26.5, titre: "Contrôle de complétude du registre", priorite: mvp, mode: tous, ca: ["Chaque commande a un exemple, des erreurs traduites et une marque de mode", "Chaque commande d'écriture a un inverse testé", "Rapport en CI"]}

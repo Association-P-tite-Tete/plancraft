@@ -13,6 +13,7 @@ hayro = "0.10.0"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "tiff"] }
 plancraft-geom = { version = "0.0.1", path = "../plancraft-geom" }
 plancraft-model = { version = "0.0.1", path = "../plancraft-model" }
+quick-xml = { version = "0.42.0", default-features = false }
 schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
