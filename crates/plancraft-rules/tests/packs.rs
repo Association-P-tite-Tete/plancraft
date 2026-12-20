@@ -235,7 +235,7 @@ fn req06_migration_france_identifiants_inchanges() {
     ] {
         assert!(ids.contains(&id), "{id}");
     }
-    assert_eq!(ids.len(), 23);
+    assert_eq!(ids.iter().filter(|i| i.starts_with("fr.")).count(), 23);
 }
 
 #[test]
@@ -352,6 +352,14 @@ fn req09_packs_livres_valides_embarques_et_testes() {
             continue;
         }
         let pack = load_dir(&dir).unwrap_or_else(|e| panic!("{name} : {:?}", e.params));
+        assert!(pack.rules().iter().all(|r| !r.cases.is_empty()));
+        if plancraft_rules::NOT_SHIPPED.contains(&name.as_str()) {
+            // Gabarit et exemple (S23.10) : valides, jamais embarqués.
+            assert!(plancraft_rules::BUILTIN_FILES
+                .iter()
+                .all(|(n, _)| !n.starts_with(&format!("{name}/"))));
+            continue;
+        }
         assert_eq!(name, pack.manifest.jurisdiction.to_lowercase());
         let mut expected: Vec<String> = pack
             .manifest
