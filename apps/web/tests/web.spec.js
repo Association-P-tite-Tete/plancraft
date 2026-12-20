@@ -112,7 +112,7 @@ test("S25.2 REQ-12, REQ-13 : préférences gardées dans le navigateur, fenêtre
   await page.keyboard.press("Control+Comma");
   const modal = page.locator("[data-prefs-modal]");
   await expect(modal).toBeVisible();
-  await expect(modal.locator("[data-prefs-group]")).toHaveCount(6);
+  await expect(modal.locator("[data-prefs-group]")).toHaveCount(7);
   await modal.locator("[data-pref='units.length'] select").selectOption("cm");
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("plancraft.preferences")))
