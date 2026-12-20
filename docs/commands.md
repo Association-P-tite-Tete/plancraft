@@ -45,12 +45,14 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
 | Bibliothèque de l'utilisateur (`block.*`) | [`block.delete`](#blockdelete), [`block.export`](#blockexport), [`block.import`](#blockimport), [`block.list`](#blocklist), [`block.place`](#blockplace), [`block.save`](#blocksave) |
+| Coffrages (`boxing.*`) | [`boxing.create`](#boxingcreate), [`boxing.delete`](#boxingdelete), [`boxing.list`](#boxinglist), [`boxing.restore`](#boxingrestore), [`boxing.update`](#boxingupdate) |
 | Cadastre (`cadastre.*`) | [`cadastre.search`](#cadastresearch) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Lucarnes (`dormer.*`) | [`dormer.create`](#dormercreate), [`dormer.delete`](#dormerdelete), [`dormer.update`](#dormerupdate) |
+| Faux plafonds (`dropceiling.*`) | [`dropceiling.create`](#dropceilingcreate), [`dropceiling.delete`](#dropceilingdelete), [`dropceiling.list`](#dropceilinglist), [`dropceiling.restore`](#dropceilingrestore), [`dropceiling.update`](#dropceilingupdate) |
 | Électricité (`elec.*`) | [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
@@ -660,6 +662,149 @@ Sortie :
 Erreurs : `asset_not_found`, `block_name_taken`, `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `object_not_found`.
 
 Schéma : [`commands/block.save.schema.json`](commands/block.save.schema.json)
+
+## Coffrages (`boxing.*`)
+
+Un coffrage (S04.6) file une section `{width, height}` le long d'un tracé (`points`, au moins deux
+points, sinon `invalid_path`), sous le plafond porteur : `against: "wall"` le loge dans l'angle
+du mur et du plafond, à gauche du tracé (tracé sur la face du mur ; deux faces vues : dessous et
+côté) ; `against: "ceiling"` le centre sous le plafond (retombée ; trois faces vues). Son haut
+est au plafond porteur le plus bas le long du tracé. Plan : emprise en trait interrompu ; coupe
+et 3D : volume ; métrés : `boxing` en ml et `boxing_face` en m² (longueur × faces vues).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `boxing.create` | write | Crée un coffrage ou une retombée de section donnée le long d'un tracé, contre un mur ou sous le plafond. |
+| `boxing.delete` | write | Retire un coffrage. |
+| `boxing.list` | read | Liste les coffrages avec leur longueur, leurs faces vues et leur altitude. |
+| `boxing.restore` | write | Remet un coffrage tel qu'il était (annulation). |
+| `boxing.update` | write | Modifie un coffrage (tracé, section, appui). |
+
+### `boxing.create`
+
+**write** : Crée un coffrage ou une retombée de section donnée le long d'un tracé, contre un mur ou sous le plafond.
+
+- En bref : entrée `{doc, level_id, points, section: {width, height}, against: "wall" | "ceiling", boxing_id?}` ; sortie `{boxing_id}` ; inverse : `boxing.delete`
+- Erreurs : `doc_not_found`, `level_not_found`, `invalid_path`, `invalid_input` (section ≤ 0)
+- Story : S04.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `against` | `wall`, `ceiling` | oui | `wall` : dans l'angle mur-plafond, à gauche du tracé ; `ceiling` : centré sous le plafond. |
+| `boxing_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui |  |
+| `points` | tableau de tableau de nombre | oui | Tracé `[[x, y], …]` en mm (au moins deux points). |
+| `section` | Section | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `boxing_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_path`, `level_not_found`.
+
+Schéma : [`commands/boxing.create.schema.json`](commands/boxing.create.schema.json)
+
+### `boxing.delete`
+
+**write** : Retire un coffrage.
+
+- En bref : entrée `{doc, boxing_id}` ; sortie `{}` ; inverse : `boxing.restore` au même rang
+- Story : S04.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `boxing_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `boxing_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/boxing.delete.schema.json`](commands/boxing.delete.schema.json)
+
+### `boxing.list`
+
+**read** : Liste les coffrages avec leur longueur, leurs faces vues et leur altitude.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{boxings: [{boxing_id, level_id, points, width, height, against, length_m, face_area_m2, z, outline}]}` ; `z` = `[bas, haut]` au-dessus du plancher fini, `outline` = un rectangle par segment
+- Story : S04.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `boxings` | tableau de ListedBoxing | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/boxing.list.schema.json`](commands/boxing.list.schema.json)
+
+### `boxing.restore`
+
+**write** : Remet un coffrage tel qu'il était (annulation).
+
+- En bref : entrée `{doc, level_id, index?, boxing}` (coffrage complet) ; sert d'annulation ; sortie `{}`
+- Story : S04.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `boxing` | Boxing | oui | Coffrage complet : remplace celui de même identifiant, ou est remis au rang donné. |
+| `doc` | texte | oui | Document visé. |
+| `index` | entier ou `null` (min 0) | non |  |
+| `level_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_path`, `level_not_found`.
+
+Schéma : [`commands/boxing.restore.schema.json`](commands/boxing.restore.schema.json)
+
+### `boxing.update`
+
+**write** : Modifie un coffrage (tracé, section, appui).
+
+- En bref : entrée `{doc, boxing_id, points?, section?, against?}` ; sortie `{boxing_id}` ; inverse : `boxing.restore`
+- Story : S04.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `against` | `wall`, `ceiling` ou `null` | non |  |
+| `boxing_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+| `points` | tableau de tableau de nombre ou `null` | non |  |
+| `section` | Section ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `boxing_id` | texte | oui |  |
+
+Erreurs : `boxing_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_path`.
+
+Schéma : [`commands/boxing.update.schema.json`](commands/boxing.update.schema.json)
 
 ## Cadastre (`cadastre.*`)
 
@@ -1280,6 +1425,154 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `invalid_input`, `invalid_slope`, `no_exterior_walls`.
 
 Schéma : [`commands/dormer.update.schema.json`](commands/dormer.update.schema.json)
+
+## Faux plafonds (`dropceiling.*`)
+
+Un faux plafond (S04.6) couvre une pièce (`room_id` : son contour suit la pièce tant qu'elle
+existe) ou un contour libre (`level_id` + `points`), à `height` mm au-dessus du plancher fini ;
+cette hauteur devient la hauteur sous plafond de la zone couverte (`ceiling.height_at`,
+`ceiling.below`, surfaces). Sous-face en `type_id` (matériau, défaut `plasterboard`), épaisseur
+`thickness` (défaut 50 mm). Le faux plafond, épaisseur comprise, doit rester sous le plafond
+porteur le plus bas au-dessus de son contour (plafond de la pièce, rampants compris, sinon
+hauteur sous plafond du niveau) : sinon `above_structural_ceiling`. Plan : contour en trait
+interrompu ; coupe et 3D : volume de son épaisseur ; métrés : catégorie `drop_ceiling` en m².
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `dropceiling.create` | write | Pose un faux plafond sur une pièce ou un contour, à la hauteur donnée sous le plafond porteur. |
+| `dropceiling.delete` | write | Retire un faux plafond. |
+| `dropceiling.list` | read | Liste les faux plafonds avec leur contour, leur surface et le plafond porteur au-dessus. |
+| `dropceiling.restore` | write | Remet un faux plafond tel qu'il était (annulation). |
+| `dropceiling.update` | write | Modifie un faux plafond (hauteur, épaisseur, matériau, contour). |
+
+### `dropceiling.create`
+
+**write** : Pose un faux plafond sur une pièce ou un contour, à la hauteur donnée sous le plafond porteur.
+
+- En bref : entrée `{doc, room_id?, level_id?, points?, height, thickness?, type_id?, ceiling_id?}` (`room_id`, ou `level_id` et `points`) ; sortie `{ceiling_id}` ; inverse : `dropceiling.delete`
+- Erreurs : `doc_not_found`, `room_not_found`, `level_not_found`, `above_structural_ceiling`, `invalid_input` (cotes ≤ 0, contour de moins de 3 points ou d'aire nulle, matériau inconnu, `room_id` et `points` ensemble ou aucun)
+- Story : S04.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ceiling_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `doc` | texte | oui | Document visé. |
+| `height` | nombre | oui | Hauteur de la sous-face en mm depuis le plancher fini. |
+| `level_id` | texte ou `null` | non | Niveau d'un contour libre. |
+| `points` | tableau de tableau de nombre ou `null` | non | Contour libre `[[x, y], …]` en mm (au moins trois points). |
+| `room_id` | texte ou `null` | non | Pièce couverte ; sinon `level_id` et `points`. |
+| `thickness` | nombre ou `null` | non | Épaisseur en mm (défaut 50). |
+| `type_id` | texte ou `null` | non | Matériau de la sous-face (défaut : plaque de plâtre). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ceiling_id` | texte | oui |  |
+
+Erreurs : `above_structural_ceiling`, `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `room_not_found`.
+
+Schéma : [`commands/dropceiling.create.schema.json`](commands/dropceiling.create.schema.json)
+
+### `dropceiling.delete`
+
+**write** : Retire un faux plafond.
+
+- En bref : entrée `{doc, ceiling_id}` ; sortie `{}` ; inverse : `dropceiling.restore` au même rang
+- Story : S04.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ceiling_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `ceiling_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/dropceiling.delete.schema.json`](commands/dropceiling.delete.schema.json)
+
+### `dropceiling.list`
+
+**read** : Liste les faux plafonds avec leur contour, leur surface et le plafond porteur au-dessus.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{ceilings: [{ceiling_id, level_id, room_id?, polygon, height, thickness, type_id, area_m2, structural_height}]}` ; `structural_height` = plafond porteur le plus bas au-dessus du contour
+- Story : S04.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ceilings` | tableau de ListedCeiling | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/dropceiling.list.schema.json`](commands/dropceiling.list.schema.json)
+
+### `dropceiling.restore`
+
+**write** : Remet un faux plafond tel qu'il était (annulation).
+
+- En bref : entrée `{doc, level_id, index?, ceiling}` (faux plafond complet) ; sert d'annulation ; sortie `{}`
+- Story : S04.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ceiling` | DropCeiling | oui | Faux plafond complet : remplace celui de même identifiant, ou est remis au rang donné. |
+| `doc` | texte | oui | Document visé. |
+| `index` | entier ou `null` (min 0) | non | Rang parmi les faux plafonds du niveau ; par défaut à la fin. |
+| `level_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/dropceiling.restore.schema.json`](commands/dropceiling.restore.schema.json)
+
+### `dropceiling.update`
+
+**write** : Modifie un faux plafond (hauteur, épaisseur, matériau, contour).
+
+- En bref : entrée `{doc, ceiling_id, height?, thickness?, type_id?, points?}` ; `points` remplace le contour et détache le faux plafond de sa pièce ; mêmes contrôles ; sortie `{ceiling_id}` ; inverse : `dropceiling.restore`
+- Story : S04.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ceiling_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+| `height` | nombre ou `null` | non |  |
+| `points` | tableau de tableau de nombre ou `null` | non | Nouveau contour libre (détache le faux plafond de sa pièce). |
+| `thickness` | nombre ou `null` | non |  |
+| `type_id` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ceiling_id` | texte | oui |  |
+
+Erreurs : `above_structural_ceiling`, `ceiling_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/dropceiling.update.schema.json`](commands/dropceiling.update.schema.json)
 
 ## Électricité (`elec.*`)
 
@@ -3826,8 +4119,10 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `appliances` | tableau de Appliance ou `null` | non | Électroménager (S10.3), pour rétablir un niveau supprimé. |
+| `boxings` | tableau de Boxing ou `null` | non | Coffrages (S04.6), pour rétablir un niveau supprimé. |
 | `cabinets` | tableau de Cabinet ou `null` | non | Meubles de cuisine (S10.1), pour rétablir un niveau supprimé. |
 | `doc` | texte | oui | Document visé. |
+| `drop_ceilings` | tableau de DropCeiling ou `null` | non | Faux plafonds (S04.6), pour rétablir un niveau supprimé. |
 | `electrical_devices` | tableau de ElecDevice ou `null` | non | Appareils électriques (S08.1), pour rétablir un niveau supprimé. |
 | `elevation` | nombre ou `null` | non | Altitude du dessus du plancher en mm ; par défaut, au-dessus du plus haut niveau. |
 | `floor_thickness` | nombre (min 0.0) | oui | Épaisseur du plancher en mm. |
@@ -6537,6 +6832,7 @@ Schéma : [`commands/project.set_info.schema.json`](commands/project.set_info.sc
 - La juridiction (`FR`, `CA-QC`) applique les valeurs `defaults` des manifestes de ses packs, du pays à la région, sur la table intégrée du pays ; une région sans pack prend celui de son pays. Un champ donné est « fixé » (`overridden`) et gardé quand la juridiction change ; `null` le rend au pack. `units` : `metric`, `imperial` ; `paper` : `a4`, `a3`, `letter`, `legal`, `tabloid` ; `currency` : ISO 4217
 - Le pays (`country`) et la langue des documents (`language`) du projet suivent le profil ; les règles du projet (surfaces, garde-corps, escaliers) sont lues pour la juridiction. Aucune longueur n'est convertie (INV-8) : l'affichage, le papier et les documents relèvent de S22.4, S22.5 et S22.6
 - Pour une juridiction française, `regulatory` reprend `project.regulatory.get` (S18.9), dont les commandes ne changent pas
+- Sans pays (S23.3) : `jurisdiction: "none"` choisit le pack sans pays, juridiction `ZZ` (région inconnue de CLDR) : conseils d'ergonomie seulement, `rules.check` porte l'avertissement `no_regulatory_check` et le cartouche des feuilles la mention traduite « Aucune conformité réglementaire vérifiée »
 - Erreurs : `doc_not_found`, `unknown_jurisdiction` (aucun pack chargé, profil inchangé), `unknown_language` (langue sans catalogue), `invalid_input` (code mal formé)
 - Annulation : `project.restore_locale` remet le profil, le pays et la langue précédents
 - Story : S23.2
@@ -6549,7 +6845,7 @@ Entrée :
 | `doc` | texte | oui | Document visé. |
 | `doc_language` | texte ou `null` | non | Langue des documents (`fr`, `en`) ; `null` : celle du pack ; absente : inchangée. |
 | `graphic_conventions` | texte ou `null` | non | Conventions graphiques ; `null` : celles du pack. |
-| `jurisdiction` | texte ou `null` | non | Juridiction : ISO 3166-1 alpha-2 (`FR`) ou ISO 3166-2 (`CA-QC`) ; ses valeurs par défaut remplacent les champs non fixés. Absente : inchangée. |
+| `jurisdiction` | texte ou `null` | non | Juridiction : ISO 3166-1 alpha-2 (`FR`) ou ISO 3166-2 (`CA-QC`), ou `none` (pack sans pays, juridiction `ZZ`) ; ses valeurs par défaut remplacent les champs non fixés. Absente : inchangée. |
 | `locale` | texte ou `null` | non | Locale des nombres et des dates, BCP 47 (`fr-CA`) ; `null` : celle du pack. |
 | `paper` | `a4`, `a3`, `letter`, `legal`, `tabloid` ou `null` | non | Papier : `a4`, `a3`, `letter`, `legal`, `tabloid` ; `null` : celui du pack. |
 | `units` | `metric`, `imperial` ou `null` | non | Unités : `metric`, `imperial` ; `null` : celles du pack. |
@@ -7352,7 +7648,8 @@ ensuite. Les sorties portent `jurisdiction`, le pack qui a servi la règle. Une 
 
 - En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, jurisdiction, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
 - Profil réglementaire (S18.9) : règles lues à la date de référence du projet (`project.regulatory.set`), seulement celles du profil du projet ; sans profil, toutes les règles et l'avertissement `{code: "profile_missing"}` (sans `rule_id`) en tête de `warnings`
-- Story : S18.1, S18.9, S23.1
+- Sévérités : `error`, `warning`, `info`, `advice` (conseil sans valeur réglementaire, seule sévérité du pack sans pays). Projet sans pays (juridiction `ZZ`, `none`) : avertissement `{code: "no_regulatory_check"}` en fin de `warnings` (S23.3)
+- Story : S18.1, S18.9, S23.1, S23.3
 
 Entrée :
 
@@ -7462,8 +7759,9 @@ Schéma : [`commands/rules.list.schema.json`](commands/rules.list.schema.json)
 
 **read** : Liste les packs de règles chargés : juridiction, parent, version, date de publication, nombre de règles et de règles vérifiées.
 
-- En bref : entrée `{}` ; sortie `{packs: [{jurisdiction, parent?, version, published_on, languages, domains, rules, verified}]}` ; packs embarqués et chargés à chaud, triés par juridiction ; `verified` : règles dont la version en vigueur aujourd'hui est vérifiée
-- Story : S23.1
+- En bref : entrée `{}` ; sortie `{packs: [{jurisdiction, alias?, parent?, version, published_on, languages, domains, rules, verified}]}` ; packs embarqués et chargés à chaud, triés par juridiction ; `verified` : règles dont la version en vigueur aujourd'hui est vérifiée
+- Pack sans pays (S23.3) : juridiction `ZZ`, `alias: "none"` ; `none` est accepté partout où une juridiction est demandée (`rules.list`, `rules.get`, `rules.explain`, `project.set_locale`)
+- Story : S23.1, S23.3
 
 Entrée :
 
