@@ -9,6 +9,7 @@ import { webBackend } from "./backend.js";
 import { pageFiles } from "./files.js";
 import * as storage from "./storage.js";
 import Shell from "./Shell.svelte";
+import tokens from "../../../design/tokens.json";
 
 async function start() {
   await init();
@@ -41,6 +42,10 @@ async function start() {
     });
   setBackend(props.backend);
   props.strings = props.backend.raw("ui_state").strings;
+  // Langue changée à chaud (S22.2/REQ-02) : textes de la page repris après chaque changement.
+  props.backend.listen("refresh", () => {
+    props.strings = props.backend.raw("ui_state").strings;
+  });
   props.projects = await storage.list().catch(() => []);
 
   shell = mount(Shell, { target: document.getElementById("app"), props });
@@ -60,6 +65,11 @@ async function start() {
   // Accès des essais (Playwright) et de la console : le document affiché.
   const doc = () => JSON.parse(app.call("web_document", "{}"));
   window.plancraft = { app, backend: props.backend, storage, doc };
+  // Polices chargées dès le départ : un panneau monté plus tard (S24.2, import paresseux) ne
+  // déclenche plus de requête après le chargement (REQ-04) et elles restent en cache (REQ-08).
+  await Promise.all(
+    Object.values(tokens.font).map((f) => document.fonts?.load(`12px "${f.family}"`).catch(() => null)),
+  );
   document.documentElement.dataset.ready = "true";
 }
 

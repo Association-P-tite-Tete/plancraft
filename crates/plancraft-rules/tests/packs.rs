@@ -87,6 +87,7 @@ fn req01_req02_manifeste_france_valide_et_complet() {
     assert_eq!(m.published_on.len(), 10);
     assert!(m.languages.iter().any(|l| l == "fr"));
     for d in [
+        "construction",
         "decence",
         "dpe",
         "electrical",
@@ -95,6 +96,7 @@ fn req01_req02_manifeste_france_valide_et_complet() {
         "stairs",
         "surface",
         "tax",
+        "waste",
     ] {
         assert!(m.domains.iter().any(|x| x == d), "{d}");
     }
@@ -210,17 +212,24 @@ fn req06_migration_france_identifiants_inchanges() {
     assert_eq!(got.version.status, Status::Verified);
     let ids: Vec<&str> = r.rules().map(|r| r.id.as_str()).collect();
     for id in [
+        "fr.construction.dtu_editions",
+        "fr.construction.guardrail_gaps",
         "fr.decence.main_room",
         "fr.dpe.class_thresholds",
         "fr.dpe.input_data",
         "fr.dpe.primary_energy_factor",
         "fr.electrical.circuits",
+        "fr.electrical.dedicated",
+        "fr.electrical.installation",
+        "fr.electrical.rooms",
         "fr.plumbing.waste_diameter",
         "fr.plumbing.waste_slope",
         "fr.safety.guardrail_height",
         "fr.safety.smoke_detector",
+        "fr.safety.window_guard",
         "fr.stairs.blondel",
         "fr.stairs.headroom",
+        "fr.stairs.new_dwelling",
         "fr.stairs.riser_height",
         "fr.surface.carrez",
         "fr.surface.carrez_tolerance",
@@ -237,10 +246,16 @@ fn req06_migration_france_identifiants_inchanges() {
         "fr.ventilation.principles",
         "fr.ventilation.reduced_h2_h3",
         "fr.ventilation.reduced_rates",
+        "fr.waste.deposit_slip",
+        "fr.waste.hazardous_tracking",
+        "fr.waste.quote_content",
+        "fr.waste.register",
+        "fr.waste.sorting_exemptions",
+        "fr.waste.sorting_streams",
     ] {
         assert!(ids.contains(&id), "{id}");
     }
-    assert_eq!(ids.iter().filter(|i| i.starts_with("fr.")).count(), 27);
+    assert_eq!(ids.iter().filter(|i| i.starts_with("fr.")).count(), 40);
 }
 
 #[test]
@@ -396,9 +411,9 @@ fn req09_packs_livres_valides_embarques_et_testes() {
 #[test]
 fn req10_nombre_de_regles_verifiees() {
     let fr = Referential::builtin().pack("FR").unwrap();
-    assert_eq!(fr.rules().len(), 27);
+    assert_eq!(fr.rules().len(), 40);
     let verified = fr.verified("2026-12-12");
-    assert!((1..27).contains(&verified), "{verified}");
+    assert!((1..40).contains(&verified), "{verified}");
     assert_eq!(test_pack("xx").verified("2026-12-12"), 0);
 }
 

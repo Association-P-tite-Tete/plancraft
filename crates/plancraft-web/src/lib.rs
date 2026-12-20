@@ -87,12 +87,10 @@ impl App {
     /// Application neuve, interface dans la langue `lang` (repli sur le français).
     pub fn new(lang: &str) -> Self {
         let env = Arc::new(WebEnv::default());
-        let lang = plancraft_desktop::lang::ui_language(Some(lang));
-        LANG.with(|l| *l.borrow_mut() = lang.clone());
-        Self {
-            desktop: Desktop::new(env.clone(), &lang),
-            env,
-        }
+        // Langue gardée par l'utilisateur, sinon celle du navigateur négociée (S22.2/REQ-01).
+        let desktop = Desktop::new(env.clone(), lang);
+        LANG.with(|l| *l.borrow_mut() = desktop.lang().to_owned());
+        Self { desktop, env }
     }
 
     pub fn desktop(&mut self) -> &mut Desktop {
@@ -115,6 +113,9 @@ impl App {
         let d = &mut self.desktop;
         Ok(match name {
             "ui_state" => {
+                // Langue changée par `app.language.set` : messages du pont dans la nouvelle.
+                d.sync_language();
+                LANG.with(|l| *l.borrow_mut() = d.lang().to_owned());
                 let open = d.doc().is_some();
                 let selection_count = if open {
                     d.selection().map(|s| s.object_ids.len()).unwrap_or(0)
@@ -128,8 +129,16 @@ impl App {
                     "levels": if open { d.levels().ok() } else { None },
                     "inspector": if open { d.inspector().ok().flatten() } else { None },
                     "selection_count": selection_count,
+                    "panels": d.panels().unwrap_or_default(),
+                    "layout": d.layout().unwrap_or_default(),
                 })
             }
+            // Appel générique d'un panneau (S24.2/REQ-04, REQ-05) : même entrée, même sortie et
+            // mêmes erreurs que la coquille du bureau.
+            "ui_call" => d.ui_call(
+                text(args, "command")?,
+                args.get("args").cloned().unwrap_or(Value::Null),
+            )?,
             "ui_set_tool" => {
                 d.set_tool(text(args, "name")?)?;
                 Value::Null
@@ -172,6 +181,7 @@ impl App {
             "ui_save_block" => d.save_block(text(args, "name")?)?,
             "ui_action" => self.action(text(args, "name")?)?,
             "web_document" => json!(d.doc()),
+            "web_writes" => json!(d.writes(text(args, "command")?)),
             "web_execute" => d.execute(text(args, "name")?, arg(args, "input")?.clone())?,
             "web_open" => json!({ "doc": d.open(text(args, "path")?)? }),
             "web_open_any" => d.open_any(text(args, "path")?)?,
@@ -221,6 +231,10 @@ impl App {
     fn action(&mut self, name: &str) -> Result<Value, WebError> {
         let d = &mut self.desktop;
         match name {
+            n if n.starts_with("language:") => {
+                d.set_language(&n["language:".len()..])?;
+                LANG.with(|l| *l.borrow_mut() = d.lang().to_owned());
+            }
             "new" => {
                 let title = d
                     .strings()
