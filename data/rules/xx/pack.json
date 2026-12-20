@@ -1,0 +1,24 @@
+{
+  "comment": "Pack d'exemple (S23.10) : pays fictif XX, complet, pour montrer un pack aux contributeurs. Valeurs inventées. Jamais embarqué ni chargé par défaut : rules.packs.load {\"path\": \"data/rules/xx\"}.",
+  "jurisdiction": "XX",
+  "version": "1.0.0",
+  "published_on": "2026-12-19",
+  "languages": [
+    "fr",
+    "en"
+  ],
+  "domains": [
+    "safety",
+    "stairs",
+    "surface"
+  ],
+  "defaults": {
+    "doc_language": "en",
+    "locale": "en-GB",
+    "units": "metric",
+    "paper": "a4",
+    "currency": "EUR",
+    "vat_profile": "fr",
+    "graphic_conventions": "fr"
+  }
+}
