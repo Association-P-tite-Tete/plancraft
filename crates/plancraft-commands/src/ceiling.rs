@@ -217,14 +217,27 @@ impl CommandInfo for CeilingHeightAt {
 impl Query<Workspace> for CeilingHeightAt {
     fn run(&self, input: HeightAtInput, ws: &Workspace) -> Result<HeightAtOutput, CommandError> {
         let p = &ws.doc(&input.doc)?.project;
-        let (_, room, flat) = find_room(p, input.room_id)?;
+        let (level, room, flat) = find_room(p, input.room_id)?;
         if !contains(&room.polygon, input.point) {
             return Err(CommandError::new("point_outside_room")
                 .param("room_id", input.room_id.to_string())
                 .at("/point"));
         }
+        // Faux plafond qui couvre le point : sa hauteur devient la hauteur sous plafond (S04.6).
+        let drop = level
+            .drop_ceilings
+            .iter()
+            .filter(|d| {
+                contains(
+                    plancraft_geom::dropceiling::polygon_of(level, d),
+                    input.point,
+                )
+            })
+            .map(|d| d.height)
+            .fold(f64::INFINITY, f64::min);
         Ok(HeightAtOutput {
-            height: plancraft_geom::ceiling::height_at(room.ceiling.as_ref(), flat, input.point),
+            height: plancraft_geom::ceiling::height_at(room.ceiling.as_ref(), flat, input.point)
+                .min(drop),
         })
     }
 }
@@ -275,7 +288,7 @@ impl CommandInfo for CeilingBelow {
 impl Query<Workspace> for CeilingBelow {
     fn run(&self, input: BelowInput, ws: &Workspace) -> Result<BelowOutput, CommandError> {
         let p = &ws.doc(&input.doc)?.project;
-        let (_, room, flat) = find_room(p, input.room_id)?;
+        let (level, room, flat) = find_room(p, input.room_id)?;
         let (t, rule_id, warnings) = match input.threshold {
             Some(t) if t.is_finite() && t >= 0.0 => (t, None, Vec::new()),
             Some(_) => return Err(invalid(Self::NAME, "/threshold")),
@@ -290,7 +303,7 @@ impl Query<Workspace> for CeilingBelow {
                 (t, Some(id), w)
             }
         };
-        let polygon = below(&room.polygon, room.ceiling.as_ref(), flat, t);
+        let polygon = below_with_drops(level, &room.polygon, room.ceiling.as_ref(), flat, t);
         // Anneaux extérieurs dans le sens trigonométrique, trous dans l'autre : la somme des aires
         // signées est la surface.
         let area = polygon
@@ -309,8 +322,32 @@ impl Query<Workspace> for CeilingBelow {
     }
 }
 
+/// Partie de `region` sous le seuil `t` : plafond de la pièce, plus les faux plafonds plus bas
+/// que le seuil (S04.6/REQ-02).
+pub fn below_with_drops(
+    level: &Level,
+    region: &plancraft_geom::rooms::Region,
+    ceiling: Option<&Ceiling>,
+    flat: f64,
+    t: f64,
+) -> plancraft_geom::rooms::Region {
+    use plancraft_geom::slabs::{difference, union};
+    let low = below(region, ceiling, flat, t);
+    let zones = plancraft_geom::dropceiling::low_zones(level, t);
+    if zones.is_empty() {
+        return low;
+    }
+    // Zone couverte ∩ pièce = pièce − (pièce − zone).
+    let mut parts = vec![low];
+    for z in zones {
+        parts.push(difference(region, &difference(region, &z)));
+    }
+    union(&parts)
+}
+
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(CeilingSet)?;
     reg.register_query(CeilingHeightAt)?;
-    reg.register_query(CeilingBelow)
+    reg.register_query(CeilingBelow)?;
+    crate::dropceiling::register(reg)
 }
