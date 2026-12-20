@@ -59,6 +59,8 @@ error-parcel-not-found = { $source ->
     [cadastre] No cadastral parcel matches “{ $query }”.
    *[other] The project has no parcel.
 }
+error-parcel-missing = The project has no parcel: draw it or import it from the cadastre before the site plan.
+error-feature-not-found = Site element “{ $feature_id }” does not exist.
 error-cadastre-unreachable = The cadastre service ({ $service }) is not responding: check the Internet connection, then try again.
 error-invalid-length = Cannot read “{ $text }”: type a positive length or a simple calculation, such as 350-7 or 120/2.
 error-phase-not-applicable = Object "{ $object_id }" has no phase here: a room follows its walls, and a floor tied to a level or a room cannot be deleted.

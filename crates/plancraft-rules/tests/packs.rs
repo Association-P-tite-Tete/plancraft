@@ -215,6 +215,9 @@ fn req06_migration_france_identifiants_inchanges() {
         "fr.dpe.input_data",
         "fr.dpe.primary_energy_factor",
         "fr.electrical.circuits",
+        "fr.electrical.dedicated",
+        "fr.electrical.installation",
+        "fr.electrical.rooms",
         "fr.plumbing.waste_diameter",
         "fr.plumbing.waste_slope",
         "fr.safety.guardrail_height",
@@ -240,7 +243,7 @@ fn req06_migration_france_identifiants_inchanges() {
     ] {
         assert!(ids.contains(&id), "{id}");
     }
-    assert_eq!(ids.iter().filter(|i| i.starts_with("fr.")).count(), 27);
+    assert_eq!(ids.iter().filter(|i| i.starts_with("fr.")).count(), 30);
 }
 
 #[test]
@@ -396,9 +399,9 @@ fn req09_packs_livres_valides_embarques_et_testes() {
 #[test]
 fn req10_nombre_de_regles_verifiees() {
     let fr = Referential::builtin().pack("FR").unwrap();
-    assert_eq!(fr.rules().len(), 27);
+    assert_eq!(fr.rules().len(), 30);
     let verified = fr.verified("2026-12-12");
-    assert!((1..27).contains(&verified), "{verified}");
+    assert!((1..30).contains(&verified), "{verified}");
     assert_eq!(test_pack("xx").verified("2026-12-12"), 0);
 }
 
