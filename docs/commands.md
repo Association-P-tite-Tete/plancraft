@@ -96,6 +96,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
 | Étiquettes de pièces (`room_label.*`) | [`room_label.list`](#room_labellist), [`room_label.move`](#room_labelmove), [`room_label.restore`](#room_labelrestore), [`room_label.style`](#room_labelstyle) |
 | Règles (`rules.*`) | [`rules.check`](#rulescheck), [`rules.explain`](#rulesexplain), [`rules.get`](#rulesget), [`rules.list`](#ruleslist), [`rules.packs.list`](#rulespackslist), [`rules.packs.load`](#rulespacksload) |
+| Projet d'exemple (`sample.*`) | [`sample.open`](#sampleopen) |
 | Schedule (`schedule.*`) | [`schedule.categories`](#schedulecategories), [`schedule.compute`](#schedulecompute), [`schedule.create`](#schedulecreate), [`schedule.delete`](#scheduledelete), [`schedule.place`](#scheduleplace), [`schedule.renumber`](#schedulerenumber), [`schedule.restore`](#schedulerestore), [`schedule.unplace`](#scheduleunplace), [`schedule.update`](#scheduleupdate) |
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Sélection partagée (`selection.*`) | [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
@@ -112,6 +113,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Outil actif (`tool.*`) | [`tool.get`](#toolget), [`tool.set`](#toolset) |
+| Visite guidée (`tour.*`) | [`tour.set`](#tourset), [`tour.status`](#tourstatus) |
 | Panneaux de l'interface (`ui.*`) | [`ui.layout.get`](#uilayoutget), [`ui.layout.set`](#uilayoutset), [`ui.panels.list`](#uipanelslist) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
@@ -8279,6 +8281,63 @@ Erreurs : `command_not_found`, `file_not_found`, `invalid_input`, `invalid_pack`
 
 Schéma : [`commands/rules.packs.load.schema.json`](commands/rules.packs.load.schema.json)
 
+## Projet d'exemple (`sample.*`)
+
+Le projet d'exemple (`assets/samples/maison-plain-pied.plancraft`) est une maison de plain-pied
+d'environ 93 m² dessinée par le projet, sous la licence du dépôt et sans objet tiers : murs,
+cloisons, portes et fenêtres, 5 pièces, cotes automatiques, cuisine, électricité et une feuille A3.
+Il est produit par le script `scripts/samples/make_sample.json` (`plancraft-cli run`) ; le test
+`cargo test -p plancraft-cli --test sample` le rejoue et le compare au fichier fourni
+(`PLANCRAFT_UPDATE_SAMPLE=1` pour le régénérer après un changement de format).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `sample.open` | session | Ouvre une copie du projet d'exemple fourni (maison de plain-pied d'environ 90 m²), sans chemin de fichier : l'enregistrer demande un nouveau chemin. |
+
+### `sample.open`
+
+**session** : Ouvre une copie du projet d'exemple fourni (maison de plain-pied d'environ 90 m²), sans chemin de fichier : l'enregistrer demande un nouveau chemin.
+
+- En bref : entrée `{language?}` ; sortie `{doc, project_id}` ; ouvre une copie sans chemin de fichier
+- La copie reçoit un identifiant de projet et des dates propres ; son historique est vide
+- Enregistrer la copie demande un chemin (`project.save` sans `path` : `path_required`) : le fichier fourni reste intact
+- Sans exemple dans la langue demandée, l'exemple français est ouvert
+- Annulation : `project.close`
+- Erreur : `sample_unavailable` (exemple illisible)
+- Story : S25.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `language` | texte ou `null` | non | Langue de l'exemple (BCP 47) ; sans exemple dans cette langue, l'exemple français. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Identifiant du document ouvert. |
+| `project_id` | texte | oui | Identifiant de la copie, propre à chaque ouverture. |
+
+Erreurs : `command_not_found`, `invalid_input`, `sample_unavailable`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command sample.open '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "doc": "doc-1",
+  "project_id": "01a24f84-4c00-7000-8000-000000000001"
+}
+```
+
+Schéma : [`commands/sample.open.schema.json`](commands/sample.open.schema.json)
+
 ## Schedule (`schedule.*`)
 
 | Commande | Nature | Résumé |
@@ -10687,6 +10746,84 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`, `tool_not_found`.
 
 Schéma : [`commands/tool.set.schema.json`](commands/tool.set.schema.json)
+
+## Visite guidée (`tour.*`)
+
+Visite de l'interface en 6 étapes, déclarées dans `data/ui/tour.json` (rail des métiers, vue, barre
+de commande, inspecteur, journal, exporter) ; chaque étape vise une zone marquée `data-tour="<id>"`
+et ses textes sont les clés `tour-*` de `locales/<langue>/tour.ftl`. Composant partagé
+`apps/shared/ui/tour/Tour.svelte`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `tour.set` | session | Enregistre l'état de la visite guidée : terminée, passée ou à reproposer ; préférence de l'utilisateur, hors du projet. |
+| `tour.status` | read | Donne l'état de la visite guidée (nouvelle, terminée ou passée), s'il faut la proposer au démarrage et ses étapes. |
+
+### `tour.set`
+
+**session** : Enregistre l'état de la visite guidée : terminée, passée ou à reproposer ; préférence de l'utilisateur, hors du projet.
+
+- En bref : entrée `{state, step?}` ; sortie `{state}` ; hors historique (préférence de l'utilisateur, rien n'est écrit dans le projet)
+- L'état est gardé dans les données de l'utilisateur (`preferences/tour.json`) ; `new` fait reproposer la visite
+- Erreur : `invalid_input` (`step` hors de 1 au nombre d'étapes)
+- Story : S25.6
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `state` | `new`, `done`, `skipped` | oui | `new` (la visite sera reproposée), `done` ou `skipped`. |
+| `step` | entier ou `null` (min 1) | non | Dernière étape affichée, de 1 au nombre d'étapes. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `state` | `new`, `done`, `skipped` | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command tour.set '{"state":"skipped","step":2}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "state": "skipped"
+}
+```
+
+Schéma : [`commands/tour.set.schema.json`](commands/tour.set.schema.json)
+
+### `tour.status`
+
+**read** : Donne l'état de la visite guidée (nouvelle, terminée ou passée), s'il faut la proposer au démarrage et ses étapes.
+
+- En bref : entrée `{}` ; sortie `{state, step?, offer, steps}` ; `state` = `new`, `done` ou `skipped`
+- `offer` est vrai tant que la visite n'a été ni terminée ni passée : l'écran d'accueil propose alors la visite et le projet d'exemple
+- `steps` : étapes de la visite dans l'ordre, avec `id`, `target`, `title_key` et `body_key`
+- Story : S25.6
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `offer` | booléen | oui | Vrai si l'écran d'accueil doit proposer la visite et l'exemple (REQ-05, REQ-08). |
+| `state` | `new`, `done`, `skipped` | oui | `new` (à proposer au démarrage), `done` ou `skipped`. |
+| `step` | entier ou `null` (min 0) | non | Dernière étape affichée (à partir de 1). |
+| `steps` | tableau de TourStep | oui | Étapes de la visite, dans l'ordre (REQ-06). |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/tour.status.schema.json`](commands/tour.status.schema.json)
 
 ## Panneaux de l'interface (`ui.*`)
 

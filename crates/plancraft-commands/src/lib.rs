@@ -101,6 +101,7 @@ pub mod roof;
 pub mod room;
 pub mod room_label;
 pub mod rules;
+pub mod sample;
 pub mod saved_view;
 pub mod schedule;
 pub mod section;
