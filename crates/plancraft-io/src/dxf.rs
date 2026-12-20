@@ -751,6 +751,9 @@ pub enum DxfError {
     Invalid { line: usize },
     /// Aucune section `ENTITIES`.
     NoEntities,
+    /// Dessin trop gros une fois les blocs développés (plus de [`MAX_POINTS`] points ou de
+    /// [`MAX_VISITS`] entités parcourues) : refusé avant d'épuiser la mémoire (S26.2/REQ-05).
+    TooLarge,
 }
 
 impl DxfError {
@@ -760,6 +763,7 @@ impl DxfError {
             Self::Binary => "binary_dxf",
             Self::Invalid { .. } => "unreadable_group_codes",
             Self::NoEntities => "no_entities_section",
+            Self::TooLarge => "too_large",
         }
     }
 }
@@ -998,11 +1002,20 @@ fn bulge_points(p: Point, q: Point, bulge: f64) -> Vec<Point> {
     pts
 }
 
+/// Points lus au plus, blocs développés (16 octets par point : 160 Mo).
+pub const MAX_POINTS: usize = 10_000_000;
+/// Entités parcourues au plus, blocs développés (insertions imbriquées en cascade).
+pub const MAX_VISITS: usize = 5_000_000;
+
 struct Reader<'a> {
     blocks: &'a BTreeMap<String, (Point, Vec<Raw>)>,
     layers: Vec<ReadLayer>,
     paths: Vec<Path>,
     entities: usize,
+    /// Points gardés et entités parcourues, pour les limites [`MAX_POINTS`] et [`MAX_VISITS`].
+    points: usize,
+    visits: usize,
+    too_large: bool,
     skipped: BTreeMap<String, usize>,
     to_mm: f64,
 }
@@ -1023,7 +1036,12 @@ impl Reader<'_> {
     }
 
     fn push(&mut self, layer: &str, t: &Affine, pts: Vec<Point>, closed: bool) {
-        if pts.len() < 2 {
+        if pts.len() < 2 || self.too_large {
+            return;
+        }
+        self.points += pts.len();
+        if self.points > MAX_POINTS {
+            self.too_large = true;
             return;
         }
         let k = self.to_mm;
@@ -1047,6 +1065,13 @@ impl Reader<'_> {
     fn entities(&mut self, list: &[Raw], t: &Affine, inherit: Option<&str>, depth: usize) {
         let mut i = 0;
         while i < list.len() {
+            self.visits += 1;
+            if self.visits > MAX_VISITS {
+                self.too_large = true;
+            }
+            if self.too_large {
+                return;
+            }
             let e = &list[i];
             let layer = match (e.layer(), inherit) {
                 ("0", Some(parent)) => parent.to_owned(),
@@ -1292,6 +1317,9 @@ pub fn read(bytes: &[u8], units: Option<f64>) -> Result<Content, DxfError> {
         layers,
         paths: Vec::new(),
         entities: 0,
+        points: 0,
+        visits: 0,
+        too_large: false,
         skipped: BTreeMap::new(),
         to_mm,
     };
@@ -1301,6 +1329,9 @@ pub fn read(bytes: &[u8], units: Option<f64>) -> Result<Content, DxfError> {
         .filter(|e| e.i(67).unwrap_or(0) == 0)
         .collect();
     r.entities(&model, &IDENTITY, None, 0);
+    if r.too_large {
+        return Err(DxfError::TooLarge);
+    }
     Ok(Content {
         version,
         insunits,

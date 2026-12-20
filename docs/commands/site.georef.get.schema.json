@@ -57,35 +57,32 @@
         "type": "object"
       },
       "Georef": {
-        "additionalProperties": false,
-        "description": "Géoréférence du projet (S12.13). La géométrie reste en mm locaux autour de l'origine du plan\n(INV-8) ; seuls les exports passent en coordonnées projetées.",
+        "description": "Géoréférence du projet, lue dans `site.geo` et `site.level0_ngf`.",
         "properties": {
           "base_point": {
             "$ref": "#/$defs/GeorefPoint",
             "description": "Coordonnées projetées de l'origine du plan."
           },
           "crs": {
-            "description": "Système de coordonnées projeté, `EPSG:<code>` (par exemple `EPSG:2154`, Lambert-93).",
+            "description": "Système projeté `EPSG:<code>`.",
             "type": "string"
           },
-          "true_north_deg": {
-            "description": "Direction du nord du système projeté en plan, en degrés dans `[0, 360)`, comptés dans le\nsens horaire depuis l'axe +Y du plan (même convention que `north_deg`).",
+          "grid_north_deg": {
+            "description": "Direction du nord du quadrillage en plan, en degrés dans `[0, 360)`, sens horaire depuis\nl'axe +Y du plan.",
             "format": "double",
-            "maximum": 360.0,
-            "minimum": 0.0,
             "type": "number"
           }
         },
         "required": [
           "crs",
           "base_point",
-          "true_north_deg"
+          "grid_north_deg"
         ],
         "type": "object"
       },
       "GeorefPoint": {
         "additionalProperties": false,
-        "description": "Point de base de la géoréférence : coordonnées projetées de l'origine du plan, en mètres.",
+        "description": "Point de base : coordonnées projetées de l'origine du plan, en mètres.",
         "properties": {
           "e": {
             "description": "Abscisse (est), en mètres du système projeté.",
@@ -93,10 +90,12 @@
             "type": "number"
           },
           "h": {
-            "default": 0.0,
-            "description": "Altitude orthogonale, en mètres.",
+            "description": "Altitude orthogonale du niveau 0, en mètres (`site.level0_ngf`) ; absente : inchangée.",
             "format": "double",
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "n": {
             "description": "Ordonnée (nord), en mètres du système projeté.",

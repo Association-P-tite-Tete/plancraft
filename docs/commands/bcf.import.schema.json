@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Importe un fichier BCF 3.0 : crée les remarques et les relie aux objets de même GlobalId IFC.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "file_not_found",
+    "invalid_bcf",
+    "invalid_input",
+    "io_error",
+    "unsupported_version"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier `.bcf` lu (BCF 3.0).",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "path"
+    ],
+    "title": "ImportInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "ImportWarning": {
+        "description": "Avertissement d'import.",
+        "properties": {
+          "code": {
+            "description": "`object_not_found` : GlobalId sans objet dans le projet (remarque gardée).",
+            "type": "string"
+          },
+          "ifc_guid": {
+            "type": "string"
+          },
+          "issue_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "issue_id",
+          "ifc_guid"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "linked": {
+        "description": "Liens résolus vers des objets du projet.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "topics": {
+        "description": "Remarques créées ou remplacées (même GUID de sujet).",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/ImportWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "topics",
+      "linked",
+      "warnings"
+    ],
+    "title": "ImportOutput",
+    "type": "object"
+  },
+  "title": "bcf.import"
+}

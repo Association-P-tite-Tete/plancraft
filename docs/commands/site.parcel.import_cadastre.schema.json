@@ -1,0 +1,352 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée ou remplace la parcelle du projet par son contour officiel du cadastre, avec en option les bâtiments existants ; place le plan dans sa position géographique.",
+  "errors": [
+    "cadastre_unreachable",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_polygon",
+    "parcel_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "GeoReference": {
+        "additionalProperties": false,
+        "description": "Position géographique du repère du plan (S20.2/REQ-03).",
+        "properties": {
+          "crs": {
+            "description": "Système de coordonnées projetées, `EPSG:nnnn` (Lambert-93 : `EPSG:2154`).",
+            "type": "string"
+          },
+          "grid_north_deg": {
+            "description": "Direction du nord du quadrillage du système en plan (S12.13), en degrés dans `[0, 360)`,\ncomptés dans le sens horaire depuis l'axe +Y du plan ; absent : 0, le plan suit le\nquadrillage (import cadastre). Distinct de `Site::north_deg`, le nord géographique.",
+            "format": "double",
+            "maximum": 360.0,
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "origin": {
+            "description": "Coordonnées de l'origine du plan dans ce système, en mm (arrondies au mètre) : un point\n`(x, y)` du plan est à `origin + (x, y)` quand le plan suit le quadrillage (+Y vers le nord\ndu quadrillage) ; sinon le point est d'abord tourné de `grid_north_deg`.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "crs",
+          "origin"
+        ],
+        "type": "object"
+      },
+      "Imported": {
+        "additionalProperties": false,
+        "description": "Résultat lu d'un import, enregistré dans l'historique pour le rejeu sans réseau.",
+        "properties": {
+          "buildings": {
+            "items": {
+              "$ref": "#/$defs/ReferenceBuilding"
+            },
+            "type": "array"
+          },
+          "geo": {
+            "$ref": "#/$defs/GeoReference"
+          },
+          "id": {
+            "description": "Identifiant de la parcelle dans le projet.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "north_deg": {
+            "description": "Nord géographique au centre de la parcelle (degrés, sens horaire depuis +Y).",
+            "format": "double",
+            "type": "number"
+          },
+          "polygon": {
+            "description": "Contour dans le repère du plan, en mm.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/$defs/ParcelSource"
+          }
+        },
+        "required": [
+          "id",
+          "polygon",
+          "source",
+          "geo",
+          "buildings",
+          "north_deg"
+        ],
+        "type": "object"
+      },
+      "ParcelSource": {
+        "additionalProperties": false,
+        "description": "Provenance d'une parcelle importée (S20.2/REQ-05).",
+        "properties": {
+          "contenance_m2": {
+            "description": "Contenance cadastrale (surface fiscale) en m², distincte de la surface du contour.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "dataset": {
+            "description": "Jeu de données lu.",
+            "type": "string"
+          },
+          "imported_on": {
+            "description": "Date de l'import, `AAAA-MM-JJ` (UTC).",
+            "type": "string"
+          },
+          "licence": {
+            "description": "Licence des données.",
+            "type": "string"
+          },
+          "provider": {
+            "description": "Fournisseur de données : `fr-cadastre` (plan cadastral français, IGN).",
+            "type": "string"
+          },
+          "reference": {
+            "description": "Référence de la parcelle chez le fournisseur (identifiant cadastral à 14 caractères).",
+            "type": "string"
+          },
+          "vintage": {
+            "description": "Millésime (édition) des données, `AAAA-MM-JJ`, s'il est publié.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "provider",
+          "reference",
+          "dataset",
+          "imported_on",
+          "licence"
+        ],
+        "type": "object"
+      },
+      "ReferenceBuilding": {
+        "additionalProperties": false,
+        "description": "Emprise d'un bâtiment existant, contour de référence importé (S20.2/REQ-04).",
+        "properties": {
+          "kind": {
+            "description": "Nature selon la source : `hard` (bâti en dur) ou `light` (construction légère).",
+            "type": "string"
+          },
+          "polygon": {
+            "description": "Contour `[[x, y]…]` en mm dans le repère du plan, sans répéter le premier point.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 3,
+            "type": "array"
+          }
+        },
+        "required": [
+          "polygon",
+          "kind"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "buildings": {
+        "default": false,
+        "description": "Importe aussi les emprises des bâtiments existants qui recouvrent la parcelle (REQ-04).",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "parcel_id": {
+        "description": "Identifiant cadastral de la parcelle (14 caractères), donné par `cadastre.search`.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "resolved": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Imported"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Réservé à l'historique : résultat déjà lu, rejoué sans requête.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "parcel_id"
+    ],
+    "title": "ImportInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "GeoReference": {
+        "additionalProperties": false,
+        "description": "Position géographique du repère du plan (S20.2/REQ-03).",
+        "properties": {
+          "crs": {
+            "description": "Système de coordonnées projetées, `EPSG:nnnn` (Lambert-93 : `EPSG:2154`).",
+            "type": "string"
+          },
+          "grid_north_deg": {
+            "description": "Direction du nord du quadrillage du système en plan (S12.13), en degrés dans `[0, 360)`,\ncomptés dans le sens horaire depuis l'axe +Y du plan ; absent : 0, le plan suit le\nquadrillage (import cadastre). Distinct de `Site::north_deg`, le nord géographique.",
+            "format": "double",
+            "maximum": 360.0,
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "origin": {
+            "description": "Coordonnées de l'origine du plan dans ce système, en mm (arrondies au mètre) : un point\n`(x, y)` du plan est à `origin + (x, y)` quand le plan suit le quadrillage (+Y vers le nord\ndu quadrillage) ; sinon le point est d'abord tourné de `grid_north_deg`.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "crs",
+          "origin"
+        ],
+        "type": "object"
+      },
+      "ParcelSource": {
+        "additionalProperties": false,
+        "description": "Provenance d'une parcelle importée (S20.2/REQ-05).",
+        "properties": {
+          "contenance_m2": {
+            "description": "Contenance cadastrale (surface fiscale) en m², distincte de la surface du contour.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "dataset": {
+            "description": "Jeu de données lu.",
+            "type": "string"
+          },
+          "imported_on": {
+            "description": "Date de l'import, `AAAA-MM-JJ` (UTC).",
+            "type": "string"
+          },
+          "licence": {
+            "description": "Licence des données.",
+            "type": "string"
+          },
+          "provider": {
+            "description": "Fournisseur de données : `fr-cadastre` (plan cadastral français, IGN).",
+            "type": "string"
+          },
+          "reference": {
+            "description": "Référence de la parcelle chez le fournisseur (identifiant cadastral à 14 caractères).",
+            "type": "string"
+          },
+          "vintage": {
+            "description": "Millésime (édition) des données, `AAAA-MM-JJ`, s'il est publié.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "provider",
+          "reference",
+          "dataset",
+          "imported_on",
+          "licence"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "area_mm2": {
+        "description": "Surface du contour en mm² (géométrique ; la contenance cadastrale est dans `source`).",
+        "format": "double",
+        "type": "number"
+      },
+      "buildings": {
+        "description": "Nombre d'emprises de bâtiments importées.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "geo": {
+        "$ref": "#/$defs/GeoReference",
+        "description": "Position géographique du plan."
+      },
+      "north_deg": {
+        "description": "Nord posé par l'import (degrés), `null` si le nord du projet était déjà réglé.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "parcel_id": {
+        "description": "Identifiant de la parcelle dans le projet.",
+        "format": "uuid",
+        "type": "string"
+      },
+      "source": {
+        "$ref": "#/$defs/ParcelSource",
+        "description": "Provenance : référence, millésime, date d'import, licence, contenance."
+      }
+    },
+    "required": [
+      "parcel_id",
+      "area_mm2",
+      "source",
+      "geo",
+      "buildings"
+    ],
+    "title": "ImportOutput",
+    "type": "object"
+  },
+  "title": "site.parcel.import_cadastre"
+}

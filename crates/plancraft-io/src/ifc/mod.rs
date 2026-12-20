@@ -1,4 +1,5 @@
 //! Export IFC4 (S12.2) : écrivain écrit dans le projet, sans bibliothèque externe (INV-4).
+//! L'import (S12.3) vit dans [`parse`] (lecteur STEP) et [`read`] (reconstruction).
 //!
 //! - Hiérarchie projet, site, bâtiment, un étage par niveau (REQ-02).
 //! - Géométrie en extrusions de profils : murs (contour en plan, hauteur), dalles (contour,
@@ -10,11 +11,13 @@
 //! - Objets sans équivalent pris en charge ici (doublages) : `IfcBuildingElementProxy`, listés
 //!   dans le rapport (REQ-11).
 
+pub mod parse;
+pub mod read;
 pub mod step;
 
 use std::collections::{BTreeSet, HashMap};
 
-use plancraft_geom::{slabs, wall_rectangle_typed, WallFrame};
+use plancraft_geom::{level_walls_uncut, slabs, wall_rectangle_typed, WallFrame};
 use plancraft_model::{
     Level, Opening, Project, ProjectId, Room, Slab, Wall, WallCategory, WallType,
 };
@@ -205,6 +208,39 @@ impl Writer<'_> {
                 "Body".into(),
                 "SweptSolid".into(),
                 refs(&[solid]),
+            ],
+        );
+        Some(self.s.add(
+            "IFCPRODUCTDEFINITIONSHAPE",
+            vec![V::Null, V::Null, refs(&[rep])],
+        ))
+    }
+
+    /// Forme de plusieurs solides extrudés (un par contour, sans trou) de `depth` depuis `z0`.
+    fn extrusions(&mut self, pieces: &[Vec<[f64; 2]>], z0: f64, depth: f64) -> Option<Ref> {
+        if depth <= 0.0 {
+            return None;
+        }
+        let mut solids = Vec::new();
+        for piece in pieces {
+            if let Some(profile) = self.profile(std::slice::from_ref(piece)) {
+                let pos = self.placement3([0.0, 0.0, z0]);
+                solids.push(self.s.add(
+                    "IFCEXTRUDEDAREASOLID",
+                    vec![profile.into(), pos.into(), self.z.into(), depth.into()],
+                ));
+            }
+        }
+        if solids.is_empty() {
+            return None;
+        }
+        let rep = self.s.add(
+            "IFCSHAPEREPRESENTATION",
+            vec![
+                self.body.into(),
+                "Body".into(),
+                "SweptSolid".into(),
+                refs(&solids),
             ],
         );
         Some(self.s.add(
@@ -410,10 +446,17 @@ impl Writer<'_> {
         Some(filling)
     }
 
-    fn wall(&mut self, w: &Wall, storey_place: Ref, out: &mut Vec<Ref>) {
+    /// Mur : volume extrudé de ses morceaux en plan, raccords d'angle compris (sans quoi un carré
+    /// de l'épaisseur manque à chaque angle), percé ensuite par ses ouvertures ; à défaut de
+    /// morceau (mur entièrement recouvert), son rectangle.
+    fn wall(&mut self, w: &Wall, pieces: &[Vec<[f64; 2]>], storey_place: Ref, out: &mut Vec<Ref>) {
         let types = &self.p.wall_types;
-        let outline = wall_rectangle_typed(w, types);
-        let shape = self.extrusion(&[outline], 0.0, w.height);
+        let shape = if pieces.is_empty() {
+            let outline = wall_rectangle_typed(w, types);
+            self.extrusion(&[outline], 0.0, w.height)
+        } else {
+            self.extrusions(pieces, 0.0, w.height)
+        };
         let pl = self.local(Some(storey_place), [0.0; 3]);
         let (name, kind) = match w.category {
             WallCategory::Wall => ("Mur", "STANDARD"),
@@ -712,7 +755,7 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
     let units = s.add("IFCUNITASSIGNMENT", vec![refs(&[mm, m2, m3, rad])]);
     // Géoréférence (S12.13/REQ-03) : conversion du repère du modèle (mm) vers le système
     // projeté (m), par le contexte de représentation.
-    if let Some(g) = &p.site.georef {
+    if let Some(g) = &p.site.geo {
         let metre = s.add(
             "IFCSIUNIT",
             vec![V::Derived, V::Enum("LENGTHUNIT"), V::Null, V::Enum("METRE")],
@@ -739,9 +782,9 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
             vec![
                 ctx.into(),
                 crs.into(),
-                g.base_point.e.into(),
-                g.base_point.n.into(),
-                g.base_point.h.into(),
+                (g.origin[0] / 1000.0).into(),
+                (g.origin[1] / 1000.0).into(),
+                (p.site.level0_ngf.unwrap_or(0.0) / 1000.0).into(),
                 xa.into(),
                 xo.into(),
                 1e-3.into(),
@@ -837,8 +880,9 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
         storeys.push(storey);
         let mut elements = Vec::new();
         if include.contains(&Category::Wall) {
-            for wall in &level.walls {
-                w.wall(wall, place, &mut elements);
+            let pieces = level_walls_uncut(&level.walls, &p.wall_types);
+            for (wall, pieces) in level.walls.iter().zip(&pieces) {
+                w.wall(wall, pieces, place, &mut elements);
             }
         }
         if include.contains(&Category::Slab) {

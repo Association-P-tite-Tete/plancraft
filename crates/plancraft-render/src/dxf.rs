@@ -378,10 +378,10 @@ pub fn export(
                 .param("detail", "sheet")
                 .at("/georeferenced"));
         }
-        let Some(g) = &p.site.georef else {
+        let Some(g) = &p.site.geo else {
             return Err(CommandError::new("no_georef").at("/georeferenced"));
         };
-        d.transform(&|q| g.to_map(q), 1e-3, g.true_north_deg);
+        d.transform(&|q| g.to_map(q), 1e-3, g.grid_north_deg.unwrap_or(0.0));
         return Ok((io::write_units(&d, io::INSUNITS_M), d, v.paper));
     }
     Ok((io::write(&d), d, v.paper))

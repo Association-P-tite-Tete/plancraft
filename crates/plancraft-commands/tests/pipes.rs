@@ -277,7 +277,9 @@ fn req04_pente() {
     assert_eq!(out["slope_pct"], json!([null]));
 }
 
-/// REQ-05 : évacuation de douche raccordée sans diamètre : diamètre minimal de la règle FR.
+/// REQ-05 : évacuation de douche raccordée sans diamètre : la règle FR ne donne pas de minimum
+/// universel par appareil (NF DTU 60.11 P2), aucun diamètre n'est proposé et le
+/// dimensionnement est signalé à vérifier.
 #[test]
 fn req05_diametre_propose() {
     let mut t = T::new();
@@ -286,11 +288,11 @@ fn req05_diametre_propose() {
     let r = plancraft_rules::Referential::builtin()
         .get("fr.plumbing.waste_diameter", "2026-12-16")
         .unwrap();
-    assert_eq!(out["diameter_mm"].as_f64(), r.number("shower"));
-    assert_eq!(out["diameter_mm"], 40.0);
-    assert_eq!(out["warnings"][0]["code"], "rule_unverified");
+    assert_eq!(r.number("shower"), None);
+    assert!(out["diameter_mm"].is_null(), "{out}");
+    assert_eq!(out["warnings"][0]["code"], "diameter_to_verify");
     assert_eq!(out["warnings"][0]["rule_id"], "fr.plumbing.waste_diameter");
-    assert_eq!(t.pipes()[0]["diameter_mm"], 40.0, "enregistré");
+    assert!(t.pipes()[0]["diameter_mm"].is_null());
     // Un diamètre saisi est gardé.
     let wc = t.place("wc", [800.0, 2150.0], json!({}));
     let (c, h) = t.connection(&wc, "waste");
@@ -302,7 +304,8 @@ fn req05_diametre_propose() {
     assert_eq!(out["diameter_mm"], 110.0);
 }
 
-/// REQ-06 : pente de 0,5 % pour une plage de 1 à 3 % : `slope_low` ; 4 % : `slope_high`.
+/// REQ-06 : pente de 0,5 % sous le minimum de 1 % : `slope_low` ; 4 % : aucun plafond opposable
+/// dans la règle FR, pas d'écart.
 #[test]
 fn req06_controle_pente() {
     let mut t = T::new();
@@ -326,9 +329,7 @@ fn req06_controle_pente() {
         json!([[500, 500, 100], [1500, 500, 60]]),
         json!({}),
     );
-    let issues = t.issues();
-    assert_eq!(issues[0]["kind"], "slope_high");
-    assert_eq!(issues[0]["expected"], 3.0);
+    assert!(t.issues().is_empty(), "{:?}", t.issues());
     // Les réseaux d'eau ne sont pas contrôlés en pente.
     t.run("history.undo", json!({}));
     t.pipe(
@@ -341,44 +342,34 @@ fn req06_controle_pente() {
     assert_eq!(out["warnings"][0]["code"], "rule_unverified");
 }
 
-/// REQ-07 : WC sur un tronçon de 40 : `diameter_small`, attendu le minimum du WC.
+/// REQ-07 : WC sur un tronçon de 40 : la règle FR ne fixe plus de minimum universel par
+/// appareil (NF DTU 60.11 P2) ; pas d'écart `diameter_small`, le contrôle signale le
+/// dimensionnement à vérifier.
 #[test]
 fn req07_controle_diametre() {
     let mut t = T::new();
     let wc = t.place("wc", [1500.0, 1250.0], json!({}));
     let (c, h) = t.connection(&wc, "waste");
-    let branch = t.pipe(
+    t.pipe(
         "waste",
         json!([[c[0], c[1], h], [2700, c[1], h - 0.02 * (2700.0 - c[0])]]),
         json!({"diameter_mm": 40}),
     );
-    let issues = t.issues();
-    assert_eq!(issues.len(), 1, "{issues:?}");
-    assert_eq!(issues[0]["pipe_id"], branch["pipe_id"]);
-    assert_eq!(issues[0]["kind"], "diameter_small");
-    assert_eq!(issues[0]["value"], 40.0);
-    assert_eq!(issues[0]["expected"], 100.0);
-    assert!(issues[0].get("segment").is_none());
-    // Le collecteur en aval hérite de l'exigence du WC.
-    t.run(
-        "plumb.pipe.update",
-        json!({"pipe_id": branch["pipe_id"], "diameter_mm": 100}),
+    assert!(t.issues().is_empty(), "{:?}", t.issues());
+    let out = t.run("plumb.check", json!({}));
+    let codes: Vec<_> = out["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|w| (w["code"].clone(), w["rule_id"].clone()))
+        .collect();
+    assert!(
+        codes.contains(&(
+            json!("diameter_to_verify"),
+            json!("fr.plumbing.waste_diameter")
+        )),
+        "{codes:?}"
     );
-    let end = t.pipes()[0]["points"][1].clone();
-    let z = end[2].as_f64().unwrap();
-    t.pipe(
-        "waste",
-        json!([
-            [end[0], end[1], z],
-            [end[0], 300, z - 0.02 * (end[1].as_f64().unwrap() - 300.0)]
-        ]),
-        json!({"diameter_mm": 40}),
-    );
-    let issues = t.issues();
-    assert_eq!(issues.len(), 1, "{issues:?}");
-    assert_eq!(issues[0]["kind"], "diameter_small");
-    assert_eq!(issues[0]["expected"], 100.0);
-    assert_eq!(t.pipes()[1]["upstream"], json!([wc["fixture_id"]]));
 }
 
 /// REQ-08 : un segment qui remonte dans le sens d'écoulement est une erreur, quel que soit le
@@ -474,9 +465,11 @@ fn s09_2_salle_d_eau() {
     let s = drain(&mut t, &shower, stack, 2.0);
     let b = drain(&mut t, &basin, stack, 2.0);
     let w = drain(&mut t, &wc, stack, 2.0);
-    assert_eq!(s["diameter_mm"], 40.0);
-    assert_eq!(b["diameter_mm"], 32.0);
-    assert_eq!(w["diameter_mm"], 100.0);
+    // Pas de minimum universel par appareil dans la règle FR : aucun diamètre proposé.
+    for x in [&s, &b, &w] {
+        assert!(x["diameter_mm"].is_null(), "{x}");
+        assert_eq!(x["warnings"][0]["code"], "diameter_to_verify");
+    }
     assert!(t.issues().is_empty(), "{:?}", t.issues());
     let listed = t.pipes();
     let mut upstream: Vec<Value> = listed[0]["upstream"].as_array().unwrap().clone();

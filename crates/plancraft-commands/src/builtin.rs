@@ -8,10 +8,19 @@ use crate::command::{CommandInfo, Kind};
 use crate::error::{codes, CommandError};
 use crate::registry::Registry;
 
-/// Entrée de `command.list` : aucun paramètre.
+/// Entrée de `command.list`.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ListInput {}
+pub struct ListInput {
+    /// Seulement les commandes qui déclarent un outil de ce métier (S14.9/REQ-02) :
+    /// `structure`, `openings`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions`,
+    /// `layout`.
+    #[serde(default)]
+    pub trade: Option<String>,
+    /// Rend aussi la liste à plat des outils, avec leur commande et leur geste (S24.1/REQ-02).
+    #[serde(default)]
+    pub tools: bool,
+}
 
 /// Une commande dans la liste.
 #[derive(Debug, Serialize, Deserialize, JsonSchema, PartialEq)]
@@ -19,12 +28,28 @@ pub struct ListedCommand {
     pub name: String,
     pub kind: Kind,
     pub summary_key: String,
+    /// Outils de l'interface qui exécutent la commande (S14.9) : métier, icône, rang, niveau,
+    /// raccourci, valeurs par défaut ; absent si elle n'en déclare aucun.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tools: Vec<crate::tools::Tool>,
+}
+
+/// Un outil de la liste à plat (`tools: true`) : sa commande, son geste et les champs que le
+/// geste remplit.
+#[derive(Debug, Serialize, Deserialize, JsonSchema, PartialEq)]
+pub struct ListedTool {
+    pub command: String,
+    #[serde(flatten)]
+    pub tool: crate::tools::Tool,
 }
 
 /// Sortie de `command.list`.
 #[derive(Debug, Serialize, Deserialize, JsonSchema, PartialEq)]
 pub struct ListOutput {
     pub commands: Vec<ListedCommand>,
+    /// Outils déclarés, triés par métier puis rang ; seulement avec `tools: true`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tools: Vec<ListedTool>,
 }
 
 /// Entrée de `command.describe`.
@@ -84,16 +109,57 @@ pub(crate) fn register<C: Clone + 'static>(reg: &mut Registry<C>) -> Result<(), 
     reg.register_builtin::<CommandDescribe>(describe)
 }
 
-fn list<C: Clone + 'static>(reg: &Registry<C>, _input: Value) -> Result<Value, CommandError> {
+fn list<C: Clone + 'static>(reg: &Registry<C>, input: Value) -> Result<Value, CommandError> {
+    let input: ListInput = serde_json::from_value(input)
+        .map_err(|e| CommandError::new(codes::INVALID_INPUT).param("detail", e.to_string()))?;
+    if let Some(t) = &input.trade {
+        if !crate::tools::TRADES.contains(&t.as_str()) {
+            return Err(CommandError::new(codes::INVALID_INPUT)
+                .param("field", "trade")
+                .param("detail", t.clone())
+                .at("/trade"));
+        }
+    }
     let commands = reg
         .entries()
-        .map(|e| ListedCommand {
-            name: e.name.to_owned(),
-            kind: e.kind(),
-            summary_key: e.summary_key.to_owned(),
+        .filter_map(|e| {
+            let tools: Vec<_> = reg
+                .tools_of(e.name)
+                .iter()
+                .filter(|t| input.trade.as_ref().is_none_or(|tr| &t.trade == tr))
+                .cloned()
+                .collect();
+            if input.trade.is_some() && tools.is_empty() {
+                return None;
+            }
+            Some(ListedCommand {
+                name: e.name.to_owned(),
+                kind: e.kind(),
+                summary_key: e.summary_key.to_owned(),
+                tools,
+            })
         })
         .collect();
-    Ok(serde_json::to_value(ListOutput { commands }).expect("liste sérialisable"))
+    let mut tools: Vec<ListedTool> = if input.tools {
+        reg.tools()
+            .filter(|(_, t)| input.trade.as_ref().is_none_or(|tr| &t.trade == tr))
+            .map(|(c, t)| ListedTool {
+                command: c.to_owned(),
+                tool: t.clone(),
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let trade_rank = |t: &str| crate::tools::TRADES.iter().position(|x| *x == t);
+    tools.sort_by(|a, b| {
+        (trade_rank(&a.tool.trade), a.tool.rank, &a.tool.id).cmp(&(
+            trade_rank(&b.tool.trade),
+            b.tool.rank,
+            &b.tool.id,
+        ))
+    });
+    Ok(serde_json::to_value(ListOutput { commands, tools }).expect("liste sérialisable"))
 }
 
 fn describe<C: Clone + 'static>(reg: &Registry<C>, input: Value) -> Result<Value, CommandError> {

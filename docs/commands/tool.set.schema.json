@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Active un outil de l'application avec ses paramètres, validés contre le schéma de sa commande ; partagé par l'interface, la ligne de commande et l'assistant.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "tool_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "params": {
+        "additionalProperties": true,
+        "default": null,
+        "description": "Valeurs de l'entrée de la commande de l'outil (longueurs en mm), validées contre son\nschéma ; elles complètent les valeurs de l'outil. Absent : celles de l'outil seules.",
+        "type": [
+          "object",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "tool": {
+        "description": "Outil à activer : un identifiant d'outil du registre (`command.list`), ou `select`.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "tool"
+    ],
+    "title": "SetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$defs": {
+      "Gesture": {
+        "description": "Geste de la souris qui remplit l'entrée de la commande d'un outil (S24.1/REQ-01).",
+        "oneOf": [
+          {
+            "const": "point",
+            "description": "Un clic : le point cliqué (`point`, `center` ou `origin`).",
+            "type": "string"
+          },
+          {
+            "const": "host",
+            "description": "Un clic sur un objet hôte : `<hôte>_id` et `offset`, position le long de l'hôte (mm).",
+            "type": "string"
+          },
+          {
+            "const": "segment",
+            "description": "Deux points : `line`, `points`, `start` et `end`, ou `origin` et `direction_deg`.",
+            "type": "string"
+          },
+          {
+            "const": "polyline",
+            "description": "Une suite de points terminée par Entrée ou double-clic : `points`.",
+            "type": "string"
+          },
+          {
+            "const": "polygon",
+            "description": "Un contour fermé en recliquant le premier point : `polygon` ou `points`.",
+            "type": "string"
+          },
+          {
+            "const": "rectangle",
+            "description": "Deux coins opposés : les 4 sommets dans `polygon` ou `points`.",
+            "type": "string"
+          },
+          {
+            "const": "apply",
+            "description": "Exécution sur la sélection ou l'objet visé, sans point (outil d'application).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Outil actif, tel que `tool.set` et `tool.get` le rendent.",
+    "properties": {
+      "command": {
+        "description": "Commande de l'outil, nom du registre (jamais traduit).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "gesture": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Gesture"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Geste de l'outil (S24.1) : `point`, `host`, `segment`, `polyline`, `polygon`,\n`rectangle` ou `apply`."
+      },
+      "params": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "points": {
+        "description": "Points déjà saisis du geste en cours (mm) ; absent : aucun.",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": "array"
+      },
+      "tool": {
+        "description": "Outil actif ; absent : aucun outil choisi depuis le lancement.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "typed": {
+        "description": "Longueur en cours de saisie au clavier ; absente : aucune.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "params"
+    ],
+    "title": "ToolOutput",
+    "type": "object"
+  },
+  "title": "tool.set"
+}

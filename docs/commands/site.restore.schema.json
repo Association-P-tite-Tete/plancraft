@@ -8,57 +8,38 @@
   ],
   "input": {
     "$defs": {
-      "Georef": {
+      "GeoReference": {
         "additionalProperties": false,
-        "description": "Géoréférence du projet (S12.13). La géométrie reste en mm locaux autour de l'origine du plan\n(INV-8) ; seuls les exports passent en coordonnées projetées.",
+        "description": "Position géographique du repère du plan (S20.2/REQ-03).",
         "properties": {
-          "base_point": {
-            "$ref": "#/$defs/GeorefPoint",
-            "description": "Coordonnées projetées de l'origine du plan."
-          },
           "crs": {
-            "description": "Système de coordonnées projeté, `EPSG:<code>` (par exemple `EPSG:2154`, Lambert-93).",
+            "description": "Système de coordonnées projetées, `EPSG:nnnn` (Lambert-93 : `EPSG:2154`).",
             "type": "string"
           },
-          "true_north_deg": {
-            "description": "Direction du nord du système projeté en plan, en degrés dans `[0, 360)`, comptés dans le\nsens horaire depuis l'axe +Y du plan (même convention que `north_deg`).",
+          "grid_north_deg": {
+            "description": "Direction du nord du quadrillage du système en plan (S12.13), en degrés dans `[0, 360)`,\ncomptés dans le sens horaire depuis l'axe +Y du plan ; absent : 0, le plan suit le\nquadrillage (import cadastre). Distinct de `Site::north_deg`, le nord géographique.",
             "format": "double",
             "maximum": 360.0,
             "minimum": 0.0,
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "origin": {
+            "description": "Coordonnées de l'origine du plan dans ce système, en mm (arrondies au mètre) : un point\n`(x, y)` du plan est à `origin + (x, y)` quand le plan suit le quadrillage (+Y vers le nord\ndu quadrillage) ; sinon le point est d'abord tourné de `grid_north_deg`.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
           }
         },
         "required": [
           "crs",
-          "base_point",
-          "true_north_deg"
-        ],
-        "type": "object"
-      },
-      "GeorefPoint": {
-        "additionalProperties": false,
-        "description": "Point de base de la géoréférence : coordonnées projetées de l'origine du plan, en mètres.",
-        "properties": {
-          "e": {
-            "description": "Abscisse (est), en mètres du système projeté.",
-            "format": "double",
-            "type": "number"
-          },
-          "h": {
-            "default": 0.0,
-            "description": "Altitude orthogonale, en mètres.",
-            "format": "double",
-            "type": "number"
-          },
-          "n": {
-            "description": "Ordonnée (nord), en mètres du système projeté.",
-            "format": "double",
-            "type": "number"
-          }
-        },
-        "required": [
-          "e",
-          "n"
+          "origin"
         ],
         "type": "object"
       },
@@ -84,6 +65,17 @@
             },
             "minItems": 3,
             "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ParcelSource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Provenance d'une parcelle importée d'un cadastre (S20.2) ; absente si dessinée."
           }
         },
         "required": [
@@ -92,20 +84,105 @@
         ],
         "type": "object"
       },
+      "ParcelSource": {
+        "additionalProperties": false,
+        "description": "Provenance d'une parcelle importée (S20.2/REQ-05).",
+        "properties": {
+          "contenance_m2": {
+            "description": "Contenance cadastrale (surface fiscale) en m², distincte de la surface du contour.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "dataset": {
+            "description": "Jeu de données lu.",
+            "type": "string"
+          },
+          "imported_on": {
+            "description": "Date de l'import, `AAAA-MM-JJ` (UTC).",
+            "type": "string"
+          },
+          "licence": {
+            "description": "Licence des données.",
+            "type": "string"
+          },
+          "provider": {
+            "description": "Fournisseur de données : `fr-cadastre` (plan cadastral français, IGN).",
+            "type": "string"
+          },
+          "reference": {
+            "description": "Référence de la parcelle chez le fournisseur (identifiant cadastral à 14 caractères).",
+            "type": "string"
+          },
+          "vintage": {
+            "description": "Millésime (édition) des données, `AAAA-MM-JJ`, s'il est publié.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "provider",
+          "reference",
+          "dataset",
+          "imported_on",
+          "licence"
+        ],
+        "type": "object"
+      },
+      "ReferenceBuilding": {
+        "additionalProperties": false,
+        "description": "Emprise d'un bâtiment existant, contour de référence importé (S20.2/REQ-04).",
+        "properties": {
+          "kind": {
+            "description": "Nature selon la source : `hard` (bâti en dur) ou `light` (construction légère).",
+            "type": "string"
+          },
+          "polygon": {
+            "description": "Contour `[[x, y]…]` en mm dans le repère du plan, sans répéter le premier point.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 3,
+            "type": "array"
+          }
+        },
+        "required": [
+          "polygon",
+          "kind"
+        ],
+        "type": "object"
+      },
       "Site": {
         "additionalProperties": false,
         "description": "Terrain du projet (S20.1). Altitudes en mm dans le système de nivellement NGF (INV-8),\narrondies au millimètre.",
         "properties": {
-          "georef": {
+          "features": {
+            "description": "Éléments du terrain : accès, stationnement, clôtures, arbres, raccordements (S20.3).",
+            "items": {
+              "$ref": "#/$defs/SiteFeature"
+            },
+            "type": "array"
+          },
+          "geo": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Georef"
+                "$ref": "#/$defs/GeoReference"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Géoréférence (S12.13) : système projeté et position de l'origine du plan."
+            "description": "Position géographique du plan (S20.2), posée par un import depuis un cadastre."
           },
           "ground_ngf": {
             "description": "Altitude du terrain naturel, en mm NGF.",
@@ -143,8 +220,161 @@
               }
             ],
             "description": "Parcelle ; une seule par projet (REQ-07)."
+          },
+          "plans": {
+            "description": "Vues de plan de masse (S20.3).",
+            "items": {
+              "$ref": "#/$defs/SitePlan"
+            },
+            "type": "array"
+          },
+          "reference_buildings": {
+            "description": "Emprises des bâtiments existants importées comme contours de référence (S20.2).",
+            "items": {
+              "$ref": "#/$defs/ReferenceBuilding"
+            },
+            "type": "array"
           }
         },
+        "type": "object"
+      },
+      "SiteFeature": {
+        "additionalProperties": false,
+        "description": "Élément du terrain (S20.3/REQ-04), dans le repère du plan.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/SiteFeatureKind"
+          },
+          "label": {
+            "description": "Texte affiché à côté du symbole.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "points": {
+            "description": "Un point (position) ou plusieurs (tracé, contour), en mm.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "rotation_deg": {
+            "description": "Orientation en degrés, sens trigonométrique depuis +X (accès, stationnement posé).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "size_mm": {
+            "description": "Taille en mm (diamètre d'un arbre).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "points"
+        ],
+        "type": "object"
+      },
+      "SiteFeatureKind": {
+        "description": "Nature d'un élément du terrain (S20.3/REQ-04).",
+        "oneOf": [
+          {
+            "const": "access",
+            "description": "Accès au terrain depuis la voie : flèche au point donné, orientée par `rotation_deg`.",
+            "type": "string"
+          },
+          {
+            "const": "parking",
+            "description": "Place de stationnement : rectangle de 2,5 × 5 m au point donné, ou contour dessiné.",
+            "type": "string"
+          },
+          {
+            "const": "fence",
+            "description": "Clôture : ligne brisée.",
+            "type": "string"
+          },
+          {
+            "const": "tree",
+            "description": "Arbre : cercle de `size_mm` de diamètre (4 m par défaut).",
+            "type": "string"
+          },
+          {
+            "const": "water",
+            "description": "Raccordement à l'eau potable : point de branchement, ou tracé depuis le réseau.",
+            "type": "string"
+          },
+          {
+            "const": "electricity",
+            "description": "Raccordement à l'électricité.",
+            "type": "string"
+          },
+          {
+            "const": "sewer",
+            "description": "Raccordement à l'assainissement.",
+            "type": "string"
+          },
+          {
+            "const": "telecom",
+            "description": "Raccordement aux télécommunications.",
+            "type": "string"
+          },
+          {
+            "const": "gas",
+            "description": "Raccordement au gaz.",
+            "type": "string"
+          }
+        ]
+      },
+      "SitePlan": {
+        "additionalProperties": false,
+        "description": "Vue de plan de masse (S20.3) : parcelle, bâti projeté et existant, éléments du terrain,\naltitudes, nord ; retraits cotés sur demande.",
+        "properties": {
+          "id": {
+            "description": "Identifiant stable (sert d'identifiant de vue).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Nom affiché.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "scale": {
+            "description": "Dénominateur de l'échelle (200 pour 1:200).",
+            "format": "uint32",
+            "maximum": 100000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "setbacks": {
+            "description": "Retraits aux limites cotés (`siteplan.setback_dims`), calculés à la lecture.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "scale"
+        ],
         "type": "object"
       }
     },

@@ -80,7 +80,7 @@ impl T {
     fn lambert(&mut self) -> Value {
         self.ok(
             "site.georef.set",
-            json!({"crs": "EPSG:2154", "base_point": {"e": 651200.5, "n": 6862300.25, "h": 35.2}, "true_north_deg": 12}),
+            json!({"crs": "EPSG:2154", "base_point": {"e": 651200.5, "n": 6862300.25, "h": 35.2}, "grid_north_deg": 12}),
         )
     }
 }
@@ -90,22 +90,51 @@ fn req01_reglage_enregistre() {
     let mut t = T::new();
     let out = t.lambert();
     assert_eq!(out["georef"]["crs"], "EPSG:2154");
-    assert_eq!(out["georef"]["true_north_deg"], json!(12.0));
+    assert_eq!(out["georef"]["grid_north_deg"], json!(12.0));
     let g = t.ok("site.georef.get", json!({}));
     assert_eq!(
         g["georef"]["base_point"],
         json!({"e": 651200.5, "n": 6862300.25, "h": 35.2})
     );
     assert!(g.get("suggested").is_none());
-    // Le nord du terrain suit celui de la géoréférence.
-    assert_eq!(t.ok("site.get", json!({}))["north_deg"], json!(12.0));
+    // Une seule position géographique : `site.geo` (comme l'import cadastre), altitude au
+    // niveau 0 ; le nord géographique du terrain n'est pas touché.
+    let site = &t.ws.docs[&t.doc].project.site;
+    assert_eq!(
+        site.geo,
+        Some(plancraft_model::GeoReference {
+            crs: "EPSG:2154".into(),
+            origin: [651_200_500.0, 6_862_300_250.0],
+            grid_north_deg: Some(12.0),
+        })
+    );
+    assert_eq!(site.level0_ngf, Some(35_200.0));
+    assert_eq!(site.north_deg, None);
     // Casse indifférente ; angle ramené dans [0, 360).
     let out = t.ok(
         "site.georef.set",
-        json!({"crs": "epsg:3946", "base_point": {"e": 1, "n": 2}, "true_north_deg": -10}),
+        json!({"crs": "epsg:3946", "base_point": {"e": 1, "n": 2}, "grid_north_deg": -10}),
     );
     assert_eq!(out["georef"]["crs"], "EPSG:3946");
-    assert_eq!(out["georef"]["true_north_deg"], json!(350.0));
+    assert_eq!(out["georef"]["grid_north_deg"], json!(350.0));
+}
+
+/// Une position posée par l'import cadastre (S20.2), sans orientation, se lit comme une
+/// géoréférence qui suit le quadrillage.
+#[test]
+fn position_du_cadastre_lue() {
+    let mut t = T::new();
+    t.ws.docs.get_mut(&t.doc).unwrap().project.site.geo = Some(plancraft_model::GeoReference {
+        crs: "EPSG:2154".into(),
+        origin: [851_000_000.0, 6_695_000_000.0],
+        grid_north_deg: None,
+    });
+    let g = t.ok("site.georef.get", json!({}));
+    assert_eq!(
+        g["georef"],
+        json!({"crs": "EPSG:2154", "base_point": {"e": 851000.0, "n": 6695000.0}, "grid_north_deg": 0.0})
+    );
+    assert!(g.get("suggested").is_none());
 }
 
 #[test]
@@ -138,7 +167,7 @@ fn req06_code_inconnu() {
     let e = t
         .run(
             "site.georef.set",
-            json!({"crs": "EPSG:99999", "base_point": {"e": 0, "n": 0}, "true_north_deg": 0}),
+            json!({"crs": "EPSG:99999", "base_point": {"e": 0, "n": 0}, "grid_north_deg": 0}),
         )
         .unwrap_err();
     assert_eq!(e.code, "unknown_crs");
@@ -146,7 +175,7 @@ fn req06_code_inconnu() {
     let e = t
         .run(
             "site.georef.set",
-            json!({"crs": "EPSG:2154", "base_point": {"e": 0, "n": 0}, "true_north_deg": 400}),
+            json!({"crs": "EPSG:2154", "base_point": {"e": 0, "n": 0}, "grid_north_deg": 400}),
         )
         .unwrap_err();
     assert_eq!(e.code, "invalid_input");
@@ -158,12 +187,12 @@ fn req07_annulation() {
     t.lambert();
     t.ok(
         "site.georef.set",
-        json!({"crs": "EPSG:3946", "base_point": {"e": 1, "n": 2}, "true_north_deg": 0}),
+        json!({"crs": "EPSG:3946", "base_point": {"e": 1, "n": 2}, "grid_north_deg": 0}),
     );
     t.ok("history.undo", json!({}));
     let g = t.ok("site.georef.get", json!({}));
     assert_eq!(g["georef"]["crs"], "EPSG:2154");
-    assert_eq!(t.ok("site.get", json!({}))["north_deg"], json!(12.0));
+    assert_eq!(t.ok("site.get", json!({}))["level0_ngf_m"], json!(35.2));
     t.ok("history.undo", json!({}));
     assert!(t.ok("site.georef.get", json!({})).get("georef").is_none());
     t.ok("history.redo", json!({}));

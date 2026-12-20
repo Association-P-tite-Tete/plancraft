@@ -376,7 +376,7 @@ fn s12_13_req04_dxf_georeference() {
     assert_eq!(e.code, "no_georef");
     t.ok(
         "site.georef.set",
-        json!({"crs": "EPSG:2154", "base_point": {"e": 651200, "n": 6862300}, "true_north_deg": 90}),
+        json!({"crs": "EPSG:2154", "base_point": {"e": 651200, "n": 6862300}, "grid_north_deg": 90}),
     );
     let (out, text) = t.export(json!({"georeferenced": true}));
     assert_eq!(out["units"], "m");
