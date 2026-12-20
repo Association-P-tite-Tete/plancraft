@@ -74,6 +74,18 @@
       "story": "S01.7"
     },
     {
+      "name": "bcf.export",
+      "check": "example",
+      "reason": "Lit ou écrit un fichier : les exemples sont rejoués sans système de fichiers.",
+      "story": "S12.11"
+    },
+    {
+      "name": "bcf.import",
+      "check": "example",
+      "reason": "Lit ou écrit un fichier : les exemples sont rejoués sans système de fichiers.",
+      "story": "S12.11"
+    },
+    {
       "name": "block.delete",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
@@ -636,6 +648,12 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S12.8"
+    },
+    {
+      "name": "issue.open",
+      "check": "example",
+      "reason": "Demande une remarque existante : les exemples sont rejoués sur un projet neuf.",
+      "story": "S12.11"
     },
     {
       "name": "kitchen.appliance.delete",

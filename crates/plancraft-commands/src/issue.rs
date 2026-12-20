@@ -18,7 +18,9 @@ use serde::{Deserialize, Serialize};
 use crate::file::Nothing;
 use crate::project::Workspace;
 use crate::view3d::{CameraPose, DEFAULT_VIEW_3D};
-use crate::{codes, CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry, Session};
+use crate::{
+    codes, CommandError, CommandInfo, Done, Example, Inverse, Mutation, Query, Registry, Session,
+};
 
 /// Type et statut d'une remarque créée.
 const DEFAULT_TYPE: &str = "Issue";
@@ -60,6 +62,10 @@ impl CommandInfo for IssueRestore {
     const NAME: &'static str = "issue.restore";
     const SUMMARY_KEY: &'static str = "issue-restore-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "issues": []}"#,
+        output: r#"{}"#,
+    }];
 }
 impl Mutation<Workspace> for IssueRestore {
     fn run(&self, input: RestoreInput, ws: &mut Workspace) -> Result<Done<Nothing>, CommandError> {
@@ -124,6 +130,10 @@ impl CommandInfo for IssueCreate {
         "asset_not_found",
         "invalid_input",
     ];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "title": "Linteau à vérifier", "object_ids": [], "comment": "Portée à confirmer."}"#,
+        output: r#"{"issue_id": "01a24f84-4c00-7000-8000-000000000003", "ifc_guids": []}"#,
+    }];
 }
 impl Mutation<Workspace> for IssueCreate {
     fn run(
@@ -271,6 +281,10 @@ impl CommandInfo for IssueList {
     const NAME: &'static str = "issue.list";
     const SUMMARY_KEY: &'static str = "issue-list-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{"issues": []}"#,
+    }];
 }
 impl Query<Workspace> for IssueList {
     fn run(&self, input: DocInput, ws: &Workspace) -> Result<ListOutput, CommandError> {

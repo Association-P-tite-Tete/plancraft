@@ -3782,6 +3782,21 @@ Sortie :
 
 Erreurs : `asset_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
 
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command issue.create '{"comment":"Portée à confirmer.","object_ids":[],"title":"Linteau à vérifier"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "ifc_guids": [],
+  "issue_id": "01a24f84-4c00-7000-8000-000000000003"
+}
+```
+
 Schéma : [`commands/issue.create.schema.json`](commands/issue.create.schema.json)
 
 ### `issue.list`
@@ -3805,6 +3820,20 @@ Sortie :
 | `issues` | tableau de IssueSummary | oui |  |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command issue.list '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "issues": []
+}
+```
 
 Schéma : [`commands/issue.list.schema.json`](commands/issue.list.schema.json)
 
@@ -3856,6 +3885,18 @@ Sortie :
 Aucun champ.
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command issue.restore '{"issues":[]}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
 
 Schéma : [`commands/issue.restore.schema.json`](commands/issue.restore.schema.json)
 
