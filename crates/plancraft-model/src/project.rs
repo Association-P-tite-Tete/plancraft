@@ -1084,6 +1084,9 @@ pub struct Roof {
     /// Fenêtres de toit (S15.1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub windows: Vec<RoofWindow>,
+    /// Charpente (S15.2) : paramètres seuls, pièces calculées à la lecture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub framing: Option<Framing>,
 }
 
 /// Type d'un côté de toiture (S15.1).
@@ -1163,6 +1166,82 @@ pub struct RoofWindow {
     /// Hauteur dans la pente, en mm.
     #[schemars(range(min = 1.0))]
     pub height: f64,
+}
+
+/// Système de charpente (S15.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FramingSystem {
+    /// Traditionnelle : sablières, faîtière, pannes intermédiaires, chevrons.
+    Traditional,
+    /// Fermettes industrielles en W.
+    Trusses,
+}
+
+/// Section d'une pièce de bois, en mm : largeur (épaisseur vue de dessus) et hauteur.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TimberSection {
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
+}
+
+/// Sections saisies par type de pièce (S15.2) ; absente : section par défaut du logiciel (non
+/// dimensionnée).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FramingSections {
+    /// Sablière.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_plate: Option<TimberSection>,
+    /// Faîtière.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ridge: Option<TimberSection>,
+    /// Panne intermédiaire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purlin: Option<TimberSection>,
+    /// Chevron.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rafter: Option<TimberSection>,
+    /// Arêtier.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hip: Option<TimberSection>,
+    /// Noue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub valley: Option<TimberSection>,
+    /// Chevêtre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trimmer: Option<TimberSection>,
+    /// Arbalétrier de fermette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_chord: Option<TimberSection>,
+    /// Entrait de fermette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bottom_chord: Option<TimberSection>,
+    /// Diagonale de fermette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub web: Option<TimberSection>,
+}
+
+/// Charpente d'une toiture (S15.2). Aucune section n'est dimensionnée par le logiciel : elles
+/// doivent être validées par un professionnel.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Framing {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub system: FramingSystem,
+    /// Entraxe des chevrons ou des fermettes, en mm.
+    #[schemars(range(min = 1.0))]
+    pub spacing: f64,
+    /// Portée horizontale maximale des chevrons entre deux appuis (sablière, pannes, faîtière),
+    /// en mm ; absente : 3 000.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purlin_span: Option<f64>,
+    #[serde(default)]
+    pub sections: FramingSections,
 }
 
 /// Forme de métré (S17.2) : polygone fermé (surface en m²) ou polyligne ouverte (longueur en ml,

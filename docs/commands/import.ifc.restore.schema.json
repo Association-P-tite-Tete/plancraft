@@ -988,6 +988,176 @@
         ],
         "type": "object"
       },
+      "Framing": {
+        "additionalProperties": false,
+        "description": "Charpente d'une toiture (S15.2). Aucune section n'est dimensionnée par le logiciel : elles\ndoivent être validées par un professionnel.",
+        "properties": {
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "purlin_span": {
+            "description": "Portée horizontale maximale des chevrons entre deux appuis (sablière, pannes, faîtière),\nen mm ; absente : 3 000.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sections": {
+            "$ref": "#/$defs/FramingSections",
+            "default": {}
+          },
+          "spacing": {
+            "description": "Entraxe des chevrons ou des fermettes, en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "system": {
+            "$ref": "#/$defs/FramingSystem"
+          }
+        },
+        "required": [
+          "id",
+          "system",
+          "spacing"
+        ],
+        "type": "object"
+      },
+      "FramingSections": {
+        "additionalProperties": false,
+        "description": "Sections saisies par type de pièce (S15.2) ; absente : section par défaut du logiciel (non\ndimensionnée).",
+        "properties": {
+          "bottom_chord": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Entrait de fermette."
+          },
+          "hip": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Arêtier."
+          },
+          "purlin": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Panne intermédiaire."
+          },
+          "rafter": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chevron."
+          },
+          "ridge": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Faîtière."
+          },
+          "top_chord": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Arbalétrier de fermette."
+          },
+          "trimmer": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chevêtre."
+          },
+          "valley": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Noue."
+          },
+          "wall_plate": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sablière."
+          },
+          "web": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Diagonale de fermette."
+          }
+        },
+        "type": "object"
+      },
+      "FramingSystem": {
+        "description": "Système de charpente (S15.2).",
+        "oneOf": [
+          {
+            "const": "traditional",
+            "description": "Traditionnelle : sablières, faîtière, pannes intermédiaires, chevrons.",
+            "type": "string"
+          },
+          {
+            "const": "trusses",
+            "description": "Fermettes industrielles en W.",
+            "type": "string"
+          }
+        ]
+      },
       "FrontKind": {
         "description": "Type d'une façade de meuble (S10.1).",
         "enum": [
@@ -1892,6 +2062,17 @@
             },
             "type": "array"
           },
+          "framing": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Framing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Charpente (S15.2) : paramètres seuls, pièces calculées à la lecture."
+          },
           "id": {
             "description": "Identifiant stable (UUID v7).",
             "format": "uuid",
@@ -2641,6 +2822,27 @@
           "name",
           "category",
           "points"
+        ],
+        "type": "object"
+      },
+      "TimberSection": {
+        "additionalProperties": false,
+        "description": "Section d'une pièce de bois, en mm : largeur (épaisseur vue de dessus) et hauteur.",
+        "properties": {
+          "height": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "width": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "width",
+          "height"
         ],
         "type": "object"
       },
