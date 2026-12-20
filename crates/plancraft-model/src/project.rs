@@ -240,6 +240,9 @@ pub struct Project {
     /// le reste du projet est la variante courante.
     #[serde(default, skip_serializing_if = "crate::variant::Variants::is_empty")]
     pub variants: crate::variant::Variants,
+    /// Réglages d'accrochage (S24.18) : modes actifs, pas de grille et d'angle.
+    #[serde(default, skip_serializing_if = "crate::snap::SnapSettings::is_default")]
+    pub snap: crate::snap::SnapSettings,
     /// Données d'outils tiers, conservées sans être interprétées.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extensions: Extensions,
@@ -1000,6 +1003,9 @@ pub struct Level {
     /// sous les objets du niveau, dans l'ordre (le premier tout en dessous).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub underlays: Vec<Underlay>,
+    /// Repères de construction (S24.18) : droites d'aide au dessin, jamais imprimées.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guides: Vec<crate::snap::Guide>,
     /// Formes de métré du niveau (S17.2) : surfaces et longueurs dessinées pour métrer ce que le
     /// modèle ne contient pas (ragréage, saignée, tranchée). Elles ne sont pas des objets du
     /// bâtiment : seuls les métrés et la vue Métrés les montrent.
@@ -2599,6 +2605,7 @@ impl Project {
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
                 underlays: Vec::new(),
+                guides: Vec::new(),
                 takeoff_shapes: Vec::new(),
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
@@ -2633,6 +2640,7 @@ impl Project {
             imported_items: Vec::new(),
             issues: Vec::new(),
             variants: crate::variant::Variants::default(),
+            snap: Default::default(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
         }

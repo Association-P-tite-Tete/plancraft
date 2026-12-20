@@ -2031,6 +2031,42 @@
       ],
       "type": "object"
     },
+    "Guide": {
+      "additionalProperties": false,
+      "description": "Repère de construction (REQ-08) : droite infinie passant par `from`, de direction unitaire\n`direction`. Jamais imprimé ni exporté (REQ-09).",
+      "properties": {
+        "direction": {
+          "description": "Direction unitaire `[dx, dy]`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "from": {
+          "description": "Point de passage `[x, y]`, en millimètres dans le repère du niveau.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "from",
+        "direction"
+      ],
+      "type": "object"
+    },
     "HingeSide": {
       "description": "Extrémité du tableau côté paumelles (ou côté logement d'une porte à galandage).",
       "oneOf": [
@@ -2629,6 +2665,13 @@
           "format": "double",
           "minimum": 0.0,
           "type": "number"
+        },
+        "guides": {
+          "description": "Repères de construction (S24.18) : droites d'aide au dessin, jamais imprimées.",
+          "items": {
+            "$ref": "#/$defs/Guide"
+          },
+          "type": "array"
         },
         "id": {
           "description": "Identifiant stable du niveau (UUID v7).",
@@ -5459,6 +5502,85 @@
         }
       ]
     },
+    "SnapModes": {
+      "additionalProperties": false,
+      "description": "Modes d'accrochage actifs (REQ-01) ; par défaut tous sauf la grille.",
+      "properties": {
+        "angle": {
+          "default": true,
+          "type": "boolean"
+        },
+        "endpoint": {
+          "default": true,
+          "type": "boolean"
+        },
+        "ghost": {
+          "default": true,
+          "type": "boolean"
+        },
+        "grid": {
+          "default": false,
+          "type": "boolean"
+        },
+        "guide": {
+          "default": true,
+          "type": "boolean"
+        },
+        "intersection": {
+          "default": true,
+          "type": "boolean"
+        },
+        "midpoint": {
+          "default": true,
+          "type": "boolean"
+        },
+        "perpendicular": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "SnapSettings": {
+      "additionalProperties": false,
+      "description": "Réglages d'accrochage du projet (REQ-02, REQ-12).",
+      "properties": {
+        "angle_deg": {
+          "default": 15.0,
+          "description": "Pas des angles contraints, en degrés (1 à 90).",
+          "format": "double",
+          "maximum": 90.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "grid_mm": {
+          "default": 100.0,
+          "description": "Pas de la grille, en millimètres (au moins 1 mm).",
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "grid_visible": {
+          "default": false,
+          "description": "La vue dessine la grille.",
+          "type": "boolean"
+        },
+        "modes": {
+          "$ref": "#/$defs/SnapModes",
+          "default": {
+            "angle": true,
+            "endpoint": true,
+            "ghost": true,
+            "grid": false,
+            "guide": true,
+            "intersection": true,
+            "midpoint": true,
+            "perpendicular": true
+          }
+        }
+      },
+      "type": "object"
+    },
     "Stair": {
       "additionalProperties": false,
       "description": "Escalier paramétrique entre deux niveaux (S04.3). Seuls les paramètres sont enregistrés :\nhauteur à monter, marches et contrôles se recalculent quand les niveaux bougent.",
@@ -6663,6 +6785,10 @@
     "site": {
       "$ref": "#/$defs/Site",
       "description": "Terrain du projet (S20.1) : contour de la parcelle, nord, altitudes NGF ; absent : aucun\nterrain saisi."
+    },
+    "snap": {
+      "$ref": "#/$defs/SnapSettings",
+      "description": "Réglages d'accrochage (S24.18) : modes actifs, pas de grille et d'angle."
     },
     "variants": {
       "$ref": "#/$defs/Variants",

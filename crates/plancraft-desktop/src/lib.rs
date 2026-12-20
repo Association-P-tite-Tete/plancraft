@@ -264,6 +264,8 @@ pub struct Desktop {
     shared_seen: Option<ActiveTool>,
     /// Poignée en cours de glissement (S24.1/REQ-19).
     drag: Option<handles::Drag>,
+    /// Alt maintenu : accrochages suspendus (S24.18/REQ-07).
+    snap_suspended: bool,
     /// Clé du résumé de chaque commande (journal, S14.11).
     summaries: BTreeMap<String, String>,
     /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
@@ -347,6 +349,7 @@ impl Desktop {
             frame: None,
             shared_seen: None,
             drag: None,
+            snap_suspended: false,
         }
     }
 
@@ -941,7 +944,25 @@ impl Desktop {
         t.close_tolerance = SNAP_PX / k;
         if let (Some(level), Ok(d)) = (self.active_level(), self.ws().doc(&doc)) {
             t.snap_targets = wall_snap_targets(&d.project, level);
+            // S24.18 : réglages d'accrochage du projet et repères du niveau.
+            t.snap_settings = Some(d.project.snap.clone());
+            t.guides = d
+                .project
+                .levels
+                .iter()
+                .find(|l| l.id == level)
+                .map(|l| {
+                    l.guides
+                        .iter()
+                        .map(|g| plancraft_render::snap::GuideLine {
+                            from: g.from,
+                            direction: g.direction,
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
         }
+        t.suspended = self.snap_suspended;
         Ok(Some(t))
     }
 
@@ -1012,6 +1033,8 @@ impl Desktop {
                     if let Ok(Some(fresh)) = self.gesture_tool(id) {
                         if let Tool::Gesture(t) = &mut self.tool {
                             t.snap_targets = fresh.snap_targets;
+                            t.snap_settings = fresh.snap_settings;
+                            t.guides = fresh.guides;
                         }
                     }
                 }
@@ -1429,6 +1452,43 @@ impl Desktop {
         Ok(())
     }
 
+    /// Bascule la grille (`grid`) ou l'accrochage d'angle, par `snap.set` (annulable).
+    fn toggle_snap(&mut self, grid: bool) -> Result<(), UiError> {
+        let doc = self.doc_or_err()?;
+        let current = self.execute("snap.get", json!({ "doc": doc }))?;
+        let input = if grid {
+            let on = !current["grid_visible"].as_bool().unwrap_or(false);
+            json!({ "doc": doc, "grid_visible": on, "modes": { "grid": on } })
+        } else {
+            let on = !current["modes"]["angle"].as_bool().unwrap_or(true);
+            json!({ "doc": doc, "modes": { "angle": on } })
+        };
+        self.execute("snap.set", input)?;
+        if let Tool::Gesture(t) = &mut self.tool {
+            let ws = self.workspace.lock().unwrap_or_else(|e| e.into_inner());
+            if let Ok(d) = ws.doc(&doc) {
+                t.snap_settings = Some(d.project.snap.clone());
+            }
+        }
+        Ok(())
+    }
+
+    /// Alt enfoncé (`true`) ou relâché : suspend les accrochages du geste (S24.18/REQ-07).
+    pub fn set_snap_suspended(&mut self, on: bool) {
+        self.snap_suspended = on;
+        if let Tool::Gesture(t) = &mut self.tool {
+            t.suspended = on;
+        }
+    }
+
+    /// Mode d'accroche du curseur du geste en cours (S24.18/REQ-04).
+    pub fn snapped(&self) -> Option<(plancraft_render::snap::SnapKind, [f64; 2])> {
+        match &self.tool {
+            Tool::Gesture(t) => t.snapped().map(|k| (k, t.cursor())),
+            _ => None,
+        }
+    }
+
     /// Poignée en cours de glissement.
     pub fn dragging(&self) -> Option<&handles::Drag> {
         self.drag.as_ref()
@@ -1701,6 +1761,10 @@ impl Desktop {
     /// Touche pour l'outil en cours : `Enter`, `Escape`, `Backspace` ou un caractère (longueur
     /// tapée). Échap avec l'outil Sélection vide la sélection.
     pub fn key(&mut self, key: &str) -> Result<(), UiError> {
+        // F9 : grille (affichée et accrochée) ; F10 : angles contraints (S24.18).
+        if matches!(key, "F9" | "F10") {
+            return self.toggle_snap(key == "F9");
+        }
         if self.sheet_key(key) {
             return Ok(());
         }
@@ -1902,10 +1966,36 @@ impl Desktop {
                     path: (!e.path.is_empty()).then(|| e.path.clone()),
                 }
             })?;
+        // Aides au dessin (S24.18) : grille, repères du niveau, symbole d'accroche.
+        let (snap, guides) = ws
+            .doc(&doc)
+            .map(|d| {
+                let level = frame.level;
+                let guides: Vec<plancraft_render::snap::GuideLine> = d
+                    .project
+                    .levels
+                    .iter()
+                    .filter(|l| Some(l.id) == level)
+                    .flat_map(|l| &l.guides)
+                    .map(|g| plancraft_render::snap::GuideLine {
+                        from: g.from,
+                        direction: g.direction,
+                    })
+                    .collect();
+                (d.project.snap.clone(), guides)
+            })
+            .unwrap_or_default();
         drop(ws);
+        if snap.grid_visible {
+            frame.draw_grid(snap.grid_mm);
+        }
+        frame.draw_guides(&guides);
         frame.draw_selection(&selection);
         if preview.len() >= 2 {
             frame.draw_preview(&preview);
+        }
+        if let Some((kind, p)) = self.snapped() {
+            frame.draw_snap_marker(kind, p);
         }
         self.frame = Some(frame);
         Ok(self.frame.as_ref().map(|f| &f.image))

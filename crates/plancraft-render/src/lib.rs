@@ -22,6 +22,7 @@ pub mod export;
 pub mod export3d;
 pub mod gpu;
 pub mod gpu3d;
+pub mod grid;
 pub mod hatch;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod hd;
@@ -47,6 +48,7 @@ pub mod section;
 pub mod sheet;
 pub mod site;
 pub mod siteplan;
+pub mod snap;
 pub mod svg;
 pub mod takeoff;
 pub mod text;

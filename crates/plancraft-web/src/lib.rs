@@ -264,6 +264,10 @@ impl App {
                 d.pan_px(number(args, "dx")?, number(args, "dy")?)?;
                 Value::Null
             }
+            "web_snap_suspend" => {
+                d.set_snap_suspended(args.get("on").and_then(Value::as_bool).unwrap_or(false));
+                Value::Null
+            }
             "web_key" => {
                 d.key(text(args, "key")?)?;
                 Value::Null
