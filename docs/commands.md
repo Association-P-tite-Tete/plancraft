@@ -49,6 +49,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cadastre (`cadastre.*`) | [`cadastre.search`](#cadastresearch) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
+| Rapports d'incident (`crash.*`) | [`crash.report`](#crashreport) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Lucarnes (`dormer.*`) | [`dormer.create`](#dormercreate), [`dormer.delete`](#dormerdelete), [`dormer.update`](#dormerupdate) |
@@ -57,6 +58,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
 | Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf) |
+| Fichiers (`file.*`) | [`file.open_any`](#fileopen_any) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
@@ -85,6 +87,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
+| Reprise après plantage (`recovery.*`) | [`recovery.discard`](#recoverydiscard), [`recovery.list`](#recoverylist), [`recovery.open`](#recoveryopen) |
 | Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
 | Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.list`](#rooflist), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace) |
@@ -1030,6 +1033,34 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/command.sequence.schema.json`](commands/command.sequence.schema.json)
+
+## Rapports d'incident (`crash.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `crash.report` | read | Liste les rapports d'incident écrits sur cet ordinateur (rien n'est envoyé). |
+
+### `crash.report`
+
+**read** : Liste les rapports d'incident écrits sur cet ordinateur (rien n'est envoyé).
+
+- En bref : entrée `{}` ; sortie `{reports: [{path, created_at, version}], issue_url}` ; rapports `crash/<ms>.txt` écrits par le crochet de panique de l'application et de la CLI (version, système, message nettoyé, pile d'appel sans chemins, 50 dernières commandes sans arguments), du plus récent au plus ancien ; `issue_url` : formulaire de ticket prérempli (version, système), le rapport est joint à la main ; rien n'est envoyé ; lecture seule
+- Story : S25.10
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `issue_url` | texte | oui | Formulaire de ticket à préremplir pour signaler (le rapport est joint à la main). |
+| `reports` | tableau de CrashReport | oui | Rapports écrits sur cet ordinateur, du plus récent au plus ancien. Rien n'est envoyé. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/crash.report.schema.json`](commands/crash.report.schema.json)
 
 ## Cotes (`dimension.*`)
 
@@ -2716,6 +2747,42 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `sheet_not_found`.
 
 Schéma : [`commands/export.pdf.schema.json`](commands/export.pdf.schema.json)
+
+## Fichiers (`file.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `file.open_any` | session | Ouvre un projet ou importe un fichier selon son format, reconnu par son contenu. |
+
+### `file.open_any`
+
+**session** : Ouvre un projet ou importe un fichier selon son format, reconnu par son contenu.
+
+- En bref : entrée `{path, doc?}` ; sortie `{action: "opened" | "imported", format_id, doc, command, already_open?, created?, result}` ; format reconnu par les premiers octets, puis par l'extension pour un fichier texte (`plancraft_io::registry::detect`) ; `.plancraft` → `project.open` (document déjà ouvert depuis ce chemin : rendu tel quel, `already_open: true`) ; DXF, DWG → `import.dxf`, PDF et images → `underlay.import` (niveau actif de la vue plan), glTF, OBJ → `import.model` (nom du fichier, licence à donner : `license_required` sinon) ; sans `doc`, un import crée d'abord un projet vide nommé d'après le fichier (`created: true`) ; `format_unknown` (`name`) si rien ne reconnaît le fichier, `format_not_supported` (`name`, `format_id`) pour un format reconnu sans lecture livrée (IFC, E57, projet JSON) ; annulation : celle de la commande appelée, enregistrée dans l'historique
+- Story : S25.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte ou `null` | non | Projet ouvert où importer. Sans lui, un fichier d'import crée d'abord un projet vide nommé d'après le fichier. |
+| `path` | texte | oui | Chemin du fichier : projet `.plancraft` ou fichier à importer (DXF, DWG, PDF, image, glTF, OBJ). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `action` | `opened`, `imported` | oui |  |
+| `already_open` | booléen | non | Vrai si le projet était déjà ouvert : rien n'a été relu (REQ-04). |
+| `command` | texte | oui | Commande appelée (`project.open`, `import.dxf`, `underlay.import`, `import.model`). |
+| `created` | booléen | non | Vrai si un projet vide a été créé pour recevoir l'import. |
+| `doc` | texte | oui | Document ouvert ou qui a reçu l'import. |
+| `format_id` | texte | oui | Format reconnu, identifiant du registre (`plancraft`, `dxf`, `pdf_underlay`…). |
+| `result` | valeur JSON | oui | Sortie de la commande appelée. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `file_not_found`, `format_not_supported`, `format_unknown`, `invalid_input`, `io_error`, `level_not_found`.
+
+Schéma : [`commands/file.open_any.schema.json`](commands/file.open_any.schema.json)
 
 ## Types de planchers (`floortype.*`)
 
@@ -6989,6 +7056,85 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `proposal_not_found`, `render_unavailable`, `view_not_found`.
 
 Schéma : [`commands/proposal.preview.schema.json`](commands/proposal.preview.schema.json)
+
+## Reprise après plantage (`recovery.*`)
+
+Récupérations écrites par `autosave.tick`, proposées au démarrage après un arrêt non propre (marque `session.lock` du stockage de l'application). Seule `recovery.list` est un outil MCP.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `recovery.discard` | session | Abandonne une récupération : elle est rangée dans les archives datées du projet. |
+| `recovery.list` | read | Liste les récupérations de projets et dit si la session précédente s'est mal terminée. |
+| `recovery.open` | session | Ouvre une récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier. |
+
+### `recovery.discard`
+
+**session** : Abandonne une récupération : elle est rangée dans les archives datées du projet.
+
+- En bref : entrée `{project_id}` ; sortie `{archived_as}` ; la récupération devient une archive datée du projet (sans rétention), jamais effacée ; `archive.restore` la rouvre ; `recovery_not_found`
+- Story : S25.10
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `project_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `archived_as` | texte | oui | Archive datée où la récupération a été rangée (`archive.restore` la rouvre). |
+
+Erreurs : `command_not_found`, `invalid_input`, `io_error`, `recovery_not_found`.
+
+Schéma : [`commands/recovery.discard.schema.json`](commands/recovery.discard.schema.json)
+
+### `recovery.list`
+
+**read** : Liste les récupérations de projets et dit si la session précédente s'est mal terminée.
+
+- En bref : entrée `{}` ; sortie `{items: [{project_id, name, path?, saved_at?, newer_than_file, unreadable?}], unclean_exit}` ; une fiche `recoveries/<project_id>.json` (chemin d'origine) accompagne chaque récupération ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
+- Story : S25.10
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `items` | tableau de RecoveryItem | oui |  |
+| `unclean_exit` | booléen | oui | La session précédente ne s'est pas terminée normalement (marque de session trouvée). |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/recovery.list.schema.json`](commands/recovery.list.schema.json)
+
+### `recovery.open`
+
+**session** : Ouvre une récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier.
+
+- En bref : entrée `{project_id}` ; sortie `{doc, warnings}` ; ouvre la récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier ; `recovery_unreadable` (`folder` : dossier du stockage qui la contient, gardée) ; `recovery_not_found` ; annulation : `project.close`
+- Story : S25.10
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `project_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document ouvert depuis la récupération, modifié et lié au fichier d'origine. |
+| `warnings` | tableau de Warning | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`, `recovery_not_found`, `recovery_unreadable`.
+
+Schéma : [`commands/recovery.open.schema.json`](commands/recovery.open.schema.json)
 
 ## Rendus haute définition (`render.*`)
 

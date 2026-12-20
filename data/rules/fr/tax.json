@@ -1,0 +1,351 @@
+{
+  "comment": "Pack France, domaine tax (S18.7) : taux de TVA des travaux et mention du client. Résumés reformulés. Relues le 19 décembre 2026 : vérifiées.",
+  "rules": [
+    {
+      "id": "fr.tax.standard_rate",
+      "country": "FR",
+      "domain": "tax",
+      "summary": {
+        "fr": "Taux normal de la TVA : 20 %. Il s'applique aux travaux qui ne remplissent pas les conditions d'un taux réduit.",
+        "en": "Standard VAT rate: 20%. It applies to works that do not meet the conditions of a reduced rate."
+      },
+      "versions": [
+        {
+          "valid_from": "2014-01-01",
+          "parameters": {
+            "rate": {
+              "value": 20,
+              "unit": "%"
+            }
+          },
+          "source": {
+            "text": "Code général des impôts",
+            "article": "278",
+            "version": "version issue de la loi n° 2012-1510 du 29 décembre 2012, art. 68 (en vigueur au 2014-01-01)",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000026950057",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "CGI consolidé en PDF de codes.droit.org (dernière modification 2026-11-21, issu de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2014-01-01",
+          "parameters": {
+            "rate": 20
+          }
+        },
+        {
+          "name": "en 2020",
+          "date": "2020-06-01",
+          "parameters": {
+            "rate": 20
+          }
+        },
+        {
+          "name": "aujourd'hui",
+          "date": "2026-12-19",
+          "parameters": {
+            "rate": 20
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.tax.renovation_rate",
+      "country": "FR",
+      "domain": "tax",
+      "summary": {
+        "fr": "TVA à 10 % sur les travaux d'amélioration, de transformation, d'aménagement et d'entretien de locaux d'habitation achevés depuis plus de deux ans, sauf la part des équipements ménagers ou mobiliers et des gros équipements listés par arrêté. Le taux normal s'applique aux travaux qui, sur deux ans au plus, produisent un immeuble neuf ou augmentent la surface de plancher de plus de 10 %, ainsi qu'au nettoyage, aux espaces verts et à la fourniture ou la pose d'une chaudière pouvant utiliser des combustibles fossiles (son entretien reste à 10 %).",
+        "en": "10% VAT on improvement, conversion, fitting-out and maintenance works on dwellings completed more than two years ago, except the share of household or furniture equipment and of large equipment listed by decree. The standard rate applies to works that, over two years at most, produce a new building or increase the floor area by more than 10%, and to cleaning, green spaces and the supply or installation of a boiler able to burn fossil fuels (its maintenance stays at 10%)."
+      },
+      "versions": [
+        {
+          "valid_from": "2025-03-01",
+          "parameters": {
+            "rate": {
+              "value": 10,
+              "unit": "%"
+            },
+            "min_building_age_years": {
+              "value": 2,
+              "unit": "year"
+            },
+            "max_floor_area_increase_pct": {
+              "value": 10,
+              "unit": "%"
+            },
+            "works_period_years": {
+              "value": 2,
+              "unit": "year"
+            },
+            "excluded_works": {
+              "value": [
+                "new_building",
+                "floor_area_increase_over_limit",
+                "cleaning",
+                "green_spaces",
+                "fossil_fuel_boiler"
+              ]
+            },
+            "excluded_supplies": {
+              "value": [
+                "household_or_furniture_equipment",
+                "large_equipment_listed_by_decree"
+              ]
+            }
+          },
+          "source": {
+            "text": "Code général des impôts",
+            "article": "279-0 bis (1, 2 et 2 bis)",
+            "version": "version issue de la loi n° 2025-127 du 14 février 2025, art. 32 (V) ; exclusion des chaudières à combustibles fossiles appliquée depuis le 2025-03-01 d'après impots.gouv.fr (date d'effet à confirmer)",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000051215062",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "CGI consolidé en PDF de codes.droit.org (dernière modification 2026-11-21, issu de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403) ; date d'effet : impots.gouv.fr, fiche « Quel taux de TVA appliquer pour les travaux réalisés dans les logements ? » (modifiée le 2026-10-14)"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2025-03-01",
+          "parameters": {
+            "rate": 10,
+            "min_building_age_years": 2,
+            "excluded_works": [
+              "new_building",
+              "floor_area_increase_over_limit",
+              "cleaning",
+              "green_spaces",
+              "fossil_fuel_boiler"
+            ]
+          }
+        },
+        {
+          "name": "surface augmentée de 10 % au plus",
+          "date": "2026-12-19",
+          "parameters": {
+            "max_floor_area_increase_pct": 10,
+            "works_period_years": 2
+          }
+        },
+        {
+          "name": "en 2027",
+          "date": "2027-06-01",
+          "parameters": {
+            "rate": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.tax.energy_renovation_rate",
+      "country": "FR",
+      "domain": "tax",
+      "summary": {
+        "fr": "TVA à 5,5 % sur les prestations de rénovation énergétique de locaux achevés depuis au moins deux ans et affectés à l'habitation à la fin des travaux : pose, installation, adaptation ou entretien de matériaux, équipements ou systèmes qui économisent l'énergie ou utilisent une énergie renouvelable en améliorant l'isolation thermique, le chauffage et la ventilation, ou la production d'eau chaude sanitaire. Un arrêté précise les prestations et les performances exigées. Le taux normal s'applique aux prestations qui, sur deux ans au plus, produisent un immeuble neuf ou augmentent la surface de plancher de plus de 10 %, et à celles qui comprennent une chaudière pouvant utiliser des combustibles fossiles. Depuis la loi de finances pour 2026, les pompes à chaleur air/air qui remplissent des critères de performance et de durabilité sont comprises.",
+        "en": "5.5% VAT on energy renovation services in premises completed at least two years ago and used as housing once the works are done: laying, installing, adapting or maintaining materials, equipment or systems that save energy or use renewable energy by improving thermal insulation, heating and ventilation, or domestic hot water production. A ministerial order sets the services and required performance. The standard rate applies to services that, over two years at most, produce a new building or increase the floor area by more than 10%, and to those including a boiler able to burn fossil fuels. Since the 2026 finance act, air-to-air heat pumps meeting performance and durability criteria are included."
+      },
+      "versions": [
+        {
+          "valid_from": "2025-03-01",
+          "parameters": {
+            "rate": {
+              "value": 5.5,
+              "unit": "%"
+            },
+            "min_building_age_years": {
+              "value": 2,
+              "unit": "year"
+            },
+            "max_floor_area_increase_pct": {
+              "value": 10,
+              "unit": "%"
+            },
+            "works_period_years": {
+              "value": 2,
+              "unit": "year"
+            },
+            "scopes": {
+              "value": [
+                "thermal_insulation",
+                "heating_ventilation",
+                "domestic_hot_water"
+              ]
+            },
+            "excluded_works": {
+              "value": [
+                "new_building",
+                "floor_area_increase_over_limit",
+                "fossil_fuel_boiler"
+              ]
+            }
+          },
+          "source": {
+            "text": "Code général des impôts",
+            "article": "278-0 bis A (I, III et III bis)",
+            "version": "version issue de la loi n° 2026-103 du 19 février 2026, art. 92 (pompes à chaleur air/air ajoutées, date d'effet à confirmer) ; exclusion des chaudières à combustibles fossiles appliquée depuis le 2025-03-01 d'après impots.gouv.fr",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053545596",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "CGI consolidé en PDF de codes.droit.org (dernière modification 2026-11-21, issu de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403)"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2025-03-01",
+          "parameters": {
+            "rate": 5.5,
+            "min_building_age_years": 2,
+            "excluded_works": [
+              "new_building",
+              "floor_area_increase_over_limit",
+              "fossil_fuel_boiler"
+            ]
+          }
+        },
+        {
+          "name": "trois domaines de travaux",
+          "date": "2026-12-19",
+          "parameters": {
+            "scopes": [
+              "thermal_insulation",
+              "heating_ventilation",
+              "domestic_hot_water"
+            ],
+            "max_floor_area_increase_pct": 10
+          }
+        },
+        {
+          "name": "en 2027",
+          "date": "2027-06-01",
+          "parameters": {
+            "rate": 5.5,
+            "works_period_years": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.tax.client_statement",
+      "country": "FR",
+      "domain": "tax",
+      "summary": {
+        "fr": "Pour un taux réduit de travaux, le client certifie lui-même, sur le devis ou la facture de l'entreprise, que les conditions sont remplies ; cette mention remplace les anciennes attestations (formulaires 1300-SD et 1301-SD). Pour le taux de 10 %, il certifie que les locaux sont à usage d'habitation, achevés depuis plus de deux ans, et que les travaux ne produisent pas d'immeuble neuf et n'augmentent pas la surface de plancher de plus de 10 % ; pour 5,5 %, il certifie en plus qu'il s'agit de rénovation énergétique. L'entreprise conserve un exemplaire à l'appui de sa comptabilité. Le client garde le sien et les factures jusqu'au 31 décembre de la cinquième année suivant les travaux (10 %) ou l'émission des factures (5,5 %). Il doit le complément de taxe si ses mentions sont inexactes de son fait.",
+        "en": "For a reduced works rate, the client certifies on the contractor's quote or invoice that the conditions are met; this statement replaces the former certificates (forms 1300-SD and 1301-SD). For the 10% rate the client certifies that the premises are used as housing, completed more than two years ago, and that the works neither produce a new building nor increase the floor area by more than 10%; for 5.5% the client also certifies that they are energy renovation works. The contractor keeps one copy with its accounts. The client keeps theirs and the invoices until 31 December of the fifth year after the works (10%) or after the invoices are issued (5.5%), and owes the additional tax if their statements are wrong through their own fault."
+      },
+      "versions": [
+        {
+          "valid_from": "2025-03-01",
+          "parameters": {
+            "carriers": {
+              "value": [
+                "quote",
+                "invoice"
+              ]
+            },
+            "certified_by": {
+              "value": "client"
+            },
+            "items_reduced_10": {
+              "value": [
+                "housing_use",
+                "completed_over_2_years",
+                "no_new_building",
+                "floor_area_increase_max_10_pct"
+              ]
+            },
+            "items_reduced_5_5": {
+              "value": [
+                "housing_use",
+                "completed_over_2_years",
+                "no_new_building",
+                "floor_area_increase_max_10_pct",
+                "energy_renovation_works"
+              ]
+            },
+            "retention_years": {
+              "value": 5,
+              "unit": "year"
+            },
+            "retention_from_10": {
+              "value": "works_completion"
+            },
+            "retention_from_5_5": {
+              "value": "invoice_issue"
+            },
+            "replaced_forms": {
+              "value": [
+                "1300-SD",
+                "1301-SD"
+              ]
+            }
+          },
+          "source": {
+            "text": "Code général des impôts",
+            "article": "279-0 bis (3) et 278-0 bis A (IV)",
+            "version": "279-0 bis dans sa version issue de la loi n° 2025-127 du 14 février 2025 (art. 32), 278-0 bis A dans sa version issue de la loi n° 2026-103 du 19 février 2026 ; date d'effet de la suppression des attestations à confirmer (2025-02-16, lendemain de la publication, ou 2025-03-01 selon impots.gouv.fr) ; modèles de mention : BOI-LETTRE-000280 du 2026-09-09",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000051215062",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "CGI consolidé en PDF de codes.droit.org (dernière modification 2026-11-21, issu de Légifrance) ; Légifrance refuse les lectures automatiques (HTTP 403) ; impots.gouv.fr et BOFiP (BOI-TVA-LIQ-30-20-90-40 § 85, BOI-LETTRE-000280) pour la mention"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        }
+      ],
+      "cases": [
+        {
+          "name": "premier jour de la version (seuil)",
+          "date": "2025-03-01",
+          "parameters": {
+            "carriers": [
+              "quote",
+              "invoice"
+            ],
+            "certified_by": "client"
+          }
+        },
+        {
+          "name": "quatre éléments pour 10 %, cinq pour 5,5 %",
+          "date": "2026-12-19",
+          "parameters": {
+            "items_reduced_10": [
+              "housing_use",
+              "completed_over_2_years",
+              "no_new_building",
+              "floor_area_increase_max_10_pct"
+            ],
+            "items_reduced_5_5": [
+              "housing_use",
+              "completed_over_2_years",
+              "no_new_building",
+              "floor_area_increase_max_10_pct",
+              "energy_renovation_works"
+            ]
+          }
+        },
+        {
+          "name": "conservation cinq ans",
+          "date": "2027-06-01",
+          "parameters": {
+            "retention_years": 5,
+            "retention_from_10": "works_completion",
+            "retention_from_5_5": "invoice_issue"
+          }
+        }
+      ]
+    }
+  ]
+}
