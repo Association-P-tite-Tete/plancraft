@@ -110,6 +110,36 @@
       "story": "S14.5"
     },
     {
+      "name": "boxing.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "boxing.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "boxing.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "boxing.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "boxing.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
       "name": "cadastre.search",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
@@ -150,6 +180,12 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S05.1"
+    },
+    {
+      "name": "crash.report",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S25.10"
     },
     {
       "name": "dimension.auto",
@@ -222,6 +258,36 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S15.1"
+    },
+    {
+      "name": "dropceiling.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "dropceiling.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "dropceiling.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "dropceiling.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "dropceiling.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
     },
     {
       "name": "elec.circuit.assign",
@@ -432,6 +498,12 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S11.3"
+    },
+    {
+      "name": "file.open_any",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S25.9"
     },
     {
       "name": "floortype.create",
@@ -1164,6 +1236,24 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S13.2"
+    },
+    {
+      "name": "recovery.discard",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S25.10"
+    },
+    {
+      "name": "recovery.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S25.10"
+    },
+    {
+      "name": "recovery.open",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S25.10"
     },
     {
       "name": "render.image",

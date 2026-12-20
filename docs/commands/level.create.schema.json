@@ -187,6 +187,69 @@
         ],
         "type": "object"
       },
+      "Boxing": {
+        "additionalProperties": false,
+        "description": "Coffrage ou retombée de plafond (S04.6/REQ-03, REQ-04) : section rectangulaire `width` ×\n`height` filée le long d'un tracé, sous le plafond porteur.",
+        "properties": {
+          "against": {
+            "$ref": "#/$defs/BoxingAgainst"
+          },
+          "height": {
+            "description": "Hauteur de la section en mm (retombée sous le plafond).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "points": {
+            "description": "Tracé en mm dans le repère du niveau (au moins deux points).",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "minItems": 2,
+            "type": "array"
+          },
+          "width": {
+            "description": "Largeur de la section en mm (en plan).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "points",
+          "width",
+          "height",
+          "against"
+        ],
+        "type": "object"
+      },
+      "BoxingAgainst": {
+        "description": "Appui d'un coffrage (S04.6).",
+        "oneOf": [
+          {
+            "const": "wall",
+            "description": "Dans l'angle d'un mur et du plafond : le tracé suit la face du mur, le coffrage est à sa\ngauche ; deux faces vues (dessous et côté).",
+            "type": "string"
+          },
+          {
+            "const": "ceiling",
+            "description": "Sous le plafond, centré sur le tracé (retombée) ; trois faces vues.",
+            "type": "string"
+          }
+        ]
+      },
       "Cabinet": {
         "additionalProperties": false,
         "description": "Meuble de cuisine (S10.1) : caisson paramétrique. Repère local : origine au centre de\nl'emprise, au sol ; +y = devant (façades).",
@@ -558,6 +621,67 @@
             "type": "string"
           }
         ]
+      },
+      "DropCeiling": {
+        "additionalProperties": false,
+        "description": "Faux plafond (S04.6/REQ-01) : surface horizontale suspendue à `height` au-dessus du plancher\nfini, sur une pièce (contour suivi) ou un contour libre.",
+        "properties": {
+          "height": {
+            "description": "Hauteur de la sous-face en mm depuis le plancher fini (hauteur sous plafond de la zone).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "polygon": {
+            "description": "Contour couvert (anneaux remplis pair-impair), en mm dans le repère du niveau ; pour une\npièce, copie de son contour à la dernière modification.",
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "room_id": {
+            "description": "Pièce couverte : le contour suit la pièce tant qu'elle existe.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thickness": {
+            "description": "Épaisseur en mm (plaque et ossature).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "type_id": {
+            "description": "Matériau de la sous-face (liste des matériaux) ; absent : plaque de plâtre.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "polygon",
+          "height",
+          "thickness"
+        ],
+        "type": "object"
       },
       "ElecAnchor": {
         "additionalProperties": false,
@@ -2635,6 +2759,17 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "boxings": {
+        "description": "Coffrages (S04.6), pour rétablir un niveau supprimé.",
+        "items": {
+          "$ref": "#/$defs/Boxing"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "cabinets": {
         "description": "Meubles de cuisine (S10.1), pour rétablir un niveau supprimé.",
         "items": {
@@ -2649,6 +2784,17 @@
       "doc": {
         "description": "Document visé.",
         "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "drop_ceilings": {
+        "description": "Faux plafonds (S04.6), pour rétablir un niveau supprimé.",
+        "items": {
+          "$ref": "#/$defs/DropCeiling"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "electrical_devices": {

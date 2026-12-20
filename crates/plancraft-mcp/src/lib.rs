@@ -206,6 +206,7 @@ impl PlanCraftServer {
 
     /// Exécute une commande du registre avec l'origine `mcp`.
     pub fn execute(&self, name: &str, input: Value) -> Result<Value, CommandError> {
+        interface_only(name)?;
         let mut ws = self.ws();
         self.registry
             .execute_from(name, input, &mut ws, Origin::Mcp)
@@ -219,6 +220,7 @@ impl PlanCraftServer {
         input: Value,
         progress: Arc<dyn Progress>,
     ) -> Result<Value, CommandError> {
+        interface_only(name)?;
         let mut ws = self.ws();
         ws.set_progress(Some(progress));
         let result = self
@@ -242,6 +244,8 @@ impl PlanCraftServer {
 
     /// Un outil par commande du registre, triés par nom (REQ-01).
     pub fn tools(&self) -> Vec<Tool> {
+        // Les commandes réservées à l'interface n'ont pas d'outil (S25.10 : `recovery.list`
+        // seulement côté MCP).
         let list = self
             .execute("command.list", json!({}))
             .expect("command.list est toujours disponible");
@@ -250,6 +254,7 @@ impl PlanCraftServer {
             .into_iter()
             .flatten()
             .filter_map(|c| c["name"].as_str())
+            .filter(|name| interface_only(name).is_ok())
             .filter_map(|name| self.tool(name))
             .collect()
     }
@@ -958,5 +963,15 @@ pub async fn serve_http_with(
         app = app.merge(wk);
     }
     axum::serve(listener, app).await?;
+    Ok(())
+}
+
+/// Refuse une commande réservée à l'interface, comme une commande inconnue (S25.10).
+fn interface_only(name: &str) -> Result<(), CommandError> {
+    if plancraft_commands::recovery::INTERFACE_ONLY.contains(&name) {
+        return Err(
+            CommandError::new(plancraft_commands::codes::COMMAND_NOT_FOUND).param("name", name),
+        );
+    }
     Ok(())
 }

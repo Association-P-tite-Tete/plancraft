@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les coffrages avec leur longueur, leurs faces vues et leur altitude.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "BoxingAgainst": {
+        "description": "Appui d'un coffrage (S04.6).",
+        "oneOf": [
+          {
+            "const": "wall",
+            "description": "Dans l'angle d'un mur et du plafond : le tracé suit la face du mur, le coffrage est à sa\ngauche ; deux faces vues (dessous et côté).",
+            "type": "string"
+          },
+          {
+            "const": "ceiling",
+            "description": "Sous le plafond, centré sur le tracé (retombée) ; trois faces vues.",
+            "type": "string"
+          }
+        ]
+      },
+      "ListedBoxing": {
+        "properties": {
+          "against": {
+            "$ref": "#/$defs/BoxingAgainst"
+          },
+          "boxing_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "face_area_m2": {
+            "description": "Surface des faces vues en m² (dessous et côtés).",
+            "format": "double",
+            "type": "number"
+          },
+          "height": {
+            "format": "double",
+            "type": "number"
+          },
+          "length_m": {
+            "description": "Longueur du tracé en m.",
+            "format": "double",
+            "type": "number"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "outline": {
+            "description": "Emprise en plan, un rectangle par segment.",
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "width": {
+            "format": "double",
+            "type": "number"
+          },
+          "z": {
+            "description": "Altitudes `[bas, haut]` au-dessus du plancher fini, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "boxing_id",
+          "level_id",
+          "points",
+          "width",
+          "height",
+          "against",
+          "length_m",
+          "face_area_m2",
+          "z",
+          "outline"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "boxings": {
+        "items": {
+          "$ref": "#/$defs/ListedBoxing"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "boxings"
+    ],
+    "title": "BoxingListOutput",
+    "type": "object"
+  },
+  "title": "boxing.list"
+}
