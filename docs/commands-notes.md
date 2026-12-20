@@ -46,6 +46,11 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 - En bref : entrée `{trade?, tools?}` ; sortie `{commands: [{name, kind, summary_key, tools?}], tools?}` triées par nom ; `tools` : outils de l'interface qui exécutent la commande `{id, trade, icon, rank, level, shortcut?, defaults?, gesture, host?, fills}` (S14.9, S24.1) ; `gesture` : `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle` ou `apply` ; `fills` : champs du schéma d'entrée remplis par le geste ; avec `tools: true`, la sortie ajoute la liste plate des outils `{command, id, …}` triée par métier puis rang, absent si aucun ; `trade` ne garde que les commandes ayant un outil de ce métier (`structure`, `openings`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions`, `layout`)
 - Story : S02.1, S14.9, S24.1
 
+## command.audit
+
+- En bref : entrée `{names?, checks?}` ; sortie `{commands: [{name, missing: [{check, detail, excepted}]}], total, failing}` ; contrôles `example`, `example_run` (sortie validée contre le schéma), `error_key` et `summary` (fr, en), `mode` (`data/modes/marks.json`), `inverse` (exemple puis inverse : projet identique) ; manques admis listés dans `data/registry/audit_exceptions.json` (raison et story de suivi obligatoires) ; `plancraft docs audit --check` échoue en CI sur tout manque hors exceptions
+- Story : S26.5
+
 ## command.describe
 
 - En bref : entrée `{name}` ; sortie `{name, kind, summary_key, input_schema, output_schema, errors, long_running, examples, confirms}` ; `confirms` : points de validation `{id, question_key, choices: [{id, label_key}], default, preview}` (S02.7)
@@ -867,8 +872,14 @@ l'affichage, sur le total exact.
 - Hauteur : sans plafond défini, hauteur sous plafond du niveau, avec `height_assumed` ; partie sous le seuil `min_height` : `reason.height_below_min`.
 - `warnings` : `rule_unverified` (avec `rule_id`), `rule_missing_for_country` (surfaces au sol seules, sans `habitable_mm2`), `height_assumed` et `room_not_closed` (avec `room_id`) ; une pièce non fermée reste listée, hors des totaux.
 - `phase` : pièces recalculées avec les murs de la phase (S16.1) ; un mur démoli disparaît en `projected`.
-- Erreurs : `doc_not_found`, `level_not_found`
-- Story : S05.2
+- `method` (S23.4) : méthode du pack de la juridiction du projet (`fr.habitable` par défaut en France, `fr.carrez`, `fr.plancher`) ; la sortie rappelle `method: {id, label_key, reference}` pour l'en-tête des tableaux ; `habitable_mm2` est alors la surface selon cette méthode. Chaque méthode est une règle du domaine `surface` décrite par ses paramètres (`min_height`, `deductions`, `excluded`), déclarée dans le manifeste du pack (`surface_methods`) : aucun code propre au pays. Un pack sans méthode : surface habitable, sans `method`.
+- Erreurs : `doc_not_found`, `level_not_found`, `unknown_method` (méthode absente du pack)
+- Story : S05.2, S23.4
+
+## surface.methods.list
+
+- En bref : entrée `{doc}` ; sortie `{methods: [{id, label_key, reference, default}]}` : méthodes du pack de la juridiction du projet (celles du parent pour une région qui n'en déclare pas) ; lecture seule
+- Story : S23.4
 
 # Domaine lot : Lots
 
@@ -1228,9 +1239,9 @@ projet en a plusieurs (`2.C3`).
 
 ## elec.list
 
-- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}], links?: [{link_id, control_id, target_id, assembly}], warnings?}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` = circuit qui alimente l'appareil (S08.3) ; `symbol_set` = jeu de symboles du pays du projet ; `links` = liaisons de commande dont un appareil est listé, avec le montage du point (S08.2) ; `warnings` porte `elec_light_without_control` pour chaque point lumineux listé sans commande ; un filtre inconnu donne une liste vide
+- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}], links?: [{link_id, control_id, target_id, assembly}], warnings?}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` = circuit qui alimente l'appareil (S08.3) ; `symbol_set` = jeu de symboles de la convention graphique du projet (`locale.graphic_conventions`, déclarée par le pack ; jeu français à défaut, S23.5) ; `links` = liaisons de commande dont un appareil est listé, avec le montage du point (S08.2) ; `warnings` porte `elec_light_without_control` pour chaque point lumineux listé sans commande, et `symbol_fallback {set, kind}` pour chaque type listé dont le symbole manque au jeu actif (symbole français utilisé, S23.5) ; un filtre inconnu donne une liste vide
 - Erreurs : `doc_not_found`
-- Story : S08.1, S08.2, S08.3
+- Story : S08.1, S08.2, S08.3, S23.5
 
 ## elec.link
 
@@ -1423,9 +1434,10 @@ objets au sol ne s'accrochent pas.
 
 ## library.search
 
-- En bref : entrée `{query, language?}` ; objets dont le nom ou les mots-clés contiennent tous les mots de la recherche (sans accents ni majuscules) ; sans `language`, cherche dans toutes les langues ; sortie `{items}` comme `library.list`
+- En bref : entrée `{query, lang?, category?}` ; objets dont le nom ou les mots-clés, dans **n'importe quelle langue livrée**, contiennent tous les mots de la recherche (sans accents ni majuscules) : « bathtub » trouve la baignoire en interface française ; `lang` = langue des noms rendus (celle de l'interface, français par défaut), elle ne restreint pas la recherche (`language`, ancien nom, reste accepté) ; sortie `{items}` comme `library.list`, chaque objet avec `matched_lang` (langue qui correspond, celle de l'interface d'abord)
+- Chaque objet du catalogue a nom, mots-clés et description en français et en anglais (`library-item-<id>`, `-keywords`, `-description` dans `locales/<langue>/library.ftl`) ; un manque fait échouer la CI
 - Erreurs : aucune propre
-- Story : S14.4
+- Story : S14.4, S22.9
 
 ## library.thumbnail
 
@@ -1547,8 +1559,8 @@ du niveau, ou du niveau au-dessus).
 
 ## plumb.check
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`)
-- Story : S09.2
+- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`) ; une règle de pente sans maximum ne produit pas de `slope_high` ; une règle de diamètre sans minimum par appareil (`sizing: to_verify`) ne produit pas de `diameter_small` et ajoute l'avertissement `diameter_to_verify` (aussi en sortie de `plumb.pipe.create` et `plumb.pipe.update`, qui ne proposent alors pas de diamètre)
+- Story : S09.2, S18.6
 
 # Domaine kitchen : Cuisine
 
@@ -1868,6 +1880,13 @@ cartouche : S11.2.
 - `scale` : échelle effective ; `window` : partie du dessin visible dans le cadre ; `clipped` : le dessin déborde du cadre et y est rogné ; `missing` : l'élévation ou la coupe posée a été supprimée (cadre vide).
 - Story : S11.1
 
+## sheet.table.move
+
+- En bref : entrée `{doc, table_id, position: [x, y]}` (coin haut gauche, mm papier, arrondi au 0,1 mm) ; sortie `{table_id, position}` ; annulation `sheet.restore`
+- Erreurs : `table_not_found` (tableau posé nulle part, projet inchangé) ; `invalid_input` (`/position` hors de la feuille)
+- L'éditeur de feuilles du bureau l'appelle une seule fois au relâchement d'un tableau glissé ; il pose les vues par `viewport.add` et les nomenclatures par `schedule.place` au point cliqué
+- Story : S24.11
+
 # Domaine viewport : Fenêtres de vue
 
 Fenêtres de vue (S11.1) : une vue enregistrée (S06.6, dessinée en plan avec son niveau, ses
@@ -2015,6 +2034,18 @@ seront filtrés et habillés selon elle avec les phases d'objets (E16).
 - En bref : image PNG d'une vue pour une IA ; entrée `{doc, view?: "plan"|view_id, level_id?, bbox?, object_ids?, width?, height?, labels?}` ; sortie `{png_base64, width, height, scale, level_id, bbox}` ; taille par défaut 1024 × 768, 4096 pixels de côté au plus ; cadrage sur la zone, sur les objets (leur niveau par défaut) ou, sans l'un ni l'autre, sur tout le niveau ; `labels: true` superpose en bleu l'identifiant court de chaque objet visible ; par MCP, l'image est aussi rendue en contenu image du résultat ; `view` peut être l'identifiant d'une élévation (S06.3) ou d'une coupe (S06.4) : dessin cadré en entier, sans grille ; `view` peut aussi être l'identifiant d'une feuille (S11.1) : toute la feuille au 1:1 en mm papier (`scale` `1:1`, `bbox` `[0, 0, largeur, hauteur]`), image aux proportions du papier, grand côté de 2048 pixels par défaut ; `view: "3d"` rend la vue 3D (S06.2) en perspective avec ombres, `scale: "perspective"`, depuis la caméra de la vue ou, avec `object_ids` ou `bbox`, cadrée automatiquement dessus ; `level_id` n'y montre que ce niveau ; commande enregistrée avec le rendu (`plancraft_render::command::registry`), pas dans le registre sans GPU
 - Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `object_not_found`, `image_too_large`, `render_unavailable` (aucun adaptateur graphique, même logiciel)
 - Story : S02.4, S06.2 (vue `3d`)
+
+## view.app
+
+- En bref : vue du projet dans le client IA (extension MCP Apps) ; entrée `{doc, mode?: "plan"|"3d", level_id?, image?: bool, width?, height?}` ; sortie `{resource_uri, doc, mode, level_id?, image_png?, summary}` ; `resource_uri` = `ui://plancraft/view`, ressource d'interface HTML autonome (type `text/html;profile=mcp-app`, sans réseau, CSP stricte) que l'outil MCP désigne dans `_meta.ui.resourceUri` ; `summary` résume le projet dans sa langue (niveaux, murs, ouvertures, pièces) ; `image: true` (par défaut) rend aussi l'image PNG de la vue (comme `view.render`) ; par MCP, un client qui déclare l'extension `io.modelcontextprotocol/ui` reçoit le résumé seul (la vue demande ses images par `view.render`), un autre client l'image et le résumé en contenu ; la vue ne passe que par des outils : `view.render`, `view.plan.pick`, `view.3d.pick`, `view.3d.orbit` (glisser en 3D) et `selection.set`, puis transmet l'objet cliqué à l'agent (`ui/update-model-context`) ; CLI : image PNG en base64 seulement ; lecture seule
+- Erreurs : `doc_not_found`, `level_not_found`, `image_too_large`, `render_unavailable`
+- Story : S02.8
+
+## view.plan.pick
+
+- En bref : entrée `{doc, view?: "plan"|view_id, level_id?, pixel: [x, y], viewport?: [largeur, hauteur]}` (1 024 × 768 par défaut, comme `view.render`) ; sortie `{object_id?, category?, point}` : l'objet sous le pixel d'une image de `view.render` rendue avec les mêmes `view`, `level_id` et taille (même cadrage), à 4 pixels près, le plus récent dessiné en cas de recouvrement (un mur passe devant la pièce qu'il borde) ; `category` = catégorie dessinée (`wall`, `opening`, `room`…) ; `point` = point cliqué en mm ; rien hors des objets ; sans GPU ; enregistrée avec le rendu
+- Erreurs : `doc_not_found`, `view_not_found`, `level_not_found`, `image_too_large`
+- Story : S02.8
 
 ## view.export
 
@@ -2208,6 +2239,44 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 - Validation : la CI valide l'export du projet de référence contre `data/ids/export-ifc.ids` (IDS 1.0) et calcule chaque forme avec un outil libre (`scripts/ci/check_ifc.py`)
 - Story : S12.2
 
+## issue.create
+
+- En bref : entrée `{doc, title, description?, object_ids?, comment?, author?, snapshot_asset_id?}` ; sortie `{issue_id, ifc_guids}` ; inverse : `issue.restore`
+- Remarque de type `Issue`, statut `Open`, un point de vue : caméra de la vue 3D du document, objets `object_ids` (la sélection du document par défaut) désignés par leur GlobalId IFC (celui de `export.ifc`), capture facultative (ressource PNG ou JPEG déjà chargée)
+- Story : S12.11
+
+## issue.list
+
+- En bref : entrée `{doc}` ; sortie `{issues: [{issue_id, title, status, topic_type, author, created_at, comments, viewpoints, object_ids, missing_guids}]}` ; lecture seule
+- `object_ids` : objets du projet retrouvés par leur GlobalId ; `missing_guids` : GlobalId sans objet dans le projet (gardés)
+- Story : S12.11
+
+## issue.open
+
+- En bref : entrée `{doc, issue_id, viewpoint_id?}` ; sortie `{view_id, camera, object_ids, missing_guids}` ; état d'affichage, sans annulation
+- La vue 3D `3d` reprend la caméra du point de vue (premier par défaut ; point visé à 10 m dans la direction de visée, angle de champ) et la sélection devient les objets liés
+- Story : S12.11
+
+## issue.restore
+
+- En bref : inverse commun des commandes de remarques : remet la liste complète des remarques
+- Story : S12.11
+
+## bcf.export
+
+- En bref : entrée `{doc, path, topic_ids?}` ; sortie `{path, topics, bytes}` ; lecture seule
+- BCF 3.0 (spécification publique BCF-XML de buildingSMART) : `bcf.version`, `project.bcfp`, `extensions.xml` (types et statuts employés), un dossier par sujet (`markup.bcf`, points de vue `.bcfv`, captures). Caméras en mètres dans le repère de l'IFC exporté ; objets sélectionnés par GlobalId IFC
+- Validation : la CI valide l'export du projet de référence contre les schémas XSD BCF 3.0 et le relit avec une bibliothèque BCF libre tierce (`scripts/ci/check_bcf.py`)
+- Story : S12.11
+
+## bcf.import
+
+- En bref : entrée `{doc, path}` ; sortie `{topics, linked, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`
+- Sujets, commentaires, points de vue (caméra perspective ou orthogonale, sélection) et captures (PNG, JPEG : ressources du projet). Un sujet de même GUID qu'une remarque existante la remplace. GlobalId sans objet dans le projet : remarque gardée, avertissement (REQ-05)
+- Ignorés : lignes, plans de coupe, images posées, couleurs, documents joints, extraits de modèle
+- BCF 2.1 et autres versions : `unsupported_version` (structure différente) ; archive ou XML illisible : `invalid_bcf`
+- Story : S12.11
+
 ## export.dxf
 
 - En bref : entrée `{doc, view_id? | sheet_id?, level_id?, path, format?: dxf|dwg, version?: "R2013"}` ; sortie `{path, entities, layers, version, units}` ; lecture seule, tâche longue par MCP
@@ -2239,6 +2308,26 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 - Erreurs : `level_not_found`, `io_error`
 - Story : S12.5
 
+## export.usdz
+
+- En bref : entrée `{doc, path, scale?, max_bytes?, levels?, phase?}` ; sortie `{path, bytes, texture_reductions?}` ; lecture seule, tâche longue par MCP
+- Même scène, mêmes matériaux et même repère que `export.gltf` (mètres, axe +y) ; couche USDA `scene.usda` en tête du paquet, textures sous `textures/`, fichiers non compressés alignés sur 64 octets
+- `scale` : 1 par défaut (grandeur réelle), 50 pour une maquette au 1:50 ; le GLB de la même scène reste disponible par `export.gltf`
+- `max_bytes` : 25 Mo par défaut ; les textures sont réduites de moitié tant que le paquet dépasse ; `texture_reductions` compte les réductions
+- Erreurs : `level_not_found`, `invalid_input` (échelle nulle ou négative), `export_too_large` (trop lourd même textures au plus petit), `io_error`
+- Story : S12.14
+
+## export.print3d
+
+- En bref : entrée `{doc, path, format: "stl"|"3mf", scale, min_wall_mm?, levels?}` ; sortie `{path, objects: [{name, level_id, kind, triangles, size_mm}], warnings?}` ; lecture seule, tâche longue par MCP
+- Un objet par niveau (murs percés de leurs baies et niches, planchers sans leurs trémies) et un par toiture (pans et pignons) : `kind` vaut `level` ou `roof` ; chaque objet est un maillage fermé et orienté, uni par booléens 3D (Manifold)
+- `scale` : dénominateur de l'échelle (100 pour le 1:100) ; coordonnées en mm de maquette depuis le coin bas de l'ensemble, les niveaux restent superposables
+- `min_wall_mm` (1 mm par défaut) : un mur ou un plancher plus fin à l'échelle est épaissi ; avertissement `{code: "thickened", object_id, from_mm, to_mm}`
+- STL binaire : tous les objets dans un même fichier ; 3MF : un objet nommé par élément, unité millimètre
+- Application de bureau seulement (absente du navigateur)
+- Erreurs : `level_not_found`, `invalid_input` (échelle nulle ou négative, épaisseur minimale négative), `io_error`
+- Story : S12.17
+
 # Domaine file : Fichiers
 
 ## file.open_any
@@ -2261,6 +2350,27 @@ Fichiers d'autres logiciels posés dans le projet ouvert.
 - `underlay_id`, `mm_per_unit`, `offset`, `mm_per_px`, `rotation_deg`, `locked`, `visible` : identifiant et placement imposés (annulation de `underlay.delete`, rejeu)
 - Erreurs : `invalid_dxf` (`reason` : `binary_dxf`, `unreadable_group_codes`, `no_entities_section`, `too_large` : plus de 10 millions de points ou 5 millions d'entités une fois les blocs développés, S26.2), `dwg_converter_missing`, `dwg_conversion_failed`, `level_not_found`, `asset_too_large`
 - Story : S12.4
+
+## import.ifc
+
+- En bref : entrée `{path, mode: new|merge, doc?, level_map?, name?, import_id?}` ; sortie `{doc, import_id, report: {schema, mm_per_unit, by_class: {classe: {read, rebuilt, meshed, skipped}}, levels, walls, slabs, openings, rooms, meshed_objects}}` ; inverse : `project.close` (mode `new`), `import.ifc.restore` (mode `merge`)
+- Lit un fichier IFC4 ou IFC 4.3 au format STEP (lecteur écrit dans le projet) ; coordonnées converties en mm (unité de longueur du projet IFC, préfixes SI et unités converties) et rapportées au repère du bâtiment (sans les décalages de géoréférencement)
+- `mode: "new"` : nouveau projet (nom : `name`, sinon celui du projet IFC, sinon du fichier), sans `doc` ; `mode: "merge"` : dans le projet `doc`. Un étage rejoint le niveau désigné par `level_map` (clé : GlobalId ou nom de l'étage), sinon le niveau existant de même altitude, sinon un nouveau niveau
+- Niveaux : un par `IfcBuildingStorey`, altitude de son placement ; hauteur d'étage jusqu'à l'étage suivant (le dernier : hauteur de ses murs)
+- Murs (`IfcWall`) : contour en plan de la géométrie (extrusion, faces ou triangles) ; une bande droite donne axe, épaisseur et hauteur ; extrémités raccordées à l'axe du mur voisin (angles, T). Cloisons : `PredefinedType` `PARTITIONING`. Mur courbe, en L ou sans bande droite : objet maillé
+- Portes et fenêtres : posées dans le mur percé (`IfcRelFillsElement` puis `IfcRelVoidsElement`), décalage, largeur, hauteur et allège mesurés sur l'ouverture
+- Dalles (`IfcSlab`) : plancher du niveau si le contour est l'emprise des murs, plancher de pièce s'il est celui d'une pièce, libre sinon ; dessus et épaisseur gardés (type de plancher `Plancher importé … mm` créé pour une épaisseur autre que celle du niveau) ; trémies : ouvertures qui percent la dalle. Toiture ou dalle de plus de 600 mm : objet maillé
+- Pièces : détectées depuis les murs, nommées d'après l'`IfcSpace` qui les recouvre (nom, ou nom long si le nom n'est qu'un numéro) ; un espace sans murs autour devient une pièce non fermée à son contour
+- Autres objets (meubles, toitures, escaliers, proxys…) : maillage en ressource `.glb`, article de bibliothèque (catégorie `ifc`, licence `NOASSERTION`, auteur = fichier) posé à sa place. Objet sans géométrie lisible : compté dans `skipped`
+- `import_id` : graine des identifiants créés, notée par l'historique : le rejeu recrée les mêmes objets (le fichier doit rester à son chemin)
+- Erreurs : `invalid_ifc` (avec `line` et `detail`, fichier illisible ou tronqué), `unsupported_schema` (IFC2X3 et autres), `level_not_found` (`level_map`), `invalid_input` (`doc_required`, `doc_not_allowed`)
+- Story : S12.3
+
+## import.ifc.restore
+
+- En bref : entrée `{doc, levels, floor_types, imported_items}` ; sortie `{}` ; inverse : `import.ifc.restore` avec l'état remplacé
+- Annulation d'une fusion `import.ifc` : niveaux, types de planchers et objets importés remis tels quels ; les ressources ajoutées restent dans le projet
+- Story : S12.3
 
 # Domaine underlay : Calques de fond
 
@@ -2709,6 +2819,16 @@ Contrôles qui portent sur le modèle entier.
 - Erreur : `unknown_language` (langue sans catalogue)
 - Story : S22.1
 
+## import.sh3d
+
+- En bref : entrée `{path, furniture?: match|box|skip, name?}` ; sortie `{doc, report: {levels, walls, rooms, openings, furniture: {matched, boxed, skipped}, ignored}}` ; nouveau document (sans annulation), tâche longue par MCP
+- Lecture de l'entrée `Home.xml` de l'archive, d'après la description XML publique du format (centimètres convertis en mm, axe Y inversé) ; les modèles 3D et textures du fichier ne sont pas lus (licences inconnues)
+- Niveaux (altitude, hauteur, épaisseur de plancher), murs (tracé, épaisseur, hauteur ; courbes ramenés à la corde, en pente à leur plus grande hauteur), pièces (nom repris par la pièce détectée qui les recouvre), portes et fenêtres dans le mur le plus proche du même niveau (largeur, hauteur, allège ; fenêtre d'après le nom, sinon allège > 300 mm)
+- Meubles : `match` (défaut) prend l'objet de la bibliothèque désigné par un mot du nom (français ou anglais), de dimensions les plus proches, sinon une boîte aux mêmes dimensions (objet du projet) ; `box` : toujours une boîte ; `skip` : ignorés
+- `ignored` compte ce qui n'est pas repris : murs nuls, portes et fenêtres sans mur, lignes, cotes, textes, caméras…
+- Erreurs : archive ou XML illisible, `Home.xml` absent : `invalid_sh3d` ; `file_not_found`, `io_error`
+- Story : S12.6
+
 ## import.model
 
 - En bref : entrée `{doc, name, category, license: {spdx, author, source_url?}}` et une source : `path` ou `asset_id` ; sortie `{library_item_id, size_mm: [x, y, z], triangles, asset_id}` ; inverse : `library.imported.delete` ; tâche longue par MCP
@@ -2827,7 +2947,7 @@ tel qu'au registre.
 ## snap.get
 
 - En bref : entrée `{doc}` ; sortie `{modes: {endpoint, midpoint, perpendicular, intersection, grid, angle, guide, ghost}, grid_mm, angle_deg, grid_visible}` ; lecture
-- Défauts d'un projet neuf : tous les modes actifs sauf la grille, grille 100 mm, angle 15°, grille masquée ; réglages enregistrés dans le projet (`Project.snap`, format v52)
+- Défauts d'un projet neuf : tous les modes actifs sauf la grille, grille 100 mm, angle 15°, grille masquée ; réglages enregistrés dans le projet (`Project.snap`, format v56)
 - Priorité quand plusieurs accroches sont à portée (8 px) : extrémité, intersection, milieu, perpendiculaire, repère, grille ; sans accroche, l'angle contraint la direction depuis le point précédent ; Alt maintenu suspend tout
 - Story : S24.18
 
@@ -2867,6 +2987,33 @@ tel qu'au registre.
 
 - En bref : entrée `{doc, level_id, guides}` ; sortie `{restored}` ; remet la liste des repères d'un niveau (inverse des `guide.*`)
 - Story : S24.18
+
+## ui.views.list
+
+- En bref : entrée `{doc}` ; sortie `{tabs: [{tab_id, kind, id?, title, pane}], split, ratio, active: {left, right?}}` ; lecture
+- `kind` : `plan`, `3d`, `section`, `elevation` ou `sheet` ; le plan du niveau actif est toujours le premier onglet et ne se ferme pas
+- Onglets de la session, sinon ceux gardés pour ce projet dans les données de l'utilisateur (`ui/tabs/<empreinte du chemin>.json`, projet enregistré seulement), sinon le plan seul ; un onglet dont la vue n'existe plus est retiré (REQ-12)
+- Story : S24.3
+
+## ui.views.open
+
+- En bref : entrée `{doc, view: {kind, id?}, pane?}` ; sortie `{tab_id, title}` ; hors historique (affichage)
+- Une vue déjà ouverte est activée sans second onglet ; `pane: "right"` l'ouvre dans la moitié droite et partage la zone de dessin
+- Erreurs : `view_not_found` (vue absente du projet, onglets inchangés) ; `invalid_input` (`/view/id` manquant pour une coupe, une élévation ou une feuille)
+- Les outils Coupe et Élévation de l'application ouvrent la vue créée par cette commande (REQ-09, REQ-10)
+- Story : S24.3
+
+## ui.views.close
+
+- En bref : entrée `{doc, tab_id}` ; sortie `{tabs}` (onglets restants) ; hors historique, le projet ne change pas
+- Erreurs : `tab_not_found` ; `tab_not_closable` (le plan)
+- Story : S24.3
+
+## ui.views.split
+
+- En bref : entrée `{doc, split, ratio?}` ; sortie `{split, ratio}` ; hors historique
+- `ratio` : part de la moitié gauche, ramenée entre 0,2 et 0,8 ; dans la moitié 3D, la souris pilote `view.3d.orbit` (sans historique)
+- Story : S24.3
 
 # Domaine block : Bibliothèque de l'utilisateur
 
@@ -2924,7 +3071,7 @@ projet.
 
 ## app.language.set
 
-- En bref : entrée `{lang}` (langue livrée : `fr`, `en` ; casse indifférente) ; sortie `{lang}` ; hors historique (préférence de l'utilisateur, `preferences/language.json`) ; pour revenir en arrière, rappeler la commande avec la langue précédente
+- En bref : entrée `{lang}` (langue livrée : `fr`, `en` ; casse indifférente) ; sortie `{lang}` ; hors historique (préférence `language` de l'utilisateur, `preferences/app.json`, S25.2) ; pour revenir en arrière, rappeler la commande avec la langue précédente
 - Les hôtes reprennent la langue tout de suite, sans redémarrer : textes des panneaux, menus, messages d'erreur, étiquettes du plan (cache vidé) ; la langue des documents produits ne change pas (S22.6)
 - Erreur : `unknown_language` (langue non livrée, la langue ne change pas)
 - Story : S22.2
@@ -2933,6 +3080,39 @@ projet.
 
 - En bref : entrée `{}` ; sortie `{lang, available}` ; sans langue choisie, `lang` est la langue livrée la plus proche des langues du système (négociation `fluent-langneg`, `en-GB` → `en`), sinon le français
 - Story : S22.2
+
+# Domaine prefs : Préférences de l'application
+
+Préférences du poste de travail (S25.2), décrites par un schéma unique et rangées dans
+`preferences/app.json` (`{version: 1, values}`) du stockage de l'application, jamais dans le
+projet. `mode.*`, `theme.*` et `app.language.*` lisent et écrivent les mêmes valeurs ; les anciens
+fichiers `preferences/mode.json`, `theme.json`, `language.json` sont repris une fois. Les hôtes
+appliquent au démarrage la sauvegarde automatique (`autosave.configure`). `prefs.set` et
+`prefs.reset` ne sont pas offertes aux agents MCP (outils absents, `command_not_found`) : un agent
+lit les préférences sans régler le poste.
+
+## prefs.schema
+
+- En bref : entrée `{}` ; sortie `{schema, groups: [{id, label_key, keys}]}` ; 15 préférences, chacune avec `default` et `x-plancraft-label` (clé `prefs-<clé>`) ; groupes Général, Unités, Apparence, Sauvegarde, Dessin, Fichiers
+- Story : S25.2
+
+## prefs.get
+
+- En bref : entrée `{keys?}` ; sortie `{values, defaults}` ; `defaults` liste les clés qui ont leur valeur par défaut ; la langue par défaut est la langue livrée la plus proche du système
+- Erreur : `invalid_input` (clé inconnue)
+- Story : S25.2
+
+## prefs.set
+
+- En bref : entrée `{values: {clé: valeur}}` ; sortie `{values, defaults}` des clés écrites ; hors historique et hors projet ; une valeur hors schéma refuse tout l'appel sans rien enregistrer ; mode, thème et langue s'appliquent tout de suite
+- Erreurs : `invalid_input`, `storage_failed` (stockage de l'application indisponible)
+- Story : S25.2
+
+## prefs.reset
+
+- En bref : entrée `{keys?}` (absentes ou vides : toutes) ; remet les clés à leur valeur par défaut ; sortie `{values, defaults}`
+- Erreurs : `invalid_input`, `storage_failed`
+- Story : S25.2
 
 # Domaine theme : Thème et jetons de design
 
@@ -3180,3 +3360,43 @@ désigne la bibliothèque de l'utilisateur (S14.5).
 - Les blocs gardent leurs dimensions intérieures : le contour extérieur devient la face intérieure des murs extérieurs (corps vers l'extérieur) ; deux blocs voisins sont écartés de l'épaisseur de la cloison, posée sur l'axe de l'écart ; les pièces détectées prennent le nom et l'usage de leur bloc ; les blocs convertis quittent l'esquisse ; les murs déjà présents ne changent pas
 - Erreurs : `doc_not_found`, `level_not_found`, `block_not_found`, `blocks_overlap` (paramètre `block_ids` : les blocs en cause), `invalid_polygon`, `walltype_not_found`, `wall_too_short`
 - Story : S13.6
+
+# Domaine sample : Projet d'exemple
+
+Le projet d'exemple (`assets/samples/maison-plain-pied.plancraft`) est une maison de plain-pied
+d'environ 93 m² dessinée par le projet, sous la licence du dépôt et sans objet tiers : murs,
+cloisons, portes et fenêtres, 5 pièces, cotes automatiques, cuisine, électricité et une feuille A3.
+Il est produit par le script `scripts/samples/make_sample.json` (`plancraft-cli run`) ; le test
+`cargo test -p plancraft-cli --test sample` le rejoue et le compare au fichier fourni
+(`PLANCRAFT_UPDATE_SAMPLE=1` pour le régénérer après un changement de format).
+
+## sample.open
+
+- En bref : entrée `{language?}` ; sortie `{doc, project_id}` ; ouvre une copie sans chemin de fichier
+- La copie reçoit un identifiant de projet et des dates propres ; son historique est vide
+- Enregistrer la copie demande un chemin (`project.save` sans `path` : `path_required`) : le fichier fourni reste intact
+- Sans exemple dans la langue demandée, l'exemple français est ouvert
+- Annulation : `project.close`
+- Erreur : `sample_unavailable` (exemple illisible)
+- Story : S25.6
+
+# Domaine tour : Visite guidée
+
+Visite de l'interface en 6 étapes, déclarées dans `data/ui/tour.json` (rail des métiers, vue, barre
+de commande, inspecteur, journal, exporter) ; chaque étape vise une zone marquée `data-tour="<id>"`
+et ses textes sont les clés `tour-*` de `locales/<langue>/tour.ftl`. Composant partagé
+`apps/shared/ui/tour/Tour.svelte`.
+
+## tour.status
+
+- En bref : entrée `{}` ; sortie `{state, step?, offer, steps}` ; `state` = `new`, `done` ou `skipped`
+- `offer` est vrai tant que la visite n'a été ni terminée ni passée : l'écran d'accueil propose alors la visite et le projet d'exemple
+- `steps` : étapes de la visite dans l'ordre, avec `id`, `target`, `title_key` et `body_key`
+- Story : S25.6
+
+## tour.set
+
+- En bref : entrée `{state, step?}` ; sortie `{state}` ; hors historique (préférence de l'utilisateur, rien n'est écrit dans le projet)
+- L'état est gardé dans les données de l'utilisateur (`preferences/tour.json`) ; `new` fait reproposer la visite
+- Erreur : `invalid_input` (`step` hors de 1 au nombre d'étapes)
+- Story : S25.6

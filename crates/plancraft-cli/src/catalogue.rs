@@ -5,10 +5,9 @@
 //! horloge et un aléa fixes.
 
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use plancraft_commands::{i18n, CommandError, Env, Origin, Registry, Workspace};
+use plancraft_commands::{i18n, Registry, Workspace};
 use serde_json::{json, Map, Value};
 
 /// Langue de référence du catalogue (REQ-07).
@@ -22,49 +21,10 @@ pub const SCHEMA_DIR: &str = "commands";
 /// Fichier `.plancraft` montré dans les exemples d'appel.
 pub const EXAMPLE_PROJECT: &str = "maison.plancraft";
 /// Document ouvert pour les exemples.
-pub const EXAMPLE_DOC: &str = "doc-1";
+pub const EXAMPLE_DOC: &str = plancraft_commands::audit::EXAMPLE_DOC;
 
-/// Environnement des exemples : instant et aléa fixes, pour des sorties toujours identiques.
-pub struct ExampleEnv(AtomicU64);
-
-impl Default for ExampleEnv {
-    fn default() -> Self {
-        Self(AtomicU64::new(1))
-    }
-}
-
-impl Env for ExampleEnv {
-    fn now_millis(&self) -> i64 {
-        // 2026-12-07 08:00:00 UTC.
-        1_796_630_400_000
-    }
-    fn random_bytes(&self) -> [u8; 10] {
-        let mut b = [0u8; 10];
-        b[2..].copy_from_slice(&self.0.fetch_add(1, Ordering::SeqCst).to_be_bytes());
-        b
-    }
-}
-
-/// Exécute un exemple sur un espace de travail neuf, avec l'origine `cli`. Une entrée qui vise
-/// le document `doc-1` le trouve ouvert : projet « Maison » créé par `project.new`.
-pub fn run_example(
-    reg: &Registry<Workspace>,
-    name: &str,
-    input: &Value,
-) -> Result<Value, CommandError> {
-    let mut ws = Workspace::new(Arc::new(ExampleEnv::default()));
-    ws.autosave.enabled = false;
-    if input.get("doc").is_some() {
-        reg.execute_from(
-            "project.new",
-            json!({ "name": "Maison" }),
-            &mut ws,
-            Origin::Cli,
-        )?;
-    }
-    reg.execute_from(name, input.clone(), &mut ws, Origin::Cli)
-        .map(|o| o.output)
-}
+/// Environnement des exemples et rejeu d'un exemple : partagés avec `command.audit` (S26.5).
+pub use plancraft_commands::audit::{run_example, ExampleEnv};
 
 /// Textes tenus à la main : début du catalogue, introduction des domaines, remarques.
 #[derive(Debug, Default, Clone, PartialEq)]

@@ -74,9 +74,22 @@
   function alt(e) {
     if (e.key === "Alt") act("web_snap_suspend", { on: e.type === "keydown" });
   }
+
+  // Fenêtre Préférences (S25.2/REQ-13) : Ctrl+, (Cmd+, sur macOS), boîte modale dans la page.
+  let prefsOpen = $state(false);
+
   function keydown(e) {
     if (e.key === "Alt") return alt(e);
     const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key === ",") {
+      e.preventDefault();
+      prefsOpen = !prefsOpen;
+      return;
+    }
+    if (e.key === "Escape" && prefsOpen) {
+      prefsOpen = false;
+      return;
+    }
     if (mod && ["z", "y", "s", "o"].includes(e.key.toLowerCase())) {
       e.preventDefault();
       const k = e.key.toLowerCase();
@@ -209,6 +222,7 @@
   {/if}
   <div class="toolbar"><App panel="toolbar" /></div>
   <nav class="rail"><App panel="rail" /></nav>
+  <div class="viewtabs"><App panel="views" /></div>
   <main bind:this={host} class="view">
     {#if !gpu}
       <p class="nogpu" role="alert" data-no-gpu>{t("web-no-gpu")}</p>
@@ -239,14 +253,20 @@
   </main>
   <aside class="side"><App panel="side" /></aside>
   <footer class="status"><App panel="status" /></footer>
+  {#if prefsOpen}
+    <div class="modal" role="dialog" aria-modal="true" aria-label={t("prefs-title")} data-prefs-modal>
+      <App panel="prefs" />
+      <button type="button" class="close" onclick={() => (prefsOpen = false)}>{t("web-close")}</button>
+    </div>
+  {/if}
 </div>
 
 <style>
   .web {
     display: grid;
     grid-template-columns: 220px 1fr 320px;
-    grid-template-rows: auto 44px 1fr 26px;
-    grid-template-areas: "files files files" "toolbar toolbar toolbar" "rail view side" "status status status";
+    grid-template-rows: auto 44px auto 1fr 26px;
+    grid-template-areas: "files files files" "toolbar toolbar toolbar" "rail viewtabs side" "rail view side" "status status status";
     height: 100vh;
   }
   .files { grid-area: files; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
@@ -254,6 +274,7 @@
   .stored { position: absolute; top: 40px; left: 8px; z-index: 2; margin: 0; padding: 6px; list-style: none; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); min-width: 240px; }
   .muted { color: var(--muted); padding: 4px 6px; }
   .toolbar { grid-area: toolbar; }
+  .viewtabs { grid-area: viewtabs; min-width: 0; }
   .rail { grid-area: rail; min-height: 0; overflow: auto; }
   .view { grid-area: view; position: relative; overflow: hidden; min-width: 0; min-height: 0; }
   .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
@@ -262,6 +283,8 @@
   .side { grid-area: side; min-height: 0; overflow: hidden; }
   .status { grid-area: status; }
   .error { position: absolute; bottom: 4px; left: 8px; z-index: 1; }
+  .modal { position: fixed; top: 8vh; left: 50%; transform: translateX(-50%); z-index: 3; width: min(560px, 94vw); max-height: 84vh; overflow: auto; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); }
+  .modal .close { position: absolute; top: 8px; right: 8px; }
   .dropzone { position: absolute; inset: 8px; z-index: 3; display: grid; place-items: center; border: 2px dashed var(--accent, var(--line)); border-radius: var(--radius-medium); background: color-mix(in srgb, var(--paper) 80%, transparent); font-size: 20px; font-weight: 600; pointer-events: none; }
   .drop-errors { position: absolute; top: 8px; right: 8px; z-index: 3; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-width: 60%; }
   .drop-errors li { display: flex; gap: 8px; align-items: start; padding: 6px 8px; background: var(--paper); border: 1px solid var(--warn); border-radius: var(--radius-medium); }

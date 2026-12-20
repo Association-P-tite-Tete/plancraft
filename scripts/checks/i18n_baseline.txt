@@ -89,6 +89,14 @@ crates/plancraft-commands/src/saved_view.rs | nom vide
 crates/plancraft-commands/src/section.rs | identifiant déjà pris
 crates/plancraft-commands/src/section.rs | nom déjà pris
 crates/plancraft-commands/src/section.rs | profondeur positive attendue
+crates/plancraft-commands/src/sh3d.rs | coffee table
+crates/plancraft-commands/src/sh3d.rs | cuisinière
+crates/plancraft-commands/src/sh3d.rs | fenêtre
+crates/plancraft-commands/src/sh3d.rs | réfrigérateur
+crates/plancraft-commands/src/sh3d.rs | table basse
+crates/plancraft-commands/src/sh3d.rs | télé
+crates/plancraft-commands/src/sh3d.rs | étagère
+crates/plancraft-commands/src/sh3d.rs | évier
 crates/plancraft-commands/src/sheet.rs | cadre hors de la feuille
 crates/plancraft-commands/src/sheet.rs | cadre vide
 crates/plancraft-commands/src/sheet.rs | centre invalide
@@ -119,16 +127,22 @@ crates/plancraft-commands/src/underlay.rs | une source : path ou asset_id
 crates/plancraft-commands/src/view.rs | Fantôme
 crates/plancraft-commands/src/view.rs | Métrés
 crates/plancraft-commands/src/view.rs | Électricité
+crates/plancraft-io/src/bcf.rs | CreationAuthor
+crates/plancraft-io/src/bcf.rs | CreationDate
+crates/plancraft-io/src/bcf.rs | Title
 crates/plancraft-io/src/ifc/mod.rs | Fenêtre
 crates/plancraft-io/src/ifc/mod.rs | Trémie
-crates/plancraft-io/src/registry.rs | Annotations BCF
+crates/plancraft-io/src/registry.rs | BCF (remarques liées aux objets)
 crates/plancraft-io/src/registry.rs | Bloc de la bibliothèque utilisateur
 crates/plancraft-io/src/registry.rs | DWG (par conversion DXF)
 crates/plancraft-io/src/registry.rs | Exigences d'information IDS
 crates/plancraft-io/src/registry.rs | GPL-3.0 (outil externe, hors produit)
 crates/plancraft-io/src/registry.rs | IFC 4 ADD2 TC1, vue de référence
+crates/plancraft-io/src/registry.rs | IFC2X3 refusé
+crates/plancraft-io/src/registry.rs | IFCXML et IFCZIP
 crates/plancraft-io/src/registry.rs | Image PNG d'une vue
 crates/plancraft-io/src/registry.rs | MTL : couleur, transparence, rugosité (Pr), métal (Pm), texture de couleur (map_Kd)
+crates/plancraft-io/src/registry.rs | Maquette imprimable (STL, 3MF)
 crates/plancraft-io/src/registry.rs | Modèle du projet (JSON)
 crates/plancraft-io/src/registry.rs | Nuage de points E57
 crates/plancraft-io/src/registry.rs | PDF 1.7 (une page) ; PNG, JPEG, TIFF, WebP
@@ -138,22 +152,40 @@ crates/plancraft-io/src/registry.rs | PDF vectoriel des planches
 crates/plancraft-io/src/registry.rs | PlanCraft (code du projet)
 crates/plancraft-io/src/registry.rs | Projet PlanCraft
 crates/plancraft-io/src/registry.rs | Projet au format ouvert SH3D
+crates/plancraft-io/src/registry.rs | STL : tous les objets dans un seul fichier, sans noms
+crates/plancraft-io/src/registry.rs | STL binaire ; 3MF Core 1.3
 crates/plancraft-io/src/registry.rs | SVG des vues
 crates/plancraft-io/src/registry.rs | TIFF : stocké converti en PNG ; GIF et BMP refusés
+crates/plancraft-io/src/registry.rs | USDZ (USDA texte, UsdPreviewSurface)
 crates/plancraft-io/src/registry.rs | USDZ (réalité augmentée)
 crates/plancraft-io/src/registry.rs | Wavefront OBJ et MTL
+crates/plancraft-io/src/registry.rs | application de bureau seulement (booléens natifs)
 crates/plancraft-io/src/registry.rs | calques facultatifs du PDF : affichés tels que le document les règle
 crates/plancraft-io/src/registry.rs | classification par pays : aucun pack n'en fournit encore
+crates/plancraft-io/src/registry.rs | couleur de base texturée seule (pas de carte de rugosité ni de normales)
+crates/plancraft-io/src/registry.rs | documents joints et extraits de modèle ignorés
 crates/plancraft-io/src/registry.rs | doublages exportés en objets génériques
+crates/plancraft-io/src/registry.rs | découpes booléennes : emprise de l'opérande principal
 crates/plancraft-io/src/registry.rs | escaliers sans forme
+crates/plancraft-io/src/registry.rs | escaliers, toitures, réseaux : objets maillés
 crates/plancraft-io/src/registry.rs | export : binaire .glb seulement
+crates/plancraft-io/src/registry.rs | export seulement ; scène de l'export glTF (pas de sol)
+crates/plancraft-io/src/registry.rs | fichiers sans Home.xml (anciennes versions) refusés
 crates/plancraft-io/src/registry.rs | format ouvert (archive ZIP et Home.xml)
 crates/plancraft-io/src/registry.rs | gltf (lecture) ; écrivain du projet
 crates/plancraft-io/src/registry.rs | import : ni animations, ni peaux, ni extensions KHR ; texture de couleur seule
 crates/plancraft-io/src/registry.rs | import : objets de bibliothèque (pas de scène)
 crates/plancraft-io/src/registry.rs | import : objets de bibliothèque (pas de scène), maillages triangulés
 crates/plancraft-io/src/registry.rs | lecture et écriture
+crates/plancraft-io/src/registry.rs | lignes, cotes, textes, caméras, escaliers et toitures non repris
+crates/plancraft-io/src/registry.rs | lignes, plans de coupe, images posées et couleurs des points de vue ignorés
+crates/plancraft-io/src/registry.rs | manifold3d (booléens) ; écrivains du projet
+crates/plancraft-io/src/registry.rs | modèles 3D et textures du fichier (licences inconnues) : meubles remplacés
+crates/plancraft-io/src/registry.rs | murs courbes ou en L : objets maillés
+crates/plancraft-io/src/registry.rs | murs courbes ramenés à leur corde, murs en pente à leur plus grande hauteur
+crates/plancraft-io/src/registry.rs | murs, baies, niches, planchers et toitures seulement : ni escaliers, ni menuiseries, ni mobilier
 crates/plancraft-io/src/registry.rs | outil externe appelé en processus séparé, jamais lié : dwg2dxf et dxf2dwg de LibreDWG ou convertisseur déjà installé
+crates/plancraft-io/src/registry.rs | profils paramétrés autres que rectangle et cercle (I, L, T, U…) : objet ignoré
 crates/plancraft-io/src/registry.rs | prévu
 crates/plancraft-io/src/registry.rs | selon l'outil de conversion
 crates/plancraft-io/src/registry.rs | tobj (lecture) ; écrivain du projet
@@ -165,6 +197,14 @@ crates/plancraft-io/src/registry.rs | écriture
 crates/plancraft-io/src/underlay.rs | fichier illisible : {e}
 crates/plancraft-io/src/underlay.rs | format non pris en charge
 crates/plancraft-io/src/underlay.rs | image vide
+crates/plancraft-io/src/usdz.rs |                 float inputs:roughness = {}\n                float inputs:metallic = {}\n                float inputs:opacity = {}\n                token outputs:surface\n            }}
+crates/plancraft-io/src/usdz.rs |             def Shader \"Surface\"\n            {\n                uniform token info:id = \"UsdPreviewSurface\"\n
+crates/plancraft-io/src/usdz.rs |         def Material \"M{k}\"\n        {{\n            token outputs:surface.connect = <{path}/Surface.outputs:surface>\n
+crates/plancraft-io/src/usdz.rs |     def Scope \"Materials\"\n    {\n
+crates/plancraft-io/src/usdz.rs | \n            def Shader \"Texture\"\n            {{\n                uniform token info:id = \"UsdUVTexture\"\n                asset inputs:file = @{}@\n                float2 inputs:st.connect = <{path}/Uv.outputs:result>\n                token inputs:wrapS = \"repeat\"\n                token inputs:wrapT = \"repeat\"\n                float3 outputs:rgb\n            }}\n\n            def Shader \"Uv\"\n            {{\n                uniform token info:id = \"UsdPrimvarReader_float2\"\n                string inputs:varname = \"st\"\n                float2 outputs:result\n            }}
+crates/plancraft-io/src/usdz.rs | \n{pad}def Xform \"{name}\"\n{pad}{{
+crates/plancraft-io/src/usdz.rs | def Xform \"{root}\" (\n    kind = \"component\"\n)\n{{
+crates/plancraft-io/src/usdz.rs | {inner}def Mesh \"Mesh{k}\" (\n{inner}    prepend apiSchemas = [\"MaterialBindingAPI\"]\n{inner})\n{inner}{{
 crates/plancraft-mcp/src/lib.rs | sauvegarde automatique : {}
 crates/plancraft-mcp/src/lib.rs | serveur MCP 2026-07-28 sur http://{}/mcp
 crates/plancraft-model/src/archive.rs | ZIP illisible : {e}

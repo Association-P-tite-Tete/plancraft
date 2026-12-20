@@ -710,6 +710,10 @@ pub fn registry() -> Registry<Workspace> {
     reg.register_query(ViewRender::new(Adapter::Auto))
         .expect("view.render valide");
     reg.register_query(View3dPick).expect("view.3d.pick valide");
+    reg.register_query(crate::app::ViewApp::new(Adapter::Auto))
+        .expect("view.app valide");
+    reg.register_query(crate::app::ViewPlanPick)
+        .expect("view.plan.pick valide");
     reg.register_query(crate::pdf::ExportPdf)
         .expect("export.pdf valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
@@ -724,6 +728,10 @@ pub fn registry() -> Registry<Workspace> {
         .expect("export.gltf valide");
     reg.register_query(crate::export3d::ExportObj)
         .expect("export.obj valide");
+    reg.register_query(crate::export3d::ExportUsdz)
+        .expect("export.usdz valide");
+    reg.register_query(crate::print3d::Print3d)
+        .expect("export.print3d valide");
     reg.register_query(crate::proposal::ProposalPreview::new(Adapter::Auto))
         .expect("proposal.preview valide");
     reg.register_query(crate::variant::VariantCompare::new(Adapter::Auto))
@@ -747,18 +755,24 @@ pub fn registry() -> Registry<Workspace> {
         .expect("export.gltf valide");
     reg.register_query(crate::export3d::ExportObj)
         .expect("export.obj valide");
+    reg.register_query(crate::export3d::ExportUsdz)
+        .expect("export.usdz valide");
     reg
 }
 
-/// Requêtes du bureau absentes du navigateur (S14.2/REQ-02) : elles relisent une image du GPU.
+/// Requêtes du bureau absentes du navigateur (S14.2/REQ-02) : elles relisent une image du GPU,
+/// ou désignent un pixel d'une telle image (`view.plan.pick`, S02.8, pour la vue du client IA).
 pub const DESKTOP_ONLY: &[&str] = &[
     "export.dxf",
     "export.pdf",
+    "export.print3d",
     "proposal.preview",
     "render.image",
     "render.panorama",
     "variant.compare",
+    "view.app",
     "view.export",
+    "view.plan.pick",
     "view.render",
 ];
 

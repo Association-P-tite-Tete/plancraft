@@ -6,6 +6,7 @@
 //! - Molette : zoom autour du pointeur.
 //! - Clavier : longueur tapée, Entrée, Échap, Retour arrière pour l'outil en cours ; objets
 //!   sélectionnés : Suppr, `r` (quart de tour) et flèches (S14.4).
+//! - Ctrl+Tab, Ctrl+W, Ctrl+\\ : onglet de vue suivant, fermer l'onglet, partager (S24.3).
 //! - Fichier déposé sur la fenêtre : ouvert (REQ-03).
 
 use std::sync::{Arc, Mutex};
@@ -34,6 +35,8 @@ struct State {
     left_down: Option<[f64; 2]>,
     pan_from: Option<[f64; 2]>,
     last_refresh: Option<Instant>,
+    /// Touche Ctrl (Cmd sur macOS) enfoncée : raccourcis des onglets de vues (S24.3).
+    ctrl: bool,
 }
 
 /// Greffon de la boucle tao.
@@ -175,8 +178,24 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                     .set_snap_suspended(k.state == ElementState::Pressed);
                 self.shell.refresh();
             }
+            TaoEvent::ModifiersChanged(m) => {
+                st.ctrl = m.control_key() || m.super_key();
+            }
             TaoEvent::KeyboardInput { event: k, .. } if k.state == ElementState::Pressed => {
+                let ctrl = st.ctrl;
                 drop(st);
+                let shortcut = match &k.logical_key {
+                    Key::Tab if ctrl => Some("next"),
+                    Key::Character(c) if ctrl && c.eq_ignore_ascii_case("w") => Some("close"),
+                    Key::Character(c) if ctrl && *c == "\\" => Some("split"),
+                    _ => None,
+                };
+                if let Some(action) = shortcut {
+                    let r = self.shell.desktop().view_shortcut(action);
+                    self.report(r);
+                    self.shell.refresh();
+                    return false;
+                }
                 let key = match &k.logical_key {
                     Key::Enter => Some("Enter".to_owned()),
                     Key::Escape => Some("Escape".to_owned()),

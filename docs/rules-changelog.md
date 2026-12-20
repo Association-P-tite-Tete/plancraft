@@ -19,6 +19,21 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-19 — S18.11 exigences thermiques de l'existant, relecture (#379)
+- `fr.thermal.opaque_min_r`, `fr.thermal.glazing`, `fr.thermal.climate_zone` : ajoutées : versions 2007-2017 des parois opaques, Ug strict, protections solaires et Sw du non-résidentiel séparés, fenêtres de toit et coffres (arrêté du 3 mai 2007, art. 3 à 13, Légifrance, 2026-12-19) ; `fr.thermal.opaque_min_r` et `fr.thermal.glazing` `verified` le 2026-12-19 (Association P'tite Tête) ; `fr.thermal.climate_zone` reste `unverified` (correspondances à recouper).
+
+## 2026-12-19 — S18.14 validité des diagnostics, relecture (#366)
+- `fr.diagnostics.dpe`, `fr.diagnostics.lead`, `fr.diagnostics.termites`, `fr.diagnostics.gas`, `fr.diagnostics.electrical`, `fr.diagnostics.asbestos`, `fr.diagnostics.risks`, `fr.diagnostics.sanitation`, `fr.diagnostics.measurement` : ajoutées ; limites strictes en mois calendaires, exception plomb, certificat gaz visé, amiante sans validité illimitée, mesurages distincts (CCH, CSP, lois de 1965 et 1989, Légifrance, 2026-12-19) ; `verified` le 2026-12-19 (Association P'tite Tête).
+
+## 2026-12-19 — S18.13 seuils RE2020 des extensions, relecture (#384)
+- `fr.thermal_new.extension_regime`, `fr.thermal_new.application_dates` : bornes strictes, version 2022 refaite (R. 172-3 historique, arrêté du 4 août 2021 art. 3 II), grille des surélévations de juillet 2026, dates d'application précisées ; sources Légifrance consultées le 2026-12-19 ; `verified` le 2026-12-19 (Association P'tite Tête).
+
+## 2026-12-19 — S18.6 garde-corps, escaliers et DTU, relecture (#382)
+- `fr.construction.guardrail_gaps`, `fr.construction.dtu_editions`, `fr.plumbing.waste_slope`, `fr.plumbing.waste_diameter`, `fr.safety.guardrail_height`, `fr.safety.window_guard`, `fr.stairs.blondel`, `fr.stairs.riser_height`, `fr.stairs.headroom`, `fr.stairs.new_dwelling` : ajoutées ou modifiées. `verified` le 2026-12-19 (Association P'tite Tête) : `fr.safety.guardrail_height`, `fr.safety.window_guard` (CCH R. 134-59), `fr.stairs.new_dwelling` (arrêté du 24 décembre 2015, art. 12), `fr.stairs.blondel`, `fr.stairs.headroom` (calepin « Escalier en bois », 2018), `fr.construction.dtu_editions`. Restent `unverified` : `fr.stairs.riser_height` (repère à confirmer), `fr.construction.guardrail_gaps` (NF P01-012), `fr.plumbing.waste_slope` et `fr.plumbing.waste_diameter` (NF DTU 60.11 P2 : plafond de 3 % et minima par appareil retirés).
+
+## 2026-12-19 — S18.12 tri des déchets de chantier (#368)
+- `fr.waste.sorting_streams`, `fr.waste.sorting_exemptions`, `fr.waste.quote_content`, `fr.waste.deposit_slip`, `fr.waste.register`, `fr.waste.hazardous_tracking` : ajoutées (code de l'environnement, Légifrance, consulté le 2026-12-19) ; relues sans correction, `verified` le 2026-12-19 (Association P'tite Tête).
+
 ## 2026-12-19 — S18.5 NF C 15-100 du logement, relecture (#346)
 - `fr.electrical.circuits`, `fr.electrical.rooms`, `fr.electrical.dedicated`, `fr.electrical.installation` : trois périodes (avant A5, A5 à partir du 2015-11-28, série 2024 à partir du 2025-09-01), séjour à l'arrondi supérieur de S/4 (minimum 5 jusqu'à 28 m², au moins 7 au-delà), socles comptés un par un dès A5, petite cuisine à 3 prises, différentiels par circuit, éclairage 2024 selon les pièces principales, recharge de véhicule si prévue (guides publics consultés le 2026-12-19, norme non lue) ; restent `unverified`.
 

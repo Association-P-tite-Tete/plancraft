@@ -107,6 +107,29 @@ test("REQ-08 : relance sans réseau après un premier chargement", async ({ page
   await context.setOffline(false);
 });
 
+test("S25.2 REQ-12, REQ-13 : préférences gardées dans le navigateur, fenêtre par Ctrl+,", async ({ page }) => {
+  await start(page);
+  await page.keyboard.press("Control+Comma");
+  const modal = page.locator("[data-prefs-modal]");
+  await expect(modal).toBeVisible();
+  await expect(modal.locator("[data-prefs-group]")).toHaveCount(6);
+  await modal.locator("[data-pref='units.length'] select").selectOption("cm");
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("plancraft.preferences")))
+    .toContain('"cm"');
+  // Le service worker télécharge le module wasm à son installation : recharger avant qu'il ait
+  // fini fait échouer le chargement sous Chromium (ERR_CACHE_WRITE_FAILURE).
+  await page.evaluate(() =>
+    navigator.serviceWorker
+      ? Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 10_000))])
+      : null,
+  );
+  await page.reload();
+  await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
+  const out = await call(page, "web_execute", { name: "prefs.get", input: { keys: ["units.length"] } });
+  expect(out.values["units.length"]).toBe("cm");
+});
+
 /** Dépose des fichiers sur la page comme le ferait l'utilisateur (événements de glisser-déposer). */
 async function dropFiles(page, files) {
   const payload = files.map(([name, bytes]) => [name, [...bytes]]);
