@@ -1,0 +1,11 @@
+{
+  "steps": [
+    {
+      "propose": "Cloison et porte du séjour",
+      "steps": [
+        { "command": "wall.create", "input": { "level_id": "${level}", "points": [[4000, 100], [4000, 4900]], "thickness": 72, "wall_ids": ["${uuid:cloison}"] } },
+        { "command": "door.place", "input": { "wall_id": "${uuid:cloison}", "offset": 600, "width": 830, "height": 2040, "kind": "swing" } }
+      ]
+    }
+  ]
+}

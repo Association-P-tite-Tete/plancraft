@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "published_on": "2026-12-12",
   "languages": ["fr", "en"],
-  "domains": ["decence", "electrical", "plumbing", "safety", "stairs", "surface", "thermal"],
+  "domains": ["construction", "decence", "diagnostics", "dpe", "electrical", "plumbing", "safety", "stairs", "surface", "tax", "thermal", "thermal_new", "ventilation", "waste"],
   "defaults": {
     "doc_language": "fr",
     "locale": "fr-FR",
@@ -13,5 +13,10 @@
     "currency": "EUR",
     "vat_profile": "fr",
     "graphic_conventions": "fr"
-  }
+  },
+  "surface_methods": [
+    {"id": "fr.habitable", "rule": "habitable", "reference": "CCH, art. R156-1", "default": true},
+    {"id": "fr.carrez", "rule": "carrez", "reference": "Décret n° 67-223, art. 4-1 (loi n° 65-557, art. 46)"},
+    {"id": "fr.plancher", "rule": "floor_area", "reference": "Code de l'urbanisme, art. R111-22"}
+  ]
 }

@@ -47,8 +47,20 @@ pub const BUILTIN_FILES: &[(&str, &str)] = &[
         include_str!("../../../data/rules/fr/pack.json"),
     ),
     (
+        "fr/construction.json",
+        include_str!("../../../data/rules/fr/construction.json"),
+    ),
+    (
         "fr/decence.json",
         include_str!("../../../data/rules/fr/decence.json"),
+    ),
+    (
+        "fr/diagnostics.json",
+        include_str!("../../../data/rules/fr/diagnostics.json"),
+    ),
+    (
+        "fr/dpe.json",
+        include_str!("../../../data/rules/fr/dpe.json"),
     ),
     (
         "fr/electrical.json",
@@ -73,6 +85,22 @@ pub const BUILTIN_FILES: &[(&str, &str)] = &[
     (
         "fr/thermal.json",
         include_str!("../../../data/rules/fr/thermal.json"),
+    ),
+    (
+        "fr/thermal_new.json",
+        include_str!("../../../data/rules/fr/thermal_new.json"),
+    ),
+    (
+        "fr/waste.json",
+        include_str!("../../../data/rules/fr/waste.json"),
+    ),
+    (
+        "fr/ventilation.json",
+        include_str!("../../../data/rules/fr/ventilation.json"),
+    ),
+    (
+        "fr/tax.json",
+        include_str!("../../../data/rules/fr/tax.json"),
     ),
     (
         "zz/pack.json",
@@ -432,7 +460,8 @@ impl RuleError {
 /// Avertissement attaché à un résultat calculé avec une règle.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RuleWarning {
-    /// `rule_unverified`, `translation_missing` ou `profile_missing` (S18.9).
+    /// `rule_unverified`, `translation_missing` ou `profile_missing` (S18.9) ;
+    /// `diameter_to_verify` (contrôle des évacuations, dimensionnement sans minimum universel).
     pub code: String,
     /// Règle visée ; vide pour un avertissement qui ne vise aucune règle (`profile_missing`).
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -492,6 +521,26 @@ pub struct Manifest {
     /// papier, monnaie, TVA, conventions graphiques ; un champ absent vient du pack parent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub defaults: Option<plancraft_model::LocaleDefaults>,
+    /// Méthodes de calcul des surfaces de la juridiction (S23.4) ; vide : celles du parent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub surface_methods: Vec<SurfaceMethod>,
+}
+
+/// Méthode de calcul des surfaces d'un pack (S23.4) : une règle du domaine `surface` dont les
+/// paramètres la décrivent (hauteur minimale, éléments déduits, usages exclus), sans code propre
+/// au pays (REQ-05).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SurfaceMethod {
+    /// Identifiant stable `<pays>.<méthode>` (`fr.habitable`, `ch.sia416`).
+    pub id: String,
+    /// Nom de la règle du domaine `surface` qui porte les paramètres (`habitable`, `sia416`).
+    pub rule: String,
+    /// Référence du texte, écrite telle quelle en tête des tableaux (`CCH, art. R156-1`).
+    pub reference: String,
+    /// Méthode utilisée quand aucune n'est demandée (une au plus ; sinon la première).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub default: bool,
 }
 
 impl Manifest {
@@ -570,6 +619,30 @@ impl Pack {
                     format!("le parent de {j} doit être une autre juridiction de {country}"),
                 ));
             }
+        }
+        let mut method_ids = std::collections::BTreeSet::new();
+        for (i, m) in manifest.surface_methods.iter().enumerate() {
+            if !method_ids.insert(m.id.as_str()) {
+                return Err(bad(
+                    &mfile,
+                    &format!("/surface_methods/{i}/id"),
+                    // Détail technique (code), le message vient de `invalid_pack`.
+                    format!("duplicate_surface_method:{}", m.id),
+                ));
+            }
+        }
+        if manifest
+            .surface_methods
+            .iter()
+            .filter(|m| m.default)
+            .count()
+            > 1
+        {
+            return Err(bad(
+                &mfile,
+                "/surface_methods",
+                "multiple_default_surface_methods".into(),
+            ));
         }
         let origin = origin_language(&country);
         if !manifest.languages.iter().any(|l| l == origin) {
@@ -758,6 +831,7 @@ impl Referential {
                         .collect::<BTreeSet<_>>()
                         .into_iter()
                         .collect(),
+                    surface_methods: Vec::new(),
                     defaults: None,
                 },
                 rules,
@@ -846,6 +920,16 @@ impl Referential {
             }
         }
         Err(RuleError::new(RuleError::RULE_NOT_FOUND).param("id", id))
+    }
+
+    /// Méthodes de calcul des surfaces d'une juridiction (S23.4) : celles de son pack, sinon
+    /// celles du premier parent qui en déclare.
+    pub fn surface_methods(&self, jurisdiction: &str) -> &[SurfaceMethod] {
+        self.chain(jurisdiction)
+            .into_iter()
+            .map(|p| p.manifest.surface_methods.as_slice())
+            .find(|m| !m.is_empty())
+            .unwrap_or(&[])
     }
 
     /// Règle `id` dans sa version en vigueur à `date`, pour le pays de son préfixe (S18.1/REQ-04).

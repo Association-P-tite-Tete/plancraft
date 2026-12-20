@@ -1,0 +1,542 @@
+{
+ "version": 1,
+ "steps": [
+  {
+   "id": "p",
+   "command": "project.new",
+   "input": {
+    "name": "Maison de plain-pied",
+    "country": "FR"
+   }
+  },
+  {
+   "id": "niv",
+   "command": "level.list",
+   "input": {
+    "doc": "$ref:p.doc"
+   }
+  },
+  {
+   "id": "ext",
+   "command": "wall.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      12000,
+      0
+     ],
+     [
+      12000,
+      8200
+     ],
+     [
+      0,
+      8200
+     ]
+    ],
+    "closed": true,
+    "thickness": 200
+   }
+  },
+  {
+   "id": "c1",
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      6500,
+      100
+     ],
+     [
+      6500,
+      8100
+     ]
+    ]
+   }
+  },
+  {
+   "id": "c2",
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      6500,
+      3600
+     ],
+     [
+      11900,
+      3600
+     ]
+    ]
+   }
+  },
+  {
+   "id": "c3",
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      6500,
+      5000
+     ],
+     [
+      11900,
+      5000
+     ]
+    ]
+   }
+  },
+  {
+   "id": "c4",
+   "command": "partition.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "points": [
+     [
+      9200,
+      5000
+     ],
+     [
+      9200,
+      8100
+     ]
+    ]
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:ext.wall_ids.0",
+    "offset": 4500,
+    "width": 900,
+    "height": 2150,
+    "kind": "swing"
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:c1.wall_ids.0",
+    "offset": 3800,
+    "width": 830,
+    "height": 2040,
+    "kind": "swing"
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:c2.wall_ids.0",
+    "offset": 1000,
+    "width": 830,
+    "height": 2040,
+    "kind": "swing"
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:c3.wall_ids.0",
+    "offset": 800,
+    "width": 730,
+    "height": 2040,
+    "kind": "swing"
+   }
+  },
+  {
+   "command": "door.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:c3.wall_ids.0",
+    "offset": 3500,
+    "width": 830,
+    "height": 2040,
+    "kind": "swing"
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:ext.wall_ids.0",
+    "offset": 1200,
+    "width": 2400,
+    "height": 2150,
+    "sill": 0,
+    "kind": "sliding"
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:ext.wall_ids.0",
+    "offset": 8200,
+    "width": 1200,
+    "height": 1250,
+    "sill": 900,
+    "kind": "double"
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:ext.wall_ids.2",
+    "offset": 1000,
+    "width": 1000,
+    "height": 1250,
+    "sill": 900,
+    "kind": "double"
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:ext.wall_ids.2",
+    "offset": 3900,
+    "width": 600,
+    "height": 600,
+    "sill": 1500,
+    "kind": "single"
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:ext.wall_ids.2",
+    "offset": 8800,
+    "width": 1200,
+    "height": 1050,
+    "sill": 1100,
+    "kind": "double"
+   }
+  },
+  {
+   "command": "window.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:ext.wall_ids.3",
+    "offset": 3000,
+    "width": 1200,
+    "height": 1350,
+    "sill": 900,
+    "kind": "double"
+   }
+  },
+  {
+   "id": "cuisine",
+   "command": "kitchen.run.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:ext.wall_ids.2",
+    "side": "left",
+    "from": 8000,
+    "to": 11300,
+    "kind": "base"
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     300,
+     2500
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     3000,
+     7900
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     6300,
+     1500
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "switch",
+    "point": [
+     5600,
+     300
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ceiling_light",
+    "point": [
+     2000,
+     2500
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ceiling_light",
+    "point": [
+     3200,
+     6200
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     8000,
+     300
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "switch",
+    "point": [
+     7300,
+     3400
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ceiling_light",
+    "point": [
+     9200,
+     1850
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ceiling_light",
+    "point": [
+     9200,
+     4300
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "smoke_detector",
+    "point": [
+     8000,
+     4300
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "switch",
+    "point": [
+     7000,
+     5200
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ceiling_light",
+    "point": [
+     7850,
+     6550
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "socket",
+    "point": [
+     11700,
+     6500
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "switch",
+    "point": [
+     10400,
+     5200
+    ]
+   }
+  },
+  {
+   "command": "elec.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:niv.levels.0.level_id",
+    "kind": "ceiling_light",
+    "point": [
+     10550,
+     6550
+    ]
+   }
+  },
+  {
+   "id": "pieces",
+   "command": "room.list",
+   "input": {
+    "doc": "$ref:p.doc"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces.rooms.0.room_id",
+    "name": "Séjour et cuisine",
+    "usage": "living"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces.rooms.1.room_id",
+    "name": "Chambre 2",
+    "usage": "bedroom"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces.rooms.2.room_id",
+    "name": "Chambre 1",
+    "usage": "bedroom"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces.rooms.3.room_id",
+    "name": "Dégagement",
+    "usage": "hallway"
+   }
+  },
+  {
+   "command": "room.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:pieces.rooms.4.room_id",
+    "name": "Salle d'eau",
+    "usage": "shower_room"
+   }
+  },
+  {
+   "id": "vues",
+   "command": "view.list",
+   "input": {
+    "doc": "$ref:p.doc"
+   }
+  },
+  {
+   "command": "dimension.auto",
+   "input": {
+    "doc": "$ref:p.doc",
+    "view_id": "plan"
+   }
+  },
+  {
+   "id": "feuille",
+   "command": "sheet.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "name": "Plan du rez-de-chaussée",
+    "format": "A3",
+    "orientation": "landscape"
+   }
+  },
+  {
+   "command": "viewport.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "$ref:feuille.sheet_id",
+    "view_id": "$ref:vues.views.0.view_id",
+    "rect_mm": [
+     20,
+     40,
+     260,
+     200
+    ],
+    "scale": "1:100"
+   }
+  }
+ ]
+}
