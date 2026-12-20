@@ -1,7 +1,7 @@
 //! Formats d'échange (E12) : `io.formats.list` (S12.8), registre des formats de `plancraft-io` ;
 //! `export.ifc` (S12.2).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use plancraft_io::ifc::Category;
 use plancraft_io::{Direction, Format};
@@ -68,6 +68,8 @@ pub struct ExportIfcOutput {
     pub entities: usize,
     /// Objets sans équivalent IFC pris en charge, exportés en `IfcBuildingElementProxy`.
     pub proxies: Vec<ProjectId>,
+    /// Objets écrits par catégorie (S12.19).
+    pub counts: BTreeMap<Category, usize>,
     pub bytes: u64,
 }
 
@@ -121,6 +123,7 @@ impl Query<Workspace> for ExportIfc {
             path: input.path,
             entities: written.entities,
             proxies: written.proxies,
+            counts: written.counts,
             bytes: written.text.len() as u64,
         })
     }

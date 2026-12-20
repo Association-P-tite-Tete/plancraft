@@ -421,17 +421,20 @@ fn req07_identifiants_stables() {
     assert_eq!(dedup.len(), ga.len(), "GlobalId uniques");
 }
 
-/// REQ-11 : doublage exporté en proxy et listé.
+/// REQ-11 : plus aucun proxy dans le projet de référence ; le doublage, longtemps exporté en
+/// proxy, est un `IfcCovering` `CLADDING` depuis S12.19 (REQ-03).
 #[test]
 fn req11_proxys() {
     let mut t = T::new();
     let ids = t.reference();
     let (out, text) = t.export(json!({}));
-    assert_eq!(out["proxies"], json!([ids.lining]));
+    assert_eq!(out["proxies"], json!([]));
     let e = entities(&text);
-    let proxies = of_type(&e, "IFCBUILDINGELEMENTPROXY");
-    assert_eq!(proxies.len(), 1);
-    assert_eq!(first_arg(proxies[0].1), ifc_guid(&ids.lining));
+    assert!(of_type(&e, "IFCBUILDINGELEMENTPROXY").is_empty());
+    let cov = of_type(&e, "IFCCOVERING");
+    assert_eq!(cov.len(), 1);
+    assert_eq!(first_arg(cov[0].1), ifc_guid(&ids.lining));
+    assert!(cov[0].1.ends_with(".CLADDING."));
 }
 
 /// Filtre `include`, schéma refusé, export d'une phase.
@@ -518,4 +521,192 @@ fn req03_murs_raccordes_aux_angles() {
     };
     assert!(has([-100.0, -100.0]) && has([6100.0, -100.0]), "{pts:?}");
     assert!(has([100.0, 100.0]) && has([5900.0, 100.0]), "{pts:?}");
+}
+
+/// S12.19 : niveau R+1 équipé. Rend l'identifiant de la cuisine.
+fn equip(t: &mut T) -> String {
+    let l1 = t.level(1);
+    let roof = t.ok(
+        "roof.generate",
+        json!({"level_id": l1, "shape": "hip", "pitch_deg": 35}),
+    )["roof_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    t.ok(
+        "roof_window.place",
+        json!({"roof_id": roof, "plane_id": 0, "position": [3000, 700], "width_mm": 780, "height_mm": 980}),
+    );
+    let ops = t.ok("slab_opening.list", json!({"level_id": l1}));
+    let op = ops["openings"][0]["opening_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    t.ok(
+        "slab_opening.update",
+        json!({"opening_id": op, "guard": {"sides": [0, 1, 2]}}),
+    );
+    for (x, k) in [(1000, "washbasin"), (2000, "wc"), (3000, "shower")] {
+        t.ok(
+            "plumb.fixture.place",
+            json!({"level_id": l1, "kind": k, "point": [x, 3000]}),
+        );
+    }
+    for x in [500, 1100, 1700] {
+        t.ok(
+            "library.place",
+            json!({"level_id": l1, "item_id": "sofa-3", "point": [x, 1500]}),
+        );
+    }
+    for x in [600, 1200, 1800, 2400] {
+        t.ok(
+            "kitchen.cabinet.place",
+            json!({"level_id": l1, "kind": "base", "width_mm": 600, "point": [x, 400]}),
+        );
+    }
+    for (x, k) in [
+        (500, "socket"),
+        (900, "socket"),
+        (1300, "switch"),
+        (2000, "ceiling_light"),
+    ] {
+        t.ok(
+            "elec.place",
+            json!({"level_id": l1, "kind": k, "point": [x, 800]}),
+        );
+    }
+    for (a, b) in [
+        ([300, 300], [1500, 300]),
+        ([1500, 300], [1500, 2000]),
+        ([1500, 2000], [3000, 2000]),
+    ] {
+        t.ok(
+            "plumb.pipe.create",
+            json!({"level_id": l1, "network": "cold", "points": [[a[0], a[1], 100], [b[0], b[1], 100]], "diameter_mm": 16}),
+        );
+    }
+    let rooms = t.ok("room.list", json!({"level_id": l1}));
+    let kitchen = rooms["rooms"][0]["room_id"].as_str().unwrap().to_owned();
+    t.ok(
+        "room.update",
+        json!({"room_id": kitchen, "name": "Cuisine", "usage": "kitchen"}),
+    );
+    t.ok(
+        "dropceiling.create",
+        json!({"room_id": kitchen, "height": 2100}),
+    );
+    kitchen
+}
+
+fn count(e: &HashMap<u32, (String, String)>, t: &str) -> usize {
+    of_type(e, t).len()
+}
+
+/// S12.19 REQ-01 à REQ-07, REQ-09 : classes et types prédéfinis du projet équipé.
+#[test]
+fn s12_19_export_complet() {
+    let mut t = T::new();
+    t.reference();
+    let kitchen = equip(&mut t);
+    let (out, text) = t.export(json!({}));
+    let e = entities(&text);
+    // REQ-01 : une toiture, quatre pans, la fenêtre de toit perce son pan.
+    assert_eq!(count(&e, "IFCROOF"), 1);
+    let roof_slabs = of_type(&e, "IFCSLAB")
+        .iter()
+        .filter(|(_, a)| a.ends_with(".ROOF."))
+        .count();
+    assert_eq!(roof_slabs, 4);
+    let pans: Vec<u32> = of_type(&e, "IFCSLAB")
+        .iter()
+        .filter(|(_, a)| a.ends_with(".ROOF."))
+        .map(|(n, _)| *n)
+        .collect();
+    let voids = of_type(&e, "IFCRELVOIDSELEMENT");
+    let in_pans = voids
+        .iter()
+        .filter(|(_, a)| pans.iter().any(|p| a.contains(&format!(",#{p},"))))
+        .count();
+    assert_eq!(in_pans, 1, "une fenêtre de toit perce un pan");
+    // REQ-02 : garde-corps de trémie avec sa hauteur.
+    let rails = of_type(&e, "IFCRAILING");
+    assert_eq!(rails.len(), 1);
+    assert!(rails[0].1.ends_with(".GUARDRAIL."));
+    assert!(text.contains("Pset_RailingCommon"));
+    // REQ-03 : doublage en revêtement.
+    assert!(of_type(&e, "IFCCOVERING")
+        .iter()
+        .any(|(_, a)| a.ends_with(".CLADDING.")));
+    // REQ-04 : 3 meubles et 4 caissons.
+    assert_eq!(count(&e, "IFCFURNITURE"), 7);
+    // REQ-05 : sanitaires aux bons types.
+    let san: Vec<&str> = of_type(&e, "IFCSANITARYTERMINAL")
+        .iter()
+        .map(|(_, a)| *a)
+        .collect();
+    assert_eq!(san.len(), 3);
+    for ty in [".WASHHANDBASIN.", ".TOILETPAN.", ".SHOWER."] {
+        assert!(san.iter().any(|a| a.ends_with(ty)), "{ty} absent : {san:?}");
+    }
+    // REQ-06 : électricité.
+    assert_eq!(count(&e, "IFCOUTLET"), 2);
+    assert_eq!(count(&e, "IFCSWITCHINGDEVICE"), 1);
+    assert_eq!(count(&e, "IFCLIGHTFIXTURE"), 1);
+    // REQ-07 : tronçons avec diamètre.
+    assert_eq!(count(&e, "IFCPIPESEGMENT"), 3);
+    assert!(text.contains("NominalDiameter"));
+    // Comptes par catégorie.
+    let c = &out["counts"];
+    assert_eq!(c["roof"], 1);
+    assert_eq!(c["railing"], 1);
+    assert_eq!(c["covering"], 1);
+    assert_eq!(c["furniture"], 7);
+    assert_eq!(c["sanitary"], 3);
+    assert_eq!(c["electrical"], 4);
+    assert_eq!(c["pipe"], 3);
+    // REQ-09 : la prise est rangée dans l'espace Cuisine.
+    let space = of_type(&e, "IFCSPACE")
+        .into_iter()
+        .find(|(_, a)| first_arg(a) == ifc_guid(&kitchen))
+        .map(|(n, _)| n)
+        .expect("espace Cuisine");
+    let outlet = of_type(&e, "IFCOUTLET")[0].0;
+    let rel = of_type(&e, "IFCRELCONTAINEDINSPATIALSTRUCTURE")
+        .into_iter()
+        .find(|(_, a)| a.ends_with(&format!(",#{space}")))
+        .expect("rattachement à la cuisine");
+    assert!(rel.1.contains(&format!("#{outlet}")), "{}", rel.1);
+    std::fs::write(
+        std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("plancraft-reference-complet.ifc"),
+        &text,
+    )
+    .unwrap();
+}
+
+/// S12.19 REQ-12 : `include` sans `furniture` n'écrit aucun meuble.
+#[test]
+fn s12_19_filtre_mobilier() {
+    let mut t = T::new();
+    t.reference();
+    equip(&mut t);
+    let all: Vec<&str> = [
+        "wall",
+        "slab",
+        "door",
+        "window",
+        "space",
+        "stair",
+        "lining",
+        "roof",
+        "railing",
+        "sanitary",
+        "electrical",
+        "pipe",
+    ]
+    .to_vec();
+    let (out, text) = t.export(json!({"include": all}));
+    let e = entities(&text);
+    assert_eq!(count(&e, "IFCFURNITURE"), 0);
+    assert_eq!(count(&e, "IFCSANITARYTERMINAL"), 3);
+    assert!(out["counts"].get("furniture").is_none());
 }

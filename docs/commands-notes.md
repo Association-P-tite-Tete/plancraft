@@ -2136,12 +2136,16 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 
 ## export.ifc
 
-- En bref : entrée `{doc, path, schema?: "IFC4", phase?, include?: [wall|slab|door|window|space|stair|lining]}` ; sortie `{path, entities, proxies: [object_id], bytes}` ; lecture seule, tâche longue par MCP (progression par niveau, annulable)
+- En bref : entrée `{doc, path, schema?: "IFC4", phase?, include?: [wall|slab|door|window|space|stair|lining|roof|railing|covering|furniture|sanitary|electrical|pipe]}` ; sortie `{path, entities, proxies: [object_id], counts: {catégorie: n}, bytes}` ; lecture seule, tâche longue par MCP (progression par niveau, annulable)
 - Contenu : projet, site, bâtiment, un `IfcBuildingStorey` par niveau ; murs (`IfcWall`, extrusion du contour, jeu de couches du type de mur), planchers (`IfcSlab` sous le plancher fini, trémies en `IfcOpeningElement`), portes et fenêtres (`IfcDoor`, `IfcWindow` dans une ouverture du mur), pièces (`IfcSpace` avec nom, usage et `Qto_SpaceBaseQuantities` en m²), escaliers (`IfcStair` sans forme). Unité de longueur : millimètre. En-tête : vue de référence IFC4 ADD2 TC1
 - GlobalId : dérivé de l'identifiant PlanCraft de chaque objet (les relations, d'une empreinte de l'objet) : identique d'un export à l'autre
-- Doublages : pas d'équivalent pris en charge, exportés en `IfcBuildingElementProxy` et listés dans `proxies`
+- Doublages : `IfcCovering` `CLADDING`, extrusion des morceaux raccordés (S12.19) ; `proxies` liste les objets restés sans équivalent
+- Toitures (S12.19) : `IfcRoof` agrégeant un `IfcSlab` `ROOF` par pan (solide à faces planes), fenêtres de toit en ouvertures du pan ; garde-corps des trémies : `IfcRailing` `GUARDRAIL`, une lisse par côté protégé, `Pset_RailingCommon.Height`
+- Mobilier et équipements (S12.19) : objets de bibliothèque et meubles de cuisine en `IfcFurniture` (boîte englobante extrudée) ; sanitaires en `IfcSanitaryTerminal` (type prédéfini d'après `data/plumbing/fixtures.json`) ; prises `IfcOutlet`, interrupteurs `IfcSwitchingDevice`, points lumineux `IfcLightFixture`, autres appareils typés `USERDEFINED` ; tronçons de canalisation `IfcPipeSegment` (diamètre nominal, longueur). Chaque équipement est contenu dans l'`IfcSpace` de sa pièce, sinon dans l'étage
+- Faux plafonds (S12.19) : `IfcCovering` `CEILING`, extrusion du contour couvert de la sous-face à son épaisseur, contenu dans la pièce couverte
+- Pas encore exportés (modèle à venir) : garde-corps autonomes (S03.8), équipements de chauffage et ventilation (S19.1)
 - Validation : la CI valide l'export du projet de référence contre `data/ids/export-ifc.ids` (IDS 1.0) et calcule chaque forme avec un outil libre (`scripts/ci/check_ifc.py`)
-- Story : S12.2
+- Story : S12.2, S12.19
 
 ## export.dxf
 

@@ -19,7 +19,14 @@
           "window",
           "space",
           "stair",
-          "lining"
+          "lining",
+          "roof",
+          "railing",
+          "covering",
+          "furniture",
+          "sanitary",
+          "electrical",
+          "pipe"
         ],
         "type": "string"
       },
@@ -95,6 +102,83 @@
         "minimum": 0,
         "type": "integer"
       },
+      "counts": {
+        "additionalProperties": false,
+        "description": "Objets écrits par catégorie (S12.19).",
+        "properties": {
+          "covering": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "door": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "electrical": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "furniture": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lining": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pipe": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "railing": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "roof": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sanitary": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "slab": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "space": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stair": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "wall": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "window": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "entities": {
         "description": "Nombre d'entités STEP écrites.",
         "format": "uint",
@@ -117,6 +201,7 @@
       "path",
       "entities",
       "proxies",
+      "counts",
       "bytes"
     ],
     "title": "ExportIfcOutput",
