@@ -310,7 +310,9 @@ fn ressources_catalogue_et_schema() {
             "plancraft://commands",
             "plancraft://schema/project",
             "plancraft://instructions",
-            "plancraft://guides/trace-from-plan"
+            "plancraft://guides/trace-from-plan",
+            // Vue du projet, extension MCP Apps (S02.8).
+            "ui://plancraft/view"
         ]
     );
 
