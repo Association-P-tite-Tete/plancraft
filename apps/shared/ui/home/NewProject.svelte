@@ -98,7 +98,7 @@
     <fieldset data-newproject-templates>
       <legend>{t("newproject-template")}</legend>
       <label>
-        <input type="radio" name="template" value="" bind:group={templateId} />
+        <input type="radio" name="template" value="" bind:group={templateId} use:focus />
         <span>{t("newproject-template-none")}</span>
       </label>
       {#each home?.templates ?? [] as tpl (tpl.template_id)}
@@ -114,7 +114,7 @@
       <legend>{t("newproject-options")}</legend>
       <label>
         <span>{t("newproject-units-length")}</span>
-        <select data-newproject-length bind:value={length}>
+        <select data-newproject-length bind:value={length} use:focus>
           {#each UNITS_LENGTH as u (u)}
             <option value={u}>{t(`newproject-unit-${u}`)}</option>
           {/each}

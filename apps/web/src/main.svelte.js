@@ -33,6 +33,8 @@ async function start() {
   const stored = async () => {
     props.projects = await storage.list().catch(() => []);
     props.backend?.raw("web_stored", { names: props.projects });
+    // Récents gardés dès l'enregistrement, sans attendre le rafraîchissement de la page.
+    if (props.backend) prefsStore.saveRecent(props.backend.raw("web_recent"));
   };
   const files = pageFiles(app, () => props.backend, storage, stored);
   props.backend = webBackend(app, {
