@@ -51,6 +51,10 @@ pub const BUILTIN_FILES: &[(&str, &str)] = &[
         include_str!("../../../data/rules/fr/decence.json"),
     ),
     (
+        "fr/dpe.json",
+        include_str!("../../../data/rules/fr/dpe.json"),
+    ),
+    (
         "fr/electrical.json",
         include_str!("../../../data/rules/fr/electrical.json"),
     ),
@@ -70,7 +74,50 @@ pub const BUILTIN_FILES: &[(&str, &str)] = &[
         "fr/surface.json",
         include_str!("../../../data/rules/fr/surface.json"),
     ),
+    (
+        "fr/tax.json",
+        include_str!("../../../data/rules/fr/tax.json"),
+    ),
+    (
+        "zz/pack.json",
+        include_str!("../../../data/rules/zz/pack.json"),
+    ),
+    (
+        "zz/ergonomics.json",
+        include_str!("../../../data/rules/zz/ergonomics.json"),
+    ),
+    (
+        "zz/stairs.json",
+        include_str!("../../../data/rules/zz/stairs.json"),
+    ),
 ];
+
+/// Juridiction du pack « sans pays » (S23.3) : `ZZ`, code CLDR de la région inconnue, réservé
+/// à l'usage privé par ISO 3166-1. Ce pack ne contient que des recommandations d'ergonomie.
+pub const NO_JURISDICTION: &str = "ZZ";
+
+/// Nom du pack « sans pays » accepté partout où une juridiction est demandée (S23.3) :
+/// `none` désigne [`NO_JURISDICTION`].
+pub const NO_JURISDICTION_ALIAS: &str = "none";
+
+/// Juridiction désignée par `code` : `none` donne [`NO_JURISDICTION`], tout autre code est
+/// rendu tel quel.
+pub fn canonical_jurisdiction(code: &str) -> &str {
+    if code == NO_JURISDICTION_ALIAS {
+        NO_JURISDICTION
+    } else {
+        code
+    }
+}
+
+/// Avertissement de tout rapport de contrôle d'un projet sans pays (S23.3/REQ-03) : aucune
+/// règle réglementaire n'a été vérifiée, seulement des conseils.
+pub const NO_REGULATORY_CHECK: &str = "no_regulatory_check";
+
+/// `true` si `jurisdiction` est celle du pack « sans pays ».
+pub fn is_no_jurisdiction(jurisdiction: &str) -> bool {
+    country_of(jurisdiction) == NO_JURISDICTION
+}
 
 /// Code de juridiction valide : ISO 3166-1 alpha-2 pour un pays (`BE`), ISO 3166-2 pour une
 /// région (`BE-BRU`, `CH-VD`, `CA-QC` : pays, tiret, 1 à 3 lettres ou chiffres).
@@ -150,6 +197,9 @@ pub struct Source {
     /// Comment le texte a été lu, quand ce n'est pas sur le texte officiel lui-même.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub consulted_via: Option<String>,
+    /// Recommandation propre au projet PlanCraft, sans texte public qui l'impose (S23.3/REQ-05).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub project_recommendation: bool,
 }
 
 /// Version datée d'une règle.
@@ -203,6 +253,8 @@ pub enum Severity {
     Error,
     Warning,
     Info,
+    /// Conseil sans valeur réglementaire : seule sévérité du pack « sans pays » (S23.3/REQ-02).
+    Advice,
 }
 
 /// Contrôle évalué par `rules.check`.
@@ -562,6 +614,11 @@ impl Pack {
                 if let Err(d) = check_rule(&r) {
                     return fail(&at, d);
                 }
+                if is_no_jurisdiction(&j) {
+                    if let Err(d) = check_advice(&r) {
+                        return fail(&at, d);
+                    }
+                }
                 if rules.iter().any(|o| o.id == r.id) {
                     return fail(&at, "identifiant en double dans le pack".into());
                 }
@@ -901,6 +958,31 @@ fn check_rule(r: &Rule) -> Result<(), String> {
     Ok(())
 }
 
+/// Règle du pack « sans pays » (S23.3) : règle de l'art (REQ-01), contrôle de sévérité
+/// `advice` (REQ-02), source publique (lien) ou recommandation du projet (REQ-05).
+fn check_advice(r: &Rule) -> Result<(), String> {
+    if r.nature != Nature::Practice {
+        return Err(
+            "le pack sans pays ne contient que des règles de l'art (nature practice)".into(),
+        );
+    }
+    if r.check
+        .as_ref()
+        .is_some_and(|c| c.severity != Severity::Advice)
+    {
+        return Err("contrôle du pack sans pays : sévérité advice seulement".into());
+    }
+    for v in &r.versions {
+        if v.source.url.is_none() && !v.source.project_recommendation {
+            return Err(format!(
+                "version du {} : source publique (url) ou project_recommendation attendue",
+                v.valid_from
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Écart relevé par un contrôle (REQ-07).
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Finding {
@@ -960,6 +1042,14 @@ fn objects(p: &Project, kind: ObjectKind, property: &str) -> Vec<(ProjectId, f64
 /// Avertissement d'un contrôle fait sans profil réglementaire (S18.9/REQ-05) : toutes les règles
 /// ont été appliquées. Ne vise aucune règle (`rule_id` vide).
 pub const PROFILE_MISSING: &str = "profile_missing";
+
+/// `no_regulatory_check` si le projet est sans pays (S23.3/REQ-03).
+pub fn no_regulatory_warning(project: &Project) -> Option<RuleWarning> {
+    is_no_jurisdiction(&project.locale.jurisdiction).then(|| RuleWarning {
+        code: NO_REGULATORY_CHECK.to_owned(),
+        rule_id: String::new(),
+    })
+}
 
 /// `profile_missing` si le projet n'a pas de profil réglementaire (S18.9/REQ-05).
 pub fn profile_warning(project: &Project) -> Option<RuleWarning> {
@@ -1024,5 +1114,6 @@ pub fn check(
             report.warnings.extend(r.warning());
         }
     }
+    report.warnings.extend(no_regulatory_warning(project));
     report
 }

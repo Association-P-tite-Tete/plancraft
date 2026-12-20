@@ -445,11 +445,16 @@ fn ui_action(app: tauri::AppHandle, name: String) {
     actions::run(&app, &name);
 }
 
-/// Fichier `.plancraft` passé en argument (double-clic, « Ouvrir avec »).
-fn file_argument() -> Option<String> {
-    std::env::args()
+/// Fichiers passés en argument (double-clic, « Ouvrir avec » sous Windows et Linux) : chaque
+/// argument qui nomme un fichier existant, rendu absolu depuis `cwd` (S25.9/REQ-02).
+fn file_arguments(args: &[String], cwd: &std::path::Path) -> Vec<String> {
+    args.iter()
         .skip(1)
-        .find(|a| a.to_lowercase().ends_with(".plancraft"))
+        .filter(|a| !a.starts_with('-'))
+        .map(|a| cwd.join(a))
+        .filter(|p| p.is_file())
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect()
 }
 
 /// Place les panneaux autour de la vue.
@@ -473,6 +478,11 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
 
 fn main() {
     let started = Instant::now();
+    // Rapport d'incident local en cas de panne (S25.10/REQ-06) : écrit dans le stockage de
+    // l'application, jamais envoyé.
+    if let Some(dir) = SystemEnv::default_data_dir() {
+        plancraft_commands::recovery::install_panic_hook(dir, env!("CARGO_PKG_VERSION"), None);
+    }
     let env = Arc::new(SystemEnv::new());
     // Langue du système négociée parmi les langues livrées, sauf langue gardée (S22.2/REQ-01).
     let desktop = Desktop::new(env, &sys_locale::get_locale().unwrap_or_default());
@@ -499,6 +509,17 @@ fn main() {
 
     let setup_shell = shell.clone();
     let app = tauri::Builder::default()
+        // Instance unique (S25.9/REQ-03) : un second lancement passe ses fichiers à la fenêtre
+        // déjà ouverte puis s'arrête. Enregistrée en premier, comme le demande le greffon.
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            if let Some(w) = app.get_window(MAIN) {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+            for path in file_arguments(&args, std::path::Path::new(&cwd)) {
+                actions::open_path(app, &path);
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .manage(shell.clone())
         .invoke_handler(tauri::generate_handler![
@@ -625,8 +646,14 @@ fn main() {
             });
             view::start(shell.clone(), window, target);
 
-            // Fichier passé en argument, sinon projet vide pour l'essai.
-            if let Some(path) = file_argument() {
+            // Marque de session posée ; après un arrêt non propre, rapport d'incident et
+            // reprise des récupérations proposés (S25.10).
+            let unclean = shell.desktop().begin_session();
+            actions::offer_recovery(app.handle(), unclean);
+            // Fichiers passés en argument (double-clic sous Windows et Linux).
+            let args: Vec<String> = std::env::args().collect();
+            let cwd = std::env::current_dir().unwrap_or_default();
+            for path in file_arguments(&args, &cwd) {
                 actions::open_path(app.handle(), &path);
             }
             // Changements faits par l'assistant : vue et panneaux suivent.
@@ -651,6 +678,8 @@ fn main() {
     let mut bridge = bridge;
     app.run(move |app, event| {
         if let tauri::RunEvent::Exit = event {
+            // Fermeture normale : marque de session retirée (S25.10/REQ-02).
+            shell.desktop().end_session();
             // Fichier du pont retiré : `mcp --connect` sait qu'aucune application n'est ouverte.
             if let Some(b) = bridge.take() {
                 shell.desktop().stop_bridge(b);
