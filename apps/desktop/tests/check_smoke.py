@@ -11,8 +11,9 @@ def problems(r):
     out = []
     if r.get("panels") != ["toolbar", "rail", "side", "commandbar", "status"]:
         out.append(f"panneaux : {r.get('panels')}")
-    if "project.open" not in r.get("log", []):
-        out.append(f"project.open absent du journal : {r.get('log')}")
+    log = r.get("log", [])
+    if "project.open" not in log and "file.open_any" not in log:
+        out.append(f"project.open absent du journal : {log}")
     status = r.get("status") or {}
     if status.get("project") != "Maison d'essai":
         out.append(f"projet ouvert : {status.get('project')}")
