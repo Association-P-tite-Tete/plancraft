@@ -117,6 +117,13 @@ test("S25.2 REQ-12, REQ-13 : préférences gardées dans le navigateur, fenêtre
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("plancraft.preferences")))
     .toContain('"cm"');
+  // Le service worker télécharge le module wasm à son installation : recharger avant qu'il ait
+  // fini fait échouer le chargement sous Chromium (ERR_CACHE_WRITE_FAILURE).
+  await page.evaluate(() =>
+    navigator.serviceWorker
+      ? Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 10_000))])
+      : null,
+  );
   await page.reload();
   await page.waitForSelector("html[data-ready=true]", { timeout: 30_000 });
   const out = await call(page, "web_execute", { name: "prefs.get", input: { keys: ["units.length"] } });
