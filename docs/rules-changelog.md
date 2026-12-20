@@ -19,6 +19,9 @@ met à jour le ticket « Veille réglementaire : règles à revérifier » quand
 
 Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'historique du dépôt.
 
+## 2026-12-19 — S18.10 aération, gaz et détecteur de fumée (#374)
+- `fr.safety.smoke_detector`, `fr.ventilation.principles`, `fr.ventilation.extract_rates`, `fr.ventilation.reduced_rates`, `fr.ventilation.reduced_h2_h3`, `fr.ventilation.gas_appliance_air` : ajoutées (arrêtés du 24 mars 1982 et du 23 février 2018, CCH R. 142-2, consultés le 2026-12-19) ; relues sans correction, `verified` le 2026-12-19 (Association P'tite Tête).
+
 ## 2026-12-19 — S18.7 TVA des travaux et DPE (#375)
 - `fr.dpe.primary_energy_factor`, `fr.dpe.class_thresholds`, `fr.dpe.input_data`, `fr.tax.standard_rate`, `fr.tax.renovation_rate`, `fr.tax.energy_renovation_rate`, `fr.tax.client_statement` : ajoutées (CGI, arrêtés DPE, consultés le 2026-12-19) ; relues sans correction, `verified` le 2026-12-19 (Association P'tite Tête).
 
