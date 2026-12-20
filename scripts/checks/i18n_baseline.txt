@@ -127,9 +127,12 @@ crates/plancraft-commands/src/underlay.rs | une source : path ou asset_id
 crates/plancraft-commands/src/view.rs | Fantôme
 crates/plancraft-commands/src/view.rs | Métrés
 crates/plancraft-commands/src/view.rs | Électricité
+crates/plancraft-io/src/bcf.rs | CreationAuthor
+crates/plancraft-io/src/bcf.rs | CreationDate
+crates/plancraft-io/src/bcf.rs | Title
 crates/plancraft-io/src/ifc/mod.rs | Fenêtre
 crates/plancraft-io/src/ifc/mod.rs | Trémie
-crates/plancraft-io/src/registry.rs | Annotations BCF
+crates/plancraft-io/src/registry.rs | BCF (remarques liées aux objets)
 crates/plancraft-io/src/registry.rs | Bloc de la bibliothèque utilisateur
 crates/plancraft-io/src/registry.rs | DWG (par conversion DXF)
 crates/plancraft-io/src/registry.rs | Exigences d'information IDS
@@ -158,6 +161,7 @@ crates/plancraft-io/src/registry.rs | Wavefront OBJ et MTL
 crates/plancraft-io/src/registry.rs | application de bureau seulement (booléens natifs)
 crates/plancraft-io/src/registry.rs | calques facultatifs du PDF : affichés tels que le document les règle
 crates/plancraft-io/src/registry.rs | classification par pays : aucun pack n'en fournit encore
+crates/plancraft-io/src/registry.rs | documents joints et extraits de modèle ignorés
 crates/plancraft-io/src/registry.rs | doublages exportés en objets génériques
 crates/plancraft-io/src/registry.rs | découpes booléennes : emprise de l'opérande principal
 crates/plancraft-io/src/registry.rs | escaliers sans forme
@@ -171,6 +175,7 @@ crates/plancraft-io/src/registry.rs | import : objets de bibliothèque (pas de s
 crates/plancraft-io/src/registry.rs | import : objets de bibliothèque (pas de scène), maillages triangulés
 crates/plancraft-io/src/registry.rs | lecture et écriture
 crates/plancraft-io/src/registry.rs | lignes, cotes, textes, caméras, escaliers et toitures non repris
+crates/plancraft-io/src/registry.rs | lignes, plans de coupe, images posées et couleurs des points de vue ignorés
 crates/plancraft-io/src/registry.rs | manifold3d (booléens) ; écrivains du projet
 crates/plancraft-io/src/registry.rs | modèles 3D et textures du fichier (licences inconnues) : meubles remplacés
 crates/plancraft-io/src/registry.rs | murs courbes ou en L : objets maillés

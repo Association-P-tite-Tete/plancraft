@@ -2232,6 +2232,44 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 - Validation : la CI valide l'export du projet de référence contre `data/ids/export-ifc.ids` (IDS 1.0) et calcule chaque forme avec un outil libre (`scripts/ci/check_ifc.py`)
 - Story : S12.2
 
+## issue.create
+
+- En bref : entrée `{doc, title, description?, object_ids?, comment?, author?, snapshot_asset_id?}` ; sortie `{issue_id, ifc_guids}` ; inverse : `issue.restore`
+- Remarque de type `Issue`, statut `Open`, un point de vue : caméra de la vue 3D du document, objets `object_ids` (la sélection du document par défaut) désignés par leur GlobalId IFC (celui de `export.ifc`), capture facultative (ressource PNG ou JPEG déjà chargée)
+- Story : S12.11
+
+## issue.list
+
+- En bref : entrée `{doc}` ; sortie `{issues: [{issue_id, title, status, topic_type, author, created_at, comments, viewpoints, object_ids, missing_guids}]}` ; lecture seule
+- `object_ids` : objets du projet retrouvés par leur GlobalId ; `missing_guids` : GlobalId sans objet dans le projet (gardés)
+- Story : S12.11
+
+## issue.open
+
+- En bref : entrée `{doc, issue_id, viewpoint_id?}` ; sortie `{view_id, camera, object_ids, missing_guids}` ; état d'affichage, sans annulation
+- La vue 3D `3d` reprend la caméra du point de vue (premier par défaut ; point visé à 10 m dans la direction de visée, angle de champ) et la sélection devient les objets liés
+- Story : S12.11
+
+## issue.restore
+
+- En bref : inverse commun des commandes de remarques : remet la liste complète des remarques
+- Story : S12.11
+
+## bcf.export
+
+- En bref : entrée `{doc, path, topic_ids?}` ; sortie `{path, topics, bytes}` ; lecture seule
+- BCF 3.0 (spécification publique BCF-XML de buildingSMART) : `bcf.version`, `project.bcfp`, `extensions.xml` (types et statuts employés), un dossier par sujet (`markup.bcf`, points de vue `.bcfv`, captures). Caméras en mètres dans le repère de l'IFC exporté ; objets sélectionnés par GlobalId IFC
+- Validation : la CI valide l'export du projet de référence contre les schémas XSD BCF 3.0 et le relit avec une bibliothèque BCF libre tierce (`scripts/ci/check_bcf.py`)
+- Story : S12.11
+
+## bcf.import
+
+- En bref : entrée `{doc, path}` ; sortie `{topics, linked, warnings: [{code: object_not_found, issue_id, ifc_guid}]}` ; inverse : `issue.restore`
+- Sujets, commentaires, points de vue (caméra perspective ou orthogonale, sélection) et captures (PNG, JPEG : ressources du projet). Un sujet de même GUID qu'une remarque existante la remplace. GlobalId sans objet dans le projet : remarque gardée, avertissement (REQ-05)
+- Ignorés : lignes, plans de coupe, images posées, couleurs, documents joints, extraits de modèle
+- BCF 2.1 et autres versions : `unsupported_version` (structure différente) ; archive ou XML illisible : `invalid_bcf`
+- Story : S12.11
+
 ## export.dxf
 
 - En bref : entrée `{doc, view_id? | sheet_id?, level_id?, path, format?: dxf|dwg, version?: "R2013"}` ; sortie `{path, entities, layers, version, units}` ; lecture seule, tâche longue par MCP
@@ -2887,6 +2925,33 @@ tel qu'au registre.
 - Erreur : `invalid_input` (panneau inconnu, chemin `/slots/<emplacement>`)
 - Les panneaux appellent le registre par `ui_call(command, args)` (bureau : commande Tauri ; navigateur : `app.call`), jamais par une fonction propre au panneau
 - Story : S24.2
+
+## ui.views.list
+
+- En bref : entrée `{doc}` ; sortie `{tabs: [{tab_id, kind, id?, title, pane}], split, ratio, active: {left, right?}}` ; lecture
+- `kind` : `plan`, `3d`, `section`, `elevation` ou `sheet` ; le plan du niveau actif est toujours le premier onglet et ne se ferme pas
+- Onglets de la session, sinon ceux gardés pour ce projet dans les données de l'utilisateur (`ui/tabs/<empreinte du chemin>.json`, projet enregistré seulement), sinon le plan seul ; un onglet dont la vue n'existe plus est retiré (REQ-12)
+- Story : S24.3
+
+## ui.views.open
+
+- En bref : entrée `{doc, view: {kind, id?}, pane?}` ; sortie `{tab_id, title}` ; hors historique (affichage)
+- Une vue déjà ouverte est activée sans second onglet ; `pane: "right"` l'ouvre dans la moitié droite et partage la zone de dessin
+- Erreurs : `view_not_found` (vue absente du projet, onglets inchangés) ; `invalid_input` (`/view/id` manquant pour une coupe, une élévation ou une feuille)
+- Les outils Coupe et Élévation de l'application ouvrent la vue créée par cette commande (REQ-09, REQ-10)
+- Story : S24.3
+
+## ui.views.close
+
+- En bref : entrée `{doc, tab_id}` ; sortie `{tabs}` (onglets restants) ; hors historique, le projet ne change pas
+- Erreurs : `tab_not_found` ; `tab_not_closable` (le plan)
+- Story : S24.3
+
+## ui.views.split
+
+- En bref : entrée `{doc, split, ratio?}` ; sortie `{split, ratio}` ; hors historique
+- `ratio` : part de la moitié gauche, ramenée entre 0,2 et 0,8 ; dans la moitié 3D, la souris pilote `view.3d.orbit` (sans historique)
+- Story : S24.3
 
 # Domaine block : Bibliothèque de l'utilisateur
 

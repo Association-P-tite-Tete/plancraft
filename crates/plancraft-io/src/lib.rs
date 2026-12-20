@@ -7,6 +7,7 @@
 //! (images et pages de PDF, S12.1), [`dxf`] écrit et lit le DXF (S12.4), [`ifc`] écrit l'IFC4 (S12.2) et lit
 //! l'IFC4 et l'IFC 4.3 (S12.3), [`print3d`] la maquette imprimable STL et 3MF (S12.17, natif seulement).
 
+pub mod bcf;
 pub mod dxf;
 pub mod ifc;
 pub mod mesh;

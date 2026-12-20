@@ -2664,6 +2664,7 @@ dependencies = [
 name = "plancraft-desktop"
 version = "0.0.1"
 dependencies = [
+ "base64 0.23.1",
  "plancraft-commands",
  "plancraft-i18n",
  "plancraft-mcp",

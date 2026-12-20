@@ -1,4 +1,28 @@
 {
+  "bcf/bcf-client-mur.bcf": {
+    "cameras": 2,
+    "comments": 1,
+    "ifc_guids": 2,
+    "snapshots": 1,
+    "topics": 2,
+    "viewpoints": 2
+  },
+  "bcf/bcf-client-orthogonal.bcf": {
+    "cameras": 1,
+    "comments": 2,
+    "ifc_guids": 1,
+    "snapshots": 0,
+    "topics": 1,
+    "viewpoints": 1
+  },
+  "bcf/plancraft-deux-remarques.bcf": {
+    "cameras": 2,
+    "comments": 1,
+    "ifc_guids": 2,
+    "snapshots": 0,
+    "topics": 2,
+    "viewpoints": 2
+  },
   "dxf/ezdxf-ascii-r12.dxf": {
     "bbox_mm": [
       10.5,

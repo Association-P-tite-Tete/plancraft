@@ -177,6 +177,11 @@ error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande �
 error-tool-not-found = Aucun outil « { $tool } » au registre.
 error-tool-gesture-invalid = Le geste « { $gesture } » de l'outil « { $tool } » ne trouve pas ses champs dans la commande « { $command } ».
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+error-issue-not-found = La remarque « { $issue_id } » n'existe pas.
+error-viewpoint-not-found = Le point de vue « { $viewpoint_id } » n'existe pas dans cette remarque.
+error-invalid-bcf = Fichier BCF illisible : { $detail }
+error-tab-not-found = L'onglet « { $tab_id } » n'est pas ouvert.
+error-tab-not-closable = L'onglet du plan ne se ferme pas.
 error-invalid-sh3d = Fichier .sh3d illisible : { $detail }
 error-unknown-method = La méthode « { $method } » n'existe pas dans le pack du projet (méthodes : { $allowed }).
 

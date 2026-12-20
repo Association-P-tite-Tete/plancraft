@@ -89,6 +89,7 @@ fn req01_req02_manifeste_france_valide_et_complet() {
     for d in [
         "construction",
         "decence",
+        "diagnostics",
         "dpe",
         "electrical",
         "plumbing",
@@ -224,6 +225,15 @@ fn req06_migration_france_identifiants_inchanges() {
         "fr.electrical.rooms",
         "fr.plumbing.waste_diameter",
         "fr.plumbing.waste_slope",
+        "fr.diagnostics.asbestos",
+        "fr.diagnostics.dpe",
+        "fr.diagnostics.electrical",
+        "fr.diagnostics.gas",
+        "fr.diagnostics.lead",
+        "fr.diagnostics.measurement",
+        "fr.diagnostics.risks",
+        "fr.diagnostics.sanitation",
+        "fr.diagnostics.termites",
         "fr.safety.guardrail_height",
         "fr.safety.smoke_detector",
         "fr.safety.window_guard",
@@ -252,10 +262,12 @@ fn req06_migration_france_identifiants_inchanges() {
         "fr.waste.register",
         "fr.waste.sorting_exemptions",
         "fr.waste.sorting_streams",
+        "fr.thermal_new.application_dates",
+        "fr.thermal_new.extension_regime",
     ] {
         assert!(ids.contains(&id), "{id}");
     }
-    assert_eq!(ids.iter().filter(|i| i.starts_with("fr.")).count(), 40);
+    assert_eq!(ids.iter().filter(|i| i.starts_with("fr.")).count(), 51);
 }
 
 #[test]
@@ -411,9 +423,9 @@ fn req09_packs_livres_valides_embarques_et_testes() {
 #[test]
 fn req10_nombre_de_regles_verifiees() {
     let fr = Referential::builtin().pack("FR").unwrap();
-    assert_eq!(fr.rules().len(), 40);
+    assert_eq!(fr.rules().len(), 51);
     let verified = fr.verified("2026-12-12");
-    assert!((1..40).contains(&verified), "{verified}");
+    assert!((1..51).contains(&verified), "{verified}");
     assert_eq!(test_pack("xx").verified("2026-12-12"), 0);
 }
 
@@ -446,4 +458,53 @@ fn s18_10_ventilation_gaz_detecteur() {
     assert!(r.get("fr.safety.smoke_detector", "2015-03-07").is_err());
     let sd = r.get("fr.safety.smoke_detector", "2021-07-01").unwrap();
     assert_eq!(sd.version.source.article, "R142-2");
+}
+
+/// S18.13 : régime RE2020 des extensions et dates d'application, sourcés, datés, au moins trois
+/// cas dont un au seuil exact ; RT 2012 en 2022, régimes alternatifs à partir de 2023 (REQ-01, REQ-02).
+#[test]
+fn s18_13_seuils_re2020_extensions() {
+    let r = Referential::builtin();
+    let fr = r.pack("FR").unwrap();
+    for id in [
+        "fr.thermal_new.extension_regime",
+        "fr.thermal_new.application_dates",
+    ] {
+        let rule = fr.rule(id).unwrap_or_else(|| panic!("{id}"));
+        assert!(rule.cases.len() >= 3, "{id}");
+        for v in &rule.versions {
+            assert!(v.source.url.is_some(), "{id}");
+            assert!(!v.source.version.is_empty(), "{id}");
+            assert_eq!(v.source.consulted_on.as_deref(), Some("2026-12-19"), "{id}");
+        }
+    }
+    let now = r
+        .get("fr.thermal_new.extension_regime", "2026-12-19")
+        .unwrap();
+    assert_eq!(now.number("small_max_m2"), Some(50.0));
+    assert_eq!(now.number("house_intermediate_max_m2"), Some(80.0));
+    assert_eq!(now.number("other_light_max_m2"), Some(150.0));
+    assert_eq!(now.number("other_light_max_share"), Some(0.3));
+    let s = |res: &plancraft_rules::Resolved, k: &str| {
+        res.version.parameters[k].value.as_str().unwrap().to_owned()
+    };
+    assert_eq!(s(&now, "regime_house_mid"), "intermediate");
+    assert_eq!(s(&now, "raise_regime_mid_high_share"), "intermediate");
+    let y2022 = r
+        .get("fr.thermal_new.extension_regime", "2022-12-31")
+        .unwrap();
+    assert_eq!(s(&y2022, "regime_small"), "rt2012");
+    assert_eq!(s(&y2022, "regime_house_large"), "rt2012_code_only");
+    assert_eq!(
+        now.version.parameters["bounds_strict"].value.as_bool(),
+        Some(true)
+    );
+    assert_eq!(s(&now, "regime_at_small_max"), "complete");
+    let y2023 = r
+        .get("fr.thermal_new.extension_regime", "2023-01-01")
+        .unwrap();
+    assert!(!y2023.version.parameters.contains_key("raise_light_max_m2"));
+    assert!(r
+        .get("fr.thermal_new.extension_regime", "2021-12-31")
+        .is_err());
 }

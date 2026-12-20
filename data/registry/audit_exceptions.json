@@ -74,6 +74,18 @@
       "story": "S01.7"
     },
     {
+      "name": "bcf.export",
+      "check": "example",
+      "reason": "Lit ou écrit un fichier : les exemples sont rejoués sans système de fichiers.",
+      "story": "S12.11"
+    },
+    {
+      "name": "bcf.import",
+      "check": "example",
+      "reason": "Lit ou écrit un fichier : les exemples sont rejoués sans système de fichiers.",
+      "story": "S12.11"
+    },
+    {
       "name": "block.delete",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
@@ -642,6 +654,12 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S12.8"
+    },
+    {
+      "name": "issue.open",
+      "check": "example",
+      "reason": "Demande une remarque existante : les exemples sont rejoués sur un projet neuf.",
+      "story": "S12.11"
     },
     {
       "name": "kitchen.appliance.delete",
@@ -1890,6 +1908,12 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S24.2"
+    },
+    {
+      "name": "ui.views.close",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf où seul l'onglet Plan est ouvert, et le Plan ne se ferme pas : aucun appel réussi à montrer sans ouvrir d'abord un onglet (voir les tests de S24.3).",
+      "story": "S24.3"
     },
     {
       "name": "underlay.calibrate",
