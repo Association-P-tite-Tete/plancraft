@@ -11,7 +11,7 @@
 //! ces outils et ceux du registre (`view.render`, `view.3d.orbit`, `selection.set`), REQ-06.
 
 use plancraft_commands::i18n;
-use plancraft_commands::{CommandError, CommandInfo, Query, Workspace};
+use plancraft_commands::{CommandError, CommandInfo, Example, Query, Workspace};
 use plancraft_model::ProjectId;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -120,6 +120,10 @@ impl CommandInfo for ViewApp {
         "image_too_large",
         "render_unavailable",
     ];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "image": false}"#,
+        output: r#"{"resource_uri": "ui://plancraft/view", "doc": "doc-1", "mode": "plan", "summary": "Projet « Maison » : 1 niveau(x), 0 mur(s), 0 ouverture(s), 0 pièce(s). Vue plan."}"#,
+    }];
 }
 
 impl Query<Workspace> for ViewApp {
@@ -243,6 +247,10 @@ impl CommandInfo for ViewPlanPick {
         "level_not_found",
         "image_too_large",
     ];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "pixel": [512, 384]}"#,
+        output: r#"{"point": [4000.0, 4000.0]}"#,
+    }];
 }
 
 impl Query<Workspace> for ViewPlanPick {

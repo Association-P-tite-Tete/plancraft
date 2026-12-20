@@ -11712,6 +11712,23 @@ Sortie :
 
 Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `render_unavailable`.
 
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command view.app '{"image":false}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "doc": "doc-1",
+  "mode": "plan",
+  "resource_uri": "ui://plancraft/view",
+  "summary": "Projet « Maison » : 1 niveau(x), 0 mur(s), 0 ouverture(s), 0 pièce(s). Vue plan."
+}
+```
+
 Schéma : [`commands/view.app.schema.json`](commands/view.app.schema.json)
 
 ### `view.apply`
@@ -11942,6 +11959,23 @@ Sortie :
 | `point` | tableau de nombre | oui | Point cliqué `[x, y]` en mm. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_input`, `level_not_found`, `view_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command view.plan.pick '{"pixel":[512,384]}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "point": [
+    4000.0,
+    4000.0
+  ]
+}
+```
 
 Schéma : [`commands/view.plan.pick.schema.json`](commands/view.plan.pick.schema.json)
 
