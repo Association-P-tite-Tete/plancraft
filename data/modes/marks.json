@@ -88,6 +88,7 @@
     "export.ifc": "advanced",
     "export.obj": "simple",
     "export.pdf": "simple",
+    "export.print3d": "simple",
     "file.open_any": "simple",
     "floortype.create": "simple",
     "floortype.delete": "simple",

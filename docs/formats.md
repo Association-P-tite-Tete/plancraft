@@ -20,6 +20,7 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 | DWG (par conversion DXF) (`dwg`) | selon l'outil de conversion | lecture et écriture | partiel | .dwg | outil externe appelé en processus séparé, jamais lié : dwg2dxf et dxf2dwg de LibreDWG ou convertisseur déjà installé | GPL-3.0 (outil externe, hors produit) | S12.4 |
 | glTF (`gltf`) | glTF 2.0 | lecture et écriture | partiel | .gltf .glb | gltf (lecture) ; écrivain du projet | MIT OR Apache-2.0 | S12.5 |
 | OBJ (`obj`) | Wavefront OBJ et MTL | lecture et écriture | partiel | .obj .mtl | tobj (lecture) ; écrivain du projet | MIT | S12.5 |
+| Maquette imprimable (STL, 3MF) (`print3d`) | STL binaire ; 3MF Core 1.3 | écriture | partiel | .stl .3mf | manifold3d (booléens) ; écrivains du projet | MIT OR Apache-2.0 | S12.17 |
 | Projet au format ouvert SH3D (`sh3d`) | format ouvert (archive ZIP et Home.xml) | lecture | partiel | .sh3d | zip, quick-xml | MIT | S12.6 |
 | Nuage de points E57 (`e57`) | ASTM E2807 | lecture | prévu | .e57 | e57 | MIT | S12.7 |
 | Exigences d'information IDS (`ids`) | IDS 1.0 | lecture | prévu | .ids | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.12 |
@@ -35,4 +36,5 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 - **DWG (par conversion DXF)** : import: TEXT, MTEXT, HATCH, 3D
 - **glTF** : export : binaire .glb seulement ; import : objets de bibliothèque (pas de scène), maillages triangulés ; import : ni animations, ni peaux, ni extensions KHR ; texture de couleur seule
 - **OBJ** : import : objets de bibliothèque (pas de scène) ; unités en mètres et axe vertical +y supposés ; MTL : couleur, transparence, rugosité (Pr), métal (Pm), texture de couleur (map_Kd)
+- **Maquette imprimable (STL, 3MF)** : murs, baies, niches, planchers et toitures seulement : ni escaliers, ni menuiseries, ni mobilier ; STL : tous les objets dans un seul fichier, sans noms ; application de bureau seulement (booléens natifs)
 - **Projet au format ouvert SH3D** : modèles 3D et textures du fichier (licences inconnues) : meubles remplacés ; murs courbes ramenés à leur corde, murs en pente à leur plus grande hauteur ; lignes, cotes, textes, caméras, escaliers et toitures non repris ; fichiers sans Home.xml (anciennes versions) refusés

@@ -37,6 +37,8 @@ pub mod object;
 pub mod pdf;
 pub mod phase;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod print3d;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod proposal;
 pub mod room_label;
 pub mod scene;

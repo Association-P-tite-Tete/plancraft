@@ -132,7 +132,6 @@ crates/plancraft-io/src/bcf.rs | CreationDate
 crates/plancraft-io/src/bcf.rs | Title
 crates/plancraft-io/src/ifc/mod.rs | Fenêtre
 crates/plancraft-io/src/ifc/mod.rs | Trémie
-crates/plancraft-io/src/registry.rs | Annotations BCF
 crates/plancraft-io/src/registry.rs | BCF (remarques liées aux objets)
 crates/plancraft-io/src/registry.rs | Bloc de la bibliothèque utilisateur
 crates/plancraft-io/src/registry.rs | DWG (par conversion DXF)
@@ -143,6 +142,7 @@ crates/plancraft-io/src/registry.rs | IFC2X3 refusé
 crates/plancraft-io/src/registry.rs | IFCXML et IFCZIP
 crates/plancraft-io/src/registry.rs | Image PNG d'une vue
 crates/plancraft-io/src/registry.rs | MTL : couleur, transparence, rugosité (Pr), métal (Pm), texture de couleur (map_Kd)
+crates/plancraft-io/src/registry.rs | Maquette imprimable (STL, 3MF)
 crates/plancraft-io/src/registry.rs | Modèle du projet (JSON)
 crates/plancraft-io/src/registry.rs | Nuage de points E57
 crates/plancraft-io/src/registry.rs | PDF 1.7 (une page) ; PNG, JPEG, TIFF, WebP
@@ -152,10 +152,13 @@ crates/plancraft-io/src/registry.rs | PDF vectoriel des planches
 crates/plancraft-io/src/registry.rs | PlanCraft (code du projet)
 crates/plancraft-io/src/registry.rs | Projet PlanCraft
 crates/plancraft-io/src/registry.rs | Projet au format ouvert SH3D
+crates/plancraft-io/src/registry.rs | STL : tous les objets dans un seul fichier, sans noms
+crates/plancraft-io/src/registry.rs | STL binaire ; 3MF Core 1.3
 crates/plancraft-io/src/registry.rs | SVG des vues
 crates/plancraft-io/src/registry.rs | TIFF : stocké converti en PNG ; GIF et BMP refusés
 crates/plancraft-io/src/registry.rs | USDZ (réalité augmentée)
 crates/plancraft-io/src/registry.rs | Wavefront OBJ et MTL
+crates/plancraft-io/src/registry.rs | application de bureau seulement (booléens natifs)
 crates/plancraft-io/src/registry.rs | calques facultatifs du PDF : affichés tels que le document les règle
 crates/plancraft-io/src/registry.rs | classification par pays : aucun pack n'en fournit encore
 crates/plancraft-io/src/registry.rs | documents joints et extraits de modèle ignorés
@@ -173,9 +176,11 @@ crates/plancraft-io/src/registry.rs | import : objets de bibliothèque (pas de s
 crates/plancraft-io/src/registry.rs | lecture et écriture
 crates/plancraft-io/src/registry.rs | lignes, cotes, textes, caméras, escaliers et toitures non repris
 crates/plancraft-io/src/registry.rs | lignes, plans de coupe, images posées et couleurs des points de vue ignorés
+crates/plancraft-io/src/registry.rs | manifold3d (booléens) ; écrivains du projet
 crates/plancraft-io/src/registry.rs | modèles 3D et textures du fichier (licences inconnues) : meubles remplacés
 crates/plancraft-io/src/registry.rs | murs courbes ou en L : objets maillés
 crates/plancraft-io/src/registry.rs | murs courbes ramenés à leur corde, murs en pente à leur plus grande hauteur
+crates/plancraft-io/src/registry.rs | murs, baies, niches, planchers et toitures seulement : ni escaliers, ni menuiseries, ni mobilier
 crates/plancraft-io/src/registry.rs | outil externe appelé en processus séparé, jamais lié : dwg2dxf et dxf2dwg de LibreDWG ou convertisseur déjà installé
 crates/plancraft-io/src/registry.rs | profils paramétrés autres que rectangle et cercle (I, L, T, U…) : objet ignoré
 crates/plancraft-io/src/registry.rs | prévu
