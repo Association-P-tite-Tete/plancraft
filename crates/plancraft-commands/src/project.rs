@@ -423,6 +423,11 @@ pub struct Workspace {
     pub ui_theme: Option<crate::theme::Theme>,
     /// Thème du système, fourni par l'hôte (sombre ou non) : résout le thème `system`.
     pub system_dark: bool,
+    /// Langue de l'interface choisie dans la session (S22.2) ; absente : préférence gardée.
+    pub ui_language: Option<String>,
+    /// Langues du système, fournies par l'hôte dans l'ordre de préférence (`en-GB`, `fr`) :
+    /// langue de l'interface quand aucune n'est choisie (S22.2/REQ-01).
+    pub system_languages: Vec<String>,
     /// Outil actif de l'application (S14.10), partagé par l'interface, la CLI et l'agent.
     pub active_tool: Option<crate::active_tool::ActiveTool>,
     /// Opérations d'historique gardées en mémoire par document (S01.3/REQ-12).
@@ -431,6 +436,9 @@ pub struct Workspace {
     pub autosave: AutosaveSettings,
     /// Onglets de vues de chaque document ouvert (S24.3), état de session.
     pub ui_views: BTreeMap<String, crate::ui_views::ViewTabs>,
+    /// La session précédente de l'application ne s'est pas terminée normalement (S25.10),
+    /// posé par [`crate::recovery::begin_session`].
+    pub unclean_exit: bool,
     next_doc: u64,
     env: Arc<dyn Env>,
     /// Progression de la commande longue en cours, branchée par l'appelant (S02.6).
@@ -453,10 +461,13 @@ impl Workspace {
             ui_mode: None,
             ui_theme: None,
             system_dark: false,
+            ui_language: None,
+            system_languages: Vec::new(),
             active_tool: None,
             history_limit: DEFAULT_HISTORY_LIMIT,
             autosave: AutosaveSettings::default(),
             ui_views: BTreeMap::new(),
+            unclean_exit: false,
             next_doc: 1,
             env,
             progress: None,
@@ -714,6 +725,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(ProjectDescribeSchema)?;
     crate::file::register(reg)?;
     crate::autosave::register(reg)?;
+    crate::recovery::register(reg)?;
 
     crate::level::register(reg)?;
     crate::view::register(reg)?;
@@ -747,11 +759,13 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::pipe::register(reg)?;
     crate::kitchen::register(reg)?;
     crate::roof::register(reg)?;
+    crate::framing::register(reg)?;
     crate::imported::register_commands(reg)?;
     crate::mode::register(reg)?;
     crate::ui_layout::register(reg)?;
     crate::ui_views::register(reg)?;
     crate::theme::register(reg)?;
+    crate::language::register(reg)?;
     crate::icon::register(reg)?;
     crate::block::register(reg)?;
     crate::describe::register(reg)?;

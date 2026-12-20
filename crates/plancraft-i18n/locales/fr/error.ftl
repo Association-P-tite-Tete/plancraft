@@ -73,7 +73,7 @@ error-layer-not-found = Le calque « { $layer_id } » n'existe pas.
 error-layer-protected = Le calque « { $layer } » est le calque par défaut d'une catégorie : il ne peut pas être supprimé.
 error-layer-locked = Le calque « { $layer } » est verrouillé : ses objets ne peuvent pas être modifiés.
 error-unknown-jurisdiction = Aucun pack de règles chargé pour la juridiction « { $jurisdiction } » (packs chargés : { $loaded }).
-error-unknown-language = La langue « { $language } » n'est pas disponible pour les documents (langues : { $allowed }).
+error-unknown-language = La langue « { $language } » n'est pas livrée (langues : { $allowed }).
 error-invalid-profile = Profil réglementaire inconnu : « { $profile } ». Profils possibles : { $allowed }.
 error-invalid-date = Date invalide : « { $date } ». Format attendu : AAAA-MM-JJ.
 error-template-name-taken = Un gabarit nommé « { $name } » existe déjà.
@@ -155,6 +155,7 @@ error-edge-not-found = La toiture n'a pas de côté numéro { $edge_index }.
 error-dormer-not-found = La lucarne « { $dormer_id } » n'existe pas.
 error-dormer-out-of-plane = La lucarne « { $dormer_id } » sort de son pan de toiture.
 error-opening-out-of-plane = La fenêtre de toit « { $opening_id } » sort de son pan de toiture.
+error-framing-not-found = La charpente « { $framing_id } » n'existe pas.
 error-worktop-not-found = Le plan de travail « { $worktop_id } » n'existe pas.
 error-cutout-not-found = La découpe « { $cutout_id } » n'existe pas.
 error-cutout-outside-worktop = La découpe sort du plan de travail « { $worktop_id } ».
@@ -162,6 +163,10 @@ error-unknown-locale = La locale « { $locale } » n'est pas disponible (langues
 error-invalid-value = La valeur « { $value } » est illisible : nombre, date ISO 8601 (AAAA-MM-JJ) ou code de devise ISO 4217 attendu.
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
+error-above-structural-ceiling = Le faux plafond ({ $height } mm, épaisseur { $thickness } mm) dépasse le plafond porteur ({ $structural } mm).
+error-ceiling-not-found = Faux plafond « { $ceiling_id } » introuvable.
+error-boxing-not-found = Coffrage « { $boxing_id } » introuvable.
+error-invalid-path = Tracé invalide : au moins deux points, sans segment nul.
 error-render-too-large = Rendu trop grand : { $width } × { $height } pixels demandés, { $max_width } × { $max_height } au plus.
 error-unknown-trade = L'outil « { $tool } » de la commande « { $command } » déclare un métier inconnu : « { $trade } ».
 error-unknown-icon = L'outil « { $tool } » de la commande « { $command } » déclare une icône absente du manifeste : « { $icon } ».
@@ -171,3 +176,11 @@ error-tool-gesture-invalid = Le geste « { $gesture } » de l'outil « { $tool }
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
 error-tab-not-found = L'onglet « { $tab_id } » n'est pas ouvert.
 error-tab-not-closable = L'onglet du plan ne se ferme pas.
+
+# S25.10
+error-recovery-not-found = Aucune récupération pour le projet « { $project_id } ».
+error-recovery-unreadable = La récupération du projet ne peut pas être lue ; elle est gardée dans le dossier « { $folder } ».
+
+# S25.9
+error-format-unknown = Format de « { $name } » non reconnu : ce fichier ne peut être ni ouvert ni importé.
+error-format-not-supported = « { $name } » est au format { $format_id }, que PlanCraft ne sait pas encore lire.
