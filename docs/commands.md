@@ -65,7 +65,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
-| Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.model`](#importmodel) |
+| Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.ifc`](#importifc), [`import.ifc.restore`](#importifcrestore), [`import.model`](#importmodel) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
 | Cuisine (`kitchen.*`) | [`kitchen.appliance.delete`](#kitchenappliancedelete), [`kitchen.appliance.place`](#kitchenapplianceplace), [`kitchen.appliance.restore`](#kitchenappliancerestore), [`kitchen.backsplash.create`](#kitchenbacksplashcreate), [`kitchen.backsplash.delete`](#kitchenbacksplashdelete), [`kitchen.cabinet.delete`](#kitchencabinetdelete), [`kitchen.cabinet.place`](#kitchencabinetplace), [`kitchen.cabinet.update`](#kitchencabinetupdate), [`kitchen.check`](#kitchencheck), [`kitchen.cutout.add`](#kitchencutoutadd), [`kitchen.cutout.delete`](#kitchencutoutdelete), [`kitchen.elevations`](#kitchenelevations), [`kitchen.list`](#kitchenlist), [`kitchen.restore`](#kitchenrestore), [`kitchen.run.create`](#kitchenruncreate), [`kitchen.services.sync`](#kitchenservicessync), [`kitchen.worktop.create`](#kitchenworktopcreate), [`kitchen.worktop.delete`](#kitchenworktopdelete), [`kitchen.worktop.restore`](#kitchenworktoprestore), [`kitchen.worktop.update`](#kitchenworktopupdate) |
 | Calques (`layer.*`) | [`layer.create`](#layercreate), [`layer.delete`](#layerdelete), [`layer.list`](#layerlist), [`layer.restore`](#layerrestore), [`layer.update`](#layerupdate) |
@@ -106,7 +106,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
-| Surfaces (`surface.*`) | [`surface.report`](#surfacereport) |
+| Surfaces (`surface.*`) | [`surface.methods.list`](#surfacemethodslist), [`surface.report`](#surfacereport) |
 | Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
@@ -3374,6 +3374,8 @@ Fichiers d'autres logiciels posés dans le projet ouvert.
 | Commande | Nature | Résumé |
 | --- | --- | --- |
 | `import.dxf` | write | Pose un plan DXF (ou DWG converti par l'outil externe) comme calque de fond vectoriel d'un niveau, unités converties en millimètres et calques conservés. |
+| `import.ifc` | write | Importe une maquette IFC4 ou IFC 4.3 (nouveau projet ou fusion) : niveaux, murs, dalles, portes, fenêtres et pièces éditables, autres objets en maillages, avec un rapport par classe IFC. |
+| `import.ifc.restore` | write | Remet les niveaux, types de planchers et objets importés tels qu'avant une fusion IFC (annulation de l'import). |
 | `import.model` | write | Ajoute un modèle 3D glTF ou OBJ à la bibliothèque du projet comme objet posable, avec sa licence et son contour vu de dessus. |
 
 ### `import.dxf`
@@ -3425,6 +3427,71 @@ Sortie :
 Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `dwg_conversion_failed`, `dwg_converter_missing`, `file_not_found`, `invalid_dxf`, `invalid_input`, `io_error`, `level_not_found`.
 
 Schéma : [`commands/import.dxf.schema.json`](commands/import.dxf.schema.json)
+
+### `import.ifc`
+
+**write** : Importe une maquette IFC4 ou IFC 4.3 (nouveau projet ou fusion) : niveaux, murs, dalles, portes, fenêtres et pièces éditables, autres objets en maillages, avec un rapport par classe IFC.
+
+- En bref : entrée `{path, mode: new|merge, doc?, level_map?, name?, import_id?}` ; sortie `{doc, import_id, report: {schema, mm_per_unit, by_class: {classe: {read, rebuilt, meshed, skipped}}, levels, walls, slabs, openings, rooms, meshed_objects}}` ; inverse : `project.close` (mode `new`), `import.ifc.restore` (mode `merge`)
+- Lit un fichier IFC4 ou IFC 4.3 au format STEP (lecteur écrit dans le projet) ; coordonnées converties en mm (unité de longueur du projet IFC, préfixes SI et unités converties) et rapportées au repère du bâtiment (sans les décalages de géoréférencement)
+- `mode: "new"` : nouveau projet (nom : `name`, sinon celui du projet IFC, sinon du fichier), sans `doc` ; `mode: "merge"` : dans le projet `doc`. Un étage rejoint le niveau désigné par `level_map` (clé : GlobalId ou nom de l'étage), sinon le niveau existant de même altitude, sinon un nouveau niveau
+- Niveaux : un par `IfcBuildingStorey`, altitude de son placement ; hauteur d'étage jusqu'à l'étage suivant (le dernier : hauteur de ses murs)
+- Murs (`IfcWall`) : contour en plan de la géométrie (extrusion, faces ou triangles) ; une bande droite donne axe, épaisseur et hauteur ; extrémités raccordées à l'axe du mur voisin (angles, T). Cloisons : `PredefinedType` `PARTITIONING`. Mur courbe, en L ou sans bande droite : objet maillé
+- Portes et fenêtres : posées dans le mur percé (`IfcRelFillsElement` puis `IfcRelVoidsElement`), décalage, largeur, hauteur et allège mesurés sur l'ouverture
+- Dalles (`IfcSlab`) : plancher du niveau si le contour est l'emprise des murs, plancher de pièce s'il est celui d'une pièce, libre sinon ; dessus et épaisseur gardés (type de plancher `Plancher importé … mm` créé pour une épaisseur autre que celle du niveau) ; trémies : ouvertures qui percent la dalle. Toiture ou dalle de plus de 600 mm : objet maillé
+- Pièces : détectées depuis les murs, nommées d'après l'`IfcSpace` qui les recouvre (nom, ou nom long si le nom n'est qu'un numéro) ; un espace sans murs autour devient une pièce non fermée à son contour
+- Autres objets (meubles, toitures, escaliers, proxys…) : maillage en ressource `.glb`, article de bibliothèque (catégorie `ifc`, licence `NOASSERTION`, auteur = fichier) posé à sa place. Objet sans géométrie lisible : compté dans `skipped`
+- `import_id` : graine des identifiants créés, notée par l'historique : le rejeu recrée les mêmes objets (le fichier doit rester à son chemin)
+- Erreurs : `invalid_ifc` (avec `line` et `detail`, fichier illisible ou tronqué), `unsupported_schema` (IFC2X3 et autres), `level_not_found` (`level_map`), `invalid_input` (`doc_required`, `doc_not_allowed`)
+- Story : S12.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte ou `null` | non | Document où fusionner (mode `merge`) ; absent en mode `new`. |
+| `import_id` | texte ou `null` | non | Graine des identifiants créés ; notée par l'historique pour le rejeu. |
+| `level_map` | objet ou `null` | non | Étage IFC (GlobalId ou nom) → niveau existant où le fusionner. Sans correspondance, un étage rejoint le niveau existant de même altitude, sinon un nouveau niveau. |
+| `mode` | `new`, `merge` | oui |  |
+| `name` | texte ou `null` | non | Nom du nouveau projet (mode `new`) ; défaut : nom du projet IFC, sinon du fichier. |
+| `path` | texte | oui | Fichier `.ifc` (STEP) lu. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document qui a reçu l'import (nouveau en mode `new`). |
+| `import_id` | texte | oui |  |
+| `report` | ImportReport | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_ifc`, `invalid_input`, `io_error`, `level_not_found`, `unsupported_schema`.
+
+Schéma : [`commands/import.ifc.schema.json`](commands/import.ifc.schema.json)
+
+### `import.ifc.restore`
+
+**write** : Remet les niveaux, types de planchers et objets importés tels qu'avant une fusion IFC (annulation de l'import).
+
+- En bref : entrée `{doc, levels, floor_types, imported_items}` ; sortie `{}` ; inverse : `import.ifc.restore` avec l'état remplacé
+- Annulation d'une fusion `import.ifc` : niveaux, types de planchers et objets importés remis tels quels ; les ressources ajoutées restent dans le projet
+- Story : S12.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `floor_types` | tableau de FloorType | oui |  |
+| `imported_items` | tableau de ImportedItem | oui |  |
+| `levels` | tableau de Level | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/import.ifc.restore.schema.json`](commands/import.ifc.restore.schema.json)
 
 ### `import.model`
 
@@ -9999,7 +10066,31 @@ l'affichage, sur le total exact.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `surface.methods.list` | read | Liste les méthodes de calcul des surfaces du pack du projet (surface habitable, Carrez, surface de plancher…), avec leur référence et la méthode par défaut. |
 | `surface.report` | read | Donne, par niveau et pour le projet, la surface au sol et la surface habitable de chaque pièce, avec le motif de chaque exclusion. |
+
+### `surface.methods.list`
+
+**read** : Liste les méthodes de calcul des surfaces du pack du projet (surface habitable, Carrez, surface de plancher…), avec leur référence et la méthode par défaut.
+
+- En bref : entrée `{doc}` ; sortie `{methods: [{id, label_key, reference, default}]}` : méthodes du pack de la juridiction du projet (celles du parent pour une région qui n'en déclare pas) ; lecture seule
+- Story : S23.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé : les méthodes du pack de sa juridiction. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `methods` | tableau de ListedMethod | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/surface.methods.list.schema.json`](commands/surface.methods.list.schema.json)
 
 ### `surface.report`
 
@@ -10011,8 +10102,9 @@ l'affichage, sur le total exact.
 - Hauteur : sans plafond défini, hauteur sous plafond du niveau, avec `height_assumed` ; partie sous le seuil `min_height` : `reason.height_below_min`.
 - `warnings` : `rule_unverified` (avec `rule_id`), `rule_missing_for_country` (surfaces au sol seules, sans `habitable_mm2`), `height_assumed` et `room_not_closed` (avec `room_id`) ; une pièce non fermée reste listée, hors des totaux.
 - `phase` : pièces recalculées avec les murs de la phase (S16.1) ; un mur démoli disparaît en `projected`.
-- Erreurs : `doc_not_found`, `level_not_found`
-- Story : S05.2
+- `method` (S23.4) : méthode du pack de la juridiction du projet (`fr.habitable` par défaut en France, `fr.carrez`, `fr.plancher`) ; la sortie rappelle `method: {id, label_key, reference}` pour l'en-tête des tableaux ; `habitable_mm2` est alors la surface selon cette méthode. Chaque méthode est une règle du domaine `surface` décrite par ses paramètres (`min_height`, `deductions`, `excluded`), déclarée dans le manifeste du pack (`surface_methods`) : aucun code propre au pays. Un pack sans méthode : surface habitable, sans `method`.
+- Erreurs : `doc_not_found`, `level_not_found`, `unknown_method` (méthode absente du pack)
+- Story : S05.2, S23.4
 
 Entrée :
 
@@ -10020,6 +10112,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `level_id` | texte ou `null` | non | Seulement ce niveau. |
+| `method` | texte ou `null` | non | Méthode de calcul du pack du projet (`fr.habitable`, `fr.carrez`, `ch.sia416`) ; absente : la méthode par défaut du pack (S23.4). |
 | `phase` | `existing`, `projected` | non | `existing` ou `projected` (par défaut). |
 
 Sortie :
@@ -10027,12 +10120,13 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `levels` | tableau de LevelSurface | oui |  |
+| `method` | ReportMethod ou `null` | non | Méthode appliquée (S23.4) ; absente quand le pack n'en déclare aucune. |
 | `phase` | `existing`, `projected` | oui |  |
 | `rule` | ReportRule ou `null` | non | Règle appliquée ; absente sans règle pour le pays. |
 | `totals` | Totals | oui |  |
 | `warnings` | tableau de ReportWarning | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `unknown_method`.
 
 Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema.json)
 

@@ -178,6 +178,7 @@ error-tool-gesture-invalid = Le geste « { $gesture } » de l'outil « { $tool }
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
 error-tab-not-found = L'onglet « { $tab_id } » n'est pas ouvert.
 error-tab-not-closable = L'onglet du plan ne se ferme pas.
+error-unknown-method = La méthode « { $method } » n'existe pas dans le pack du projet (méthodes : { $allowed }).
 
 # S25.10
 error-recovery-not-found = Aucune récupération pour le projet « { $project_id } ».
