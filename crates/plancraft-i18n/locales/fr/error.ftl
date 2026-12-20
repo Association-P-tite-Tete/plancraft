@@ -173,3 +173,11 @@ error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande �
 error-tool-not-found = Aucun outil « { $tool } » au registre.
 error-tool-gesture-invalid = Le geste « { $gesture } » de l'outil « { $tool } » ne trouve pas ses champs dans la commande « { $command } ».
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+
+# S25.10
+error-recovery-not-found = Aucune récupération pour le projet « { $project_id } ».
+error-recovery-unreadable = La récupération du projet ne peut pas être lue ; elle est gardée dans le dossier « { $folder } ».
+
+# S25.9
+error-format-unknown = Format de « { $name } » non reconnu : ce fichier ne peut être ni ouvert ni importé.
+error-format-not-supported = « { $name } » est au format { $format_id }, que PlanCraft ne sait pas encore lire.
