@@ -104,7 +104,7 @@
     ],
     "title": "BoxingCreateInput",
     "type": "object",
-    "x-plancraft-mode": "simple"
+    "x-plancraft-mode": "advanced"
   },
   "kind": "write",
   "output": {
