@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ouvre une récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "recovery_not_found",
+    "recovery_unreadable"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "project_id"
+    ],
+    "title": "OpenInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$defs": {
+      "Warning": {
+        "description": "Avertissement non bloquant (ex. `asset_missing`), traduisible comme une erreur.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message_key",
+          "params"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "doc": {
+        "description": "Document ouvert depuis la récupération, modifié et lié au fichier d'origine.",
+        "type": "string"
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/Warning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "doc",
+      "warnings"
+    ],
+    "title": "OpenOutput",
+    "type": "object"
+  },
+  "title": "recovery.open"
+}

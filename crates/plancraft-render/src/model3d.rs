@@ -14,6 +14,7 @@ use lyon::tessellation::{
 };
 use plancraft_commands::material::{lining_depth, Holder};
 use plancraft_commands::view3d::View3d;
+use plancraft_geom::roof::DormerPart;
 use plancraft_geom::rooms::Region;
 use plancraft_geom::slabs::{difference, ring_region, union};
 use plancraft_geom::view3d::{self as v3, P3};
@@ -285,6 +286,7 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         roofs(p, level, &mut parts);
         worktops(p, level, &mut parts);
         appliances(p, level, &mut parts);
+        drop_ceilings(p, level, &mut parts);
     }
     parts.retain(|part| !part.is_empty());
     let boxes: Vec<[P3; 2]> = parts.iter().map(Part::bbox).collect();
@@ -621,6 +623,29 @@ fn affine(h: impl Fn(Point) -> f64) -> [f64; 3] {
 
 /// Plafonds des pièces (S04.4), vus d'en dessous : plats à la hauteur sous plafond du niveau, ou
 /// découpés en pans, chacun là où il est le plus bas (et la partie plate là où elle plafonne).
+/// Faux plafonds et coffrages (S04.6/REQ-05) : volumes sous le plafond porteur.
+fn drop_ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    use plancraft_geom::dropceiling::{boxing_bands, boxing_z, polygon_of};
+    for d in &level.drop_ceilings {
+        let material = d
+            .type_id
+            .clone()
+            .unwrap_or_else(|| plancraft_commands::dropceiling::DEFAULT_CEILING_MATERIAL.into());
+        let mut part = Part::new(d.id, level.id, "drop_ceiling", Some(material));
+        let z0 = level.elevation + d.height;
+        part.prism(polygon_of(level, d), z0, z0 + d.thickness);
+        parts.push(part);
+    }
+    for b in &level.boxings {
+        let [z0, z1] = boxing_z(p, level, b);
+        let mut part = Part::new(b.id, level.id, "boxing", Some("plasterboard".into()));
+        for band in boxing_bands(b) {
+            part.prism(&vec![band], level.elevation + z0, level.elevation + z1);
+        }
+        parts.push(part);
+    }
+}
+
 fn ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     let flat = plancraft_model::clear_height(level, &p.levels);
     for room in &level.rooms {
@@ -1047,12 +1072,57 @@ fn finish_rgba(p: &Project, h: Holder<'_>, face: &str) -> Option<([u8; 4], Look)
 /// Toitures (S15.4/REQ-09) : chaque pan en dalle inclinée de l'épaisseur du complexe ; murs
 /// pignons prolongés jusqu'au rampant (morceaux du mur, REQ-07).
 fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
-    for g in plancraft_geom::roof::level_roofs(p, level) {
+    for r in &level.roofs {
+        let Ok(g) = plancraft_geom::roof::compute(p, level, r) else {
+            continue;
+        };
+        // Charpente (S15.2) : une poutre par pièce, sous la couverture.
+        if let Some(f) = &r.framing {
+            let mut part = Part::new(f.id, level.id, "framing", None);
+            for m in plancraft_geom::framing::compute(&g, f).members {
+                for face in beam(m.a, m.b, m.section.width, m.section.height) {
+                    polygon(&mut part, &face);
+                }
+            }
+            parts.push(part);
+        }
         let mut part = Part::new(g.roof_id, level.id, "roof", None);
         for (_, face) in g.faces() {
             polygon(&mut part, &face);
         }
         parts.push(part);
+        // Lucarnes (S15.1/REQ-05) : façade et jouées comme des murs, toit comme la toiture,
+        // vitrage vu des deux côtés.
+        for d in &g.dormers {
+            let mut walls = Part::new(d.id, level.id, "wall", None);
+            let mut roof = Part::new(d.id, level.id, "roof", None);
+            let mut glass = Part::new(d.id, level.id, "glass", None);
+            for (kind, face) in &d.faces {
+                match kind {
+                    DormerPart::Wall => polygon(&mut walls, face),
+                    DormerPart::Roof => polygon(&mut roof, face),
+                    DormerPart::Glass => {
+                        polygon(&mut glass, face);
+                        let back: Vec<P3> = face.iter().rev().copied().collect();
+                        polygon(&mut glass, &back);
+                    }
+                }
+            }
+            parts.extend([walls, roof, glass]);
+        }
+        // Fenêtres de toit (S15.1/REQ-06) : vitrage un peu sous le dessus du pan.
+        for w in &g.windows {
+            let mut glass = Part::new(w.id, level.id, "glass", None);
+            let face: Vec<P3> = w
+                .outline
+                .iter()
+                .map(|q| [q[0], q[1], q[2] - 20.0])
+                .collect();
+            polygon(&mut glass, &face);
+            let back: Vec<P3> = face.iter().rev().copied().collect();
+            polygon(&mut glass, &back);
+            parts.push(glass);
+        }
         for gable in &g.gables {
             let mut part = Part::new(gable.wall_id, level.id, "wall", None);
             for face in gable.faces() {
@@ -1061,6 +1131,44 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
             parts.push(part);
         }
     }
+}
+
+/// Faces d'une poutre d'axe `a → b`, de largeur horizontale `w` et de hauteur `h`, sommets dans
+/// le sens trigonométrique vus de l'extérieur.
+fn beam(a: P3, b: P3, w: f64, h: f64) -> Vec<Vec<P3>> {
+    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-9);
+    let u = [d[0] / l, d[1] / l, d[2] / l];
+    // Largeur horizontale, perpendiculaire à l'axe ; hauteur perpendiculaire aux deux.
+    let hl = u[0].hypot(u[1]);
+    let s = if hl < 1e-9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [u[1] / hl, -u[0] / hl, 0.0]
+    };
+    let t = [
+        s[1] * u[2] - s[2] * u[1],
+        s[2] * u[0] - s[0] * u[2],
+        s[0] * u[1] - s[1] * u[0],
+    ];
+    let c = |p: P3, i: f64, j: f64| {
+        [
+            p[0] + s[0] * i * w / 2.0 + t[0] * j * h / 2.0,
+            p[1] + s[1] * i * w / 2.0 + t[1] * j * h / 2.0,
+            p[2] + s[2] * i * w / 2.0 + t[2] * j * h / 2.0,
+        ]
+    };
+    let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
+    let ring = |p: P3| corners.map(|(i, j)| c(p, i, j));
+    let (ra, rb) = (ring(a), ring(b));
+    // `s × t = u` : l'anneau de `b` est trigonométrique vu de `b` (dehors), celui de `a` à
+    // rebours.
+    let mut out = vec![rb.to_vec(), ra.iter().rev().copied().collect()];
+    for k in 0..4 {
+        let n = (k + 1) % 4;
+        out.push(vec![ra[k], ra[n], rb[n], rb[k]]);
+    }
+    out
 }
 
 /// Polygone plan convexe en éventail, dans l'ordre de ses sommets.
@@ -1095,6 +1203,7 @@ pub fn color(part: &Part) -> [f32; 4] {
         "door" => [0.78, 0.66, 0.50],
         "guardrail" => [0.40, 0.40, 0.42],
         "roof" => [0.62, 0.33, 0.24],
+        "framing" => [0.80, 0.64, 0.42],
         "ground" => [0.69, 0.76, 0.60],
         _ => [0.8, 0.8, 0.8],
     };

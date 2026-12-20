@@ -22,7 +22,10 @@ pub const VIEW: &[(&str, &str, Option<&str>)] = &[
     ("fit", "menu-view-fit", Some("CmdOrCtrl+0")),
     ("zoom_in", "menu-view-zoom_in", Some("CmdOrCtrl+=")),
     ("zoom_out", "menu-view-zoom_out", Some("CmdOrCtrl+-")),
+    ("compare_variants", "menu-view-compare_variants", None),
 ];
+/// Menu Aide (S25.10) : rapports d'incident.
+pub const HELP: &[(&str, &str, Option<&str>)] = &[("crash_reports", "crash-menu", None)];
 /// Thèmes du menu Affichage > Thème (S14.7) : action `theme:<thème>`.
 pub const THEMES: &[(&str, &str)] = &[
     ("theme:light", "theme-light"),
@@ -82,5 +85,6 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, shell: &Shell) -> tauri::Result<Men
     menu.append(&file)?;
     menu.append(&edit)?;
     menu.append(&view)?;
+    menu.append(&submenu(app, shell, "menu-help", HELP, false)?)?;
     Ok(menu)
 }

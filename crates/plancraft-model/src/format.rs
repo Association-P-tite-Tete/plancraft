@@ -6,7 +6,38 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 48;
+pub const SCHEMA_VERSION: u32 = 53;
+
+/// Version 52 → 53 (S15.2) : charpente des toitures (`framing`), champ facultatif ; un fichier
+/// v52 n'a rien à réécrire.
+pub fn v52_to_v53(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 49 → 50 (S13.6) : blocs de pièces de l'esquisse des niveaux (`sketch_blocks`), champ
+/// facultatif ; un fichier v49 n'a rien à réécrire.
+pub fn v49_to_v50(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 50 → 51 (S20.2) : parcelle importée d'un cadastre (`site.parcel.source`), position
+/// géographique du plan (`site.geo`) et bâtiments existants (`site.reference_buildings`) ;
+/// champs facultatifs, rien à réécrire.
+pub fn v50_to_v51(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 48 → 49 (S15.1) : réglages par côté, lucarnes et fenêtres des toitures (`edges`,
+/// `dormers`, `windows`), champs facultatifs ; un fichier v48 n'a rien à réécrire.
+pub fn v48_to_v49(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
+
+/// Version 51 → 52 (S04.6) : faux plafonds (`drop_ceilings`) et coffrages (`boxings`) des
+/// niveaux ; champs facultatifs, rien à réécrire.
+pub fn v51_to_v52(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
 
 /// Version 47 → 48 (S03.6) : ouvertures libres (`kind: free`), hauts cintrés (`arch`),
 /// linteaux (`lintel`) et niches des murs (`niches`) ; champs facultatifs, rien à réécrire.
@@ -340,7 +371,8 @@ pub const MIGRATIONS: &[Migration] = &[
     v18_to_v19, v19_to_v20, v20_to_v21, v21_to_v22, v22_to_v23, v23_to_v24, v24_to_v25, v25_to_v26,
     v26_to_v27, v27_to_v28, v28_to_v29, v29_to_v30, v30_to_v31, v31_to_v32, v32_to_v33, v33_to_v34,
     v34_to_v35, v35_to_v36, v36_to_v37, v37_to_v38, v38_to_v39, v39_to_v40, v40_to_v41, v41_to_v42,
-    v42_to_v43, v43_to_v44, v44_to_v45, v45_to_v46, v46_to_v47, v47_to_v48,
+    v42_to_v43, v43_to_v44, v44_to_v45, v45_to_v46, v46_to_v47, v47_to_v48, v48_to_v49, v49_to_v50,
+    v50_to_v51, v51_to_v52, v52_to_v53,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et

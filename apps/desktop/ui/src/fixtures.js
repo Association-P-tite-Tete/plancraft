@@ -1,5 +1,21 @@
 // État d'application de test : un mur sélectionné, inspecteur de `wall.update`.
+import palettes from "./palette.generated.json";
 export const strings = {
+  "variant-label": "Variante",
+  "variant-compare": "Comparer",
+  "variant-compare-title": "Comparer les variantes",
+  "variant-compare-pick": "Variantes comparées (2 à 4)",
+  "variant-compare-count": "Choisir de 2 à 4 variantes à comparer ({ $count } choisie(s)).",
+  "variant-compare-habitable": "Surface habitable",
+  "variant-compare-floor": "Surface de plancher",
+  "variant-compare-rooms": "Pièces",
+  "variant-compare-cost": "Coût estimé",
+  "variant-compare-area": "{ $value } m²",
+  "variant-compare-amount": "{ $value } € HT",
+  "variant-compare-missing": "non calculé",
+  "variant-compare-no-image": "Pas d'image du plan sur cette machine.",
+  "variant-compare-show": "Afficher cette variante",
+  "variant-compare-active": "Variante affichée",
   "app-level": "Niveau",
   "app-assistant-connected": "Assistant connecté",
   "app-toolbar": "Outils",
@@ -11,6 +27,15 @@ export const strings = {
   "menu-edit-redo": "Rétablir",
   "menu-view-fit": "Tout voir",
   "inspector-title": "Propriétés",
+  "replace_all-source": "Modèle : { $name } ({ $count } dans le projet)",
+  "replace_all-target": "Remplacer par",
+  "replace_all-scope": "Portée",
+  "replace_all-scope-project": "Tout le projet",
+  "replace_all-scope-level": "Niveau affiché",
+  "replace_all-scope-selection": "Sélection",
+  "replace_all-apply": "Remplacer",
+  "replace_all-result": "{ $replaced } remplacé(s), { $skipped } laissé(s) : le modèle ne tient pas.",
+  "replace_all-no-target": "Aucun autre modèle de cette catégorie.",
   "inspector-empty": "Aucun objet sélectionné.",
   "inspector-readonly": "Pas de propriété modifiable.",
   "inspector-category-wall": "Mur",
@@ -101,6 +126,9 @@ export const wallForm = {
   ],
 };
 
+/** Palettes du registre (générées par le test `s14_9_palette_de_l_interface_a_jour`). */
+export { palettes };
+
 export function appState(over = {}) {
   return {
     lang: "fr",
@@ -108,7 +136,8 @@ export function appState(over = {}) {
     status: {
       project: "Maison", path: null, modified: true, tool: "select", scale: "1:50", zoom: 100,
       level_id: "L1", cursor: [1234.4, -50], drawing_length: null, assistants: 0, log_len: 3, history_len: 4, history_applied: 4,
-      mode: "advanced", tools: ["select", "wall", "place", "dimension", "section", "layer"],
+      mode: "advanced", tools: ["select", "wall", "partition", "place", "dimension", "section", "layer"],
+      palette: palettes.advanced,
     },
     levels: { levels: [{ level_id: "L0", name: "Rez-de-chaussée" }, { level_id: "L1", name: "Étage" }], active: "L1" },
     inspector: wallForm,
@@ -141,6 +170,7 @@ export function fakeBackend(state, logTotal = 3) {
     call: async (cmd, args) => {
       calls.push([cmd, args]);
       if (cmd === "ui_state") return state;
+      if (cmd === "ui_compare_variants") return fakeCompare(args.variantIds);
       if (cmd === "ui_thumbnail") return { item_id: args.itemId, png_base64: `PNG${args.size}`, source: "model" };
       if (cmd === "ui_library") return fakeLibrary(args.query, args.category);
       if (cmd === "ui_blocks") {
@@ -174,5 +204,27 @@ export function fakeBackend(state, logTotal = 3) {
       return null;
     },
     listen: async () => () => {},
+  };
+}
+
+/** Trois variantes : la principale, puis A (courante) et B. */
+export const variantsFixture = {
+  variants: [
+    { variant_id: "P0", name: "Principale", main: true, active: false, changes: 0 },
+    { variant_id: "VA", name: "Option A", main: false, active: true, changes: 3 },
+    { variant_id: "VB", name: "Option B", main: false, active: false, changes: 5 },
+  ],
+};
+
+/** Indicateurs factices de `variant.compare`, dans l'ordre demandé. */
+export function fakeCompare(ids) {
+  const byId = {
+    P0: { name: "Principale", habitable_mm2: 85_400_000, floor_mm2: 92_000_000, rooms: 5, estimate_ht_cents: 1_234_550 },
+    VA: { name: "Option A", habitable_mm2: 88_000_000, floor_mm2: 95_500_000, rooms: 6, estimate_ht_cents: null },
+    VB: { name: "Option B", habitable_mm2: null, floor_mm2: 90_000_000, rooms: 4, estimate_ht_cents: 980_000 },
+  };
+  return {
+    variants: ids.map((id) => ({ variant_id: id, ...byId[id], plan_png: id === "VB" ? null : "iVBORw0KGgo=" })),
+    warnings: [],
   };
 }
