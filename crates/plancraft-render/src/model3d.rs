@@ -286,6 +286,7 @@ pub fn scene_3d(p: &Project, view: &View3d) -> Scene3d {
         roofs(p, level, &mut parts);
         worktops(p, level, &mut parts);
         appliances(p, level, &mut parts);
+        drop_ceilings(p, level, &mut parts);
     }
     parts.retain(|part| !part.is_empty());
     let boxes: Vec<[P3; 2]> = parts.iter().map(Part::bbox).collect();
@@ -622,6 +623,29 @@ fn affine(h: impl Fn(Point) -> f64) -> [f64; 3] {
 
 /// Plafonds des pièces (S04.4), vus d'en dessous : plats à la hauteur sous plafond du niveau, ou
 /// découpés en pans, chacun là où il est le plus bas (et la partie plate là où elle plafonne).
+/// Faux plafonds et coffrages (S04.6/REQ-05) : volumes sous le plafond porteur.
+fn drop_ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
+    use plancraft_geom::dropceiling::{boxing_bands, boxing_z, polygon_of};
+    for d in &level.drop_ceilings {
+        let material = d
+            .type_id
+            .clone()
+            .unwrap_or_else(|| plancraft_commands::dropceiling::DEFAULT_CEILING_MATERIAL.into());
+        let mut part = Part::new(d.id, level.id, "drop_ceiling", Some(material));
+        let z0 = level.elevation + d.height;
+        part.prism(polygon_of(level, d), z0, z0 + d.thickness);
+        parts.push(part);
+    }
+    for b in &level.boxings {
+        let [z0, z1] = boxing_z(p, level, b);
+        let mut part = Part::new(b.id, level.id, "boxing", Some("plasterboard".into()));
+        for band in boxing_bands(b) {
+            part.prism(&vec![band], level.elevation + z0, level.elevation + z1);
+        }
+        parts.push(part);
+    }
+}
+
 fn ceilings(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     let flat = plancraft_model::clear_height(level, &p.levels);
     for room in &level.rooms {

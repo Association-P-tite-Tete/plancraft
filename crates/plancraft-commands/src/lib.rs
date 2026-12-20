@@ -34,16 +34,19 @@
 //! assert_eq!(out.output["text"], "salut");
 //! ```
 
+pub mod active_tool;
 pub mod annotation;
 pub mod appliance;
 pub mod autosave;
 pub mod block;
 mod builtin;
+pub mod cadastre;
 pub mod ceiling;
 mod command;
 pub mod confirm;
 pub mod describe;
 pub mod dimension;
+pub mod dropceiling;
 pub mod dxf;
 pub mod elec;
 pub mod elec_circuit;
@@ -56,6 +59,8 @@ pub mod framing;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod fs;
 pub mod history;
+#[cfg(not(target_arch = "wasm32"))]
+mod http;
 pub mod i18n;
 pub mod i18n_catalog;
 pub mod icon;
@@ -74,6 +79,7 @@ pub mod mode;
 pub mod niche;
 pub mod notes;
 pub mod object;
+pub mod open_any;
 pub mod opening;
 pub mod partition;
 pub mod phase;
@@ -85,6 +91,7 @@ pub mod progress;
 pub mod project;
 pub mod proposal;
 pub mod raster;
+pub mod recovery;
 mod registry;
 pub mod regulatory;
 pub mod replace;
@@ -112,6 +119,7 @@ pub mod testing;
 pub mod theme;
 pub mod thumbnail;
 pub mod titleblock;
+pub mod tools;
 pub mod trace;
 pub mod underlay;
 pub mod variant;

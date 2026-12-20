@@ -88,11 +88,13 @@ fn req01_req02_manifeste_france_valide_et_complet() {
     assert!(m.languages.iter().any(|l| l == "fr"));
     for d in [
         "decence",
+        "dpe",
         "electrical",
         "plumbing",
         "safety",
         "stairs",
         "surface",
+        "tax",
     ] {
         assert!(m.domains.iter().any(|x| x == d), "{d}");
     }
@@ -209,6 +211,9 @@ fn req06_migration_france_identifiants_inchanges() {
     let ids: Vec<&str> = r.rules().map(|r| r.id.as_str()).collect();
     for id in [
         "fr.decence.main_room",
+        "fr.dpe.class_thresholds",
+        "fr.dpe.input_data",
+        "fr.dpe.primary_energy_factor",
         "fr.electrical.circuits",
         "fr.plumbing.waste_diameter",
         "fr.plumbing.waste_slope",
@@ -222,10 +227,14 @@ fn req06_migration_france_identifiants_inchanges() {
         "fr.surface.footprint",
         "fr.surface.habitable",
         "fr.surface.habitable_minimum",
+        "fr.tax.client_statement",
+        "fr.tax.energy_renovation_rate",
+        "fr.tax.renovation_rate",
+        "fr.tax.standard_rate",
     ] {
         assert!(ids.contains(&id), "{id}");
     }
-    assert_eq!(ids.len(), 14);
+    assert_eq!(ids.iter().filter(|i| i.starts_with("fr.")).count(), 21);
 }
 
 #[test]
@@ -342,6 +351,14 @@ fn req09_packs_livres_valides_embarques_et_testes() {
             continue;
         }
         let pack = load_dir(&dir).unwrap_or_else(|e| panic!("{name} : {:?}", e.params));
+        assert!(pack.rules().iter().all(|r| !r.cases.is_empty()));
+        if plancraft_rules::NOT_SHIPPED.contains(&name.as_str()) {
+            // Gabarit et exemple (S23.10) : valides, jamais embarqués.
+            assert!(plancraft_rules::BUILTIN_FILES
+                .iter()
+                .all(|(n, _)| !n.starts_with(&format!("{name}/"))));
+            continue;
+        }
         assert_eq!(name, pack.manifest.jurisdiction.to_lowercase());
         let mut expected: Vec<String> = pack
             .manifest
@@ -373,8 +390,8 @@ fn req09_packs_livres_valides_embarques_et_testes() {
 #[test]
 fn req10_nombre_de_regles_verifiees() {
     let fr = Referential::builtin().pack("FR").unwrap();
-    assert_eq!(fr.rules().len(), 14);
+    assert_eq!(fr.rules().len(), 21);
     let verified = fr.verified("2026-12-12");
-    assert!((1..14).contains(&verified), "{verified}");
+    assert!((1..21).contains(&verified), "{verified}");
     assert_eq!(test_pack("xx").verified("2026-12-12"), 0);
 }

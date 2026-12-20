@@ -34,7 +34,7 @@ pub const REFRESH: &str = "plancraft://refresh";
 /// Libellé de la fenêtre principale.
 pub const MAIN: &str = "main";
 /// Panneaux (webviews enfants) et leur ancre dans `index.html`.
-pub const PANELS: [&str; 3] = ["toolbar", "side", "status"];
+pub const PANELS: [&str; 5] = ["toolbar", "rail", "side", "commandbar", "status"];
 
 /// État partagé par la boucle d'évènements, le fil de rendu et les panneaux.
 pub struct Shell {
@@ -158,6 +158,8 @@ struct UiState {
 #[tauri::command]
 fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
     let mut d = shell.desktop();
+    // Outil choisi par un assistant (`tool.set`) : la barre de commande le suit (S14.10).
+    d.sync_tool();
     let open = d.doc().is_some();
     let selection_count = if open {
         d.selection().map(|s| s.object_ids.len()).unwrap_or(0)
@@ -214,6 +216,35 @@ fn ui_set_tool(shell: tauri::State<'_, Arc<Shell>>, name: String) -> Result<(), 
     shell.desktop().set_tool(&name).map_err(err)?;
     shell.refresh();
     Ok(())
+}
+
+/// Paramètre de l'outil actif changé dans la barre de commande (S14.10/REQ-03, REQ-04).
+#[tauri::command]
+fn ui_set_tool_param(
+    shell: tauri::State<'_, Arc<Shell>>,
+    name: String,
+    value: Value,
+) -> Result<(), String> {
+    let r = shell.desktop().set_tool_param(&name, value);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Longueur tapée dans la barre de commande pendant un tracé (S14.10/REQ-05).
+#[tauri::command]
+fn ui_type_length(shell: tauri::State<'_, Arc<Shell>>, text: String) -> Result<(), String> {
+    let r = shell.desktop().type_length(&text);
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Outil exécuté d'un geste, bouton Appliquer de la barre de commande (plan de travail,
+/// crédence, toiture).
+#[tauri::command]
+fn ui_apply_tool(shell: tauri::State<'_, Arc<Shell>>) -> Result<(), String> {
+    let r = shell.desktop().apply_tool();
+    shell.refresh();
+    r.map_err(err)
 }
 
 /// Bascule simple / avancé (S14.3/REQ-01), sans recharger la fenêtre.
@@ -345,11 +376,16 @@ fn ui_action(app: tauri::AppHandle, name: String) {
     actions::run(&app, &name);
 }
 
-/// Fichier `.plancraft` passé en argument (double-clic, « Ouvrir avec »).
-fn file_argument() -> Option<String> {
-    std::env::args()
+/// Fichiers passés en argument (double-clic, « Ouvrir avec » sous Windows et Linux) : chaque
+/// argument qui nomme un fichier existant, rendu absolu depuis `cwd` (S25.9/REQ-02).
+fn file_arguments(args: &[String], cwd: &std::path::Path) -> Vec<String> {
+    args.iter()
         .skip(1)
-        .find(|a| a.to_lowercase().ends_with(".plancraft"))
+        .filter(|a| !a.starts_with('-'))
+        .map(|a| cwd.join(a))
+        .filter(|p| p.is_file())
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect()
 }
 
 /// Place les panneaux autour de la vue.
@@ -359,7 +395,9 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
     };
     for (label, r) in [
         ("toolbar", l.toolbar()),
+        ("rail", l.rail()),
         ("side", l.side()),
+        ("commandbar", l.commandbar()),
         ("status", l.status()),
     ] {
         if let Some(w) = window.get_webview(label) {
@@ -371,6 +409,11 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
 
 fn main() {
     let started = Instant::now();
+    // Rapport d'incident local en cas de panne (S25.10/REQ-06) : écrit dans le stockage de
+    // l'application, jamais envoyé.
+    if let Some(dir) = SystemEnv::default_data_dir() {
+        plancraft_commands::recovery::install_panic_hook(dir, env!("CARGO_PKG_VERSION"), None);
+    }
     let env = Arc::new(SystemEnv::new());
     let lang = plancraft_desktop::lang::ui_language(sys_locale::get_locale().as_deref());
     let shell = Arc::new(Shell {
@@ -394,11 +437,25 @@ fn main() {
 
     let setup_shell = shell.clone();
     let app = tauri::Builder::default()
+        // Instance unique (S25.9/REQ-03) : un second lancement passe ses fichiers à la fenêtre
+        // déjà ouverte puis s'arrête. Enregistrée en premier, comme le demande le greffon.
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            if let Some(w) = app.get_window(MAIN) {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+            for path in file_arguments(&args, std::path::Path::new(&cwd)) {
+                actions::open_path(app, &path);
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .manage(shell.clone())
         .invoke_handler(tauri::generate_handler![
             ui_state,
             ui_set_tool,
+            ui_set_tool_param,
+            ui_type_length,
+            ui_apply_tool,
             ui_set_mode,
             ui_set_level,
             ui_set_view_phase,
@@ -451,7 +508,9 @@ fn main() {
             let l = shell.layout(&window).expect("taille de la fenêtre");
             for (label, r) in [
                 ("toolbar", l.toolbar()),
+                ("rail", l.rail()),
                 ("side", l.side()),
+                ("commandbar", l.commandbar()),
                 ("status", l.status()),
             ] {
                 let panel = window.add_child(
@@ -512,8 +571,14 @@ fn main() {
             });
             view::start(shell.clone(), window, target);
 
-            // Fichier passé en argument, sinon projet vide pour l'essai.
-            if let Some(path) = file_argument() {
+            // Marque de session posée ; après un arrêt non propre, rapport d'incident et
+            // reprise des récupérations proposés (S25.10).
+            let unclean = shell.desktop().begin_session();
+            actions::offer_recovery(app.handle(), unclean);
+            // Fichiers passés en argument (double-clic sous Windows et Linux).
+            let args: Vec<String> = std::env::args().collect();
+            let cwd = std::env::current_dir().unwrap_or_default();
+            for path in file_arguments(&args, &cwd) {
                 actions::open_path(app.handle(), &path);
             }
             // Changements faits par l'assistant : vue et panneaux suivent.
@@ -538,6 +603,8 @@ fn main() {
     let mut bridge = bridge;
     app.run(move |app, event| {
         if let tauri::RunEvent::Exit = event {
+            // Fermeture normale : marque de session retirée (S25.10/REQ-02).
+            shell.desktop().end_session();
             // Fichier du pont retiré : `mcp --connect` sait qu'aucune application n'est ouverte.
             if let Some(b) = bridge.take() {
                 shell.desktop().stop_bridge(b);
