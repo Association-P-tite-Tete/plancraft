@@ -3385,7 +3385,7 @@ Fichiers d'autres logiciels posés dans le projet ouvert.
 - `format: "dwg"` (ou extension `.dwg`) : converti en DXF par l'outil externe, puis importé ; c'est le DXF qui est gardé
 - Affichage : traits d'un pixel sous les objets du niveau, à l'opacité du calque ; sommets et segments des calques affichés accrochables. `underlay.update {layers: {nom: bool}}` masque ou affiche chaque calque
 - `underlay_id`, `mm_per_unit`, `offset`, `mm_per_px`, `rotation_deg`, `locked`, `visible` : identifiant et placement imposés (annulation de `underlay.delete`, rejeu)
-- Erreurs : `invalid_dxf` (`reason` : `binary_dxf`, `unreadable_group_codes`, `no_entities_section`), `dwg_converter_missing`, `dwg_conversion_failed`, `level_not_found`, `asset_too_large`
+- Erreurs : `invalid_dxf` (`reason` : `binary_dxf`, `unreadable_group_codes`, `no_entities_section`, `too_large` : plus de 10 millions de points ou 5 millions d'entités une fois les blocs développés, S26.2), `dwg_converter_missing`, `dwg_conversion_failed`, `level_not_found`, `asset_too_large`
 - Story : S12.4
 
 Entrée :
