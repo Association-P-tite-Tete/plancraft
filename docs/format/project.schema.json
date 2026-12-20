@@ -369,6 +369,69 @@
       ],
       "type": "object"
     },
+    "Boxing": {
+      "additionalProperties": false,
+      "description": "Coffrage ou retombée de plafond (S04.6/REQ-03, REQ-04) : section rectangulaire `width` ×\n`height` filée le long d'un tracé, sous le plafond porteur.",
+      "properties": {
+        "against": {
+          "$ref": "#/$defs/BoxingAgainst"
+        },
+        "height": {
+          "description": "Hauteur de la section en mm (retombée sous le plafond).",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "points": {
+          "description": "Tracé en mm dans le repère du niveau (au moins deux points).",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "minItems": 2,
+          "type": "array"
+        },
+        "width": {
+          "description": "Largeur de la section en mm (en plan).",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "points",
+        "width",
+        "height",
+        "against"
+      ],
+      "type": "object"
+    },
+    "BoxingAgainst": {
+      "description": "Appui d'un coffrage (S04.6).",
+      "oneOf": [
+        {
+          "const": "wall",
+          "description": "Dans l'angle d'un mur et du plafond : le tracé suit la face du mur, le coffrage est à sa\ngauche ; deux faces vues (dessous et côté).",
+          "type": "string"
+        },
+        {
+          "const": "ceiling",
+          "description": "Sous le plafond, centré sur le tracé (retombée) ; trois faces vues.",
+          "type": "string"
+        }
+      ]
+    },
     "BuiltinView": {
       "description": "Vue fournie à la création d'un projet (S06.6/REQ-03) ; `lots` : pièces colorées selon leur\nlot (S05.5/REQ-10).",
       "oneOf": [
@@ -1049,6 +1112,67 @@
       ],
       "type": "object"
     },
+    "DropCeiling": {
+      "additionalProperties": false,
+      "description": "Faux plafond (S04.6/REQ-01) : surface horizontale suspendue à `height` au-dessus du plancher\nfini, sur une pièce (contour suivi) ou un contour libre.",
+      "properties": {
+        "height": {
+          "description": "Hauteur de la sous-face en mm depuis le plancher fini (hauteur sous plafond de la zone).",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "polygon": {
+          "description": "Contour couvert (anneaux remplis pair-impair), en mm dans le repère du niveau ; pour une\npièce, copie de son contour à la dernière modification.",
+          "items": {
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "room_id": {
+          "description": "Pièce couverte : le contour suit la pièce tant qu'elle existe.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "thickness": {
+          "description": "Épaisseur en mm (plaque et ossature).",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "type_id": {
+          "description": "Matériau de la sous-face (liste des matériaux) ; absent : plaque de plâtre.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "polygon",
+        "height",
+        "thickness"
+      ],
+      "type": "object"
+    },
     "ElecAnchor": {
       "additionalProperties": false,
       "description": "Accroche d'un appareil mural (S08.1/REQ-04) ou d'un objet de bibliothèque mural (S14.4) à une\nface de mur : il suit le mur quand il bouge (REQ-09).",
@@ -1685,6 +1809,31 @@
       ],
       "type": "string"
     },
+    "GeoReference": {
+      "additionalProperties": false,
+      "description": "Position géographique du repère du plan (S20.2/REQ-03).",
+      "properties": {
+        "crs": {
+          "description": "Système de coordonnées projetées, `EPSG:nnnn` (Lambert-93 : `EPSG:2154`).",
+          "type": "string"
+        },
+        "origin": {
+          "description": "Coordonnées de l'origine du plan dans ce système, en mm (arrondies au mètre) : un point\n`(x, y)` du plan est à `origin + (x, y)` ; +Y vers le nord du quadrillage.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "crs",
+        "origin"
+      ],
+      "type": "object"
+    },
     "Guard": {
       "additionalProperties": false,
       "description": "Garde-corps simple le long de côtés d'une trémie (S04.2/REQ-06), en attendant S03.8.",
@@ -2052,10 +2201,24 @@
           },
           "type": "array"
         },
+        "boxings": {
+          "description": "Coffrages et retombées du niveau (S04.6).",
+          "items": {
+            "$ref": "#/$defs/Boxing"
+          },
+          "type": "array"
+        },
         "cabinets": {
           "description": "Meubles de cuisine du niveau (S10.1) : caissons paramétriques et fileurs.",
           "items": {
             "$ref": "#/$defs/Cabinet"
+          },
+          "type": "array"
+        },
+        "drop_ceilings": {
+          "description": "Faux plafonds du niveau (S04.6).",
+          "items": {
+            "$ref": "#/$defs/DropCeiling"
           },
           "type": "array"
         },
@@ -2122,6 +2285,13 @@
           "description": "Pièces du niveau (S05.1), recalculées depuis les murs ; nom, usage et couleur sont\nsaisis.",
           "items": {
             "$ref": "#/$defs/Room"
+          },
+          "type": "array"
+        },
+        "sketch_blocks": {
+          "description": "Blocs de pièces de l'esquisse (S13.6) : contours intérieurs, à convertir en murs et\npièces par `sketch.convert`.",
+          "items": {
+            "$ref": "#/$defs/SketchBlock"
           },
           "type": "array"
         },
@@ -2966,11 +3136,71 @@
           },
           "minItems": 3,
           "type": "array"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParcelSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Provenance d'une parcelle importée d'un cadastre (S20.2) ; absente si dessinée."
         }
       },
       "required": [
         "id",
         "polygon"
+      ],
+      "type": "object"
+    },
+    "ParcelSource": {
+      "additionalProperties": false,
+      "description": "Provenance d'une parcelle importée (S20.2/REQ-05).",
+      "properties": {
+        "contenance_m2": {
+          "description": "Contenance cadastrale (surface fiscale) en m², distincte de la surface du contour.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "dataset": {
+          "description": "Jeu de données lu.",
+          "type": "string"
+        },
+        "imported_on": {
+          "description": "Date de l'import, `AAAA-MM-JJ` (UTC).",
+          "type": "string"
+        },
+        "licence": {
+          "description": "Licence des données.",
+          "type": "string"
+        },
+        "provider": {
+          "description": "Fournisseur de données : `fr-cadastre` (plan cadastral français, IGN).",
+          "type": "string"
+        },
+        "reference": {
+          "description": "Référence de la parcelle chez le fournisseur (identifiant cadastral à 14 caractères).",
+          "type": "string"
+        },
+        "vintage": {
+          "description": "Millésime (édition) des données, `AAAA-MM-JJ`, s'il est publié.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "provider",
+        "reference",
+        "dataset",
+        "imported_on",
+        "licence"
       ],
       "type": "object"
     },
@@ -3412,6 +3642,35 @@
         "F"
       ],
       "type": "string"
+    },
+    "ReferenceBuilding": {
+      "additionalProperties": false,
+      "description": "Emprise d'un bâtiment existant, contour de référence importé (S20.2/REQ-04).",
+      "properties": {
+        "kind": {
+          "description": "Nature selon la source : `hard` (bâti en dur) ou `light` (construction légère).",
+          "type": "string"
+        },
+        "polygon": {
+          "description": "Contour `[[x, y]…]` en mm dans le repère du plan, sans répéter le premier point.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "polygon",
+        "kind"
+      ],
+      "type": "object"
     },
     "Regulatory": {
       "additionalProperties": false,
@@ -4374,6 +4633,17 @@
       "additionalProperties": false,
       "description": "Terrain du projet (S20.1). Altitudes en mm dans le système de nivellement NGF (INV-8),\narrondies au millimètre.",
       "properties": {
+        "geo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeoReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Position géographique du plan (S20.2), posée par un import depuis un cadastre."
+        },
         "ground_ngf": {
           "description": "Altitude du terrain naturel, en mm NGF.",
           "format": "double",
@@ -4410,8 +4680,59 @@
             }
           ],
           "description": "Parcelle ; une seule par projet (REQ-07)."
+        },
+        "reference_buildings": {
+          "description": "Emprises des bâtiments existants importées comme contours de référence (S20.2).",
+          "items": {
+            "$ref": "#/$defs/ReferenceBuilding"
+          },
+          "type": "array"
         }
       },
+      "type": "object"
+    },
+    "SketchBlock": {
+      "additionalProperties": false,
+      "description": "Bloc de pièce d'une esquisse (S13.6) : contour intérieur orthogonal d'une future pièce.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "description": "Nom donné à la pièce (« Séjour »).",
+          "type": "string"
+        },
+        "polygon": {
+          "description": "Contour intérieur `[x, y]` en mm, côtés horizontaux ou verticaux.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoomUsage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Usage donné à la pièce."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "polygon"
+      ],
       "type": "object"
     },
     "Slab": {

@@ -22,6 +22,27 @@ passage, distance…) vient de ces fichiers, jamais du code (invariant INV-7).
   sans recompiler par la commande `rules.packs.load {"path": ".../<juridiction>"}` ;
   `rules.packs.list` liste les packs chargés.
 
+## Pack sans pays (S23.3)
+
+`zz/` est le pack des projets sans pays : juridiction `ZZ` (code de la région inconnue dans CLDR,
+réservé à l'usage privé par ISO 3166-1), désignée aussi par `none` (`project.set_locale`
+`{"jurisdiction": "none"}`). Il ne contient que des recommandations d'ergonomie, contrôlées au
+chargement : chaque règle est une règle de l'art (`nature: practice`), chaque contrôle a la
+sévérité `advice` (jamais `error`) et chaque version cite une source publique (`url`) ou porte
+`"project_recommendation": true` (recommandation du projet PlanCraft). Ses règles d'escaliers
+portent les mêmes noms que celles des packs nationaux (`blondel`, `riser_height`, `headroom`) pour
+que le calcul des escaliers fonctionne. Un projet sans pays reçoit l'avertissement
+`no_regulatory_check` dans chaque rapport de contrôle et la mention « Aucune conformité
+réglementaire vérifiée » dans le cartouche de ses feuilles. Ce pack n'a pas de régions.
+
+## Ajouter un pays (S23.10)
+
+Guide pas à pas : [`docs/guides/ajouter-un-pays.md`](../../docs/guides/ajouter-un-pays.md)
+([English](../../docs/guides/add-a-country.md)). `_template/` est le gabarit à copier (juridiction
+`XY` à remplacer) ; `xx/` est un pack d'exemple complet du pays fictif `XX`. Ces deux dossiers sont
+validés par la CI mais jamais embarqués ni chargés par défaut (`NOT_SHIPPED` dans
+`crates/plancraft-rules/src/lib.rs`).
+
 ## Héritage et surcharge
 
 Quand une règle manque dans un pack régional, la règle de même identifiant du pack parent
