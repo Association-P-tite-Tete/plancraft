@@ -1234,9 +1234,9 @@ projet en a plusieurs (`2.C3`).
 
 ## elec.list
 
-- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}], links?: [{link_id, control_id, target_id, assembly}], warnings?}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` = circuit qui alimente l'appareil (S08.3) ; `symbol_set` = jeu de symboles du pays du projet ; `links` = liaisons de commande dont un appareil est listé, avec le montage du point (S08.2) ; `warnings` porte `elec_light_without_control` pour chaque point lumineux listé sans commande ; un filtre inconnu donne une liste vide
+- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}], links?: [{link_id, control_id, target_id, assembly}], warnings?}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` = circuit qui alimente l'appareil (S08.3) ; `symbol_set` = jeu de symboles de la convention graphique du projet (`locale.graphic_conventions`, déclarée par le pack ; jeu français à défaut, S23.5) ; `links` = liaisons de commande dont un appareil est listé, avec le montage du point (S08.2) ; `warnings` porte `elec_light_without_control` pour chaque point lumineux listé sans commande, et `symbol_fallback {set, kind}` pour chaque type listé dont le symbole manque au jeu actif (symbole français utilisé, S23.5) ; un filtre inconnu donne une liste vide
 - Erreurs : `doc_not_found`
-- Story : S08.1, S08.2, S08.3
+- Story : S08.1, S08.2, S08.3, S23.5
 
 ## elec.link
 
@@ -1553,8 +1553,8 @@ du niveau, ou du niveau au-dessus).
 
 ## plumb.check
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`)
-- Story : S09.2
+- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`) ; une règle de pente sans maximum ne produit pas de `slope_high` ; une règle de diamètre sans minimum par appareil (`sizing: to_verify`) ne produit pas de `diameter_small` et ajoute l'avertissement `diameter_to_verify` (aussi en sortie de `plumb.pipe.create` et `plumb.pipe.update`, qui ne proposent alors pas de diamètre)
+- Story : S09.2, S18.6
 
 # Domaine kitchen : Cuisine
 
@@ -2735,6 +2735,16 @@ Contrôles qui portent sur le modèle entier.
 - Catalogues Fluent `crates/plancraft-i18n/locales/<langue>/<domaine>.ftl`, embarqués ; clé absente : texte français, clé journalisée
 - Erreur : `unknown_language` (langue sans catalogue)
 - Story : S22.1
+
+## import.sh3d
+
+- En bref : entrée `{path, furniture?: match|box|skip, name?}` ; sortie `{doc, report: {levels, walls, rooms, openings, furniture: {matched, boxed, skipped}, ignored}}` ; nouveau document (sans annulation), tâche longue par MCP
+- Lecture de l'entrée `Home.xml` de l'archive, d'après la description XML publique du format (centimètres convertis en mm, axe Y inversé) ; les modèles 3D et textures du fichier ne sont pas lus (licences inconnues)
+- Niveaux (altitude, hauteur, épaisseur de plancher), murs (tracé, épaisseur, hauteur ; courbes ramenés à la corde, en pente à leur plus grande hauteur), pièces (nom repris par la pièce détectée qui les recouvre), portes et fenêtres dans le mur le plus proche du même niveau (largeur, hauteur, allège ; fenêtre d'après le nom, sinon allège > 300 mm)
+- Meubles : `match` (défaut) prend l'objet de la bibliothèque désigné par un mot du nom (français ou anglais), de dimensions les plus proches, sinon une boîte aux mêmes dimensions (objet du projet) ; `box` : toujours une boîte ; `skip` : ignorés
+- `ignored` compte ce qui n'est pas repris : murs nuls, portes et fenêtres sans mur, lignes, cotes, textes, caméras…
+- Erreurs : archive ou XML illisible, `Home.xml` absent : `invalid_sh3d` ; `file_not_found`, `io_error`
+- Story : S12.6
 
 ## import.model
 

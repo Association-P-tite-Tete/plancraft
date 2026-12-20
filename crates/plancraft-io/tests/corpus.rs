@@ -250,6 +250,17 @@ fn summary(format: &str, path: &Path) -> Value {
             }
             Err(e) => json!({"error": e.reason()}),
         },
+        "sh3d" => match plancraft_io::sh3d::read(&bytes) {
+            Ok(h) => json!({
+                "levels": h.levels.len(),
+                "walls": h.walls.len(),
+                "rooms": h.rooms.len(),
+                "doors_windows": h.pieces.iter().filter(|p| p.door_or_window).count(),
+                "furniture": h.pieces.iter().filter(|p| !p.door_or_window).count(),
+                "ignored": h.ignored,
+            }),
+            Err(e) => json!({"error": e.0}),
+        },
         "gltf" | "obj" => match mesh::read(
             &bytes,
             path.file_name().unwrap().to_str().unwrap(),

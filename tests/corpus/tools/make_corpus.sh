@@ -82,4 +82,6 @@ convert "$tmp/plan.png" -strip pdf_underlay/imagemagick-plan.png
 convert "$tmp/plan.png" -strip -quality 85 pdf_underlay/imagemagick-plan.jpg
 convert "$tmp/plan.png" -strip -compress lzw pdf_underlay/imagemagick-plan.tif
 convert "$tmp/plan.png" -strip -quality 80 pdf_underlay/imagemagick-plan.webp
+# Projets .sh3d écrits par l'équipe (S12.6).
+python3 tools/make_sh3d.py sh3d
 echo "Corpus mis à jour : relancer le test Rust avec PLANCRAFT_UPDATE_CORPUS=1."

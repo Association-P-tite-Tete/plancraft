@@ -105,6 +105,7 @@
     "import.ifc": "advanced",
     "import.ifc.restore": "advanced",
     "import.model": "simple",
+    "import.sh3d": "simple",
     "io.dwg.convert": "simple",
     "io.formats.list": "simple",
     "kitchen.appliance.delete": "simple",
