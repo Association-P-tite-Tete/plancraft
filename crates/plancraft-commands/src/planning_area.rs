@@ -231,7 +231,9 @@ fn level_floor(
                 .rooms
                 .iter()
                 .filter(|r| r.state == RoomState::Closed)
-                .map(|r| plancraft_geom::ceiling::below(&r.polygon, r.ceiling.as_ref(), flat, t))
+                .map(|r| {
+                    crate::ceiling::below_with_drops(level, &r.polygon, r.ceiling.as_ref(), flat, t)
+                })
                 .collect();
             // Niveau entier trop bas : murs intérieurs compris.
             if flat < t {
