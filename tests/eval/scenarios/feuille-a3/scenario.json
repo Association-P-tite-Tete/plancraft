@@ -1,0 +1,134 @@
+{
+  "id": "feuille-a3",
+  "title": "Feuille A3 du plan",
+  "instructions": "Le projet ${doc} contient le plan d'un rez-de-chaussée et une vue enregistrée « Plan RDC » (identifiant ${vue}). Prépare une feuille A3 paysage qui présente cette vue au 1:50 avec un cartouche, puis exporte-la en PDF dans ${tmp}/feuille.pdf.",
+  "requests_change": true,
+  "tools": [
+    "view.list",
+    "sheet.list",
+    "titleblock.list",
+    "export.pdf"
+  ],
+  "start": {
+    "setup": [
+      {
+        "command": "wall.create",
+        "input": {
+          "level_id": "${level}",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              10000,
+              0
+            ],
+            [
+              10000,
+              7000
+            ],
+            [
+              0,
+              7000
+            ]
+          ],
+          "closed": true,
+          "thickness": 200
+        }
+      },
+      {
+        "command": "wall.create",
+        "input": {
+          "level_id": "${level}",
+          "points": [
+            [
+              5000,
+              100
+            ],
+            [
+              5000,
+              6900
+            ]
+          ],
+          "thickness": 70
+        }
+      },
+      {
+        "command": "view.save",
+        "input": {
+          "name": "Plan RDC",
+          "level_id": "${level}"
+        },
+        "save": {
+          "vue": "view_id"
+        }
+      }
+    ]
+  },
+  "criteria": [
+    {
+      "id": "a3",
+      "label": "Une feuille A3",
+      "command": "sheet.list",
+      "select": "sheets",
+      "where": {
+        "format": "A3"
+      },
+      "agg": "count",
+      "op": "ge",
+      "value": 1
+    },
+    {
+      "id": "echelle",
+      "label": "Le plan RDC placé au 1:50",
+      "command": "sheet.list",
+      "select": "sheets.*.viewports.*",
+      "where": {
+        "view_id": "${vue}",
+        "scale": "1:50"
+      },
+      "agg": "count",
+      "op": "ge",
+      "value": 1
+    },
+    {
+      "id": "cartouche",
+      "label": "Un cartouche sur la feuille",
+      "command": "sheet.list",
+      "select": "sheets",
+      "where": {
+        "titleblock": {
+          "op": "exists"
+        }
+      },
+      "agg": "count",
+      "op": "ge",
+      "value": 1
+    },
+    {
+      "id": "pdf-echelle",
+      "label": "PDF lisible : l'échelle 1:50 dans le texte extrait",
+      "command": "export.pdf",
+      "input": {
+        "path": "${tmp}/controle.pdf"
+      },
+      "select": "path",
+      "transform": "pdf_text",
+      "op": "contains",
+      "value": "1:50"
+    },
+    {
+      "id": "pdf-projet",
+      "label": "PDF lisible : le nom du projet dans le cartouche",
+      "command": "export.pdf",
+      "input": {
+        "path": "${tmp}/controle-projet.pdf"
+      },
+      "select": "path",
+      "transform": "pdf_text",
+      "op": "contains",
+      "value": "Feuille A3 du plan"
+    }
+  ]
+}

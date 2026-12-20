@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée une vue de plan de masse : parcelle, bâti projeté et existant, éléments du terrain, altitudes et nord (1/200 par défaut).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "parcel_missing"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "name": {
+        "description": "Nom ; par défaut « Plan de masse », numéroté s'il est déjà pris.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "scale": {
+        "description": "Dénominateur de l'échelle : 200 (par défaut) ou 500 proposés, toute échelle de 1 à\n100 000 acceptée.",
+        "format": "uint32",
+        "maximum": 100000,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "view_id": {
+        "description": "Identifiant imposé (rejeu).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "CreateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "scale": {
+        "description": "Échelle retenue.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "view_id": {
+        "description": "Identifiant de la vue : à passer à `view.render`, `siteplan.setback_dims` ou à une\nfenêtre de feuille.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "view_id",
+      "scale"
+    ],
+    "title": "CreateOutput",
+    "type": "object"
+  },
+  "title": "siteplan.create"
+}

@@ -43,8 +43,8 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 
 ## command.list
 
-- En bref : entrée `{trade?}` ; sortie `{commands: [{name, kind, summary_key, tools?}]}` triées par nom ; `tools` : outils de l'interface qui exécutent la commande `{id, trade, icon, rank, level, shortcut?, defaults?}` (S14.9), absent si aucun ; `trade` ne garde que les commandes ayant un outil de ce métier (`structure`, `openings`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions`, `layout`)
-- Story : S02.1, S14.9
+- En bref : entrée `{trade?, tools?}` ; sortie `{commands: [{name, kind, summary_key, tools?}], tools?}` triées par nom ; `tools` : outils de l'interface qui exécutent la commande `{id, trade, icon, rank, level, shortcut?, defaults?, gesture, host?, fills}` (S14.9, S24.1) ; `gesture` : `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle` ou `apply` ; `fills` : champs du schéma d'entrée remplis par le geste ; avec `tools: true`, la sortie ajoute la liste plate des outils `{command, id, …}` triée par métier puis rang, absent si aucun ; `trade` ne garde que les commandes ayant un outil de ce métier (`structure`, `openings`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions`, `layout`)
+- Story : S02.1, S14.9, S24.1
 
 ## command.describe
 
@@ -228,6 +228,32 @@ Le fichier du projet n'est jamais écrit par la sauvegarde automatique.
 
 - En bref : entrée `{}` ; appelée par la minuterie de l'application ; sortie `{written: [doc], warnings}` : récupération écrite pour chaque document modifié depuis au moins l'intervalle ; `autosave_failed` en avertissement, le travail continue
 - Story : S01.7
+
+# Domaine recovery : Reprise après plantage
+
+Récupérations écrites par `autosave.tick`, proposées au démarrage après un arrêt non propre (marque `session.lock` du stockage de l'application). Seule `recovery.list` est un outil MCP.
+
+## recovery.list
+
+- En bref : entrée `{}` ; sortie `{items: [{project_id, name, path?, saved_at?, newer_than_file, unreadable?}], unclean_exit}` ; une fiche `recoveries/<project_id>.json` (chemin d'origine) accompagne chaque récupération ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
+- Story : S25.10
+
+## recovery.open
+
+- En bref : entrée `{project_id}` ; sortie `{doc, warnings}` ; ouvre la récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier ; `recovery_unreadable` (`folder` : dossier du stockage qui la contient, gardée) ; `recovery_not_found` ; annulation : `project.close`
+- Story : S25.10
+
+## recovery.discard
+
+- En bref : entrée `{project_id}` ; sortie `{archived_as}` ; la récupération devient une archive datée du projet (sans rétention), jamais effacée ; `archive.restore` la rouvre ; `recovery_not_found`
+- Story : S25.10
+
+# Domaine crash : Rapports d'incident
+
+## crash.report
+
+- En bref : entrée `{}` ; sortie `{reports: [{path, created_at, version}], issue_url}` ; rapports `crash/<ms>.txt` écrits par le crochet de panique de l'application et de la CLI (version, système, message nettoyé, pile d'appel sans chemins, 50 dernières commandes sans arguments), du plus récent au plus ancien ; `issue_url` : formulaire de ticket prérempli (version, système), le rapport est joint à la main ; rien n'est envoyé ; lecture seule
+- Story : S25.10
 
 # Domaine archive : Archives
 
@@ -841,8 +867,14 @@ l'affichage, sur le total exact.
 - Hauteur : sans plafond défini, hauteur sous plafond du niveau, avec `height_assumed` ; partie sous le seuil `min_height` : `reason.height_below_min`.
 - `warnings` : `rule_unverified` (avec `rule_id`), `rule_missing_for_country` (surfaces au sol seules, sans `habitable_mm2`), `height_assumed` et `room_not_closed` (avec `room_id`) ; une pièce non fermée reste listée, hors des totaux.
 - `phase` : pièces recalculées avec les murs de la phase (S16.1) ; un mur démoli disparaît en `projected`.
-- Erreurs : `doc_not_found`, `level_not_found`
-- Story : S05.2
+- `method` (S23.4) : méthode du pack de la juridiction du projet (`fr.habitable` par défaut en France, `fr.carrez`, `fr.plancher`) ; la sortie rappelle `method: {id, label_key, reference}` pour l'en-tête des tableaux ; `habitable_mm2` est alors la surface selon cette méthode. Chaque méthode est une règle du domaine `surface` décrite par ses paramètres (`min_height`, `deductions`, `excluded`), déclarée dans le manifeste du pack (`surface_methods`) : aucun code propre au pays. Un pack sans méthode : surface habitable, sans `method`.
+- Erreurs : `doc_not_found`, `level_not_found`, `unknown_method` (méthode absente du pack)
+- Story : S05.2, S23.4
+
+## surface.methods.list
+
+- En bref : entrée `{doc}` ; sortie `{methods: [{id, label_key, reference, default}]}` : méthodes du pack de la juridiction du projet (celles du parent pour une région qui n'en déclare pas) ; lecture seule
+- Story : S23.4
 
 # Domaine lot : Lots
 
@@ -967,6 +999,45 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 - Service injoignable, délai dépassé ou réponse illisible : `cadastre_unreachable` (`service`), projet inchangé ; parcelle inconnue : `parcel_not_found`. Commande longue (tâche MCP).
 - L'historique enregistre le résultat lu : annuler puis rétablir, ou rejouer l'historique, ne refait aucune requête.
 - Story : S20.2
+
+## site.feature.place
+
+- En bref : entrée `{doc, kind, position?: [x, y], points?: [[x, y]…], props?: {rotation_deg?, size_mm?, label?}}` ; sortie `{feature_id}` ; inverse : `site.restore`
+- `kind` : `access` (flèche dont la pointe est à `position`, orientée par `rotation_deg`), `parking` (rectangle de 2,5 × 5 m centré sur `position`, ou contour `points` de 3 sommets ou plus), `fence` (ligne brisée `points`), `tree` (cercle de `size_mm`, 4 m par défaut), raccordements `water`, `electricity`, `sewer`, `telecom`, `gas` (point de branchement `position`, ou tracé `points` depuis le réseau : symbole au premier point, sigle du réseau). Exactement un de `position` ou `points` (`invalid_input` sinon).
+- Story : S20.3
+
+## site.feature.delete
+
+- En bref : entrée `{doc, feature_id}` ; sortie `{}` ; inverse : `site.restore` ; élément inconnu : `feature_not_found`
+- Story : S20.3
+
+# Domaine siteplan : Plan de masse
+
+Plan de masse (S20.3) : vue de la parcelle avec le bâti projeté (emprise au sol après travaux,
+murs et pièces fermées de tous les niveaux, en aplat), le bâti existant (emprise avant travaux
+si elle diffère, bâtiments importés du cadastre, en tirets), les éléments du terrain, l'altitude
+du terrain naturel et celle du niveau 0 (mètres NGF), la flèche nord (nord en haut tant qu'il
+n'est pas réglé). Symboles et textes ont une taille fixe sur le papier (textes de 2,5 mm). Son
+identifiant sert de vue : `view.render`, fenêtre de feuille (`viewport.add`) à son échelle.
+Rangé dans le terrain : toutes les commandes s'annulent par `site.restore`. Sans parcelle :
+`parcel_missing`.
+
+## siteplan.create
+
+- En bref : entrée `{doc, scale?, name?}` (1/200 par défaut, 1/500 proposé, toute échelle de 1 à 100 000) ; sortie `{view_id, scale}` ; inverse : `site.restore`
+- Nom par défaut « Plan de masse », numéroté s'il est pris.
+- Story : S20.3
+
+## siteplan.delete
+
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `site.restore`
+- Story : S20.3
+
+## siteplan.setback_dims
+
+- En bref : entrée `{doc, view_id}` ; sortie `{dimensions: [{facade, boundary, facing, distance_mm, from, to}]}` ; inverse : `site.restore`
+- Une cote par limite (côté `boundary` de la parcelle) : plus courte distance entre ce côté et une arête (`facade`) de l'emprise du bâti projeté, au millimètre, du point `from` de la façade au point `to` de la limite. `facing` : orientation de la limite vue de la parcelle (`N`, `NE`… d'après le nord du projet). Les cotes sont recalculées à chaque rendu ; sans bâti, aucune.
+- Story : S20.3
 
 # Domaine cadastre : Cadastre
 
@@ -1163,9 +1234,9 @@ projet en a plusieurs (`2.C3`).
 
 ## elec.list
 
-- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}], links?: [{link_id, control_id, target_id, assembly}], warnings?}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` = circuit qui alimente l'appareil (S08.3) ; `symbol_set` = jeu de symboles du pays du projet ; `links` = liaisons de commande dont un appareil est listé, avec le montage du point (S08.2) ; `warnings` porte `elec_light_without_control` pour chaque point lumineux listé sans commande ; un filtre inconnu donne une liste vide
+- En bref : entrée `{doc, level_id?, room_id?}` ; sortie `{symbol_set, devices: [{device_id, level_id, kind, room_id?, point, facing_deg, height, suspension?, quantity, wall_id?, circuit_id?}], links?: [{link_id, control_id, target_id, assembly}], warnings?}` ; appareils par niveau puis par pièce (ordre des pièces, hors pièce à la fin) ; `facing_deg` = direction du regard du symbole (0 = +x) ; `circuit_id` = circuit qui alimente l'appareil (S08.3) ; `symbol_set` = jeu de symboles de la convention graphique du projet (`locale.graphic_conventions`, déclarée par le pack ; jeu français à défaut, S23.5) ; `links` = liaisons de commande dont un appareil est listé, avec le montage du point (S08.2) ; `warnings` porte `elec_light_without_control` pour chaque point lumineux listé sans commande, et `symbol_fallback {set, kind}` pour chaque type listé dont le symbole manque au jeu actif (symbole français utilisé, S23.5) ; un filtre inconnu donne une liste vide
 - Erreurs : `doc_not_found`
-- Story : S08.1, S08.2, S08.3
+- Story : S08.1, S08.2, S08.3, S23.5
 
 ## elec.link
 
@@ -1482,8 +1553,8 @@ du niveau, ou du niveau au-dessus).
 
 ## plumb.check
 
-- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`)
-- Story : S09.2
+- En bref : entrée `{doc, level_id?}` ; sortie `{issues: [{pipe_id, level_id, segment?, kind: "slope_low"|"slope_high"|"counter_slope"|"diameter_small", severity: "warning"|"error", value, expected?, rule_id?}], warnings?}` ; contre-pente toujours en erreur ; diamètre comparé au minimum de l'appareil le plus exigeant en amont ; sans règle pour le pays, le contrôle correspondant est sauté (avertissement `rule_missing_for_country`) ; une règle de pente sans maximum ne produit pas de `slope_high` ; une règle de diamètre sans minimum par appareil (`sizing: to_verify`) ne produit pas de `diameter_small` et ajoute l'avertissement `diameter_to_verify` (aussi en sortie de `plumb.pipe.create` et `plumb.pipe.update`, qui ne proposent alors pas de diamètre)
+- Story : S09.2, S18.6
 
 # Domaine kitchen : Cuisine
 
@@ -2174,6 +2245,13 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 - Erreurs : `level_not_found`, `io_error`
 - Story : S12.5
 
+# Domaine file : Fichiers
+
+## file.open_any
+
+- En bref : entrée `{path, doc?}` ; sortie `{action: "opened" | "imported", format_id, doc, command, already_open?, created?, result}` ; format reconnu par les premiers octets, puis par l'extension pour un fichier texte (`plancraft_io::registry::detect`) ; `.plancraft` → `project.open` (document déjà ouvert depuis ce chemin : rendu tel quel, `already_open: true`) ; DXF, DWG → `import.dxf`, PDF et images → `underlay.import` (niveau actif de la vue plan), glTF, OBJ → `import.model` (nom du fichier, licence à donner : `license_required` sinon) ; sans `doc`, un import crée d'abord un projet vide nommé d'après le fichier (`created: true`) ; `format_unknown` (`name`) si rien ne reconnaît le fichier, `format_not_supported` (`name`, `format_id`) pour un format reconnu sans lecture livrée (IFC, E57, projet JSON) ; annulation : celle de la commande appelée, enregistrée dans l'historique
+- Story : S25.9
+
 # Domaine import : Imports
 
 Fichiers d'autres logiciels posés dans le projet ouvert.
@@ -2187,8 +2265,29 @@ Fichiers d'autres logiciels posés dans le projet ouvert.
 - `format: "dwg"` (ou extension `.dwg`) : converti en DXF par l'outil externe, puis importé ; c'est le DXF qui est gardé
 - Affichage : traits d'un pixel sous les objets du niveau, à l'opacité du calque ; sommets et segments des calques affichés accrochables. `underlay.update {layers: {nom: bool}}` masque ou affiche chaque calque
 - `underlay_id`, `mm_per_unit`, `offset`, `mm_per_px`, `rotation_deg`, `locked`, `visible` : identifiant et placement imposés (annulation de `underlay.delete`, rejeu)
-- Erreurs : `invalid_dxf` (`reason` : `binary_dxf`, `unreadable_group_codes`, `no_entities_section`), `dwg_converter_missing`, `dwg_conversion_failed`, `level_not_found`, `asset_too_large`
+- Erreurs : `invalid_dxf` (`reason` : `binary_dxf`, `unreadable_group_codes`, `no_entities_section`, `too_large` : plus de 10 millions de points ou 5 millions d'entités une fois les blocs développés, S26.2), `dwg_converter_missing`, `dwg_conversion_failed`, `level_not_found`, `asset_too_large`
 - Story : S12.4
+
+## import.ifc
+
+- En bref : entrée `{path, mode: new|merge, doc?, level_map?, name?, import_id?}` ; sortie `{doc, import_id, report: {schema, mm_per_unit, by_class: {classe: {read, rebuilt, meshed, skipped}}, levels, walls, slabs, openings, rooms, meshed_objects}}` ; inverse : `project.close` (mode `new`), `import.ifc.restore` (mode `merge`)
+- Lit un fichier IFC4 ou IFC 4.3 au format STEP (lecteur écrit dans le projet) ; coordonnées converties en mm (unité de longueur du projet IFC, préfixes SI et unités converties) et rapportées au repère du bâtiment (sans les décalages de géoréférencement)
+- `mode: "new"` : nouveau projet (nom : `name`, sinon celui du projet IFC, sinon du fichier), sans `doc` ; `mode: "merge"` : dans le projet `doc`. Un étage rejoint le niveau désigné par `level_map` (clé : GlobalId ou nom de l'étage), sinon le niveau existant de même altitude, sinon un nouveau niveau
+- Niveaux : un par `IfcBuildingStorey`, altitude de son placement ; hauteur d'étage jusqu'à l'étage suivant (le dernier : hauteur de ses murs)
+- Murs (`IfcWall`) : contour en plan de la géométrie (extrusion, faces ou triangles) ; une bande droite donne axe, épaisseur et hauteur ; extrémités raccordées à l'axe du mur voisin (angles, T). Cloisons : `PredefinedType` `PARTITIONING`. Mur courbe, en L ou sans bande droite : objet maillé
+- Portes et fenêtres : posées dans le mur percé (`IfcRelFillsElement` puis `IfcRelVoidsElement`), décalage, largeur, hauteur et allège mesurés sur l'ouverture
+- Dalles (`IfcSlab`) : plancher du niveau si le contour est l'emprise des murs, plancher de pièce s'il est celui d'une pièce, libre sinon ; dessus et épaisseur gardés (type de plancher `Plancher importé … mm` créé pour une épaisseur autre que celle du niveau) ; trémies : ouvertures qui percent la dalle. Toiture ou dalle de plus de 600 mm : objet maillé
+- Pièces : détectées depuis les murs, nommées d'après l'`IfcSpace` qui les recouvre (nom, ou nom long si le nom n'est qu'un numéro) ; un espace sans murs autour devient une pièce non fermée à son contour
+- Autres objets (meubles, toitures, escaliers, proxys…) : maillage en ressource `.glb`, article de bibliothèque (catégorie `ifc`, licence `NOASSERTION`, auteur = fichier) posé à sa place. Objet sans géométrie lisible : compté dans `skipped`
+- `import_id` : graine des identifiants créés, notée par l'historique : le rejeu recrée les mêmes objets (le fichier doit rester à son chemin)
+- Erreurs : `invalid_ifc` (avec `line` et `detail`, fichier illisible ou tronqué), `unsupported_schema` (IFC2X3 et autres), `level_not_found` (`level_map`), `invalid_input` (`doc_required`, `doc_not_allowed`)
+- Story : S12.3
+
+## import.ifc.restore
+
+- En bref : entrée `{doc, levels, floor_types, imported_items}` ; sortie `{}` ; inverse : `import.ifc.restore` avec l'état remplacé
+- Annulation d'une fusion `import.ifc` : niveaux, types de planchers et objets importés remis tels quels ; les ressources ajoutées restent dans le projet
+- Story : S12.3
 
 # Domaine underlay : Calques de fond
 
@@ -2637,6 +2736,16 @@ Contrôles qui portent sur le modèle entier.
 - Erreur : `unknown_language` (langue sans catalogue)
 - Story : S22.1
 
+## import.sh3d
+
+- En bref : entrée `{path, furniture?: match|box|skip, name?}` ; sortie `{doc, report: {levels, walls, rooms, openings, furniture: {matched, boxed, skipped}, ignored}}` ; nouveau document (sans annulation), tâche longue par MCP
+- Lecture de l'entrée `Home.xml` de l'archive, d'après la description XML publique du format (centimètres convertis en mm, axe Y inversé) ; les modèles 3D et textures du fichier ne sont pas lus (licences inconnues)
+- Niveaux (altitude, hauteur, épaisseur de plancher), murs (tracé, épaisseur, hauteur ; courbes ramenés à la corde, en pente à leur plus grande hauteur), pièces (nom repris par la pièce détectée qui les recouvre), portes et fenêtres dans le mur le plus proche du même niveau (largeur, hauteur, allège ; fenêtre d'après le nom, sinon allège > 300 mm)
+- Meubles : `match` (défaut) prend l'objet de la bibliothèque désigné par un mot du nom (français ou anglais), de dimensions les plus proches, sinon une boîte aux mêmes dimensions (objet du projet) ; `box` : toujours une boîte ; `skip` : ignorés
+- `ignored` compte ce qui n'est pas repris : murs nuls, portes et fenêtres sans mur, lignes, cotes, textes, caméras…
+- Erreurs : archive ou XML illisible, `Home.xml` absent : `invalid_sh3d` ; `file_not_found`, `io_error`
+- Story : S12.6
+
 ## import.model
 
 - En bref : entrée `{doc, name, category, license: {spdx, author, source_url?}}` et une source : `path` ou `asset_id` ; sortie `{library_item_id, size_mm: [x, y, z], triangles, asset_id}` ; inverse : `library.imported.delete` ; tâche longue par MCP
@@ -2728,6 +2837,28 @@ tel qu'au registre.
 - Le profil vient des données `data/modes/profiles.json` ; les marques de `data/modes/marks.json` sont posées sur chaque schéma d'entrée (`x-plancraft-mode` sur la commande et sur chaque propriété)
 - `defaults` : valeurs que l'interface envoie pour les propriétés masquées (alignement des murs au centre en mode simple)
 - Story : S14.3
+# Domaine ui : Panneaux de l'interface
+
+## ui.panels.list
+
+- En bref : entrée `{mode?, lang?}` ; sortie `{panels: [{id, component, name, icon, slot, refresh}]}` ; lecture
+- Les panneaux sont déclarés dans `data/ui/panels.json` (schéma `data/ui/panels.schema.json`) ; sans `mode`, celui de `mode.get` ; un panneau `advanced` n'est pas listé en mode simple ; `name` traduit par la clé `panel-<id>-name` (`fr` par défaut)
+- Le contrôle `scripts/checks/panels_check.py` vérifie en CI que chaque panneau déclaré a son composant dans `apps/shared/ui/panels/registry.js`, son icône et ses noms traduits
+- Story : S24.2
+
+## ui.layout.get
+
+- En bref : entrée `{}` ; sortie `{slots: {left, right, bottom}, active: {slot: id}, sizes: {slot: px}}` ; lecture
+- Disposition enregistrée par `ui.layout.set` (données de l'utilisateur `ui/layout.json`), sinon panneaux déclarés `open` ; un panneau inconnu d'une disposition enregistrée est ignoré
+- Story : S24.2
+
+## ui.layout.set
+
+- En bref : entrée `{slots, active?, sizes?}` ; sortie la disposition gardée, onglet actif complété ; hors historique (préférence de l'utilisateur, rien n'est écrit dans le projet)
+- Erreur : `invalid_input` (panneau inconnu, chemin `/slots/<emplacement>`)
+- Les panneaux appellent le registre par `ui_call(command, args)` (bureau : commande Tauri ; navigateur : `app.call`), jamais par une fonction propre au panneau
+- Story : S24.2
+
 # Domaine block : Bibliothèque de l'utilisateur
 
 Un bloc est un mini-projet rangé hors de tout projet, dans le stockage de l'application
@@ -2777,6 +2908,23 @@ cuisine d'une sélection, à leurs positions relatives au point d'insertion, ave
 - Le bloc garde son identifiant : réimporter le même fichier le remplace. Un autre bloc du même nom : `block_name_taken`, sauf `overwrite` (l'autre bloc est retiré)
 - Erreurs : `file_not_found`, `invalid_block` (`detail` : pas une archive, `block.json` absent ou invalide, version plus récente, ressource absente), `block_name_taken`, `io_error`
 - Story : S14.5
+# Domaine app : Application
+
+Réglages de l'application propres à l'utilisateur, gardés dans ses préférences et jamais dans le
+projet.
+
+## app.language.set
+
+- En bref : entrée `{lang}` (langue livrée : `fr`, `en` ; casse indifférente) ; sortie `{lang}` ; hors historique (préférence de l'utilisateur, `preferences/language.json`) ; pour revenir en arrière, rappeler la commande avec la langue précédente
+- Les hôtes reprennent la langue tout de suite, sans redémarrer : textes des panneaux, menus, messages d'erreur, étiquettes du plan (cache vidé) ; la langue des documents produits ne change pas (S22.6)
+- Erreur : `unknown_language` (langue non livrée, la langue ne change pas)
+- Story : S22.2
+
+## app.language.get
+
+- En bref : entrée `{}` ; sortie `{lang, available}` ; sans langue choisie, `lang` est la langue livrée la plus proche des langues du système (négociation `fluent-langneg`, `en-GB` → `en`), sinon le français
+- Story : S22.2
+
 # Domaine theme : Thème et jetons de design
 
 Jetons de design : fichier unique `design/tokens.json` (couleurs claires et sombres des métiers, des
@@ -2879,6 +3027,48 @@ de la façade, en plan ; la façade est verticale, parallèle à l'égout du pan
 - En bref : entrée `{doc, dormer_id}` ; sortie `{}` ; inverse : `roof.restore`
 - Erreurs : `doc_not_found`, `dormer_not_found`
 - Story : S15.1
+
+# Domaine framing : Charpente
+
+Charpente d'une toiture (S15.2), une par toiture, rangée dans la toiture (`Roof.framing`) :
+système, entraxe, portée des chevrons entre appuis, sections saisies. Les pièces sont recalculées
+à chaque lecture (`roof.list` : `computed.framing`) et suivent pentes, murs, lucarnes et fenêtres
+de toit. **Aucune section n'est dimensionnée** : chaque sortie porte l'avertissement
+`framing_not_sized` ; les sections par défaut sont des valeurs courantes de départ, à faire valider
+par un professionnel. Rendu en 3D (catégorie `framing`). Annulation commune : `roof.restore`.
+
+Traditionnelle : sablière sur chaque mur d'égout, faîtière, arêtiers et noues sous les lignes de
+même nom, pannes intermédiaires pour que la portée horizontale des chevrons ne dépasse pas
+`purlin_span_mm` (3 000 par défaut), chevrons à l'entraxe (le premier et le dernier au nu des
+rives, d'où 18 chevrons par pan de 10 m à 600), interrompus au droit des lucarnes et fenêtres de
+toit, avec deux chevêtres par trémie. Fermettes : en W, perpendiculaires au faîtage principal,
+arbalétriers sous la sous-face (débords compris), entrait entre les faces extérieures des murs,
+quatre diagonales ; une travée dont le profil n'est pas un toit à deux versants (aile en retour,
+pignon) n'en reçoit pas et la charpente est signalée `framing_partial`.
+
+## framing.generate
+
+- En bref : entrée `{doc, roof_id, system: "traditional"|"trusses", spacing_mm, sections?: {wall_plate|ridge|purlin|rafter|hip|valley|trimmer|top_chord|bottom_chord|web: {w_mm, h_mm}}, purlin_span_mm?, framing_id?}` ; remplace la charpente existante de la toiture ; sortie `{framing_id, members, warnings}` (`members` = nombre de pièces) ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `no_exterior_walls`, `invalid_input` (entraxe hors de 200 à 1 500 mm, portée sous 500 mm, section non positive)
+- Story : S15.2
+
+## framing.update
+
+- En bref : entrée `{doc, framing_id, system?, spacing_mm?, sections?, purlin_span_mm?}` ; les sections non données sont gardées ; sortie `{framing_id, members, warnings}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `framing_not_found`, `no_exterior_walls`, `invalid_input`
+- Story : S15.2
+
+## framing.delete
+
+- En bref : entrée `{doc, framing_id}` ; sortie `{}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `framing_not_found`
+- Story : S15.2
+
+## framing.bom
+
+- En bref : entrée `{doc, framing_id?}` (toutes les charpentes par défaut) ; sortie `{members: [{type, label, section, w_mm, h_mm, length_mm, qty, volume_mm3}], volume_mm3, warnings}` ; pièces regroupées par type, section et longueur d'axe arrondie au mm ; `label` dans la langue du projet ; volume total = somme des lignes
+- Erreurs : `doc_not_found`, `framing_not_found`
+- Story : S15.2
 
 # Domaine roof_window : Fenêtres de toit
 

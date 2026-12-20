@@ -94,7 +94,7 @@
     ],
     "title": "CreateInput",
     "type": "object",
-    "x-plancraft-mode": "advanced"
+    "x-plancraft-mode": "simple"
   },
   "kind": "write",
   "output": {

@@ -1791,6 +1791,176 @@
       ],
       "type": "object"
     },
+    "Framing": {
+      "additionalProperties": false,
+      "description": "Charpente d'une toiture (S15.2). Aucune section n'est dimensionnée par le logiciel : elles\ndoivent être validées par un professionnel.",
+      "properties": {
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "purlin_span": {
+          "description": "Portée horizontale maximale des chevrons entre deux appuis (sablière, pannes, faîtière),\nen mm ; absente : 3 000.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sections": {
+          "$ref": "#/$defs/FramingSections",
+          "default": {}
+        },
+        "spacing": {
+          "description": "Entraxe des chevrons ou des fermettes, en mm.",
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "system": {
+          "$ref": "#/$defs/FramingSystem"
+        }
+      },
+      "required": [
+        "id",
+        "system",
+        "spacing"
+      ],
+      "type": "object"
+    },
+    "FramingSections": {
+      "additionalProperties": false,
+      "description": "Sections saisies par type de pièce (S15.2) ; absente : section par défaut du logiciel (non\ndimensionnée).",
+      "properties": {
+        "bottom_chord": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Entrait de fermette."
+        },
+        "hip": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Arêtier."
+        },
+        "purlin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Panne intermédiaire."
+        },
+        "rafter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Chevron."
+        },
+        "ridge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Faîtière."
+        },
+        "top_chord": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Arbalétrier de fermette."
+        },
+        "trimmer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Chevêtre."
+        },
+        "valley": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Noue."
+        },
+        "wall_plate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Sablière."
+        },
+        "web": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Diagonale de fermette."
+        }
+      },
+      "type": "object"
+    },
+    "FramingSystem": {
+      "description": "Système de charpente (S15.2).",
+      "oneOf": [
+        {
+          "const": "traditional",
+          "description": "Traditionnelle : sablières, faîtière, pannes intermédiaires, chevrons.",
+          "type": "string"
+        },
+        {
+          "const": "trusses",
+          "description": "Fermettes industrielles en W.",
+          "type": "string"
+        }
+      ]
+    },
     "FrontKind": {
       "description": "Type d'une façade de meuble (S10.1).",
       "enum": [
@@ -3781,6 +3951,17 @@
           },
           "type": "array"
         },
+        "framing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Framing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Charpente (S15.2) : paramètres seuls, pièces calculées à la lecture."
+        },
         "id": {
           "description": "Identifiant stable (UUID v7).",
           "format": "uuid",
@@ -4633,6 +4814,13 @@
       "additionalProperties": false,
       "description": "Terrain du projet (S20.1). Altitudes en mm dans le système de nivellement NGF (INV-8),\narrondies au millimètre.",
       "properties": {
+        "features": {
+          "description": "Éléments du terrain : accès, stationnement, clôtures, arbres, raccordements (S20.3).",
+          "items": {
+            "$ref": "#/$defs/SiteFeature"
+          },
+          "type": "array"
+        },
         "geo": {
           "anyOf": [
             {
@@ -4681,6 +4869,13 @@
           ],
           "description": "Parcelle ; une seule par projet (REQ-07)."
         },
+        "plans": {
+          "description": "Vues de plan de masse (S20.3).",
+          "items": {
+            "$ref": "#/$defs/SitePlan"
+          },
+          "type": "array"
+        },
         "reference_buildings": {
           "description": "Emprises des bâtiments existants importées comme contours de référence (S20.2).",
           "items": {
@@ -4689,6 +4884,145 @@
           "type": "array"
         }
       },
+      "type": "object"
+    },
+    "SiteFeature": {
+      "additionalProperties": false,
+      "description": "Élément du terrain (S20.3/REQ-04), dans le repère du plan.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/SiteFeatureKind"
+        },
+        "label": {
+          "description": "Texte affiché à côté du symbole.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "points": {
+          "description": "Un point (position) ou plusieurs (tracé, contour), en mm.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "rotation_deg": {
+          "description": "Orientation en degrés, sens trigonométrique depuis +X (accès, stationnement posé).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "size_mm": {
+          "description": "Taille en mm (diamètre d'un arbre).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "points"
+      ],
+      "type": "object"
+    },
+    "SiteFeatureKind": {
+      "description": "Nature d'un élément du terrain (S20.3/REQ-04).",
+      "oneOf": [
+        {
+          "const": "access",
+          "description": "Accès au terrain depuis la voie : flèche au point donné, orientée par `rotation_deg`.",
+          "type": "string"
+        },
+        {
+          "const": "parking",
+          "description": "Place de stationnement : rectangle de 2,5 × 5 m au point donné, ou contour dessiné.",
+          "type": "string"
+        },
+        {
+          "const": "fence",
+          "description": "Clôture : ligne brisée.",
+          "type": "string"
+        },
+        {
+          "const": "tree",
+          "description": "Arbre : cercle de `size_mm` de diamètre (4 m par défaut).",
+          "type": "string"
+        },
+        {
+          "const": "water",
+          "description": "Raccordement à l'eau potable : point de branchement, ou tracé depuis le réseau.",
+          "type": "string"
+        },
+        {
+          "const": "electricity",
+          "description": "Raccordement à l'électricité.",
+          "type": "string"
+        },
+        {
+          "const": "sewer",
+          "description": "Raccordement à l'assainissement.",
+          "type": "string"
+        },
+        {
+          "const": "telecom",
+          "description": "Raccordement aux télécommunications.",
+          "type": "string"
+        },
+        {
+          "const": "gas",
+          "description": "Raccordement au gaz.",
+          "type": "string"
+        }
+      ]
+    },
+    "SitePlan": {
+      "additionalProperties": false,
+      "description": "Vue de plan de masse (S20.3) : parcelle, bâti projeté et existant, éléments du terrain,\naltitudes, nord ; retraits cotés sur demande.",
+      "properties": {
+        "id": {
+          "description": "Identifiant stable (sert d'identifiant de vue).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "description": "Nom affiché.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "scale": {
+          "description": "Dénominateur de l'échelle (200 pour 1:200).",
+          "format": "uint32",
+          "maximum": 100000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "setbacks": {
+          "description": "Retraits aux limites cotés (`siteplan.setback_dims`), calculés à la lecture.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "scale"
+      ],
       "type": "object"
     },
     "SketchBlock": {
@@ -5145,6 +5479,27 @@
         "point",
         "text",
         "size_mm"
+      ],
+      "type": "object"
+    },
+    "TimberSection": {
+      "additionalProperties": false,
+      "description": "Section d'une pièce de bois, en mm : largeur (épaisseur vue de dessus) et hauteur.",
+      "properties": {
+        "height": {
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "width": {
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height"
       ],
       "type": "object"
     },

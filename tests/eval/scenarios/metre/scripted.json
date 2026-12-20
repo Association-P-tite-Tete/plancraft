@@ -1,0 +1,60 @@
+{
+  "steps": [
+    {
+      "propose": "Peinture blanche des murs du séjour",
+      "steps": [
+        {
+          "command": "material.apply",
+          "input": {
+            "material_id": "paint_white",
+            "target": {
+              "kind": "face",
+              "id": "${uuid:m-sud}",
+              "face": "left"
+            }
+          }
+        },
+        {
+          "command": "material.apply",
+          "input": {
+            "material_id": "paint_white",
+            "target": {
+              "kind": "face",
+              "id": "${uuid:m-est}",
+              "face": "left"
+            }
+          }
+        },
+        {
+          "command": "material.apply",
+          "input": {
+            "material_id": "paint_white",
+            "target": {
+              "kind": "face",
+              "id": "${uuid:m-nord}",
+              "face": "left"
+            }
+          }
+        },
+        {
+          "command": "material.apply",
+          "input": {
+            "material_id": "paint_white",
+            "target": {
+              "kind": "face",
+              "id": "${uuid:m-ouest}",
+              "face": "left"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "tool": "takeoff.export",
+      "input": {
+        "path": "${tmp}/metre.xlsx",
+        "format": "xlsx"
+      }
+    }
+  ]
+}
