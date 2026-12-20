@@ -318,3 +318,27 @@ fn req11_temps_de_calcul() {
     };
     assert!(ms < budget, "{ms:.1} ms");
 }
+
+#[test]
+fn req02_faux_plafond_et_coffrage_coupes() {
+    let mut t = T::new();
+    let room = t.ok("room.list", json!({}))["rooms"][0]["room_id"].clone();
+    let ceiling = t.ok(
+        "dropceiling.create",
+        json!({"room_id": room, "height": 2400, "thickness": 50}),
+    )["ceiling_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let d = t.section(json!([[2000, -1000], [2000, 7000]]), "left");
+    let cut = cuts(&d, "drop_ceiling");
+    assert!(!cut.is_empty(), "{:?}", d["cuts"]);
+    for c in &cut {
+        assert_eq!(c["object_id"], ceiling.as_str());
+        let [z0, z1] = zs(c);
+        assert!(
+            (z0 - 2400.0).abs() < 1e-6 && (z1 - 2450.0).abs() < 1e-6,
+            "{z0} {z1}"
+        );
+    }
+}
