@@ -90,6 +90,7 @@ pub mod progress;
 pub mod project;
 pub mod proposal;
 pub mod raster;
+pub mod recovery;
 mod registry;
 pub mod regulatory;
 pub mod replace;
