@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose un faux plafond sur une pièce ou un contour, à la hauteur donnée sous le plafond porteur.",
+  "errors": [
+    "above_structural_ceiling",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found",
+    "room_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "ceiling_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "height": {
+        "description": "Hauteur de la sous-face en mm depuis le plancher fini.",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau d'un contour libre.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "points": {
+        "description": "Contour libre `[[x, y], …]` en mm (au moins trois points).",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "room_id": {
+        "description": "Pièce couverte ; sinon `level_id` et `points`.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "thickness": {
+        "description": "Épaisseur en mm (défaut 50).",
+        "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "type_id": {
+        "description": "Matériau de la sous-face (défaut : plaque de plâtre).",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "height"
+    ],
+    "title": "CreateInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "ceiling_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "ceiling_id"
+    ],
+    "title": "CeilingOutput",
+    "type": "object"
+  },
+  "title": "dropceiling.create"
+}

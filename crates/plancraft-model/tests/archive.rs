@@ -271,6 +271,8 @@ fn aller_retour_par_proprietes() {
                 worktops: Vec::new(),
                 appliances: Vec::new(),
                 wall_finish_zones: Vec::new(),
+                drop_ceilings: Vec::new(),
+                boxings: Vec::new(),
             });
         }
         let opened =
@@ -307,6 +309,8 @@ fn req13_cache_par_contenu() {
             worktops: Vec::new(),
             appliances: Vec::new(),
             wall_finish_zones: Vec::new(),
+            drop_ceilings: Vec::new(),
+            boxings: Vec::new(),
         });
     }
     // Résultat dérivé fictif par niveau (en attendant les maillages des murs).
