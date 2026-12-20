@@ -21,3 +21,47 @@ tool-wall = Mur
 tool-wall-hint = Cliquez les points du mur ; Entrée ou Échap pour finir, une longueur au clavier pour la fixer.
 tool-place = Poser un objet
 tool-place-hint = Cliquez pour poser l'objet ; r pour le tourner, Échap pour annuler.
+
+# Rail des métiers et palettes (S14.9)
+tool-rail = Métiers
+tool-palette = Outils du métier { $trade }
+tool-shortcut = Raccourci : { $key }
+tool-unavailable = Pas encore à la souris : passer par la ligne de commande ou un assistant.
+tool-active = Outil : { $tool }
+tool-unavailable-named = L'outil « { $tool } » ne se conduit pas encore à la souris.
+tool-partition = Cloison
+tool-lining = Doublage
+tool-slab = Dalle
+tool-shaft = Trémie
+tool-stair = Escalier
+tool-roof = Toiture
+tool-door = Porte
+tool-window = Fenêtre
+tool-frenchdoor = Porte-fenêtre
+tool-rooms = Détecter les pièces
+tool-text = Étiquette
+tool-table = Tableau de surfaces
+tool-outlet = Prise
+tool-switch = Interrupteur
+tool-light = Point lumineux
+tool-panel = Tableau électrique
+tool-circuit = Circuit
+tool-drop = Arrivée d'eau
+tool-drain = Évacuation
+tool-sink = Lavabo
+tool-wc = WC
+tool-shower = Douche
+tool-cabinet = Meuble bas
+tool-worktop = Plan de travail
+tool-cutout = Découpe
+tool-backsplash = Crédence
+tool-kitchen = Électroménager
+tool-dimension = Cote
+tool-measure = Mesurer
+tool-section = Coupe
+tool-elevation = Élévation
+tool-sheet = Feuille
+
+## Outil actif (S14.10)
+tool-set-summary = Active un outil de l'application avec ses paramètres, validés contre le schéma de sa commande ; partagé par l'interface, la ligne de commande et l'assistant.
+tool-get-summary = Outil actif de l'application, sa commande et ses paramètres.
