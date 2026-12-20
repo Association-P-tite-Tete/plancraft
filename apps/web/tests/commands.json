@@ -100,6 +100,8 @@
     "i18n.catalog",
     "icon.list",
     "import.dxf",
+    "import.ifc",
+    "import.ifc.restore",
     "import.model",
     "io.dwg.convert",
     "io.formats.list",
