@@ -217,6 +217,16 @@ pub struct FieldValue {
 pub struct ResolvedTitleblock {
     pub titleblock_id: String,
     pub fields: Vec<FieldValue>,
+    /// Mention portée par le cartouche dans la langue du projet : « aucune conformité
+    /// réglementaire vérifiée » pour un projet sans pays (S23.3/REQ-04).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notice: Option<String>,
+}
+
+/// Mention des documents d'un projet sans pays (S23.3/REQ-04), dans la langue du projet.
+pub fn regulatory_notice(p: &Project) -> Option<String> {
+    plancraft_rules::is_no_jurisdiction(&p.locale.jurisdiction)
+        .then(|| tr(&p.language, "titleblock-no-regulatory-check"))
 }
 
 /// Cartouche de la feuille de rang `index`, champs lus dans le projet ; aucun si la feuille n'a
@@ -246,6 +256,7 @@ pub fn resolve(p: &Project, index: usize) -> Option<(&'static Template, Resolved
         ResolvedTitleblock {
             titleblock_id: t.id.clone(),
             fields,
+            notice: regulatory_notice(p),
         },
     ))
 }

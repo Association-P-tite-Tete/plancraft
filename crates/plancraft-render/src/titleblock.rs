@@ -18,6 +18,8 @@ pub const TEXT_CATEGORY: &str = "text";
 const LABEL_MM: f64 = 1.8;
 /// Retrait des textes depuis le bord de leur zone, en mm papier.
 const INSET: f64 = 1.5;
+/// Hauteur de la mention « aucune conformité réglementaire vérifiée », en mm papier.
+const NOTICE_MM: f64 = 3.0;
 /// Hauteur d'une ligne du tableau des indices, en mm papier.
 const REVISION_ROW: f64 = 6.0;
 /// Hauteur des textes du tableau des indices, en mm papier.
@@ -184,10 +186,24 @@ pub fn items(p: &Project, index: usize) -> Vec<Item> {
         let y = r[1] + ((room - vh) / 2.0).max(inset);
         push_text(&mut out, sheet.id, &value, [r[0] + inset, y], vh);
     }
+    // Haut de ce qui est déjà posé : cartouche, puis tableau des indices s'il existe.
+    let mut top = o[1] + t.size_mm[1] * k;
     // Tableau des indices au-dessus du cartouche, le plus récent en haut (REQ-06).
     if sheet.revision_tables.is_empty() && !sheet.revisions.is_empty() {
+        top += (sheet.revisions.len() + 1) as f64 * REVISION_ROW * k;
         let base = [o[0], o[1] + t.size_mm[1] * k];
         revision_rows(&mut out, p, sheet, base, t.size_mm[0] * k, k);
+    }
+    // Mention d'un projet sans pays au-dessus de l'ensemble (S23.3/REQ-04).
+    if let Some(notice) = &resolved.notice {
+        let (s, h) = fit(notice, NOTICE_MM * k, t.size_mm[0] * k - 2.0 * INSET * k);
+        push_text(
+            &mut out,
+            sheet.id,
+            &s,
+            [o[0] + INSET * k, top + INSET * k],
+            h,
+        );
     }
     out
 }

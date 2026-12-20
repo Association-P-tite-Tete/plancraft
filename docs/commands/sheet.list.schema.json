@@ -300,6 +300,13 @@
             },
             "type": "array"
           },
+          "notice": {
+            "description": "Mention portée par le cartouche dans la langue du projet : « aucune conformité\nréglementaire vérifiée » pour un projet sans pays (S23.3/REQ-04).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "titleblock_id": {
             "type": "string"
           }
