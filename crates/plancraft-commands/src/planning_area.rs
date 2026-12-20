@@ -132,6 +132,13 @@ fn polygon(poly: &[[f64; 2]]) -> Region {
     }
 }
 
+/// Emprise au sol du projet : union, sur les niveaux, des murs et des pièces fermées
+/// (projection verticale) ; partagée avec le plan de masse (S20.3).
+pub fn footprint(p: &Project) -> Region {
+    let all: Vec<Region> = p.levels.iter().map(|l| level_regions(p, l).0).collect();
+    union(&all)
+}
+
 /// Contours d'un niveau : emprise (murs et pièces fermées) et surface au nu intérieur des
 /// façades (emprise moins les murs qui touchent son bord).
 fn level_regions(p: &Project, level: &Level) -> (Region, Region) {

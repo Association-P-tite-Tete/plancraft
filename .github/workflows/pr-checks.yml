@@ -62,10 +62,14 @@ jobs:
         run: python3 scripts/checks/tokens_check.py
       - name: Jeu d'icônes (manifeste, grille, texte, couleurs)
         run: python3 scripts/checks/icons_lint.py
+      - name: Panneaux déclarés (schéma, composants, icônes, noms traduits)
+        run: python3 scripts/checks/panels_check.py
       - name: Tests des scripts de contrôle
         run: python3 -m unittest discover -s scripts/checks -p "test_*.py"
       - name: Tests de backlog.py
         run: python3 -m unittest discover -s scripts/tests -p "test_*.py"
+      - name: Tests des scripts du fuzzing (S26.2)
+        run: python3 -m unittest discover -s fuzz -p "test_*.py"
       - name: Tests du banc des scénarios IA (sans le serveur, S13.7)
         run: python3 -m unittest discover -s scripts/eval/tests -p "test_*.py"
 

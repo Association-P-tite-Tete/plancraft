@@ -23,6 +23,84 @@ pub struct Timestamp(
     #[schemars(regex(pattern = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$"))] pub String,
 );
 
+/// Remarque liée aux objets (S12.11) : sujet BCF 3.0 avec ses commentaires et points de vue.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Issue {
+    /// Identifiant stable, aussi GUID du sujet BCF.
+    pub id: ProjectId,
+    pub title: String,
+    /// Type du sujet (`Issue`, `Request`, `Comment`… : texte libre du BCF).
+    pub topic_type: String,
+    /// Statut (`Open`, `Closed`… : texte libre du BCF).
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<String>,
+    /// Date de création (date et heure ISO 8601, telle qu'écrite par l'auteur).
+    pub created_at: String,
+    pub author: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modified_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modified_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assigned_to: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub comments: Vec<IssueComment>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub viewpoints: Vec<IssueViewpoint>,
+}
+
+/// Commentaire d'une remarque.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct IssueComment {
+    pub id: ProjectId,
+    /// Date et heure ISO 8601.
+    pub date: String,
+    pub author: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// Point de vue de la remarque auquel le commentaire renvoie.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub viewpoint_id: Option<ProjectId>,
+}
+
+/// Point de vue d'une remarque : caméra, objets sélectionnés, capture.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct IssueViewpoint {
+    pub id: ProjectId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<IssueCamera>,
+    /// Objets sélectionnés, par GlobalId IFC (22 caractères) : ceux du projet sont ses objets
+    /// exportés en IFC, les autres sont gardés tels quels.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ifc_guids: Vec<String>,
+    /// Capture : ressource du projet (PNG ou JPEG).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snapshot_asset_id: Option<String>,
+}
+
+/// Caméra d'un point de vue, dans le repère du projet (mm, z altitude absolue).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct IssueCamera {
+    pub position: [f64; 3],
+    /// Direction de visée (vecteur unitaire).
+    pub direction: [f64; 3],
+    /// Haut de l'image (vecteur unitaire).
+    pub up: [f64; 3],
+    /// Angle de champ vertical en degrés ; absent : caméra orthogonale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fov_deg: Option<f64>,
+    /// Caméra orthogonale : hauteur de la vue en mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view_height: Option<f64>,
+    /// Rapport largeur / hauteur de l'image.
+    pub aspect_ratio: f64,
+}
+
 /// Projet PlanCraft : contenu de `project.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -151,6 +229,9 @@ pub struct Project {
     /// posables comme les objets du catalogue ; le maillage est une ressource `.glb` normalisée.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub imported_items: Vec<ImportedItem>,
+    /// Remarques liées aux objets (S12.11), échangées en BCF 3.0.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub issues: Vec<Issue>,
     /// Ressources du projet (images, documents), par identifiant = empreinte SHA-256 du contenu
     /// en hexadécimal minuscule. Les octets sont dans `assets/` de l'archive `.plancraft`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -2550,6 +2631,7 @@ impl Project {
             marks: BTreeMap::new(),
             prices: Vec::new(),
             imported_items: Vec::new(),
+            issues: Vec::new(),
             variants: crate::variant::Variants::default(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
@@ -2810,6 +2892,84 @@ pub struct Site {
     /// Emprises des bâtiments existants importées comme contours de référence (S20.2).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reference_buildings: Vec<ReferenceBuilding>,
+    /// Éléments du terrain : accès, stationnement, clôtures, arbres, raccordements (S20.3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub features: Vec<SiteFeature>,
+    /// Vues de plan de masse (S20.3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plans: Vec<SitePlan>,
+}
+
+/// Nature d'un élément du terrain (S20.3/REQ-04).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SiteFeatureKind {
+    /// Accès au terrain depuis la voie : flèche au point donné, orientée par `rotation_deg`.
+    Access,
+    /// Place de stationnement : rectangle de 2,5 × 5 m au point donné, ou contour dessiné.
+    Parking,
+    /// Clôture : ligne brisée.
+    Fence,
+    /// Arbre : cercle de `size_mm` de diamètre (4 m par défaut).
+    Tree,
+    /// Raccordement à l'eau potable : point de branchement, ou tracé depuis le réseau.
+    Water,
+    /// Raccordement à l'électricité.
+    Electricity,
+    /// Raccordement à l'assainissement.
+    Sewer,
+    /// Raccordement aux télécommunications.
+    Telecom,
+    /// Raccordement au gaz.
+    Gas,
+}
+
+impl SiteFeatureKind {
+    /// Raccordement à un réseau.
+    pub fn is_connection(self) -> bool {
+        matches!(
+            self,
+            Self::Water | Self::Electricity | Self::Sewer | Self::Telecom | Self::Gas
+        )
+    }
+}
+
+/// Élément du terrain (S20.3/REQ-04), dans le repère du plan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SiteFeature {
+    pub id: ProjectId,
+    pub kind: SiteFeatureKind,
+    /// Un point (position) ou plusieurs (tracé, contour), en mm.
+    #[schemars(length(min = 1))]
+    pub points: Vec<[f64; 2]>,
+    /// Orientation en degrés, sens trigonométrique depuis +X (accès, stationnement posé).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation_deg: Option<f64>,
+    /// Taille en mm (diamètre d'un arbre).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_mm: Option<f64>,
+    /// Texte affiché à côté du symbole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
+/// Vue de plan de masse (S20.3) : parcelle, bâti projeté et existant, éléments du terrain,
+/// altitudes, nord ; retraits cotés sur demande.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SitePlan {
+    /// Identifiant stable (sert d'identifiant de vue).
+    pub id: ProjectId,
+    /// Nom affiché.
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Dénominateur de l'échelle (200 pour 1:200).
+    #[schemars(range(min = 1, max = 100_000))]
+    pub scale: u32,
+    /// Retraits aux limites cotés (`siteplan.setback_dims`), calculés à la lecture.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub setbacks: bool,
 }
 
 impl Site {

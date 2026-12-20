@@ -494,6 +494,10 @@ pub struct GetOutput {
     pub ground_ngf_m: Option<f64>,
     /// Altitude NGF du niveau 0, en mètres, ou `null`.
     pub level0_ngf_m: Option<f64>,
+    /// Éléments du terrain (S20.3).
+    pub features: Vec<plancraft_model::SiteFeature>,
+    /// Vues de plan de masse (S20.3).
+    pub plans: Vec<plancraft_model::SitePlan>,
 }
 
 /// Terrain du projet, mesures de la parcelle comprises (REQ-04).
@@ -515,6 +519,8 @@ pub fn describe(p: &Project) -> GetOutput {
         north_deg: p.site.north_deg,
         ground_ngf_m: alt.ground_ngf_m,
         level0_ngf_m: alt.level0_ngf_m,
+        features: p.site.features.clone(),
+        plans: p.site.plans.clone(),
     }
 }
 

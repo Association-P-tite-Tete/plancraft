@@ -13,10 +13,13 @@ pub mod handles;
 pub mod inspector;
 pub mod journal;
 pub mod lang;
+pub mod layout;
 pub mod log;
 pub mod palette;
 pub mod phase;
 pub mod replace;
+pub mod sheet_editor;
+pub mod views;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -60,7 +63,9 @@ pub const UI_PREFIXES: &[&str] = &[
     "journal-",
     "status-",
     "log-",
-    "panel-library-",
+    "panel-",
+    "views-",
+    "sheet-editor-",
     "mode-",
     "theme-",
     "prefs-",
@@ -75,7 +80,7 @@ pub const UI_PREFIXES: &[&str] = &[
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
-const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit"];
+const QUIET: &[&str] = &["view.pan", "view.zoom", "view.fit", "ui.layout.set"];
 
 /// Distance d'accrochage et de fermeture de l'outil Mur, en pixels d'écran.
 const SNAP_PX: f64 = 8.0;
@@ -234,6 +239,17 @@ pub struct Desktop {
     assistants: Arc<AtomicUsize>,
     tool: Tool,
     viewport: [u32; 2],
+    /// Zone de dessin entière (S24.3) ; `viewport` est la part du plan.
+    area: [u32; 2],
+    /// Abscisse de la vue plan dans la zone de dessin, en pixels (S24.3).
+    plan_offset: [f64; 2],
+    /// Type de la vue survolée en dernier (S24.3).
+    last_pane: Option<plancraft_commands::ui_views::ViewKind>,
+    /// Éditeur de feuilles (S24.11).
+    sheet_edit: sheet_editor::SheetEdit,
+    /// Image composée des deux moitiés (S24.3).
+    #[cfg(not(target_arch = "wasm32"))]
+    composed: Option<Image>,
     cursor: Option<[f64; 2]>,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     adapter: Adapter,
@@ -301,6 +317,8 @@ impl Desktop {
         let summaries = field("summary_key");
         let mut workspace = Workspace::new(env.clone());
         workspace.system_languages = vec![lang.to_owned()];
+        // Préférences relues avant d'afficher la fenêtre (S25.2/REQ-04, REQ-10).
+        plancraft_commands::prefs::apply_startup(&mut workspace);
         let lang = plancraft_commands::language::current(&workspace);
         Self {
             registry: Arc::new(registry),
@@ -317,6 +335,12 @@ impl Desktop {
             assistants: Arc::default(),
             tool: Tool::Select,
             viewport: [800, 600],
+            area: [800, 600],
+            plan_offset: [0.0, 0.0],
+            last_pane: None,
+            sheet_edit: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            composed: None,
             cursor: None,
             adapter,
             renderer: None,
@@ -360,6 +384,37 @@ impl Desktop {
             .map(|_| ())
     }
 
+    /// Fenêtre Préférences (S25.2/REQ-13) : schéma et groupes de `prefs.schema`, valeurs de
+    /// `prefs.get`. La fenêtre est générée de là, sans liste de champs à elle.
+    pub fn prefs(&mut self) -> Result<Value, UiError> {
+        let mut form = self.execute("prefs.schema", json!({}))?;
+        let values = self.execute("prefs.get", json!({}))?;
+        form["values"] = values["values"].clone();
+        form["defaults"] = values["defaults"].clone();
+        Ok(form)
+    }
+
+    /// Préférences rechargées du stockage (navigateur : stockage local relu au lancement) :
+    /// sauvegarde automatique et langue appliquées (S25.2/REQ-04, REQ-12).
+    pub fn apply_preferences(&mut self) {
+        plancraft_commands::prefs::apply_startup(&mut self.ws());
+        self.sync_language();
+    }
+
+    /// Règle une préférence par `prefs.set` (appliquée tout de suite).
+    pub fn set_pref(&mut self, key: &str, value: Value) -> Result<(), UiError> {
+        let mut values = serde_json::Map::new();
+        values.insert(key.to_owned(), value);
+        self.execute("prefs.set", json!({ "values": values }))
+            .map(|_| ())
+    }
+
+    /// Rétablit les valeurs par défaut des clés `keys` (toutes si vide) par `prefs.reset`.
+    pub fn reset_prefs(&mut self, keys: &[String]) -> Result<(), UiError> {
+        self.execute("prefs.reset", json!({ "keys": keys }))
+            .map(|_| ())
+    }
+
     /// Document affiché.
     pub fn doc(&self) -> Option<&str> {
         self.doc.as_deref()
@@ -399,7 +454,12 @@ impl Desktop {
                 .unwrap_or_else(|e| e.into_inner())
                 .push(name, LogOrigin::Ui, error);
         }
-        if name == "app.language.set" && result.is_ok() {
+        if !read && result.is_ok() {
+            // Onglets ouverts, fermés ou vues supprimées : la zone de dessin se redécoupe.
+            self.relayout();
+        }
+        // Langue à chaud, par sa commande ou par les préférences (S22.2, S25.2/REQ-11).
+        if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
             self.sync_language();
         }
         result.map_err(|e| self.error(&e))
@@ -634,15 +694,16 @@ impl Desktop {
 
     /// Taille de la vue centrale, en pixels physiques.
     pub fn resize(&mut self, width: u32, height: u32) {
-        self.viewport = [width.max(1), height.max(1)];
-        self.sync_viewport();
+        self.area = [width.max(1), height.max(1)];
+        self.viewport = self.area;
+        self.relayout();
     }
 
     /// Taille de la fenêtre reportée sur la vue plan du document (état d'affichage de la
     /// session, comme le centre et le zoom). Pas par `view.plan.set` : cette commande modifie le
     /// projet et entre dans l'historique, alors qu'une fenêtre redimensionnée ne change rien au
     /// projet.
-    fn sync_viewport(&mut self) {
+    pub(crate) fn sync_viewport(&mut self) {
         let Some(doc) = self.doc.clone() else {
             return;
         };
@@ -663,6 +724,9 @@ impl Desktop {
 
     /// Zoom d'un facteur autour du pixel `px` (molette).
     pub fn zoom_at(&mut self, factor: f64, px: [f64; 2]) -> Result<(), UiError> {
+        if factor > 0.0 && self.orbit(0.0, 0.0, 1.0 / factor, Some(px))? {
+            return Ok(());
+        }
         let doc = self.doc_or_err()?;
         let center = self.to_world(px);
         let mut input = json!({ "doc": doc, "view_id": PLAN_VIEW, "factor": factor });
@@ -684,6 +748,9 @@ impl Desktop {
 
     /// Glisse la vue de `(dx, dy)` pixels (le dessin suit le pointeur).
     pub fn pan_px(&mut self, dx: f64, dy: f64) -> Result<(), UiError> {
+        if self.orbit(dx, dy, 1.0, None)? {
+            return Ok(());
+        }
         let doc = self.doc_or_err()?;
         let k = {
             let ws = self.ws();
@@ -710,11 +777,17 @@ impl Desktop {
 
     /// Point du projet (mm) → pixels de la vue.
     pub fn to_screen(&self, world: [f64; 2]) -> Option<[f64; 2]> {
-        self.view().map(|v| v.to_screen(world))
+        let o = self.plan_offset;
+        self.view().map(|v| {
+            let p = v.to_screen(world);
+            [p[0] + o[0], p[1] + o[1]]
+        })
     }
 
     fn to_world(&self, px: [f64; 2]) -> Option<[f64; 2]> {
-        self.view().map(|v| v.to_world(px))
+        let o = self.plan_offset;
+        self.view()
+            .map(|v| v.to_world([px[0] - o[0], px[1] - o[1]]))
     }
 
     /// Outil actif.
@@ -931,7 +1004,9 @@ impl Desktop {
                 let out = self
                     .apply_input(&call, None, hit)
                     .and_then(|input| self.execute(command, input));
-                if out.is_ok() {
+                if let Ok(v) = &out {
+                    let v = v.clone();
+                    self.open_created(command, &v);
                     if let Tool::Gesture(t) = &mut self.tool {
                         t.done();
                     }
@@ -1380,6 +1455,10 @@ impl Desktop {
         let px = match event {
             Pointer::Move(p) | Pointer::Click(p) => p,
         };
+        // Moitié qui ne montre pas le plan (S24.3).
+        if self.drag.is_none() && self.pointer_elsewhere(px, matches!(event, Pointer::Click(_)))? {
+            return Ok(());
+        }
         let Some(world) = self.to_world(px) else {
             return Ok(());
         };
@@ -1630,6 +1709,9 @@ impl Desktop {
     /// Touche pour l'outil en cours : `Enter`, `Escape`, `Backspace` ou un caractère (longueur
     /// tapée). Échap avec l'outil Sélection vide la sélection.
     pub fn key(&mut self, key: &str) -> Result<(), UiError> {
+        if self.sheet_key(key) {
+            return Ok(());
+        }
         if let Some(drag) = &mut self.drag {
             match key {
                 "Enter" => return self.end_handle().map(|_| ()),
@@ -1772,6 +1854,8 @@ impl Desktop {
 
     fn pick(&mut self, px: [f64; 2]) -> Option<ProjectId> {
         let frame = self.frame.take()?;
+        // Pixel de la zone de dessin → pixel de la vue plan (S24.3).
+        let px = [px[0] - self.plan_offset[0], px[1] - self.plan_offset[1]];
         let hit = self
             .renderer()
             .ok()
@@ -1780,10 +1864,55 @@ impl Desktop {
         hit
     }
 
-    /// Image de la vue plan, sélection et aperçu de l'outil tracés par-dessus ; `None` sans
-    /// projet.
+    /// Image de la zone de dessin : la vue plan (sélection et aperçu de l'outil tracés
+    /// par-dessus) ou les onglets affichés côte à côte (S24.3) ; `None` sans projet.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn frame(&mut self) -> Result<Option<&Image>, UiError> {
+        let panes = self.panes();
+        if panes.len() <= 1
+            && panes
+                .first()
+                .is_none_or(|p| p.tab.kind == plancraft_commands::ui_views::ViewKind::Plan)
+        {
+            self.composed = None;
+            return self.plan_image();
+        }
+        // Onglets (S24.3) : chaque moitié rendue à sa taille, réunies dans une image.
+        let [w, h] = self.area;
+        let mut out = Image {
+            width: w,
+            height: h,
+            rgba: vec![255; (w * h * 4) as usize],
+        };
+        for p in panes {
+            if p.tab.kind == plancraft_commands::ui_views::ViewKind::Plan {
+                if let Some(img) = self.plan_image()? {
+                    let img = img.clone();
+                    views::blit(&mut out, &img, p.x, p.width);
+                }
+            } else {
+                let mut img = self.render_tab(&p.tab, p.width, h)?;
+                // Feuille (S24.11) : sélection, déplacement en cours, fenêtres qui rognent.
+                for (r, color) in self.sheet_overlay(&p) {
+                    views::stroke_rect(&mut img, r, color);
+                }
+                views::blit(&mut out, &img, p.x, p.width);
+            }
+            // Séparateur des deux moitiés.
+            if p.x > 0 {
+                for y in 0..h {
+                    let i = ((y * w + p.x) * 4) as usize;
+                    out.rgba[i..i + 4].copy_from_slice(&[160, 160, 160, 255]);
+                }
+            }
+        }
+        self.composed = Some(out);
+        Ok(self.composed.as_ref())
+    }
+
+    /// Image de la vue plan seule, sélection et aperçu de l'outil tracés par-dessus.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn plan_image(&mut self) -> Result<Option<&Image>, UiError> {
         self.sync_tool();
         let Some(doc) = self.doc.clone() else {
             return Ok(None);
