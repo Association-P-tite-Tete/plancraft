@@ -938,6 +938,10 @@ pub struct Level {
     /// sous-face des pans, recalculé à chaque lecture.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub roof_attachments: Vec<RoofAttachment>,
+    /// Blocs de pièces de l'esquisse (S13.6) : contours intérieurs, à convertir en murs et
+    /// pièces par `sketch.convert`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sketch_blocks: Vec<SketchBlock>,
     /// Plans de travail du niveau (S10.2), avec leurs découpes et leur crédence.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub worktops: Vec<Worktop>,
@@ -2121,6 +2125,20 @@ pub enum RoomUsage {
     Other,
 }
 
+/// Bloc de pièce d'une esquisse (S13.6) : contour intérieur orthogonal d'une future pièce.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SketchBlock {
+    pub id: ProjectId,
+    /// Nom donné à la pièce (« Séjour »).
+    pub name: String,
+    /// Contour intérieur `[x, y]` en mm, côtés horizontaux ou verticaux.
+    pub polygon: Vec<[f64; 2]>,
+    /// Usage donné à la pièce.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<RoomUsage>,
+}
+
 /// État d'une pièce.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -2350,6 +2368,7 @@ impl Project {
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
                 roof_attachments: Vec::new(),
+                sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
             }],
@@ -2561,6 +2580,53 @@ pub struct Parcel {
     /// côté qui en recoupe un autre.
     #[schemars(length(min = 3))]
     pub polygon: Vec<[f64; 2]>,
+    /// Provenance d'une parcelle importée d'un cadastre (S20.2) ; absente si dessinée.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<ParcelSource>,
+}
+
+/// Provenance d'une parcelle importée (S20.2/REQ-05).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ParcelSource {
+    /// Fournisseur de données : `fr-cadastre` (plan cadastral français, IGN).
+    pub provider: String,
+    /// Référence de la parcelle chez le fournisseur (identifiant cadastral à 14 caractères).
+    pub reference: String,
+    /// Jeu de données lu.
+    pub dataset: String,
+    /// Millésime (édition) des données, `AAAA-MM-JJ`, s'il est publié.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vintage: Option<String>,
+    /// Date de l'import, `AAAA-MM-JJ` (UTC).
+    pub imported_on: String,
+    /// Licence des données.
+    pub licence: String,
+    /// Contenance cadastrale (surface fiscale) en m², distincte de la surface du contour.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contenance_m2: Option<f64>,
+}
+
+/// Position géographique du repère du plan (S20.2/REQ-03).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GeoReference {
+    /// Système de coordonnées projetées, `EPSG:nnnn` (Lambert-93 : `EPSG:2154`).
+    pub crs: String,
+    /// Coordonnées de l'origine du plan dans ce système, en mm (arrondies au mètre) : un point
+    /// `(x, y)` du plan est à `origin + (x, y)` ; +Y vers le nord du quadrillage.
+    pub origin: [f64; 2],
+}
+
+/// Emprise d'un bâtiment existant, contour de référence importé (S20.2/REQ-04).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReferenceBuilding {
+    /// Contour `[[x, y]…]` en mm dans le repère du plan, sans répéter le premier point.
+    #[schemars(length(min = 3))]
+    pub polygon: Vec<[f64; 2]>,
+    /// Nature selon la source : `hard` (bâti en dur) ou `light` (construction légère).
+    pub kind: String,
 }
 
 /// Terrain du projet (S20.1). Altitudes en mm dans le système de nivellement NGF (INV-8),
@@ -2582,6 +2648,12 @@ pub struct Site {
     /// Altitude NGF du niveau 0 de la maison (altitude 0 du modèle), en mm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level0_ngf: Option<f64>,
+    /// Position géographique du plan (S20.2), posée par un import depuis un cadastre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub geo: Option<GeoReference>,
+    /// Emprises des bâtiments existants importées comme contours de référence (S20.2).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reference_buildings: Vec<ReferenceBuilding>,
 }
 
 impl Site {
