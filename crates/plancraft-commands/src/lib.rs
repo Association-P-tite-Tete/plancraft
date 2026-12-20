@@ -116,6 +116,7 @@ pub mod siteplan;
 pub mod sketch;
 pub mod slab;
 pub mod slab_opening;
+pub mod snap;
 pub mod spreadsheet;
 pub mod stair;
 pub mod surface;

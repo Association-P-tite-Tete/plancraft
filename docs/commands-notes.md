@@ -2583,9 +2583,10 @@ de PDF y est rasterisée à la finesse du zoom.
 - Règles : `data/takeoff/rules.fr.json`, puis la copie de l'utilisateur dans le stockage de l'application (`takeoff/rules.json`, même forme, champs partiels), puis `rules` de l'appel, catégorie par catégorie
 - Cache par objet : seules les lignes des objets touchés sont recalculées (`recomputed`) ; les finitions sont recalculées à chaque appel
 - Formes de métré (S17.2) : une ligne par forme, nommée (`label`), dans sa catégorie, en m² (surface) ou ml (longueur), plus une ligne m² de surface verticale pour une longueur qui a une hauteur ; unité de la forme, lot de travaux de la forme, sinon de la règle de la catégorie, sinon `other` ; les totaux séparent les ouvrages par nom
+- Toitures (S15.3) : `roofing` (lot `roofing`) : une ligne m² par pan (`kind` `pan`, surface rampante dessus compris débords, lucarnes et fenêtres de toit déduites au-delà de `deduct_openings_over_m2`), une ligne ml par sorte de ligne de toiture (`ridge`, `hip`, `valley`, `rake`, `eave`, longueurs sur la pente) et, si la règle donne `units_per_m2` (produit de couverture choisi), une ligne `element` en u (surface nette × éléments par m², arrondi à l'unité supérieure) ; `flashing` (lot `roofing`) : gouttières `gutter` (ml d'égout) et descentes `downpipe` (u : une par tranche commencée de `downpipe_every_m` mètres de chaque égout, 12 par défaut) ; `framing` (lot `framing`) : bois de charpente S15.2 en ml et en m³ par type et section (`kind` `rafter:63x175`)
 - Sanitaires et meubles : comptés quand ils existeront dans le modèle (E09, S14.4)
-- Erreurs : `level_not_found`, `invalid_input` (unité inconnue, seuil négatif)
-- Story : S17.1, S17.2, S16.3
+- Erreurs : `level_not_found`, `invalid_input` (unité inconnue, seuil négatif, `downpipe_every_m` ou `units_per_m2` non positif)
+- Story : S17.1, S17.2, S16.3, S15.3
 
 ## takeoff.rules
 
@@ -2941,6 +2942,52 @@ tel qu'au registre.
 - Erreur : `invalid_input` (panneau inconnu, chemin `/slots/<emplacement>`)
 - Les panneaux appellent le registre par `ui_call(command, args)` (bureau : commande Tauri ; navigateur : `app.call`), jamais par une fonction propre au panneau
 - Story : S24.2
+
+# Domaine snap : Accrochages
+
+## snap.get
+
+- En bref : entrée `{doc}` ; sortie `{modes: {endpoint, midpoint, perpendicular, intersection, grid, angle, guide, ghost}, grid_mm, angle_deg, grid_visible}` ; lecture
+- Défauts d'un projet neuf : tous les modes actifs sauf la grille, grille 100 mm, angle 15°, grille masquée ; réglages enregistrés dans le projet (`Project.snap`, format v56)
+- Priorité quand plusieurs accroches sont à portée (8 px) : extrémité, intersection, milieu, perpendiculaire, repère, grille ; sans accroche, l'angle contraint la direction depuis le point précédent ; Alt maintenu suspend tout
+- Story : S24.18
+
+## snap.set
+
+- En bref : entrée `{doc, modes?, grid_mm?, angle_deg?, grid_visible?}` ; sortie comme `snap.get` ; un mode absent garde sa valeur ; annulation : `snap.restore` remet les réglages précédents
+- Erreur : `invalid_input` (pas de grille sous 1 mm, pas d'angle hors de 1° à 90°)
+- Interface : F9 bascule la grille (affichée et accrochée), F10 l'accrochage d'angle
+- Story : S24.18
+
+## snap.restore
+
+- En bref : entrée `{doc, snap}` ; remet des réglages d'accrochage (inverse de `snap.set`)
+- Story : S24.18
+
+# Domaine guide : Repères de construction
+
+## guide.create
+
+- En bref : entrée `{doc, level_id, from, to?, angle_deg?}` (deux points, ou un point et un angle en degrés depuis l'axe x) ; sortie `{guide_id}` ; annulation : `guide.restore`
+- Un repère est une droite infinie rangée dans `Level.guides` ; il s'accroche (mode `guide`) et se dessine en trait mixte sur la vue, jamais dans les exports ni les feuilles (surimpression, hors scène)
+- Erreurs : `level_not_found`, `invalid_input` (ni `to` ni `angle_deg`, points confondus)
+- Story : S24.18
+
+## guide.delete
+
+- En bref : entrée `{doc, guide_ids}` (un ou plusieurs niveaux) ; sortie `{deleted}` ; annulation : `guide.restore` par niveau touché
+- Erreur : `object_not_found`
+- Story : S24.18
+
+## guide.list
+
+- En bref : entrée `{doc, level_id}` ; sortie `{guides: [{id, from, direction}]}` (direction unitaire) ; lecture
+- Story : S24.18
+
+## guide.restore
+
+- En bref : entrée `{doc, level_id, guides}` ; sortie `{restored}` ; remet la liste des repères d'un niveau (inverse des `guide.*`)
+- Story : S24.18
 
 ## ui.views.list
 

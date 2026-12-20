@@ -63,6 +63,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Fichiers (`file.*`) | [`file.open_any`](#fileopen_any) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Charpente (`framing.*`) | [`framing.bom`](#framingbom), [`framing.delete`](#framingdelete), [`framing.generate`](#framinggenerate), [`framing.update`](#framingupdate) |
+| Repères de construction (`guide.*`) | [`guide.create`](#guidecreate), [`guide.delete`](#guidedelete), [`guide.list`](#guidelist), [`guide.restore`](#guiderestore) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
@@ -109,6 +110,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Esquisse par blocs de pièces (`sketch.*`) | [`sketch.convert`](#sketchconvert), [`sketch.create`](#sketchcreate), [`sketch.delete`](#sketchdelete), [`sketch.list`](#sketchlist), [`sketch.restore`](#sketchrestore), [`sketch.update`](#sketchupdate) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
+| Accrochages (`snap.*`) | [`snap.get`](#snapget), [`snap.restore`](#snaprestore), [`snap.set`](#snapset) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
 | Surfaces (`surface.*`) | [`surface.methods.list`](#surfacemethodslist), [`surface.report`](#surfacereport) |
 | Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
@@ -3297,6 +3299,161 @@ Erreurs : `command_not_found`, `doc_not_found`, `framing_not_found`, `invalid_in
 
 Schéma : [`commands/framing.update.schema.json`](commands/framing.update.schema.json)
 
+## Repères de construction (`guide.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `guide.create` | write | Pose un repère de construction sur un niveau, par deux points ou un point et un angle ; jamais imprimé. |
+| `guide.delete` | write | Supprime des repères de construction. |
+| `guide.list` | read | Liste les repères de construction d'un niveau. |
+| `guide.restore` | write | Remet la liste des repères d'un niveau (annulation des commandes guide.*). |
+
+### `guide.create`
+
+**write** : Pose un repère de construction sur un niveau, par deux points ou un point et un angle ; jamais imprimé.
+
+- En bref : entrée `{doc, level_id, from, to?, angle_deg?}` (deux points, ou un point et un angle en degrés depuis l'axe x) ; sortie `{guide_id}` ; annulation : `guide.restore`
+- Un repère est une droite infinie rangée dans `Level.guides` ; il s'accroche (mode `guide`) et se dessine en trait mixte sur la vue, jamais dans les exports ni les feuilles (surimpression, hors scène)
+- Erreurs : `level_not_found`, `invalid_input` (ni `to` ni `angle_deg`, points confondus)
+- Story : S24.18
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre ou `null` | non | Angle de la droite en degrés, depuis l'axe x, sens trigonométrique ; sans `to`. |
+| `doc` | texte | oui | Document visé. |
+| `from` | tableau de nombre | oui | Point de passage `[x, y]`, en millimètres. |
+| `guide_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `level_id` | texte | oui | Niveau du repère. |
+| `to` | tableau de nombre ou `null` | non | Second point `[x, y]` ; sinon `angle_deg`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `guide_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command guide.create '{"angle_deg":0,"from":[0,1200],"level_id":"01a24f84-4c00-7000-8000-000000000002"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "guide_id": "01a24f84-4c00-7000-8000-000000000003"
+}
+```
+
+Schéma : [`commands/guide.create.schema.json`](commands/guide.create.schema.json)
+
+### `guide.delete`
+
+**write** : Supprime des repères de construction.
+
+- En bref : entrée `{doc, guide_ids}` (un ou plusieurs niveaux) ; sortie `{deleted}` ; annulation : `guide.restore` par niveau touché
+- Erreur : `object_not_found`
+- Story : S24.18
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `guide_ids` | tableau de texte | oui | Repères à supprimer, sur un ou plusieurs niveaux. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `deleted` | entier (min 0) | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
+
+Schéma : [`commands/guide.delete.schema.json`](commands/guide.delete.schema.json)
+
+### `guide.list`
+
+**read** : Liste les repères de construction d'un niveau.
+
+- En bref : entrée `{doc, level_id}` ; sortie `{guides: [{id, from, direction}]}` (direction unitaire) ; lecture
+- Story : S24.18
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte | oui | Niveau visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `guides` | tableau de Guide | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command guide.list '{"level_id":"01a24f84-4c00-7000-8000-000000000002"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "guides": []
+}
+```
+
+Schéma : [`commands/guide.list.schema.json`](commands/guide.list.schema.json)
+
+### `guide.restore`
+
+**write** : Remet la liste des repères d'un niveau (annulation des commandes guide.*).
+
+- En bref : entrée `{doc, level_id, guides}` ; sortie `{restored}` ; remet la liste des repères d'un niveau (inverse des `guide.*`)
+- Story : S24.18
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `guides` | tableau de Guide | oui | Repères du niveau à remettre (liste complète). |
+| `level_id` | texte | oui | Niveau visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `restored` | entier (min 0) | oui | Nombre de repères du niveau après la remise. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command guide.restore '{"guides":[],"level_id":"01a24f84-4c00-7000-8000-000000000002"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "restored": 0
+}
+```
+
+Schéma : [`commands/guide.restore.schema.json`](commands/guide.restore.schema.json)
+
 ## Historique (`history.*`)
 
 Les opérations d'un groupe (`history.begin_group` … `history.end_group`) s'annulent et se
@@ -4869,6 +5026,7 @@ Entrée :
 | `electrical_devices` | tableau de ElecDevice ou `null` | non | Appareils électriques (S08.1), pour rétablir un niveau supprimé. |
 | `elevation` | nombre ou `null` | non | Altitude du dessus du plancher en mm ; par défaut, au-dessus du plus haut niveau. |
 | `floor_thickness` | nombre (min 0.0) | oui | Épaisseur du plancher en mm. |
+| `guides` | tableau de Guide ou `null` | non | Repères de construction (S24.18), pour rétablir un niveau supprimé. |
 | `kind` | `cellar`, `basement`, `ground_floor`, `storey`, `attic` | oui | Type : `cellar` (cave), `basement` (sous-sol), `ground_floor` (rez-de-chaussée), `storey` (étage), `attic` (combles). |
 | `level_id` | texte ou `null` | non | Identifiant imposé (annulation d'une suppression, rejeu) ; par défaut un nouveau. |
 | `name` | texte | oui | Nom, unique dans le projet (`R+1`). |
@@ -10728,6 +10886,179 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_polygo
 
 Schéma : [`commands/slab_opening.update.schema.json`](commands/slab_opening.update.schema.json)
 
+## Accrochages (`snap.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `snap.get` | read | Donne les réglages d'accrochage du projet : modes actifs, pas de grille et d'angle, grille affichée. |
+| `snap.restore` | write | Remet des réglages d'accrochage (annulation de snap.set). |
+| `snap.set` | write | Change les réglages d'accrochage du projet : modes, pas de grille (au moins 1 mm), pas d'angle (1 à 90°). |
+
+### `snap.get`
+
+**read** : Donne les réglages d'accrochage du projet : modes actifs, pas de grille et d'angle, grille affichée.
+
+- En bref : entrée `{doc}` ; sortie `{modes: {endpoint, midpoint, perpendicular, intersection, grid, angle, guide, ghost}, grid_mm, angle_deg, grid_visible}` ; lecture
+- Défauts d'un projet neuf : tous les modes actifs sauf la grille, grille 100 mm, angle 15°, grille masquée ; réglages enregistrés dans le projet (`Project.snap`, format v56)
+- Priorité quand plusieurs accroches sont à portée (8 px) : extrémité, intersection, milieu, perpendiculaire, repère, grille ; sans accroche, l'angle contraint la direction depuis le point précédent ; Alt maintenu suspend tout
+- Story : S24.18
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre (min 1.0, max 90.0) | non | Pas des angles contraints, en degrés (1 à 90). |
+| `grid_mm` | nombre (min 1.0) | non | Pas de la grille, en millimètres (au moins 1 mm). |
+| `grid_visible` | booléen | non | La vue dessine la grille. |
+| `modes` | SnapModes | non |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command snap.get '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "angle_deg": 15.0,
+  "grid_mm": 100.0,
+  "grid_visible": false,
+  "modes": {
+    "angle": true,
+    "endpoint": true,
+    "ghost": true,
+    "grid": false,
+    "guide": true,
+    "intersection": true,
+    "midpoint": true,
+    "perpendicular": true
+  }
+}
+```
+
+Schéma : [`commands/snap.get.schema.json`](commands/snap.get.schema.json)
+
+### `snap.restore`
+
+**write** : Remet des réglages d'accrochage (annulation de snap.set).
+
+- En bref : entrée `{doc, snap}` ; remet des réglages d'accrochage (inverse de `snap.set`)
+- Story : S24.18
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `snap` | SnapSettings | oui | Réglages à remettre. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre (min 1.0, max 90.0) | non | Pas des angles contraints, en degrés (1 à 90). |
+| `grid_mm` | nombre (min 1.0) | non | Pas de la grille, en millimètres (au moins 1 mm). |
+| `grid_visible` | booléen | non | La vue dessine la grille. |
+| `modes` | SnapModes | non |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command snap.restore '{"snap":{"angle_deg":15.0,"grid_mm":250.0,"grid_visible":false,"modes":{"angle":true,"endpoint":true,"ghost":true,"grid":true,"guide":true,"intersection":true,"midpoint":true,"perpendicular":true}}}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "angle_deg": 15.0,
+  "grid_mm": 250.0,
+  "grid_visible": false,
+  "modes": {
+    "angle": true,
+    "endpoint": true,
+    "ghost": true,
+    "grid": true,
+    "guide": true,
+    "intersection": true,
+    "midpoint": true,
+    "perpendicular": true
+  }
+}
+```
+
+Schéma : [`commands/snap.restore.schema.json`](commands/snap.restore.schema.json)
+
+### `snap.set`
+
+**write** : Change les réglages d'accrochage du projet : modes, pas de grille (au moins 1 mm), pas d'angle (1 à 90°).
+
+- En bref : entrée `{doc, modes?, grid_mm?, angle_deg?, grid_visible?}` ; sortie comme `snap.get` ; un mode absent garde sa valeur ; annulation : `snap.restore` remet les réglages précédents
+- Erreur : `invalid_input` (pas de grille sous 1 mm, pas d'angle hors de 1° à 90°)
+- Interface : F9 bascule la grille (affichée et accrochée), F10 l'accrochage d'angle
+- Story : S24.18
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre ou `null` | non | Pas des angles contraints, en degrés (1 à 90). |
+| `doc` | texte | oui | Document visé. |
+| `grid_mm` | nombre ou `null` | non | Pas de la grille, en millimètres (au moins 1 mm). |
+| `grid_visible` | booléen ou `null` | non | La vue dessine la grille. |
+| `modes` | ModesInput ou `null` | non | Modes à activer (`true`) ou désactiver (`false`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `angle_deg` | nombre (min 1.0, max 90.0) | non | Pas des angles contraints, en degrés (1 à 90). |
+| `grid_mm` | nombre (min 1.0) | non | Pas de la grille, en millimètres (au moins 1 mm). |
+| `grid_visible` | booléen | non | La vue dessine la grille. |
+| `modes` | SnapModes | non |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command snap.set '{"grid_mm":250,"modes":{"grid":true}}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "angle_deg": 15.0,
+  "grid_mm": 250.0,
+  "grid_visible": false,
+  "modes": {
+    "angle": true,
+    "endpoint": true,
+    "ghost": true,
+    "grid": true,
+    "guide": true,
+    "intersection": true,
+    "midpoint": true,
+    "perpendicular": true
+  }
+}
+```
+
+Schéma : [`commands/snap.set.schema.json`](commands/snap.set.schema.json)
+
 ## Escaliers (`stair.*`)
 
 Escalier droit, quart tournant (gauche ou droite) ou demi-tour entre deux niveaux, enregistré sur
@@ -11035,9 +11366,10 @@ Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema
 - Règles : `data/takeoff/rules.fr.json`, puis la copie de l'utilisateur dans le stockage de l'application (`takeoff/rules.json`, même forme, champs partiels), puis `rules` de l'appel, catégorie par catégorie
 - Cache par objet : seules les lignes des objets touchés sont recalculées (`recomputed`) ; les finitions sont recalculées à chaque appel
 - Formes de métré (S17.2) : une ligne par forme, nommée (`label`), dans sa catégorie, en m² (surface) ou ml (longueur), plus une ligne m² de surface verticale pour une longueur qui a une hauteur ; unité de la forme, lot de travaux de la forme, sinon de la règle de la catégorie, sinon `other` ; les totaux séparent les ouvrages par nom
+- Toitures (S15.3) : `roofing` (lot `roofing`) : une ligne m² par pan (`kind` `pan`, surface rampante dessus compris débords, lucarnes et fenêtres de toit déduites au-delà de `deduct_openings_over_m2`), une ligne ml par sorte de ligne de toiture (`ridge`, `hip`, `valley`, `rake`, `eave`, longueurs sur la pente) et, si la règle donne `units_per_m2` (produit de couverture choisi), une ligne `element` en u (surface nette × éléments par m², arrondi à l'unité supérieure) ; `flashing` (lot `roofing`) : gouttières `gutter` (ml d'égout) et descentes `downpipe` (u : une par tranche commencée de `downpipe_every_m` mètres de chaque égout, 12 par défaut) ; `framing` (lot `framing`) : bois de charpente S15.2 en ml et en m³ par type et section (`kind` `rafter:63x175`)
 - Sanitaires et meubles : comptés quand ils existeront dans le modèle (E09, S14.4)
-- Erreurs : `level_not_found`, `invalid_input` (unité inconnue, seuil négatif)
-- Story : S17.1, S17.2, S16.3
+- Erreurs : `level_not_found`, `invalid_input` (unité inconnue, seuil négatif, `downpipe_every_m` ou `units_per_m2` non positif)
+- Story : S17.1, S17.2, S16.3, S15.3
 
 Entrée :
 
