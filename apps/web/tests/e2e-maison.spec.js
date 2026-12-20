@@ -68,13 +68,21 @@ test("REQ-01 à REQ-08 : une maison dessinée à la souris jusqu'au PDF A3 coté
   await click(page, plan, [2500, 8000]);
   await click(page, plan, [8000, 8000]);
   await drawn(page, () => page.keyboard.press("Escape"));
-  await page.mouse.move(5, 5);
 
   // REQ-05 : annuler puis rétablir la dernière fenêtre redonne le même plan.
   const view = page.locator("main.view");
-  // Le canevas peut être composé une image après le signal (WebKit) : on attend l'image voulue.
-  const before = await view.screenshot();
-  const same = async () => (await view.screenshot()).equals(before);
+  // En CI, la capture WebKit du canevas restait sur l'image d'avant l'annulation alors que le
+  // journal l'affichait : avant chaque capture, la souris bouge d'un pixel sur une marge vide du
+  // plan (aucun objet sous le pointeur) pour provoquer une nouvelle composition.
+  const box = await view.boundingBox();
+  let nudge = 0;
+  const shot = async () => {
+    nudge = 1 - nudge;
+    await page.mouse.move(box.x + 12 + nudge, box.y + box.height / 2);
+    return view.screenshot();
+  };
+  const before = await shot();
+  const same = async () => (await shot()).equals(before);
   await drawn(page, () => page.keyboard.press("Control+z"));
   await expect.poll(same).toBe(false);
   await drawn(page, () => page.keyboard.press("Control+Shift+z"));
