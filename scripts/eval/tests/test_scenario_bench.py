@@ -26,6 +26,9 @@ def scenarios():
     return {d.name: json.loads((d / "scenario.json").read_text(encoding="utf-8")) for d in bench.scenario_dirs()}
 
 
+SPEC_METHODS = {"server/discover", "tools/list", "tools/call", "tasks/get", "tasks/result", "tasks/cancel"}
+
+
 class FakeMcp:
     """Serveur simulé : chaque appel d'outil réussit et rend `{}`."""
 
@@ -228,7 +231,9 @@ class BoutEnBout(unittest.TestCase):
     def test_req05_mcp_2026_07_28_sans_initialize(self):
         for s in self.report["scenarios"]:
             with self.subTest(s["scenario"]):
-                self.assertEqual(s["protocol"]["initialize"], 0)
+                # Méthodes sans état de la spécification 2026-07-28 seulement : ni poignée de main
+                # ni session.
+                self.assertLessEqual(set(s["protocol"]["methods"]), SPEC_METHODS)
                 self.assertEqual(s["protocol"]["versions"], ["2026-07-28"])
                 self.assertGreater(s["protocol"]["requests"], 0)
 

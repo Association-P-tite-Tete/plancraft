@@ -452,7 +452,7 @@ def protocol_report(requests):
     return {
         "requests": len(requests),
         "versions": sorted({r["protocol"] for r in requests}),
-        "initialize": sum(1 for r in requests if r["method"] == "initialize"),
+        "methods": sorted({r["method"] for r in requests}),
     }
 
 
