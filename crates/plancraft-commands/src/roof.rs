@@ -29,6 +29,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::command::Example;
 use crate::file::Nothing;
 use crate::project::Workspace;
 use crate::wall::{invalid, level_not_found};
@@ -1292,6 +1293,10 @@ impl CommandInfo for RoofPick {
     const NAME: &'static str = "roof.pick";
     const SUMMARY_KEY: &'static str = "roof-pick-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "level_id": "01a24f84-4c00-7000-8000-000000000002", "point": [5000, 4000]}"#,
+        output: r#"{}"#,
+    }];
 }
 
 impl Query<Workspace> for RoofPick {

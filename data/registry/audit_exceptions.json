@@ -1376,6 +1376,12 @@
       "story": "S15.4"
     },
     {
+      "name": "roof.handles",
+      "check": "example",
+      "reason": "Vise une toiture existante : les exemples sont rejoués sur un projet vide, sans toiture.",
+      "story": "S15.5"
+    },
+    {
       "name": "roof.list",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",

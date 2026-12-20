@@ -8441,6 +8441,18 @@ Sortie :
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
 
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command roof.pick '{"level_id":"01a24f84-4c00-7000-8000-000000000002","point":[5000,4000]}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
 Schéma : [`commands/roof.pick.schema.json`](commands/roof.pick.schema.json)
 
 ### `roof.plane.update`
