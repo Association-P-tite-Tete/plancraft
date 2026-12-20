@@ -70,6 +70,7 @@ pub fn run(app: &AppHandle, name: &str) {
                     }
                 });
         }
+        "crash_reports" => crash_reports(app, false),
         "save" => save(app, |_| {}),
         "save_as" => save_as(app, |_| {}),
         "close" => {
@@ -219,6 +220,201 @@ pub fn confirm_close(app: &AppHandle, then: impl FnOnce() + Send + 'static) {
             }),
             MessageDialogResult::No => then(),
             MessageDialogResult::Custom(c) if c == no2 => then(),
+            _ => {}
+        });
+}
+
+// --- Reprise après plantage et rapports d'incident (S25.10) ----------------------------------
+
+/// Ouvre un dossier ou une adresse avec l'application du système (gestionnaire de fichiers,
+/// navigateur). Rien n'est envoyé par PlanCraft lui-même (REQ-08).
+pub fn open_external(target: &str) {
+    let program = if cfg!(target_os = "windows") {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    let _ = std::process::Command::new(program).arg(target).spawn();
+}
+
+/// Dossier des données de l'application (récupérations, rapports).
+fn data_dir() -> std::path::PathBuf {
+    plancraft_commands::SystemEnv::default_data_dir().unwrap_or_default()
+}
+
+/// Démarrage : après un arrêt non propre, signale le rapport d'incident écrit (s'il y en a
+/// un), puis propose chaque récupération : Restaurer, Comparer à l'enregistré, Abandonner
+/// (REQ-03). Fermer la fenêtre sans choisir garde la récupération.
+pub fn offer_recovery(app: &AppHandle, unclean: bool) {
+    let items = shell(app).desktop().recoveries().unwrap_or_default();
+    let app2 = app.clone();
+    let next = move || ask_recovery(&app2, items, 0);
+    if unclean {
+        crash_reports(app, true);
+    }
+    next();
+}
+
+fn ask_recovery(app: &AppHandle, items: Vec<serde_json::Value>, i: usize) {
+    let Some(item) = items.get(i).cloned() else {
+        return;
+    };
+    let s = shell(app);
+    let id = item["project_id"].as_str().unwrap_or_default().to_owned();
+    let name = item["name"].as_str().unwrap_or_default().to_owned();
+    let at = item["saved_at"].as_str().unwrap_or_default().to_owned();
+    let app2 = app.clone();
+    let next = move |app: &AppHandle| ask_recovery(app, items, i + 1);
+    if item["unreadable"] == true {
+        // REQ-10 : gardée ; le dossier qui la contient est proposé.
+        let folder = data_dir().join("projects").join(&id);
+        let open = s.t("recovery-unreadable-folder");
+        let open2 = open.clone();
+        let message = s.t("recovery-unreadable");
+        app.dialog()
+            .message(message.replace("{ $folder }", &folder.to_string_lossy()))
+            .title(s.t("recovery-title"))
+            .kind(MessageDialogKind::Warning)
+            .buttons(MessageDialogButtons::OkCancelCustom(
+                open,
+                s.t("dialog-unsaved-cancel"),
+            ))
+            .show_with_result(move |choice| {
+                if matches!(&choice, MessageDialogResult::Custom(c) if *c == open2)
+                    || choice == MessageDialogResult::Ok
+                {
+                    open_external(&folder.to_string_lossy());
+                }
+                next(&app2);
+            });
+        return;
+    }
+    let (restore, compare, discard) = (
+        s.t("recovery-restore"),
+        s.t("recovery-compare"),
+        s.t("recovery-discard"),
+    );
+    let (r2, c2, d2) = (restore.clone(), compare.clone(), discard.clone());
+    let message = format!(
+        "{}\n\n{}",
+        s.t("recovery-intro"),
+        s.t("recovery-item")
+            .replace("{ $name }", &name)
+            .replace("{ $at }", &at)
+    );
+    app.dialog()
+        .message(message)
+        .title(s.t("recovery-title"))
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::YesNoCancelCustom(
+            restore, compare, discard,
+        ))
+        .show_with_result(move |choice| {
+            let s = shell(&app2);
+            match choice {
+                MessageDialogResult::Yes => {
+                    let r = s.desktop().restore_recovery(&id);
+                    report(&app2, r);
+                }
+                MessageDialogResult::Custom(c) if c == r2 => {
+                    let r = s.desktop().restore_recovery(&id);
+                    report(&app2, r);
+                }
+                MessageDialogResult::No => return compare_then_ask(&app2, Box::new(next), id),
+                MessageDialogResult::Custom(c) if c == c2 => {
+                    return compare_then_ask(&app2, Box::new(next), id)
+                }
+                MessageDialogResult::Custom(c) if c == d2 => {
+                    let r = s.desktop().discard_recovery(&id);
+                    report(&app2, r);
+                }
+                _ => {}
+            }
+            next(&app2);
+        });
+}
+
+/// Comparer à l'enregistré : écart affiché, puis Restaurer ou Abandonner.
+fn compare_then_ask(app: &AppHandle, next: Box<dyn FnOnce(&AppHandle) + Send>, id: String) {
+    let s = shell(app);
+    let summary = match s.desktop().compare_recovery(&id) {
+        Ok(Some(c)) => {
+            let count = |v: &serde_json::Value| v.as_array().map_or(0, Vec::len).to_string();
+            s.t("recovery-compare-result")
+                .replace("{ $pairs }", &count(&c["pairs"]))
+                .replace("{ $ours }", &count(&c["unmatched"]["ours"]))
+                .replace("{ $reference }", &count(&c["unmatched"]["reference"]))
+        }
+        Ok(None) => s.t("recovery-intro"),
+        Err(e) => e.message,
+    };
+    let (restore, discard) = (s.t("recovery-restore"), s.t("recovery-discard"));
+    let (r2, d2) = (restore.clone(), discard.clone());
+    let app2 = app.clone();
+    app.dialog()
+        .message(summary)
+        .title(s.t("recovery-compare"))
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::OkCancelCustom(restore, discard))
+        .show_with_result(move |choice| {
+            let s = shell(&app2);
+            match choice {
+                MessageDialogResult::Ok => {
+                    let r = s.desktop().restore_recovery(&id);
+                    report(&app2, r);
+                }
+                MessageDialogResult::Custom(c) if c == r2 => {
+                    let r = s.desktop().restore_recovery(&id);
+                    report(&app2, r);
+                }
+                MessageDialogResult::Custom(c) if c == d2 => {
+                    let r = s.desktop().discard_recovery(&id);
+                    report(&app2, r);
+                }
+                _ => {}
+            }
+            next(&app2);
+        });
+}
+
+/// Rapports d'incident (REQ-06, REQ-09) : « Ouvrir le dossier » ou « Signaler » (formulaire de
+/// ticket prérempli dans le navigateur, le rapport à joindre par l'utilisateur). Au démarrage
+/// (`after_crash`), seulement s'il y a un rapport.
+pub fn crash_reports(app: &AppHandle, after_crash: bool) {
+    let s = shell(app);
+    let out = s
+        .desktop()
+        .execute("crash.report", serde_json::json!({}))
+        .unwrap_or_default();
+    let has = out["reports"].as_array().is_some_and(|r| !r.is_empty());
+    if after_crash && !has {
+        return;
+    }
+    let url = out["issue_url"].as_str().unwrap_or_default().to_owned();
+    let (folder, issue) = (s.t("crash-open-folder"), s.t("crash-report-issue"));
+    let (f2, i2) = (folder.clone(), issue.clone());
+    let message = if has {
+        s.t("crash-written-detail")
+    } else {
+        s.t("crash-none")
+    };
+    app.dialog()
+        .message(message)
+        .title(if has {
+            s.t("crash-written")
+        } else {
+            s.t("crash-menu")
+        })
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::OkCancelCustom(folder, issue))
+        .show_with_result(move |choice| match choice {
+            MessageDialogResult::Ok => open_external(&data_dir().join("crash").to_string_lossy()),
+            MessageDialogResult::Custom(c) if c == f2 => {
+                open_external(&data_dir().join("crash").to_string_lossy())
+            }
+            MessageDialogResult::Custom(c) if c == i2 => open_external(&url),
             _ => {}
         });
 }

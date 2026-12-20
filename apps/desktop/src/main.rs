@@ -448,6 +448,11 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
 
 fn main() {
     let started = Instant::now();
+    // Rapport d'incident local en cas de panne (S25.10/REQ-06) : écrit dans le stockage de
+    // l'application, jamais envoyé.
+    if let Some(dir) = SystemEnv::default_data_dir() {
+        plancraft_commands::recovery::install_panic_hook(dir, env!("CARGO_PKG_VERSION"), None);
+    }
     let env = Arc::new(SystemEnv::new());
     // Langue du système négociée parmi les langues livrées, sauf langue gardée (S22.2/REQ-01).
     let desktop = Desktop::new(env, &sys_locale::get_locale().unwrap_or_default());
@@ -608,6 +613,10 @@ fn main() {
             });
             view::start(shell.clone(), window, target);
 
+            // Marque de session posée ; après un arrêt non propre, rapport d'incident et
+            // reprise des récupérations proposés (S25.10).
+            let unclean = shell.desktop().begin_session();
+            actions::offer_recovery(app.handle(), unclean);
             // Fichiers passés en argument (double-clic sous Windows et Linux).
             let args: Vec<String> = std::env::args().collect();
             let cwd = std::env::current_dir().unwrap_or_default();
@@ -636,6 +645,8 @@ fn main() {
     let mut bridge = bridge;
     app.run(move |app, event| {
         if let tauri::RunEvent::Exit = event {
+            // Fermeture normale : marque de session retirée (S25.10/REQ-02).
+            shell.desktop().end_session();
             // Fichier du pont retiré : `mcp --connect` sait qu'aucune application n'est ouverte.
             if let Some(b) = bridge.take() {
                 shell.desktop().stop_bridge(b);

@@ -1,0 +1,39 @@
+name: Incident
+description: Signaler un plantage de PlanCraft, avec le rapport d'incident écrit sur votre ordinateur.
+title: "Incident : "
+labels: [incident]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de signaler ce problème. PlanCraft n'envoie rien tout seul : le rapport d'incident
+        reste sur votre ordinateur (menu Aide > Rapports d'incident > Ouvrir le dossier).
+        Joignez-le ci-dessous si vous le souhaitez. Il ne contient ni le contenu de vos projets,
+        ni vos noms, adresses ou chemins de fichiers ; relisez-le avant de le joindre.
+  - type: input
+    id: version
+    attributes:
+      label: Version de PlanCraft
+      placeholder: "0.0.1"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Système
+      placeholder: "windows, macos, linux, navigateur…"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Ce que vous faisiez
+      description: Les dernières actions avant le plantage.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Rapport d'incident
+      description: Glissez ici le fichier du rapport (crash/<date>.txt) ou collez son contenu.
+      render: text
