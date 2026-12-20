@@ -132,6 +132,69 @@ fn trace_d_un_mur_a_la_souris() {
     assert!(v.is_null());
 }
 
+/// S24.2/REQ-05 : `ui_call` du navigateur rend les mêmes sorties et les mêmes erreurs que celui
+/// du bureau, et l'état donne les panneaux déclarés et leur disposition.
+#[test]
+fn s24_2_req05_meme_appel_generique() {
+    use std::sync::Arc;
+    let mut app = App::new("fr-FR");
+    app.call("ui_action", &json!({ "name": "new" })).unwrap();
+    let web = app
+        .call("ui_call", &json!({ "command": "level.list", "args": {} }))
+        .unwrap();
+    let doc = app.call("web_document", &json!({})).unwrap();
+    let direct = app
+        .call(
+            "web_execute",
+            &json!({ "name": "level.list", "input": { "doc": doc } }),
+        )
+        .unwrap();
+    assert_eq!(web, direct);
+
+    let mut desktop = plancraft_desktop::Desktop::with_adapter(
+        Arc::new(plancraft_commands::SystemEnv::default()),
+        "fr",
+        plancraft_render::gpu::Adapter::Software,
+    );
+    desktop.new_project("Nouveau projet").unwrap();
+    let names = |v: &Value| -> Vec<String> {
+        v["levels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(
+        names(&desktop.ui_call("level.list", json!({})).unwrap()),
+        names(&web)
+    );
+
+    let args = json!({ "wall_id": "00000000-0000-0000-0000-000000000000" });
+    let e = app
+        .call(
+            "ui_call",
+            &json!({ "command": "wall.delete", "args": args }),
+        )
+        .unwrap_err();
+    let d = desktop.ui_call("wall.delete", args).unwrap_err();
+    assert_eq!((e.code, e.message), (d.code, d.message));
+
+    assert_eq!(
+        app.call("web_writes", &json!({ "command": "wall.create" }))
+            .unwrap(),
+        true
+    );
+    assert_eq!(
+        app.call("web_writes", &json!({ "command": "level.list" }))
+            .unwrap(),
+        false
+    );
+    let state = app.call("ui_state", &json!({})).unwrap();
+    assert_eq!(state["panels"][0]["id"], "inspector");
+    assert_eq!(state["layout"]["active"]["right"], "inspector");
+}
+
 /// S25.9/REQ-10 : le dépôt de fichiers du navigateur suit le parcours `file.open_any`.
 #[test]
 fn s25_9_depot_par_file_open_any() {
