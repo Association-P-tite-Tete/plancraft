@@ -678,15 +678,18 @@ pub fn parse_color(s: &str) -> Option<[u8; 4]> {
     Some([c(0)?, c(2)?, c(4)?, 255])
 }
 
-/// Code graphique d'un pays complété par les styles du projet : projet, puis pack du pays, puis
-/// pack français (REQ-06, REQ-07, REQ-10).
+/// Code graphique d'une convention (S23.5 : `locale.graphic_conventions` du projet) complété par
+/// les styles du projet : projet, puis pack de la convention, puis pack français (REQ-06, REQ-07,
+/// REQ-10).
 pub fn resolve(
     packs: &[GraphicsPack],
     country: &str,
     project: &BTreeMap<PhaseState, PhaseStyle>,
 ) -> BTreeMap<PhaseState, ResolvedStyle> {
-    let french = packs.iter().find(|p| p.country == "FR");
-    let own = packs.iter().find(|p| p.country == country);
+    let french = packs.iter().find(|p| p.country.eq_ignore_ascii_case("FR"));
+    let own = packs
+        .iter()
+        .find(|p| p.country.eq_ignore_ascii_case(country));
     PhaseState::ALL
         .iter()
         .map(|&state| {
@@ -725,7 +728,7 @@ pub fn resolve(
 
 /// Code graphique des vues de phase du projet.
 pub fn code(p: &Project) -> BTreeMap<PhaseState, ResolvedStyle> {
-    resolve(packs(), &p.country, &p.phase_styles)
+    resolve(packs(), &p.locale.graphic_conventions, &p.phase_styles)
 }
 
 // --- phase.view ------------------------------------------------------------------------------
