@@ -2852,8 +2852,32 @@ pub struct GeoReference {
     /// Système de coordonnées projetées, `EPSG:nnnn` (Lambert-93 : `EPSG:2154`).
     pub crs: String,
     /// Coordonnées de l'origine du plan dans ce système, en mm (arrondies au mètre) : un point
-    /// `(x, y)` du plan est à `origin + (x, y)` ; +Y vers le nord du quadrillage.
+    /// `(x, y)` du plan est à `origin + (x, y)` quand le plan suit le quadrillage (+Y vers le nord
+    /// du quadrillage) ; sinon le point est d'abord tourné de `grid_north_deg`.
     pub origin: [f64; 2],
+    /// Direction du nord du quadrillage du système en plan (S12.13), en degrés dans `[0, 360)`,
+    /// comptés dans le sens horaire depuis l'axe +Y du plan ; absent : 0, le plan suit le
+    /// quadrillage (import cadastre). Distinct de `Site::north_deg`, le nord géographique.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 360.0))]
+    pub grid_north_deg: Option<f64>,
+}
+
+impl GeoReference {
+    /// Coordonnées projetées `[abscisse, ordonnée]` en mètres d'un point du plan `[x, y]` en mm.
+    pub fn to_map(&self, p: [f64; 2]) -> [f64; 2] {
+        let [ax, ay] = self.x_axis();
+        [
+            (self.origin[0] + p[0] * ax - p[1] * ay) / 1000.0,
+            (self.origin[1] + p[0] * ay + p[1] * ax) / 1000.0,
+        ]
+    }
+
+    /// Direction de l'axe +X du plan dans le système projeté `[abscisse, ordonnée]`.
+    pub fn x_axis(&self) -> [f64; 2] {
+        let (sin, cos) = self.grid_north_deg.unwrap_or(0.0).to_radians().sin_cos();
+        [cos, sin]
+    }
 }
 
 /// Emprise d'un bâtiment existant, contour de référence importé (S20.2/REQ-04).

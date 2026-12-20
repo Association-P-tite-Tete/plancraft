@@ -9,6 +9,7 @@
     "invalid_input",
     "io_error",
     "level_not_found",
+    "no_georef",
     "sheet_not_found",
     "unsupported_version",
     "view_not_found"
@@ -42,6 +43,14 @@
           }
         ],
         "description": "`dxf` (par défaut) ou `dwg`, converti par l'outil externe (REQ-09).",
+        "x-plancraft-mode": "simple"
+      },
+      "georeferenced": {
+        "description": "Coordonnées projetées de la géoréférence du projet (S12.13), en mètres ; vue seulement,\npas pour une feuille.",
+        "type": [
+          "boolean",
+          "null"
+        ],
         "x-plancraft-mode": "simple"
       },
       "level_id": {
@@ -113,7 +122,7 @@
         "type": "string"
       },
       "units": {
-        "description": "Unités : `mm` (mm réels, vue) ou `paper_mm` (mm papier, feuille).",
+        "description": "Unités : `mm` (mm réels, vue), `paper_mm` (mm papier, feuille) ou `m` (mètres du\nsystème projeté, vue géoréférencée).",
         "type": "string"
       },
       "version": {

@@ -98,6 +98,12 @@ impl Query<Workspace> for ExportIfc {
         let options = plancraft_io::ifc::Options {
             include,
             timestamp: ws.now().0.trim_end_matches('Z').to_owned(),
+            crs_names: project
+                .site
+                .geo
+                .as_ref()
+                .and_then(|g| crate::georef::find(&g.crs))
+                .map(|c| (c.name.clone(), c.datum.clone())),
         };
         ws.progress(0, "export-ifc-summary")?;
         let mut cancelled = None;

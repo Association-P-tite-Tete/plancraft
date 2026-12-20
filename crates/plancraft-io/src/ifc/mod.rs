@@ -70,6 +70,9 @@ pub struct Options {
     pub include: BTreeSet<Category>,
     /// Horodatage de l'en-tête (ISO 8601).
     pub timestamp: String,
+    /// Nom et référentiel géodésique du système projeté de la géoréférence du projet (S12.13),
+    /// écrits dans `IfcProjectedCRS` ; sans eux, le code `EPSG:n` sert de nom et de référentiel.
+    pub crs_names: Option<(String, String)>,
 }
 
 impl Default for Options {
@@ -77,6 +80,7 @@ impl Default for Options {
         Self {
             include: Category::ALL.into_iter().collect(),
             timestamp: "1970-01-01T00:00:00".into(),
+            crs_names: None,
         }
     }
 }
@@ -749,6 +753,44 @@ pub fn write(p: &Project, options: &Options, progress: &mut dyn FnMut(usize, usi
         ],
     );
     let units = s.add("IFCUNITASSIGNMENT", vec![refs(&[mm, m2, m3, rad])]);
+    // Géoréférence (S12.13/REQ-03) : conversion du repère du modèle (mm) vers le système
+    // projeté (m), par le contexte de représentation.
+    if let Some(g) = &p.site.geo {
+        let metre = s.add(
+            "IFCSIUNIT",
+            vec![V::Derived, V::Enum("LENGTHUNIT"), V::Null, V::Enum("METRE")],
+        );
+        let (name, datum) = options
+            .crs_names
+            .clone()
+            .unwrap_or_else(|| (g.crs.clone(), g.crs.clone()));
+        let crs = s.add(
+            "IFCPROJECTEDCRS",
+            vec![
+                g.crs.as_str().into(),
+                name.as_str().into(),
+                datum.as_str().into(),
+                V::Null,
+                V::Null,
+                V::Null,
+                metre.into(),
+            ],
+        );
+        let [xa, xo] = g.x_axis();
+        s.add(
+            "IFCMAPCONVERSION",
+            vec![
+                ctx.into(),
+                crs.into(),
+                (g.origin[0] / 1000.0).into(),
+                (g.origin[1] / 1000.0).into(),
+                (p.site.level0_ngf.unwrap_or(0.0) / 1000.0).into(),
+                xa.into(),
+                xo.into(),
+                1e-3.into(),
+            ],
+        );
+    }
     let project = s.add(
         "IFCPROJECT",
         vec![

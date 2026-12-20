@@ -1988,6 +1988,34 @@ fn s03_6_ouvertures_libres_v48() {
     assert!((half.segment_area(1200.0) - disc).abs() < 1e-6);
 }
 
+/// S12.13 : orientation du quadrillage dans la position géographique du plan (v56), champ
+/// facultatif ; un fichier v55 n'a rien à réécrire.
+#[test]
+fn s12_13_georeference_v56() {
+    let v55 = json!({"levels": []});
+    assert_eq!(plancraft_model::v55_to_v56(v55.clone()).unwrap(), v55);
+    let g = plancraft_model::GeoReference {
+        crs: "EPSG:2154".into(),
+        origin: [651_000_000.0, 6_862_000_000.0],
+        grid_north_deg: Some(90.0),
+    };
+    // Nord du quadrillage à droite : l'axe +X du plan pointe vers le nord.
+    let q = g.to_map([1000.0, 0.0]);
+    assert!((q[0] - 651_000.0).abs() < 1e-9 && (q[1] - 6_862_001.0).abs() < 1e-9);
+    let x = g.x_axis();
+    assert!(x[0].abs() < 1e-12 && (x[1] - 1.0).abs() < 1e-12);
+    // Sans orientation (import cadastre) : le plan suit le quadrillage, champ non écrit.
+    let c = plancraft_model::GeoReference {
+        grid_north_deg: None,
+        ..g
+    };
+    assert_eq!(c.to_map([1000.0, 2000.0]), [651_001.0, 6_862_002.0]);
+    assert!(serde_json::to_value(&c)
+        .unwrap()
+        .get("grid_north_deg")
+        .is_none());
+}
+
 /// S15.1 : réglages par côté, lucarnes et fenêtres de toit (format v49), relus à l'identique ;
 /// une toiture simple n'écrit aucun de ces champs ; un fichier v48 n'a rien à réécrire.
 #[test]
@@ -2165,6 +2193,7 @@ fn s20_2_parcelle_importee_v51() {
             }),
         }),
         geo: Some(plancraft_model::GeoReference {
+            grid_north_deg: None,
             crs: "EPSG:2154".into(),
             origin: [851_000_000.0, 6_695_000_000.0],
         }),

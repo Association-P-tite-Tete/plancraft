@@ -45,6 +45,10 @@ pub struct ExportDxfInput {
     /// Version du DXF : seule `R2013` (AC1027) est écrite (REQ-11).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
+    /// Coordonnées projetées de la géoréférence du projet (S12.13), en mètres ; vue seulement,
+    /// pas pour une feuille.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub georeferenced: Option<bool>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -56,7 +60,8 @@ pub struct ExportDxfOutput {
     pub layers: Vec<String>,
     /// Version écrite (`AC1027`).
     pub version: String,
-    /// Unités : `mm` (mm réels, vue) ou `paper_mm` (mm papier, feuille).
+    /// Unités : `mm` (mm réels, vue), `paper_mm` (mm papier, feuille) ou `m` (mètres du
+    /// système projeté, vue géoréférencée).
     pub units: String,
 }
 
@@ -76,6 +81,7 @@ impl CommandInfo for ExportDxf {
         "dwg_converter_missing",
         "dwg_conversion_failed",
         "invalid_input",
+        "no_georef",
         "io_error",
     ];
     const LONG_RUNNING: bool = true;
@@ -363,7 +369,21 @@ pub fn export(
 ) -> Result<(String, Drawing, bool), CommandError> {
     let v = view(ws, input)?;
     let p = &ws.doc(&input.doc)?.project;
-    let d = drawing(&v, &language(p));
+    let mut d = drawing(&v, &language(p));
+    if input.georeferenced == Some(true) {
+        if v.paper {
+            return Err(CommandError::new(plancraft_commands::codes::INVALID_INPUT)
+                .param("command", ExportDxf::NAME)
+                .param("field", "/georeferenced")
+                .param("detail", "sheet")
+                .at("/georeferenced"));
+        }
+        let Some(g) = &p.site.geo else {
+            return Err(CommandError::new("no_georef").at("/georeferenced"));
+        };
+        d.transform(&|q| g.to_map(q), 1e-3, g.grid_north_deg.unwrap_or(0.0));
+        return Ok((io::write_units(&d, io::INSUNITS_M), d, v.paper));
+    }
     Ok((io::write(&d), d, v.paper))
 }
 
@@ -395,7 +415,14 @@ impl Query<Workspace> for ExportDxf {
             entities: count(&d),
             layers: d.layers.iter().map(|l| l.name.clone()).collect(),
             version: io::VERSION.into(),
-            units: if paper { "paper_mm" } else { "mm" }.into(),
+            units: if paper {
+                "paper_mm"
+            } else if input.georeferenced == Some(true) {
+                "m"
+            } else {
+                "mm"
+            }
+            .into(),
         })
     }
 }

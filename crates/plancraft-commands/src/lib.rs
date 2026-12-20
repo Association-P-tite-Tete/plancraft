@@ -59,6 +59,7 @@ pub mod file;
 pub mod framing;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod fs;
+pub mod georef;
 pub mod history;
 #[cfg(not(target_arch = "wasm32"))]
 mod http;

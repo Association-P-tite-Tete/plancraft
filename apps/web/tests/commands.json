@@ -285,6 +285,8 @@
     "sheet.update",
     "site.feature.delete",
     "site.feature.place",
+    "site.georef.get",
+    "site.georef.set",
     "site.get",
     "site.parcel.import_cadastre",
     "site.parcel.set",

@@ -201,3 +201,7 @@ error-format-not-supported = "{ $name }" is in the { $format_id } format, which 
 
 # S25.2
 error-storage-failed = The preferences cannot be saved to "{ $path }".
+
+# S12.13
+error-unknown-crs = Coordinate system “{ $crs }” is not supported.
+error-no-georef = The project has no georeference: set the system and base point first.

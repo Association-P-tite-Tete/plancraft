@@ -1987,8 +1987,18 @@
           "description": "Système de coordonnées projetées, `EPSG:nnnn` (Lambert-93 : `EPSG:2154`).",
           "type": "string"
         },
+        "grid_north_deg": {
+          "description": "Direction du nord du quadrillage du système en plan (S12.13), en degrés dans `[0, 360)`,\ncomptés dans le sens horaire depuis l'axe +Y du plan ; absent : 0, le plan suit le\nquadrillage (import cadastre). Distinct de `Site::north_deg`, le nord géographique.",
+          "format": "double",
+          "maximum": 360.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "origin": {
-          "description": "Coordonnées de l'origine du plan dans ce système, en mm (arrondies au mètre) : un point\n`(x, y)` du plan est à `origin + (x, y)` ; +Y vers le nord du quadrillage.",
+          "description": "Coordonnées de l'origine du plan dans ce système, en mm (arrondies au mètre) : un point\n`(x, y)` du plan est à `origin + (x, y)` quand le plan suit le quadrillage (+Y vers le nord\ndu quadrillage) ; sinon le point est d'abord tourné de `grid_north_deg`.",
           "items": {
             "format": "double",
             "type": "number"

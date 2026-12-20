@@ -564,6 +564,7 @@ fn fetch(
         geo: GeoReference {
             crs: crs.name(),
             origin,
+            grid_north_deg: None,
         },
         buildings,
         north_deg: crs.north_deg(c[0], c[1]),

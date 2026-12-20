@@ -104,7 +104,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Sélection partagée (`selection.*`) | [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
 | Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.table.move`](#sheettablemove), [`sheet.update`](#sheetupdate) |
-| Terrain (`site.*`) | [`site.feature.delete`](#sitefeaturedelete), [`site.feature.place`](#sitefeatureplace), [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
+| Terrain (`site.*`) | [`site.feature.delete`](#sitefeaturedelete), [`site.feature.place`](#sitefeatureplace), [`site.georef.get`](#sitegeorefget), [`site.georef.set`](#sitegeorefset), [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
 | Plan de masse (`siteplan.*`) | [`siteplan.create`](#siteplancreate), [`siteplan.delete`](#siteplandelete), [`siteplan.setback_dims`](#siteplansetback_dims) |
 | Esquisse par blocs de pièces (`sketch.*`) | [`sketch.convert`](#sketchconvert), [`sketch.create`](#sketchcreate), [`sketch.delete`](#sketchdelete), [`sketch.list`](#sketchlist), [`sketch.restore`](#sketchrestore), [`sketch.update`](#sketchupdate) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
@@ -2790,13 +2790,14 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 
 **read** : Exporte une vue (en mm réels) ou une feuille (en mm papier) en DXF R2013 : calques nommés, textes, cotes et hachures ; DWG par l'outil externe.
 
-- En bref : entrée `{doc, view_id? | sheet_id?, level_id?, path, format?: dxf|dwg, version?: "R2013"}` ; sortie `{path, entities, layers, version, units}` ; lecture seule, tâche longue par MCP
+- En bref : entrée `{doc, view_id? | sheet_id?, level_id?, path, format?: dxf|dwg, version?: "R2013", georeferenced?}` ; sortie `{path, entities, layers, version, units}` ; lecture seule, tâche longue par MCP
 - Vue : `plan` par défaut, vue ouverte ou enregistrée, élévation ou coupe (leur identifiant) en mm réels (`units: mm`) ; feuille (`sheet_id`, ou son identifiant en `view_id`) en mm papier (`units: paper_mm`)
 - DXF ASCII R2013 (`AC1027`, seule version écrite), `$INSUNITS` 4 (millimètre). Un calque DXF par calque de la vue, nommé dans la langue des documents du projet (`Murs`, `Cotes`… ; `Walls`, `Dimensions`… en anglais), couleur et type de ligne du style de la vue
 - Entités : contours en `LINE` et `LWPOLYLINE` ; remplissages en `HATCH` plein ; couches de murs hachurées en `HATCH` à lignes (motif utilisateur : angle, pas à l'échelle de la vue) ; textes posés en `TEXT` (leurs traits de police ne sont pas écrits) ; cotes linéaires en `DIMENSION` alignée dont le dessin (ligne, extrémités, texte) est le bloc anonyme `*Dn`
 - `format: "dwg"` : le DXF est converti par l'outil externe (voir `io.dwg.convert`)
 - Écrivain du projet (pur Rust, compilable pour le navigateur) : la bibliothèque `dxf` envisagée n'écrit pas les hachures. La CI relit l'export du projet de référence avec une bibliothèque DXF indépendante (`scripts/ci/check_dxf.py` : audit, version, calques, mur de 5000, textes, cotes, hachures)
-- Erreurs : `view_not_found`, `sheet_not_found`, `level_not_found`, `unsupported_version`, `dwg_converter_missing`, `dwg_conversion_failed`, `io_error`
+- `georeferenced: true` (S12.13) : coordonnées écrites dans le système projeté de la géoréférence du projet (`site.geo`, posée par `site.georef.set` ou l'import cadastre), en mètres (`$INSUNITS` 6, `units: m`), tournées du nord du quadrillage ; refusé sur une feuille (`invalid_input`) et sans géoréférence (`no_georef`)
+- Erreurs : `view_not_found`, `sheet_not_found`, `level_not_found`, `unsupported_version`, `no_georef`, `dwg_converter_missing`, `dwg_conversion_failed`, `io_error`
 - Story : S12.4
 
 Entrée :
@@ -2805,6 +2806,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `format` | `dxf`, `dwg` ou `null` | non | `dxf` (par défaut) ou `dwg`, converti par l'outil externe (REQ-09). |
+| `georeferenced` | booléen ou `null` | non | Coordonnées projetées de la géoréférence du projet (S12.13), en mètres ; vue seulement, pas pour une feuille. |
 | `level_id` | texte ou `null` | non | Niveau exporté (vue plan) ; par défaut celui de la vue. |
 | `path` | texte | oui | Fichier écrit. |
 | `sheet_id` | texte ou `null` | non | Feuille exportée, en mm papier (REQ-03). |
@@ -2818,10 +2820,10 @@ Sortie :
 | `entities` | entier (min 0) | oui | Entités écrites (blocs des cotes compris). |
 | `layers` | tableau de texte | oui | Calques écrits, dans l'ordre. |
 | `path` | texte | oui |  |
-| `units` | texte | oui | Unités : `mm` (mm réels, vue) ou `paper_mm` (mm papier, feuille). |
+| `units` | texte | oui | Unités : `mm` (mm réels, vue), `paper_mm` (mm papier, feuille) ou `m` (mètres du système projeté, vue géoréférencée). |
 | `version` | texte | oui | Version écrite (`AC1027`). |
 
-Erreurs : `command_not_found`, `doc_not_found`, `dwg_conversion_failed`, `dwg_converter_missing`, `invalid_input`, `io_error`, `level_not_found`, `sheet_not_found`, `unsupported_version`, `view_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `dwg_conversion_failed`, `dwg_converter_missing`, `invalid_input`, `io_error`, `level_not_found`, `no_georef`, `sheet_not_found`, `unsupported_version`, `view_not_found`.
 
 Schéma : [`commands/export.dxf.schema.json`](commands/export.dxf.schema.json)
 
@@ -2868,6 +2870,7 @@ Schéma : [`commands/export.gltf.schema.json`](commands/export.gltf.schema.json)
 - Contenu : projet, site, bâtiment, un `IfcBuildingStorey` par niveau ; murs (`IfcWall`, extrusion du contour, jeu de couches du type de mur), planchers (`IfcSlab` sous le plancher fini, trémies en `IfcOpeningElement`), portes et fenêtres (`IfcDoor`, `IfcWindow` dans une ouverture du mur), pièces (`IfcSpace` avec nom, usage et `Qto_SpaceBaseQuantities` en m²), escaliers (`IfcStair` sans forme). Unité de longueur : millimètre. En-tête : vue de référence IFC4 ADD2 TC1
 - GlobalId : dérivé de l'identifiant PlanCraft de chaque objet (les relations, d'une empreinte de l'objet) : identique d'un export à l'autre
 - Doublages : pas d'équivalent pris en charge, exportés en `IfcBuildingElementProxy` et listés dans `proxies`
+- Géoréférence (S12.13) : quand le projet en a une, `IfcProjectedCRS` (code EPSG, nom, datum) et `IfcMapConversion` depuis le contexte « Model » (décalage en mètres, axe X tourné du nord, échelle 0,001)
 - Validation : la CI valide l'export du projet de référence contre `data/ids/export-ifc.ids` (IDS 1.0) et calcule chaque forme avec un outil libre (`scripts/ci/check_ifc.py`)
 - Story : S12.2
 
@@ -9779,6 +9782,8 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 | --- | --- | --- |
 | `site.feature.delete` | write | Retire un élément du terrain. |
 | `site.feature.place` | write | Pose un élément du terrain : accès, stationnement, clôture, arbre ou raccordement (eau, électricité, assainissement, télécoms, gaz). |
+| `site.georef.get` | read | Donne la géoréférence du projet, le système proposé pour son pays et les systèmes pris en charge. |
+| `site.georef.set` | write | Règle la géoréférence : système de coordonnées projeté (code EPSG), coordonnées de l'origine du plan et nord du système ; les exports IFC et DXF s'en servent. |
 | `site.get` | read | Renvoie le terrain du projet : parcelle avec surface et périmètre, nord, altitudes NGF. |
 | `site.parcel.import_cadastre` | write | Crée ou remplace la parcelle du projet par son contour officiel du cadastre, avec en option les bâtiments existants ; place le plan dans sa position géographique. |
 | `site.parcel.set` | write | Crée ou remplace la parcelle du projet : contour dessiné ou saisi par cotes (longueurs et déviations à gauche). |
@@ -9837,6 +9842,251 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/site.feature.place.schema.json`](commands/site.feature.place.schema.json)
+
+### `site.georef.get`
+
+**read** : Donne la géoréférence du projet, le système proposé pour son pays et les systèmes pris en charge.
+
+- En bref : entrée `{doc}` ; sortie `{georef?, suggested?, supported}` ; lecture seule
+- Lue dans `site.geo` et `site.level0_ngf` : une position posée par l'import cadastre se lit aussi (`grid_north_deg` 0)
+- Sans géoréférence : `suggested` = système par défaut du pays de la juridiction (Lambert-93 `EPSG:2154` pour la France)
+- Story : S12.13
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `georef` | Georef ou `null` | non | Géoréférence du projet, absente si elle n'est pas réglée. |
+| `suggested` | Crs ou `null` | non | Système proposé : celui du pays du projet, quand il n'a pas de géoréférence (REQ-02). |
+| `supported` | tableau de Crs | oui | Systèmes pris en charge. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command site.georef.get '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "suggested": {
+    "code": "EPSG:2154",
+    "datum": "RGF93",
+    "default_for": [
+      "FR"
+    ],
+    "name": "RGF93 v1 / Lambert-93"
+  },
+  "supported": [
+    {
+      "code": "EPSG:2154",
+      "datum": "RGF93",
+      "default_for": [
+        "FR"
+      ],
+      "name": "RGF93 v1 / Lambert-93"
+    },
+    {
+      "code": "EPSG:3942",
+      "datum": "RGF93",
+      "name": "RGF93 v1 / CC42"
+    },
+    {
+      "code": "EPSG:3943",
+      "datum": "RGF93",
+      "name": "RGF93 v1 / CC43"
+    },
+    {
+      "code": "EPSG:3944",
+      "datum": "RGF93",
+      "name": "RGF93 v1 / CC44"
+    },
+    {
+      "code": "EPSG:3945",
+      "datum": "RGF93",
+      "name": "RGF93 v1 / CC45"
+    },
+    {
+      "code": "EPSG:3946",
+      "datum": "RGF93",
+      "name": "RGF93 v1 / CC46"
+    },
+    {
+      "code": "EPSG:3947",
+      "datum": "RGF93",
+      "name": "RGF93 v1 / CC47"
+    },
+    {
+      "code": "EPSG:3948",
+      "datum": "RGF93",
+      "name": "RGF93 v1 / CC48"
+    },
+    {
+      "code": "EPSG:3949",
+      "datum": "RGF93",
+      "name": "RGF93 v1 / CC49"
+    },
+    {
+      "code": "EPSG:3950",
+      "datum": "RGF93",
+      "name": "RGF93 v1 / CC50"
+    },
+    {
+      "code": "EPSG:5490",
+      "datum": "RGAF09",
+      "name": "RGAF09 / UTM zone 20N"
+    },
+    {
+      "code": "EPSG:2972",
+      "datum": "RGFG95",
+      "name": "RGFG95 / UTM zone 22N"
+    },
+    {
+      "code": "EPSG:2975",
+      "datum": "RGR92",
+      "name": "RGR92 / UTM zone 40S"
+    },
+    {
+      "code": "EPSG:4471",
+      "datum": "RGM04",
+      "name": "RGM04 / UTM zone 38S"
+    },
+    {
+      "code": "EPSG:31370",
+      "datum": "Reseau National Belge 1972",
+      "default_for": [
+        "BE"
+      ],
+      "name": "Belge 1972 / Belgian Lambert 72"
+    },
+    {
+      "code": "EPSG:3812",
+      "datum": "ETRS89",
+      "name": "ETRS89 / Belgian Lambert 2008"
+    },
+    {
+      "code": "EPSG:2056",
+      "datum": "CH1903+",
+      "default_for": [
+        "CH"
+      ],
+      "name": "CH1903+ / LV95"
+    },
+    {
+      "code": "EPSG:2169",
+      "datum": "Luxembourg 1930",
+      "default_for": [
+        "LU"
+      ],
+      "name": "Luxembourg 1930 / Gauss"
+    },
+    {
+      "code": "EPSG:27700",
+      "datum": "OSGB36",
+      "default_for": [
+        "GB"
+      ],
+      "name": "OSGB36 / British National Grid"
+    },
+    {
+      "code": "EPSG:25830",
+      "datum": "ETRS89",
+      "default_for": [
+        "ES"
+      ],
+      "name": "ETRS89 / UTM zone 30N"
+    },
+    {
+      "code": "EPSG:25831",
+      "datum": "ETRS89",
+      "name": "ETRS89 / UTM zone 31N"
+    },
+    {
+      "code": "EPSG:25832",
+      "datum": "ETRS89",
+      "default_for": [
+        "DE",
+        "DK"
+      ],
+      "name": "ETRS89 / UTM zone 32N"
+    },
+    {
+      "code": "EPSG:25833",
+      "datum": "ETRS89",
+      "name": "ETRS89 / UTM zone 33N"
+    },
+    {
+      "code": "EPSG:32198",
+      "datum": "NAD83",
+      "default_for": [
+        "CA"
+      ],
+      "name": "NAD83 / Quebec Lambert"
+    }
+  ]
+}
+```
+
+Schéma : [`commands/site.georef.get.schema.json`](commands/site.georef.get.schema.json)
+
+### `site.georef.set`
+
+**write** : Règle la géoréférence : système de coordonnées projeté (code EPSG), coordonnées de l'origine du plan et nord du système ; les exports IFC et DXF s'en servent.
+
+- En bref : entrée `{doc, crs: "EPSG:n", base_point: {e, n, h?}, grid_north_deg?}` ; sortie `{georef}` ; inverse : `site.restore`
+- Systèmes pris en charge : liste embarquée `data/georef/crs.json` (codes EPSG publics, nom et datum), lue par `site.georef.get` ; code hors liste : `unknown_crs`
+- Une seule position géographique par projet : `site.geo`, la même que l'import cadastre (`site.parcel.import_cadastre`) ; le point de base (mètres, système projeté) est l'origine locale du modèle, gardée au mm, qui reste en mm autour de lui ; `h` règle l'altitude du niveau 0 (`site.level0_ngf`) ; `grid_north_deg` (-360 à 360, ramené dans `[0, 360)`, 0 par défaut) oriente le quadrillage du système en plan, sans toucher au nord géographique du terrain (`site.set_north`)
+- Story : S12.13
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `base_point` | GeorefPoint | oui | Coordonnées projetées de l'origine du plan, en mètres (`h` : altitude du niveau 0). |
+| `crs` | texte | oui | Système projeté `EPSG:<code>` (voir `site.georef.get`, champ `supported`). |
+| `doc` | texte | oui | Document visé. |
+| `grid_north_deg` | nombre | non | Direction du nord du quadrillage du système en plan, en degrés dans le sens horaire depuis le haut de la feuille (axe +Y) ; de -360 à 360, ramené dans `[0, 360)` ; absent : 0. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `georef` | Georef | oui | Géoréférence enregistrée. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `unknown_crs`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command site.georef.set '{"base_point":{"e":651200.5,"h":35.2,"n":6862300.25},"crs":"EPSG:2154","grid_north_deg":12}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "georef": {
+    "base_point": {
+      "e": 651200.5,
+      "h": 35.2,
+      "n": 6862300.25
+    },
+    "crs": "EPSG:2154",
+    "grid_north_deg": 12.0
+  }
+}
+```
+
+Schéma : [`commands/site.georef.set.schema.json`](commands/site.georef.set.schema.json)
 
 ### `site.get`
 

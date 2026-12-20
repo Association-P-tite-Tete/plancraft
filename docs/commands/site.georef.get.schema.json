@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne la géoréférence du projet, le système proposé pour son pays et les systèmes pris en charge.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "GeorefGetInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Crs": {
+        "description": "Système de coordonnées pris en charge.",
+        "properties": {
+          "code": {
+            "description": "`EPSG:<code>`.",
+            "type": "string"
+          },
+          "datum": {
+            "description": "Référentiel géodésique.",
+            "type": "string"
+          },
+          "default_for": {
+            "description": "Pays (ISO 3166-1) dont c'est le système par défaut.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Nom du registre EPSG.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "datum"
+        ],
+        "type": "object"
+      },
+      "Georef": {
+        "description": "Géoréférence du projet, lue dans `site.geo` et `site.level0_ngf`.",
+        "properties": {
+          "base_point": {
+            "$ref": "#/$defs/GeorefPoint",
+            "description": "Coordonnées projetées de l'origine du plan."
+          },
+          "crs": {
+            "description": "Système projeté `EPSG:<code>`.",
+            "type": "string"
+          },
+          "grid_north_deg": {
+            "description": "Direction du nord du quadrillage en plan, en degrés dans `[0, 360)`, sens horaire depuis\nl'axe +Y du plan.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "crs",
+          "base_point",
+          "grid_north_deg"
+        ],
+        "type": "object"
+      },
+      "GeorefPoint": {
+        "additionalProperties": false,
+        "description": "Point de base : coordonnées projetées de l'origine du plan, en mètres.",
+        "properties": {
+          "e": {
+            "description": "Abscisse (est), en mètres du système projeté.",
+            "format": "double",
+            "type": "number"
+          },
+          "h": {
+            "description": "Altitude orthogonale du niveau 0, en mètres (`site.level0_ngf`) ; absente : inchangée.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "n": {
+            "description": "Ordonnée (nord), en mètres du système projeté.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "e",
+          "n"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "georef": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Georef"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Géoréférence du projet, absente si elle n'est pas réglée."
+      },
+      "suggested": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Crs"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Système proposé : celui du pays du projet, quand il n'a pas de géoréférence (REQ-02)."
+      },
+      "supported": {
+        "description": "Systèmes pris en charge.",
+        "items": {
+          "$ref": "#/$defs/Crs"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "supported"
+    ],
+    "title": "GeorefGetOutput",
+    "type": "object"
+  },
+  "title": "site.georef.get"
+}

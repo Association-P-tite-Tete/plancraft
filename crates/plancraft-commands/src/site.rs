@@ -545,5 +545,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(SetNorth)?;
     reg.register_mutation(SetAltitude)?;
     reg.register_mutation(SiteRestore)?;
+    reg.register_mutation(crate::georef::GeorefSet)?;
+    reg.register_query(crate::georef::GeorefGet)?;
     reg.register_query(SiteGet)
 }

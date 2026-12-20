@@ -201,3 +201,7 @@ error-format-not-supported = « { $name } » est au format { $format_id }, que P
 
 # S25.2
 error-storage-failed = Les préférences ne peuvent pas être enregistrées dans « { $path } ».
+
+# S12.13
+error-unknown-crs = Le système de coordonnées « { $crs } » n'est pas pris en charge.
+error-no-georef = Le projet n'a pas de géoréférence : régler d'abord le système et le point de base.

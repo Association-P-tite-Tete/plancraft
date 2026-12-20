@@ -983,6 +983,20 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 - Valeur absente : inchangée ; `null` : effacée ; au moins une des deux ; de -500 à 9000 m.
 - Story : S20.1
 
+## site.georef.set
+
+- En bref : entrée `{doc, crs: "EPSG:n", base_point: {e, n, h?}, grid_north_deg?}` ; sortie `{georef}` ; inverse : `site.restore`
+- Systèmes pris en charge : liste embarquée `data/georef/crs.json` (codes EPSG publics, nom et datum), lue par `site.georef.get` ; code hors liste : `unknown_crs`
+- Une seule position géographique par projet : `site.geo`, la même que l'import cadastre (`site.parcel.import_cadastre`) ; le point de base (mètres, système projeté) est l'origine locale du modèle, gardée au mm, qui reste en mm autour de lui ; `h` règle l'altitude du niveau 0 (`site.level0_ngf`) ; `grid_north_deg` (-360 à 360, ramené dans `[0, 360)`, 0 par défaut) oriente le quadrillage du système en plan, sans toucher au nord géographique du terrain (`site.set_north`)
+- Story : S12.13
+
+## site.georef.get
+
+- En bref : entrée `{doc}` ; sortie `{georef?, suggested?, supported}` ; lecture seule
+- Lue dans `site.geo` et `site.level0_ngf` : une position posée par l'import cadastre se lit aussi (`grid_north_deg` 0)
+- Sans géoréférence : `suggested` = système par défaut du pays de la juridiction (Lambert-93 `EPSG:2154` pour la France)
+- Story : S12.13
+
 ## site.restore
 
 - En bref : inverse commun des commandes `site.*` : remet le terrain complet
@@ -2236,6 +2250,7 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 - Contenu : projet, site, bâtiment, un `IfcBuildingStorey` par niveau ; murs (`IfcWall`, extrusion du contour, jeu de couches du type de mur), planchers (`IfcSlab` sous le plancher fini, trémies en `IfcOpeningElement`), portes et fenêtres (`IfcDoor`, `IfcWindow` dans une ouverture du mur), pièces (`IfcSpace` avec nom, usage et `Qto_SpaceBaseQuantities` en m²), escaliers (`IfcStair` sans forme). Unité de longueur : millimètre. En-tête : vue de référence IFC4 ADD2 TC1
 - GlobalId : dérivé de l'identifiant PlanCraft de chaque objet (les relations, d'une empreinte de l'objet) : identique d'un export à l'autre
 - Doublages : pas d'équivalent pris en charge, exportés en `IfcBuildingElementProxy` et listés dans `proxies`
+- Géoréférence (S12.13) : quand le projet en a une, `IfcProjectedCRS` (code EPSG, nom, datum) et `IfcMapConversion` depuis le contexte « Model » (décalage en mètres, axe X tourné du nord, échelle 0,001)
 - Validation : la CI valide l'export du projet de référence contre `data/ids/export-ifc.ids` (IDS 1.0) et calcule chaque forme avec un outil libre (`scripts/ci/check_ifc.py`)
 - Story : S12.2
 
@@ -2279,13 +2294,14 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 
 ## export.dxf
 
-- En bref : entrée `{doc, view_id? | sheet_id?, level_id?, path, format?: dxf|dwg, version?: "R2013"}` ; sortie `{path, entities, layers, version, units}` ; lecture seule, tâche longue par MCP
+- En bref : entrée `{doc, view_id? | sheet_id?, level_id?, path, format?: dxf|dwg, version?: "R2013", georeferenced?}` ; sortie `{path, entities, layers, version, units}` ; lecture seule, tâche longue par MCP
 - Vue : `plan` par défaut, vue ouverte ou enregistrée, élévation ou coupe (leur identifiant) en mm réels (`units: mm`) ; feuille (`sheet_id`, ou son identifiant en `view_id`) en mm papier (`units: paper_mm`)
 - DXF ASCII R2013 (`AC1027`, seule version écrite), `$INSUNITS` 4 (millimètre). Un calque DXF par calque de la vue, nommé dans la langue des documents du projet (`Murs`, `Cotes`… ; `Walls`, `Dimensions`… en anglais), couleur et type de ligne du style de la vue
 - Entités : contours en `LINE` et `LWPOLYLINE` ; remplissages en `HATCH` plein ; couches de murs hachurées en `HATCH` à lignes (motif utilisateur : angle, pas à l'échelle de la vue) ; textes posés en `TEXT` (leurs traits de police ne sont pas écrits) ; cotes linéaires en `DIMENSION` alignée dont le dessin (ligne, extrémités, texte) est le bloc anonyme `*Dn`
 - `format: "dwg"` : le DXF est converti par l'outil externe (voir `io.dwg.convert`)
 - Écrivain du projet (pur Rust, compilable pour le navigateur) : la bibliothèque `dxf` envisagée n'écrit pas les hachures. La CI relit l'export du projet de référence avec une bibliothèque DXF indépendante (`scripts/ci/check_dxf.py` : audit, version, calques, mur de 5000, textes, cotes, hachures)
-- Erreurs : `view_not_found`, `sheet_not_found`, `level_not_found`, `unsupported_version`, `dwg_converter_missing`, `dwg_conversion_failed`, `io_error`
+- `georeferenced: true` (S12.13) : coordonnées écrites dans le système projeté de la géoréférence du projet (`site.geo`, posée par `site.georef.set` ou l'import cadastre), en mètres (`$INSUNITS` 6, `units: m`), tournées du nord du quadrillage ; refusé sur une feuille (`invalid_input`) et sans géoréférence (`no_georef`)
+- Erreurs : `view_not_found`, `sheet_not_found`, `level_not_found`, `unsupported_version`, `no_georef`, `dwg_converter_missing`, `dwg_conversion_failed`, `io_error`
 - Story : S12.4
 
 ## export.gltf
