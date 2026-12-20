@@ -219,16 +219,41 @@ pub fn formats() -> Vec<Format> {
             license: OWN_LICENSE,
             story: "S12.2",
         },
-        planned(
-            "ifc4_import",
-            "IFC (import)",
-            "IFC 4, IFC 4.3",
-            Read,
-            ".ifc",
-            OWN,
-            OWN_LICENSE,
-            "S12.3",
-        ),
+        Format {
+            id: "bcf",
+            name: "BCF (remarques liées aux objets)",
+            version: "3.0".into(),
+            direction: Both,
+            level: Level::Partial,
+            missing: vec![
+                "lignes, plans de coupe, images posées et couleurs des points de vue ignorés",
+                "documents joints et extraits de modèle ignorés",
+            ],
+            extension: ".bcf",
+            library: "zip, quick-xml",
+            license: "MIT",
+            story: "S12.11",
+        },
+        // S12.3 : lecteur STEP écrit dans le projet ; reconstruction par classe, maillage de repli.
+        Format {
+            id: "ifc4_import",
+            name: "IFC (import)",
+            version: "IFC 4 ADD2 TC1, IFC 4.3 ADD2 (STEP)".into(),
+            direction: Read,
+            level: Level::Partial,
+            missing: vec![
+                "IFCXML et IFCZIP",
+                "IFC2X3 refusé",
+                "murs courbes ou en L : objets maillés",
+                "découpes booléennes : emprise de l'opérande principal",
+                "profils paramétrés autres que rectangle et cercle (I, L, T, U…) : objet ignoré",
+                "escaliers, toitures, réseaux : objets maillés",
+            ],
+            extension: ".ifc",
+            library: OWN,
+            license: OWN_LICENSE,
+            story: "S12.3",
+        },
         // S12.4 : écrivain et lecteur du projet (la bibliothèque `dxf` n'écrit pas les hachures).
         // Manques : entités lues mais laissées de côté à l'import (codes DXF).
         Format {
@@ -288,16 +313,39 @@ pub fn formats() -> Vec<Format> {
             license: "MIT",
             story: "S12.5",
         },
-        planned(
-            "sh3d",
-            "Projet au format ouvert SH3D",
-            "format ouvert (archive ZIP et Home.xml)",
-            Read,
-            ".sh3d",
-            OWN,
-            OWN_LICENSE,
-            "S12.6",
-        ),
+        Format {
+            id: "print3d",
+            name: "Maquette imprimable (STL, 3MF)",
+            version: "STL binaire ; 3MF Core 1.3".into(),
+            direction: Write,
+            level: Level::Partial,
+            missing: vec![
+                "murs, baies, niches, planchers et toitures seulement : ni escaliers, ni menuiseries, ni mobilier",
+                "STL : tous les objets dans un seul fichier, sans noms",
+                "application de bureau seulement (booléens natifs)",
+            ],
+            extension: ".stl .3mf",
+            library: "manifold3d (booléens) ; écrivains du projet",
+            license: "MIT OR Apache-2.0",
+            story: "S12.17",
+        },
+        Format {
+            id: "sh3d",
+            name: "Projet au format ouvert SH3D",
+            version: "format ouvert (archive ZIP et Home.xml)".into(),
+            direction: Read,
+            level: Level::Partial,
+            missing: vec![
+                "modèles 3D et textures du fichier (licences inconnues) : meubles remplacés",
+                "murs courbes ramenés à leur corde, murs en pente à leur plus grande hauteur",
+                "lignes, cotes, textes, caméras, escaliers et toitures non repris",
+                "fichiers sans Home.xml (anciennes versions) refusés",
+            ],
+            extension: ".sh3d",
+            library: "zip, quick-xml",
+            license: "MIT",
+            story: "S12.6",
+        },
         planned(
             "e57",
             "Nuage de points E57",
@@ -307,16 +355,6 @@ pub fn formats() -> Vec<Format> {
             "e57",
             "MIT",
             "S12.7",
-        ),
-        planned(
-            "bcf",
-            "Annotations BCF",
-            "BCF 3.0",
-            Both,
-            ".bcf",
-            OWN,
-            OWN_LICENSE,
-            "S12.11",
         ),
         planned(
             "ids",
@@ -400,4 +438,169 @@ pub fn markdown() -> String {
         }
     }
     md
+}
+
+// --- Reconnaissance par le contenu (S25.9) ----------------------------------------------------
+
+/// Identifiant d'un format du registre (`dxf`, `pdf_underlay`…).
+pub type FormatId = &'static str;
+
+/// Format lu reconnu par ses premiers octets (S25.9/REQ-06), sans regarder l'extension.
+///
+/// Rend l'identifiant d'un format qui se lit (`plancraft`, `plancraft_block`, `project_json`,
+/// `pdf_underlay`, `ifc4_import`, `dxf`, `dwg`, `gltf`, `obj`, `e57`) ; `None` si aucun ne
+/// reconnaît le contenu. Le DXF binaire n'est pas reconnu (import non pris en charge).
+pub fn sniff(bytes: &[u8]) -> Option<FormatId> {
+    let starts = |magic: &[u8]| bytes.starts_with(magic);
+    if starts(b"PK\x03\x04") {
+        // Archive ZIP : le nom de l'entrée principale distingue projet et bloc.
+        return if zip_has_entry(bytes, b"project.json") {
+            Some("plancraft")
+        } else if zip_has_entry(bytes, b"block.json") {
+            Some("plancraft_block")
+        } else {
+            None
+        };
+    }
+    if starts(b"%PDF-")
+        || starts(b"\x89PNG\r\n\x1a\n")
+        || starts(b"\xff\xd8\xff")
+        || starts(b"II*\0")
+        || starts(b"MM\0*")
+        || (starts(b"RIFF") && bytes.get(8..12) == Some(b"WEBP"))
+    {
+        return Some("pdf_underlay");
+    }
+    if starts(b"glTF") {
+        return Some("gltf");
+    }
+    if starts(b"ASTM-E57") {
+        return Some("e57");
+    }
+    if starts(b"AC10") && bytes.len() >= 6 && bytes[4..6].iter().all(u8::is_ascii_digit) {
+        return Some("dwg");
+    }
+    let head = &bytes[..bytes.len().min(SNIFF_LEN)];
+    if !is_text(head) {
+        return None;
+    }
+    let text = String::from_utf8_lossy(head);
+    let trimmed = text.trim_start_matches('\u{feff}').trim_start();
+    if trimmed.starts_with("ISO-10303-21;") {
+        return Some("ifc4_import");
+    }
+    if trimmed.starts_with('{') {
+        return sniff_json(bytes);
+    }
+    if is_dxf(&text) {
+        return Some("dxf");
+    }
+    if is_obj(&text) {
+        return Some("obj");
+    }
+    None
+}
+
+/// Format lu d'un fichier : par le contenu d'abord (REQ-06), puis par l'extension pour un
+/// fichier texte que le contenu n'a pas tranché. Un fichier binaire non reconnu reste inconnu.
+pub fn detect(bytes: &[u8], file_name: &str) -> Option<FormatId> {
+    if let Some(id) = sniff(bytes) {
+        return Some(id);
+    }
+    if !is_text(&bytes[..bytes.len().min(SNIFF_LEN)]) {
+        return None;
+    }
+    let ext = file_name.rsplit_once('.')?.1.to_ascii_lowercase();
+    let wanted = format!(".{ext}");
+    formats()
+        .into_iter()
+        .filter(|f| f.direction.covers(Direction::Read))
+        .filter(|f| TEXT_FORMATS.contains(&f.id))
+        .find(|f| f.extension.split(' ').any(|e| e == wanted))
+        .map(|f| f.id)
+}
+
+/// Octets lus pour reconnaître un format.
+const SNIFF_LEN: usize = 4096;
+/// Formats texte, reconnus aussi par l'extension quand le contenu ne tranche pas.
+const TEXT_FORMATS: &[FormatId] = &["dxf", "obj", "gltf", "project_json", "ifc4_import"];
+
+fn is_text(head: &[u8]) -> bool {
+    !head.is_empty()
+        && !head.contains(&0)
+        && (std::str::from_utf8(head).is_ok()
+            // Fin tronquée au milieu d'un caractère, ou texte en Latin-1.
+            || head.iter().filter(|b| b.is_ascii()).count() * 10 >= head.len() * 9)
+}
+
+/// Vrai si une entrée ZIP porte exactement ce nom (en-têtes locaux ou répertoire central).
+fn zip_has_entry(bytes: &[u8], name: &[u8]) -> bool {
+    // En-tête local : signature, 26 octets, longueur du nom aux octets 26-27, nom à 30.
+    let mut i = 0;
+    while let Some(pos) = find(&bytes[i..], b"PK\x03\x04") {
+        let at = i + pos;
+        let Some(len) = bytes.get(at + 26..at + 28) else {
+            break;
+        };
+        let len = u16::from_le_bytes([len[0], len[1]]) as usize;
+        if bytes.get(at + 30..at + 30 + len) == Some(name) {
+            return true;
+        }
+        i = at + 4;
+    }
+    false
+}
+
+fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
+    hay.windows(needle.len()).position(|w| w == needle)
+}
+
+fn sniff_json(bytes: &[u8]) -> Option<FormatId> {
+    let v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let o = v.as_object()?;
+    if o.get("asset").and_then(|a| a.get("version")).is_some() {
+        Some("gltf")
+    } else if o.contains_key("schema_version") {
+        Some("project_json")
+    } else {
+        None
+    }
+}
+
+/// DXF texte : paires code de groupe / valeur, commentaires `999` ignorés, puis `0` `SECTION`.
+fn is_dxf(text: &str) -> bool {
+    let mut lines = text.lines().map(str::trim);
+    while let (Some(code), Some(value)) = (lines.next(), lines.next()) {
+        match code {
+            "999" => continue,
+            "0" => return value == "SECTION",
+            _ => return false,
+        }
+    }
+    false
+}
+
+/// OBJ : lignes de mots-clés connus, avec au moins un sommet `v x y z`.
+fn is_obj(text: &str) -> bool {
+    let mut vertex = false;
+    // La dernière ligne peut être coupée par la limite de lecture.
+    let complete = text.rsplit_once('\n').map_or(text, |(head, _)| head);
+    for line in complete.lines().map(str::trim) {
+        let Some(word) = line.split_whitespace().next() else {
+            continue;
+        };
+        match word {
+            "v" => {
+                let n = line.split_whitespace().skip(1);
+                if n.clone().count() < 3 || n.clone().any(|x| x.parse::<f64>().is_err()) {
+                    return false;
+                }
+                vertex = true;
+            }
+            w if w.starts_with('#') => {}
+            "vt" | "vn" | "vp" | "f" | "l" | "p" | "o" | "g" | "s" | "mtllib" | "usemtl" => {}
+            _ => return false,
+        }
+    }
+    vertex
 }

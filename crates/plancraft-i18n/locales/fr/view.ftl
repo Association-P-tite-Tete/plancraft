@@ -20,3 +20,5 @@ view-3d-pick-summary = Donne l'objet visible sous un pixel de la vue 3D, le mêm
 view-export-summary = Exporte une vue en SVG à l'échelle (calques nommés, textes éditables) ou en PNG haute définition, fond blanc ou transparent.
 view-render-summary = Rend une vue du projet en image PNG, cadrée sur une zone ou des objets, avec repères facultatifs.
 view-set-ghost-level-summary = Affiche en grisé un niveau voisin (inférieur, supérieur ou choisi) sous le niveau actif de la vue plan, ou le retire.
+view-app-summary = Ouvre la vue plan ou 3D interactive du projet dans le client IA (MCP Apps), ou en donne l'image PNG et un résumé.
+view-plan-pick-summary = Donne l'objet sous un pixel d'une image de la vue plan, pour le sélectionner.

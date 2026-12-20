@@ -1,6 +1,7 @@
 //! Traduction du modèle en scène de vue plan : pièces (S05.1), murs (S03.1), doublages (S03.3),
 //! portes et fenêtres (S03.4, S03.5), trémies (S04.2), escaliers (S04.3), repères d'élévations
-//! (S06.3) et de coupes (S06.4), terrain (S20.1), appareils électriques (S08.1).
+//! (S06.3) et de coupes (S06.4), terrain (S20.1), appareils électriques (S08.1), toitures
+//! (S15.1).
 
 use plancraft_geom::WallFrame;
 use plancraft_model::{
@@ -154,6 +155,38 @@ pub fn plan_scene(p: &Project) -> Scene {
                 }
             }
         }
+        // Faux plafonds et coffrages (S04.6/REQ-05) : au-dessus du plan de coupe, en trait
+        // interrompu.
+        for d in &level.drop_ceilings {
+            for ring in plancraft_geom::dropceiling::polygon_of(level, d) {
+                let shape = Shape::Polygon(ring.clone());
+                items.push(Item {
+                    text: None,
+                    object_id: d.id,
+                    level_id: level.id,
+                    category: "hidden".into(),
+                    version: fingerprint(shape.points()),
+                    shape,
+                    layers: Vec::new(),
+                    stroke: true,
+                });
+            }
+        }
+        for b in &level.boxings {
+            for band in plancraft_geom::dropceiling::boxing_bands(b) {
+                let shape = Shape::Polygon(band);
+                items.push(Item {
+                    text: None,
+                    object_id: b.id,
+                    level_id: level.id,
+                    category: "hidden".into(),
+                    version: fingerprint(shape.points()),
+                    shape,
+                    layers: Vec::new(),
+                    stroke: true,
+                });
+            }
+        }
         // Escaliers (S04.3/REQ-11) : emprise, nez de marche (en pointillé au-delà de la ligne de
         // coupe), ligne de foulée et flèche de montée.
         for st in &level.stairs {
@@ -227,6 +260,10 @@ pub fn plan_scene(p: &Project) -> Scene {
                 });
             }
         }
+        // Toitures (S15.1/REQ-07) : égouts, rives, faîtages, arêtiers, noues, lucarnes et
+        // fenêtres de toit vus de dessus (catégorie `roof` : tiretée au-dessus de la coupe dans
+        // les plans, en trait plein dans le style `toiture`).
+        items.extend(roof_items(p, level));
         // Repères des élévations (S06.3/REQ-07).
         items.extend(crate::elevation::markers(p, level));
         // Repères des coupes (S06.4/REQ-07).
@@ -255,6 +292,51 @@ pub fn plan_scene(p: &Project) -> Scene {
         items,
         ..Default::default()
     }
+}
+
+/// Traits de toiture d'un niveau vus de dessus.
+fn roof_items(p: &Project, level: &plancraft_model::Level) -> Vec<Item> {
+    let mut out = Vec::new();
+    for g in plancraft_geom::roof::level_roofs(p, level) {
+        let mut push = |line: Vec<Point>| {
+            out.push(Item {
+                text: None,
+                object_id: g.roof_id,
+                level_id: level.id,
+                category: "roof".into(),
+                version: fingerprint(&line),
+                shape: Shape::Polyline(line),
+                layers: Vec::new(),
+                stroke: true,
+            });
+        };
+        for s in g.top_segments() {
+            push(vec![[s.a[0], s.a[1]], [s.b[0], s.b[1]]]);
+        }
+        let rings = g
+            .dormers
+            .iter()
+            .map(|d| &d.footprint)
+            .chain(g.windows.iter().map(|w| &w.footprint));
+        for ring in rings {
+            let mut closed = ring.clone();
+            if let Some(first) = ring.first() {
+                closed.push(*first);
+            }
+            push(closed);
+        }
+        // Faîtage des jacobines : du milieu de la façade au sommet de l'emprise.
+        for d in &g.dormers {
+            if d.footprint.len() == 5 {
+                let f = &d.footprint;
+                push(vec![
+                    [(f[0][0] + f[1][0]) / 2.0, (f[0][1] + f[1][1]) / 2.0],
+                    f[3],
+                ]);
+            }
+        }
+    }
+    out
 }
 
 /// Couches hachurées selon leur matériau ; les matériaux sans hachure sont omis.

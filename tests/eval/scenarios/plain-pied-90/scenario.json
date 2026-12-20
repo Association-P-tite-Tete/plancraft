@@ -1,0 +1,58 @@
+{
+  "id": "plain-pied-90",
+  "title": "Maison de plain-pied de 90 m²",
+  "instructions": "Dans le projet ${doc} (niveau RDC ${level}), dessine une maison de plain-pied d'environ 90 m² habitables (à 3 m² près) : trois chambres, un séjour avec cuisine ouverte et une salle d'eau. Murs extérieurs de 20 cm, cloisons de 7 cm. Donne à chaque pièce son usage.",
+  "requests_change": true,
+  "tools": ["wall.list", "room.list", "surface.report"],
+  "start": {},
+  "criteria": [
+    {
+      "id": "surface",
+      "label": "Surface habitable de 87 à 93 m²",
+      "command": "surface.report",
+      "select": "totals.habitable_mm2",
+      "op": "between",
+      "value": [87000000, 93000000]
+    },
+    {
+      "id": "chambres",
+      "label": "Trois chambres",
+      "command": "room.list",
+      "select": "rooms",
+      "where": { "usage": "bedroom" },
+      "agg": "count",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "id": "salle-d-eau",
+      "label": "Une salle d'eau ou de bains",
+      "command": "room.list",
+      "select": "rooms",
+      "where": { "usage": ["shower_room", "bathroom"] },
+      "agg": "count",
+      "op": "ge",
+      "value": 1
+    },
+    {
+      "id": "sejour",
+      "label": "Un séjour",
+      "command": "room.list",
+      "select": "rooms",
+      "where": { "usage": ["living", "kitchen"] },
+      "agg": "count",
+      "op": "ge",
+      "value": 1
+    },
+    {
+      "id": "pieces-fermees",
+      "label": "Toutes les pièces fermées",
+      "command": "room.list",
+      "select": "rooms",
+      "where": { "state": "not_closed" },
+      "agg": "count",
+      "op": "eq",
+      "value": 0
+    }
+  ]
+}
