@@ -944,6 +944,95 @@ pub struct Level {
     /// Électroménager du niveau (S10.3) : dans un meuble, sur un plan de travail ou en pose libre.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub appliances: Vec<Appliance>,
+    /// Faux plafonds du niveau (S04.6).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub drop_ceilings: Vec<DropCeiling>,
+    /// Coffrages et retombées du niveau (S04.6).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub boxings: Vec<Boxing>,
+}
+
+/// Épaisseur par défaut d'un faux plafond (plaque et ossature), en mm.
+pub const DEFAULT_DROP_CEILING_THICKNESS: f64 = 50.0;
+
+/// Faux plafond (S04.6/REQ-01) : surface horizontale suspendue à `height` au-dessus du plancher
+/// fini, sur une pièce (contour suivi) ou un contour libre.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DropCeiling {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Pièce couverte : le contour suit la pièce tant qu'elle existe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_id: Option<ProjectId>,
+    /// Contour couvert (anneaux remplis pair-impair), en mm dans le repère du niveau ; pour une
+    /// pièce, copie de son contour à la dernière modification.
+    pub polygon: Vec<Vec<[f64; 2]>>,
+    /// Hauteur de la sous-face en mm depuis le plancher fini (hauteur sous plafond de la zone).
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: f64,
+    /// Épaisseur en mm (plaque et ossature).
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub thickness: f64,
+    /// Matériau de la sous-face (liste des matériaux) ; absent : plaque de plâtre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub type_id: Option<String>,
+}
+
+/// Appui d'un coffrage (S04.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BoxingAgainst {
+    /// Dans l'angle d'un mur et du plafond : le tracé suit la face du mur, le coffrage est à sa
+    /// gauche ; deux faces vues (dessous et côté).
+    Wall,
+    /// Sous le plafond, centré sur le tracé (retombée) ; trois faces vues.
+    Ceiling,
+}
+
+/// Coffrage ou retombée de plafond (S04.6/REQ-03, REQ-04) : section rectangulaire `width` ×
+/// `height` filée le long d'un tracé, sous le plafond porteur.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Boxing {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Tracé en mm dans le repère du niveau (au moins deux points).
+    #[schemars(length(min = 2))]
+    pub points: Vec<[f64; 2]>,
+    /// Largeur de la section en mm (en plan).
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub width: f64,
+    /// Hauteur de la section en mm (retombée sous le plafond).
+    #[schemars(extend("exclusiveMinimum" = 0))]
+    pub height: f64,
+    pub against: BoxingAgainst,
+}
+
+impl Boxing {
+    /// Longueur du tracé en mm.
+    pub fn length(&self) -> f64 {
+        self.points
+            .windows(2)
+            .map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]))
+            .sum()
+    }
+
+    /// Développé des faces vues de la section, en mm : dessous et côté(s).
+    pub fn face_width(&self) -> f64 {
+        match self.against {
+            BoxingAgainst::Wall => self.width + self.height,
+            BoxingAgainst::Ceiling => self.width + 2.0 * self.height,
+        }
+    }
+
+    /// Décalages `[o1, o2]` de la section à gauche du tracé (normale gauche), en mm.
+    pub fn band(&self) -> [f64; 2] {
+        match self.against {
+            BoxingAgainst::Wall => [0.0, self.width],
+            BoxingAgainst::Ceiling => [-self.width / 2.0, self.width / 2.0],
+        }
+    }
 }
 
 /// Forme d'une toiture simple (S15.4).
@@ -995,6 +1084,9 @@ pub struct Roof {
     /// Fenêtres de toit (S15.1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub windows: Vec<RoofWindow>,
+    /// Charpente (S15.2) : paramètres seuls, pièces calculées à la lecture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub framing: Option<Framing>,
 }
 
 /// Type d'un côté de toiture (S15.1).
@@ -1074,6 +1166,82 @@ pub struct RoofWindow {
     /// Hauteur dans la pente, en mm.
     #[schemars(range(min = 1.0))]
     pub height: f64,
+}
+
+/// Système de charpente (S15.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FramingSystem {
+    /// Traditionnelle : sablières, faîtière, pannes intermédiaires, chevrons.
+    Traditional,
+    /// Fermettes industrielles en W.
+    Trusses,
+}
+
+/// Section d'une pièce de bois, en mm : largeur (épaisseur vue de dessus) et hauteur.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TimberSection {
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
+}
+
+/// Sections saisies par type de pièce (S15.2) ; absente : section par défaut du logiciel (non
+/// dimensionnée).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FramingSections {
+    /// Sablière.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_plate: Option<TimberSection>,
+    /// Faîtière.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ridge: Option<TimberSection>,
+    /// Panne intermédiaire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purlin: Option<TimberSection>,
+    /// Chevron.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rafter: Option<TimberSection>,
+    /// Arêtier.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hip: Option<TimberSection>,
+    /// Noue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub valley: Option<TimberSection>,
+    /// Chevêtre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trimmer: Option<TimberSection>,
+    /// Arbalétrier de fermette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_chord: Option<TimberSection>,
+    /// Entrait de fermette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bottom_chord: Option<TimberSection>,
+    /// Diagonale de fermette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub web: Option<TimberSection>,
+}
+
+/// Charpente d'une toiture (S15.2). Aucune section n'est dimensionnée par le logiciel : elles
+/// doivent être validées par un professionnel.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Framing {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub system: FramingSystem,
+    /// Entraxe des chevrons ou des fermettes, en mm.
+    #[schemars(range(min = 1.0))]
+    pub spacing: f64,
+    /// Portée horizontale maximale des chevrons entre deux appuis (sablière, pannes, faîtière),
+    /// en mm ; absente : 3 000.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purlin_span: Option<f64>,
+    #[serde(default)]
+    pub sections: FramingSections,
 }
 
 /// Forme de métré (S17.2) : polygone fermé (surface en m²) ou polyligne ouverte (longueur en ml,
@@ -2357,6 +2525,8 @@ impl Project {
                 sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
+                drop_ceilings: Vec::new(),
+                boxings: Vec::new(),
             }],
             info: ProjectInfo::default(),
             site: Site::default(),

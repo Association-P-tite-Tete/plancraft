@@ -46,6 +46,10 @@ HTTPS, à l'URL de son `client_id` :
 
 `https://plancraft.ptitetete.org/.well-known/oauth-client/plancraft.json`
 
+Le site le sert depuis la copie `site/public/.well-known/oauth-client/plancraft.json` (type
+`application/json`). Le workflow `Site` échoue si la copie diffère de la source : après toute
+modification du fichier source, recopier-le dans `site/public/.well-known/oauth-client/`.
+
 `application_type: native`, `token_endpoint_auth_method: none`, adresses de retour de boucle
 locale (le port est libre, RFC 8252 §7.3).
 

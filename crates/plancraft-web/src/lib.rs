@@ -174,6 +174,7 @@ impl App {
             "web_document" => json!(d.doc()),
             "web_execute" => d.execute(text(args, "name")?, arg(args, "input")?.clone())?,
             "web_open" => json!({ "doc": d.open(text(args, "path")?)? }),
+            "web_open_any" => d.open_any(text(args, "path")?)?,
             "web_save" => d.save(opt_text(args, "path"))?,
             "web_close" => {
                 d.close()?;
