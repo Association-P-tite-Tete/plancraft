@@ -9,5 +9,6 @@ app-assistant-connected = Assistant connected
 app-level = Level
 app-new-project-name = New project
 app-file-filter = PlanCraft project
+app-file-filter-all = Projects, plans, images and 3D models
 app-error-title = Error
 app-toolbar = Tools
