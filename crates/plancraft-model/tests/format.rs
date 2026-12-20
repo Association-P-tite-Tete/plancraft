@@ -40,8 +40,11 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
+        drop_ceilings: Vec::new(),
+        boxings: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -63,8 +66,11 @@ fn sample() -> Project {
         pipes: Vec::new(),
         cabinets: Vec::new(),
         roofs: Vec::new(),
+        sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
+        drop_ceilings: Vec::new(),
+        boxings: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -184,8 +190,11 @@ fn req05_aller_retour_par_proprietes() {
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
                 roofs: Vec::new(),
+                sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
+                drop_ceilings: Vec::new(),
+                boxings: Vec::new(),
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
             });
@@ -867,10 +876,12 @@ fn s20_1_terrain_et_migration() {
                 [20000.0, 30000.0],
                 [0.0, 30000.0],
             ],
+            source: None,
         }),
         north_deg: Some(15.0),
         ground_ngf: Some(245_300.0),
         level0_ngf: Some(245_500.0),
+        ..Default::default()
     };
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -2043,4 +2054,77 @@ fn s15_1_toitures_par_pans_v49() {
     assert!(r["edges"][0].get("verge_overhang").is_none(), "absent omis");
     let v48 = json!({"levels": []});
     assert_eq!(plancraft_model::v48_to_v49(v48.clone()).unwrap(), v48);
+}
+
+/// S13.6 : blocs d'esquisse (format v50), relus à l'identique ; un fichier v49 n'a rien à réécrire.
+#[test]
+fn s13_6_esquisse_v50() {
+    use plancraft_model::{ProjectId, RoomUsage, SketchBlock};
+    let mut p = sample();
+    p.levels[0].sketch_blocks.push(SketchBlock {
+        id: ProjectId::from_u128(401),
+        name: "Séjour".into(),
+        polygon: vec![[0.0, 0.0], [5000.0, 0.0], [5000.0, 4000.0], [0.0, 4000.0]],
+        usage: Some(RoomUsage::Living),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["levels"][0]["sketch_blocks"][0]["usage"], "living");
+    let v49 = json!({"levels": []});
+    assert_eq!(plancraft_model::v49_to_v50(v49.clone()).unwrap(), v49);
+}
+
+/// S04.6 : faux plafonds et coffrages, champs facultatifs ; un fichier v51 n'a rien à réécrire.
+#[test]
+fn s04_6_faux_plafonds_v52() {
+    let v51 = json!({"levels": []});
+    assert_eq!(plancraft_model::v51_to_v52(v51.clone()).unwrap(), v51);
+    let b = plancraft_model::Boxing {
+        id: id(80),
+        points: vec![[0.0, 0.0], [3000.0, 0.0]],
+        width: 200.0,
+        height: 200.0,
+        against: plancraft_model::BoxingAgainst::Wall,
+    };
+    assert_eq!(b.length(), 3000.0);
+    assert_eq!(b.face_width(), 400.0);
+}
+
+/// S20.2 : parcelle importée (provenance, position géographique, bâtiments existants) relue à
+/// l'identique ; un fichier v50 n'a rien à réécrire.
+#[test]
+fn s20_2_parcelle_importee_v51() {
+    let v50 = json!({"site": {"parcel": {"id": "x", "polygon": []}}});
+    assert_eq!(plancraft_model::v50_to_v51(v50.clone()).unwrap(), v50);
+    let mut p = sample();
+    p.site = plancraft_model::Site {
+        parcel: Some(plancraft_model::Parcel {
+            id: plancraft_model::ProjectId::from_u128(92),
+            polygon: vec![[0.0, 0.0], [20000.0, 0.0], [20000.0, 30000.0]],
+            source: Some(plancraft_model::ParcelSource {
+                provider: "fr-cadastre".into(),
+                reference: "21617000BE0312".into(),
+                dataset: "PCI Express".into(),
+                vintage: Some("2026-06-01".into()),
+                imported_on: "2026-12-19".into(),
+                licence: "Licence Ouverte Etalab 2.0".into(),
+                contenance_m2: Some(740.0),
+            }),
+        }),
+        geo: Some(plancraft_model::GeoReference {
+            crs: "EPSG:2154".into(),
+            origin: [851_000_000.0, 6_695_000_000.0],
+        }),
+        reference_buildings: vec![plancraft_model::ReferenceBuilding {
+            polygon: vec![[0.0, 0.0], [5000.0, 0.0], [5000.0, 5000.0]],
+            kind: "hard".into(),
+        }],
+        ..Default::default()
+    };
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["site"]["geo"]["crs"], "EPSG:2154");
+    assert_eq!(v["site"]["parcel"]["source"]["contenance_m2"], json!(740.0));
 }

@@ -73,7 +73,7 @@
         "object": {"enum": ["door", "window", "wall"]},
         "property": {"enum": ["width", "clear_width", "height", "sill", "thickness"]},
         "parameter": {"type": "string"},
-        "severity": {"enum": ["error", "warning", "info"]}
+        "severity": {"enum": ["error", "warning", "info", "advice"]}
       }
     },
     "version": {
@@ -105,7 +105,8 @@
             "version": {"description": "Version du texte (date de la version en vigueur, texte modificatif).", "type": "string", "minLength": 1},
             "url": {"description": "Lien public vers le texte ; obligatoire pour une règle vérifiée.", "type": "string", "pattern": "^https://"},
             "consulted_on": {"description": "Date de consultation du texte.", "$ref": "#/$defs/date"},
-            "consulted_via": {"description": "Comment le texte a été lu (texte officiel, copie, fiche officielle) quand ce n'est pas le texte officiel lui-même.", "type": "string", "minLength": 1}
+            "consulted_via": {"description": "Comment le texte a été lu (texte officiel, copie, fiche officielle) quand ce n'est pas le texte officiel lui-même.", "type": "string", "minLength": 1},
+            "project_recommendation": {"description": "Recommandation propre au projet PlanCraft, sans texte public qui l'impose (pack sans pays, S23.3).", "type": "boolean"}
           }
         },
         "status": {"enum": ["verified", "unverified"]},

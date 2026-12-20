@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Écrit une image PNG haute définition de la vue 3D (jusqu'à 7680 × 4320) depuis une caméra, avec ombres et lissage, sans modèle génératif.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "render_too_large",
+    "render_unavailable",
+    "view_not_found",
+    "write_failed"
+  ],
+  "input": {
+    "$defs": {
+      "CameraInput": {
+        "additionalProperties": false,
+        "description": "Caméra donnée par l'appelant.",
+        "properties": {
+          "fov_deg": {
+            "description": "Angle de vue vertical, en degrés ; celui de la vue 3D par défaut.",
+            "format": "double",
+            "maximum": 120.0,
+            "minimum": 10.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "position": {
+            "description": "Position de l'œil `[x, y, z]`, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "target": {
+            "description": "Point visé `[x, y, z]`, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          }
+        },
+        "required": [
+          "position",
+          "target"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "camera": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/CameraInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "height_px": {
+        "format": "uint32",
+        "minimum": 1,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier `.png` écrit.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "view_id": {
+        "description": "Vue 3D d'où viennent la caméra (si `camera` est absent) et les niveaux montrés ; `3d`\npar défaut.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "watermark": {
+        "description": "Mention « image non contractuelle » dans le coin bas droit.",
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "width_px": {
+        "format": "uint32",
+        "minimum": 1,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "width_px",
+      "height_px",
+      "path"
+    ],
+    "title": "RenderImageInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "ai_generated": {
+        "description": "Toujours faux : l'image vient du moteur 3D seul, sans modèle génératif.",
+        "type": "boolean"
+      },
+      "height_px": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "path": {
+        "type": "string"
+      },
+      "width_px": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "path",
+      "width_px",
+      "height_px",
+      "ai_generated"
+    ],
+    "title": "RenderImageOutput",
+    "type": "object"
+  },
+  "title": "render.image"
+}
