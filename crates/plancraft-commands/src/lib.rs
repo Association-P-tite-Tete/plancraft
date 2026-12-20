@@ -128,6 +128,7 @@ pub mod titleblock;
 pub mod tools;
 pub mod trace;
 pub mod ui_layout;
+pub mod ui_views;
 pub mod underlay;
 pub mod variant;
 pub mod view;

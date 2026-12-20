@@ -34,7 +34,7 @@ pub const REFRESH: &str = "plancraft://refresh";
 /// Libellé de la fenêtre principale.
 pub const MAIN: &str = "main";
 /// Panneaux (webviews enfants) et leur ancre dans `index.html`.
-pub const PANELS: [&str; 5] = ["toolbar", "rail", "side", "commandbar", "status"];
+pub const PANELS: [&str; 6] = ["toolbar", "views", "rail", "side", "commandbar", "status"];
 
 /// État partagé par la boucle d'évènements, le fil de rendu et les panneaux.
 pub struct Shell {
@@ -193,6 +193,8 @@ struct UiState {
     /// Panneaux déclarés visibles et leur disposition (S24.2).
     panels: Value,
     layout: Value,
+    /// Onglets de vues de la zone de dessin (S24.3).
+    views: Value,
 }
 
 #[tauri::command]
@@ -227,6 +229,7 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
         },
         panels: d.panels().unwrap_or_default(),
         layout: d.layout().unwrap_or_default(),
+        views: d.views_state(),
     })
 }
 
@@ -460,6 +463,7 @@ fn place_panels(shell: &Shell, window: &tauri::Window) {
     };
     for (label, r) in [
         ("toolbar", l.toolbar()),
+        ("views", l.views()),
         ("rail", l.rail()),
         ("side", l.side()),
         ("commandbar", l.commandbar()),
@@ -577,6 +581,7 @@ fn main() {
             let l = shell.layout(&window).expect("taille de la fenêtre");
             for (label, r) in [
                 ("toolbar", l.toolbar()),
+                ("views", l.views()),
                 ("rail", l.rail()),
                 ("side", l.side()),
                 ("commandbar", l.commandbar()),

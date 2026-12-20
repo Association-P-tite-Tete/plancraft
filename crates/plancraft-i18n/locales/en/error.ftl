@@ -178,6 +178,8 @@ error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $comma
 error-tool-not-found = No tool “{ $tool }” in the registry.
 error-tool-gesture-invalid = The “{ $gesture }” gesture of tool “{ $tool }” does not find its fields in command “{ $command }”.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+error-tab-not-found = The tab "{ $tab_id }" is not open.
+error-tab-not-closable = The plan tab cannot be closed.
 error-invalid-sh3d = Unreadable .sh3d file: { $detail }
 error-unknown-method = Method "{ $method }" does not exist in the project's pack (methods: { $allowed }).
 
