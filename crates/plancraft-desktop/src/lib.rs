@@ -89,6 +89,8 @@ const SNAP_PX: f64 = 8.0;
 pub const NUDGE_MM: f64 = 10.0;
 /// Pas de rotation d'un objet à la touche `r` (S14.4/REQ-07), en degrés.
 pub const ROTATE_STEP_DEG: f64 = 90.0;
+/// Demi-taille des poignées dessinées en vue plan, en pixels.
+pub const HANDLE_PX: f64 = 6.0;
 
 /// Erreur rendue à l'interface : code stable et message traduit.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -1500,7 +1502,12 @@ impl Desktop {
             return Err(self.ui_error("no_handle", "app-no-project", json!({})));
         };
         let (command, input) = drag.release();
-        self.execute(&command, input)
+        let out = self.execute(&command, input)?;
+        // Valeur hors des bornes (S15.5/REQ-11) : la borne est gardée, l'erreur est signalée.
+        match drag.range_error() {
+            Some(code) => Err(self.error(&CommandError::new(code))),
+            None => Ok(out),
+        }
     }
 
     /// Pointeur dans la vue : sélection par clic, ou point de l'outil en cours (REQ-04).
@@ -1531,6 +1538,7 @@ impl Desktop {
         match (&mut self.tool, event) {
             (Tool::Select, Pointer::Click(_)) => {
                 let hit = self.pick(px);
+                let hit = self.roof_or(world, hit);
                 let doc = self.doc_or_err()?;
                 let ids: Vec<ProjectId> = hit.into_iter().collect();
                 self.execute(
@@ -1881,6 +1889,33 @@ impl Desktop {
         Ok(self.renderer.as_mut().expect("rendu créé"))
     }
 
+    /// Toiture sous le point (S15.5/REQ-01) quand le clic ne touche qu'une pièce ou rien : la
+    /// toiture couvre les pièces vues de dessus, murs et objets gardent la priorité.
+    fn roof_or(&mut self, world: [f64; 2], hit: Option<ProjectId>) -> Option<ProjectId> {
+        let (Some(doc), Some(level)) = (self.doc.clone(), self.active_level()) else {
+            return hit;
+        };
+        let is_room = |ws: &Workspace, id: ProjectId| {
+            ws.doc(&doc).is_ok_and(|d| {
+                d.project
+                    .levels
+                    .iter()
+                    .any(|l| l.rooms.iter().any(|r| r.id == id))
+            })
+        };
+        if hit.is_some_and(|id| !is_room(&self.ws(), id)) {
+            return hit;
+        }
+        let roof = self
+            .execute(
+                "roof.pick",
+                json!({ "doc": doc, "level_id": level, "point": world }),
+            )
+            .ok()
+            .and_then(|o| serde_json::from_value::<ProjectId>(o["roof_id"].clone()).ok());
+        roof.or(hit)
+    }
+
     fn pick(&mut self, px: [f64; 2]) -> Option<ProjectId> {
         let frame = self.frame.take()?;
         // Pixel de la zone de dessin → pixel de la vue plan (S24.3).
@@ -1991,6 +2026,9 @@ impl Desktop {
         }
         frame.draw_guides(&guides);
         frame.draw_selection(&selection);
+        for line in self.roof_overlay_lines(&frame) {
+            interactive::draw_polyline(&mut frame.image, &line, 2.0, interactive::selection_rgba());
+        }
         if preview.len() >= 2 {
             frame.draw_preview(&preview);
         }
@@ -2048,12 +2086,14 @@ impl Desktop {
         self.canvas = Some(canvas);
         let frame = result?;
         let screen = |pts: &[[f64; 2]]| pts.iter().map(|p| frame.to_screen(*p)).collect();
+        let mut outlines: Vec<Vec<[f64; 2]>> = frame
+            .outlines(&selection)
+            .iter()
+            .map(|l| screen(l))
+            .collect();
+        outlines.extend(self.roof_overlay_lines(&frame));
         let overlay = Overlay {
-            selection: frame
-                .outlines(&selection)
-                .iter()
-                .map(|l| screen(l))
-                .collect(),
+            selection: outlines,
             preview: if preview.len() >= 2 {
                 screen(&preview)
             } else {
@@ -2064,6 +2104,95 @@ impl Desktop {
         };
         self.frame = Some(frame);
         Ok(Some(overlay))
+    }
+
+    /// Toiture seule sélectionnée et son niveau.
+    fn selected_roof(&self) -> Option<(ProjectId, ProjectId)> {
+        let sel = self.selected_ids();
+        let [id] = sel.as_slice() else {
+            return None;
+        };
+        let doc = self.doc.as_ref()?;
+        let ws = self.ws();
+        let p = &ws.doc(doc).ok()?.project;
+        p.levels
+            .iter()
+            .find(|l| l.roofs.iter().any(|r| r.id == *id))
+            .map(|l| (*id, l.id))
+    }
+
+    /// Poignées de la toiture sélectionnée (S15.5/REQ-05), au contrat du moteur de poignées :
+    /// à passer à [`Desktop::begin_handle`].
+    pub fn roof_handles(&mut self) -> Vec<handles::Handle> {
+        let (Some((roof, _)), Some(doc)) = (self.selected_roof(), self.doc.clone()) else {
+            return Vec::new();
+        };
+        self.execute("roof.handles", json!({ "doc": doc, "roof_id": roof }))
+            .ok()
+            .and_then(|o| serde_json::from_value(o["handles"].clone()).ok())
+            .unwrap_or_default()
+    }
+
+    /// Surimpression de la toiture sélectionnée, en pixels : contour d'égout, flèches et pentes
+    /// (S15.5/REQ-03, REQ-04), puis les poignées : losange pour la pente, carré pour un débord,
+    /// cercle pour le faîtage.
+    fn roof_overlay_lines(&mut self, frame: &PlanFrame) -> Vec<Vec<[f64; 2]>> {
+        let Some((roof, level)) = self.selected_roof() else {
+            return Vec::new();
+        };
+        let mut out: Vec<Vec<[f64; 2]>> = {
+            let ws = self.ws();
+            let Some(p) = self
+                .doc
+                .as_ref()
+                .and_then(|d| ws.doc(d).ok())
+                .map(|d| &d.project)
+            else {
+                return Vec::new();
+            };
+            let Some(l) = p.levels.iter().find(|l| l.id == level) else {
+                return Vec::new();
+            };
+            plancraft_render::model::roof_overlay(p, l, roof, Default::default())
+                .into_iter()
+                .filter(|it| it.stroke)
+                .map(|it| {
+                    it.shape
+                        .points()
+                        .iter()
+                        .map(|q| frame.to_screen(*q))
+                        .collect()
+                })
+                .collect()
+        };
+        let r = HANDLE_PX;
+        for h in self.roof_handles() {
+            let c = frame.to_screen(h.point);
+            let shape: Vec<[f64; 2]> = match (h.kind, h.unit) {
+                (handles::HandleKind::Rotate, _) => (0..=16)
+                    .map(|k| {
+                        let a = k as f64 / 16.0 * std::f64::consts::TAU;
+                        [c[0] + r * a.cos(), c[1] + r * a.sin()]
+                    })
+                    .collect(),
+                (_, handles::HandleUnit::Angle) => vec![
+                    [c[0], c[1] - r],
+                    [c[0] + r, c[1]],
+                    [c[0], c[1] + r],
+                    [c[0] - r, c[1]],
+                    [c[0], c[1] - r],
+                ],
+                _ => vec![
+                    [c[0] - r, c[1] - r],
+                    [c[0] + r, c[1] - r],
+                    [c[0] + r, c[1] + r],
+                    [c[0] - r, c[1] + r],
+                    [c[0] - r, c[1] - r],
+                ],
+            };
+            out.push(shape);
+        }
+        out
     }
 
     fn selected_ids(&self) -> Vec<ProjectId> {

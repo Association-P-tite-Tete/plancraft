@@ -3276,6 +3276,22 @@ Fenêtres posées dans la pente d'un pan, qu'elles percent (S15.1).
 - Erreurs : `doc_not_found`, `opening_not_found`
 - Story : S15.1
 
+## roof.pick
+
+- En bref : entrée `{doc, level_id, point: [x, y]}` ; sortie `{roof_id?, plane_index?}` : toiture et pan sous le point vu de dessus, débords compris (la dernière toiture posée l'emporte) ; rien hors des toitures
+- L'application de bureau s'en sert pour sélectionner une toiture d'un clic en vue plan, quand le clic ne touche qu'une pièce ou rien (murs et objets gardent la priorité)
+- Erreurs : `doc_not_found`, `level_not_found`
+- Story : S15.5
+
+## roof.handles
+
+- En bref : entrée `{doc, roof_id}` ; sortie `{handles: [{kind, point, axis?, center?, command, field, step, base, scale?, range?, range_error?, unit, input, role, plane_index?, side?, value}]}`
+- Contrat du moteur de poignées de l'application (`kind` `slide` ou `rotate`, `command`, `field`, `input`), avec la valeur de départ `base` : la valeur envoyée au relâchement est absolue ; `role` : `slope` (une par pan, losange), `eave` ou `verge` (une par côté du contour, carré), `ridge` (toit simple à deux pans seulement, cercle de rotation)
+- Toiture simple : `roof.update` (`pitch_deg`, `eave_overhang`, `verge_overhang`, `ridge_direction_deg`) ; toiture par pans : `roof.plane.update` du côté (`slope_deg`, `eave_overhang_mm`, `verge_overhang_mm`)
+- Pas : pente 1°, débord 10 mm, faîtage 15° ; pente bornée à 75° (au-delà la borne est gardée et `invalid_slope` signalé)
+- Erreurs : `doc_not_found`, `roof_not_found`, `no_exterior_walls`
+- Story : S15.5
+
 
 # Domaine icon : Jeu d'icônes
 
