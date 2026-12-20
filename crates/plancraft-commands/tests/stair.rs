@@ -170,8 +170,8 @@ fn req05_req08_controles() {
     let c = t.check(&id);
     let b = check(&c, "blondel");
     assert_eq!(b["value"], json!(600.0));
-    assert_eq!(b["min"], json!(600.0));
-    assert_eq!(b["max"], json!(640.0));
+    assert_eq!(b["min"], json!(580.0));
+    assert_eq!(b["max"], json!(660.0));
     assert_eq!(b["rule_id"], "fr.stairs.blondel");
     assert_eq!(b["status"], "pass");
     let r = check(&c, "riser_height");
@@ -183,12 +183,16 @@ fn req05_req08_controles() {
     let c = t.check(&id);
     assert_eq!(check(&c, "blondel")["status"], "fail");
     assert_eq!(check(&c, "blondel")["code"], "stair_blondel_out_of_range");
-    // Règle de l'art non vérifiée : signalée.
-    assert!(c["warnings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|w| w["rule_id"] == "fr.stairs.headroom"));
+    // Repère non vérifié (hauteur de marche à confirmer) : signalé ; échappée vérifiée : non.
+    let warned = |id: &str| {
+        c["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w["rule_id"] == id)
+    };
+    assert!(warned("fr.stairs.riser_height"));
+    assert!(!warned("fr.stairs.headroom"));
 }
 
 #[test]

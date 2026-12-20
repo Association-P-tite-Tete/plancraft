@@ -2627,6 +2627,7 @@ dependencies = [
  "plancraft-commands",
  "plancraft-io",
  "plancraft-mcp",
+ "plancraft-model",
  "plancraft-render",
  "predicates",
  "schemars",

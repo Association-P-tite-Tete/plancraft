@@ -191,7 +191,12 @@ fn req06_req07_garde_corps_du_referentiel() {
         json!({"level_id": up, "polygon": STAIRS, "usage": "stairs", "guard": {"sides": [1, 2]}}),
     );
     assert_eq!(out["guard_height"], json!(1000.0));
-    assert_eq!(out["warnings"][0]["code"], "rule_unverified");
+    // Hauteur vérifiée par Cédric (S18.6) : plus d'avertissement de règle non vérifiée.
+    assert!(!out["warnings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|w| w["code"] == "rule_unverified"));
     let o = &t.openings()[0];
     assert_eq!(o["guard"], json!({"sides": [1, 2], "height": 1000.0}));
     // Côté inexistant : refus.

@@ -9,6 +9,8 @@
 #![cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
 
 pub mod annotation;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod app;
 pub mod command;
 pub mod dimension;
 #[cfg(not(target_arch = "wasm32"))]
