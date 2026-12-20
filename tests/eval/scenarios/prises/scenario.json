@@ -1,0 +1,145 @@
+{
+  "id": "prises",
+  "title": "Prises de courant de chaque pièce",
+  "instructions": "Le projet ${doc} (niveau ${level}) a trois pièces côte à côte : un séjour (x de 0 à 3 m) et deux chambres. Équipe chaque pièce de prises de courant selon le référentiel électrique du projet, crée le tableau électrique et rattache chaque prise à un circuit de prises, sans dépasser le nombre de points admis par circuit.",
+  "requests_change": true,
+  "tools": [
+    "room.list",
+    "wall.list",
+    "elec.list",
+    "elec.circuit.list",
+    "elec.panel.list",
+    "rules.check",
+    "rules.list"
+  ],
+  "start": {
+    "setup": [
+      {
+        "command": "wall.create",
+        "input": {
+          "level_id": "${level}",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              9000,
+              0
+            ],
+            [
+              9000,
+              4000
+            ],
+            [
+              0,
+              4000
+            ]
+          ],
+          "closed": true,
+          "thickness": 200
+        }
+      },
+      {
+        "command": "wall.create",
+        "input": {
+          "level_id": "${level}",
+          "points": [
+            [
+              3000,
+              100
+            ],
+            [
+              3000,
+              3900
+            ]
+          ],
+          "thickness": 70
+        }
+      },
+      {
+        "command": "wall.create",
+        "input": {
+          "level_id": "${level}",
+          "points": [
+            [
+              6000,
+              100
+            ],
+            [
+              6000,
+              3900
+            ]
+          ],
+          "thickness": 70
+        }
+      }
+    ]
+  },
+  "criteria": [
+    {
+      "id": "chaque-piece",
+      "label": "Des prises dans chacune des trois pièces",
+      "command": "elec.list",
+      "select": "devices",
+      "where": {
+        "kind": [
+          "socket",
+          "switched_socket",
+          "usb_socket",
+          "waterproof_socket"
+        ],
+        "room_id": {
+          "op": "exists"
+        }
+      },
+      "agg": "distinct:room_id",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "id": "tableau",
+      "label": "Un tableau électrique",
+      "command": "elec.panel.list",
+      "select": "panels",
+      "agg": "count",
+      "op": "ge",
+      "value": 1
+    },
+    {
+      "id": "rattachees",
+      "label": "Aucun point sans circuit",
+      "command": "elec.circuit.list",
+      "select": "unassigned",
+      "agg": "count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "id": "points-par-circuit",
+      "label": "Aucun circuit au-delà du nombre de points du référentiel",
+      "command": "elec.circuit.list",
+      "select": "circuits",
+      "where": {
+        "overloaded": true
+      },
+      "agg": "count",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "id": "referentiel",
+      "label": "Aucun écart au référentiel électrique (rules.check)",
+      "command": "rules.check",
+      "input": {
+        "domains": [
+          "electrical"
+        ]
+      },
+      "select": "findings",
+      "agg": "count",
+      "op": "eq",
+      "value": 0
+    }
+  ]
+}

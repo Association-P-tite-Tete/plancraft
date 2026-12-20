@@ -1084,6 +1084,9 @@ pub struct Roof {
     /// Fenêtres de toit (S15.1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub windows: Vec<RoofWindow>,
+    /// Charpente (S15.2) : paramètres seuls, pièces calculées à la lecture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub framing: Option<Framing>,
 }
 
 /// Type d'un côté de toiture (S15.1).
@@ -1163,6 +1166,82 @@ pub struct RoofWindow {
     /// Hauteur dans la pente, en mm.
     #[schemars(range(min = 1.0))]
     pub height: f64,
+}
+
+/// Système de charpente (S15.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FramingSystem {
+    /// Traditionnelle : sablières, faîtière, pannes intermédiaires, chevrons.
+    Traditional,
+    /// Fermettes industrielles en W.
+    Trusses,
+}
+
+/// Section d'une pièce de bois, en mm : largeur (épaisseur vue de dessus) et hauteur.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TimberSection {
+    #[schemars(range(min = 1.0))]
+    pub width: f64,
+    #[schemars(range(min = 1.0))]
+    pub height: f64,
+}
+
+/// Sections saisies par type de pièce (S15.2) ; absente : section par défaut du logiciel (non
+/// dimensionnée).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FramingSections {
+    /// Sablière.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_plate: Option<TimberSection>,
+    /// Faîtière.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ridge: Option<TimberSection>,
+    /// Panne intermédiaire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purlin: Option<TimberSection>,
+    /// Chevron.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rafter: Option<TimberSection>,
+    /// Arêtier.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hip: Option<TimberSection>,
+    /// Noue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub valley: Option<TimberSection>,
+    /// Chevêtre.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trimmer: Option<TimberSection>,
+    /// Arbalétrier de fermette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_chord: Option<TimberSection>,
+    /// Entrait de fermette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bottom_chord: Option<TimberSection>,
+    /// Diagonale de fermette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub web: Option<TimberSection>,
+}
+
+/// Charpente d'une toiture (S15.2). Aucune section n'est dimensionnée par le logiciel : elles
+/// doivent être validées par un professionnel.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Framing {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    pub system: FramingSystem,
+    /// Entraxe des chevrons ou des fermettes, en mm.
+    #[schemars(range(min = 1.0))]
+    pub spacing: f64,
+    /// Portée horizontale maximale des chevrons entre deux appuis (sablière, pannes, faîtière),
+    /// en mm ; absente : 3 000.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purlin_span: Option<f64>,
+    #[serde(default)]
+    pub sections: FramingSections,
 }
 
 /// Forme de métré (S17.2) : polygone fermé (surface en m²) ou polyligne ouverte (longueur en ml,
@@ -2731,6 +2810,84 @@ pub struct Site {
     /// Emprises des bâtiments existants importées comme contours de référence (S20.2).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reference_buildings: Vec<ReferenceBuilding>,
+    /// Éléments du terrain : accès, stationnement, clôtures, arbres, raccordements (S20.3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub features: Vec<SiteFeature>,
+    /// Vues de plan de masse (S20.3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plans: Vec<SitePlan>,
+}
+
+/// Nature d'un élément du terrain (S20.3/REQ-04).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SiteFeatureKind {
+    /// Accès au terrain depuis la voie : flèche au point donné, orientée par `rotation_deg`.
+    Access,
+    /// Place de stationnement : rectangle de 2,5 × 5 m au point donné, ou contour dessiné.
+    Parking,
+    /// Clôture : ligne brisée.
+    Fence,
+    /// Arbre : cercle de `size_mm` de diamètre (4 m par défaut).
+    Tree,
+    /// Raccordement à l'eau potable : point de branchement, ou tracé depuis le réseau.
+    Water,
+    /// Raccordement à l'électricité.
+    Electricity,
+    /// Raccordement à l'assainissement.
+    Sewer,
+    /// Raccordement aux télécommunications.
+    Telecom,
+    /// Raccordement au gaz.
+    Gas,
+}
+
+impl SiteFeatureKind {
+    /// Raccordement à un réseau.
+    pub fn is_connection(self) -> bool {
+        matches!(
+            self,
+            Self::Water | Self::Electricity | Self::Sewer | Self::Telecom | Self::Gas
+        )
+    }
+}
+
+/// Élément du terrain (S20.3/REQ-04), dans le repère du plan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SiteFeature {
+    pub id: ProjectId,
+    pub kind: SiteFeatureKind,
+    /// Un point (position) ou plusieurs (tracé, contour), en mm.
+    #[schemars(length(min = 1))]
+    pub points: Vec<[f64; 2]>,
+    /// Orientation en degrés, sens trigonométrique depuis +X (accès, stationnement posé).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation_deg: Option<f64>,
+    /// Taille en mm (diamètre d'un arbre).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_mm: Option<f64>,
+    /// Texte affiché à côté du symbole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
+/// Vue de plan de masse (S20.3) : parcelle, bâti projeté et existant, éléments du terrain,
+/// altitudes, nord ; retraits cotés sur demande.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SitePlan {
+    /// Identifiant stable (sert d'identifiant de vue).
+    pub id: ProjectId,
+    /// Nom affiché.
+    #[schemars(length(min = 1))]
+    pub name: String,
+    /// Dénominateur de l'échelle (200 pour 1:200).
+    #[schemars(range(min = 1, max = 100_000))]
+    pub scale: u32,
+    /// Retraits aux limites cotés (`siteplan.setback_dims`), calculés à la lecture.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub setbacks: bool,
 }
 
 impl Site {

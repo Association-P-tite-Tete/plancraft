@@ -6,27 +6,55 @@
       "country": "FR",
       "domain": "plumbing",
       "summary": {
-        "fr": "Pente des canalisations d'évacuation : plage à respecter, en centimètres de dénivelé par mètre de longueur (pourcentage).",
-        "en": "Slope of drain pipes: range to respect, in centimetres of drop per metre of length (percentage)."
+        "fr": "Pente des canalisations d'évacuation d'eaux usées et d'eaux vannes (NF DTU 60.11 P2, août 2013) : minimum de 1 %, à contrôler tronçon par tronçon ; aucun plafond opposable.",
+        "en": "Slope of waste and soil water pipes (NF DTU 60.11 P2, August 2013): minimum 1 %, to be checked section by section; no enforceable upper limit."
       },
       "nature": "practice",
       "versions": [
         {
           "valid_from": "1900-01-01",
           "parameters": {
-            "min_slope": {"value": 1, "unit": "%"},
-            "max_slope": {"value": 3, "unit": "%"}
+            "min_slope": {
+              "value": 1,
+              "unit": "%"
+            },
+            "min_slope_scope": {
+              "value": "per_section_check"
+            }
           },
           "source": {
-            "text": "NF DTU 60.11 (évacuations d'eaux usées et d'eaux vannes), valeurs usuelles reprises par les guides publics de plomberie",
+            "text": "NF DTU 60.11 P2 (règles de calcul, eaux usées et eaux vannes), citée par référence",
             "article": "pente des collecteurs",
-            "version": "usage courant (à confirmer)"
+            "version": "NF DTU 60.11 P2, août 2013",
+            "url": "https://www.boutique.afnor.org/fr-fr/norme/nf-dtu-6011-p2/travaux-de-batiment-regles-de-calcul-des-installations-de-plomberie-sanitai/fa175665/323062",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "Norme AFNOR non lue : fiche pathologie A08 de l'Agence Qualité Construction (pente minimale 1 cm/m), calepin plomberie de la CAPEB, calculateurs en ligne"
           },
           "status": "unverified"
         }
       ],
       "cases": [
-        {"name": "pente des évacuations", "date": "2026-12-16", "parameters": {"min_slope": 1, "max_slope": 3}}
+        {
+          "name": "pente minimale 1 %",
+          "date": "2026-12-19",
+          "parameters": {
+            "min_slope": 1
+          }
+        },
+        {
+          "name": "seuil bas exact 1 %",
+          "date": "2026-12-12",
+          "parameters": {
+            "min_slope": 1
+          }
+        },
+        {
+          "name": "contrôle par tronçon",
+          "date": "2013-08-01",
+          "parameters": {
+            "min_slope_scope": "per_section_check"
+          }
+        }
       ]
     },
     {
@@ -34,39 +62,68 @@
       "country": "FR",
       "domain": "plumbing",
       "summary": {
-        "fr": "Diamètre extérieur minimal de l'évacuation de chaque type d'appareil sanitaire.",
-        "en": "Minimum outside diameter of the drain of each type of sanitary fixture."
+        "fr": "Diamètre des évacuations d'appareils sanitaires (NF DTU 60.11 P2, août 2013) : pas de minimum universel par appareil. Le dimensionnement dépend de l'appareil, du type de raccordement, de la longueur, du matériau, du diamètre intérieur utile et du groupement ; sans le tableau correspondant, il est signalé « à vérifier ».",
+        "en": "Diameter of sanitary appliance waste pipes (NF DTU 60.11 P2, August 2013): no universal minimum per appliance. Sizing depends on the appliance, connection type, length, material, useful inner diameter and grouping; without the matching table, it is reported as to be checked."
       },
       "nature": "practice",
       "versions": [
         {
           "valid_from": "1900-01-01",
           "parameters": {
-            "washbasin": {"value": 32, "unit": "mm"},
-            "basin": {"value": 32, "unit": "mm"},
-            "bidet": {"value": 32, "unit": "mm"},
-            "shower": {"value": 40, "unit": "mm"},
-            "shower_tray": {"value": 40, "unit": "mm"},
-            "bathtub": {"value": 40, "unit": "mm"},
-            "sink": {"value": 40, "unit": "mm"},
-            "washing_machine": {"value": 40, "unit": "mm"},
-            "dishwasher": {"value": 40, "unit": "mm"},
-            "water_heater": {"value": 32, "unit": "mm"},
-            "wc": {"value": 100, "unit": "mm"},
-            "wall_hung_wc": {"value": 100, "unit": "mm"}
+            "sizing": {
+              "value": "to_verify"
+            },
+            "required_inputs": {
+              "value": [
+                "appliance",
+                "connection_type",
+                "length",
+                "material",
+                "inner_diameter",
+                "grouping"
+              ]
+            }
           },
           "source": {
-            "text": "NF DTU 60.11 (évacuations d'eaux usées et d'eaux vannes), valeurs usuelles reprises par les guides publics de plomberie",
-            "article": "diamètres des branchements d'appareils",
-            "version": "usage courant (à confirmer)"
+            "text": "NF DTU 60.11 P2 (règles de calcul, eaux usées et eaux vannes), citée par référence",
+            "article": "dimensionnement des branchements d'appareils",
+            "version": "NF DTU 60.11 P2, août 2013",
+            "url": "https://www.boutique.afnor.org/fr-fr/norme/nf-dtu-6011-p2/travaux-de-batiment-regles-de-calcul-des-installations-de-plomberie-sanitai/fa175665/323062",
+            "consulted_on": "2026-12-19",
+            "consulted_via": "Norme AFNOR non lue : fiche pathologie A08 de l'Agence Qualité Construction (pente minimale 1 cm/m), calepin plomberie de la CAPEB, calculateurs en ligne"
           },
           "status": "unverified"
         }
       ],
       "cases": [
-        {"name": "lavabo", "date": "2026-12-16", "parameters": {"washbasin": 32}},
-        {"name": "douche", "date": "2026-12-16", "parameters": {"shower": 40}},
-        {"name": "WC", "date": "2026-12-16", "parameters": {"wc": 100}}
+        {
+          "name": "dimensionnement à vérifier",
+          "date": "2026-12-19",
+          "parameters": {
+            "sizing": "to_verify"
+          }
+        },
+        {
+          "name": "données nécessaires",
+          "date": "2026-12-12",
+          "parameters": {
+            "required_inputs": [
+              "appliance",
+              "connection_type",
+              "length",
+              "material",
+              "inner_diameter",
+              "grouping"
+            ]
+          }
+        },
+        {
+          "name": "édition d'août 2013",
+          "date": "2013-08-01",
+          "parameters": {
+            "sizing": "to_verify"
+          }
+        }
       ]
     }
   ]

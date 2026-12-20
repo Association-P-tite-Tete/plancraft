@@ -67,6 +67,14 @@ fn view_scene(
             let (scene, _) = crate::section::section_scene(p, &s)?;
             Ok((scene, Some(s.id)))
         }
+        PlacedView::SitePlan(sp) => {
+            let sp = plancraft_model::SitePlan {
+                scale,
+                ..sp.clone()
+            };
+            let (scene, _) = crate::siteplan::siteplan_scene(p, &sp)?;
+            Ok((scene, Some(sp.id)))
+        }
         PlacedView::Diagram(x) => {
             let (scene, _) = crate::elec::diagram_scene(p, x);
             Ok((scene, Some(x.id)))

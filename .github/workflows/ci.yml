@@ -21,6 +21,11 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Disque des runners (14 Go libres) : sans informations de débogage, les binaires de test du
+  # workspace tiennent encore ; avec, `cargo test --workspace` finit en « No space left ».
+  CARGO_PROFILE_DEV_DEBUG: "line-tables-only"
+  CARGO_PROFILE_TEST_DEBUG: "line-tables-only"
+  CARGO_INCREMENTAL: "0"
   # Crates du cœur qui doivent compiler pour le navigateur (S00.1/REQ-07).
   # Ne jamais y mettre un crate qui dépend de Tauri ou d'une bibliothèque système.
   WASM_CRATES: "-p plancraft-model -p plancraft-geom -p plancraft-rules -p plancraft-commands -p plancraft-render -p plancraft-desktop -p plancraft-web"
@@ -65,6 +70,8 @@ jobs:
       - run: cargo run -q -p plancraft-cli -- docs commands --check
       # Table des formats à jour (S12.8/REQ-04).
       - run: cargo run -q -p plancraft-cli -- docs formats --check
+      # Registre complet : exemples, traductions, modes, inverses (S26.5/REQ-08).
+      - run: cargo run -q -p plancraft-cli -- docs audit --check
 
   # Le cœur compile pour wasm32 (S00.1/REQ-07) et le workspace reste sous crates/ et apps/ (REQ-01).
   wasm32:
