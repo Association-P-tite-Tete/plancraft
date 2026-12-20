@@ -518,6 +518,12 @@
       "story": "S12.17"
     },
     {
+      "name": "export.usdz",
+      "check": "example",
+      "reason": "Écrit un fichier : les exemples sont rejoués sans système de fichiers.",
+      "story": "S12.14"
+    },
+    {
       "name": "file.open_any",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
