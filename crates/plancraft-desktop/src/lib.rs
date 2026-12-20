@@ -67,6 +67,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "web-",
     "recovery-",
     "crash-",
+    "drop-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
@@ -205,6 +206,9 @@ pub struct Status {
     /// État que portera l'objet créé par l'outil actif (S14.12/REQ-05) ; absent pour la
     /// sélection.
     pub tool_state: Option<&'static str>,
+    /// Glisser-déposer en cours (S25.9) : clé du texte de la zone de dépôt (`drop-open` ou
+    /// `drop-import`), absent hors survol.
+    pub dropping: Option<&'static str>,
 }
 
 /// L'application : espace de travail, document affiché, outil, journal, rendu.
@@ -238,6 +242,8 @@ pub struct Desktop {
     summaries: BTreeMap<String, String>,
     /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
     hover: Vec<ProjectId>,
+    /// Fichiers survolés pendant un glisser-déposer (S25.9) : clé du texte de la zone de dépôt.
+    dropping: Option<&'static str>,
 }
 
 /// Tracés par-dessus la vue du navigateur (S14.2), en pixels du canevas.
@@ -286,6 +292,7 @@ impl Desktop {
             kinds,
             summaries,
             hover: Vec::new(),
+            dropping: None,
             lang: lang.to_owned(),
             doc: None,
             log: Arc::default(),
@@ -425,6 +432,28 @@ impl Desktop {
     /// Abandonner (REQ-05) : la récupération va dans les archives datées.
     pub fn discard_recovery(&mut self, project_id: &str) -> Result<Value, UiError> {
         self.execute("recovery.discard", json!({ "project_id": project_id }))
+    }
+
+    /// Format reconnu d'un fichier (S25.9/REQ-06), pour savoir avant `open_any` si le projet
+    /// affiché sera remplacé (`plancraft`) ou recevra un import.
+    pub fn detect(&self, path: &str) -> Result<&'static str, UiError> {
+        plancraft_commands::open_any::detect_path(&self.ws(), path).map_err(|e| self.error(&e))
+    }
+
+    /// Ouvre ou importe un fichier par `file.open_any` (S25.9/REQ-05, REQ-07, REQ-08) : un
+    /// projet est affiché (le même s'il l'est déjà, REQ-04), un import va dans le projet
+    /// affiché, ou dans un projet créé pour lui.
+    pub fn open_any(&mut self, path: &str) -> Result<Value, UiError> {
+        let mut input = json!({ "path": path });
+        if let Some(doc) = &self.doc {
+            input["doc"] = doc.clone().into();
+        }
+        let out = self.execute("file.open_any", input)?;
+        let doc = out["doc"].as_str().unwrap_or_default().to_owned();
+        if self.doc.as_deref() != Some(doc.as_str()) {
+            self.show(&doc)?;
+        }
+        Ok(out)
     }
 
     fn show(&mut self, doc: &str) -> Result<String, UiError> {
@@ -1827,7 +1856,28 @@ impl Desktop {
             command_bar,
             phases,
             tool_state,
+            dropping: self.dropping,
         }
+    }
+
+    /// Survol de fichiers pendant un glisser-déposer (S25.9) : `Some(chemins)` au survol, `None`
+    /// à la sortie ou au dépôt. Texte « Importer dans le projet » quand un projet est affiché
+    /// et que tous les fichiers s'y importent, « Ouvrir » sinon.
+    pub fn set_dropping(&mut self, paths: Option<&[String]>) {
+        self.dropping = paths.map(|paths| {
+            let imports = self.doc.is_some()
+                && !paths.is_empty()
+                && paths.iter().all(|p| {
+                    self.detect(p).is_ok_and(|f| {
+                        plancraft_commands::open_any::command_for(f).is_some() && f != "plancraft"
+                    })
+                });
+            if imports {
+                "drop-import"
+            } else {
+                "drop-open"
+            }
+        });
     }
 
     /// Change de thème par `theme.set`, sans recharger le projet (S14.7/REQ-06).

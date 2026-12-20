@@ -13,6 +13,10 @@ use crate::Shell;
 
 /// Extension des projets.
 const EXT: &str = "plancraft";
+/// Extensions des fichiers à importer (S25.9), proposées par Fichier > Ouvrir.
+const IMPORTS: &[&str] = &[
+    "dxf", "dwg", "pdf", "png", "jpg", "jpeg", "tif", "tiff", "webp", "gltf", "glb", "obj",
+];
 /// Facteur de zoom d'un pas de menu.
 const ZOOM_STEP: f64 = 1.25;
 
@@ -51,20 +55,20 @@ pub fn run(app: &AppHandle, name: &str) {
             });
         }
         "open" => {
+            // Fichier > Ouvrir, tous formats (S25.9) : projet ou fichier à importer, choisi
+            // ensuite par `file.open_any` selon le contenu.
             let app2 = app.clone();
-            confirm_close(app, move || {
-                let s = shell(&app2);
-                let app3 = app2.clone();
-                app2.dialog()
-                    .file()
-                    .add_filter(s.t("app-file-filter"), &[EXT])
-                    .pick_file(move |path| {
-                        if let Some(p) = path.and_then(|p| p.into_path().ok()) {
-                            let r = shell(&app3).desktop().open(&p.to_string_lossy());
-                            report(&app3, r);
-                        }
-                    });
-            });
+            let mut all = vec![EXT];
+            all.extend_from_slice(IMPORTS);
+            app.dialog()
+                .file()
+                .add_filter(s.t("app-file-filter-all"), &all)
+                .add_filter(s.t("app-file-filter"), &[EXT])
+                .pick_file(move |path| {
+                    if let Some(p) = path.and_then(|p| p.into_path().ok()) {
+                        open_path(&app2, &p.to_string_lossy());
+                    }
+                });
         }
         "crash_reports" => crash_reports(app, false),
         "save" => save(app, |_| {}),
@@ -112,11 +116,23 @@ pub fn run(app: &AppHandle, name: &str) {
 
 /// Ouvre `path` (argument, glisser-déposer), après la question si le projet affiché est modifié.
 pub fn open_path(app: &AppHandle, path: &str) {
+    // Double-clic, glisser-déposer, Fichier > Ouvrir : `file.open_any` (S25.9). Un autre projet
+    // remplace le projet affiché, d'où la question d'abord ; un import va dans le projet affiché.
+    let s = shell(app);
+    let replaces = {
+        let d = s.desktop();
+        matches!(d.detect(path), Ok("plancraft")) && d.path().as_deref() != Some(path)
+    };
     let (app2, path) = (app.clone(), path.to_owned());
-    confirm_close(app, move || {
-        let r = shell(&app2).desktop().open(&path);
+    let go = move || {
+        let r = shell(&app2).desktop().open_any(&path);
         report(&app2, r);
-    });
+    };
+    if replaces {
+        confirm_close(app, go);
+    } else {
+        go();
+    }
 }
 
 /// Enregistre ; sans fichier, demande où. `done(true)` une fois enregistré.

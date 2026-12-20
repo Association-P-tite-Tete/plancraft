@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ouvre un projet ou importe un fichier selon son format, reconnu par son contenu.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "file_not_found",
+    "format_not_supported",
+    "format_unknown",
+    "invalid_input",
+    "io_error",
+    "level_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Projet ouvert où importer. Sans lui, un fichier d'import crée d'abord un projet vide\nnommé d'après le fichier.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Chemin du fichier : projet `.plancraft` ou fichier à importer (DXF, DWG, PDF, image,\nglTF, OBJ).",
+        "minLength": 1,
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "path"
+    ],
+    "title": "OpenAnyInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$defs": {
+      "Action": {
+        "description": "Ce que `file.open_any` a fait.",
+        "oneOf": [
+          {
+            "const": "opened",
+            "description": "Projet ouvert (ou déjà ouvert : son document est rendu sans deuxième ouverture).",
+            "type": "string"
+          },
+          {
+            "const": "imported",
+            "description": "Fichier importé dans le projet `doc`.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "action": {
+        "$ref": "#/$defs/Action"
+      },
+      "already_open": {
+        "description": "Vrai si le projet était déjà ouvert : rien n'a été relu (REQ-04).",
+        "type": "boolean"
+      },
+      "command": {
+        "description": "Commande appelée (`project.open`, `import.dxf`, `underlay.import`, `import.model`).",
+        "type": "string"
+      },
+      "created": {
+        "description": "Vrai si un projet vide a été créé pour recevoir l'import.",
+        "type": "boolean"
+      },
+      "doc": {
+        "description": "Document ouvert ou qui a reçu l'import.",
+        "type": "string"
+      },
+      "format_id": {
+        "description": "Format reconnu, identifiant du registre (`plancraft`, `dxf`, `pdf_underlay`…).",
+        "type": "string"
+      },
+      "result": {
+        "description": "Sortie de la commande appelée."
+      }
+    },
+    "required": [
+      "action",
+      "format_id",
+      "doc",
+      "command",
+      "result"
+    ],
+    "title": "OpenAnyOutput",
+    "type": "object"
+  },
+  "title": "file.open_any"
+}
