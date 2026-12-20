@@ -572,6 +572,12 @@
       "story": "S15.2"
     },
     {
+      "name": "guide.delete",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf, sans repère : aucun appel réussi à montrer sans créer d'abord un repère (voir les tests de S24.18).",
+      "story": "S24.18"
+    },
+    {
       "name": "history.begin_group",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",

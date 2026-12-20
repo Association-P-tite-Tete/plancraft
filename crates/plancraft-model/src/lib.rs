@@ -13,6 +13,7 @@ mod project;
 mod room_label;
 mod schedule;
 mod sheet;
+pub mod snap;
 mod time;
 pub mod variant;
 

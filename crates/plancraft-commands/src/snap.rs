@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::project::Workspace;
-use crate::{CommandError, CommandInfo, Done, Inverse, Mutation, Query, Registry};
+use crate::{CommandError, CommandInfo, Done, Example, Inverse, Mutation, Query, Registry};
 
 /// Pas de grille minimal, en millimètres (REQ-11).
 pub const MIN_GRID_MM: f64 = 1.0;
@@ -42,6 +42,10 @@ impl CommandInfo for SnapGet {
     type Output = SnapSettings;
     const NAME: &'static str = "snap.get";
     const SUMMARY_KEY: &'static str = "snap-get-summary";
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{"angle_deg": 15.0, "grid_mm": 100.0, "grid_visible": false, "modes": {"angle": true, "endpoint": true, "ghost": true, "grid": false, "guide": true, "intersection": true, "midpoint": true, "perpendicular": true}}"#,
+    }];
     const ERRORS: &'static [&'static str] = &["doc_not_found"];
 }
 impl Query<Workspace> for SnapGet {
@@ -118,6 +122,10 @@ impl CommandInfo for SnapSet {
     type Output = SnapSettings;
     const NAME: &'static str = "snap.set";
     const SUMMARY_KEY: &'static str = "snap-set-summary";
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "grid_mm": 250, "modes": {"grid": true}}"#,
+        output: r#"{"angle_deg": 15.0, "grid_mm": 250.0, "grid_visible": false, "modes": {"angle": true, "endpoint": true, "ghost": true, "grid": true, "guide": true, "intersection": true, "midpoint": true, "perpendicular": true}}"#,
+    }];
     const ERRORS: &'static [&'static str] = &["doc_not_found", "invalid_input"];
 }
 
@@ -176,6 +184,10 @@ impl CommandInfo for SnapRestore {
     type Output = SnapSettings;
     const NAME: &'static str = "snap.restore";
     const SUMMARY_KEY: &'static str = "snap-restore-summary";
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "snap": {"angle_deg": 15.0, "grid_mm": 250.0, "grid_visible": false, "modes": {"angle": true, "endpoint": true, "ghost": true, "grid": true, "guide": true, "intersection": true, "midpoint": true, "perpendicular": true}}}"#,
+        output: r#"{"angle_deg": 15.0, "grid_mm": 250.0, "grid_visible": false, "modes": {"angle": true, "endpoint": true, "ghost": true, "grid": true, "guide": true, "intersection": true, "midpoint": true, "perpendicular": true}}"#,
+    }];
     const ERRORS: &'static [&'static str] = &["doc_not_found"];
 }
 impl Mutation<Workspace> for SnapRestore {
@@ -225,6 +237,10 @@ impl CommandInfo for GuideRestore {
     type Output = RestoreOutput;
     const NAME: &'static str = "guide.restore";
     const SUMMARY_KEY: &'static str = "guide-restore-summary";
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "level_id": "01a24f84-4c00-7000-8000-000000000002", "guides": []}"#,
+        output: r#"{"restored": 0}"#,
+    }];
     const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
 }
 impl Mutation<Workspace> for GuideRestore {
@@ -293,6 +309,10 @@ impl CommandInfo for GuideCreate {
     type Output = CreateOutput;
     const NAME: &'static str = "guide.create";
     const SUMMARY_KEY: &'static str = "guide-create-summary";
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "level_id": "01a24f84-4c00-7000-8000-000000000002", "from": [0, 1200], "angle_deg": 0}"#,
+        output: r#"{"guide_id": "01a24f84-4c00-7000-8000-000000000003"}"#,
+    }];
     const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found", "invalid_input"];
 }
 
@@ -459,6 +479,10 @@ impl CommandInfo for GuideList {
     type Output = ListOutput;
     const NAME: &'static str = "guide.list";
     const SUMMARY_KEY: &'static str = "guide-list-summary";
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "level_id": "01a24f84-4c00-7000-8000-000000000002"}"#,
+        output: r#"{"guides": []}"#,
+    }];
     const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
 }
 impl Query<Workspace> for GuideList {
