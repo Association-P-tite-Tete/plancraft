@@ -44,6 +44,7 @@ pub mod section;
 pub mod sheet;
 pub mod site;
 pub mod snap;
+pub mod siteplan;
 pub mod svg;
 pub mod takeoff;
 pub mod text;
