@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Cherche les parcelles du cadastre d'une adresse ou d'une référence cadastrale (commune, section, numéro).",
+  "errors": [
+    "cadastre_unreachable",
+    "command_not_found",
+    "invalid_input",
+    "parcel_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "ParcelReference": {
+        "additionalProperties": false,
+        "description": "Référence cadastrale décomposée.",
+        "properties": {
+          "insee": {
+            "description": "Code INSEE de la commune (5 caractères, `2A004`, `97411`).",
+            "type": "string"
+          },
+          "number": {
+            "description": "Numéro de la parcelle dans la section (`123` ou `0123`).",
+            "type": "string"
+          },
+          "section": {
+            "description": "Section (1 ou 2 caractères, `AB`, `0A`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "insee",
+          "section",
+          "number"
+        ],
+        "type": "object"
+      },
+      "SearchQuery": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "#/$defs/ParcelReference"
+          }
+        ],
+        "description": "Recherche : adresse (ou identifiant cadastral à 14 caractères), ou référence décomposée."
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "query": {
+        "$ref": "#/$defs/SearchQuery",
+        "description": "Adresse postale, identifiant cadastral (`21231000AB0123`) ou\n`{insee, section, number}`.",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "title": "SearchInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Candidate": {
+        "description": "Parcelle candidate.",
+        "properties": {
+          "address": {
+            "description": "Adresse trouvée (recherche par adresse), sinon `null`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "area_m2": {
+            "description": "Contenance cadastrale (surface fiscale) en m².",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "city": {
+            "description": "Commune.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "distance_m": {
+            "description": "Distance au point de l'adresse, en m (recherche par adresse).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifiant cadastral, à passer à `site.parcel.import_cadastre`.",
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "section",
+          "number"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "parcels": {
+        "description": "Parcelles candidates, la plus probable en premier.",
+        "items": {
+          "$ref": "#/$defs/Candidate"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "parcels"
+    ],
+    "title": "SearchOutput",
+    "type": "object"
+  },
+  "title": "cadastre.search"
+}

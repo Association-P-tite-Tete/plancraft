@@ -177,6 +177,10 @@
               "null"
             ]
           },
+          "project_recommendation": {
+            "description": "Recommandation propre au projet PlanCraft, sans texte public qui l'impose (S23.3/REQ-05).",
+            "type": "boolean"
+          },
           "text": {
             "description": "Texte officiel (code, décret, arrêté, norme citée par référence).",
             "type": "string"
