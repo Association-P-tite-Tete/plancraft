@@ -44,6 +44,9 @@ pub struct CommandBar {
     /// dans la vue pose ; absent pour les autres outils.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub apply: Option<bool>,
+    /// Indication du geste en cours (S24.1) : clé `gesture-hint-*`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
 }
 
 /// Le champ est une longueur en mm : nombre dont la description du schéma le dit.

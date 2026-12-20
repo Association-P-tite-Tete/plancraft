@@ -73,7 +73,7 @@ error-layer-not-found = Le calque « { $layer_id } » n'existe pas.
 error-layer-protected = Le calque « { $layer } » est le calque par défaut d'une catégorie : il ne peut pas être supprimé.
 error-layer-locked = Le calque « { $layer } » est verrouillé : ses objets ne peuvent pas être modifiés.
 error-unknown-jurisdiction = Aucun pack de règles chargé pour la juridiction « { $jurisdiction } » (packs chargés : { $loaded }).
-error-unknown-language = La langue « { $language } » n'est pas disponible pour les documents (langues : { $allowed }).
+error-unknown-language = La langue « { $language } » n'est pas livrée (langues : { $allowed }).
 error-invalid-profile = Profil réglementaire inconnu : « { $profile } ». Profils possibles : { $allowed }.
 error-invalid-date = Date invalide : « { $date } ». Format attendu : AAAA-MM-JJ.
 error-template-name-taken = Un gabarit nommé « { $name } » existe déjà.
@@ -88,6 +88,8 @@ error-parcel-not-found = { $source ->
     [cadastre] Aucune parcelle du cadastre ne correspond à « { $query } ».
    *[other] Le projet n'a pas de parcelle.
 }
+error-parcel-missing = Le projet n'a pas de parcelle : dessinez-la ou importez-la du cadastre avant le plan de masse.
+error-feature-not-found = L'élément de terrain « { $feature_id } » n'existe pas.
 error-cadastre-unreachable = Le service du cadastre ({ $service }) ne répond pas : vérifiez la connexion à Internet, puis réessayez.
 error-invalid-length = Valeur « { $text } » illisible : tape une longueur positive ou un calcul simple, par exemple 350-7 ou 120/2.
 error-phase-not-applicable = L'objet « { $object_id } » ne porte pas de phase ici : une pièce suit ses murs, un plancher lié au niveau ou à une pièce ne se supprime pas.
@@ -172,6 +174,7 @@ error-unknown-trade = L'outil « { $tool } » de la commande « { $command } » 
 error-unknown-icon = L'outil « { $tool } » de la commande « { $command } » déclare une icône absente du manifeste : « { $icon } ».
 error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande « { $command } »).
 error-tool-not-found = Aucun outil « { $tool } » au registre.
+error-tool-gesture-invalid = Le geste « { $gesture } » de l'outil « { $tool } » ne trouve pas ses champs dans la commande « { $command } ».
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
 
 # S25.10
