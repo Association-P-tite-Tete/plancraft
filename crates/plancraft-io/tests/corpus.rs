@@ -22,6 +22,7 @@ use serde_json::{json, Value};
 fn folder(format: &str) -> &str {
     match format {
         "plancraft" => "reference",
+        "ifc4_import" => "ifc",
         f => f,
     }
 }
@@ -279,6 +280,22 @@ fn summary(format: &str, path: &Path) -> Value {
             }
             Err(e) => json!({"error": format!("{e:?}")}),
         },
+        "ifc4_import" => match plancraft_io::ifc::read::read(&bytes, &mut |_, _| {}) {
+            Ok(i) => json!({
+                "schema": i.schema,
+                "mm_per_unit": i.mm_per_unit,
+                "storeys": i.storeys.iter().map(|s| json!({
+                    "elevation": round(s.elevation),
+                    "walls": s.walls.len(),
+                    "openings": s.walls.iter().map(|w| w.openings.len()).sum::<usize>(),
+                    "slabs": s.slabs.len(),
+                    "spaces": s.spaces.len(),
+                    "meshes": s.meshes.len(),
+                })).collect::<Vec<_>>(),
+                "by_class": i.report,
+            }),
+            Err(e) => json!({"error": format!("{e:?}")}),
+        },
         "pdf_underlay" => match underlay::sniff(&bytes) {
             Some(underlay::Kind::Pdf) => {
                 let pages = underlay::pdf_page_count(&bytes).unwrap();
@@ -446,6 +463,10 @@ fn generate() {
         r.ok("export.obj", json!({"path": "/plancraft-maison-plain-pied.obj"}));
         write("obj/plancraft-maison-plain-pied.obj", &r.written("/plancraft-maison-plain-pied.obj"));
         write("obj/plancraft-maison-plain-pied.mtl", &r.written("/plancraft-maison-plain-pied.mtl"));
+        // IFC : projet de référence à trois niveaux.
+        let mut c = reference::build("maison-r1-cave");
+        c.ok("export.ifc", json!({"path": "/m.ifc"}));
+        write("ifc/plancraft-maison-r1-cave.ifc", &c.written("/m.ifc"));
         r.ok(
             "view.export",
             json!({"view": "plan", "level_id": l, "format": "svg", "path": "/plan.svg", "scale": "1:50"}),
