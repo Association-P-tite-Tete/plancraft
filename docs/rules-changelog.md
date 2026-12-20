@@ -22,6 +22,13 @@ Les entrées antérieures au 2026-12-19 ont été reconstituées depuis l'histor
 ## 2026-12-19 — S18.5 NF C 15-100 du logement, relecture (#346)
 - `fr.electrical.circuits`, `fr.electrical.rooms`, `fr.electrical.dedicated`, `fr.electrical.installation` : trois périodes (avant A5, A5 à partir du 2015-11-28, série 2024 à partir du 2025-09-01), séjour à l'arrondi supérieur de S/4 (minimum 5 jusqu'à 28 m², au moins 7 au-delà), socles comptés un par un dès A5, petite cuisine à 3 prises, différentiels par circuit, éclairage 2024 selon les pièces principales, recharge de véhicule si prévue (guides publics consultés le 2026-12-19, norme non lue) ; restent `unverified`.
 
+## 2026-12-19 — S23.3 pack des projets sans pays (#337)
+- Pack `data/rules/zz/` (juridiction `ZZ`, alias `none`), recommandations d'ergonomie seulement
+  (`nature: practice`, sévérité `advice`) : `zz.ergonomics.corridor_width`,
+  `zz.ergonomics.door_clear_width`, `zz.ergonomics.door_height`, `zz.stairs.blondel`,
+  `zz.stairs.riser_height`, `zz.stairs.headroom` : ajoutées, chacune avec une source publique ou
+  `project_recommendation`.
+
 ## 2026-12-17 — S08.3 circuits et tableau électrique (#321)
 - `fr.electrical.circuits` : ajoutée, deux versions (avant et depuis le 2025-09-01), `unverified`
   (relecture humaine à faire, norme non lue par l'IA).
