@@ -103,6 +103,7 @@
     "import.ifc",
     "import.ifc.restore",
     "import.model",
+    "import.sh3d",
     "io.dwg.convert",
     "io.formats.list",
     "kitchen.appliance.delete",
