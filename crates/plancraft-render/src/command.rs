@@ -32,8 +32,8 @@ pub struct RenderInput {
     /// Document visé.
     pub doc: String,
     /// Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une
-    /// élévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1) ou
-    /// d'une autre vue ouverte.
+    /// élévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1),
+    /// d'un plan de masse (S20.3) ou d'une autre vue ouverte.
     #[serde(default = "plan")]
     pub view: String,
     /// Niveau ; par défaut celui de la vue (ou celui des objets cadrés). En 3D : seul ce niveau
@@ -362,6 +362,11 @@ impl Query<Workspace> for ViewRender {
         if let Some(s) = plancraft_commands::section::by_view(p, &input.view) {
             let (scene, bbox) = crate::section::section_scene(p, s)?;
             return self.render_drawing(scene, bbox, s.id, s.scale, [w.max(1), h.max(1)]);
+        }
+        // Plan de masse (S20.3) : son identifiant sert de vue.
+        if let Some(sp) = plancraft_commands::siteplan::by_view(p, &input.view) {
+            let (scene, bbox) = crate::siteplan::siteplan_scene(p, sp)?;
+            return self.render_drawing(scene, bbox, sp.id, sp.scale, [w.max(1), h.max(1)]);
         }
         // Schéma unifilaire d'un tableau (S08.3/REQ-07) : l'identifiant du tableau sert de vue.
         if let Some(x) = plancraft_commands::elec_circuit::by_view(p, &input.view) {
@@ -709,6 +714,10 @@ pub fn registry() -> Registry<Workspace> {
         .expect("export.pdf valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
         .expect("view.export valide");
+    reg.register_query(crate::hd::RenderImage::new(Adapter::Auto))
+        .expect("render.image valide");
+    reg.register_query(crate::hd::RenderPanorama::new(Adapter::Auto))
+        .expect("render.panorama valide");
     reg.register_query(crate::dxf::ExportDxf)
         .expect("export.dxf valide");
     reg.register_query(crate::export3d::ExportGltf)
@@ -746,6 +755,8 @@ pub const DESKTOP_ONLY: &[&str] = &[
     "export.dxf",
     "export.pdf",
     "proposal.preview",
+    "render.image",
+    "render.panorama",
     "variant.compare",
     "view.export",
     "view.render",

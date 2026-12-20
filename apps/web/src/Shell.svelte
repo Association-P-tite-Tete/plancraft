@@ -1,11 +1,12 @@
 <script>
   // Page de l'application navigateur (S14.2) : barre de fichiers, panneaux du bureau (barre
-  // d'outils, panneau latéral, barre d'état) autour de la vue plan dessinée dans un canevas.
+  // d'outils, rail des métiers, panneau latéral, barre d'état) autour de la vue plan dessinée
+  // dans un canevas.
   import { onMount } from "svelte";
   import App from "../../desktop/ui/src/App.svelte";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
 
-  let { backend, strings, gpu, files, projects = [], onopenstored } = $props();
+  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles } = $props();
   let t = $derived(translator(strings));
 
   let host = $state();
@@ -13,6 +14,11 @@
   let overlay = $state();
   let showStored = $state(false);
   let error = $state(null);
+  /** Dépôt en cours (S25.9) : texte de la zone surlignée, `null` hors survol. */
+  let dropping = $state(null);
+  /** Erreurs du dernier dépôt, une par fichier. */
+  let dropErrors = $state([]);
+  let dragDepth = 0;
 
   /** Pas de la molette (comme le bureau) et tolérance d'un clic, en pixels. */
   const WHEEL_STEP = 1.15;
@@ -79,6 +85,39 @@
     act("web_key", { key: e.key });
   }
 
+  /** Types qu'un dépôt importe dans le projet ouvert (le reste s'ouvre comme un projet). */
+  const IMPORT_TYPE = /^(image\/|application\/pdf|model\/)|dxf|dwg|obj/i;
+  const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes("Files");
+  function dragenter(e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth += 1;
+    const items = [...(e.dataTransfer.items ?? [])];
+    const opened = backend.raw("web_document") !== null;
+    const imports = opened && items.length > 0 && items.every((i) => IMPORT_TYPE.test(i.type));
+    dropping = imports ? t("drop-import") : t("drop-open");
+  }
+  function dragover(e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  }
+  function dragleave(e) {
+    if (!hasFiles(e)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) dropping = null;
+  }
+  async function drop(e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    dropping = null;
+    const results = await ondropfiles([...e.dataTransfer.files]);
+    dropErrors = results
+      .filter((r) => r.error)
+      .map((r) => t("drop-error", { name: r.name, message: r.error }));
+  }
+
   onMount(() => {
     const ro = new ResizeObserver(() => {
       const r = host.getBoundingClientRect();
@@ -130,7 +169,15 @@
   }
 </script>
 
-<div class="web" data-gpu={gpu ?? "none"}>
+<div
+  class="web"
+  data-gpu={gpu ?? "none"}
+  role="application"
+  ondragenter={dragenter}
+  ondragover={dragover}
+  ondragleave={dragleave}
+  ondrop={drop}
+>
   <header class="files" role="toolbar" aria-label={t("menu-file")}>
     <button type="button" data-file="new" onclick={() => act("ui_action", { name: "new" })}>{t("menu-file-new")}</button>
     <button type="button" data-file="open" onclick={() => files("open")}>{t("menu-file-open")}</button>
@@ -154,6 +201,7 @@
     </ul>
   {/if}
   <div class="toolbar"><App panel="toolbar" /></div>
+  <nav class="rail"><App panel="rail" /></nav>
   <main bind:this={host} class="view">
     {#if !gpu}
       <p class="nogpu" role="alert" data-no-gpu>{t("web-no-gpu")}</p>
@@ -170,6 +218,17 @@
     ></canvas>
     <canvas bind:this={overlay} class="overlay" aria-hidden="true"></canvas>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if dropping}<div class="dropzone" data-dropzone>{dropping}</div>{/if}
+    {#if dropErrors.length}
+      <ul class="drop-errors">
+        {#each dropErrors as message, i (i)}
+          <li role="alert" data-drop-error>
+            {message}
+            <button type="button" aria-label="×" onclick={() => (dropErrors = dropErrors.filter((_, j) => j !== i))}>×</button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
   </main>
   <aside class="side"><App panel="side" /></aside>
   <footer class="status"><App panel="status" /></footer>
@@ -178,9 +237,9 @@
 <style>
   .web {
     display: grid;
-    grid-template-columns: 1fr 320px;
+    grid-template-columns: 220px 1fr 320px;
     grid-template-rows: auto 44px 1fr 26px;
-    grid-template-areas: "files files" "toolbar toolbar" "view side" "status status";
+    grid-template-areas: "files files files" "toolbar toolbar toolbar" "rail view side" "status status status";
     height: 100vh;
   }
   .files { grid-area: files; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
@@ -188,6 +247,7 @@
   .stored { position: absolute; top: 40px; left: 8px; z-index: 2; margin: 0; padding: 6px; list-style: none; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); min-width: 240px; }
   .muted { color: var(--muted); padding: 4px 6px; }
   .toolbar { grid-area: toolbar; }
+  .rail { grid-area: rail; min-height: 0; overflow: auto; }
   .view { grid-area: view; position: relative; overflow: hidden; min-width: 0; min-height: 0; }
   .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
   .overlay { pointer-events: none; }
@@ -195,4 +255,8 @@
   .side { grid-area: side; min-height: 0; overflow: hidden; }
   .status { grid-area: status; }
   .error { position: absolute; bottom: 4px; left: 8px; z-index: 1; }
+  .dropzone { position: absolute; inset: 8px; z-index: 3; display: grid; place-items: center; border: 2px dashed var(--accent, var(--line)); border-radius: var(--radius-medium); background: color-mix(in srgb, var(--paper) 80%, transparent); font-size: 20px; font-weight: 600; pointer-events: none; }
+  .drop-errors { position: absolute; top: 8px; right: 8px; z-index: 3; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-width: 60%; }
+  .drop-errors li { display: flex; gap: 8px; align-items: start; padding: 6px 8px; background: var(--paper); border: 1px solid var(--warn); border-radius: var(--radius-medium); }
+  .drop-errors button { border: 0; background: none; cursor: pointer; }
 </style>

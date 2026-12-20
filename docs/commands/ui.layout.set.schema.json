@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Enregistre la disposition des panneaux ; préférence de l'utilisateur, hors du projet.",
+  "errors": [
+    "command_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Disposition des panneaux : ouverts par emplacement, onglet actif, tailles en pixels.",
+    "properties": {
+      "active": {
+        "additionalProperties": false,
+        "default": {},
+        "description": "Onglet actif par emplacement.",
+        "properties": {
+          "bottom": {
+            "type": "string"
+          },
+          "left": {
+            "type": "string"
+          },
+          "right": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "x-plancraft-mode": "simple"
+      },
+      "sizes": {
+        "additionalProperties": false,
+        "default": {},
+        "description": "Taille de chaque emplacement, en pixels.",
+        "properties": {
+          "bottom": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "left": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "right": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "x-plancraft-mode": "simple"
+      },
+      "slots": {
+        "additionalProperties": false,
+        "description": "Panneaux ouverts par emplacement, dans l'ordre des onglets.",
+        "properties": {
+          "bottom": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "left": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "right": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "slots"
+    ],
+    "title": "Layout",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Disposition des panneaux : ouverts par emplacement, onglet actif, tailles en pixels.",
+    "properties": {
+      "active": {
+        "additionalProperties": false,
+        "default": {},
+        "description": "Onglet actif par emplacement.",
+        "properties": {
+          "bottom": {
+            "type": "string"
+          },
+          "left": {
+            "type": "string"
+          },
+          "right": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "sizes": {
+        "additionalProperties": false,
+        "default": {},
+        "description": "Taille de chaque emplacement, en pixels.",
+        "properties": {
+          "bottom": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "left": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "right": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "slots": {
+        "additionalProperties": false,
+        "description": "Panneaux ouverts par emplacement, dans l'ordre des onglets.",
+        "properties": {
+          "bottom": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "left": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "right": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "required": [
+      "slots"
+    ],
+    "title": "Layout",
+    "type": "object"
+  },
+  "title": "ui.layout.set"
+}

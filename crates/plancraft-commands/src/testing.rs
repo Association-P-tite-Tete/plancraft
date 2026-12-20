@@ -202,7 +202,32 @@ impl Mutation<Workspace> for TestConfirm {
 }
 
 /// Ajoute les commandes de test au registre.
+/// Entrée de `test.panic`.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PanicInput {
+    /// Message de la panne (le rapport d'incident doit le nettoyer, S25.10/REQ-07).
+    #[serde(default)]
+    pub message: String,
+}
+
+/// `test.panic` : provoque une panne du programme, pour essayer le rapport d'incident
+/// (S25.10/REQ-06).
+pub struct TestPanic;
+impl CommandInfo for TestPanic {
+    type Input = PanicInput;
+    type Output = serde_json::Value;
+    const NAME: &'static str = "test.panic";
+    const SUMMARY_KEY: &'static str = "test-panic-summary";
+}
+impl crate::Session<Workspace> for TestPanic {
+    fn run(&self, input: PanicInput, _: &mut Workspace) -> Result<serde_json::Value, CommandError> {
+        panic!("test.panic : {}", input.message);
+    }
+}
+
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_session(TestPanic)?;
     reg.register_mutation(TestLongTask)?;
     reg.register_mutation(TestConfirm)
 }
