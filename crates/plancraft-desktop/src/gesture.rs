@@ -306,6 +306,11 @@ pub fn fill(
     let mut out = Map::new();
     let names: Vec<&str> = fills.iter().map(String::as_str).collect();
     match (gesture, names.as_slice()) {
+        (Gesture::Host, [id]) => {
+            if let Some(h) = host {
+                out.insert((*id).to_owned(), json!(h.id));
+            }
+        }
         (Gesture::Host, [id, offset]) => {
             if let Some(h) = host {
                 out.insert((*id).to_owned(), json!(h.id));

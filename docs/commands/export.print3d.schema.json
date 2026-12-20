@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Exporte une maquette imprimable de la maison en STL binaire ou en 3MF, à l'échelle choisie : un objet fermé par niveau et par toiture, parois trop fines épaissies et signalées.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "io_error",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "Print3dFormat": {
+        "description": "Format du fichier écrit.",
+        "oneOf": [
+          {
+            "const": "stl",
+            "description": "STL binaire : tous les objets dans un seul maillage de fichier.",
+            "type": "string"
+          },
+          {
+            "const": "3mf",
+            "description": "3MF (spécification Core) : un objet par niveau et par toiture.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "format": {
+        "$ref": "#/$defs/Print3dFormat",
+        "x-plancraft-mode": "simple"
+      },
+      "levels": {
+        "description": "Niveaux exportés ; par défaut tous.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "min_wall_mm": {
+        "description": "Épaisseur imprimable minimale, en mm de maquette ; 1 mm par défaut. Une paroi plus fine\nest épaissie et signalée.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier écrit (`.stl` ou `.3mf`).",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "scale": {
+        "description": "Échelle de maquette : 100 pour le 1:100.",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "path",
+      "format",
+      "scale"
+    ],
+    "title": "Print3dInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Print3dObject": {
+        "description": "Objet de la maquette.",
+        "properties": {
+          "kind": {
+            "description": "`level` (murs et planchers) ou `roof` (toitures du niveau).",
+            "type": "string"
+          },
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Nom écrit dans le fichier.",
+            "type": "string"
+          },
+          "size_mm": {
+            "description": "Dimensions de l'objet imprimé `[x, y, z]`, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "triangles": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "level_id",
+          "kind",
+          "triangles",
+          "size_mm"
+        ],
+        "type": "object"
+      },
+      "Print3dWarning": {
+        "description": "Paroi épaissie pour rester imprimable (REQ-05).",
+        "properties": {
+          "code": {
+            "description": "`thickened`.",
+            "type": "string"
+          },
+          "from_mm": {
+            "description": "Épaisseur imprimée d'origine et retenue, en mm de maquette.",
+            "format": "double",
+            "type": "number"
+          },
+          "object_id": {
+            "description": "Mur ou plancher en cause.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "to_mm": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "code",
+          "object_id",
+          "from_mm",
+          "to_mm"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "objects": {
+        "items": {
+          "$ref": "#/$defs/Print3dObject"
+        },
+        "type": "array"
+      },
+      "path": {
+        "type": "string"
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/Print3dWarning"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "path",
+      "objects"
+    ],
+    "title": "Print3dOutput",
+    "type": "object"
+  },
+  "title": "export.print3d"
+}

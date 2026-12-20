@@ -9,6 +9,8 @@
 #![cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
 
 pub mod annotation;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod app;
 pub mod command;
 pub mod dimension;
 #[cfg(not(target_arch = "wasm32"))]
@@ -35,6 +37,8 @@ pub mod object;
 pub mod pdf;
 pub mod phase;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod print3d;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod proposal;
 pub mod room_label;
 pub mod scene;
@@ -42,6 +46,7 @@ pub mod schedule;
 pub mod section;
 pub mod sheet;
 pub mod site;
+pub mod siteplan;
 pub mod svg;
 pub mod takeoff;
 pub mod text;

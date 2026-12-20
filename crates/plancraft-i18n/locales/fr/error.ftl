@@ -6,12 +6,14 @@ error-invalid-command-name = Le nom de commande « { $name } » est invalide : i
 error-invalid-input = Entrée invalide pour la commande « { $command } » (champ « { $field } »).
 error-invalid-output = La commande « { $command } » a produit une sortie invalide.
 error-template-not-found = Le gabarit « { $template_id } » n'existe pas.
+error-sample-unavailable = Le projet d'exemple n'est pas disponible ({ $detail }).
 error-invalid-project = Le fichier de projet est invalide (champ « { $field } »).
 error-schema-too-new = Ce projet a été enregistré par une version plus récente de PlanCraft (format { $found }, version prise en charge : { $supported }).
 error-doc-not-found = Le document « { $doc } » n'est pas ouvert.
 error-file-not-found = Le fichier « { $path } » est introuvable.
 error-file-corrupted = Le fichier « { $path } » est endommagé : il ne peut pas être ouvert.
 error-io-error = Erreur d'accès au fichier « { $path } ».
+error-export-too-large = Le fichier dépasserait { $max_bytes } octets ({ $bytes } octets), même avec les textures réduites au plus petit.
 error-path-required = Indiquez le fichier où enregistrer le projet.
 error-asset-too-large = La ressource est trop grosse ({ $size } octets, maximum { $max }).
 error-unsupported-media-type = Type de fichier non pris en charge : { $media_type }.
@@ -88,6 +90,8 @@ error-parcel-not-found = { $source ->
     [cadastre] Aucune parcelle du cadastre ne correspond à « { $query } ».
    *[other] Le projet n'a pas de parcelle.
 }
+error-parcel-missing = Le projet n'a pas de parcelle : dessinez-la ou importez-la du cadastre avant le plan de masse.
+error-feature-not-found = L'élément de terrain « { $feature_id } » n'existe pas.
 error-cadastre-unreachable = Le service du cadastre ({ $service }) ne répond pas : vérifiez la connexion à Internet, puis réessayez.
 error-invalid-length = Valeur « { $text } » illisible : tape une longueur positive ou un calcul simple, par exemple 350-7 ou 120/2.
 error-phase-not-applicable = L'objet « { $object_id } » ne porte pas de phase ici : une pièce suit ses murs, un plancher lié au niveau ou à une pièce ne se supprime pas.
@@ -174,6 +178,18 @@ error-tool-duplicate = L'outil « { $id } » est déclaré deux fois (commande �
 error-tool-not-found = Aucun outil « { $tool } » au registre.
 error-tool-gesture-invalid = Le geste « { $gesture } » de l'outil « { $tool } » ne trouve pas ses champs dans la commande « { $command } ».
 error-category-mismatch = Catégories différentes : « { $source } » ne peut pas être remplacé par « { $target } ».
+error-issue-not-found = La remarque « { $issue_id } » n'existe pas.
+error-viewpoint-not-found = Le point de vue « { $viewpoint_id } » n'existe pas dans cette remarque.
+error-invalid-bcf = Fichier BCF illisible : { $detail }
+error-tab-not-found = L'onglet « { $tab_id } » n'est pas ouvert.
+error-tab-not-closable = L'onglet du plan ne se ferme pas.
+error-invalid-sh3d = Fichier .sh3d illisible : { $detail }
+error-unknown-method = La méthode « { $method } » n'existe pas dans le pack du projet (méthodes : { $allowed }).
+
+# Codes déclarés sans message jusqu'au contrôle de complétude du registre (S26.5).
+error-anchor-not-found = L'accroche de cote « { $field } » ne désigne aucun objet de la vue.
+error-dimension-not-found = La cote « { $dimension_id } » n'existe pas.
+error-unsupported-view = La vue « { $view } » ne s'exporte pas au format { $format }.
 
 # S25.10
 error-recovery-not-found = Aucune récupération pour le projet « { $project_id } ».
@@ -182,3 +198,6 @@ error-recovery-unreadable = La récupération du projet ne peut pas être lue ; 
 # S25.9
 error-format-unknown = Format de « { $name } » non reconnu : ce fichier ne peut être ni ouvert ni importé.
 error-format-not-supported = « { $name } » est au format { $format_id }, que PlanCraft ne sait pas encore lire.
+
+# S25.2
+error-storage-failed = Les préférences ne peuvent pas être enregistrées dans « { $path } ».

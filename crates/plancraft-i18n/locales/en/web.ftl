@@ -9,3 +9,4 @@ web-no-gpu = This browser offers neither WebGPU nor WebGL2: the plan view cannot
 web-view = Plan view
 web-error-argument = Missing or invalid argument: { $name }
 web-error-call = Unknown call: { $name }
+web-close = Close
