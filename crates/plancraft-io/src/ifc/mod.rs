@@ -51,6 +51,7 @@ pub enum Category {
     Lining,
     Roof,
     Railing,
+    Covering,
     Furniture,
     Sanitary,
     Electrical,
@@ -58,7 +59,7 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Category; 13] = [
+    pub const ALL: [Category; 14] = [
         Category::Wall,
         Category::Slab,
         Category::Door,
@@ -68,6 +69,7 @@ impl Category {
         Category::Lining,
         Category::Roof,
         Category::Railing,
+        Category::Covering,
         Category::Furniture,
         Category::Sanitary,
         Category::Electrical,
@@ -204,7 +206,12 @@ impl Writer<'_> {
     }
 
     /// Forme d'un solide extrudé vers le haut de `depth` depuis `z0`.
-    fn extrusion(&mut self, rings: &[Vec<[f64; 2]>], z0: f64, depth: f64) -> Option<Ref> {
+    pub(super) fn extrusion(
+        &mut self,
+        rings: &[Vec<[f64; 2]>],
+        z0: f64,
+        depth: f64,
+    ) -> Option<Ref> {
         if depth <= 0.0 {
             return None;
         }

@@ -591,6 +591,10 @@ fn equip(t: &mut T) -> String {
         "room.update",
         json!({"room_id": kitchen, "name": "Cuisine", "usage": "kitchen"}),
     );
+    t.ok(
+        "dropceiling.create",
+        json!({"room_id": kitchen, "height": 2100}),
+    );
     kitchen
 }
 
@@ -655,6 +659,7 @@ fn s12_19_export_complet() {
     let c = &out["counts"];
     assert_eq!(c["roof"], 1);
     assert_eq!(c["railing"], 1);
+    assert_eq!(c["covering"], 1);
     assert_eq!(c["furniture"], 7);
     assert_eq!(c["sanitary"], 3);
     assert_eq!(c["electrical"], 4);

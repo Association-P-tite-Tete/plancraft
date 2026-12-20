@@ -361,6 +361,27 @@ impl Writer<'_> {
                 out.push((o.point, r));
             }
         }
+        if self.include.contains(&Category::Covering) {
+            for c in &level.drop_ceilings {
+                let Some(outer) = c.polygon.first().filter(|r| r.len() >= 3) else {
+                    continue;
+                };
+                let at = centroid(outer);
+                let shape = self.extrusion(&c.polygon, c.height, c.thickness);
+                let pl = self.local(Some(place), [0.0; 3]);
+                let r = self.product(
+                    "IFCCOVERING",
+                    gid(c.id),
+                    "Faux-plafond",
+                    None,
+                    pl,
+                    shape,
+                    "CEILING",
+                );
+                self.count(Category::Covering);
+                out.push((at, r));
+            }
+        }
         if self.include.contains(&Category::Furniture) {
             for c in &level.cabinets {
                 let pl = self.turned(place, [c.point[0], c.point[1], c.elevation], c.rotation_deg);

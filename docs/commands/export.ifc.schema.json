@@ -22,6 +22,7 @@
           "lining",
           "roof",
           "railing",
+          "covering",
           "furniture",
           "sanitary",
           "electrical",
@@ -105,6 +106,11 @@
         "additionalProperties": false,
         "description": "Objets écrits par catégorie (S12.19).",
         "properties": {
+          "covering": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
           "door": {
             "format": "uint",
             "minimum": 0,
