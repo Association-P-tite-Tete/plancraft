@@ -166,6 +166,190 @@
     "textures": 0,
     "triangles": 630
   },
+  "ifc/buildingsmart-simple-scene-ifc4.ifc": {
+    "by_class": {
+      "IFCBUILDINGELEMENTPROXY": {
+        "meshed": 3,
+        "read": 3,
+        "rebuilt": 0,
+        "skipped": 0
+      },
+      "IFCCHIMNEY": {
+        "meshed": 0,
+        "read": 1,
+        "rebuilt": 0,
+        "skipped": 1
+      },
+      "IFCFURNITURE": {
+        "meshed": 1,
+        "read": 1,
+        "rebuilt": 0,
+        "skipped": 0
+      },
+      "IFCROOF": {
+        "meshed": 0,
+        "read": 1,
+        "rebuilt": 0,
+        "skipped": 1
+      },
+      "IFCSLAB": {
+        "meshed": 2,
+        "read": 3,
+        "rebuilt": 1,
+        "skipped": 0
+      },
+      "IFCSPACE": {
+        "meshed": 0,
+        "read": 2,
+        "rebuilt": 2,
+        "skipped": 0
+      },
+      "IFCWALL": {
+        "meshed": 0,
+        "read": 4,
+        "rebuilt": 4,
+        "skipped": 0
+      }
+    },
+    "mm_per_unit": 1.0,
+    "schema": "IFC4",
+    "storeys": [
+      {
+        "elevation": 0.0,
+        "meshes": 6,
+        "openings": 0,
+        "slabs": 1,
+        "spaces": 2,
+        "walls": 4
+      }
+    ]
+  },
+  "ifc/buildingsmart-simple-scene-ifc4x3.ifc": {
+    "by_class": {
+      "IFCBUILDINGELEMENTPROXY": {
+        "meshed": 2,
+        "read": 2,
+        "rebuilt": 0,
+        "skipped": 0
+      },
+      "IFCCHIMNEY": {
+        "meshed": 0,
+        "read": 1,
+        "rebuilt": 0,
+        "skipped": 1
+      },
+      "IFCEARTHWORKSFILL": {
+        "meshed": 1,
+        "read": 1,
+        "rebuilt": 0,
+        "skipped": 0
+      },
+      "IFCFURNITURE": {
+        "meshed": 1,
+        "read": 1,
+        "rebuilt": 0,
+        "skipped": 0
+      },
+      "IFCROOF": {
+        "meshed": 0,
+        "read": 1,
+        "rebuilt": 0,
+        "skipped": 1
+      },
+      "IFCSLAB": {
+        "meshed": 2,
+        "read": 3,
+        "rebuilt": 1,
+        "skipped": 0
+      },
+      "IFCSPACE": {
+        "meshed": 0,
+        "read": 2,
+        "rebuilt": 2,
+        "skipped": 0
+      },
+      "IFCWALL": {
+        "meshed": 0,
+        "read": 4,
+        "rebuilt": 4,
+        "skipped": 0
+      }
+    },
+    "mm_per_unit": 1.0,
+    "schema": "IFC4X3_ADD2",
+    "storeys": [
+      {
+        "elevation": 0.0,
+        "meshes": 6,
+        "openings": 0,
+        "slabs": 1,
+        "spaces": 2,
+        "walls": 4
+      }
+    ]
+  },
+  "ifc/plancraft-maison-r1-cave.ifc": {
+    "by_class": {
+      "IFCDOOR": {
+        "meshed": 0,
+        "read": 6,
+        "rebuilt": 6,
+        "skipped": 0
+      },
+      "IFCSLAB": {
+        "meshed": 0,
+        "read": 3,
+        "rebuilt": 3,
+        "skipped": 0
+      },
+      "IFCSPACE": {
+        "meshed": 0,
+        "read": 6,
+        "rebuilt": 6,
+        "skipped": 0
+      },
+      "IFCWALL": {
+        "meshed": 0,
+        "read": 15,
+        "rebuilt": 15,
+        "skipped": 0
+      },
+      "IFCWINDOW": {
+        "meshed": 0,
+        "read": 6,
+        "rebuilt": 6,
+        "skipped": 0
+      }
+    },
+    "mm_per_unit": 1.0,
+    "schema": "IFC4",
+    "storeys": [
+      {
+        "elevation": -2400.0,
+        "meshes": 0,
+        "openings": 1,
+        "slabs": 1,
+        "spaces": 1,
+        "walls": 4
+      },
+      {
+        "elevation": 0.0,
+        "meshes": 0,
+        "openings": 5,
+        "slabs": 1,
+        "spaces": 2,
+        "walls": 5
+      },
+      {
+        "elevation": 2700.0,
+        "meshes": 0,
+        "openings": 6,
+        "slabs": 1,
+        "spaces": 3,
+        "walls": 6
+      }
+    ]
+  },
   "obj/cube-quadrangles.obj": {
     "bbox_mm": [
       0.0,
@@ -315,5 +499,34 @@
     "room_area_m2": 143.63,
     "rooms": 6,
     "walls": 15
+  },
+  "sh3d/atelier-mur-courbe.sh3d": {
+    "doors_windows": 2,
+    "furniture": 0,
+    "ignored": {
+      "dimensionLine": 1,
+      "label": 1
+    },
+    "levels": 1,
+    "rooms": 1,
+    "walls": 5
+  },
+  "sh3d/maison-deux-niveaux.sh3d": {
+    "doors_windows": 10,
+    "furniture": 3,
+    "ignored": {
+      "label": 1
+    },
+    "levels": 2,
+    "rooms": 5,
+    "walls": 12
+  },
+  "sh3d/studio-sans-niveau.sh3d": {
+    "doors_windows": 0,
+    "furniture": 3,
+    "ignored": {},
+    "levels": 0,
+    "rooms": 1,
+    "walls": 4
   }
 }

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<!-- Vue du projet PlanCraft dans un client IA (S02.8, extension MCP Apps).
+     Aucune ressource extérieure (REQ-08) : ni réseau, ni police, ni script chargé.
+     Tout passe par les outils MCP du serveur, relayés par le client (REQ-06) :
+     view.render, view.plan.pick, view.3d.pick, view.3d.orbit, selection.set.
+     Les textes viennent des catalogues (clés mcp-app-*), injectés par le serveur. -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark; --fg: #1d232a; --bg: #ffffff; --muted: #5b6672; --accent: #1f6feb; --line: #d0d7de; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e6edf3; --bg: #0d1117; --muted: #8b949e; --accent: #4493f8; --line: #30363d; } }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 14px; font-weight: 600; margin: 0; flex: 1; }
+  button { font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+  button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  #stage { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #fff; user-select: none; }
+  #stage img { width: 100%; height: 100%; display: block; object-fit: contain; cursor: crosshair; }
+  #stage.orbit img { cursor: grab; }
+  footer { padding: 6px 8px; color: var(--muted); min-height: 1.4em; border-top: 1px solid var(--line); }
+  #status[data-kind="selected"] { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <button id="mode-plan" type="button" aria-pressed="true"></button>
+  <button id="mode-3d" type="button" aria-pressed="false"></button>
+</header>
+<div id="stage"><img id="view" alt=""></div>
+<footer><span id="status"></span></footer>
+<script id="texts" type="application/json">__PLANCRAFT_TEXTS__</script>
+<script>
+"use strict";
+(function () {
+  var T = JSON.parse(document.getElementById("texts").textContent);
+  function text(key, params) {
+    var s = T[key] || key;
+    Object.keys(params || {}).forEach(function (k) { s = s.split("{" + k + "}").join(params[k]); });
+    return s;
+  }
+
+  // --- Dialogue JSON-RPC avec le client par postMessage (MCP Apps) -------------------------
+  var nextId = 1;
+  var pending = {};
+  function request(method, params) {
+    var id = nextId++;
+    return new Promise(function (resolve, reject) {
+      pending[id] = { resolve: resolve, reject: reject };
+      window.parent.postMessage({ jsonrpc: "2.0", id: id, method: method, params: params || {} }, "*");
+    });
+  }
+  function notify(method, params) {
+    window.parent.postMessage({ jsonrpc: "2.0", method: method, params: params || {} }, "*");
+  }
+  window.addEventListener("message", function (event) {
+    if (event.source !== window.parent) return;
+    var m = event.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.id !== undefined && pending[m.id] && !m.method) {
+      var p = pending[m.id];
+      delete pending[m.id];
+      if (m.error) p.reject(new Error(m.error.message || "erreur")); else p.resolve(m.result);
+      return;
+    }
+    if (m.method === "ui/notifications/tool-input") onArguments(m.params && m.params.arguments);
+    else if (m.method === "ui/notifications/tool-result") onResult(m.params);
+    else if (m.method === "ui/resource-teardown" && m.id !== undefined) {
+      window.parent.postMessage({ jsonrpc: "2.0", id: m.id, result: {} }, "*");
+    } else if (m.method === "ping" && m.id !== undefined) {
+      window.parent.postMessage({ jsonrpc: "2.0", id: m.id, result: {} }, "*");
+    }
+  });
+
+  // Appel d'un outil du serveur ; renvoie son contenu structuré, ou une erreur lisible.
+  function tool(name, args) {
+    return request("tools/call", { name: name, arguments: args }).then(function (r) {
+      var out = (r && r.structuredContent) || {};
+      if (r && r.isError) {
+        var e = out.error || {};
+        throw new Error(e.message || e.code || name);
+      }
+      return out;
+    });
+  }
+
+  // --- État de la vue --------------------------------------------------------------------
+  var state = { doc: null, mode: "plan", level: null, size: [1024, 768] };
+  var img = document.getElementById("view");
+  var stage = document.getElementById("stage");
+  var status = document.getElementById("status");
+  function show(message, kind) { status.textContent = message; status.dataset.kind = kind || ""; }
+
+  document.getElementById("title").textContent = text("mcp-app-title");
+  var bPlan = document.getElementById("mode-plan");
+  var b3d = document.getElementById("mode-3d");
+  bPlan.textContent = text("mcp-app-mode-plan");
+  b3d.textContent = text("mcp-app-mode-3d");
+  show(text("mcp-app-waiting"));
+
+  function setMode(mode) {
+    state.mode = mode === "3d" ? "3d" : "plan";
+    bPlan.setAttribute("aria-pressed", String(state.mode === "plan"));
+    b3d.setAttribute("aria-pressed", String(state.mode === "3d"));
+    stage.classList.toggle("orbit", state.mode === "3d");
+  }
+  bPlan.addEventListener("click", function () { setMode("plan"); render(); });
+  b3d.addEventListener("click", function () { setMode("3d"); render(); });
+
+  function onArguments(args) {
+    if (!args || !args.doc) return;
+    state.doc = args.doc;
+    if (args.level_id) state.level = args.level_id;
+    setMode(args.mode);
+    render();
+  }
+  function onResult(result) {
+    var out = result && result.structuredContent;
+    if (!out || !out.doc) return;
+    var changed = out.doc !== state.doc || (out.mode || "plan") !== state.mode;
+    state.doc = out.doc;
+    if (out.level_id) state.level = out.level_id;
+    setMode(out.mode);
+    if (changed || !img.src) render();
+  }
+
+  // Taille de l'image : la largeur affichée, en pixels réels, au plus 1 600.
+  function size() {
+    var ratio = window.devicePixelRatio || 1;
+    var w = Math.max(320, Math.min(1600, Math.round(stage.clientWidth * ratio)));
+    return [w, Math.round(w * 3 / 4)];
+  }
+
+  var rendering = null;
+  function render() {
+    if (!state.doc) return Promise.resolve();
+    state.size = size();
+    var args = { doc: state.doc, view: state.mode, width: state.size[0], height: state.size[1] };
+    if (state.level) args.level_id = state.level;
+    show(text("mcp-app-loading"));
+    rendering = tool("view.render", args).then(function (out) {
+      img.src = "data:image/png;base64," + out.png_base64;
+      show(text(state.mode === "3d" ? "mcp-app-hint-3d" : "mcp-app-hint-plan"));
+      notify("ui/notifications/size-changed", {
+        width: document.documentElement.scrollWidth,
+        height: document.documentElement.scrollHeight
+      });
+    }).catch(function (e) { show(text("mcp-app-error", { message: e.message }), "error"); });
+    return rendering;
+  }
+
+  // Pixel de l'image sous le pointeur (l'image est mise à l'échelle sans déformation).
+  function pixel(event) {
+    var r = img.getBoundingClientRect();
+    var k = Math.min(r.width / state.size[0], r.height / state.size[1]);
+    var ox = (r.width - state.size[0] * k) / 2;
+    var oy = (r.height - state.size[1] * k) / 2;
+    return [(event.clientX - r.left - ox) / k, (event.clientY - r.top - oy) / k];
+  }
+
+  // Sélection : objet sous le pixel, sélection partagée, puis contexte de l'agent (REQ-05).
+  function select(px) {
+    var args = { doc: state.doc, pixel: px, viewport: state.size };
+    var pick;
+    if (state.mode === "3d") {
+      pick = tool("view.3d.pick", args);
+    } else {
+      args.view = "plan";
+      if (state.level) args.level_id = state.level;
+      pick = tool("view.plan.pick", args);
+    }
+    return pick.then(function (hit) {
+      if (!hit.object_id) { show(text("mcp-app-nothing")); return; }
+      return tool("selection.set", { doc: state.doc, object_ids: [hit.object_id] }).then(function (sel) {
+        var first = (sel.selection || [])[0] || {};
+        var category = first.category || hit.category || hit.part || "";
+        var params = { id: hit.object_id, category: category };
+        show(text("mcp-app-selected", params), "selected");
+        return request("ui/update-model-context", {
+          content: [{ type: "text", text: text("mcp-app-context", params) }],
+          structuredContent: {
+            plancraft_selection: { doc: state.doc, object_id: hit.object_id, category: category }
+          }
+        }).catch(function () { /* client qui refuse le contexte : la sélection reste faite */ });
+      });
+    }).catch(function (e) { show(text("mcp-app-error", { message: e.message }), "error"); });
+  }
+
+  // Clic : sélection ; glisser en 3D : orbite autour du point visé (REQ-04).
+  var down = null;
+  img.addEventListener("pointerdown", function (e) {
+    down = { x: e.clientX, y: e.clientY };
+    img.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  img.addEventListener("pointerup", function (e) {
+    if (!down || !state.doc) { down = null; return; }
+    var dx = e.clientX - down.x, dy = e.clientY - down.y;
+    down = null;
+    if (Math.abs(dx) + Math.abs(dy) < 4) { select(pixel(e)); return; }
+    if (state.mode !== "3d") return;
+    tool("view.3d.orbit", { doc: state.doc, yaw_deg: -dx * 0.4, pitch_deg: dy * 0.3 })
+      .then(render)
+      .catch(function (err) { show(text("mcp-app-error", { message: err.message }), "error"); });
+  });
+
+  // Poignée de main de l'extension, puis attente des arguments de l'outil.
+  request("ui/initialize", {
+    protocolVersion: "2026-01-26",
+    appInfo: { name: "plancraft-view", version: "1" },
+    clientInfo: { name: "plancraft-view", version: "1" },
+    appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
+    capabilities: {}
+  }).then(function () {
+    notify("ui/notifications/initialized", {});
+  }).catch(function (e) { show(text("mcp-app-error", { message: e.message }), "error"); });
+})();
+</script>
+</body>
+</html>

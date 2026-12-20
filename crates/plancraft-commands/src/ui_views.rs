@@ -14,7 +14,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::project::Workspace;
-use crate::{CommandError, CommandInfo, Query, Registry, Session};
+use crate::{CommandError, CommandInfo, Example, Query, Registry, Session};
 
 /// Identifiant de l'onglet du plan.
 pub const PLAN_TAB: &str = "plan";
@@ -230,6 +230,10 @@ impl CommandInfo for UiViewsList {
     const NAME: &'static str = "ui.views.list";
     const SUMMARY_KEY: &'static str = "ui-views-list-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{"tabs": [{"tab_id": "plan", "kind": "plan", "title": "Plan", "pane": "left"}], "split": false, "ratio": 0.5, "active": {"left": "plan"}}"#,
+    }];
 }
 impl Query<Workspace> for UiViewsList {
     fn run(&self, input: DocInput, ws: &Workspace) -> Result<ViewTabs, CommandError> {
@@ -274,6 +278,10 @@ impl CommandInfo for UiViewsOpen {
     const NAME: &'static str = "ui.views.open";
     const SUMMARY_KEY: &'static str = "ui-views-open-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "view_not_found", "invalid_input"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "view": {"kind": "3d"}}"#,
+        output: r#"{"tab_id": "3d", "title": "3D"}"#,
+    }];
 }
 impl Session<Workspace> for UiViewsOpen {
     fn run(&self, input: OpenInput, ws: &mut Workspace) -> Result<OpenOutput, CommandError> {
@@ -414,6 +422,10 @@ impl CommandInfo for UiViewsSplit {
     const NAME: &'static str = "ui.views.split";
     const SUMMARY_KEY: &'static str = "ui-views-split-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "invalid_input"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"doc": "doc-1", "split": true}"#,
+        output: r#"{"split": true, "ratio": 0.5}"#,
+    }];
 }
 impl Session<Workspace> for UiViewsSplit {
     fn run(&self, input: SplitInput, ws: &mut Workspace) -> Result<SplitOutput, CommandError> {

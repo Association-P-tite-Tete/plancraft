@@ -89,6 +89,14 @@ crates/plancraft-commands/src/saved_view.rs | nom vide
 crates/plancraft-commands/src/section.rs | identifiant déjà pris
 crates/plancraft-commands/src/section.rs | nom déjà pris
 crates/plancraft-commands/src/section.rs | profondeur positive attendue
+crates/plancraft-commands/src/sh3d.rs | coffee table
+crates/plancraft-commands/src/sh3d.rs | cuisinière
+crates/plancraft-commands/src/sh3d.rs | fenêtre
+crates/plancraft-commands/src/sh3d.rs | réfrigérateur
+crates/plancraft-commands/src/sh3d.rs | table basse
+crates/plancraft-commands/src/sh3d.rs | télé
+crates/plancraft-commands/src/sh3d.rs | étagère
+crates/plancraft-commands/src/sh3d.rs | évier
 crates/plancraft-commands/src/sheet.rs | cadre hors de la feuille
 crates/plancraft-commands/src/sheet.rs | cadre vide
 crates/plancraft-commands/src/sheet.rs | centre invalide
@@ -127,6 +135,8 @@ crates/plancraft-io/src/registry.rs | DWG (par conversion DXF)
 crates/plancraft-io/src/registry.rs | Exigences d'information IDS
 crates/plancraft-io/src/registry.rs | GPL-3.0 (outil externe, hors produit)
 crates/plancraft-io/src/registry.rs | IFC 4 ADD2 TC1, vue de référence
+crates/plancraft-io/src/registry.rs | IFC2X3 refusé
+crates/plancraft-io/src/registry.rs | IFCXML et IFCZIP
 crates/plancraft-io/src/registry.rs | Image PNG d'une vue
 crates/plancraft-io/src/registry.rs | MTL : couleur, transparence, rugosité (Pr), métal (Pm), texture de couleur (map_Kd)
 crates/plancraft-io/src/registry.rs | Modèle du projet (JSON)
@@ -145,15 +155,23 @@ crates/plancraft-io/src/registry.rs | Wavefront OBJ et MTL
 crates/plancraft-io/src/registry.rs | calques facultatifs du PDF : affichés tels que le document les règle
 crates/plancraft-io/src/registry.rs | classification par pays : aucun pack n'en fournit encore
 crates/plancraft-io/src/registry.rs | doublages exportés en objets génériques
+crates/plancraft-io/src/registry.rs | découpes booléennes : emprise de l'opérande principal
 crates/plancraft-io/src/registry.rs | escaliers sans forme
+crates/plancraft-io/src/registry.rs | escaliers, toitures, réseaux : objets maillés
 crates/plancraft-io/src/registry.rs | export : binaire .glb seulement
+crates/plancraft-io/src/registry.rs | fichiers sans Home.xml (anciennes versions) refusés
 crates/plancraft-io/src/registry.rs | format ouvert (archive ZIP et Home.xml)
 crates/plancraft-io/src/registry.rs | gltf (lecture) ; écrivain du projet
 crates/plancraft-io/src/registry.rs | import : ni animations, ni peaux, ni extensions KHR ; texture de couleur seule
 crates/plancraft-io/src/registry.rs | import : objets de bibliothèque (pas de scène)
 crates/plancraft-io/src/registry.rs | import : objets de bibliothèque (pas de scène), maillages triangulés
 crates/plancraft-io/src/registry.rs | lecture et écriture
+crates/plancraft-io/src/registry.rs | lignes, cotes, textes, caméras, escaliers et toitures non repris
+crates/plancraft-io/src/registry.rs | modèles 3D et textures du fichier (licences inconnues) : meubles remplacés
+crates/plancraft-io/src/registry.rs | murs courbes ou en L : objets maillés
+crates/plancraft-io/src/registry.rs | murs courbes ramenés à leur corde, murs en pente à leur plus grande hauteur
 crates/plancraft-io/src/registry.rs | outil externe appelé en processus séparé, jamais lié : dwg2dxf et dxf2dwg de LibreDWG ou convertisseur déjà installé
+crates/plancraft-io/src/registry.rs | profils paramétrés autres que rectangle et cercle (I, L, T, U…) : objet ignoré
 crates/plancraft-io/src/registry.rs | prévu
 crates/plancraft-io/src/registry.rs | selon l'outil de conversion
 crates/plancraft-io/src/registry.rs | tobj (lecture) ; écrivain du projet

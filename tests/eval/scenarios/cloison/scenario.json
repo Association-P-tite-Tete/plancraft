@@ -1,0 +1,58 @@
+{
+  "id": "cloison",
+  "title": "Séparer le séjour par une cloison",
+  "instructions": "Le projet ${doc} contient une pièce unique de 8 × 5 m (niveau ${level}). Sépare-la en deux pièces par une cloison 72/48 (72 mm d'épaisseur) parallèle au petit côté, avec une porte battante de 83 cm de large dans cette cloison.",
+  "requests_change": true,
+  "tools": ["wall.list", "opening.list", "room.list"],
+  "start": {
+    "setup": [
+      { "command": "wall.create", "input": { "level_id": "${level}", "points": [[0, 0], [8000, 0], [8000, 5000], [0, 5000]], "closed": true, "thickness": 200 } },
+      { "command": "room.list", "input": { "level_id": "${level}" }, "save": { "sejour": "rooms.0.room_id" } },
+      { "command": "room.update", "input": { "room_id": "${sejour}", "name": "Séjour", "usage": "living" } }
+    ]
+  },
+  "criteria": [
+    {
+      "id": "cloison-72",
+      "label": "Une cloison de 72 mm",
+      "command": "wall.list",
+      "select": "walls",
+      "where": { "thickness": 72 },
+      "agg": "count",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "id": "porte-83",
+      "label": "Une porte battante de 83 cm dans la cloison",
+      "command": "opening.list",
+      "input": { "wall_id": "${item}" },
+      "foreach": { "command": "wall.list", "select": "walls", "where": { "thickness": 72 }, "id": "wall_id" },
+      "select": "*.openings.*",
+      "where": { "width": { "op": "approx", "value": 830, "tolerance": 5 }, "kind": ["swing", "double_swing"] },
+      "agg": "count",
+      "op": "ge",
+      "value": 1
+    },
+    {
+      "id": "deux-pieces",
+      "label": "Deux pièces fermées",
+      "command": "room.list",
+      "select": "rooms",
+      "where": { "state": "closed" },
+      "agg": "count",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "id": "murs-exterieurs",
+      "label": "Les quatre murs extérieurs gardés",
+      "command": "wall.list",
+      "select": "walls",
+      "where": { "thickness": 200 },
+      "agg": "count",
+      "op": "eq",
+      "value": 4
+    }
+  ]
+}

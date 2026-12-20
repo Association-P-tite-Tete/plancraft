@@ -261,6 +261,7 @@ pub async fn guard(
     next: axum::middleware::Next,
 ) -> Response<Body> {
     let Some(token) = bearer(&req).map(str::to_owned) else {
+        drain(req).await;
         return unauthorized(verifier.config(), None);
     };
     let v = verifier.clone();
@@ -270,8 +271,20 @@ pub async fn guard(
         .unwrap_or_else(|e| Err(AuthError::new("internal_error", e.to_string())));
     match checked {
         Ok(_) => next.run(req).await,
-        Err(e) => unauthorized(verifier.config(), Some(&e)),
+        Err(e) => {
+            drain(req).await;
+            unauthorized(verifier.config(), Some(&e))
+        }
     }
+}
+
+/// Taille lue au plus d'un corps refusé.
+const DRAIN_LIMIT: usize = 64 * 1024;
+
+/// Lit le corps d'une requête refusée avant de répondre : fermer la connexion avec des octets non
+/// lus fait envoyer un RST par Windows, et le client perd la réponse 401 (erreur 10053).
+async fn drain(req: Request<Body>) {
+    let _ = axum::body::to_bytes(req.into_body(), DRAIN_LIMIT).await;
 }
 
 #[cfg(test)]

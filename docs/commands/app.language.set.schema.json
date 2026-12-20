@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Change la langue de l'interface, appliquée tout de suite et gardée dans les préférences de l'utilisateur (jamais dans le projet).",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "unknown_language"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "lang": {
+        "description": "Code de langue livrée (`fr`, `en`).",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "lang"
+    ],
+    "title": "SetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "lang": {
+        "description": "Langue désormais active.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "lang"
+    ],
+    "title": "SetOutput",
+    "type": "object"
+  },
+  "title": "app.language.set"
+}

@@ -89,6 +89,8 @@ pub enum PlacedView<'a> {
     Section(&'a Section),
     /// Schéma unifilaire d'un tableau électrique (S08.3), dessiné à l'échelle 1:1.
     Diagram(&'a plancraft_model::ElecPanel),
+    /// Plan de masse (S20.3).
+    SitePlan(&'a plancraft_model::SitePlan),
 }
 
 impl PlacedView<'_> {
@@ -99,6 +101,7 @@ impl PlacedView<'_> {
             Self::Elevation(e) => e.scale,
             Self::Section(s) => s.scale,
             Self::Diagram(_) => 1,
+            Self::SitePlan(s) => s.scale,
         }
     }
 
@@ -108,6 +111,7 @@ impl PlacedView<'_> {
             Self::Elevation(e) => &e.name,
             Self::Section(s) => &s.name,
             Self::Diagram(d) => &d.name,
+            Self::SitePlan(s) => &s.name,
         }
     }
 
@@ -117,6 +121,7 @@ impl PlacedView<'_> {
             Self::Elevation(_) => PlacedKind::Elevation,
             Self::Section(_) => PlacedKind::Section,
             Self::Diagram(_) => PlacedKind::Diagram,
+            Self::SitePlan(_) => PlacedKind::SitePlan,
         }
     }
 }
@@ -130,6 +135,8 @@ pub enum PlacedKind {
     Section,
     /// Schéma unifilaire d'un tableau électrique (S08.3).
     Diagram,
+    /// Plan de masse (S20.3).
+    SitePlan,
     /// La vue posée n'existe plus (élévation ou coupe supprimée) : cadre vide.
     Missing,
 }
@@ -144,6 +151,9 @@ pub fn placed_view(p: &Project, id: ProjectId) -> Option<PlacedView<'_>> {
     }
     if let Some(s) = p.sections.iter().find(|s| s.id == id) {
         return Some(PlacedView::Section(s));
+    }
+    if let Some(s) = p.site.plans.iter().find(|s| s.id == id) {
+        return Some(PlacedView::SitePlan(s));
     }
     p.electrical_panels
         .iter()
@@ -206,6 +216,15 @@ pub fn view_extent(p: &Project, v: PlacedView<'_>) -> Option<[f64; 4]> {
             .ok()
             .and_then(|d| union(None, d.bbox)),
         PlacedView::Diagram(x) => union(None, crate::elec_circuit::diagram(p, x).bbox),
+        // Parcelle, et à sa droite la place de la flèche nord (environ 25 mm sur le papier).
+        PlacedView::SitePlan(sp) => {
+            let parcel = p.site.parcel.as_ref()?;
+            let b = parcel
+                .polygon
+                .iter()
+                .fold(None, |acc, q| union(acc, [q[0], q[1], q[0], q[1]]))?;
+            Some([b[0], b[1], b[2] + 25.0 * f64::from(sp.scale), b[3]])
+        }
     }
 }
 

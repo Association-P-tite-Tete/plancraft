@@ -111,6 +111,17 @@ enum DocsCmd {
         #[arg(long, default_value = "docs")]
         dir: String,
     },
+    /// Contrôle la complétude du registre (S26.5) : exemples, exemples rejoués, erreurs
+    /// traduites, mode, annulation, résumés. Avec --check, code 1 si une commande a un manque
+    /// absent de `data/registry/audit_exceptions.json`.
+    Audit {
+        /// Échoue (code 1) sur un manque hors exceptions.
+        #[arg(long)]
+        check: bool,
+        /// Affiche aussi les manques admis par les exceptions.
+        #[arg(long)]
+        all: bool,
+    },
     /// Écrit la table des formats `formats.md` depuis le registre de plancraft-io (S12.8) ; avec
     /// --check, vérifie seulement qu'elle est à jour (code 1 sinon, différence affichée).
     Formats {
@@ -279,6 +290,10 @@ fn emit(format: Format, lang: &str, value: &Value, report: Option<&Report>) {
 }
 
 fn main() -> ExitCode {
+    // Rapport d'incident local en cas de panne (S25.10/REQ-06), jamais envoyé.
+    if let Some(dir) = plancraft_commands::SystemEnv::default_data_dir() {
+        plancraft_commands::recovery::install_panic_hook(dir, env!("CARGO_PKG_VERSION"), None);
+    }
     let cli = Cli::parse();
     let lang = cli.lang.as_str();
     let code = match cli.cmd {
@@ -372,6 +387,9 @@ fn main() -> ExitCode {
         Cmd::Docs {
             what: DocsCmd::Formats { check, dir },
         } => docs_formats(&dir, check),
+        Cmd::Docs {
+            what: DocsCmd::Audit { check, all },
+        } => docs_audit(check, all),
     };
     ExitCode::from(code as u8)
 }
@@ -445,6 +463,54 @@ fn mcp_connect(lang: &str) -> i32 {
             );
             exit::FILE
         }
+    }
+}
+
+/// `plancraft-cli docs audit [--check] [--all]` (S26.5). Codes : 0 sans manque hors exceptions
+/// (ou sans --check), 1 sinon.
+fn docs_audit(check: bool, all: bool) -> i32 {
+    let reg = registry();
+    let mut ws = plancraft_commands::Workspace::new(std::sync::Arc::new(
+        plancraft_commands::audit::ExampleEnv::default(),
+    ));
+    let out = match reg.execute("command.audit", serde_json::json!({}), &mut ws) {
+        Ok(o) => o.output,
+        Err(e) => {
+            eprintln!("command.audit : {}", e.code);
+            return 1;
+        }
+    };
+    let report: plancraft_commands::audit::AuditOutput =
+        serde_json::from_value(out).expect("rapport de command.audit");
+    let mut excepted = 0;
+    for c in &report.commands {
+        for m in &c.missing {
+            if m.excepted {
+                excepted += 1;
+                if !all {
+                    continue;
+                }
+            }
+            let tag = if m.excepted { " (exception)" } else { "" };
+            eprintln!("{} : {} — {}{tag}", c.name, m.check, m.detail);
+        }
+    }
+    let failing: usize = report
+        .commands
+        .iter()
+        .map(|c| c.missing.iter().filter(|m| !m.excepted).count())
+        .sum();
+    println!(
+        "{} commandes contrôlées, {failing} manque(s) hors exceptions, {excepted} admis par les exceptions",
+        report.total
+    );
+    if failing == 0 {
+        println!("0 manque hors exceptions");
+    }
+    if check && failing > 0 {
+        1
+    } else {
+        exit::OK
     }
 }
 
