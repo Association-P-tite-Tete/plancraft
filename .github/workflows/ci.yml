@@ -130,6 +130,9 @@ jobs:
         with: { node-version: "22" }
       - run: npm install --no-save --no-audit --no-fund gltf-validator@2.0.0-dev.3.10
       - run: node scripts/ci/check_gltf.cjs target/tmp/plancraft-reference.glb | tee -a "$GITHUB_STEP_SUMMARY"
+      # USDZ (S12.14) : validateurs de la bibliothèque USD de référence (outil de CI seulement).
+      - run: pip install --quiet usd-core==26.11
+      - run: python3 scripts/ci/check_usdz.py target/tmp/plancraft-reference.usdz | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
 
   # Export PDF du projet de référence (S11.3) : contrôles poppler (page A0, aucune image, polices
   # intégrées, texte extractible, taille) et validation PDF/A-2b par veraPDF (REQ-11). poppler et

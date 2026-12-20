@@ -2308,6 +2308,15 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 - Erreurs : `level_not_found`, `io_error`
 - Story : S12.5
 
+## export.usdz
+
+- En bref : entrée `{doc, path, scale?, max_bytes?, levels?, phase?}` ; sortie `{path, bytes, texture_reductions?}` ; lecture seule, tâche longue par MCP
+- Même scène, mêmes matériaux et même repère que `export.gltf` (mètres, axe +y) ; couche USDA `scene.usda` en tête du paquet, textures sous `textures/`, fichiers non compressés alignés sur 64 octets
+- `scale` : 1 par défaut (grandeur réelle), 50 pour une maquette au 1:50 ; le GLB de la même scène reste disponible par `export.gltf`
+- `max_bytes` : 25 Mo par défaut ; les textures sont réduites de moitié tant que le paquet dépasse ; `texture_reductions` compte les réductions
+- Erreurs : `level_not_found`, `invalid_input` (échelle nulle ou négative), `export_too_large` (trop lourd même textures au plus petit), `io_error`
+- Story : S12.14
+
 ## export.print3d
 
 - En bref : entrée `{doc, path, format: "stl"|"3mf", scale, min_wall_mm?, levels?}` ; sortie `{path, objects: [{name, level_id, kind, triangles, size_mm}], warnings?}` ; lecture seule, tâche longue par MCP

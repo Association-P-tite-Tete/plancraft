@@ -366,16 +366,21 @@ pub fn formats() -> Vec<Format> {
             OWN_LICENSE,
             "S12.12",
         ),
-        planned(
-            "usdz",
-            "USDZ (réalité augmentée)",
-            "USDZ",
-            Write,
-            ".usdz",
-            OWN,
-            OWN_LICENSE,
-            "S12.14",
-        ),
+        Format {
+            id: "usdz",
+            name: "USDZ (réalité augmentée)",
+            version: "USDZ (USDA texte, UsdPreviewSurface)".into(),
+            direction: Write,
+            level: Level::Partial,
+            missing: vec![
+                "export seulement ; scène de l'export glTF (pas de sol)",
+                "couleur de base texturée seule (pas de carte de rugosité ni de normales)",
+            ],
+            extension: ".usdz",
+            library: OWN,
+            license: OWN_LICENSE,
+            story: "S12.14",
+        },
     ]
 }
 

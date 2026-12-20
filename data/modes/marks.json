@@ -89,6 +89,7 @@
     "export.obj": "simple",
     "export.pdf": "simple",
     "export.print3d": "simple",
+    "export.usdz": "simple",
     "file.open_any": "simple",
     "floortype.create": "simple",
     "floortype.delete": "simple",

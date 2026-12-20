@@ -86,6 +86,7 @@
     "export.gltf",
     "export.ifc",
     "export.obj",
+    "export.usdz",
     "file.open_any",
     "floortype.create",
     "floortype.delete",
