@@ -43,11 +43,12 @@ error-layer-not-found = Layer "{ $layer_id }" does not exist.
 error-layer-protected = Layer "{ $layer }" is the default layer of a category: it cannot be deleted.
 error-layer-locked = Layer "{ $layer }" is locked: its objects cannot be modified.
 error-unknown-jurisdiction = No rule pack is loaded for jurisdiction "{ $jurisdiction }" (loaded packs: { $loaded }).
-error-unknown-language = Language "{ $language }" is not available for documents (languages: { $allowed }).
+error-unknown-language = Language "{ $language }" is not available (languages: { $allowed }).
 error-invalid-profile = Unknown regulatory profile: "{ $profile }". Allowed profiles: { $allowed }.
 error-invalid-date = Invalid date: "{ $date }". Expected format: YYYY-MM-DD.
 error-template-name-taken = A template named "{ $name }" already exists.
 error-template-not-found = Template "{ $template_id }" does not exist.
+error-sample-unavailable = The sample project is not available ({ $detail }).
 error-cancelled = The command was stopped on request.
 error-input-required = The user must confirm before the command is applied.
 error-confirmation-declined = The proposal was declined: the project is unchanged.
@@ -59,6 +60,8 @@ error-parcel-not-found = { $source ->
     [cadastre] No cadastral parcel matches “{ $query }”.
    *[other] The project has no parcel.
 }
+error-parcel-missing = The project has no parcel: draw it or import it from the cadastre before the site plan.
+error-feature-not-found = Site element “{ $feature_id }” does not exist.
 error-cadastre-unreachable = The cadastre service ({ $service }) is not responding: check the Internet connection, then try again.
 error-invalid-length = Cannot read “{ $text }”: type a positive length or a simple calculation, such as 350-7 or 120/2.
 error-phase-not-applicable = Object "{ $object_id }" has no phase here: a room follows its walls, and a floor tied to a level or a room cannot be deleted.
@@ -127,6 +130,7 @@ error-edge-not-found = The roof has no side number { $edge_index }.
 error-dormer-not-found = Dormer "{ $dormer_id }" does not exist.
 error-dormer-out-of-plane = Dormer "{ $dormer_id }" goes beyond its roof plane.
 error-opening-out-of-plane = Roof window "{ $opening_id }" goes beyond its roof plane.
+error-framing-not-found = Framing "{ $framing_id }" does not exist.
 error-worktop-not-found = Worktop "{ $worktop_id }" does not exist.
 error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
 error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
@@ -172,7 +176,10 @@ error-unknown-trade = Tool “{ $tool }” of command “{ $command }” declare
 error-unknown-icon = Tool “{ $tool }” of command “{ $command }” declares an icon missing from the manifest: “{ $icon }”.
 error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $command }”).
 error-tool-not-found = No tool “{ $tool }” in the registry.
+error-tool-gesture-invalid = The “{ $gesture }” gesture of tool “{ $tool }” does not find its fields in command “{ $command }”.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+error-invalid-sh3d = Unreadable .sh3d file: { $detail }
+error-unknown-method = Method "{ $method }" does not exist in the project's pack (methods: { $allowed }).
 
 error-anchor-not-found = Dimension anchor “{ $field }” points to no object of the view.
 error-dimension-not-found = Dimension “{ $dimension_id }” does not exist.

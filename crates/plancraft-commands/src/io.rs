@@ -1,5 +1,5 @@
 //! Formats d'échange (E12) : `io.formats.list` (S12.8), registre des formats de `plancraft-io` ;
-//! `export.ifc` (S12.2).
+//! `export.ifc` (S12.2) ; `import.ifc` vit dans [`crate::ifc_import`] (S12.3).
 
 use std::collections::BTreeSet;
 
@@ -127,5 +127,6 @@ impl Query<Workspace> for ExportIfc {
 
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(IoFormatsList)?;
-    reg.register_query(ExportIfc)
+    reg.register_query(ExportIfc)?;
+    crate::ifc_import::register(reg)
 }
