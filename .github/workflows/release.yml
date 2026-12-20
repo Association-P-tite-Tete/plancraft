@@ -374,23 +374,37 @@ jobs:
 
       # S25.8/REQ-08 : manifeste de mise à jour, signatures vérifiées par minisign avec la clé
       # publique utilisée pour construire (projet sur une étiquette, test en essai à blanc).
+      # Un dossier par système (updater/updater-<système>/) : chacun porte sa clé publique.
       - uses: actions/download-artifact@v4
         with:
           pattern: updater-*
           path: updater
-          merge-multiple: true
       - name: Manifeste de mise à jour
         run: |
-          if ! ls updater/*.sig >/dev/null 2>&1; then
+          if ! ls updater/*/*.sig >/dev/null 2>&1; then
             echo "Pas de paquet de mise à jour signé : pas de latest.json." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           sudo apt-get install -y -q minisign
-          pub=$(sort -u updater/pubkey.b64)
-          [ "$(echo "$pub" | wc -l)" = 1 ] || { echo "::error::clés de mise à jour différentes"; exit 1; }
-          python3 scripts/release.py latest-json --tag "$TAG" --dir updater --pubkey "$pub" \
-            --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" --out dist/latest.json
-          cat dist/latest.json >> "$GITHUB_STEP_SUMMARY"
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          pub=$(cat updater/*/pubkey.b64 | sort -u)
+          if [ "$(echo "$pub" | wc -l)" = 1 ]; then
+            mkdir -p updater/all
+            find updater -path updater/all -prune -o -type f ! -name pubkey.b64 -exec cp {} updater/all/ \;
+            python3 scripts/release.py latest-json --tag "$TAG" --dir updater/all --pubkey "$pub" \
+              --base-url "$base" --out dist/latest.json
+            cat dist/latest.json >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+            # Essai sans clé du projet : une clé d'essai par système, chaque paquet vérifié avec la
+            # sienne ; pas de latest.json publié.
+            for d in updater/updater-*; do
+              python3 scripts/release.py latest-json --tag "$TAG" --dir "$d" --pubkey "$(cat "$d/pubkey.b64")" \
+                --base-url "$base" --out "$RUNNER_TEMP/latest-$(basename "$d").json"
+            done
+            echo "Essai : signatures de mise à jour vérifiées système par système." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::clés de mise à jour différentes"; exit 1
+          fi
 
       # REQ-06 : sommes de tous les fichiers (installateurs, archives, SBOM)
       - name: Sommes de contrôle
