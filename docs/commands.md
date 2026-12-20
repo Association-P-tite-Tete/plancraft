@@ -41,6 +41,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Domaine | Commandes |
 | --- | --- |
 | Annotation (`annotation.*`) | [`annotation.delete`](#annotationdelete), [`annotation.leader`](#annotationleader), [`annotation.list`](#annotationlist), [`annotation.restore`](#annotationrestore), [`annotation.text`](#annotationtext), [`annotation.update`](#annotationupdate) |
+| Application (`app.*`) | [`app.language.get`](#applanguageget), [`app.language.set`](#applanguageset) |
 | Archives (`archive.*`) | [`archive.list`](#archivelist), [`archive.restore`](#archiverestore) |
 | Ressources (`asset.*`) | [`asset.add`](#assetadd), [`asset.remove`](#assetremove) |
 | Sauvegarde automatique (`autosave.*`) | [`autosave.configure`](#autosaveconfigure), [`autosave.tick`](#autosavetick) |
@@ -49,6 +50,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cadastre (`cadastre.*`) | [`cadastre.search`](#cadastresearch) |
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
+| Rapports d'incident (`crash.*`) | [`crash.report`](#crashreport) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Lucarnes (`dormer.*`) | [`dormer.create`](#dormercreate), [`dormer.delete`](#dormerdelete), [`dormer.update`](#dormerupdate) |
@@ -57,7 +59,9 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
 | Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf) |
+| Fichiers (`file.*`) | [`file.open_any`](#fileopen_any) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
+| Charpente (`framing.*`) | [`framing.bom`](#framingbom), [`framing.delete`](#framingdelete), [`framing.generate`](#framinggenerate), [`framing.update`](#framingupdate) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
@@ -85,6 +89,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
+| Reprise après plantage (`recovery.*`) | [`recovery.discard`](#recoverydiscard), [`recovery.list`](#recoverylist), [`recovery.open`](#recoveryopen) |
 | Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
 | Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.list`](#rooflist), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace) |
@@ -95,17 +100,19 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Sélection partagée (`selection.*`) | [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
 | Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.update`](#sheetupdate) |
-| Terrain (`site.*`) | [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
+| Terrain (`site.*`) | [`site.feature.delete`](#sitefeaturedelete), [`site.feature.place`](#sitefeatureplace), [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
+| Plan de masse (`siteplan.*`) | [`siteplan.create`](#siteplancreate), [`siteplan.delete`](#siteplandelete), [`siteplan.setback_dims`](#siteplansetback_dims) |
 | Esquisse par blocs de pièces (`sketch.*`) | [`sketch.convert`](#sketchconvert), [`sketch.create`](#sketchcreate), [`sketch.delete`](#sketchdelete), [`sketch.list`](#sketchlist), [`sketch.restore`](#sketchrestore), [`sketch.update`](#sketchupdate) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
-| Surfaces (`surface.*`) | [`surface.report`](#surfacereport) |
+| Surfaces (`surface.*`) | [`surface.methods.list`](#surfacemethodslist), [`surface.report`](#surfacereport) |
 | Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
 | Thème et jetons de design (`theme.*`) | [`theme.get`](#themeget), [`theme.set`](#themeset) |
 | Titleblock (`titleblock.*`) | [`titleblock.apply`](#titleblockapply), [`titleblock.list`](#titleblocklist), [`titleblock.set_fields`](#titleblockset_fields) |
 | Outil actif (`tool.*`) | [`tool.get`](#toolget), [`tool.set`](#toolset) |
+| Panneaux de l'interface (`ui.*`) | [`ui.layout.get`](#uilayoutget), [`ui.layout.set`](#uilayoutset), [`ui.panels.list`](#uipanelslist) |
 | Calques de fond (`underlay.*`) | [`underlay.calibrate`](#underlaycalibrate), [`underlay.delete`](#underlaydelete), [`underlay.detect_lines`](#underlaydetect_lines), [`underlay.import`](#underlayimport), [`underlay.read_dimensions`](#underlayread_dimensions), [`underlay.update`](#underlayupdate) |
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
@@ -301,6 +308,95 @@ Sortie :
 Erreurs : `annotation_not_found`, `command_not_found`, `doc_not_found`, `invalid_input`, `object_not_found`.
 
 Schéma : [`commands/annotation.update.schema.json`](commands/annotation.update.schema.json)
+
+## Application (`app.*`)
+
+Réglages de l'application propres à l'utilisateur, gardés dans ses préférences et jamais dans le
+projet.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `app.language.get` | read | Donne la langue active de l'interface et les langues livrées. |
+| `app.language.set` | session | Change la langue de l'interface, appliquée tout de suite et gardée dans les préférences de l'utilisateur (jamais dans le projet). |
+
+### `app.language.get`
+
+**read** : Donne la langue active de l'interface et les langues livrées.
+
+- En bref : entrée `{}` ; sortie `{lang, available}` ; sans langue choisie, `lang` est la langue livrée la plus proche des langues du système (négociation `fluent-langneg`, `en-GB` → `en`), sinon le français
+- Story : S22.2
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `available` | tableau de texte | oui | Langues livrées. |
+| `lang` | texte | oui | Langue active de l'interface. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command app.language.get '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "available": [
+    "en",
+    "fr"
+  ],
+  "lang": "fr"
+}
+```
+
+Schéma : [`commands/app.language.get.schema.json`](commands/app.language.get.schema.json)
+
+### `app.language.set`
+
+**session** : Change la langue de l'interface, appliquée tout de suite et gardée dans les préférences de l'utilisateur (jamais dans le projet).
+
+- En bref : entrée `{lang}` (langue livrée : `fr`, `en` ; casse indifférente) ; sortie `{lang}` ; hors historique (préférence de l'utilisateur, `preferences/language.json`) ; pour revenir en arrière, rappeler la commande avec la langue précédente
+- Les hôtes reprennent la langue tout de suite, sans redémarrer : textes des panneaux, menus, messages d'erreur, étiquettes du plan (cache vidé) ; la langue des documents produits ne change pas (S22.6)
+- Erreur : `unknown_language` (langue non livrée, la langue ne change pas)
+- Story : S22.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lang` | texte | oui | Code de langue livrée (`fr`, `en`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lang` | texte | oui | Langue désormais active. |
+
+Erreurs : `command_not_found`, `invalid_input`, `unknown_language`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command app.language.set '{"lang":"en"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "lang": "en"
+}
+```
+
+Schéma : [`commands/app.language.set.schema.json`](commands/app.language.set.schema.json)
 
 ## Archives (`archive.*`)
 
@@ -988,13 +1084,14 @@ Schéma : [`commands/command.describe.schema.json`](commands/command.describe.sc
 
 **read** : Liste toutes les commandes du registre, triées par nom.
 
-- En bref : entrée `{trade?}` ; sortie `{commands: [{name, kind, summary_key, tools?}]}` triées par nom ; `tools` : outils de l'interface qui exécutent la commande `{id, trade, icon, rank, level, shortcut?, defaults?}` (S14.9), absent si aucun ; `trade` ne garde que les commandes ayant un outil de ce métier (`structure`, `openings`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions`, `layout`)
-- Story : S02.1, S14.9
+- En bref : entrée `{trade?, tools?}` ; sortie `{commands: [{name, kind, summary_key, tools?}], tools?}` triées par nom ; `tools` : outils de l'interface qui exécutent la commande `{id, trade, icon, rank, level, shortcut?, defaults?, gesture, host?, fills}` (S14.9, S24.1) ; `gesture` : `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle` ou `apply` ; `fills` : champs du schéma d'entrée remplis par le geste ; avec `tools: true`, la sortie ajoute la liste plate des outils `{command, id, …}` triée par métier puis rang, absent si aucun ; `trade` ne garde que les commandes ayant un outil de ce métier (`structure`, `openings`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions`, `layout`)
+- Story : S02.1, S14.9, S24.1
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `tools` | booléen | non | Rend aussi la liste à plat des outils, avec leur commande et leur geste (S24.1/REQ-02). |
 | `trade` | texte ou `null` | non | Seulement les commandes qui déclarent un outil de ce métier (S14.9/REQ-02) : `structure`, `openings`, `rooms`, `electricity`, `water`, `kitchen_bath`, `dimensions`, `layout`. |
 
 Sortie :
@@ -1002,6 +1099,7 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `commands` | tableau de ListedCommand | oui |  |
+| `tools` | tableau de ListedTool | non | Outils déclarés, triés par métier puis rang ; seulement avec `tools: true`. |
 
 Erreurs : `command_not_found`, `invalid_input`.
 
@@ -1030,6 +1128,34 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/command.sequence.schema.json`](commands/command.sequence.schema.json)
+
+## Rapports d'incident (`crash.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `crash.report` | read | Liste les rapports d'incident écrits sur cet ordinateur (rien n'est envoyé). |
+
+### `crash.report`
+
+**read** : Liste les rapports d'incident écrits sur cet ordinateur (rien n'est envoyé).
+
+- En bref : entrée `{}` ; sortie `{reports: [{path, created_at, version}], issue_url}` ; rapports `crash/<ms>.txt` écrits par le crochet de panique de l'application et de la CLI (version, système, message nettoyé, pile d'appel sans chemins, 50 dernières commandes sans arguments), du plus récent au plus ancien ; `issue_url` : formulaire de ticket prérempli (version, système), le rapport est joint à la main ; rien n'est envoyé ; lecture seule
+- Story : S25.10
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `issue_url` | texte | oui | Formulaire de ticket à préremplir pour signaler (le rapport est joint à la main). |
+| `reports` | tableau de CrashReport | oui | Rapports écrits sur cet ordinateur, du plus récent au plus ancien. Rien n'est envoyé. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/crash.report.schema.json`](commands/crash.report.schema.json)
 
 ## Cotes (`dimension.*`)
 
@@ -2717,6 +2843,42 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `sh
 
 Schéma : [`commands/export.pdf.schema.json`](commands/export.pdf.schema.json)
 
+## Fichiers (`file.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `file.open_any` | session | Ouvre un projet ou importe un fichier selon son format, reconnu par son contenu. |
+
+### `file.open_any`
+
+**session** : Ouvre un projet ou importe un fichier selon son format, reconnu par son contenu.
+
+- En bref : entrée `{path, doc?}` ; sortie `{action: "opened" | "imported", format_id, doc, command, already_open?, created?, result}` ; format reconnu par les premiers octets, puis par l'extension pour un fichier texte (`plancraft_io::registry::detect`) ; `.plancraft` → `project.open` (document déjà ouvert depuis ce chemin : rendu tel quel, `already_open: true`) ; DXF, DWG → `import.dxf`, PDF et images → `underlay.import` (niveau actif de la vue plan), glTF, OBJ → `import.model` (nom du fichier, licence à donner : `license_required` sinon) ; sans `doc`, un import crée d'abord un projet vide nommé d'après le fichier (`created: true`) ; `format_unknown` (`name`) si rien ne reconnaît le fichier, `format_not_supported` (`name`, `format_id`) pour un format reconnu sans lecture livrée (IFC, E57, projet JSON) ; annulation : celle de la commande appelée, enregistrée dans l'historique
+- Story : S25.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte ou `null` | non | Projet ouvert où importer. Sans lui, un fichier d'import crée d'abord un projet vide nommé d'après le fichier. |
+| `path` | texte | oui | Chemin du fichier : projet `.plancraft` ou fichier à importer (DXF, DWG, PDF, image, glTF, OBJ). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `action` | `opened`, `imported` | oui |  |
+| `already_open` | booléen | non | Vrai si le projet était déjà ouvert : rien n'a été relu (REQ-04). |
+| `command` | texte | oui | Commande appelée (`project.open`, `import.dxf`, `underlay.import`, `import.model`). |
+| `created` | booléen | non | Vrai si un projet vide a été créé pour recevoir l'import. |
+| `doc` | texte | oui | Document ouvert ou qui a reçu l'import. |
+| `format_id` | texte | oui | Format reconnu, identifiant du registre (`plancraft`, `dxf`, `pdf_underlay`…). |
+| `result` | valeur JSON | oui | Sortie de la commande appelée. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `file_not_found`, `format_not_supported`, `format_unknown`, `invalid_input`, `io_error`, `level_not_found`.
+
+Schéma : [`commands/file.open_any.schema.json`](commands/file.open_any.schema.json)
+
 ## Types de planchers (`floortype.*`)
 
 Un type de plancher est une liste de couches du **dessus vers le dessous** (revêtement, chape,
@@ -2806,6 +2968,144 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
 Schéma : [`commands/floortype.list.schema.json`](commands/floortype.list.schema.json)
+
+## Charpente (`framing.*`)
+
+Charpente d'une toiture (S15.2), une par toiture, rangée dans la toiture (`Roof.framing`) :
+système, entraxe, portée des chevrons entre appuis, sections saisies. Les pièces sont recalculées
+à chaque lecture (`roof.list` : `computed.framing`) et suivent pentes, murs, lucarnes et fenêtres
+de toit. **Aucune section n'est dimensionnée** : chaque sortie porte l'avertissement
+`framing_not_sized` ; les sections par défaut sont des valeurs courantes de départ, à faire valider
+par un professionnel. Rendu en 3D (catégorie `framing`). Annulation commune : `roof.restore`.
+
+Traditionnelle : sablière sur chaque mur d'égout, faîtière, arêtiers et noues sous les lignes de
+même nom, pannes intermédiaires pour que la portée horizontale des chevrons ne dépasse pas
+`purlin_span_mm` (3 000 par défaut), chevrons à l'entraxe (le premier et le dernier au nu des
+rives, d'où 18 chevrons par pan de 10 m à 600), interrompus au droit des lucarnes et fenêtres de
+toit, avec deux chevêtres par trémie. Fermettes : en W, perpendiculaires au faîtage principal,
+arbalétriers sous la sous-face (débords compris), entrait entre les faces extérieures des murs,
+quatre diagonales ; une travée dont le profil n'est pas un toit à deux versants (aile en retour,
+pignon) n'en reçoit pas et la charpente est signalée `framing_partial`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `framing.bom` | read | Nomenclature des bois de charpente : pièces par type, section et longueur, avec le volume de bois. |
+| `framing.delete` | write | Supprime la charpente d'une toiture. |
+| `framing.generate` | write | Génère la charpente d'une toiture, traditionnelle (sablières, faîtière, pannes, chevrons) ou en fermettes en W, à l'entraxe et aux sections saisis. |
+| `framing.update` | write | Modifie une charpente : système, entraxe, portée des chevrons, sections. |
+
+### `framing.bom`
+
+**read** : Nomenclature des bois de charpente : pièces par type, section et longueur, avec le volume de bois.
+
+- En bref : entrée `{doc, framing_id?}` (toutes les charpentes par défaut) ; sortie `{members: [{type, label, section, w_mm, h_mm, length_mm, qty, volume_mm3}], volume_mm3, warnings}` ; pièces regroupées par type, section et longueur d'axe arrondie au mm ; `label` dans la langue du projet ; volume total = somme des lignes
+- Erreurs : `doc_not_found`, `framing_not_found`
+- Story : S15.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `framing_id` | texte ou `null` | non | Charpente ; par défaut toutes celles du projet. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `members` | tableau de BomLine | oui |  |
+| `volume_mm3` | nombre | oui | Volume de bois total, en mm³ (somme des lignes). |
+| `warnings` | tableau de texte | oui | `framing_not_sized` (toujours) et `framing_partial`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `framing_not_found`, `invalid_input`.
+
+Schéma : [`commands/framing.bom.schema.json`](commands/framing.bom.schema.json)
+
+### `framing.delete`
+
+**write** : Supprime la charpente d'une toiture.
+
+- En bref : entrée `{doc, framing_id}` ; sortie `{}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `framing_not_found`
+- Story : S15.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `framing_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `framing_not_found`, `invalid_input`.
+
+Schéma : [`commands/framing.delete.schema.json`](commands/framing.delete.schema.json)
+
+### `framing.generate`
+
+**write** : Génère la charpente d'une toiture, traditionnelle (sablières, faîtière, pannes, chevrons) ou en fermettes en W, à l'entraxe et aux sections saisis.
+
+- En bref : entrée `{doc, roof_id, system: "traditional"|"trusses", spacing_mm, sections?: {wall_plate|ridge|purlin|rafter|hip|valley|trimmer|top_chord|bottom_chord|web: {w_mm, h_mm}}, purlin_span_mm?, framing_id?}` ; remplace la charpente existante de la toiture ; sortie `{framing_id, members, warnings}` (`members` = nombre de pièces) ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `roof_not_found`, `no_exterior_walls`, `invalid_input` (entraxe hors de 200 à 1 500 mm, portée sous 500 mm, section non positive)
+- Story : S15.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `framing_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+| `purlin_span_mm` | nombre ou `null` | non | Portée horizontale maximale des chevrons entre appuis, en mm (3 000 par défaut). |
+| `roof_id` | texte | oui |  |
+| `sections` | SectionsInput | non | Sections par type de pièce ; absentes : sections par défaut (non dimensionnées). |
+| `spacing_mm` | nombre | oui | Entraxe des chevrons ou des fermettes, en mm (200 à 1 500). |
+| `system` | `traditional`, `trusses` | oui | `traditional` (pannes et chevrons) ou `trusses` (fermettes en W). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `framing_id` | texte | oui |  |
+| `members` | entier (min 0) | oui | Nombre de pièces calculées. |
+| `warnings` | tableau de texte | oui | `framing_not_sized` toujours (sections à faire valider par un professionnel) ; `framing_partial` si des travées n'ont pas reçu de fermette. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `no_exterior_walls`, `roof_not_found`.
+
+Schéma : [`commands/framing.generate.schema.json`](commands/framing.generate.schema.json)
+
+### `framing.update`
+
+**write** : Modifie une charpente : système, entraxe, portée des chevrons, sections.
+
+- En bref : entrée `{doc, framing_id, system?, spacing_mm?, sections?, purlin_span_mm?}` ; les sections non données sont gardées ; sortie `{framing_id, members, warnings}` ; inverse : `roof.restore`
+- Erreurs : `doc_not_found`, `framing_not_found`, `no_exterior_walls`, `invalid_input`
+- Story : S15.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `framing_id` | texte | oui |  |
+| `purlin_span_mm` | nombre ou `null` | non |  |
+| `sections` | SectionsInput ou `null` | non | Sections à changer ; les autres sont gardées. |
+| `spacing_mm` | nombre ou `null` | non |  |
+| `system` | `traditional`, `trusses` ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `framing_id` | texte | oui |  |
+| `members` | entier (min 0) | oui | Nombre de pièces calculées. |
+| `warnings` | tableau de texte | oui | `framing_not_sized` toujours (sections à faire valider par un professionnel) ; `framing_partial` si des travées n'ont pas reçu de fermette. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `framing_not_found`, `invalid_input`, `no_exterior_walls`.
+
+Schéma : [`commands/framing.update.schema.json`](commands/framing.update.schema.json)
 
 ## Historique (`history.*`)
 
@@ -3087,7 +3387,7 @@ Fichiers d'autres logiciels posés dans le projet ouvert.
 - `format: "dwg"` (ou extension `.dwg`) : converti en DXF par l'outil externe, puis importé ; c'est le DXF qui est gardé
 - Affichage : traits d'un pixel sous les objets du niveau, à l'opacité du calque ; sommets et segments des calques affichés accrochables. `underlay.update {layers: {nom: bool}}` masque ou affiche chaque calque
 - `underlay_id`, `mm_per_unit`, `offset`, `mm_per_px`, `rotation_deg`, `locked`, `visible` : identifiant et placement imposés (annulation de `underlay.delete`, rejeu)
-- Erreurs : `invalid_dxf` (`reason` : `binary_dxf`, `unreadable_group_codes`, `no_entities_section`), `dwg_converter_missing`, `dwg_conversion_failed`, `level_not_found`, `asset_too_large`
+- Erreurs : `invalid_dxf` (`reason` : `binary_dxf`, `unreadable_group_codes`, `no_entities_section`, `too_large` : plus de 10 millions de points ou 5 millions d'entités une fois les blocs développés, S26.2), `dwg_converter_missing`, `dwg_conversion_failed`, `level_not_found`, `asset_too_large`
 - Story : S12.4
 
 Entrée :
@@ -6990,6 +7290,85 @@ Erreurs : `command_not_found`, `doc_not_found`, `image_too_large`, `invalid_inpu
 
 Schéma : [`commands/proposal.preview.schema.json`](commands/proposal.preview.schema.json)
 
+## Reprise après plantage (`recovery.*`)
+
+Récupérations écrites par `autosave.tick`, proposées au démarrage après un arrêt non propre (marque `session.lock` du stockage de l'application). Seule `recovery.list` est un outil MCP.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `recovery.discard` | session | Abandonne une récupération : elle est rangée dans les archives datées du projet. |
+| `recovery.list` | read | Liste les récupérations de projets et dit si la session précédente s'est mal terminée. |
+| `recovery.open` | session | Ouvre une récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier. |
+
+### `recovery.discard`
+
+**session** : Abandonne une récupération : elle est rangée dans les archives datées du projet.
+
+- En bref : entrée `{project_id}` ; sortie `{archived_as}` ; la récupération devient une archive datée du projet (sans rétention), jamais effacée ; `archive.restore` la rouvre ; `recovery_not_found`
+- Story : S25.10
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `project_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `archived_as` | texte | oui | Archive datée où la récupération a été rangée (`archive.restore` la rouvre). |
+
+Erreurs : `command_not_found`, `invalid_input`, `io_error`, `recovery_not_found`.
+
+Schéma : [`commands/recovery.discard.schema.json`](commands/recovery.discard.schema.json)
+
+### `recovery.list`
+
+**read** : Liste les récupérations de projets et dit si la session précédente s'est mal terminée.
+
+- En bref : entrée `{}` ; sortie `{items: [{project_id, name, path?, saved_at?, newer_than_file, unreadable?}], unclean_exit}` ; une fiche `recoveries/<project_id>.json` (chemin d'origine) accompagne chaque récupération ; `unclean_exit` : marque de session trouvée au démarrage ; lecture seule
+- Story : S25.10
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `items` | tableau de RecoveryItem | oui |  |
+| `unclean_exit` | booléen | oui | La session précédente ne s'est pas terminée normalement (marque de session trouvée). |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/recovery.list.schema.json`](commands/recovery.list.schema.json)
+
+### `recovery.open`
+
+**session** : Ouvre une récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier.
+
+- En bref : entrée `{project_id}` ; sortie `{doc, warnings}` ; ouvre la récupération comme projet modifié, lié à son fichier d'origine, sans écrire ce fichier ; `recovery_unreadable` (`folder` : dossier du stockage qui la contient, gardée) ; `recovery_not_found` ; annulation : `project.close`
+- Story : S25.10
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `project_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document ouvert depuis la récupération, modifié et lié au fichier d'origine. |
+| `warnings` | tableau de Warning | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`, `recovery_not_found`, `recovery_unreadable`.
+
+Schéma : [`commands/recovery.open.schema.json`](commands/recovery.open.schema.json)
+
 ## Rendus haute définition (`render.*`)
 
 Images du moteur 3D seul (S06.5) : ombres portées, lumière ambiante et lissage des bords par
@@ -8520,6 +8899,8 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `site.feature.delete` | write | Retire un élément du terrain. |
+| `site.feature.place` | write | Pose un élément du terrain : accès, stationnement, clôture, arbre ou raccordement (eau, électricité, assainissement, télécoms, gaz). |
 | `site.get` | read | Renvoie le terrain du projet : parcelle avec surface et périmètre, nord, altitudes NGF. |
 | `site.parcel.import_cadastre` | write | Crée ou remplace la parcelle du projet par son contour officiel du cadastre, avec en option les bâtiments existants ; place le plan dans sa position géographique. |
 | `site.parcel.set` | write | Crée ou remplace la parcelle du projet : contour dessiné ou saisi par cotes (longueurs et déviations à gauche). |
@@ -8527,6 +8908,57 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 | `site.restore` | write | Remet le terrain du projet (annulation des commandes de terrain). |
 | `site.set_altitude` | write | Règle l'altitude NGF du terrain naturel et celle du niveau 0 de la maison (mètres). |
 | `site.set_north` | write | Règle la direction du nord en plan (degrés, sens horaire depuis le haut de la feuille). |
+
+### `site.feature.delete`
+
+**write** : Retire un élément du terrain.
+
+- En bref : entrée `{doc, feature_id}` ; sortie `{}` ; inverse : `site.restore` ; élément inconnu : `feature_not_found`
+- Story : S20.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `feature_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `feature_not_found`, `invalid_input`.
+
+Schéma : [`commands/site.feature.delete.schema.json`](commands/site.feature.delete.schema.json)
+
+### `site.feature.place`
+
+**write** : Pose un élément du terrain : accès, stationnement, clôture, arbre ou raccordement (eau, électricité, assainissement, télécoms, gaz).
+
+- En bref : entrée `{doc, kind, position?: [x, y], points?: [[x, y]…], props?: {rotation_deg?, size_mm?, label?}}` ; sortie `{feature_id}` ; inverse : `site.restore`
+- `kind` : `access` (flèche dont la pointe est à `position`, orientée par `rotation_deg`), `parking` (rectangle de 2,5 × 5 m centré sur `position`, ou contour `points` de 3 sommets ou plus), `fence` (ligne brisée `points`), `tree` (cercle de `size_mm`, 4 m par défaut), raccordements `water`, `electricity`, `sewer`, `telecom`, `gas` (point de branchement `position`, ou tracé `points` depuis le réseau : symbole au premier point, sigle du réseau). Exactement un de `position` ou `points` (`invalid_input` sinon).
+- Story : S20.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `feature_id` | texte ou `null` | non | Identifiant imposé (rejeu). |
+| `kind` | `access`, `parking`, `fence`, `tree`, `water`, `electricity`, `sewer`, `telecom`, `gas` | oui |  |
+| `points` | tableau de tableau de nombre ou `null` | non | Tracé en mm : clôture, tracé de raccordement depuis le réseau (2 points ou plus), contour d'un stationnement (3 points ou plus). |
+| `position` | tableau de nombre ou `null` | non | Position en mm (accès, arbre, stationnement de 2,5 × 5 m, point de raccordement). |
+| `props` | FeatureProps ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `feature_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/site.feature.place.schema.json`](commands/site.feature.place.schema.json)
 
 ### `site.get`
 
@@ -8546,10 +8978,12 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `features` | tableau de SiteFeature | oui | Éléments du terrain (S20.3). |
 | `ground_ngf_m` | nombre ou `null` | non | Altitude du terrain naturel en mètres NGF, ou `null`. |
 | `level0_ngf_m` | nombre ou `null` | non | Altitude NGF du niveau 0, en mètres, ou `null`. |
 | `north_deg` | nombre ou `null` | non | Direction du nord en degrés (sens horaire depuis le haut de la feuille), ou `null`. |
 | `parcel` | ParcelOutput ou `null` | non | Parcelle, ou `null`. |
+| `plans` | tableau de SitePlan | oui | Vues de plan de masse (S20.3). |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
@@ -8765,6 +9199,98 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/site.set_north.schema.json`](commands/site.set_north.schema.json)
+
+## Plan de masse (`siteplan.*`)
+
+Plan de masse (S20.3) : vue de la parcelle avec le bâti projeté (emprise au sol après travaux,
+murs et pièces fermées de tous les niveaux, en aplat), le bâti existant (emprise avant travaux
+si elle diffère, bâtiments importés du cadastre, en tirets), les éléments du terrain, l'altitude
+du terrain naturel et celle du niveau 0 (mètres NGF), la flèche nord (nord en haut tant qu'il
+n'est pas réglé). Symboles et textes ont une taille fixe sur le papier (textes de 2,5 mm). Son
+identifiant sert de vue : `view.render`, fenêtre de feuille (`viewport.add`) à son échelle.
+Rangé dans le terrain : toutes les commandes s'annulent par `site.restore`. Sans parcelle :
+`parcel_missing`.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `siteplan.create` | write | Crée une vue de plan de masse : parcelle, bâti projeté et existant, éléments du terrain, altitudes et nord (1/200 par défaut). |
+| `siteplan.delete` | write | Supprime une vue de plan de masse. |
+| `siteplan.setback_dims` | write | Cote sur le plan de masse la distance minimale du bâti à chaque limite de la parcelle. |
+
+### `siteplan.create`
+
+**write** : Crée une vue de plan de masse : parcelle, bâti projeté et existant, éléments du terrain, altitudes et nord (1/200 par défaut).
+
+- En bref : entrée `{doc, scale?, name?}` (1/200 par défaut, 1/500 proposé, toute échelle de 1 à 100 000) ; sortie `{view_id, scale}` ; inverse : `site.restore`
+- Nom par défaut « Plan de masse », numéroté s'il est pris.
+- Story : S20.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `name` | texte ou `null` | non | Nom ; par défaut « Plan de masse », numéroté s'il est déjà pris. |
+| `scale` | entier ou `null` (min 1, max 100000) | non | Dénominateur de l'échelle : 200 (par défaut) ou 500 proposés, toute échelle de 1 à 100 000 acceptée. |
+| `view_id` | texte ou `null` | non | Identifiant imposé (rejeu). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `scale` | entier (min 0) | oui | Échelle retenue. |
+| `view_id` | texte | oui | Identifiant de la vue : à passer à `view.render`, `siteplan.setback_dims` ou à une fenêtre de feuille. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `parcel_missing`.
+
+Schéma : [`commands/siteplan.create.schema.json`](commands/siteplan.create.schema.json)
+
+### `siteplan.delete`
+
+**write** : Supprime une vue de plan de masse.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{}` ; inverse : `site.restore`
+- Story : S20.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Plan de masse visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `view_not_found`.
+
+Schéma : [`commands/siteplan.delete.schema.json`](commands/siteplan.delete.schema.json)
+
+### `siteplan.setback_dims`
+
+**write** : Cote sur le plan de masse la distance minimale du bâti à chaque limite de la parcelle.
+
+- En bref : entrée `{doc, view_id}` ; sortie `{dimensions: [{facade, boundary, facing, distance_mm, from, to}]}` ; inverse : `site.restore`
+- Une cote par limite (côté `boundary` de la parcelle) : plus courte distance entre ce côté et une arête (`facade`) de l'emprise du bâti projeté, au millimètre, du point `from` de la façade au point `to` de la limite. `facing` : orientation de la limite vue de la parcelle (`N`, `NE`… d'après le nord du projet). Les cotes sont recalculées à chaque rendu ; sans bâti, aucune.
+- Story : S20.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `view_id` | texte | oui | Plan de masse visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `dimensions` | tableau de SetbackDim | oui | Un retrait par limite de la parcelle ; vide si le projet n'a pas encore de bâti. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `parcel_missing`, `view_not_found`.
+
+Schéma : [`commands/siteplan.setback_dims.schema.json`](commands/siteplan.setback_dims.schema.json)
 
 ## Esquisse par blocs de pièces (`sketch.*`)
 
@@ -9473,7 +9999,31 @@ l'affichage, sur le total exact.
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `surface.methods.list` | read | Liste les méthodes de calcul des surfaces du pack du projet (surface habitable, Carrez, surface de plancher…), avec leur référence et la méthode par défaut. |
 | `surface.report` | read | Donne, par niveau et pour le projet, la surface au sol et la surface habitable de chaque pièce, avec le motif de chaque exclusion. |
+
+### `surface.methods.list`
+
+**read** : Liste les méthodes de calcul des surfaces du pack du projet (surface habitable, Carrez, surface de plancher…), avec leur référence et la méthode par défaut.
+
+- En bref : entrée `{doc}` ; sortie `{methods: [{id, label_key, reference, default}]}` : méthodes du pack de la juridiction du projet (celles du parent pour une région qui n'en déclare pas) ; lecture seule
+- Story : S23.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé : les méthodes du pack de sa juridiction. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `methods` | tableau de ListedMethod | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/surface.methods.list.schema.json`](commands/surface.methods.list.schema.json)
 
 ### `surface.report`
 
@@ -9485,8 +10035,9 @@ l'affichage, sur le total exact.
 - Hauteur : sans plafond défini, hauteur sous plafond du niveau, avec `height_assumed` ; partie sous le seuil `min_height` : `reason.height_below_min`.
 - `warnings` : `rule_unverified` (avec `rule_id`), `rule_missing_for_country` (surfaces au sol seules, sans `habitable_mm2`), `height_assumed` et `room_not_closed` (avec `room_id`) ; une pièce non fermée reste listée, hors des totaux.
 - `phase` : pièces recalculées avec les murs de la phase (S16.1) ; un mur démoli disparaît en `projected`.
-- Erreurs : `doc_not_found`, `level_not_found`
-- Story : S05.2
+- `method` (S23.4) : méthode du pack de la juridiction du projet (`fr.habitable` par défaut en France, `fr.carrez`, `fr.plancher`) ; la sortie rappelle `method: {id, label_key, reference}` pour l'en-tête des tableaux ; `habitable_mm2` est alors la surface selon cette méthode. Chaque méthode est une règle du domaine `surface` décrite par ses paramètres (`min_height`, `deductions`, `excluded`), déclarée dans le manifeste du pack (`surface_methods`) : aucun code propre au pays. Un pack sans méthode : surface habitable, sans `method`.
+- Erreurs : `doc_not_found`, `level_not_found`, `unknown_method` (méthode absente du pack)
+- Story : S05.2, S23.4
 
 Entrée :
 
@@ -9494,6 +10045,7 @@ Entrée :
 | --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `level_id` | texte ou `null` | non | Seulement ce niveau. |
+| `method` | texte ou `null` | non | Méthode de calcul du pack du projet (`fr.habitable`, `fr.carrez`, `ch.sia416`) ; absente : la méthode par défaut du pack (S23.4). |
 | `phase` | `existing`, `projected` | non | `existing` ou `projected` (par défaut). |
 
 Sortie :
@@ -9501,12 +10053,13 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `levels` | tableau de LevelSurface | oui |  |
+| `method` | ReportMethod ou `null` | non | Méthode appliquée (S23.4) ; absente quand le pack n'en déclare aucune. |
 | `phase` | `existing`, `projected` | oui |  |
 | `rule` | ReportRule ou `null` | non | Règle appliquée ; absente sans règle pour le pays. |
 | `totals` | Totals | oui |  |
 | `warnings` | tableau de ReportWarning | oui |  |
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `unknown_method`.
 
 Schéma : [`commands/surface.report.schema.json`](commands/surface.report.schema.json)
 
@@ -9994,8 +10547,11 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `command` | texte ou `null` | non | Commande de l'outil, nom du registre (jamais traduit). |
+| `gesture` | `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle`, `apply` ou `null` | non | Geste de l'outil (S24.1) : `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle` ou `apply`. |
 | `params` | objet | oui |  |
+| `points` | tableau de tableau de nombre | non | Points déjà saisis du geste en cours (mm) ; absent : aucun. |
 | `tool` | texte ou `null` | non | Outil actif ; absent : aucun outil choisi depuis le lancement. |
+| `typed` | texte | non | Longueur en cours de saisie au clavier ; absente : aucune. |
 
 Erreurs : `command_not_found`, `invalid_input`.
 
@@ -10023,12 +10579,173 @@ Sortie :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `command` | texte ou `null` | non | Commande de l'outil, nom du registre (jamais traduit). |
+| `gesture` | `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle`, `apply` ou `null` | non | Geste de l'outil (S24.1) : `point`, `host`, `segment`, `polyline`, `polygon`, `rectangle` ou `apply`. |
 | `params` | objet | oui |  |
+| `points` | tableau de tableau de nombre | non | Points déjà saisis du geste en cours (mm) ; absent : aucun. |
 | `tool` | texte ou `null` | non | Outil actif ; absent : aucun outil choisi depuis le lancement. |
+| `typed` | texte | non | Longueur en cours de saisie au clavier ; absente : aucune. |
 
 Erreurs : `command_not_found`, `invalid_input`, `tool_not_found`.
 
 Schéma : [`commands/tool.set.schema.json`](commands/tool.set.schema.json)
+
+## Panneaux de l'interface (`ui.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `ui.layout.get` | read | Donne la disposition des panneaux : ouverts par emplacement, onglet actif, tailles. |
+| `ui.layout.set` | session | Enregistre la disposition des panneaux ; préférence de l'utilisateur, hors du projet. |
+| `ui.panels.list` | read | Donne les panneaux de l'interface visibles dans le mode courant : nom, icône, emplacement, commandes qui les rafraîchissent. |
+
+### `ui.layout.get`
+
+**read** : Donne la disposition des panneaux : ouverts par emplacement, onglet actif, tailles.
+
+- En bref : entrée `{}` ; sortie `{slots: {left, right, bottom}, active: {slot: id}, sizes: {slot: px}}` ; lecture
+- Disposition enregistrée par `ui.layout.set` (données de l'utilisateur `ui/layout.json`), sinon panneaux déclarés `open` ; un panneau inconnu d'une disposition enregistrée est ignoré
+- Story : S24.2
+
+Entrée :
+
+Aucun champ.
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `active` | objet | non | Onglet actif par emplacement. |
+| `sizes` | objet | non | Taille de chaque emplacement, en pixels. |
+| `slots` | objet | oui | Panneaux ouverts par emplacement, dans l'ordre des onglets. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Schéma : [`commands/ui.layout.get.schema.json`](commands/ui.layout.get.schema.json)
+
+### `ui.layout.set`
+
+**session** : Enregistre la disposition des panneaux ; préférence de l'utilisateur, hors du projet.
+
+- En bref : entrée `{slots, active?, sizes?}` ; sortie la disposition gardée, onglet actif complété ; hors historique (préférence de l'utilisateur, rien n'est écrit dans le projet)
+- Erreur : `invalid_input` (panneau inconnu, chemin `/slots/<emplacement>`)
+- Les panneaux appellent le registre par `ui_call(command, args)` (bureau : commande Tauri ; navigateur : `app.call`), jamais par une fonction propre au panneau
+- Story : S24.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `active` | objet | non | Onglet actif par emplacement. |
+| `sizes` | objet | non | Taille de chaque emplacement, en pixels. |
+| `slots` | objet | oui | Panneaux ouverts par emplacement, dans l'ordre des onglets. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `active` | objet | non | Onglet actif par emplacement. |
+| `sizes` | objet | non | Taille de chaque emplacement, en pixels. |
+| `slots` | objet | oui | Panneaux ouverts par emplacement, dans l'ordre des onglets. |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command ui.layout.set '{"slots":{"bottom":[],"left":[],"right":["inspector","library"]}}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "active": {
+    "right": "inspector"
+  },
+  "sizes": {},
+  "slots": {
+    "bottom": [],
+    "left": [],
+    "right": [
+      "inspector",
+      "library"
+    ]
+  }
+}
+```
+
+Schéma : [`commands/ui.layout.set.schema.json`](commands/ui.layout.set.schema.json)
+
+### `ui.panels.list`
+
+**read** : Donne les panneaux de l'interface visibles dans le mode courant : nom, icône, emplacement, commandes qui les rafraîchissent.
+
+- En bref : entrée `{mode?, lang?}` ; sortie `{panels: [{id, component, name, icon, slot, refresh}]}` ; lecture
+- Les panneaux sont déclarés dans `data/ui/panels.json` (schéma `data/ui/panels.schema.json`) ; sans `mode`, celui de `mode.get` ; un panneau `advanced` n'est pas listé en mode simple ; `name` traduit par la clé `panel-<id>-name` (`fr` par défaut)
+- Le contrôle `scripts/checks/panels_check.py` vérifie en CI que chaque panneau déclaré a son composant dans `apps/shared/ui/panels/registry.js`, son icône et ses noms traduits
+- Story : S24.2
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lang` | texte ou `null` | non | Langue des noms (`fr` par défaut). |
+| `mode` | `simple`, `advanced` ou `null` | non | Mode de l'interface ; par défaut le mode choisi (`mode.get`). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `panels` | tableau de Panel | oui |  |
+
+Erreurs : `command_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command ui.panels.list '{"mode":"simple"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "panels": [
+    {
+      "component": "inspector",
+      "icon": "sliders",
+      "id": "inspector",
+      "name": "Inspecteur",
+      "refresh": [
+        "selection.get"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "library",
+      "icon": "metier-furniture",
+      "id": "library",
+      "name": "Bibliothèque",
+      "refresh": [
+        "library.search",
+        "block.list"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "journal",
+      "icon": "history",
+      "id": "journal",
+      "name": "Journal",
+      "refresh": [
+        "history.list"
+      ],
+      "slot": "right"
+    }
+  ]
+}
+```
+
+Schéma : [`commands/ui.panels.list.schema.json`](commands/ui.panels.list.schema.json)
 
 ## Calques de fond (`underlay.*`)
 
@@ -10899,7 +11616,7 @@ Entrée :
 | `labels` | booléen | non | Superpose l'identifiant court de chaque objet visible (vue plan). |
 | `level_id` | texte ou `null` | non | Niveau ; par défaut celui de la vue (ou celui des objets cadrés). En 3D : seul ce niveau est montré. |
 | `object_ids` | tableau de texte ou `null` | non | Objets à cadrer. |
-| `view` | texte | non | Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une élévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1) ou d'une autre vue ouverte. |
+| `view` | texte | non | Vue : `plan` (vue plan du document), `3d` (vue 3D du document, S06.2), identifiant d'une élévation (S06.3), d'une vue enregistrée (S06.6), d'une feuille de mise en page (S11.1), d'un plan de masse (S20.3) ou d'une autre vue ouverte. |
 | `width` | entier ou `null` (min 1) | non | Largeur en pixels (1024 par défaut, 4096 au plus ; feuille : proportions du papier, grand côté de 2048 par défaut). |
 
 Sortie :

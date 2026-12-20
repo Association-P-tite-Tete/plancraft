@@ -89,11 +89,14 @@ fn req01_req02_manifeste_france_valide_et_complet() {
     for d in [
         "construction",
         "decence",
+        "dpe",
         "electrical",
         "plumbing",
         "safety",
         "stairs",
         "surface",
+        "tax",
+        "waste",
     ] {
         assert!(m.domains.iter().any(|x| x == d), "{d}");
     }
@@ -212,10 +215,17 @@ fn req06_migration_france_identifiants_inchanges() {
         "fr.construction.dtu_editions",
         "fr.construction.guardrail_gaps",
         "fr.decence.main_room",
+        "fr.dpe.class_thresholds",
+        "fr.dpe.input_data",
+        "fr.dpe.primary_energy_factor",
         "fr.electrical.circuits",
+        "fr.electrical.dedicated",
+        "fr.electrical.installation",
+        "fr.electrical.rooms",
         "fr.plumbing.waste_diameter",
         "fr.plumbing.waste_slope",
         "fr.safety.guardrail_height",
+        "fr.safety.smoke_detector",
         "fr.safety.window_guard",
         "fr.stairs.blondel",
         "fr.stairs.headroom",
@@ -227,10 +237,25 @@ fn req06_migration_france_identifiants_inchanges() {
         "fr.surface.footprint",
         "fr.surface.habitable",
         "fr.surface.habitable_minimum",
+        "fr.tax.client_statement",
+        "fr.tax.energy_renovation_rate",
+        "fr.tax.renovation_rate",
+        "fr.tax.standard_rate",
+        "fr.ventilation.extract_rates",
+        "fr.ventilation.gas_appliance_air",
+        "fr.ventilation.principles",
+        "fr.ventilation.reduced_h2_h3",
+        "fr.ventilation.reduced_rates",
+        "fr.waste.deposit_slip",
+        "fr.waste.hazardous_tracking",
+        "fr.waste.quote_content",
+        "fr.waste.register",
+        "fr.waste.sorting_exemptions",
+        "fr.waste.sorting_streams",
     ] {
         assert!(ids.contains(&id), "{id}");
     }
-    assert_eq!(ids.iter().filter(|i| i.starts_with("fr.")).count(), 18);
+    assert_eq!(ids.iter().filter(|i| i.starts_with("fr.")).count(), 40);
 }
 
 #[test]
@@ -386,8 +411,39 @@ fn req09_packs_livres_valides_embarques_et_testes() {
 #[test]
 fn req10_nombre_de_regles_verifiees() {
     let fr = Referential::builtin().pack("FR").unwrap();
-    assert_eq!(fr.rules().len(), 18);
+    assert_eq!(fr.rules().len(), 40);
     let verified = fr.verified("2026-12-12");
-    assert!((1..18).contains(&verified), "{verified}");
+    assert!((1..40).contains(&verified), "{verified}");
     assert_eq!(test_pack("xx").verified("2026-12-12"), 0);
+}
+
+/// S18.10 : aération, gaz et détecteur de fumée saisis, sourcés et datés, au moins trois cas.
+#[test]
+fn s18_10_ventilation_gaz_detecteur() {
+    let r = Referential::builtin();
+    let fr = r.pack("FR").unwrap();
+    for id in [
+        "fr.ventilation.principles",
+        "fr.ventilation.extract_rates",
+        "fr.ventilation.reduced_rates",
+        "fr.ventilation.reduced_h2_h3",
+        "fr.ventilation.gas_appliance_air",
+        "fr.safety.smoke_detector",
+    ] {
+        let rule = fr.rule(id).unwrap_or_else(|| panic!("{id}"));
+        assert!(rule.cases.len() >= 3, "{id}");
+        for v in &rule.versions {
+            assert!(v.source.url.is_some(), "{id}");
+            assert_eq!(v.source.consulted_on.as_deref(), Some("2026-12-19"), "{id}");
+            assert_eq!(v.status, Status::Verified, "{id}");
+        }
+    }
+    let t3 = r.get("fr.ventilation.extract_rates", "2026-12-19").unwrap();
+    assert_eq!(t3.number("kitchen_3"), Some(105.0));
+    assert_eq!(t3.number("bathroom_3"), Some(30.0));
+    let red = r.get("fr.ventilation.reduced_rates", "2026-12-19").unwrap();
+    assert_eq!(red.number("total_min_4"), Some(90.0));
+    assert!(r.get("fr.safety.smoke_detector", "2015-03-07").is_err());
+    let sd = r.get("fr.safety.smoke_detector", "2021-07-01").unwrap();
+    assert_eq!(sd.version.source.article, "R142-2");
 }
