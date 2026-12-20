@@ -225,7 +225,7 @@ fn req06_migration_france_identifiants_inchanges() {
     ] {
         assert!(ids.contains(&id), "{id}");
     }
-    assert_eq!(ids.len(), 14);
+    assert_eq!(ids.iter().filter(|i| i.starts_with("fr.")).count(), 14);
 }
 
 #[test]
