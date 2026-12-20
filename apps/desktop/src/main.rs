@@ -42,7 +42,10 @@ pub struct Shell {
     /// La vue plan doit être redessinée.
     pub dirty: AtomicBool,
     pub started: Instant,
-    pub strings: BTreeMap<String, String>,
+    /// Textes de l'interface dans la langue en cours (refaits au changement de langue, S22.2).
+    strings: Mutex<BTreeMap<String, String>>,
+    /// Langue de [`Shell::strings`].
+    shown_lang: Mutex<String>,
     smoke: Option<std::path::PathBuf>,
     app: Mutex<Option<tauri::AppHandle>>,
     /// Hauteur de la barre de menus dans la fenêtre (Linux), en pixels logiques × 100.
@@ -64,9 +67,43 @@ impl Shell {
     /// Texte de l'interface.
     pub fn t(&self, key: &str) -> String {
         self.strings
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .get(key)
             .cloned()
             .unwrap_or_else(|| key.to_owned())
+    }
+
+    /// Textes de l'interface dans la langue en cours.
+    pub fn strings(&self) -> BTreeMap<String, String> {
+        self.strings
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// Reprend la langue de l'interface si elle a changé (préférence, assistant) : textes des
+    /// panneaux et menus refaits, sans redémarrer (S22.2/REQ-02).
+    pub fn sync_language(&self) {
+        let (lang, strings) = {
+            let mut d = self.desktop();
+            d.sync_language();
+            (d.lang().to_owned(), d.strings())
+        };
+        {
+            let mut shown = self.shown_lang.lock().unwrap_or_else(|e| e.into_inner());
+            if *shown == lang {
+                return;
+            }
+            *shown = lang;
+        }
+        *self.strings.lock().unwrap_or_else(|e| e.into_inner()) = strings;
+        if let Some(app) = self.app.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            if let Ok(menu) = menu::build(app, self) {
+                let _ = app.set_menu(menu);
+            }
+        }
+        self.refresh();
     }
 
     /// Redessine la vue et prévient les panneaux.
@@ -160,6 +197,8 @@ struct UiState {
 
 #[tauri::command]
 fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
+    // Langue changée par l'assistant (pont MCP) : textes et menus refaits.
+    shell.sync_language();
     let mut d = shell.desktop();
     // Outil choisi par un assistant (`tool.set`) : la barre de commande le suit (S14.10).
     d.sync_tool();
@@ -171,7 +210,7 @@ fn ui_state(shell: tauri::State<'_, Arc<Shell>>) -> Result<UiState, String> {
     };
     Ok(UiState {
         lang: d.lang().to_owned(),
-        strings: shell.strings.clone(),
+        strings: shell.strings(),
         status: d.status(),
         levels: if open { d.levels().ok() } else { None },
         inspector: if open {
@@ -441,12 +480,15 @@ fn main() {
         plancraft_commands::recovery::install_panic_hook(dir, env!("CARGO_PKG_VERSION"), None);
     }
     let env = Arc::new(SystemEnv::new());
-    let lang = plancraft_desktop::lang::ui_language(sys_locale::get_locale().as_deref());
+    // Langue du système négociée parmi les langues livrées, sauf langue gardée (S22.2/REQ-01).
+    let desktop = Desktop::new(env, &sys_locale::get_locale().unwrap_or_default());
+    let (strings, shown_lang) = (desktop.strings(), desktop.lang().to_owned());
     let shell = Arc::new(Shell {
-        desktop: Mutex::new(Desktop::new(env, &lang)),
+        desktop: Mutex::new(desktop),
         dirty: AtomicBool::new(true),
         started,
-        strings: plancraft_desktop::ui_strings(&lang),
+        strings: Mutex::new(strings),
+        shown_lang: Mutex::new(shown_lang),
         smoke: std::env::var_os("PLANCRAFT_SMOKE").map(Into::into),
         app: Mutex::new(None),
         menu_top: Default::default(),

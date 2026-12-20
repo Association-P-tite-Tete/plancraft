@@ -64,6 +64,7 @@ pub const UI_PREFIXES: &[&str] = &[
     "panel-",
     "mode-",
     "theme-",
+    "prefs-",
     "commandbar-",
     "gesture-",
     "variant-",
@@ -268,7 +269,9 @@ pub struct Overlay {
 }
 
 impl Desktop {
-    /// Application sur un espace de travail neuf, interface dans la langue `lang`.
+    /// Application sur un espace de travail neuf. `lang` : langue du système (`en-GB`,
+    /// `fr_FR.UTF-8`) ; l'interface prend la langue choisie par l'utilisateur s'il en a gardé
+    /// une, sinon la langue livrée la plus proche de `lang`, sinon le français (S22.2/REQ-01).
     pub fn new(env: Arc<dyn Env>, lang: &str) -> Self {
         Self::with_adapter(env, lang, Adapter::Auto)
     }
@@ -295,15 +298,18 @@ impl Desktop {
         };
         let kinds = field("kind");
         let summaries = field("summary_key");
+        let mut workspace = Workspace::new(env.clone());
+        workspace.system_languages = vec![lang.to_owned()];
+        let lang = plancraft_commands::language::current(&workspace);
         Self {
             registry: Arc::new(registry),
-            workspace: Arc::new(Mutex::new(Workspace::new(env.clone()))),
+            workspace: Arc::new(Mutex::new(workspace)),
             env,
             kinds,
             summaries,
             hover: Vec::new(),
             dropping: None,
-            lang: lang.to_owned(),
+            lang,
             doc: None,
             log: Arc::default(),
             generation: Arc::default(),
@@ -325,8 +331,32 @@ impl Desktop {
         self.workspace.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Langue de l'interface (S22.2).
     pub fn lang(&self) -> &str {
         &self.lang
+    }
+
+    /// Relit la langue de l'interface (changée par `app.language.set`, depuis l'interface ou
+    /// par l'assistant) ; vrai si elle a changé : textes, menus et étiquettes sont à refaire
+    /// (S22.2/REQ-02).
+    pub fn sync_language(&mut self) -> bool {
+        let lang = plancraft_commands::language::current(&self.ws());
+        if lang == self.lang {
+            return false;
+        }
+        self.lang = lang;
+        // Étiquettes du plan mises en cache dans la langue précédente.
+        if let Some(r) = self.renderer.as_mut() {
+            r.invalidate();
+        }
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        true
+    }
+
+    /// Change la langue de l'interface par `app.language.set`, sans redémarrer (S22.2/REQ-02).
+    pub fn set_language(&mut self, lang: &str) -> Result<(), UiError> {
+        self.execute("app.language.set", json!({ "lang": lang }))
+            .map(|_| ())
     }
 
     /// Document affiché.
@@ -367,6 +397,9 @@ impl Desktop {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .push(name, LogOrigin::Ui, error);
+        }
+        if name == "app.language.set" && result.is_ok() {
+            self.sync_language();
         }
         result.map_err(|e| self.error(&e))
     }

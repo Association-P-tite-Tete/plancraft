@@ -42,6 +42,10 @@ async function start() {
     });
   setBackend(props.backend);
   props.strings = props.backend.raw("ui_state").strings;
+  // Langue changée à chaud (S22.2/REQ-02) : textes de la page repris après chaque changement.
+  props.backend.listen("refresh", () => {
+    props.strings = props.backend.raw("ui_state").strings;
+  });
   props.projects = await storage.list().catch(() => []);
 
   shell = mount(Shell, { target: document.getElementById("app"), props });
