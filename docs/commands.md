@@ -6535,6 +6535,7 @@ Schéma : [`commands/project.set_info.schema.json`](commands/project.set_info.sc
 - La juridiction (`FR`, `CA-QC`) applique les valeurs `defaults` des manifestes de ses packs, du pays à la région, sur la table intégrée du pays ; une région sans pack prend celui de son pays. Un champ donné est « fixé » (`overridden`) et gardé quand la juridiction change ; `null` le rend au pack. `units` : `metric`, `imperial` ; `paper` : `a4`, `a3`, `letter`, `legal`, `tabloid` ; `currency` : ISO 4217
 - Le pays (`country`) et la langue des documents (`language`) du projet suivent le profil ; les règles du projet (surfaces, garde-corps, escaliers) sont lues pour la juridiction. Aucune longueur n'est convertie (INV-8) : l'affichage, le papier et les documents relèvent de S22.4, S22.5 et S22.6
 - Pour une juridiction française, `regulatory` reprend `project.regulatory.get` (S18.9), dont les commandes ne changent pas
+- Sans pays (S23.3) : `jurisdiction: "none"` choisit le pack sans pays, juridiction `ZZ` (région inconnue de CLDR) : conseils d'ergonomie seulement, `rules.check` porte l'avertissement `no_regulatory_check` et le cartouche des feuilles la mention traduite « Aucune conformité réglementaire vérifiée »
 - Erreurs : `doc_not_found`, `unknown_jurisdiction` (aucun pack chargé, profil inchangé), `unknown_language` (langue sans catalogue), `invalid_input` (code mal formé)
 - Annulation : `project.restore_locale` remet le profil, le pays et la langue précédents
 - Story : S23.2
@@ -6547,7 +6548,7 @@ Entrée :
 | `doc` | texte | oui | Document visé. |
 | `doc_language` | texte ou `null` | non | Langue des documents (`fr`, `en`) ; `null` : celle du pack ; absente : inchangée. |
 | `graphic_conventions` | texte ou `null` | non | Conventions graphiques ; `null` : celles du pack. |
-| `jurisdiction` | texte ou `null` | non | Juridiction : ISO 3166-1 alpha-2 (`FR`) ou ISO 3166-2 (`CA-QC`) ; ses valeurs par défaut remplacent les champs non fixés. Absente : inchangée. |
+| `jurisdiction` | texte ou `null` | non | Juridiction : ISO 3166-1 alpha-2 (`FR`) ou ISO 3166-2 (`CA-QC`), ou `none` (pack sans pays, juridiction `ZZ`) ; ses valeurs par défaut remplacent les champs non fixés. Absente : inchangée. |
 | `locale` | texte ou `null` | non | Locale des nombres et des dates, BCP 47 (`fr-CA`) ; `null` : celle du pack. |
 | `paper` | `a4`, `a3`, `letter`, `legal`, `tabloid` ou `null` | non | Papier : `a4`, `a3`, `letter`, `legal`, `tabloid` ; `null` : celui du pack. |
 | `units` | `metric`, `imperial` ou `null` | non | Unités : `metric`, `imperial` ; `null` : celles du pack. |
@@ -7350,7 +7351,8 @@ ensuite. Les sorties portent `jurisdiction`, le pack qui a servi la règle. Une 
 
 - En bref : entrée `{doc, domains?}` ; évalue les contrôles des règles du pays du projet ; sortie `{findings: [{rule_id, jurisdiction, severity, message_key, object_ids, values: {property, value, limit, unit?}}], warnings}`
 - Profil réglementaire (S18.9) : règles lues à la date de référence du projet (`project.regulatory.set`), seulement celles du profil du projet ; sans profil, toutes les règles et l'avertissement `{code: "profile_missing"}` (sans `rule_id`) en tête de `warnings`
-- Story : S18.1, S18.9, S23.1
+- Sévérités : `error`, `warning`, `info`, `advice` (conseil sans valeur réglementaire, seule sévérité du pack sans pays). Projet sans pays (juridiction `ZZ`, `none`) : avertissement `{code: "no_regulatory_check"}` en fin de `warnings` (S23.3)
+- Story : S18.1, S18.9, S23.1, S23.3
 
 Entrée :
 
@@ -7460,8 +7462,9 @@ Schéma : [`commands/rules.list.schema.json`](commands/rules.list.schema.json)
 
 **read** : Liste les packs de règles chargés : juridiction, parent, version, date de publication, nombre de règles et de règles vérifiées.
 
-- En bref : entrée `{}` ; sortie `{packs: [{jurisdiction, parent?, version, published_on, languages, domains, rules, verified}]}` ; packs embarqués et chargés à chaud, triés par juridiction ; `verified` : règles dont la version en vigueur aujourd'hui est vérifiée
-- Story : S23.1
+- En bref : entrée `{}` ; sortie `{packs: [{jurisdiction, alias?, parent?, version, published_on, languages, domains, rules, verified}]}` ; packs embarqués et chargés à chaud, triés par juridiction ; `verified` : règles dont la version en vigueur aujourd'hui est vérifiée
+- Pack sans pays (S23.3) : juridiction `ZZ`, `alias: "none"` ; `none` est accepté partout où une juridiction est demandée (`rules.list`, `rules.get`, `rules.explain`, `project.set_locale`)
+- Story : S23.1, S23.3
 
 Entrée :
 
