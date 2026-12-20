@@ -315,6 +315,8 @@ impl Desktop {
         let summaries = field("summary_key");
         let mut workspace = Workspace::new(env.clone());
         workspace.system_languages = vec![lang.to_owned()];
+        // Préférences relues avant d'afficher la fenêtre (S25.2/REQ-04, REQ-10).
+        plancraft_commands::prefs::apply_startup(&mut workspace);
         let lang = plancraft_commands::language::current(&workspace);
         Self {
             registry: Arc::new(registry),
@@ -380,6 +382,37 @@ impl Desktop {
             .map(|_| ())
     }
 
+    /// Fenêtre Préférences (S25.2/REQ-13) : schéma et groupes de `prefs.schema`, valeurs de
+    /// `prefs.get`. La fenêtre est générée de là, sans liste de champs à elle.
+    pub fn prefs(&mut self) -> Result<Value, UiError> {
+        let mut form = self.execute("prefs.schema", json!({}))?;
+        let values = self.execute("prefs.get", json!({}))?;
+        form["values"] = values["values"].clone();
+        form["defaults"] = values["defaults"].clone();
+        Ok(form)
+    }
+
+    /// Préférences rechargées du stockage (navigateur : stockage local relu au lancement) :
+    /// sauvegarde automatique et langue appliquées (S25.2/REQ-04, REQ-12).
+    pub fn apply_preferences(&mut self) {
+        plancraft_commands::prefs::apply_startup(&mut self.ws());
+        self.sync_language();
+    }
+
+    /// Règle une préférence par `prefs.set` (appliquée tout de suite).
+    pub fn set_pref(&mut self, key: &str, value: Value) -> Result<(), UiError> {
+        let mut values = serde_json::Map::new();
+        values.insert(key.to_owned(), value);
+        self.execute("prefs.set", json!({ "values": values }))
+            .map(|_| ())
+    }
+
+    /// Rétablit les valeurs par défaut des clés `keys` (toutes si vide) par `prefs.reset`.
+    pub fn reset_prefs(&mut self, keys: &[String]) -> Result<(), UiError> {
+        self.execute("prefs.reset", json!({ "keys": keys }))
+            .map(|_| ())
+    }
+
     /// Document affiché.
     pub fn doc(&self) -> Option<&str> {
         self.doc.as_deref()
@@ -423,7 +456,8 @@ impl Desktop {
             // Onglets ouverts, fermés ou vues supprimées : la zone de dessin se redécoupe.
             self.relayout();
         }
-        if name == "app.language.set" && result.is_ok() {
+        // Langue à chaud, par sa commande ou par les préférences (S22.2, S25.2/REQ-11).
+        if matches!(name, "app.language.set" | "prefs.set" | "prefs.reset") && result.is_ok() {
             self.sync_language();
         }
         result.map_err(|e| self.error(&e))

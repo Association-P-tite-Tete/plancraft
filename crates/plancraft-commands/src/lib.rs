@@ -90,6 +90,7 @@ pub mod phase;
 pub mod pipe;
 pub mod planning_area;
 pub mod plumbing;
+pub mod prefs;
 pub mod pricebook;
 pub mod progress;
 pub mod project;

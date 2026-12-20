@@ -669,6 +669,14 @@ impl PlanCraftServer {
     ) -> Result<CallToolResponse, McpError> {
         // Le serveur décide seul : une commande longue devient une tâche si le client déclare
         // l'extension ; sinon l'appel reste direct (S02.6/REQ-03).
+        if interface_only(&request.name).is_err() {
+            return self
+                .error_result(
+                    &request.name,
+                    &CommandError::new("command_not_found").param("name", request.name.to_string()),
+                )
+                .map(Into::into);
+        }
         let tasks = context
             .client_capabilities()
             .is_some_and(|c| c.supports_tasks());
@@ -1005,7 +1013,10 @@ pub async fn serve_http_with(
 
 /// Refuse une commande réservée à l'interface, comme une commande inconnue (S25.10).
 fn interface_only(name: &str) -> Result<(), CommandError> {
-    if plancraft_commands::recovery::INTERFACE_ONLY.contains(&name) {
+    // Commandes réservées à l'interface : récupération (S25.10) et réglages du poste (S25.2).
+    if plancraft_commands::recovery::INTERFACE_ONLY.contains(&name)
+        || plancraft_commands::prefs::INTERFACE_ONLY.contains(&name)
+    {
         return Err(
             CommandError::new(plancraft_commands::codes::COMMAND_NOT_FOUND).param("name", name),
         );

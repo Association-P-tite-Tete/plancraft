@@ -70,8 +70,20 @@
   }
 
   const typing = (el) => el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA");
+  // Fenêtre Préférences (S25.2/REQ-13) : Ctrl+, (Cmd+, sur macOS), boîte modale dans la page.
+  let prefsOpen = $state(false);
+
   function keydown(e) {
     const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key === ",") {
+      e.preventDefault();
+      prefsOpen = !prefsOpen;
+      return;
+    }
+    if (e.key === "Escape" && prefsOpen) {
+      prefsOpen = false;
+      return;
+    }
     if (mod && ["z", "y", "s", "o"].includes(e.key.toLowerCase())) {
       e.preventDefault();
       const k = e.key.toLowerCase();
@@ -233,6 +245,12 @@
   </main>
   <aside class="side"><App panel="side" /></aside>
   <footer class="status"><App panel="status" /></footer>
+  {#if prefsOpen}
+    <div class="modal" role="dialog" aria-modal="true" aria-label={t("prefs-title")} data-prefs-modal>
+      <App panel="prefs" />
+      <button type="button" class="close" onclick={() => (prefsOpen = false)}>{t("web-close")}</button>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -257,6 +275,8 @@
   .side { grid-area: side; min-height: 0; overflow: hidden; }
   .status { grid-area: status; }
   .error { position: absolute; bottom: 4px; left: 8px; z-index: 1; }
+  .modal { position: fixed; top: 8vh; left: 50%; transform: translateX(-50%); z-index: 3; width: min(560px, 94vw); max-height: 84vh; overflow: auto; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-medium); }
+  .modal .close { position: absolute; top: 8px; right: 8px; }
   .dropzone { position: absolute; inset: 8px; z-index: 3; display: grid; place-items: center; border: 2px dashed var(--accent, var(--line)); border-radius: var(--radius-medium); background: color-mix(in srgb, var(--paper) 80%, transparent); font-size: 20px; font-weight: 600; pointer-events: none; }
   .drop-errors { position: absolute; top: 8px; right: 8px; z-index: 3; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-width: 60%; }
   .drop-errors li { display: flex; gap: 8px; align-items: start; padding: 6px 8px; background: var(--paper); border: 1px solid var(--warn); border-radius: var(--radius-medium); }

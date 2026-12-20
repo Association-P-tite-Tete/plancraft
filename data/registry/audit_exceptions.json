@@ -1190,6 +1190,18 @@
       "story": "S09.2"
     },
     {
+      "name": "prefs.reset",
+      "check": "example",
+      "reason": "Réponse liée au stockage des préférences de l'hôte, absent de l'environnement des exemples : un exemple ne peut pas s'exécuter.",
+      "story": "S25.2"
+    },
+    {
+      "name": "prefs.set",
+      "check": "example",
+      "reason": "Réponse liée au stockage des préférences de l'hôte, absent de l'environnement des exemples : un exemple ne peut pas s'exécuter.",
+      "story": "S25.2"
+    },
+    {
       "name": "pricebook.import",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",

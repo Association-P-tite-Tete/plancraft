@@ -188,6 +188,43 @@ impl App {
             "ui_library" => d.library(opt_text(args, "query"), opt_text(args, "category"))?,
             "ui_blocks" => d.blocks()?,
             "ui_save_block" => d.save_block(text(args, "name")?)?,
+            // Préférences (S25.2) : mêmes appels que la fenêtre du bureau.
+            "ui_prefs" => d.prefs()?,
+            "ui_set_pref" => {
+                d.set_pref(text(args, "key")?, arg(args, "value")?.clone())?;
+                d.sync_language();
+                Value::Null
+            }
+            "ui_reset_prefs" => {
+                let keys: Vec<String> = arg(args, "keys")?
+                    .as_array()
+                    .ok_or_else(|| invalid(BAD_ARGUMENT, "keys"))?
+                    .iter()
+                    .filter_map(|k| k.as_str().map(str::to_owned))
+                    .collect();
+                d.reset_prefs(&keys)?;
+                d.sync_language();
+                Value::Null
+            }
+            // Stockage local du navigateur (REQ-12) : la page garde ce texte et le rend au
+            // lancement suivant.
+            "web_preferences" => self
+                .env
+                .get(&format!(
+                    "data:{}",
+                    plancraft_commands::prefs::PREFERENCE_KEY
+                ))
+                .and_then(|b| String::from_utf8(b).ok())
+                .map_or(Value::Null, Value::String),
+            "web_load_preferences" => {
+                self.env.put(
+                    &format!("data:{}", plancraft_commands::prefs::PREFERENCE_KEY),
+                    text(args, "json")?.as_bytes().to_vec(),
+                );
+                d.apply_preferences();
+                LANG.with(|l| *l.borrow_mut() = d.lang().to_owned());
+                Value::Null
+            }
             "ui_action" => self.action(text(args, "name")?)?,
             "web_document" => json!(d.doc()),
             "web_writes" => json!(d.writes(text(args, "command")?)),

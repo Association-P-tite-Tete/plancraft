@@ -40,6 +40,9 @@ export const api = {
   compareVariants: (variantIds, width, height) =>
     backend.call("ui_compare_variants", { variantIds, width, height }),
   replaceAll: (target, scope) => backend.call("ui_replace_all", { target, scope }),
+  prefs: () => backend.call("ui_prefs"),
+  setPref: (key, value) => backend.call("ui_set_pref", { key, value }),
+  resetPrefs: (keys) => backend.call("ui_reset_prefs", { keys }),
   /** Appel générique d'un panneau (S24.2) : une commande du registre, sa sortie JSON. */
   call: (command, args = {}) => backend.call("ui_call", { command, args }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),

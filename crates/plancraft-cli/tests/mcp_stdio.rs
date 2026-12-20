@@ -133,8 +133,9 @@ fn published(commands: &Value) -> Vec<Value> {
         .unwrap()
         .iter()
         .filter(|c| {
-            !plancraft_commands::recovery::INTERFACE_ONLY
-                .contains(&c["name"].as_str().unwrap_or_default())
+            let name = c["name"].as_str().unwrap_or_default();
+            !plancraft_commands::recovery::INTERFACE_ONLY.contains(&name)
+                && !plancraft_commands::prefs::INTERFACE_ONLY.contains(&name)
         })
         .cloned()
         .collect()
@@ -148,7 +149,7 @@ fn req01_un_outil_par_commande_avec_ses_schemas() {
     let commands = c.ok("command.list", json!({}))["commands"].clone();
     let commands = published(&commands);
     assert_eq!(tools.len(), commands.len());
-    for (tool, command) in tools.iter().zip(commands) {
+    for (tool, command) in tools.iter().zip(&commands) {
         assert_eq!(tool["name"], command["name"]);
         let d = c.ok("command.describe", json!({ "name": command["name"] }));
         // Une commande à validation (S02.7) ajoute l'argument `confirm`, retiré avant le registre.

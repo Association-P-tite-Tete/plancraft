@@ -33,6 +33,8 @@ use crate::layout::Layout;
 pub const REFRESH: &str = "plancraft://refresh";
 /// Libellé de la fenêtre principale.
 pub const MAIN: &str = "main";
+/// Fenêtre Préférences (S25.2).
+pub const PREFS: &str = "preferences";
 /// Panneaux (webviews enfants) et leur ancre dans `index.html`.
 pub const PANELS: [&str; 6] = ["toolbar", "views", "rail", "side", "commandbar", "status"];
 
@@ -456,6 +458,34 @@ fn ui_replace_all(
     r.map_err(err)
 }
 
+/// Fenêtre Préférences (S25.2) : schéma, groupes et valeurs.
+#[tauri::command]
+fn ui_prefs(shell: tauri::State<'_, Arc<Shell>>) -> Result<Value, String> {
+    shell.desktop().prefs().map_err(err)
+}
+
+/// Règle une préférence ; la langue s'applique tout de suite (REQ-11).
+#[tauri::command]
+fn ui_set_pref(
+    shell: tauri::State<'_, Arc<Shell>>,
+    key: String,
+    value: Value,
+) -> Result<(), String> {
+    let r = shell.desktop().set_pref(&key, value);
+    shell.sync_language();
+    shell.refresh();
+    r.map_err(err)
+}
+
+/// Rétablit les valeurs par défaut d'un groupe.
+#[tauri::command]
+fn ui_reset_prefs(shell: tauri::State<'_, Arc<Shell>>, keys: Vec<String>) -> Result<(), String> {
+    let r = shell.desktop().reset_prefs(&keys);
+    shell.sync_language();
+    shell.refresh();
+    r.map_err(err)
+}
+
 #[tauri::command]
 fn ui_action(app: tauri::AppHandle, name: String) {
     actions::run(&app, &name);
@@ -560,6 +590,9 @@ fn main() {
             ui_switch_variant,
             ui_compare_variants,
             ui_replace_all,
+            ui_prefs,
+            ui_set_pref,
+            ui_reset_prefs,
             ui_action,
             ui_call,
             ui_sheet_place
