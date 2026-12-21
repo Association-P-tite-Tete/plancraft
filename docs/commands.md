@@ -52,6 +52,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.audit`](#commandaudit), [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Rapports d'incident (`crash.*`) | [`crash.report`](#crashreport) |
+| Description (`description.*`) | [`description.edit`](#descriptionedit), [`description.export`](#descriptionexport), [`description.generate`](#descriptiongenerate), [`description.restore`](#descriptionrestore) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Lucarnes (`dormer.*`) | [`dormer.create`](#dormercreate), [`dormer.delete`](#dormerdelete), [`dormer.update`](#dormerupdate) |
@@ -1277,6 +1278,152 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/crash.report.schema.json`](commands/crash.report.schema.json)
+
+## Description (`description.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `description.edit` | write | Corrige un paragraphe du descriptif ; il est marqué corrigé et gardé aux régénérations. |
+| `description.export` | read | Écrit le descriptif des travaux en DOCX, ODT ou Markdown. |
+| `description.generate` | write | Compose le descriptif des travaux depuis le modèle, par niveau et par pièce (finitions, équipements, travaux), en gardant les paragraphes corrigés et en signalant ceux dont la source a changé. |
+| `description.restore` | write | Remet le descriptif des travaux (annulation de la génération et des corrections). |
+
+### `description.edit`
+
+**write** : Corrige un paragraphe du descriptif ; il est marqué corrigé et gardé aux régénérations.
+
+- En bref : entrée `{doc, paragraph_id, text}` ; sortie `{paragraph_id}` ; inverse : `description.restore`
+- Le paragraphe est marqué corrigé (`edited`) et n'est plus à relire (`stale` levé)
+- Erreurs : `paragraph_not_found`
+- Story : S11.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `paragraph_id` | texte | oui | Paragraphe corrigé (`description.generate`). |
+| `text` | texte | oui | Nouveau texte. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `paragraph_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `paragraph_not_found`.
+
+Schéma : [`commands/description.edit.schema.json`](commands/description.edit.schema.json)
+
+### `description.export`
+
+**read** : Écrit le descriptif des travaux en DOCX, ODT ou Markdown.
+
+- En bref : entrée `{doc, path, format: "docx"|"odt"|"md"}` ; sortie `{path, bytes}` ; sans annulation (fichier écrit)
+- Titre du document, un titre par niveau, un sous-titre par pièce, un paragraphe par rubrique ; DOCX (A4, styles de titres) et ODT écrits sans bibliothèque tierce, relus par LibreOffice en test ; Markdown CommonMark
+- Sans descriptif enregistré : descriptif généré à la volée (état projeté)
+- Erreurs : `write_failed`
+- Story : S11.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `format` | `docx`, `odt`, `md` | oui | `docx`, `odt` ou `md`. |
+| `path` | texte | oui | Fichier écrit. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bytes` | entier (min 0) | oui |  |
+| `path` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `write_failed`.
+
+Schéma : [`commands/description.export.schema.json`](commands/description.export.schema.json)
+
+### `description.generate`
+
+**write** : Compose le descriptif des travaux depuis le modèle, par niveau et par pièce (finitions, équipements, travaux), en gardant les paragraphes corrigés et en signalant ceux dont la source a changé.
+
+- En bref : entrée `{doc, language?, phase?}` ; sortie `{sections: [{level_id, name, rooms: [{room_id, name, paragraphs: [{paragraph_id, rubric, text, edited?, stale?}]}]}], stale: [paragraph_id]}` ; inverse : `description.restore` (descriptif précédent)
+- Texte composé par gabarits de phrases traduisibles (catalogue `phrase`), sans modèle génératif ; langue : demandée, sinon celle du descriptif, sinon celle du projet
+- Par pièce, une rubrique par fait connu : `floor`, `walls`, `ceiling` (finitions affectées, S06.7), `equipment` (objets posés dans la pièce : noms de la bibliothèque, sinon nombre par sorte), `works` (murs, cloisons, portes et fenêtres démolis ou neufs qui bordent la pièce, S16.2) ; pièce sans rien : rubrique `empty` et phrase neutre
+- `phase` : `projected` (par défaut) ou `existing` (état avant travaux, sans rubrique travaux)
+- Régénération : un paragraphe corrigé (`description.edit`) garde son texte ; si les faits qui l'ont produit ont changé, il est signalé `stale` et listé dans `stale` ; un paragraphe non corrigé suit le modèle ; un paragraphe corrigé dont la pièce a disparu est gardé et signalé
+- Identifiant de paragraphe : `<pièce>/<rubrique>`
+- Erreurs : `invalid_input` (langue sans catalogue)
+- Story : S11.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `language` | texte ou `null` | non | Langue des phrases (`fr`, `en`) ; par défaut celle du descriptif, sinon du projet. |
+| `phase` | `existing`, `projected` ou `null` | non | `projected` (par défaut, avec les travaux) ou `existing` (état avant travaux). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `sections` | tableau de LevelSection | oui | Paragraphes par niveau et par pièce. |
+| `stale` | tableau de texte | oui | Paragraphes corrigés dont la source a changé : à relire (REQ-05). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command description.generate '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "sections": [],
+  "stale": []
+}
+```
+
+Schéma : [`commands/description.generate.schema.json`](commands/description.generate.schema.json)
+
+### `description.restore`
+
+**write** : Remet le descriptif des travaux (annulation de la génération et des corrections).
+
+- En bref : entrée `{doc, description?}` ; sortie `{}` ; remet le descriptif (annulation de `description.generate` et `description.edit`)
+- Story : S11.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `description` | Description ou `null` | non | Descriptif à remettre ; absent : aucun. |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command description.restore '{}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/description.restore.schema.json`](commands/description.restore.schema.json)
 
 ## Cotes (`dimension.*`)
 

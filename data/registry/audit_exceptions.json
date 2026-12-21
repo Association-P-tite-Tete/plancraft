@@ -200,6 +200,18 @@
       "story": "S25.10"
     },
     {
+      "name": "description.edit",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans pièce : le descriptif n'a aucun paragraphe à corriger (voir tests/description.rs).",
+      "story": "S11.5"
+    },
+    {
+      "name": "description.export",
+      "check": "example",
+      "reason": "Écrit un fichier DOCX, ODT ou Markdown sur le disque, comme estimate.export : pas d'exemple rejoué dans le catalogue (voir tests/description.rs).",
+      "story": "S11.5"
+    },
+    {
       "name": "dimension.auto",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",

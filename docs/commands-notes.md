@@ -2510,6 +2510,37 @@ de PDF y est rasterisée à la finesse du zoom.
 - `free_text_hits` : textes hors fiche du projet (notes, noms de feuilles, de pièces…) qui citent une valeur entière, ou un mot du nom ou d'une adresse du client ; `path` = chemin JSON dans `project.json`, `object_id` = objet qui le porte. Seules les reprises exactes sont remplacées à l'export : relire les autres
 - Story : S11.9
 
+## description.generate
+
+- En bref : entrée `{doc, language?, phase?}` ; sortie `{sections: [{level_id, name, rooms: [{room_id, name, paragraphs: [{paragraph_id, rubric, text, edited?, stale?}]}]}], stale: [paragraph_id]}` ; inverse : `description.restore` (descriptif précédent)
+- Texte composé par gabarits de phrases traduisibles (catalogue `phrase`), sans modèle génératif ; langue : demandée, sinon celle du descriptif, sinon celle du projet
+- Par pièce, une rubrique par fait connu : `floor`, `walls`, `ceiling` (finitions affectées, S06.7), `equipment` (objets posés dans la pièce : noms de la bibliothèque, sinon nombre par sorte), `works` (murs, cloisons, portes et fenêtres démolis ou neufs qui bordent la pièce, S16.2) ; pièce sans rien : rubrique `empty` et phrase neutre
+- `phase` : `projected` (par défaut) ou `existing` (état avant travaux, sans rubrique travaux)
+- Régénération : un paragraphe corrigé (`description.edit`) garde son texte ; si les faits qui l'ont produit ont changé, il est signalé `stale` et listé dans `stale` ; un paragraphe non corrigé suit le modèle ; un paragraphe corrigé dont la pièce a disparu est gardé et signalé
+- Identifiant de paragraphe : `<pièce>/<rubrique>`
+- Erreurs : `invalid_input` (langue sans catalogue)
+- Story : S11.5
+
+## description.edit
+
+- En bref : entrée `{doc, paragraph_id, text}` ; sortie `{paragraph_id}` ; inverse : `description.restore`
+- Le paragraphe est marqué corrigé (`edited`) et n'est plus à relire (`stale` levé)
+- Erreurs : `paragraph_not_found`
+- Story : S11.5
+
+## description.export
+
+- En bref : entrée `{doc, path, format: "docx"|"odt"|"md"}` ; sortie `{path, bytes}` ; sans annulation (fichier écrit)
+- Titre du document, un titre par niveau, un sous-titre par pièce, un paragraphe par rubrique ; DOCX (A4, styles de titres) et ODT écrits sans bibliothèque tierce, relus par LibreOffice en test ; Markdown CommonMark
+- Sans descriptif enregistré : descriptif généré à la volée (état projeté)
+- Erreurs : `write_failed`
+- Story : S11.5
+
+## description.restore
+
+- En bref : entrée `{doc, description?}` ; sortie `{}` ; remet le descriptif (annulation de `description.generate` et `description.edit`)
+- Story : S11.5
+
 ## export.pdf
 
 - En bref : entrée `{doc, path, sheet_ids?, image_dpi?, layers?, pdfa?}` ; sortie `{path, pages, bytes}` ; sans annulation (fichier écrit)

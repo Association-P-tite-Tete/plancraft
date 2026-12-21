@@ -167,6 +167,7 @@ error-invalid-value = Value "{ $value }" cannot be read: expected a number, an I
 error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was undone.
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
+error-paragraph-not-found = Paragraph "{ $paragraph_id }" does not exist in the description.
 error-revision-description-required = The revision description is empty: describe the change.
 error-revision-scheme-locked = Sheet "{ $sheet_id }" already has revisions in another scheme.
 error-zone-out-of-wall = The zone goes beyond the face of wall "{ $wall_id }" (length { $length } mm, height { $height } mm).

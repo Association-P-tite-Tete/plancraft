@@ -240,6 +240,9 @@ pub struct Project {
     /// le reste du projet est la variante courante.
     #[serde(default, skip_serializing_if = "crate::variant::Variants::is_empty")]
     pub variants: crate::variant::Variants,
+    /// Descriptif des travaux (S11.5) ; absent : jamais généré.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<crate::Description>,
     /// Réglages d'accrochage (S24.18) : modes actifs, pas de grille et d'angle.
     #[serde(default, skip_serializing_if = "crate::snap::SnapSettings::is_default")]
     pub snap: crate::snap::SnapSettings,
@@ -2674,6 +2677,7 @@ impl Project {
             imported_items: Vec::new(),
             issues: Vec::new(),
             variants: crate::variant::Variants::default(),
+            description: None,
             snap: Default::default(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),

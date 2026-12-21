@@ -2361,3 +2361,36 @@ fn s11_9_references_cadastrales_v59() {
     let v: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(v["info"]["cadastral_refs"][1], "AB 124");
 }
+
+/// S11.5 : descriptif des travaux (format v60), relu à l'identique ; migration v59 → v60 sans
+/// réécriture.
+#[test]
+fn s11_5_descriptif_v60() {
+    use plancraft_model::{Description, DescriptionParagraph, DescriptionPhase, DescriptionRubric};
+    let v59 = json!({"levels": []});
+    assert_eq!(plancraft_model::v59_to_v60(v59.clone()).unwrap(), v59);
+    let mut p = sample();
+    let level = p.levels[0].id;
+    p.description = Some(Description {
+        language: "fr".into(),
+        phase: DescriptionPhase::Projected,
+        paragraphs: vec![DescriptionParagraph {
+            paragraph_id: format!("{}/floor", id(60)),
+            level_id: level,
+            room_id: id(60),
+            rubric: DescriptionRubric::Floor,
+            text: "Sol : grès cérame.".into(),
+            generated: "Sol : Carrelage gris.".into(),
+            source: "0123456789abcdef".into(),
+            edited: true,
+            stale: true,
+        }],
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["description"]["paragraphs"][0]["rubric"], "floor");
+    let mut bad = v.clone();
+    bad["description"]["paragraphs"][0]["source"] = json!("xyz");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+}

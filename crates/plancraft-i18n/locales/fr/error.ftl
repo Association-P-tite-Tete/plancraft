@@ -167,6 +167,7 @@ error-unknown-locale = La locale « { $locale } » n'est pas disponible (langues
 error-invalid-value = La valeur « { $value } » est illisible : nombre, date ISO 8601 (AAAA-MM-JJ) ou code de devise ISO 4217 attendu.
 error-host-too-small = L'appareil de { $width } mm ne tient pas dans un meuble de { $host_width } mm.
 error-appliance-not-found = L'appareil « { $appliance_id } » n'existe pas.
+error-paragraph-not-found = Le paragraphe « { $paragraph_id } » n'existe pas dans le descriptif.
 error-revision-description-required = L'objet de la révision est vide : décrivez la modification.
 error-revision-scheme-locked = La feuille « { $sheet_id } » a déjà des indices dans une autre suite.
 error-zone-out-of-wall = La zone sort de la face du mur « { $wall_id } » (longueur { $length } mm, hauteur { $height } mm).
