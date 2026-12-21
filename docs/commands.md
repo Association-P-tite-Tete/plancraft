@@ -52,6 +52,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.audit`](#commandaudit), [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Rapports d'incident (`crash.*`) | [`crash.report`](#crashreport) |
+| Désordres de visite (`defect.*`) | [`defect.add`](#defectadd), [`defect.delete`](#defectdelete), [`defect.list`](#defectlist), [`defect.restore`](#defectrestore), [`defect.update`](#defectupdate) |
 | Description (`description.*`) | [`description.edit`](#descriptionedit), [`description.export`](#descriptionexport), [`description.generate`](#descriptiongenerate), [`description.restore`](#descriptionrestore) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
@@ -127,6 +128,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.app`](#viewapp), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.pick`](#viewplanpick), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
+| Rapport de visite (`visit.*`) | [`visit.report`](#visitreport) |
 | Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.finish_zone.create`](#wallfinish_zonecreate), [`wall.finish_zone.delete`](#wallfinish_zonedelete), [`wall.finish_zone.list`](#wallfinish_zonelist), [`wall.finish_zone.restore`](#wallfinish_zonerestore), [`wall.finish_zone.update`](#wallfinish_zoneupdate), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
 | Fenêtres (`window.*`) | [`window.place`](#windowplace) |
@@ -1279,6 +1281,208 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/crash.report.schema.json`](commands/crash.report.schema.json)
+
+## Désordres de visite (`defect.*`)
+
+Désordres constatés lors d'une visite (S21.3) : repères numérotés posés sur le plan d'un niveau,
+avec type, gravité (1 à 3), commentaire, photos et direction de prise de vue. Les photos sont
+rangées telles quelles dans le paquet du projet (ressources, empreinte SHA-256) ; seuls les
+exports en retirent les métadonnées. Repères dessinés en rouge dans toutes les vues en plan et
+les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `defect.add` | write | Pose sur le plan un repère de désordre numéroté (type, gravité, commentaire, photos, direction de prise de vue). |
+| `defect.delete` | write | Retire un désordre ; les autres gardent leur numéro. |
+| `defect.list` | read | Liste les désordres par numéro, avec leurs photos et leur commentaire. |
+| `defect.restore` | write | Remet les désordres et les ressources du projet (annulation). |
+| `defect.update` | write | Modifie un désordre : position, type, gravité, commentaire, photos ou direction de prise de vue. |
+
+### `defect.add`
+
+**write** : Pose sur le plan un repère de désordre numéroté (type, gravité, commentaire, photos, direction de prise de vue).
+
+- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, comment?, photos?: [chemin], asset_ids?: [ressource], view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos}`
+- `kind` : `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` ; numéro = plus grand du projet + 1
+- Photos PNG, JPEG, WebP ou TIFF ; le rejeu désigne les photos par leur ressource (`asset_ids`), sans relire les fichiers
+- `view_dir_deg` : degrés, sens trigonométrique depuis l'axe +X, ramenés dans `[0, 360)` ; flèche dessinée depuis le repère
+- Erreurs : `unsupported_image` (`/photos/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
+- Annulation : `defect.restore`
+- Story : S21.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_ids` | tableau de texte | non | Photos déjà dans le projet (`asset.add`), jointes avant celles de `photos`. |
+| `comment` | texte ou `null` | non |  |
+| `defect_id` | texte ou `null` | non | Identifiant imposé (rejeu). |
+| `doc` | texte | oui | Document visé. |
+| `kind` | `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` | oui |  |
+| `level_id` | texte | oui |  |
+| `photos` | tableau de texte | non | Photos à joindre : fichiers de l'hôte (PNG, JPEG, WebP, TIFF). |
+| `position` | tableau de nombre | oui | Position en plan `[x, y]`, en mm. |
+| `severity` | entier (min 0, max 255) | oui | Gravité : 1 (mineure), 2 (moyenne), 3 (grave). |
+| `view_dir_deg` | nombre ou `null` | non | Direction de prise de vue en plan, en degrés, sens trigonométrique depuis l'axe +X. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `defect_id` | texte | oui |  |
+| `number` | entier (min 0) | oui | Numéro du repère. |
+| `photos` | tableau de texte | oui | Photos jointes (ressources du projet). |
+
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `level_not_found`, `unsupported_image`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command defect.add '{"kind":"crack","level_id":"01a24f84-4c00-7000-8000-000000000002","position":[1000,1000],"severity":2}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "defect_id": "01a24f84-4c00-7000-8000-000000000003",
+  "number": 1,
+  "photos": []
+}
+```
+
+Schéma : [`commands/defect.add.schema.json`](commands/defect.add.schema.json)
+
+### `defect.delete`
+
+**write** : Retire un désordre ; les autres gardent leur numéro.
+
+- En bref : entrée `{doc, defect_id}` ; sortie `{}` ; les photos restent dans le paquet (`asset.remove` les retire une fois plus aucun désordre ne s'en sert)
+- Erreur : `defect_not_found`
+- Story : S21.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `defect_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `defect_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/defect.delete.schema.json`](commands/defect.delete.schema.json)
+
+### `defect.list`
+
+**read** : Liste les désordres par numéro, avec leurs photos et leur commentaire.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{defects: [{defect_id, number, level_id, position, kind, kind_label, severity, comment?, photos: [{asset_id, media_type, name?}], view_dir_deg?}]}` par numéro ; ce que l'interface montre au clic d'un repère
+- Story : S21.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non | Niveau ; absent : tous. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `defects` | tableau de ListedDefect | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command defect.list '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "defects": []
+}
+```
+
+Schéma : [`commands/defect.list.schema.json`](commands/defect.list.schema.json)
+
+### `defect.restore`
+
+**write** : Remet les désordres et les ressources du projet (annulation).
+
+- En bref : annulation des commandes `defect.*` (désordres et ressources du projet remis)
+- Story : S21.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `assets` | objet | oui | Ressources du projet à remettre. |
+| `defects` | tableau de Defect | oui |  |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command defect.restore '{"assets":{},"defects":[]}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/defect.restore.schema.json`](commands/defect.restore.schema.json)
+
+### `defect.update`
+
+**write** : Modifie un désordre : position, type, gravité, commentaire, photos ou direction de prise de vue.
+
+- En bref : entrée `{doc, defect_id, position?, kind?, severity?, comment?, add_photos?, asset_ids?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos}`
+- `comment` vide efface le commentaire, `view_dir_deg: null` efface la direction ; le numéro ne change pas
+- Erreurs : `defect_not_found`, `unsupported_image`, `invalid_input`
+- Story : S21.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `add_photos` | tableau de texte | non | Photos à ajouter : fichiers de l'hôte. |
+| `asset_ids` | tableau de texte | non | Photos à ajouter, déjà dans le projet. |
+| `comment` | texte ou `null` | non | Commentaire ; vide : effacé. |
+| `defect_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+| `kind` | `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` ou `null` | non |  |
+| `position` | tableau de nombre ou `null` | non |  |
+| `remove_photos` | tableau de texte | non | Photos à retirer du repère (ressources). |
+| `severity` | entier ou `null` (min 0, max 255) | non |  |
+| `view_dir_deg` | nombre ou `null` | non | Direction de prise de vue ; `null` l'efface. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `defect_id` | texte | oui |  |
+| `photos` | tableau de texte | oui | Photos du repère après modification (ressources). |
+
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `defect_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `unsupported_image`.
+
+Schéma : [`commands/defect.update.schema.json`](commands/defect.update.schema.json)
 
 ## Description (`description.*`)
 
@@ -13908,6 +14112,41 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_scale`, `viewport_not_found`.
 
 Schéma : [`commands/viewport.update.schema.json`](commands/viewport.update.schema.json)
+
+## Rapport de visite (`visit.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `visit.report` | read | Écrit le rapport de visite en PDF : plans repérés, puis une fiche par désordre avec ses photos (position GPS retirée sauf demande). |
+
+### `visit.report`
+
+**read** : Écrit le rapport de visite en PDF : plans repérés, puis une fiche par désordre avec ses photos (position GPS retirée sauf demande).
+
+- En bref : entrée `{doc, path, keep_gps?}` ; sortie `{path, pages}` ; tâche longue par MCP
+- PDF : une page A4 paysage par niveau repéré (plan à la plus grande échelle qui le fait tenir), puis une fiche A4 portrait par désordre (type, gravité, direction, commentaire, photos deux par ligne, pages de suite si besoin)
+- Les photos ne sont reprises que par leurs pixels : métadonnées EXIF et position GPS absentes du PDF ; `keep_gps: true` écrit la position lue dans chaque photo sur la fiche
+- Erreur : `write_failed`
+- Story : S21.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `keep_gps` | booléen ou `null` | non | Écrire sur les fiches la position GPS lue dans les photos ; retirée par défaut. |
+| `path` | texte | oui | Fichier `.pdf` écrit. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `pages` | entier (min 0) | oui | Pages : une par niveau repéré, puis au moins une par désordre. |
+| `path` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `write_failed`.
+
+Schéma : [`commands/visit.report.schema.json`](commands/visit.report.schema.json)
 
 ## Murs (`wall.*`)
 

@@ -12,6 +12,7 @@ pub mod bcf;
 pub mod dxf;
 pub mod ifc;
 pub mod mesh;
+pub mod photo;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod print3d;
 pub mod registry;

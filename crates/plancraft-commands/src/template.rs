@@ -189,6 +189,8 @@ pub(crate) fn instantiate(
         imported_items: t.imported_items,
         // Variantes (S13.3) : le nouveau projet part de la variante courante du gabarit.
         variants: Default::default(),
+        // Désordres (S21.3) : constatés sur un bien, jamais repris dans un gabarit.
+        defects: Vec::new(),
         // Descriptif (S11.5) : propre à chaque projet.
         description: None,
         snap: Default::default(),
