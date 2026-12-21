@@ -116,6 +116,9 @@ pub struct CreateInput {
     /// Calques de fond (S12.1), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub underlays: Option<Vec<plancraft_model::Underlay>>,
+    /// Repères de construction (S24.18), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guides: Option<Vec<plancraft_model::snap::Guide>>,
     /// Formes de métré (S17.2), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub takeoff_shapes: Option<Vec<plancraft_model::TakeoffShape>>,
@@ -209,6 +212,7 @@ impl Mutation<Workspace> for LevelCreate {
             electrical_devices: input.electrical_devices.unwrap_or_default(),
             objects: input.objects.unwrap_or_default(),
             underlays: input.underlays.unwrap_or_default(),
+            guides: input.guides.unwrap_or_default(),
             takeoff_shapes: input.takeoff_shapes.unwrap_or_default(),
             pipes: input.pipes.unwrap_or_default(),
             cabinets: input.cabinets.unwrap_or_default(),
@@ -443,6 +447,7 @@ impl Mutation<Workspace> for LevelDelete {
                         .then_some(level.electrical_devices),
                     objects: (!level.objects.is_empty()).then_some(level.objects),
                     underlays: (!level.underlays.is_empty()).then_some(level.underlays),
+                    guides: (!level.guides.is_empty()).then_some(level.guides),
                     takeoff_shapes: (!level.takeoff_shapes.is_empty())
                         .then_some(level.takeoff_shapes),
                     pipes: (!level.pipes.is_empty()).then_some(level.pipes),

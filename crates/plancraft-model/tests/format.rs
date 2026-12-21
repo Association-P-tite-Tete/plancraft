@@ -36,6 +36,7 @@ fn sample() -> Project {
         slab_openings: Vec::new(),
         stairs: Vec::new(),
         underlays: Vec::new(),
+        guides: Vec::new(),
         takeoff_shapes: Vec::new(),
         pipes: Vec::new(),
         cabinets: Vec::new(),
@@ -63,6 +64,7 @@ fn sample() -> Project {
         slab_openings: Vec::new(),
         stairs: Vec::new(),
         underlays: Vec::new(),
+        guides: Vec::new(),
         takeoff_shapes: Vec::new(),
         pipes: Vec::new(),
         cabinets: Vec::new(),
@@ -188,6 +190,7 @@ fn req05_aller_retour_par_proprietes() {
                 slab_openings: Vec::new(),
                 stairs: Vec::new(),
                 underlays: Vec::new(),
+                guides: Vec::new(),
                 takeoff_shapes: Vec::new(),
                 pipes: Vec::new(),
                 cabinets: Vec::new(),
@@ -1874,6 +1877,7 @@ fn s15_4_toitures_v44() {
         edges: Vec::new(),
         dormers: Vec::new(),
         windows: Vec::new(),
+        framing: None,
     });
     let bytes = write_project(&p);
     assert_eq!(read_project(&bytes).unwrap(), p);
@@ -2010,6 +2014,7 @@ fn s15_1_toitures_par_pans_v49() {
         edges: Vec::new(),
         dormers: Vec::new(),
         windows: Vec::new(),
+        framing: None,
     };
     p.levels[0].roofs.push(simple.clone());
     let v: Value = serde_json::from_slice(&write_project(&p)).unwrap();
@@ -2057,6 +2062,56 @@ fn s15_1_toitures_par_pans_v49() {
     assert!(r["edges"][0].get("verge_overhang").is_none(), "absent omis");
     let v48 = json!({"levels": []});
     assert_eq!(plancraft_model::v48_to_v49(v48.clone()).unwrap(), v48);
+}
+
+/// S12.11 : remarques BCF (format v55), relues à l'identique ; un projet sans remarque n'écrit
+/// pas `issues` ; un fichier v54 n'a rien à réécrire.
+#[test]
+fn s12_11_remarques_v55() {
+    use plancraft_model::{Issue, IssueCamera, IssueComment, IssueViewpoint, ProjectId};
+    let mut p = sample();
+    let v = serde_json::to_value(&p).unwrap();
+    assert!(v.get("issues").is_none());
+    let id = |n: u128| ProjectId::from_u128(n);
+    p.issues.push(Issue {
+        id: id(1),
+        title: "Linteau".into(),
+        topic_type: "Issue".into(),
+        status: "Open".into(),
+        priority: None,
+        labels: vec!["structure".into()],
+        created_at: "2026-12-19T10:00:00Z".into(),
+        author: "be".into(),
+        modified_at: None,
+        modified_by: None,
+        assigned_to: None,
+        description: None,
+        comments: vec![IssueComment {
+            id: id(2),
+            date: "2026-12-19T10:00:00Z".into(),
+            author: "be".into(),
+            text: Some("à reprendre".into()),
+            viewpoint_id: Some(id(3)),
+        }],
+        viewpoints: vec![IssueViewpoint {
+            id: id(3),
+            camera: Some(IssueCamera {
+                position: [1000.0, 2000.0, 1600.0],
+                direction: [1.0, 0.0, 0.0],
+                up: [0.0, 0.0, 1.0],
+                fov_deg: Some(60.0),
+                view_height: None,
+                aspect_ratio: 1.5,
+            }),
+            ifc_guids: vec!["01eb309s1m080000000003".into()],
+            snapshot_asset_id: None,
+        }],
+    });
+    let text = serde_json::to_string(&p).unwrap();
+    let back: plancraft_model::Project = serde_json::from_str(&text).unwrap();
+    assert_eq!(back.issues, p.issues);
+    let v54 = json!({"levels": []});
+    assert_eq!(plancraft_model::v54_to_v55(v54.clone()).unwrap(), v54);
 }
 
 /// S13.6 : blocs d'esquisse (format v50), relus à l'identique ; un fichier v49 n'a rien à réécrire.
@@ -2132,12 +2187,90 @@ fn s20_2_parcelle_importee_v51() {
     assert_eq!(v["site"]["parcel"]["source"]["contenance_m2"], json!(740.0));
 }
 
-/// S03.9 : zones de revêtement mural, champ de niveau facultatif ; un fichier v52 n'a rien à
+/// S15.2 : charpente d'une toiture (format v53), relue à l'identique ; sans charpente, rien
+/// d'écrit ; un fichier v52 n'a rien à réécrire.
+#[test]
+fn s15_2_charpente_v53() {
+    use plancraft_model::{
+        Framing, FramingSections, FramingSystem, ProjectId, Roof, RoofShape, TimberSection,
+    };
+    let mut p = sample();
+    let mut roof = Roof {
+        id: ProjectId::from_u128(201),
+        shape: RoofShape::Gable,
+        pitch_deg: 35.0,
+        ridge_direction_deg: None,
+        eave_overhang: 400.0,
+        verge_overhang: 200.0,
+        thickness: 250.0,
+        base_height: None,
+        edges: Vec::new(),
+        dormers: Vec::new(),
+        windows: Vec::new(),
+        framing: None,
+    };
+    p.levels[0].roofs.push(roof.clone());
+    let v: Value = serde_json::from_slice(&write_project(&p)).unwrap();
+    assert!(v["levels"][0]["roofs"][0].get("framing").is_none());
+    roof.framing = Some(Framing {
+        id: ProjectId::from_u128(202),
+        system: FramingSystem::Traditional,
+        spacing: 600.0,
+        purlin_span: None,
+        sections: FramingSections {
+            rafter: Some(TimberSection {
+                width: 63.0,
+                height: 175.0,
+            }),
+            ..Default::default()
+        },
+    });
+    p.levels[0].roofs[0] = roof;
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    let f = &v["levels"][0]["roofs"][0]["framing"];
+    assert_eq!(f["system"], "traditional");
+    assert_eq!(f["sections"]["rafter"]["height"], 175.0);
+    assert!(f["sections"].get("purlin").is_none());
+    let v52 = json!({"levels": []});
+    assert_eq!(plancraft_model::v52_to_v53(v52.clone()).unwrap(), v52);
+}
+
+/// S20.3 : éléments du terrain et vues de plan de masse relus à l'identique ; un fichier v53
+/// n'a rien à réécrire.
+#[test]
+fn s20_3_plan_de_masse_v54() {
+    let v53 = json!({"site": {}});
+    assert_eq!(plancraft_model::v53_to_v54(v53.clone()).unwrap(), v53);
+    let mut p = sample();
+    p.site.features = vec![plancraft_model::SiteFeature {
+        id: plancraft_model::ProjectId::from_u128(93),
+        kind: plancraft_model::SiteFeatureKind::Water,
+        points: vec![[0.0, 0.0], [3000.0, 0.0]],
+        rotation_deg: None,
+        size_mm: None,
+        label: Some("Compteur".into()),
+    }];
+    p.site.plans = vec![plancraft_model::SitePlan {
+        id: plancraft_model::ProjectId::from_u128(94),
+        name: "Plan de masse".into(),
+        scale: 200,
+        setbacks: true,
+    }];
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["site"]["features"][0]["kind"], "water");
+    assert_eq!(v["site"]["plans"][0]["setbacks"], true);
+}
+
+/// S03.9 : zones de revêtement mural, champ de niveau facultatif ; un fichier v56 n'a rien à
 /// réécrire.
 #[test]
-fn s03_9_revetements_muraux_v53() {
-    let v52 = json!({"levels": [{"walls": []}]});
-    assert_eq!(plancraft_model::v52_to_v53(v52.clone()).unwrap(), v52);
+fn s03_9_revetements_muraux_v57() {
+    let v56 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v56_to_v57(v56.clone()).unwrap(), v56);
     let mut p = sample();
     assert!(serde_json::to_value(&p).unwrap()["levels"][0]
         .get("wall_finish_zones")

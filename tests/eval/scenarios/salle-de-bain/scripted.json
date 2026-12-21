@@ -1,0 +1,151 @@
+{
+  "steps": [
+    {
+      "propose": "Appareils et évacuations de la salle d'eau",
+      "steps": [
+        {
+          "command": "plumb.fixture.place",
+          "input": {
+            "level_id": "${level}",
+            "kind": "shower",
+            "point": [
+              600,
+              650
+            ]
+          }
+        },
+        {
+          "command": "plumb.fixture.place",
+          "input": {
+            "level_id": "${level}",
+            "kind": "washbasin",
+            "point": [
+              1300,
+              2000
+            ]
+          }
+        },
+        {
+          "command": "plumb.fixture.place",
+          "input": {
+            "level_id": "${level}",
+            "kind": "wc",
+            "point": [
+              2300,
+              1000
+            ]
+          }
+        },
+        {
+          "command": "plumb.pipe.create",
+          "input": {
+            "level_id": "${level}",
+            "network": "waste",
+            "points": [
+              [
+                2500,
+                1000,
+                180
+              ],
+              [
+                2500,
+                300,
+                166
+              ]
+            ]
+          }
+        },
+        {
+          "command": "plumb.pipe.create",
+          "input": {
+            "level_id": "${level}",
+            "network": "waste",
+            "points": [
+              [
+                1300,
+                2100,
+                450
+              ],
+              [
+                1300,
+                2100,
+                226
+              ],
+              [
+                1300,
+                300,
+                190
+              ],
+              [
+                2500,
+                300,
+                166
+              ]
+            ]
+          }
+        },
+        {
+          "command": "plumb.pipe.create",
+          "input": {
+            "level_id": "${level}",
+            "network": "waste",
+            "points": [
+              [
+                550,
+                650,
+                0
+              ],
+              [
+                550,
+                300,
+                -7
+              ],
+              [
+                2500,
+                300,
+                -46
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "when": "hvac.place",
+      "propose": "Bouche d'extraction",
+      "steps": [
+        {
+          "command": "hvac.place",
+          "input": {
+            "type": "extract_vent",
+            "host": {
+              "level_id": "${level}",
+              "surface": "ceiling"
+            },
+            "position": [
+              1300,
+              1100
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "unless": "hvac.place",
+      "propose": "Bouche d'extraction",
+      "steps": [
+        {
+          "command": "elec.place",
+          "input": {
+            "level_id": "${level}",
+            "kind": "ventilation",
+            "point": [
+              1300,
+              1100
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

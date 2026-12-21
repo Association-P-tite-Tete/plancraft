@@ -60,6 +60,7 @@ fn house(base: Project) -> Project {
         electrical_devices: Vec::new(),
         objects: Vec::new(),
         underlays: Vec::new(),
+        guides: Vec::new(),
         takeoff_shapes: Vec::new(),
         pipes: Vec::new(),
         cabinets: Vec::new(),
@@ -187,6 +188,8 @@ pub(crate) fn instantiate(
         imported_items: t.imported_items,
         // Variantes (S13.3) : le nouveau projet part de la variante courante du gabarit.
         variants: Default::default(),
+        snap: Default::default(),
+        issues: Vec::new(),
         assets: t.assets,
         extensions: t.extensions,
     };

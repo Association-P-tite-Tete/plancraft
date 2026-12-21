@@ -34,3 +34,7 @@ export-dxf-summary = Exporte une vue (en mm réels) ou une feuille (en mm papier
 # Export 3D (S12.5)
 export-gltf-summary = Exporte la maison en 3D au format glTF 2.0 binaire (.glb) : nœuds par niveau et par catégorie, en mètres, matériaux PBR et textures.
 export-obj-summary = Exporte la maison en 3D au format OBJ, avec son fichier de matériaux MTL et ses textures, en mètres.
+export-usdz-summary = Exporte la maison en 3D au format USDZ pour la réalité augmentée des téléphones : grandeur réelle ou échelle de maquette, matériaux PBR et textures réduites pour tenir sous la taille maximale (25 Mo par défaut).
+# Maquette imprimable (S12.17)
+export-print3d-summary = Exporte une maquette imprimable de la maison en STL binaire ou en 3MF, à l'échelle choisie : un objet fermé par niveau et par toiture, parois trop fines épaissies et signalées.
+export-print3d-roof-name = { $level } - toiture
