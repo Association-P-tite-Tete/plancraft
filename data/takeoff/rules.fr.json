@@ -1,11 +1,14 @@
 {
-  "comment": "Règles de métré de PlanCraft (S17.1), usages courants du bâtiment, sans valeur réglementaire. Modifiables : une copie dans le stockage de l'application (takeoff/rules.json) ou l'entrée rules de takeoff.compute prime sur ce fichier, catégorie par catégorie. unit : m2, ml, m3 ou u. deduct_openings_over_m2 : un vide n'est déduit que si sa surface dépasse ce seuil. deduct_door_widths : largeur des portes retirée des plinthes. trade : lot de travaux.",
+  "comment": "Règles de métré de PlanCraft (S17.1, S15.3), usages courants du bâtiment, sans valeur réglementaire. Modifiables : une copie dans le stockage de l'application (takeoff/rules.json) ou l'entrée rules de takeoff.compute prime sur ce fichier, catégorie par catégorie. unit : m2, ml, m3 ou u. deduct_openings_over_m2 : un vide n'est déduit que si sa surface dépasse ce seuil. deduct_door_widths : largeur des portes retirée des plinthes. trade : lot de travaux. Toitures (S15.3) : roofing (couverture : surfaces rampantes, linéaires, éléments si units_per_m2 est donné pour le produit choisi), flashing (zinguerie : gouttières, une descente par tranche commencée de downpipe_every_m mètres d'égout), framing (bois de charpente en ml par section et en m³).",
   "rules": [
     {"category": "wall_layer", "unit": "m2", "trade": "structure", "deduct_openings_over_m2": 0.5},
     {"category": "partition", "unit": "m2", "trade": "drywall", "deduct_openings_over_m2": 0.5},
     {"category": "lining", "unit": "m2", "trade": "drywall", "deduct_openings_over_m2": 0.5},
     {"category": "floor_covering", "unit": "m2", "trade": "flooring"},
     {"category": "ceiling", "unit": "m2", "trade": "drywall"},
+    {"category": "drop_ceiling", "unit": "m2", "trade": "drywall"},
+    {"category": "boxing", "unit": "ml", "trade": "drywall"},
+    {"category": "boxing_face", "unit": "m2", "trade": "drywall"},
     {"category": "skirting", "unit": "ml", "trade": "flooring", "deduct_door_widths": true},
     {"category": "slab", "unit": "m3", "trade": "structure"},
     {"category": "door", "unit": "u", "trade": "joinery"},
@@ -16,7 +19,11 @@
     {"category": "stair", "unit": "u", "trade": "joinery"},
     {"category": "electrical", "unit": "u", "trade": "electrical"},
     {"category": "finish", "unit": "m2", "trade": "finishes"},
+    {"category": "finish_zone", "unit": "m2", "trade": "finishes", "deduct_openings_over_m2": 0.5},
     {"category": "partial_demolition", "unit": "m3", "trade": "demolition"},
-    {"category": "infill", "unit": "m3", "trade": "structure"}
+    {"category": "infill", "unit": "m3", "trade": "structure"},
+    {"category": "roofing", "unit": "m2", "trade": "roofing"},
+    {"category": "flashing", "unit": "ml", "trade": "roofing", "downpipe_every_m": 12},
+    {"category": "framing", "unit": "ml", "trade": "framing"}
   ]
 }

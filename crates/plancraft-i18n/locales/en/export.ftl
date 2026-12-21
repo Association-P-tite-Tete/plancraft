@@ -41,3 +41,7 @@ export-anonymize-site-address = Site address withheld
 export-anonymize-phone = Phone withheld
 export-anonymize-email = Email withheld
 export-anonymize-cadastral-refs = Cadastral references withheld
+export-usdz-summary = Exports the house in 3D as USDZ for augmented reality on phones: real size or scale model, PBR materials, textures reduced to fit under the maximum size (25 MB by default).
+# Printable model (S12.17)
+export-print3d-summary = Exports a printable scale model of the house as binary STL or 3MF, at the chosen scale: one closed object per level and per roof, walls too thin to print thickened and reported.
+export-print3d-roof-name = { $level } - roof

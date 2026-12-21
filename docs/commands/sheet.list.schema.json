@@ -285,6 +285,11 @@
             "type": "string"
           },
           {
+            "const": "site_plan",
+            "description": "Plan de masse (S20.3).",
+            "type": "string"
+          },
+          {
             "const": "missing",
             "description": "La vue posée n'existe plus (élévation ou coupe supprimée) : cadre vide.",
             "type": "string"
@@ -300,6 +305,13 @@
             },
             "type": "array"
           },
+          "notice": {
+            "description": "Mention portée par le cartouche dans la langue du projet : « aucune conformité\nréglementaire vérifiée » pour un projet sans pays (S23.3/REQ-04).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "titleblock_id": {
             "type": "string"
           }
@@ -312,20 +324,27 @@
       },
       "Revision": {
         "additionalProperties": false,
-        "description": "Indice de révision d'une feuille (S11.2/REQ-06).",
+        "description": "Indice de révision d'une feuille (S11.2/REQ-06, S11.8).",
         "properties": {
+          "author": {
+            "description": "Auteur de la modification (S11.8/REQ-01).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "date": {
             "description": "Date `AAAA-MM-JJ`.",
             "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
             "type": "string"
           },
           "description": {
-            "description": "Description de la modification.",
+            "description": "Objet de la modification.",
             "type": "string"
           },
           "index": {
-            "description": "Indice : `A`, `B`… `Z`, puis `AA`.",
-            "pattern": "^[A-Z]+$",
+            "description": "Indice : `A`, `B`… `Z`, puis `AA` ; ou `01`, `02`… selon la suite de la feuille.",
+            "pattern": "^([A-Z]+|[0-9]{2,})$",
             "type": "string"
           }
         },

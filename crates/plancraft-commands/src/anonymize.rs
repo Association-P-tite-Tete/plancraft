@@ -326,6 +326,10 @@ impl CommandInfo for ExportAnonymizePreview {
     const NAME: &'static str = "export.anonymize_preview";
     const SUMMARY_KEY: &'static str = "export-anonymize-preview-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found"];
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{"fields": [], "free_text_hits": []}"#,
+    }];
 }
 impl Query<Workspace> for ExportAnonymizePreview {
     fn run(&self, input: PreviewInput, ws: &Workspace) -> Result<PreviewOutput, CommandError> {

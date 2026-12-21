@@ -41,3 +41,7 @@ export-anonymize-site-address = Adresse du chantier non communiquée
 export-anonymize-phone = Téléphone non communiqué
 export-anonymize-email = Courriel non communiqué
 export-anonymize-cadastral-refs = Références cadastrales non communiquées
+export-usdz-summary = Exporte la maison en 3D au format USDZ pour la réalité augmentée des téléphones : grandeur réelle ou échelle de maquette, matériaux PBR et textures réduites pour tenir sous la taille maximale (25 Mo par défaut).
+# Maquette imprimable (S12.17)
+export-print3d-summary = Exporte une maquette imprimable de la maison en STL binaire ou en 3MF, à l'échelle choisie : un objet fermé par niveau et par toiture, parois trop fines épaissies et signalées.
+export-print3d-roof-name = { $level } - toiture
