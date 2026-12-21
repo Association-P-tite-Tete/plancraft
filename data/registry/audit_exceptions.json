@@ -200,6 +200,18 @@
       "story": "S25.10"
     },
     {
+      "name": "defect.delete",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans désordre : aucun appel réussi à montrer sans poser d'abord un repère (voir crates/plancraft-render/tests/defect.rs).",
+      "story": "S21.3"
+    },
+    {
+      "name": "defect.update",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans désordre : aucun appel réussi à montrer sans poser d'abord un repère (voir crates/plancraft-render/tests/defect.rs).",
+      "story": "S21.3"
+    },
+    {
       "name": "description.edit",
       "check": "example",
       "reason": "Un exemple part d'un projet neuf sans pièce : le descriptif n'a aucun paragraphe à corriger (voir tests/description.rs).",
@@ -2172,6 +2184,12 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S11.1"
+    },
+    {
+      "name": "visit.report",
+      "check": "example",
+      "reason": "Écrit un compte rendu PDF sur le disque, comme export.pdf : pas d'exemple rejoué dans le catalogue (voir crates/plancraft-render/tests/defect.rs).",
+      "story": "S21.3"
     },
     {
       "name": "wall.delete",

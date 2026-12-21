@@ -2394,3 +2394,30 @@ fn s11_5_descriptif_v60() {
     bad["description"]["paragraphs"][0]["source"] = json!("xyz");
     assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
 }
+
+/// S21.3 : désordres de visite, champ facultatif ; un fichier v60 n'a rien à réécrire.
+#[test]
+fn s21_3_desordres_v61() {
+    let v60 = json!({"levels": []});
+    assert_eq!(plancraft_model::v60_to_v61(v60.clone()).unwrap(), v60);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p).unwrap().get("defects").is_none(),
+        "vide omis"
+    );
+    p.defects.push(plancraft_model::Defect {
+        id: id(80),
+        number: 1,
+        level_id: p.levels[0].id,
+        position: [1200.0, 800.0],
+        kind: plancraft_model::DefectKind::Crack,
+        severity: 2,
+        comment: Some("Fissure verticale".into()),
+        photos: vec!["ab".repeat(32)],
+        view_dir_deg: Some(90.0),
+    });
+    let v = serde_json::to_value(&p).unwrap();
+    assert_eq!(v["defects"][0]["kind"], "crack");
+    let back: Project = serde_json::from_value(v).unwrap();
+    assert_eq!(back, p);
+}

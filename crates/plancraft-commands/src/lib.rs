@@ -46,6 +46,7 @@ pub mod cadastre;
 pub mod ceiling;
 mod command;
 pub mod confirm;
+pub mod defect;
 pub mod describe;
 pub mod description;
 pub mod dimension;
