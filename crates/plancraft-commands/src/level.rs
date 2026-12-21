@@ -140,6 +140,9 @@ pub struct CreateInput {
     /// Électroménager (S10.3), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub appliances: Option<Vec<plancraft_model::Appliance>>,
+    /// Zones de revêtement mural (S03.9), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_finish_zones: Option<Vec<plancraft_model::WallFinishZone>>,
     /// Faux plafonds (S04.6), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drop_ceilings: Option<Vec<plancraft_model::DropCeiling>>,
@@ -217,6 +220,7 @@ impl Mutation<Workspace> for LevelCreate {
             sketch_blocks: input.sketch_blocks.unwrap_or_default(),
             worktops: input.worktops.unwrap_or_default(),
             appliances: input.appliances.unwrap_or_default(),
+            wall_finish_zones: input.wall_finish_zones.unwrap_or_default(),
             drop_ceilings: input.drop_ceilings.unwrap_or_default(),
             boxings: input.boxings.unwrap_or_default(),
         };
@@ -452,6 +456,8 @@ impl Mutation<Workspace> for LevelDelete {
                     sketch_blocks: (!level.sketch_blocks.is_empty()).then_some(level.sketch_blocks),
                     worktops: (!level.worktops.is_empty()).then_some(level.worktops),
                     appliances: (!level.appliances.is_empty()).then_some(level.appliances),
+                    wall_finish_zones: (!level.wall_finish_zones.is_empty())
+                        .then_some(level.wall_finish_zones),
                     drop_ceilings: (!level.drop_ceilings.is_empty()).then_some(level.drop_ceilings),
                     boxings: (!level.boxings.is_empty()).then_some(level.boxings),
                 },

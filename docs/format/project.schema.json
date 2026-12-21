@@ -720,25 +720,29 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "x-plancraft-personal": "client_address"
         },
         "email": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "x-plancraft-personal": "email"
         },
         "name": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "x-plancraft-personal": "client_name"
         },
         "phone": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "x-plancraft-personal": "phone"
         }
       },
       "type": "object"
@@ -833,6 +837,120 @@
         "other"
       ],
       "type": "string"
+    },
+    "Description": {
+      "additionalProperties": false,
+      "description": "Descriptif du projet (S11.5).",
+      "properties": {
+        "language": {
+          "description": "Langue des phrases générées (`fr`, `en`).",
+          "minLength": 2,
+          "type": "string"
+        },
+        "paragraphs": {
+          "description": "Paragraphes dans l'ordre des niveaux, des pièces, puis des rubriques.",
+          "items": {
+            "$ref": "#/$defs/DescriptionParagraph"
+          },
+          "type": "array"
+        },
+        "phase": {
+          "$ref": "#/$defs/DescriptionPhase"
+        }
+      },
+      "required": [
+        "language",
+        "phase"
+      ],
+      "type": "object"
+    },
+    "DescriptionParagraph": {
+      "additionalProperties": false,
+      "description": "Paragraphe du descriptif.",
+      "properties": {
+        "edited": {
+          "description": "Corrigé par l'utilisateur (REQ-04).",
+          "type": "boolean"
+        },
+        "generated": {
+          "description": "Dernier texte généré.",
+          "type": "string"
+        },
+        "level_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "paragraph_id": {
+          "description": "Identifiant stable : `<pièce>/<rubrique>`.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "room_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "rubric": {
+          "$ref": "#/$defs/DescriptionRubric"
+        },
+        "source": {
+          "description": "Empreinte de la source au dernier passage (hexadécimal).",
+          "pattern": "^[0-9a-f]{16}$",
+          "type": "string"
+        },
+        "stale": {
+          "description": "Corrigé, mais sa source a changé depuis (REQ-05) : à relire.",
+          "type": "boolean"
+        },
+        "text": {
+          "description": "Texte affiché (corrigé ou généré).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "paragraph_id",
+        "level_id",
+        "room_id",
+        "rubric",
+        "text",
+        "generated",
+        "source"
+      ],
+      "type": "object"
+    },
+    "DescriptionPhase": {
+      "description": "Phase décrite.",
+      "oneOf": [
+        {
+          "const": "existing",
+          "description": "État avant travaux : objets existants, sans rubrique travaux.",
+          "type": "string"
+        },
+        {
+          "const": "projected",
+          "description": "État projeté, avec les travaux (démolitions, ouvrages neufs).",
+          "type": "string"
+        }
+      ]
+    },
+    "DescriptionRubric": {
+      "description": "Rubrique d'un paragraphe.",
+      "oneOf": [
+        {
+          "enum": [
+            "floor",
+            "walls",
+            "ceiling",
+            "equipment",
+            "works"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "empty",
+          "description": "Pièce sans finition ni travaux (REQ-07).",
+          "type": "string"
+        }
+      ]
     },
     "Designer": {
       "additionalProperties": false,
@@ -2769,6 +2887,13 @@
           },
           "type": "array"
         },
+        "wall_finish_zones": {
+          "description": "Zones de revêtement mural (S03.9) : faïence, crédence, soubassement.",
+          "items": {
+            "$ref": "#/$defs/WallFinishZone"
+          },
+          "type": "array"
+        },
         "walls": {
           "description": "Murs du niveau, dans l'ordre de création (S03.1). À un croisement, le mur le plus\nancien reste entier.",
           "items": {
@@ -3956,6 +4081,14 @@
           ],
           "description": "Phase de création donnée aux objets créés (S16.2/REQ-02) ; absente : neuf."
         },
+        "cadastral_refs": {
+          "description": "Références cadastrales du bien (« AB 123 »…). Donnée personnelle (S11.9).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-plancraft-personal": "cadastral_refs"
+        },
         "client": {
           "anyOf": [
             {
@@ -3989,7 +4122,8 @@
               "type": "null"
             }
           ],
-          "description": "Adresse du chantier, distincte de celle du client (REQ-07)."
+          "description": "Adresse du chantier, distincte de celle du client (REQ-07). Donnée personnelle\n(S11.9).",
+          "x-plancraft-personal": "site_address"
         }
       },
       "type": "object"
@@ -4158,20 +4292,27 @@
     },
     "Revision": {
       "additionalProperties": false,
-      "description": "Indice de révision d'une feuille (S11.2/REQ-06).",
+      "description": "Indice de révision d'une feuille (S11.2/REQ-06, S11.8).",
       "properties": {
+        "author": {
+          "description": "Auteur de la modification (S11.8/REQ-01).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "date": {
           "description": "Date `AAAA-MM-JJ`.",
           "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
           "type": "string"
         },
         "description": {
-          "description": "Description de la modification.",
+          "description": "Objet de la modification.",
           "type": "string"
         },
         "index": {
-          "description": "Indice : `A`, `B`… `Z`, puis `AA`.",
-          "pattern": "^[A-Z]+$",
+          "description": "Indice : `A`, `B`… `Z`, puis `AA` ; ou `01`, `02`… selon la suite de la feuille.",
+          "pattern": "^([A-Z]+|[0-9]{2,})$",
           "type": "string"
         }
       },
@@ -4179,6 +4320,47 @@
         "index",
         "date",
         "description"
+      ],
+      "type": "object"
+    },
+    "RevisionScheme": {
+      "description": "Suite des indices de révision d'une feuille (S11.8/REQ-02).",
+      "oneOf": [
+        {
+          "const": "letters",
+          "description": "`A`, `B`… `Z`, `AA`…",
+          "type": "string"
+        },
+        {
+          "const": "numbers",
+          "description": "`01`, `02`… `99`, `100`…",
+          "type": "string"
+        }
+      ]
+    },
+    "RevisionTable": {
+      "additionalProperties": false,
+      "description": "Table des révisions posée sur une feuille (S11.8/REQ-04), redessinée depuis les indices à\nchaque lecture.",
+      "properties": {
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "position_mm": {
+          "description": "Coin haut gauche de la table sur la feuille, en mm.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "position_mm"
       ],
       "type": "object"
     },
@@ -4907,6 +5089,17 @@
         "orientation": {
           "$ref": "#/$defs/Orientation",
           "description": "Orientation."
+        },
+        "revision_scheme": {
+          "$ref": "#/$defs/RevisionScheme",
+          "description": "Suite des indices (S11.8/REQ-02) : lettres par défaut."
+        },
+        "revision_tables": {
+          "description": "Tables des révisions posées (S11.8/REQ-04). Sans table posée, le tableau des indices se\ndessine au-dessus du cartouche (S11.2).",
+          "items": {
+            "$ref": "#/$defs/RevisionTable"
+          },
+          "type": "array"
         },
         "revisions": {
           "description": "Tableau des indices (S11.2/REQ-06), du plus ancien au plus récent.",
@@ -6399,6 +6592,46 @@
         }
       ]
     },
+    "WallFinishZone": {
+      "additionalProperties": false,
+      "description": "Zone de revêtement mural (S03.9) : un matériau posé par-dessus la finition du mur, entre deux\nhauteurs, sur un ou plusieurs murs contigus.",
+      "properties": {
+        "bottom": {
+          "description": "Hauteur basse en mm depuis le plancher fini.",
+          "format": "double",
+          "type": "number"
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "material_id": {
+          "description": "Matériau posé (liste des matériaux).",
+          "type": "string"
+        },
+        "segments": {
+          "items": {
+            "$ref": "#/$defs/ZoneSegment"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "top": {
+          "description": "Hauteur haute en mm depuis le plancher fini.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "segments",
+        "bottom",
+        "top",
+        "material_id"
+      ],
+      "type": "object"
+    },
     "WallSide": {
       "description": "Face d'un mur, dans le sens du tracé.",
       "enum": [
@@ -6553,6 +6786,36 @@
         "thickness"
       ],
       "type": "object"
+    },
+    "ZoneSegment": {
+      "additionalProperties": false,
+      "description": "Morceau d'une zone de revêtement sur une face de mur (S03.9/REQ-02).",
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "side": {
+          "$ref": "#/$defs/WallSide",
+          "description": "Face revêtue, dans le sens du tracé."
+        },
+        "start": {
+          "description": "Début et fin en mm le long de la ligne tracée du mur, depuis son départ (hors face :\n`zone_out_of_wall`).",
+          "format": "double",
+          "type": "number"
+        },
+        "wall_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "wall_id",
+        "side",
+        "start",
+        "end"
+      ],
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6581,6 +6844,17 @@
     "created_at": {
       "$ref": "#/$defs/Timestamp",
       "description": "Date de création (UTC)."
+    },
+    "description": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Description"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Descriptif des travaux (S11.5) ; absent : jamais généré."
     },
     "dimensions": {
       "additionalProperties": {

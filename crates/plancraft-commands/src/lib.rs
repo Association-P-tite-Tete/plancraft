@@ -36,6 +36,7 @@
 
 pub mod active_tool;
 pub mod annotation;
+pub mod anonymize;
 pub mod appliance;
 pub mod audit;
 pub mod autosave;
@@ -46,6 +47,7 @@ pub mod ceiling;
 mod command;
 pub mod confirm;
 pub mod describe;
+pub mod description;
 pub mod dimension;
 pub mod dropceiling;
 pub mod dxf;
@@ -56,6 +58,7 @@ pub mod elevation;
 mod error;
 pub mod estimate;
 pub mod file;
+pub mod finish_zone;
 pub mod framing;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod fs;
@@ -125,6 +128,7 @@ pub mod takeoff;
 pub mod takeoff_shape;
 pub mod template;
 pub mod testing;
+pub mod text_document;
 pub mod theme;
 pub mod thumbnail;
 pub mod titleblock;

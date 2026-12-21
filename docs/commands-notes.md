@@ -76,6 +76,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 - En bref : fiche du projet ; entrée `{doc, client?, designer?, site_address?, active_phase?}`, chaque partie remplacée en entier, `null` l'efface, absente reste inchangée ; client `{name?, address?, phone?, email?}`, concepteur `{company_name?, address?, company_id?, phone?, email?, logo_asset_id?}`, adresse `{lines?, postal_code?, city?, country?}` ; logo = ressource ajoutée par `asset.add` ; en France, `company_id` est un SIRET (14 chiffres, clé de Luhn) ; sortie `{}` ; annulation : fiche précédente
 - `active_phase` (S16.2) : phase de création donnée aux objets créés ensuite, `existing` ou `new` (`null` : neuf).
+- `cadastral_refs` (S11.9) : références cadastrales du bien (« AB 123 »…), liste entière remplacée, vide = effacées ; données personnelles, retirées des gabarits et des exports anonymisés.
 - Erreurs : `doc_not_found`, `invalid_input` (courriel, SIRET), `asset_not_found`
 - Story : S01.6
 
@@ -381,6 +382,31 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 
 - En bref : entrée `{doc, level_id?}` ; sortie `{walls: [{wall_id, level_id, start, end, thickness, height, alignment, length, walltype_id?, category?, outline, layers}]}` ; `category` = `partition` pour une cloison (absent pour un mur) ; `outline` = contour calculé, raccords compris (plusieurs polygones si un mur plus ancien le croise) ; `layers` = couches raccordées `{material_id?, load_bearing, outline}`, une seule pour un mur simple
 - Story : S03.1
+
+## wall.finish_zone.create
+
+- En bref : entrée `{doc, segments: [{wall_id, side, start, end}], bottom, top, material_id, zone_id?}` ; pose un matériau par-dessus la finition de la face, de `bottom` à `top` (mm depuis le plancher fini) et de `start` à `end` le long de la ligne tracée ; les morceaux suivants doivent être sur des murs qui touchent le précédent par une extrémité (`walls_not_contiguous`) ; limites hors de la face : `zone_out_of_wall` ; sortie `{zone_id, area_mm2}`, surface nette (ouvertures plus grandes que le seuil de la règle de métré `finish_zone` déduites) ; inverse : `wall.finish_zone.delete`
+- Story : S03.9
+
+## wall.finish_zone.update
+
+- En bref : entrée `{doc, zone_id, segments?, bottom?, top?, material_id?}` ; mêmes contrôles que la création ; sortie `{zone_id, area_mm2}` ; inverse : `wall.finish_zone.restore` (zone précédente)
+- Story : S03.9
+
+## wall.finish_zone.delete
+
+- En bref : entrée `{doc, zone_id}` ; sortie `{}` ; inverse : `wall.finish_zone.restore`
+- Story : S03.9
+
+## wall.finish_zone.restore
+
+- En bref : entrée `{doc, level_id, index?, zone}` ; remplace la zone de même identifiant ou la remet au rang donné ; sert d'annulation ; sortie `{}`
+- Story : S03.9
+
+## wall.finish_zone.list
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{zones: [{zone_id, level_id, segments, bottom, top, material_id, gross_area_mm2, area_mm2}]}` ; les morceaux d'un mur supprimé ne comptent plus
+- Story : S03.9
 
 # Domaine walltype : Types de murs
 
@@ -2452,10 +2478,68 @@ de PDF y est rasterisée à la finesse du zoom.
 
 ## sheet.revision.add
 
-- En bref : entrée `{doc, sheet_id, description, date?}` ; sortie `{revision, date}` ; inverse : `sheet.restore` (retire l'indice)
-- Indices `A`, `B`… `Z`, puis `AA` ; date `AAAA-MM-JJ`, aujourd'hui par défaut (figée pour le rejeu)
+- En bref : entrée `{doc, sheet_ids, description, author?, date?, scheme?}` ; sortie `{revisions: [{sheet_id, index}], date}` ; inverse : `sheet.restore` (retire les indices de toutes les feuilles)
+- Le même indice (objet, auteur, date) est ajouté à chaque feuille de `sheet_ids` en une commande ; chaque feuille suit sa propre suite, donc les indices peuvent différer
+- Suites : `letters` (`A`, `B`… `Z`, puis `AA`, par défaut) ou `numbers` (`01`, `02`…) ; `scheme` n'est retenu que pour une feuille sans indice
+- Date `AAAA-MM-JJ`, aujourd'hui par défaut (figée pour le rejeu)
 - Le cartouche affiche le dernier indice et sa date
-- Story : S11.2
+- Erreurs : `revision_description_required` (objet vide), `revision_scheme_locked` (feuille déjà indicée dans l'autre suite), `sheet_not_found` (chemin `/sheet_ids/<i>`), `invalid_input` (date)
+- Stories : S11.2, S11.8
+
+## sheet.revision.list
+
+- En bref : entrée `{doc, sheet_id}` ; sortie `{revisions, scheme, current?}` ; lecture seule
+- Indices du plus ancien au plus récent, avec date, auteur et objet ; `current` = dernier indice
+- Erreurs : `sheet_not_found`
+- Story : S11.8
+
+## revision_table.place
+
+- En bref : entrée `{doc, sheet_id, position: [x, y], table_id?}` ; sortie `{table_id}` ; inverse : `sheet.restore` (retire la table)
+- `position` = coin haut gauche de la table, en mm papier ; la table fait 130 mm de large, une ligne de 6 mm par indice plus l'en-tête
+- En-tête puis indices du plus récent au plus ancien ; colonne auteur dès qu'un indice a un auteur ; redessinée depuis les indices à chaque lecture
+- Une feuille qui porte une table posée ne dessine plus le tableau au-dessus du cartouche
+- Erreurs : `sheet_not_found`, `invalid_input`
+- Story : S11.8
+
+## export.anonymize_preview
+
+- En bref : entrée `{doc}` ; sortie `{fields: [{key, value_preview, replacement}], free_text_hits: [{object_id?, path, text, keys}]}` ; lecture seule
+- Champs personnels (marqués `x-plancraft-personal` dans le schéma du projet) : `client_name`, `client_address`, `phone`, `email`, `site_address`, `cadastral_refs` ; une adresse donne une ligne par partie
+- `value_preview` ne montre que le début de la valeur ; `replacement` = libellé neutre écrit à sa place
+- `free_text_hits` : textes hors fiche du projet (notes, noms de feuilles, de pièces…) qui citent une valeur entière, ou un mot du nom ou d'une adresse du client ; `path` = chemin JSON dans `project.json`, `object_id` = objet qui le porte. Seules les reprises exactes sont remplacées à l'export : relire les autres
+- Story : S11.9
+
+## description.generate
+
+- En bref : entrée `{doc, language?, phase?}` ; sortie `{sections: [{level_id, name, rooms: [{room_id, name, paragraphs: [{paragraph_id, rubric, text, edited?, stale?}]}]}], stale: [paragraph_id]}` ; inverse : `description.restore` (descriptif précédent)
+- Texte composé par gabarits de phrases traduisibles (catalogue `phrase`), sans modèle génératif ; langue : demandée, sinon celle du descriptif, sinon celle du projet
+- Par pièce, une rubrique par fait connu : `floor`, `walls`, `ceiling` (finitions affectées, S06.7), `equipment` (objets posés dans la pièce : noms de la bibliothèque, sinon nombre par sorte), `works` (murs, cloisons, portes et fenêtres démolis ou neufs qui bordent la pièce, S16.2) ; pièce sans rien : rubrique `empty` et phrase neutre
+- `phase` : `projected` (par défaut) ou `existing` (état avant travaux, sans rubrique travaux)
+- Régénération : un paragraphe corrigé (`description.edit`) garde son texte ; si les faits qui l'ont produit ont changé, il est signalé `stale` et listé dans `stale` ; un paragraphe non corrigé suit le modèle ; un paragraphe corrigé dont la pièce a disparu est gardé et signalé
+- Identifiant de paragraphe : `<pièce>/<rubrique>`
+- Erreurs : `invalid_input` (langue sans catalogue)
+- Story : S11.5
+
+## description.edit
+
+- En bref : entrée `{doc, paragraph_id, text}` ; sortie `{paragraph_id}` ; inverse : `description.restore`
+- Le paragraphe est marqué corrigé (`edited`) et n'est plus à relire (`stale` levé)
+- Erreurs : `paragraph_not_found`
+- Story : S11.5
+
+## description.export
+
+- En bref : entrée `{doc, path, format: "docx"|"odt"|"md"}` ; sortie `{path, bytes}` ; sans annulation (fichier écrit)
+- Titre du document, un titre par niveau, un sous-titre par pièce, un paragraphe par rubrique ; DOCX (A4, styles de titres) et ODT écrits sans bibliothèque tierce, relus par LibreOffice en test ; Markdown CommonMark
+- Sans descriptif enregistré : descriptif généré à la volée (état projeté)
+- Erreurs : `write_failed`
+- Story : S11.5
+
+## description.restore
+
+- En bref : entrée `{doc, description?}` ; sortie `{}` ; remet le descriptif (annulation de `description.generate` et `description.edit`)
+- Story : S11.5
 
 ## export.pdf
 
@@ -2469,6 +2553,7 @@ de PDF y est rasterisée à la finesse du zoom.
 - Commande longue : servie en tâche aux clients MCP qui le demandent
 - Erreurs : `sheet_not_found` (chemin `/sheet_ids/<i>`), `invalid_input` (aucune feuille), `io_error`
 - Story : S11.3
+- `anonymize: true` (S11.9) : le fichier est produit depuis une copie du projet où nom, adresse et coordonnées du client, adresse du chantier et références cadastrales sont remplacés par des libellés neutres dans la langue du projet ; les reprises exactes de ces valeurs dans les textes libres sont remplacées aussi ; métadonnées sans titre, sujet ni auteur ; la sortie ajoute `removed_fields` ; le projet n'est pas modifié
 
 ## annotation.text
 

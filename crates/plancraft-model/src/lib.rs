@@ -6,6 +6,7 @@
 
 mod archive;
 pub mod cache;
+pub mod description;
 mod format;
 mod locale;
 mod price;
@@ -21,6 +22,7 @@ pub use archive::{
     asset_extension, read_archive, read_zip_entry, sha256_hex, write_archive, ArchiveError,
     Manifest, ManifestFile, OpenedArchive, FORMAT_VERSION, MAX_DECOMPRESSED,
 };
+pub use description::{Description, DescriptionParagraph, DescriptionPhase, DescriptionRubric};
 pub use format::{
     migrate, project_schema, read_project, write_project, FormatError, Migration, MIGRATIONS,
     SCHEMA_VERSION,
@@ -32,7 +34,8 @@ pub use format::{
     v32_to_v33, v33_to_v34, v34_to_v35, v35_to_v36, v36_to_v37, v37_to_v38, v38_to_v39, v39_to_v40,
     v3_to_v4, v40_to_v41, v41_to_v42, v42_to_v43, v43_to_v44, v44_to_v45, v45_to_v46, v46_to_v47,
     v47_to_v48, v48_to_v49, v49_to_v50, v4_to_v5, v50_to_v51, v51_to_v52, v52_to_v53, v53_to_v54,
-    v54_to_v55, v55_to_v56, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
+    v54_to_v55, v55_to_v56, v56_to_v57, v57_to_v58, v58_to_v59, v59_to_v60, v5_to_v6, v6_to_v7,
+    v7_to_v8, v8_to_v9, v9_to_v10,
 };
 pub use locale::{
     jurisdiction_country, primary_language, LocaleDefaults, LocaleField, LocaleProfile, PaperSize,
@@ -59,15 +62,16 @@ pub use project::{
     SiteFeatureKind, SitePlan, SketchBlock, Slab, SlabBasis, SlabOpening, SlabOpeningUsage, Stair,
     StairShape, TakeoffShape, TextAlign, TextAnnotation, TimberSection, Timestamp, Underlay,
     VectorLayer, VectorPath, VectorUnderlay, ViewAnnotations, ViewDimensions, ViewPhase, Wall,
-    WallAlignment, WallCategory, WallLayer, WallSide, WallType, WindowSetting, Worktop,
-    DEFAULT_DROP_CEILING_THICKNESS, DEFAULT_FLOOR_THICKNESS, DEFAULT_VIEW_SCALE,
-    DEFAULT_WALL_THICKNESS, MIN_POCKET_WALL,
+    WallAlignment, WallCategory, WallFinishZone, WallLayer, WallSide, WallType, WindowSetting,
+    Worktop, ZoneSegment, DEFAULT_DROP_CEILING_THICKNESS, DEFAULT_FLOOR_THICKNESS,
+    DEFAULT_VIEW_SCALE, DEFAULT_WALL_THICKNESS, MIN_POCKET_WALL, PERSONAL_FIELDS,
 };
 pub use room_label::{RoomLabelField, RoomLabelFont, RoomLabelStyle, DEFAULT_ROOM_LABEL_MM};
 pub use schedule::{
     Schedule, ScheduleCategory, ScheduleColumn, ScheduleNumbering, ScheduleSort, SheetTable,
 };
 pub use sheet::{
-    Orientation, PaperFormat, Revision, Sheet, SheetTitleblock, Viewport, DEFAULT_SHEET_MARGIN,
+    Orientation, PaperFormat, Revision, RevisionScheme, RevisionTable, Sheet, SheetTitleblock,
+    Viewport, DEFAULT_SHEET_MARGIN,
 };
 pub use time::format_utc_millis;

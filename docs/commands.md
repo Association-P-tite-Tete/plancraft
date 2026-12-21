@@ -52,6 +52,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Plafonds (`ceiling.*`) | [`ceiling.below`](#ceilingbelow), [`ceiling.height_at`](#ceilingheight_at), [`ceiling.set`](#ceilingset) |
 | Registre (`command.*`) | [`command.audit`](#commandaudit), [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Rapports d'incident (`crash.*`) | [`crash.report`](#crashreport) |
+| Description (`description.*`) | [`description.edit`](#descriptionedit), [`description.export`](#descriptionexport), [`description.generate`](#descriptiongenerate), [`description.restore`](#descriptionrestore) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Lucarnes (`dormer.*`) | [`dormer.create`](#dormercreate), [`dormer.delete`](#dormerdelete), [`dormer.update`](#dormerupdate) |
@@ -59,7 +60,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Électricité (`elec.*`) | [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
-| Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf), [`export.print3d`](#exportprint3d), [`export.usdz`](#exportusdz) |
+| Exports (`export.*`) | [`export.anonymize_preview`](#exportanonymize_preview), [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf), [`export.print3d`](#exportprint3d), [`export.usdz`](#exportusdz) |
 | Fichiers (`file.*`) | [`file.open_any`](#fileopen_any) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Charpente (`framing.*`) | [`framing.bom`](#framingbom), [`framing.delete`](#framingdelete), [`framing.generate`](#framinggenerate), [`framing.update`](#framingupdate) |
@@ -95,6 +96,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Reprise après plantage (`recovery.*`) | [`recovery.discard`](#recoverydiscard), [`recovery.list`](#recoverylist), [`recovery.open`](#recoveryopen) |
 | Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
+| Revision_table (`revision_table.*`) | [`revision_table.place`](#revision_tableplace) |
 | Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.handles`](#roofhandles), [`roof.list`](#rooflist), [`roof.pick`](#roofpick), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
@@ -104,7 +106,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Schedule (`schedule.*`) | [`schedule.categories`](#schedulecategories), [`schedule.compute`](#schedulecompute), [`schedule.create`](#schedulecreate), [`schedule.delete`](#scheduledelete), [`schedule.place`](#scheduleplace), [`schedule.renumber`](#schedulerenumber), [`schedule.restore`](#schedulerestore), [`schedule.unplace`](#scheduleunplace), [`schedule.update`](#scheduleupdate) |
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Sélection partagée (`selection.*`) | [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
-| Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.table.move`](#sheettablemove), [`sheet.update`](#sheetupdate) |
+| Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.revision.list`](#sheetrevisionlist), [`sheet.table.move`](#sheettablemove), [`sheet.update`](#sheetupdate) |
 | Terrain (`site.*`) | [`site.feature.delete`](#sitefeaturedelete), [`site.feature.place`](#sitefeatureplace), [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
 | Plan de masse (`siteplan.*`) | [`siteplan.create`](#siteplancreate), [`siteplan.delete`](#siteplandelete), [`siteplan.setback_dims`](#siteplansetback_dims) |
 | Esquisse par blocs de pièces (`sketch.*`) | [`sketch.convert`](#sketchconvert), [`sketch.create`](#sketchcreate), [`sketch.delete`](#sketchdelete), [`sketch.list`](#sketchlist), [`sketch.restore`](#sketchrestore), [`sketch.update`](#sketchupdate) |
@@ -124,7 +126,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.app`](#viewapp), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.pick`](#viewplanpick), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
-| Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
+| Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.finish_zone.create`](#wallfinish_zonecreate), [`wall.finish_zone.delete`](#wallfinish_zonedelete), [`wall.finish_zone.list`](#wallfinish_zonelist), [`wall.finish_zone.restore`](#wallfinish_zonerestore), [`wall.finish_zone.update`](#wallfinish_zoneupdate), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
 | Fenêtres (`window.*`) | [`window.place`](#windowplace) |
 
@@ -1276,6 +1278,152 @@ Sortie :
 Erreurs : `command_not_found`, `invalid_input`.
 
 Schéma : [`commands/crash.report.schema.json`](commands/crash.report.schema.json)
+
+## Description (`description.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `description.edit` | write | Corrige un paragraphe du descriptif ; il est marqué corrigé et gardé aux régénérations. |
+| `description.export` | read | Écrit le descriptif des travaux en DOCX, ODT ou Markdown. |
+| `description.generate` | write | Compose le descriptif des travaux depuis le modèle, par niveau et par pièce (finitions, équipements, travaux), en gardant les paragraphes corrigés et en signalant ceux dont la source a changé. |
+| `description.restore` | write | Remet le descriptif des travaux (annulation de la génération et des corrections). |
+
+### `description.edit`
+
+**write** : Corrige un paragraphe du descriptif ; il est marqué corrigé et gardé aux régénérations.
+
+- En bref : entrée `{doc, paragraph_id, text}` ; sortie `{paragraph_id}` ; inverse : `description.restore`
+- Le paragraphe est marqué corrigé (`edited`) et n'est plus à relire (`stale` levé)
+- Erreurs : `paragraph_not_found`
+- Story : S11.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `paragraph_id` | texte | oui | Paragraphe corrigé (`description.generate`). |
+| `text` | texte | oui | Nouveau texte. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `paragraph_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `paragraph_not_found`.
+
+Schéma : [`commands/description.edit.schema.json`](commands/description.edit.schema.json)
+
+### `description.export`
+
+**read** : Écrit le descriptif des travaux en DOCX, ODT ou Markdown.
+
+- En bref : entrée `{doc, path, format: "docx"|"odt"|"md"}` ; sortie `{path, bytes}` ; sans annulation (fichier écrit)
+- Titre du document, un titre par niveau, un sous-titre par pièce, un paragraphe par rubrique ; DOCX (A4, styles de titres) et ODT écrits sans bibliothèque tierce, relus par LibreOffice en test ; Markdown CommonMark
+- Sans descriptif enregistré : descriptif généré à la volée (état projeté)
+- Erreurs : `write_failed`
+- Story : S11.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `format` | `docx`, `odt`, `md` | oui | `docx`, `odt` ou `md`. |
+| `path` | texte | oui | Fichier écrit. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bytes` | entier (min 0) | oui |  |
+| `path` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `write_failed`.
+
+Schéma : [`commands/description.export.schema.json`](commands/description.export.schema.json)
+
+### `description.generate`
+
+**write** : Compose le descriptif des travaux depuis le modèle, par niveau et par pièce (finitions, équipements, travaux), en gardant les paragraphes corrigés et en signalant ceux dont la source a changé.
+
+- En bref : entrée `{doc, language?, phase?}` ; sortie `{sections: [{level_id, name, rooms: [{room_id, name, paragraphs: [{paragraph_id, rubric, text, edited?, stale?}]}]}], stale: [paragraph_id]}` ; inverse : `description.restore` (descriptif précédent)
+- Texte composé par gabarits de phrases traduisibles (catalogue `phrase`), sans modèle génératif ; langue : demandée, sinon celle du descriptif, sinon celle du projet
+- Par pièce, une rubrique par fait connu : `floor`, `walls`, `ceiling` (finitions affectées, S06.7), `equipment` (objets posés dans la pièce : noms de la bibliothèque, sinon nombre par sorte), `works` (murs, cloisons, portes et fenêtres démolis ou neufs qui bordent la pièce, S16.2) ; pièce sans rien : rubrique `empty` et phrase neutre
+- `phase` : `projected` (par défaut) ou `existing` (état avant travaux, sans rubrique travaux)
+- Régénération : un paragraphe corrigé (`description.edit`) garde son texte ; si les faits qui l'ont produit ont changé, il est signalé `stale` et listé dans `stale` ; un paragraphe non corrigé suit le modèle ; un paragraphe corrigé dont la pièce a disparu est gardé et signalé
+- Identifiant de paragraphe : `<pièce>/<rubrique>`
+- Erreurs : `invalid_input` (langue sans catalogue)
+- Story : S11.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `language` | texte ou `null` | non | Langue des phrases (`fr`, `en`) ; par défaut celle du descriptif, sinon du projet. |
+| `phase` | `existing`, `projected` ou `null` | non | `projected` (par défaut, avec les travaux) ou `existing` (état avant travaux). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `sections` | tableau de LevelSection | oui | Paragraphes par niveau et par pièce. |
+| `stale` | tableau de texte | oui | Paragraphes corrigés dont la source a changé : à relire (REQ-05). |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command description.generate '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "sections": [],
+  "stale": []
+}
+```
+
+Schéma : [`commands/description.generate.schema.json`](commands/description.generate.schema.json)
+
+### `description.restore`
+
+**write** : Remet le descriptif des travaux (annulation de la génération et des corrections).
+
+- En bref : entrée `{doc, description?}` ; sortie `{}` ; remet le descriptif (annulation de `description.generate` et `description.edit`)
+- Story : S11.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `description` | Description ou `null` | non | Descriptif à remettre ; absent : aucun. |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command description.restore '{}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/description.restore.schema.json`](commands/description.restore.schema.json)
 
 ## Cotes (`dimension.*`)
 
@@ -2780,6 +2928,7 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `export.anonymize_preview` | read | Liste les données personnelles du client qu'un export anonymisé retirera et les textes libres du plan qui les citent. |
 | `export.dxf` | read | Exporte une vue (en mm réels) ou une feuille (en mm papier) en DXF R2013 : calques nommés, textes, cotes et hachures ; DWG par l'outil externe. |
 | `export.gltf` | read | Exporte la maison en 3D au format glTF 2.0 binaire (.glb) : nœuds par niveau et par catégorie, en mètres, matériaux PBR et textures. |
 | `export.ifc` | read | Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces). |
@@ -2787,6 +2936,48 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 | `export.pdf` | read | Exporte des feuilles en PDF vectoriel, une page par feuille, à l'échelle exacte (polices intégrées, PDF/A-2b en option). |
 | `export.print3d` | read | Exporte une maquette imprimable de la maison en STL binaire ou en 3MF, à l'échelle choisie : un objet fermé par niveau et par toiture, parois trop fines épaissies et signalées. |
 | `export.usdz` | read | Exporte la maison en 3D au format USDZ pour la réalité augmentée des téléphones : grandeur réelle ou échelle de maquette, matériaux PBR et textures réduites pour tenir sous la taille maximale (25 Mo par défaut). |
+
+### `export.anonymize_preview`
+
+**read** : Liste les données personnelles du client qu'un export anonymisé retirera et les textes libres du plan qui les citent.
+
+- En bref : entrée `{doc}` ; sortie `{fields: [{key, value_preview, replacement}], free_text_hits: [{object_id?, path, text, keys}]}` ; lecture seule
+- Champs personnels (marqués `x-plancraft-personal` dans le schéma du projet) : `client_name`, `client_address`, `phone`, `email`, `site_address`, `cadastral_refs` ; une adresse donne une ligne par partie
+- `value_preview` ne montre que le début de la valeur ; `replacement` = libellé neutre écrit à sa place
+- `free_text_hits` : textes hors fiche du projet (notes, noms de feuilles, de pièces…) qui citent une valeur entière, ou un mot du nom ou d'une adresse du client ; `path` = chemin JSON dans `project.json`, `object_id` = objet qui le porte. Seules les reprises exactes sont remplacées à l'export : relire les autres
+- Story : S11.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `fields` | tableau de PreviewField | oui | Champs retirés par un export anonymisé. |
+| `free_text_hits` | tableau de FreeTextHit | oui | Textes libres qui citent une donnée personnelle, à relire avant d'exporter. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command export.anonymize_preview '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "fields": [],
+  "free_text_hits": []
+}
+```
+
+Schéma : [`commands/export.anonymize_preview.schema.json`](commands/export.anonymize_preview.schema.json)
 
 ### `export.dxf`
 
@@ -2941,11 +3132,13 @@ Schéma : [`commands/export.obj.schema.json`](commands/export.obj.schema.json)
 - Commande longue : servie en tâche aux clients MCP qui le demandent
 - Erreurs : `sheet_not_found` (chemin `/sheet_ids/<i>`), `invalid_input` (aucune feuille), `io_error`
 - Story : S11.3
+- `anonymize: true` (S11.9) : le fichier est produit depuis une copie du projet où nom, adresse et coordonnées du client, adresse du chantier et références cadastrales sont remplacés par des libellés neutres dans la langue du projet ; les reprises exactes de ces valeurs dans les textes libres sont remplacées aussi ; métadonnées sans titre, sujet ni auteur ; la sortie ajoute `removed_fields` ; le projet n'est pas modifié
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `anonymize` | booléen ou `null` | non | Export anonymisé (S11.9) : nom, adresses, téléphone, courriel et références cadastrales du client remplacés par des libellés neutres ; métadonnées sans titre, sujet ni auteur. |
 | `doc` | texte | oui | Document visé. |
 | `image_dpi` | entier ou `null` (min 72, max 1200) | non | Résolution des images intégrées (logo), en points par pouce ; 300 par défaut. |
 | `layers` | booléen ou `null` | non | Catégories d'objets en calques PDF masquables. |
@@ -2960,6 +3153,7 @@ Sortie :
 | `bytes` | entier (min 0) | oui |  |
 | `pages` | entier (min 0) | oui | Nombre de pages : une par feuille, plus les pages d'attributions des objets sous une licence à attribution (S14.4/REQ-11). |
 | `path` | texte | oui |  |
+| `removed_fields` | tableau de texte ou `null` | non | Export anonymisé : champs personnels retirés (`export.anonymize_preview`). |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `sheet_not_found`.
 
@@ -5042,6 +5236,7 @@ Entrée :
 | `storey_height` | nombre (min 1.0) | oui | Hauteur d'étage en mm. |
 | `takeoff_shapes` | tableau de TakeoffShape ou `null` | non | Formes de métré (S17.2), pour rétablir un niveau supprimé. |
 | `underlays` | tableau de Underlay ou `null` | non | Calques de fond (S12.1), pour rétablir un niveau supprimé. |
+| `wall_finish_zones` | tableau de WallFinishZone ou `null` | non | Zones de revêtement mural (S03.9), pour rétablir un niveau supprimé. |
 | `walls` | tableau de Wall ou `null` | non | Murs à remettre sur le niveau (annulation de `level.delete`). |
 | `worktops` | tableau de Worktop ou `null` | non | Plans de travail (S10.2), pour rétablir un niveau supprimé. |
 
@@ -8051,6 +8246,7 @@ Schéma : [`commands/project.save.schema.json`](commands/project.save.schema.jso
 
 - En bref : fiche du projet ; entrée `{doc, client?, designer?, site_address?, active_phase?}`, chaque partie remplacée en entier, `null` l'efface, absente reste inchangée ; client `{name?, address?, phone?, email?}`, concepteur `{company_name?, address?, company_id?, phone?, email?, logo_asset_id?}`, adresse `{lines?, postal_code?, city?, country?}` ; logo = ressource ajoutée par `asset.add` ; en France, `company_id` est un SIRET (14 chiffres, clé de Luhn) ; sortie `{}` ; annulation : fiche précédente
 - `active_phase` (S16.2) : phase de création donnée aux objets créés ensuite, `existing` ou `new` (`null` : neuf).
+- `cadastral_refs` (S11.9) : références cadastrales du bien (« AB 123 »…), liste entière remplacée, vide = effacées ; données personnelles, retirées des gabarits et des exports anonymisés.
 - Erreurs : `doc_not_found`, `invalid_input` (courriel, SIRET), `asset_not_found`
 - Story : S01.6
 
@@ -8059,6 +8255,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `active_phase` | `existing`, `new` ou `null` | non | Phase donnée aux objets créés (S16.2/REQ-02) : `existing` ou `new` ; `null` : neuf. |
+| `cadastral_refs` | tableau de texte ou `null` | non | Références cadastrales (S11.9) ; liste vide : effacées ; absentes : inchangées. |
 | `client` | Client ou `null` | non | Fiche client (REQ-05) ; `null` l'efface ; absente : inchangée. |
 | `designer` | Designer ou `null` | non | Fiche concepteur (REQ-06) ; `null` l'efface ; absente : inchangée. |
 | `doc` | texte | oui | Document visé. |
@@ -8402,6 +8599,42 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `render_too_large`, `render_unavailable`, `view_not_found`, `write_failed`.
 
 Schéma : [`commands/render.panorama.schema.json`](commands/render.panorama.schema.json)
+
+## Revision_table (`revision_table.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `revision_table.place` | write | Pose sur une feuille la table des révisions (indice, date, auteur, objet), du plus récent au plus ancien. |
+
+### `revision_table.place`
+
+**write** : Pose sur une feuille la table des révisions (indice, date, auteur, objet), du plus récent au plus ancien.
+
+- En bref : entrée `{doc, sheet_id, position: [x, y], table_id?}` ; sortie `{table_id}` ; inverse : `sheet.restore` (retire la table)
+- `position` = coin haut gauche de la table, en mm papier ; la table fait 130 mm de large, une ligne de 6 mm par indice plus l'en-tête
+- En-tête puis indices du plus récent au plus ancien ; colonne auteur dès qu'un indice a un auteur ; redessinée depuis les indices à chaque lecture
+- Une feuille qui porte une table posée ne dessine plus le tableau au-dessus du cartouche
+- Erreurs : `sheet_not_found`, `invalid_input`
+- Story : S11.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `position` | tableau de nombre | oui | Coin haut gauche de la table sur la feuille, en mm. |
+| `sheet_id` | texte | oui | Feuille visée. |
+| `table_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `table_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `sheet_not_found`.
+
+Schéma : [`commands/revision_table.place.schema.json`](commands/revision_table.place.schema.json)
 
 ## Toitures (`roof.*`)
 
@@ -9781,7 +10014,8 @@ cartouche : S11.2.
 | `sheet.delete` | write | Supprime une feuille et ses fenêtres de vue. |
 | `sheet.list` | read | Liste les feuilles dans l'ordre de leur numéro, avec format, cadre et fenêtres de vue (échelle, centre, partie visible, rognage). |
 | `sheet.restore` | write | Remet les feuilles du projet (annulation des commandes de feuilles et de fenêtres de vue). |
-| `sheet.revision.add` | write | Ajoute un indice (A, B, C…) avec sa date et sa description au tableau des indices d'une feuille. |
+| `sheet.revision.add` | write | Ajoute à une ou plusieurs feuilles un indice de révision (A, B, C… ou 01, 02…) avec sa date, son auteur et l'objet de la modification. |
+| `sheet.revision.list` | read | Donne l'historique des indices de révision d'une feuille, du plus ancien au plus récent, et l'indice en cours. |
 | `sheet.table.move` | write | Déplace un tableau posé sur une feuille (coin haut gauche, en mm papier). |
 | `sheet.update` | write | Modifie le nom, le format, l'orientation, les marges ou le numéro d'une feuille. |
 
@@ -9902,19 +10136,51 @@ Schéma : [`commands/sheet.restore.schema.json`](commands/sheet.restore.schema.j
 
 ### `sheet.revision.add`
 
-**write** : Ajoute un indice (A, B, C…) avec sa date et sa description au tableau des indices d'une feuille.
+**write** : Ajoute à une ou plusieurs feuilles un indice de révision (A, B, C… ou 01, 02…) avec sa date, son auteur et l'objet de la modification.
 
-- En bref : entrée `{doc, sheet_id, description, date?}` ; sortie `{revision, date}` ; inverse : `sheet.restore` (retire l'indice)
-- Indices `A`, `B`… `Z`, puis `AA` ; date `AAAA-MM-JJ`, aujourd'hui par défaut (figée pour le rejeu)
+- En bref : entrée `{doc, sheet_ids, description, author?, date?, scheme?}` ; sortie `{revisions: [{sheet_id, index}], date}` ; inverse : `sheet.restore` (retire les indices de toutes les feuilles)
+- Le même indice (objet, auteur, date) est ajouté à chaque feuille de `sheet_ids` en une commande ; chaque feuille suit sa propre suite, donc les indices peuvent différer
+- Suites : `letters` (`A`, `B`… `Z`, puis `AA`, par défaut) ou `numbers` (`01`, `02`…) ; `scheme` n'est retenu que pour une feuille sans indice
+- Date `AAAA-MM-JJ`, aujourd'hui par défaut (figée pour le rejeu)
 - Le cartouche affiche le dernier indice et sa date
-- Story : S11.2
+- Erreurs : `revision_description_required` (objet vide), `revision_scheme_locked` (feuille déjà indicée dans l'autre suite), `sheet_not_found` (chemin `/sheet_ids/<i>`), `invalid_input` (date)
+- Stories : S11.2, S11.8
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `author` | texte ou `null` | non | Auteur de la modification. |
 | `date` | texte ou `null` | non | Date `AAAA-MM-JJ` ; par défaut aujourd'hui. |
-| `description` | texte | oui | Description de la modification. |
+| `description` | texte | oui | Objet de la modification ; vide : `revision_description_required`. |
+| `doc` | texte | oui | Document visé. |
+| `scheme` | `letters`, `numbers` ou `null` | non | Suite des indices (`letters` : A, B… ; `numbers` : 01, 02…), retenue pour les feuilles qui n'ont encore aucun indice (S11.8/REQ-02). |
+| `sheet_ids` | tableau de texte | oui | Feuilles qui reçoivent l'indice (S11.8/REQ-05). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `date` | texte | oui | Date des indices. |
+| `revisions` | tableau de AddedRevision | oui | Indice ajouté à chaque feuille, dans l'ordre de `sheet_ids`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `revision_description_required`, `revision_scheme_locked`, `sheet_not_found`.
+
+Schéma : [`commands/sheet.revision.add.schema.json`](commands/sheet.revision.add.schema.json)
+
+### `sheet.revision.list`
+
+**read** : Donne l'historique des indices de révision d'une feuille, du plus ancien au plus récent, et l'indice en cours.
+
+- En bref : entrée `{doc, sheet_id}` ; sortie `{revisions, scheme, current?}` ; lecture seule
+- Indices du plus ancien au plus récent, avec date, auteur et objet ; `current` = dernier indice
+- Erreurs : `sheet_not_found`
+- Story : S11.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `sheet_id` | texte | oui | Feuille visée. |
 
@@ -9922,12 +10188,13 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `date` | texte | oui | Date de l'indice. |
-| `revision` | texte | oui | Indice ajouté (`A`, `B`…). |
+| `current` | texte ou `null` | non | Dernier indice, affiché par le cartouche ; aucun sans révision. |
+| `revisions` | tableau de Revision | oui | Indices du plus ancien au plus récent. |
+| `scheme` | `letters`, `numbers` | oui | Suite des indices de la feuille. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `sheet_not_found`.
 
-Schéma : [`commands/sheet.revision.add.schema.json`](commands/sheet.revision.add.schema.json)
+Schéma : [`commands/sheet.revision.list.schema.json`](commands/sheet.revision.list.schema.json)
 
 ### `sheet.table.move`
 
@@ -13542,6 +13809,11 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 | --- | --- | --- |
 | `wall.create` | write | Trace des murs droits suivant une ligne de points, raccordés en L, T et X. |
 | `wall.delete` | write | Supprime un ou plusieurs murs ; les raccords des murs voisins sont recalculés. |
+| `wall.finish_zone.create` | write | Pose un revêtement (faïence, crédence, soubassement) sur une partie de face de mur, entre deux hauteurs, éventuellement sur plusieurs murs contigus. |
+| `wall.finish_zone.delete` | write | Supprime une zone de revêtement mural. |
+| `wall.finish_zone.list` | read | Liste les zones de revêtement mural avec leurs surfaces brute et nette. |
+| `wall.finish_zone.restore` | write | Remet une zone de revêtement mural (annulation). |
+| `wall.finish_zone.update` | write | Modifie les limites ou le matériau d'une zone de revêtement mural. |
 | `wall.list` | read | Liste les murs avec leurs paramètres et leur contour calculé, raccords compris. |
 | `wall.restore` | write | Remet des murs supprimés avec leurs identifiants et leur rang (annulation). |
 | `wall.set_type` | write | Applique un type de mur (ou aucun) à des murs, avec une ligne de référence. |
@@ -13618,6 +13890,134 @@ Aucun champ.
 Erreurs : `command_not_found`, `confirmation_declined`, `doc_not_found`, `input_required`, `invalid_input`, `wall_not_found`.
 
 Schéma : [`commands/wall.delete.schema.json`](commands/wall.delete.schema.json)
+
+### `wall.finish_zone.create`
+
+**write** : Pose un revêtement (faïence, crédence, soubassement) sur une partie de face de mur, entre deux hauteurs, éventuellement sur plusieurs murs contigus.
+
+- En bref : entrée `{doc, segments: [{wall_id, side, start, end}], bottom, top, material_id, zone_id?}` ; pose un matériau par-dessus la finition de la face, de `bottom` à `top` (mm depuis le plancher fini) et de `start` à `end` le long de la ligne tracée ; les morceaux suivants doivent être sur des murs qui touchent le précédent par une extrémité (`walls_not_contiguous`) ; limites hors de la face : `zone_out_of_wall` ; sortie `{zone_id, area_mm2}`, surface nette (ouvertures plus grandes que le seuil de la règle de métré `finish_zone` déduites) ; inverse : `wall.finish_zone.delete`
+- Story : S03.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bottom` | nombre | oui | Hauteur basse en mm depuis le plancher fini. |
+| `doc` | texte | oui | Document visé. |
+| `material_id` | texte | oui | Matériau posé. |
+| `segments` | tableau de ZoneSegment | oui | Morceaux `{wall_id, side, start, end}` sur des murs contigus d'un même niveau, dans l'ordre. |
+| `top` | nombre | oui | Hauteur haute en mm. |
+| `zone_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Surface nette en mm² (ouvertures déduites selon la règle de métré). |
+| `zone_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `material_not_found`, `wall_not_found`, `walls_not_contiguous`, `zone_out_of_wall`.
+
+Schéma : [`commands/wall.finish_zone.create.schema.json`](commands/wall.finish_zone.create.schema.json)
+
+### `wall.finish_zone.delete`
+
+**write** : Supprime une zone de revêtement mural.
+
+- En bref : entrée `{doc, zone_id}` ; sortie `{}` ; inverse : `wall.finish_zone.restore`
+- Story : S03.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `zone_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `zone_not_found`.
+
+Schéma : [`commands/wall.finish_zone.delete.schema.json`](commands/wall.finish_zone.delete.schema.json)
+
+### `wall.finish_zone.list`
+
+**read** : Liste les zones de revêtement mural avec leurs surfaces brute et nette.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{zones: [{zone_id, level_id, segments, bottom, top, material_id, gross_area_mm2, area_mm2}]}` ; les morceaux d'un mur supprimé ne comptent plus
+- Story : S03.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `zones` | tableau de ListedZone | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/wall.finish_zone.list.schema.json`](commands/wall.finish_zone.list.schema.json)
+
+### `wall.finish_zone.restore`
+
+**write** : Remet une zone de revêtement mural (annulation).
+
+- En bref : entrée `{doc, level_id, index?, zone}` ; remplace la zone de même identifiant ou la remet au rang donné ; sert d'annulation ; sortie `{}`
+- Story : S03.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `index` | entier ou `null` (min 0) | non |  |
+| `level_id` | texte | oui |  |
+| `zone` | WallFinishZone | oui | Zone complète : remplace celle de même identifiant, ou est remise au rang donné. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/wall.finish_zone.restore.schema.json`](commands/wall.finish_zone.restore.schema.json)
+
+### `wall.finish_zone.update`
+
+**write** : Modifie les limites ou le matériau d'une zone de revêtement mural.
+
+- En bref : entrée `{doc, zone_id, segments?, bottom?, top?, material_id?}` ; mêmes contrôles que la création ; sortie `{zone_id, area_mm2}` ; inverse : `wall.finish_zone.restore` (zone précédente)
+- Story : S03.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bottom` | nombre ou `null` | non |  |
+| `doc` | texte | oui | Document visé. |
+| `material_id` | texte ou `null` | non |  |
+| `segments` | tableau de ZoneSegment ou `null` | non |  |
+| `top` | nombre ou `null` | non |  |
+| `zone_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Surface nette en mm² (ouvertures déduites selon la règle de métré). |
+| `zone_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `material_not_found`, `wall_not_found`, `walls_not_contiguous`, `zone_not_found`, `zone_out_of_wall`.
+
+Schéma : [`commands/wall.finish_zone.update.schema.json`](commands/wall.finish_zone.update.schema.json)
 
 ### `wall.list`
 

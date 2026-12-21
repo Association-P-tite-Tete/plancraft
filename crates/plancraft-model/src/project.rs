@@ -240,6 +240,9 @@ pub struct Project {
     /// le reste du projet est la variante courante.
     #[serde(default, skip_serializing_if = "crate::variant::Variants::is_empty")]
     pub variants: crate::variant::Variants,
+    /// Descriptif des travaux (S11.5) ; absent : jamais généré.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<crate::Description>,
     /// Réglages d'accrochage (S24.18) : modes actifs, pas de grille et d'angle.
     #[serde(default, skip_serializing_if = "crate::snap::SnapSettings::is_default")]
     pub snap: crate::snap::SnapSettings,
@@ -1031,12 +1034,45 @@ pub struct Level {
     /// Électroménager du niveau (S10.3) : dans un meuble, sur un plan de travail ou en pose libre.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub appliances: Vec<Appliance>,
+    /// Zones de revêtement mural (S03.9) : faïence, crédence, soubassement.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wall_finish_zones: Vec<WallFinishZone>,
     /// Faux plafonds du niveau (S04.6).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub drop_ceilings: Vec<DropCeiling>,
     /// Coffrages et retombées du niveau (S04.6).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub boxings: Vec<Boxing>,
+}
+
+/// Morceau d'une zone de revêtement sur une face de mur (S03.9/REQ-02).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneSegment {
+    pub wall_id: ProjectId,
+    /// Face revêtue, dans le sens du tracé.
+    pub side: WallSide,
+    /// Début et fin en mm le long de la ligne tracée du mur, depuis son départ (hors face :
+    /// `zone_out_of_wall`).
+    pub start: f64,
+    pub end: f64,
+}
+
+/// Zone de revêtement mural (S03.9) : un matériau posé par-dessus la finition du mur, entre deux
+/// hauteurs, sur un ou plusieurs murs contigus.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WallFinishZone {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    #[schemars(length(min = 1))]
+    pub segments: Vec<ZoneSegment>,
+    /// Hauteur basse en mm depuis le plancher fini.
+    pub bottom: f64,
+    /// Hauteur haute en mm depuis le plancher fini.
+    pub top: f64,
+    /// Matériau posé (liste des matériaux).
+    pub material_id: String,
 }
 
 /// Épaisseur par défaut d'un faux plafond (plaque et ossature), en mm.
@@ -2613,6 +2649,7 @@ impl Project {
                 sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
+                wall_finish_zones: Vec::new(),
                 drop_ceilings: Vec::new(),
                 boxings: Vec::new(),
             }],
@@ -2640,6 +2677,7 @@ impl Project {
             imported_items: Vec::new(),
             issues: Vec::new(),
             variants: crate::variant::Variants::default(),
+            description: None,
             snap: Default::default(),
             assets: BTreeMap::new(),
             extensions: Extensions::new(),
@@ -2699,14 +2737,29 @@ pub struct Address {
 #[serde(deny_unknown_fields)]
 pub struct Client {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-plancraft-personal" = "client_name"))]
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-plancraft-personal" = "client_address"))]
     pub address: Option<Address>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-plancraft-personal" = "phone"))]
     pub phone: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-plancraft-personal" = "email"))]
     pub email: Option<String>,
 }
+
+/// Données personnelles du projet (S11.9/REQ-02), marquées `x-plancraft-personal` dans le
+/// schéma : clé et chemin JSON dans `project.json`.
+pub const PERSONAL_FIELDS: [(&str, &str); 6] = [
+    ("client_name", "/info/client/name"),
+    ("client_address", "/info/client/address"),
+    ("phone", "/info/client/phone"),
+    ("email", "/info/client/email"),
+    ("site_address", "/info/site_address"),
+    ("cadastral_refs", "/info/cadastral_refs"),
+];
 
 /// Concepteur du projet (S01.6/REQ-06).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -2737,9 +2790,15 @@ pub struct ProjectInfo {
     pub client: Option<Client>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub designer: Option<Designer>,
-    /// Adresse du chantier, distincte de celle du client (REQ-07).
+    /// Adresse du chantier, distincte de celle du client (REQ-07). Donnée personnelle
+    /// (S11.9).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(extend("x-plancraft-personal" = "site_address"))]
     pub site_address: Option<Address>,
+    /// Références cadastrales du bien (« AB 123 »…). Donnée personnelle (S11.9).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(extend("x-plancraft-personal" = "cadastral_refs"))]
+    pub cadastral_refs: Vec<String>,
     /// Phase de création donnée aux objets créés (S16.2/REQ-02) ; absente : neuf.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_phase: Option<CreatedPhase>,

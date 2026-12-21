@@ -1045,6 +1045,41 @@ pub fn compute(p: &Project, rules: &[Rule], cache: &mut Cache) -> Vec<Line> {
     cache.recomputed = recomputed;
     // Finitions : rapides, recalculées à chaque appel.
     out.extend(finish_lines(&c));
+    out.extend(finish_zone_lines(&c));
+    out
+}
+
+/// Lignes des zones de revêtement mural (S03.9/REQ-05) : surface nette, ouvertures plus grandes
+/// que le seuil de la règle déduites, rangée dans la pièce que regarde le premier morceau.
+fn finish_zone_lines(c: &Ctx<'_>) -> Vec<Line> {
+    let p = c.p;
+    let Some(rule) = c.rule(crate::finish_zone::CATEGORY) else {
+        return Vec::new();
+    };
+    let t = rule.deduct_openings_over_m2;
+    let mut out = Vec::new();
+    for level in &p.levels {
+        for z in &level.wall_finish_zones {
+            let (_, net) = crate::finish_zone::area(level, z, t);
+            let room = z.segments.iter().find_map(|s| {
+                level
+                    .walls
+                    .iter()
+                    .find(|w| w.id == s.wall_id)
+                    .and_then(|w| material::room_facing(p, level, w, s.side))
+            });
+            out.extend(c.line(
+                level,
+                crate::finish_zone::CATEGORY,
+                "",
+                None,
+                Some(z.material_id.clone()),
+                net / 1e6,
+                room,
+                z.id,
+            ));
+        }
+    }
     out
 }
 

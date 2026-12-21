@@ -136,6 +136,6 @@ describe("panneau Feuilles (S24.11)", () => {
     await fireEvent.input(text, { target: { value: "Ajout cuisine" } });
     expect(add.disabled).toBe(false);
     await fireEvent.click(add);
-    expect(calls("sheet.revision.add")).toEqual([{ sheet_id: "S1", description: "Ajout cuisine" }]);
+    expect(calls("sheet.revision.add")).toEqual([{ sheet_ids: ["S1"], description: "Ajout cuisine" }]);
   });
 });

@@ -271,6 +271,7 @@ fn aller_retour_par_proprietes() {
                 sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
+                wall_finish_zones: Vec::new(),
                 drop_ceilings: Vec::new(),
                 boxings: Vec::new(),
             });
@@ -309,6 +310,7 @@ fn req13_cache_par_contenu() {
             sketch_blocks: Vec::new(),
             worktops: Vec::new(),
             appliances: Vec::new(),
+            wall_finish_zones: Vec::new(),
             drop_ceilings: Vec::new(),
             boxings: Vec::new(),
         });
