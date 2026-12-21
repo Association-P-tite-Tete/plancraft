@@ -23,3 +23,4 @@ titleblock-scales-multiple = Multiple scales
 titleblock-revisions-index = Rev.
 titleblock-revisions-date = Date
 titleblock-revisions-description = Description
+titleblock-no-regulatory-check = No regulatory compliance checked

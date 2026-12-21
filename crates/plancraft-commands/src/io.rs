@@ -1,5 +1,5 @@
 //! Formats d'échange (E12) : `io.formats.list` (S12.8), registre des formats de `plancraft-io` ;
-//! `export.ifc` (S12.2).
+//! `export.ifc` (S12.2) ; `import.ifc` vit dans [`crate::ifc_import`] (S12.3).
 
 use std::collections::BTreeSet;
 
@@ -78,8 +78,7 @@ impl CommandInfo for ExportIfc {
     type Output = ExportIfcOutput;
     const NAME: &'static str = "export.ifc";
     const SUMMARY_KEY: &'static str = "export-ifc-summary";
-    const ERRORS: &'static [&'static str] =
-        &["document_not_found", "unsupported_schema", "io_error"];
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "unsupported_schema", "io_error"];
     const LONG_RUNNING: bool = true;
 }
 
@@ -128,5 +127,6 @@ impl Query<Workspace> for ExportIfc {
 
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(IoFormatsList)?;
-    reg.register_query(ExportIfc)
+    reg.register_query(ExportIfc)?;
+    crate::ifc_import::register(reg)
 }

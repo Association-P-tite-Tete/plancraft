@@ -116,6 +116,9 @@ pub struct CreateInput {
     /// Calques de fond (S12.1), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub underlays: Option<Vec<plancraft_model::Underlay>>,
+    /// Repères de construction (S24.18), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guides: Option<Vec<plancraft_model::snap::Guide>>,
     /// Formes de métré (S17.2), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub takeoff_shapes: Option<Vec<plancraft_model::TakeoffShape>>,
@@ -140,6 +143,15 @@ pub struct CreateInput {
     /// Calepinages des sols (S04.5), pour rétablir un niveau supprimé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub floor_layouts: Option<Vec<plancraft_model::FloorLayout>>,
+    /// Zones de revêtement mural (S03.9), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_finish_zones: Option<Vec<plancraft_model::WallFinishZone>>,
+    /// Faux plafonds (S04.6), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drop_ceilings: Option<Vec<plancraft_model::DropCeiling>>,
+    /// Coffrages (S04.6), pour rétablir un niveau supprimé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boxings: Option<Vec<plancraft_model::Boxing>>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -203,6 +215,7 @@ impl Mutation<Workspace> for LevelCreate {
             electrical_devices: input.electrical_devices.unwrap_or_default(),
             objects: input.objects.unwrap_or_default(),
             underlays: input.underlays.unwrap_or_default(),
+            guides: input.guides.unwrap_or_default(),
             takeoff_shapes: input.takeoff_shapes.unwrap_or_default(),
             pipes: input.pipes.unwrap_or_default(),
             cabinets: input.cabinets.unwrap_or_default(),
@@ -211,6 +224,9 @@ impl Mutation<Workspace> for LevelCreate {
             worktops: input.worktops.unwrap_or_default(),
             appliances: input.appliances.unwrap_or_default(),
             floor_layouts: input.floor_layouts.unwrap_or_default(),
+            wall_finish_zones: input.wall_finish_zones.unwrap_or_default(),
+            drop_ceilings: input.drop_ceilings.unwrap_or_default(),
+            boxings: input.boxings.unwrap_or_default(),
         };
         check_overlap(p, &level)?;
         p.levels.push(level);
@@ -403,7 +419,9 @@ impl Mutation<Workspace> for LevelDelete {
             + p.levels[i].roofs.len()
             + p.levels[i].sketch_blocks.len()
             + p.levels[i].worktops.len()
-            + p.levels[i].appliances.len();
+            + p.levels[i].appliances.len()
+            + p.levels[i].drop_ceilings.len()
+            + p.levels[i].boxings.len();
         if objects > 0 && !input.force.unwrap_or(false) {
             return Err(CommandError::new("level_not_empty")
                 .param("name", p.levels[i].name.clone())
@@ -433,6 +451,7 @@ impl Mutation<Workspace> for LevelDelete {
                         .then_some(level.electrical_devices),
                     objects: (!level.objects.is_empty()).then_some(level.objects),
                     underlays: (!level.underlays.is_empty()).then_some(level.underlays),
+                    guides: (!level.guides.is_empty()).then_some(level.guides),
                     takeoff_shapes: (!level.takeoff_shapes.is_empty())
                         .then_some(level.takeoff_shapes),
                     pipes: (!level.pipes.is_empty()).then_some(level.pipes),
@@ -442,6 +461,10 @@ impl Mutation<Workspace> for LevelDelete {
                     worktops: (!level.worktops.is_empty()).then_some(level.worktops),
                     appliances: (!level.appliances.is_empty()).then_some(level.appliances),
                     floor_layouts: (!level.floor_layouts.is_empty()).then_some(level.floor_layouts),
+                    wall_finish_zones: (!level.wall_finish_zones.is_empty())
+                        .then_some(level.wall_finish_zones),
+                    drop_ceilings: (!level.drop_ceilings.is_empty()).then_some(level.drop_ceilings),
+                    boxings: (!level.boxings.is_empty()).then_some(level.boxings),
                 },
             ),
         })

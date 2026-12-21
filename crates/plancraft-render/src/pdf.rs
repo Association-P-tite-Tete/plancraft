@@ -257,7 +257,7 @@ pub(crate) fn layer_key(category: &str) -> &str {
         "annotation_mark" => "annotation",
         "takeoff_area" | "takeoff_length" | "takeoff_label" => "takeoff",
         "height_threshold" => "room",
-        "site_building" => "parcel",
+        "site_building" | "siteplan_building" | "site_feature" | "site_network" => "parcel",
         other => other,
     }
 }
@@ -502,9 +502,15 @@ pub fn write(
     }
     let mut doc = Document::new_with(settings);
     let [y, mo, d, hh, mi, ss] = options.date;
-    let mut meta = Metadata::new()
-        .title(options.title.clone())
-        .description(options.subject.clone())
+    let mut meta = Metadata::new();
+    // Export anonymisé (S11.9/REQ-04) : ni titre ni sujet.
+    if !options.title.is_empty() {
+        meta = meta.title(options.title.clone());
+    }
+    if !options.subject.is_empty() {
+        meta = meta.description(options.subject.clone());
+    }
+    meta = meta
         .creator("PlanCraft".into())
         .producer("PlanCraft".into())
         .language(options.language.clone())
@@ -772,6 +778,10 @@ pub struct ExportPdfInput {
     /// PDF/A-2b (archivage).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pdfa: Option<bool>,
+    /// Export anonymisé (S11.9) : nom, adresses, téléphone, courriel et références cadastrales
+    /// du client remplacés par des libellés neutres ; métadonnées sans titre, sujet ni auteur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anonymize: Option<bool>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -781,6 +791,9 @@ pub struct ExportPdfOutput {
     /// licence à attribution (S14.4/REQ-11).
     pub pages: usize,
     pub bytes: u64,
+    /// Export anonymisé : champs personnels retirés (`export.anonymize_preview`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub removed_fields: Option<Vec<String>>,
 }
 
 fn invalid(path: &str, detail: &str) -> CommandError {
@@ -824,7 +837,9 @@ impl CommandInfo for ExportPdf {
 impl Query<Workspace> for ExportPdf {
     fn run(&self, input: ExportPdfInput, ws: &Workspace) -> Result<ExportPdfOutput, CommandError> {
         let d = ws.doc(&input.doc)?;
-        let p = &d.project;
+        let anonymize = input.anonymize.unwrap_or(false);
+        let anonymized = anonymize.then(|| plancraft_commands::anonymize::anonymize(&d.project));
+        let p = anonymized.as_ref().map_or(&d.project, |(q, _)| q);
         let sheets: Vec<&Sheet> = match &input.sheet_ids {
             Some(ids) => ids
                 .iter()
@@ -849,13 +864,22 @@ impl Query<Workspace> for ExportPdf {
         let options = PdfOptions {
             image_dpi: input.image_dpi.unwrap_or(DEFAULT_IMAGE_DPI),
             pdfa: input.pdfa.unwrap_or(false),
-            title: p.name.clone(),
+            title: if anonymize {
+                String::new()
+            } else {
+                p.name.clone()
+            },
             author: p
                 .info
                 .designer
                 .as_ref()
-                .and_then(|d| d.company_name.clone()),
-            subject: tr("export-pdf-subject", &p.name),
+                .and_then(|d| d.company_name.clone())
+                .filter(|_| !anonymize),
+            subject: if anonymize {
+                String::new()
+            } else {
+                tr("export-pdf-subject", &p.name)
+            },
             language: p.language.clone(),
             date: date_parts(&ws.now().0),
             layers: input.layers.unwrap_or(false),
@@ -894,6 +918,7 @@ impl Query<Workspace> for ExportPdf {
             path: input.path,
             pages: total + attribution_page_count(p, &options.language),
             bytes: bytes.len() as u64,
+            removed_fields: anonymized.map(|(_, r)| r),
         })
     }
 }

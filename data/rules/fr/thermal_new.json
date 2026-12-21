@@ -1,0 +1,419 @@
+{
+  "comment": "Pack France, domaine RE2020 (S18.13) : régime applicable aux extensions et dates d'application selon le dépôt du permis. Résumés reformulés. Corrigé après relecture du 19 décembre 2026 : bornes strictes, égalités hors dérogations.",
+  "rules": [
+    {
+      "id": "fr.thermal_new.extension_regime",
+      "country": "FR",
+      "domain": "thermal_new",
+      "summary": {
+        "fr": "Régime de la réglementation environnementale applicable à une extension (partie nouvelle close d'un bâtiment existant), selon sa surface de référence S (cumul des extensions du même bâtiment), l'usage et, hors maison individuelle, le rapport P de S à la surface de référence des locaux existants. Les seuils sont des comparaisons strictes, faites avant arrondi : une égalité n'ouvre aucune dérogation. Depuis 2023 : S < 50 m², exigences de moyens ; maison individuelle avec 50 < S < 80 m², régime intermédiaire (Bbio, Ic construction, degrés-heures, plus les articles 23 à 26 et 29, et l'article 22 sauf au premier niveau créé en surélévation) ; autres usages avec 50 < S < 150 m² et P < 30 %, exigences de moyens ; tous les autres cas, dont 50 m² exactement, régime général avec ses adaptations. Depuis le 1er juillet 2026, la surélévation hors maison individuelle a sa propre grille ; S = 150 m² avec P < 30 % y est laissé à l'examen. En 2022, renvoi à l'arrêté du 26 octobre 2010 pour les petites extensions, à la section 2 du code sous 150 m², et examen de la RE2020 selon l'usage et la date au-delà.",
+        "en": "Environmental regulation regime for an extension (a new enclosed part of an existing building), by its reference area S (all extensions of the same building added up), its use and, outside single-family houses, the ratio P of S to the reference area of the existing premises. Thresholds are strict comparisons made before rounding: an equality opens no exemption. Since 2023: S < 50 m², prescriptive requirements; single-family house with 50 < S < 80 m², intermediate regime (Bbio, construction carbon, degree-hours, plus articles 23 to 26 and 29, and article 22 except on the first level created by raising); other uses with 50 < S < 150 m² and P < 30 %, prescriptive requirements; all other cases, including exactly 50 m², the general regime with its adaptations. Since 1 July 2026, raising a building other than a house has its own grid; S = 150 m² with P < 30 % is left for review. In 2022, small extensions referred to the order of 26 October 2010, those under 150 m² to section 2 of the code, and above that the environmental regulation is examined by use and date."
+      },
+      "versions": [
+        {
+          "valid_from": "2022-01-01",
+          "valid_until": "2023-01-01",
+          "parameters": {
+            "small_max_m2": {
+              "value": 50,
+              "unit": "m2"
+            },
+            "house_rt2012_min_m2": {
+              "value": 50,
+              "unit": "m2"
+            },
+            "house_rt2012_max_m2": {
+              "value": 100,
+              "unit": "m2"
+            },
+            "other_light_max_m2": {
+              "value": 150,
+              "unit": "m2"
+            },
+            "other_light_max_share": {
+              "value": 0.3
+            },
+            "bounds_strict": {
+              "value": true
+            },
+            "regime_small": {
+              "value": "rt2012"
+            },
+            "regime_house_mid": {
+              "value": "rt2012"
+            },
+            "regime_other_light": {
+              "value": "rt2012"
+            },
+            "regime_house_large": {
+              "value": "rt2012_code_only"
+            },
+            "regime_code_only_below_150": {
+              "value": "rt2012_code_only"
+            },
+            "regime_from_150": {
+              "value": "re2020_by_use_and_date"
+            },
+            "code_only_flag": {
+              "value": "scope_gap_review"
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation ; arrêté du 4 août 2021 (art. 3 II)",
+            "article": "art. R. 172-3 (version historique) ; arrêté du 4 août 2021, art. 3 II",
+            "version": "R. 172-3 dans sa version applicable en 2022 ; arrêté du 4 août 2021 dans sa version du 30 décembre 2022",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000043890808/2024-01-01",
+            "consulted_on": "2026-12-19"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        },
+        {
+          "valid_from": "2023-01-01",
+          "valid_until": "2026-07-01",
+          "parameters": {
+            "small_max_m2": {
+              "value": 50,
+              "unit": "m2"
+            },
+            "house_intermediate_max_m2": {
+              "value": 80,
+              "unit": "m2"
+            },
+            "other_light_max_m2": {
+              "value": 150,
+              "unit": "m2"
+            },
+            "other_light_max_share": {
+              "value": 0.3
+            },
+            "cumulate_extensions": {
+              "value": true
+            },
+            "regime_small": {
+              "value": "means"
+            },
+            "regime_house_mid": {
+              "value": "intermediate"
+            },
+            "regime_house_large": {
+              "value": "complete"
+            },
+            "regime_other_light": {
+              "value": "means"
+            },
+            "regime_other_large": {
+              "value": "complete"
+            },
+            "bounds_strict": {
+              "value": true
+            },
+            "compare_before_rounding": {
+              "value": true
+            },
+            "regime_at_small_max": {
+              "value": "complete"
+            },
+            "regime_house_at_max": {
+              "value": "complete"
+            },
+            "regime_other_at_max_share": {
+              "value": "complete"
+            },
+            "intermediate_scope": {
+              "value": [
+                "bbio",
+                "ic_construction",
+                "dh",
+                "art_22_except_first_raised_level",
+                "art_23_26",
+                "art_29"
+              ]
+            }
+          },
+          "source": {
+            "text": "Arrêté du 4 août 2021 relatif aux exigences de performance énergétique et environnementale des constructions de bâtiments en France métropolitaine",
+            "article": "art. 50-3, I à III ; CCH art. R. 172-3",
+            "version": "version en vigueur au 20 mars 2026 (avant l'arrêté modificatif du 1er juillet 2026)",
+            "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000050146201/2026-03-20",
+            "consulted_on": "2026-12-19"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        },
+        {
+          "valid_from": "2026-07-01",
+          "parameters": {
+            "small_max_m2": {
+              "value": 50,
+              "unit": "m2"
+            },
+            "house_intermediate_max_m2": {
+              "value": 80,
+              "unit": "m2"
+            },
+            "other_light_max_m2": {
+              "value": 150,
+              "unit": "m2"
+            },
+            "other_light_max_share": {
+              "value": 0.3
+            },
+            "cumulate_extensions": {
+              "value": true
+            },
+            "regime_small": {
+              "value": "means"
+            },
+            "regime_house_mid": {
+              "value": "intermediate"
+            },
+            "regime_house_large": {
+              "value": "complete"
+            },
+            "regime_other_light": {
+              "value": "means"
+            },
+            "regime_other_large": {
+              "value": "complete"
+            },
+            "raise_light_max_m2": {
+              "value": 150,
+              "unit": "m2"
+            },
+            "raise_regime_small": {
+              "value": "means"
+            },
+            "raise_regime_mid_low_share": {
+              "value": "means"
+            },
+            "raise_regime_mid_high_share": {
+              "value": "intermediate"
+            },
+            "raise_regime_large_low_share": {
+              "value": "intermediate"
+            },
+            "raise_regime_large_high_share": {
+              "value": "complete"
+            },
+            "bounds_strict": {
+              "value": true
+            },
+            "compare_before_rounding": {
+              "value": true
+            },
+            "regime_at_small_max": {
+              "value": "complete"
+            },
+            "regime_house_at_max": {
+              "value": "complete"
+            },
+            "regime_other_at_max_share": {
+              "value": "complete"
+            },
+            "intermediate_scope": {
+              "value": [
+                "bbio",
+                "ic_construction",
+                "dh",
+                "art_22_except_first_raised_level",
+                "art_23_26",
+                "art_29"
+              ]
+            },
+            "raise_bounds_strict": {
+              "value": true
+            },
+            "raise_at_150_low_share": {
+              "value": "manual_review"
+            },
+            "raise_other": {
+              "value": "complete"
+            },
+            "dh_max_raise_house_cooled_h2d_h3": {
+              "value": 1400,
+              "unit": "DH"
+            }
+          },
+          "source": {
+            "text": "Arrêté du 4 août 2021 relatif aux exigences de performance énergétique et environnementale des constructions de bâtiments en France métropolitaine",
+            "article": "art. 50-3, I à III (version modifiée) ; CCH art. R. 172-1 et R. 172-3",
+            "version": "version en vigueur au 1er juillet 2026",
+            "url": "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000053705762",
+            "consulted_on": "2026-12-19"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        }
+      ],
+      "cases": [
+        {
+          "name": "seuils en vigueur : 50, 80, 150 m² et 30 %, bornes strictes",
+          "date": "2026-12-19",
+          "parameters": {
+            "small_max_m2": 50,
+            "house_intermediate_max_m2": 80,
+            "other_light_max_m2": 150,
+            "other_light_max_share": 0.3,
+            "bounds_strict": true
+          }
+        },
+        {
+          "name": "maison individuelle entre 50 et 80 m² : régime intermédiaire",
+          "date": "2024-06-01",
+          "parameters": {
+            "regime_house_mid": "intermediate",
+            "regime_house_large": "complete",
+            "regime_small": "means"
+          }
+        },
+        {
+          "name": "seuil exact : 50 m² et 80 m² relèvent du régime général",
+          "date": "2024-06-01",
+          "parameters": {
+            "regime_at_small_max": "complete",
+            "regime_house_at_max": "complete"
+          }
+        },
+        {
+          "name": "seuil exact : 30 % exactement, pas de dérogation",
+          "date": "2026-12-19",
+          "parameters": {
+            "regime_other_at_max_share": "complete"
+          }
+        },
+        {
+          "name": "seuil exact : 1er janvier 2023, fin du renvoi à l'arrêté de 2010",
+          "date": "2023-01-01",
+          "parameters": {
+            "regime_house_mid": "intermediate",
+            "bounds_strict": true
+          }
+        },
+        {
+          "name": "seuil exact : 31 décembre 2022, renvoi à l'arrêté de 2010 sous 50 m²",
+          "date": "2022-12-31",
+          "parameters": {
+            "regime_small": "rt2012",
+            "house_rt2012_max_m2": 100,
+            "regime_house_large": "rt2012_code_only",
+            "regime_from_150": "re2020_by_use_and_date"
+          }
+        },
+        {
+          "name": "seuil exact : surélévation hors maison individuelle au 1er juillet 2026",
+          "date": "2026-07-01",
+          "parameters": {
+            "raise_light_max_m2": 150,
+            "raise_regime_mid_high_share": "intermediate",
+            "raise_regime_large_low_share": "intermediate",
+            "raise_at_150_low_share": "manual_review"
+          }
+        },
+        {
+          "name": "surélévation climatisée de maison en H2d ou H3 : 1 400 DH",
+          "date": "2026-12-19",
+          "parameters": {
+            "dh_max_raise_house_cooled_h2d_h3": 1400
+          }
+        }
+      ]
+    },
+    {
+      "id": "fr.thermal_new.application_dates",
+      "country": "FR",
+      "domain": "thermal_new",
+      "summary": {
+        "fr": "Dates à partir desquelles la réglementation environnementale s'applique à une construction neuve, selon la date de dépôt du permis de construire ou de la déclaration préalable : logements depuis le 1er janvier 2022 (les résidences de tourisme dont chaque local a un espace de sommeil, une cuisine et des sanitaires sont assimilées au logement), bureaux et enseignement primaire ou secondaire depuis le 1er juillet 2022, et depuis le 1er mai 2026 les seuls autres usages énumérés au III de l'article R. 172-1. Exception pour les logements : contrat signé avant le 1er octobre 2021, qu'il s'agisse d'un contrat de construction de maison individuelle (L. 231-1 ou L. 232-1) ou d'un contrat de louage d'ouvrage ; pour ce dernier, le dépôt doit aussi précéder le 1er septembre 2022.",
+        "en": "Dates from which the environmental regulation applies to new construction, by the filing date of the building permit or prior declaration: housing since 1 January 2022 (tourist residences whose units each have a sleeping area, a kitchen and sanitary facilities count as housing), offices and primary or secondary schools since 1 July 2022, and since 1 May 2026 only the other uses listed in R. 172-1 III. Exception for housing: a contract signed before 1 October 2021, either a single-family house construction contract (L. 231-1 or L. 232-1) or a works contract; for the latter, the filing must also precede 1 September 2022."
+      },
+      "versions": [
+        {
+          "valid_from": "2022-01-01",
+          "parameters": {
+            "housing_from": {
+              "value": "2022-01-01"
+            },
+            "office_school_from": {
+              "value": "2022-07-01"
+            },
+            "specific_tertiary_from": {
+              "value": "2026-05-01"
+            },
+            "contract_signed_before": {
+              "value": "2021-10-01"
+            },
+            "contract_filing_before": {
+              "value": "2022-09-01"
+            },
+            "tourism_residence_as_housing": {
+              "value": true
+            },
+            "specific_tertiary_scope": {
+              "value": "r172_1_iii_listed_uses"
+            },
+            "contract_ccmi_articles": {
+              "value": [
+                "L. 231-1",
+                "L. 232-1"
+              ]
+            },
+            "contract_works_requires_filing_before": {
+              "value": true
+            },
+            "contract_ccmi_requires_filing_before": {
+              "value": false
+            }
+          },
+          "source": {
+            "text": "Code de la construction et de l'habitation",
+            "article": "art. R. 172-1, I et III",
+            "version": "version en vigueur (décret n° 2026-200)",
+            "url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000046680556/",
+            "consulted_on": "2026-12-19"
+          },
+          "status": "verified",
+          "verified_on": "2026-12-19",
+          "verified_by": "Association P'tite Tête"
+        }
+      ],
+      "cases": [
+        {
+          "name": "logement : dépôt à compter du 1er janvier 2022",
+          "date": "2026-12-19",
+          "parameters": {
+            "housing_from": "2022-01-01",
+            "office_school_from": "2022-07-01"
+          }
+        },
+        {
+          "name": "tertiaire spécifique à compter du 1er mai 2026",
+          "date": "2026-06-01",
+          "parameters": {
+            "specific_tertiary_from": "2026-05-01"
+          }
+        },
+        {
+          "name": "seuil exact : premier jour de la règle",
+          "date": "2022-01-01",
+          "parameters": {
+            "contract_signed_before": "2021-10-01",
+            "contract_filing_before": "2022-09-01"
+          }
+        },
+        {
+          "name": "exception contractuelle : dépôt exigé pour le louage d'ouvrage seulement",
+          "date": "2026-12-19",
+          "parameters": {
+            "contract_works_requires_filing_before": true,
+            "contract_ccmi_requires_filing_before": false,
+            "tourism_residence_as_housing": true
+          }
+        }
+      ]
+    }
+  ]
+}

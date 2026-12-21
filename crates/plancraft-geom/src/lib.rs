@@ -19,7 +19,9 @@
 pub mod annotation;
 pub mod ceiling;
 pub mod dimension;
+pub mod dropceiling;
 pub mod elevation;
+pub mod framing;
 pub mod geo;
 pub mod label;
 pub mod layout;
@@ -28,6 +30,7 @@ pub mod roof_skeleton;
 pub mod rooms;
 pub mod section;
 pub mod site;
+pub mod siteplan;
 pub mod sketch;
 pub mod slabs;
 pub mod stairs;

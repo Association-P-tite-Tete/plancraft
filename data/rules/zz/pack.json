@@ -1,0 +1,8 @@
+{
+  "comment": "Pack « sans pays » (S23.3) : recommandations d'ergonomie seulement, aucune règle réglementaire. Juridiction ZZ (région inconnue de CLDR), désignée aussi par « none ».",
+  "jurisdiction": "ZZ",
+  "version": "1.0.0",
+  "published_on": "2026-12-18",
+  "languages": ["en", "fr"],
+  "domains": ["ergonomics", "stairs"]
+}
