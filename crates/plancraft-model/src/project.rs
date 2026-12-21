@@ -1031,12 +1031,45 @@ pub struct Level {
     /// Électroménager du niveau (S10.3) : dans un meuble, sur un plan de travail ou en pose libre.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub appliances: Vec<Appliance>,
+    /// Zones de revêtement mural (S03.9) : faïence, crédence, soubassement.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wall_finish_zones: Vec<WallFinishZone>,
     /// Faux plafonds du niveau (S04.6).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub drop_ceilings: Vec<DropCeiling>,
     /// Coffrages et retombées du niveau (S04.6).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub boxings: Vec<Boxing>,
+}
+
+/// Morceau d'une zone de revêtement sur une face de mur (S03.9/REQ-02).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneSegment {
+    pub wall_id: ProjectId,
+    /// Face revêtue, dans le sens du tracé.
+    pub side: WallSide,
+    /// Début et fin en mm le long de la ligne tracée du mur, depuis son départ (hors face :
+    /// `zone_out_of_wall`).
+    pub start: f64,
+    pub end: f64,
+}
+
+/// Zone de revêtement mural (S03.9) : un matériau posé par-dessus la finition du mur, entre deux
+/// hauteurs, sur un ou plusieurs murs contigus.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WallFinishZone {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    #[schemars(length(min = 1))]
+    pub segments: Vec<ZoneSegment>,
+    /// Hauteur basse en mm depuis le plancher fini.
+    pub bottom: f64,
+    /// Hauteur haute en mm depuis le plancher fini.
+    pub top: f64,
+    /// Matériau posé (liste des matériaux).
+    pub material_id: String,
 }
 
 /// Épaisseur par défaut d'un faux plafond (plaque et ossature), en mm.
@@ -2613,6 +2646,7 @@ impl Project {
                 sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
+                wall_finish_zones: Vec::new(),
                 drop_ceilings: Vec::new(),
                 boxings: Vec::new(),
             }],

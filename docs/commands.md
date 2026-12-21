@@ -124,7 +124,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Variantes d'aménagement (`variant.*`) | [`variant.compare`](#variantcompare), [`variant.create`](#variantcreate), [`variant.delete`](#variantdelete), [`variant.list`](#variantlist), [`variant.restore`](#variantrestore), [`variant.switch`](#variantswitch) |
 | Vue (`view.*`) | [`view.3d.get`](#view3dget), [`view.3d.mode`](#view3dmode), [`view.3d.orbit`](#view3dorbit), [`view.3d.pick`](#view3dpick), [`view.3d.set_camera`](#view3dset_camera), [`view.3d.walk`](#view3dwalk), [`view.app`](#viewapp), [`view.apply`](#viewapply), [`view.delete`](#viewdelete), [`view.export`](#viewexport), [`view.fit`](#viewfit), [`view.get`](#viewget), [`view.list`](#viewlist), [`view.pan`](#viewpan), [`view.plan.pick`](#viewplanpick), [`view.plan.set`](#viewplanset), [`view.render`](#viewrender), [`view.restore`](#viewrestore), [`view.save`](#viewsave), [`view.set_ghost_level`](#viewset_ghost_level), [`view.update`](#viewupdate), [`view.zoom`](#viewzoom) |
 | Fenêtres de vue (`viewport.*`) | [`viewport.add`](#viewportadd), [`viewport.delete`](#viewportdelete), [`viewport.update`](#viewportupdate) |
-| Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
+| Murs (`wall.*`) | [`wall.create`](#wallcreate), [`wall.delete`](#walldelete), [`wall.finish_zone.create`](#wallfinish_zonecreate), [`wall.finish_zone.delete`](#wallfinish_zonedelete), [`wall.finish_zone.list`](#wallfinish_zonelist), [`wall.finish_zone.restore`](#wallfinish_zonerestore), [`wall.finish_zone.update`](#wallfinish_zoneupdate), [`wall.list`](#walllist), [`wall.restore`](#wallrestore), [`wall.set_type`](#wallset_type), [`wall.update`](#wallupdate) |
 | Types de murs (`walltype.*`) | [`walltype.create`](#walltypecreate), [`walltype.delete`](#walltypedelete), [`walltype.list`](#walltypelist), [`walltype.restore`](#walltyperestore), [`walltype.update`](#walltypeupdate) |
 | Fenêtres (`window.*`) | [`window.place`](#windowplace) |
 
@@ -5042,6 +5042,7 @@ Entrée :
 | `storey_height` | nombre (min 1.0) | oui | Hauteur d'étage en mm. |
 | `takeoff_shapes` | tableau de TakeoffShape ou `null` | non | Formes de métré (S17.2), pour rétablir un niveau supprimé. |
 | `underlays` | tableau de Underlay ou `null` | non | Calques de fond (S12.1), pour rétablir un niveau supprimé. |
+| `wall_finish_zones` | tableau de WallFinishZone ou `null` | non | Zones de revêtement mural (S03.9), pour rétablir un niveau supprimé. |
 | `walls` | tableau de Wall ou `null` | non | Murs à remettre sur le niveau (annulation de `level.delete`). |
 | `worktops` | tableau de Worktop ou `null` | non | Plans de travail (S10.2), pour rétablir un niveau supprimé. |
 
@@ -13542,6 +13543,11 @@ la face gauche (corps à droite dans le sens du tracé) ; `right`, l'inverse.
 | --- | --- | --- |
 | `wall.create` | write | Trace des murs droits suivant une ligne de points, raccordés en L, T et X. |
 | `wall.delete` | write | Supprime un ou plusieurs murs ; les raccords des murs voisins sont recalculés. |
+| `wall.finish_zone.create` | write | Pose un revêtement (faïence, crédence, soubassement) sur une partie de face de mur, entre deux hauteurs, éventuellement sur plusieurs murs contigus. |
+| `wall.finish_zone.delete` | write | Supprime une zone de revêtement mural. |
+| `wall.finish_zone.list` | read | Liste les zones de revêtement mural avec leurs surfaces brute et nette. |
+| `wall.finish_zone.restore` | write | Remet une zone de revêtement mural (annulation). |
+| `wall.finish_zone.update` | write | Modifie les limites ou le matériau d'une zone de revêtement mural. |
 | `wall.list` | read | Liste les murs avec leurs paramètres et leur contour calculé, raccords compris. |
 | `wall.restore` | write | Remet des murs supprimés avec leurs identifiants et leur rang (annulation). |
 | `wall.set_type` | write | Applique un type de mur (ou aucun) à des murs, avec une ligne de référence. |
@@ -13618,6 +13624,134 @@ Aucun champ.
 Erreurs : `command_not_found`, `confirmation_declined`, `doc_not_found`, `input_required`, `invalid_input`, `wall_not_found`.
 
 Schéma : [`commands/wall.delete.schema.json`](commands/wall.delete.schema.json)
+
+### `wall.finish_zone.create`
+
+**write** : Pose un revêtement (faïence, crédence, soubassement) sur une partie de face de mur, entre deux hauteurs, éventuellement sur plusieurs murs contigus.
+
+- En bref : entrée `{doc, segments: [{wall_id, side, start, end}], bottom, top, material_id, zone_id?}` ; pose un matériau par-dessus la finition de la face, de `bottom` à `top` (mm depuis le plancher fini) et de `start` à `end` le long de la ligne tracée ; les morceaux suivants doivent être sur des murs qui touchent le précédent par une extrémité (`walls_not_contiguous`) ; limites hors de la face : `zone_out_of_wall` ; sortie `{zone_id, area_mm2}`, surface nette (ouvertures plus grandes que le seuil de la règle de métré `finish_zone` déduites) ; inverse : `wall.finish_zone.delete`
+- Story : S03.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bottom` | nombre | oui | Hauteur basse en mm depuis le plancher fini. |
+| `doc` | texte | oui | Document visé. |
+| `material_id` | texte | oui | Matériau posé. |
+| `segments` | tableau de ZoneSegment | oui | Morceaux `{wall_id, side, start, end}` sur des murs contigus d'un même niveau, dans l'ordre. |
+| `top` | nombre | oui | Hauteur haute en mm. |
+| `zone_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Surface nette en mm² (ouvertures déduites selon la règle de métré). |
+| `zone_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `material_not_found`, `wall_not_found`, `walls_not_contiguous`, `zone_out_of_wall`.
+
+Schéma : [`commands/wall.finish_zone.create.schema.json`](commands/wall.finish_zone.create.schema.json)
+
+### `wall.finish_zone.delete`
+
+**write** : Supprime une zone de revêtement mural.
+
+- En bref : entrée `{doc, zone_id}` ; sortie `{}` ; inverse : `wall.finish_zone.restore`
+- Story : S03.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `zone_id` | texte | oui |  |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `zone_not_found`.
+
+Schéma : [`commands/wall.finish_zone.delete.schema.json`](commands/wall.finish_zone.delete.schema.json)
+
+### `wall.finish_zone.list`
+
+**read** : Liste les zones de revêtement mural avec leurs surfaces brute et nette.
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{zones: [{zone_id, level_id, segments, bottom, top, material_id, gross_area_mm2, area_mm2}]}` ; les morceaux d'un mur supprimé ne comptent plus
+- Story : S03.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `level_id` | texte ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `zones` | tableau de ListedZone | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/wall.finish_zone.list.schema.json`](commands/wall.finish_zone.list.schema.json)
+
+### `wall.finish_zone.restore`
+
+**write** : Remet une zone de revêtement mural (annulation).
+
+- En bref : entrée `{doc, level_id, index?, zone}` ; remplace la zone de même identifiant ou la remet au rang donné ; sert d'annulation ; sortie `{}`
+- Story : S03.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `index` | entier ou `null` (min 0) | non |  |
+| `level_id` | texte | oui |  |
+| `zone` | WallFinishZone | oui | Zone complète : remplace celle de même identifiant, ou est remise au rang donné. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`.
+
+Schéma : [`commands/wall.finish_zone.restore.schema.json`](commands/wall.finish_zone.restore.schema.json)
+
+### `wall.finish_zone.update`
+
+**write** : Modifie les limites ou le matériau d'une zone de revêtement mural.
+
+- En bref : entrée `{doc, zone_id, segments?, bottom?, top?, material_id?}` ; mêmes contrôles que la création ; sortie `{zone_id, area_mm2}` ; inverse : `wall.finish_zone.restore` (zone précédente)
+- Story : S03.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `bottom` | nombre ou `null` | non |  |
+| `doc` | texte | oui | Document visé. |
+| `material_id` | texte ou `null` | non |  |
+| `segments` | tableau de ZoneSegment ou `null` | non |  |
+| `top` | nombre ou `null` | non |  |
+| `zone_id` | texte | oui |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `area_mm2` | nombre | oui | Surface nette en mm² (ouvertures déduites selon la règle de métré). |
+| `zone_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `material_not_found`, `wall_not_found`, `walls_not_contiguous`, `zone_not_found`, `zone_out_of_wall`.
+
+Schéma : [`commands/wall.finish_zone.update.schema.json`](commands/wall.finish_zone.update.schema.json)
 
 ### `wall.list`
 

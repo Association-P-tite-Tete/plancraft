@@ -2156,6 +2156,36 @@
       "story": "S03.1"
     },
     {
+      "name": "wall.finish_zone.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.9"
+    },
+    {
+      "name": "wall.finish_zone.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.9"
+    },
+    {
+      "name": "wall.finish_zone.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.9"
+    },
+    {
+      "name": "wall.finish_zone.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.9"
+    },
+    {
+      "name": "wall.finish_zone.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.9"
+    },
+    {
       "name": "wall.list",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",

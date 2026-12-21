@@ -2864,6 +2864,46 @@
           }
         ]
       },
+      "WallFinishZone": {
+        "additionalProperties": false,
+        "description": "Zone de revêtement mural (S03.9) : un matériau posé par-dessus la finition du mur, entre deux\nhauteurs, sur un ou plusieurs murs contigus.",
+        "properties": {
+          "bottom": {
+            "description": "Hauteur basse en mm depuis le plancher fini.",
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "material_id": {
+            "description": "Matériau posé (liste des matériaux).",
+            "type": "string"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/$defs/ZoneSegment"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "top": {
+            "description": "Hauteur haute en mm depuis le plancher fini.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "segments",
+          "bottom",
+          "top",
+          "material_id"
+        ],
+        "type": "object"
+      },
       "WallSide": {
         "description": "Face d'un mur, dans le sens du tracé.",
         "enum": [
@@ -2979,6 +3019,36 @@
           "id",
           "cabinet_ids",
           "thickness"
+        ],
+        "type": "object"
+      },
+      "ZoneSegment": {
+        "additionalProperties": false,
+        "description": "Morceau d'une zone de revêtement sur une face de mur (S03.9/REQ-02).",
+        "properties": {
+          "end": {
+            "format": "double",
+            "type": "number"
+          },
+          "side": {
+            "$ref": "#/$defs/WallSide",
+            "description": "Face revêtue, dans le sens du tracé."
+          },
+          "start": {
+            "description": "Début et fin en mm le long de la ligne tracée du mur, depuis son départ (hors face :\n`zone_out_of_wall`).",
+            "format": "double",
+            "type": "number"
+          },
+          "wall_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wall_id",
+          "side",
+          "start",
+          "end"
         ],
         "type": "object"
       }
@@ -3213,6 +3283,17 @@
         "description": "Calques de fond (S12.1), pour rétablir un niveau supprimé.",
         "items": {
           "$ref": "#/$defs/Underlay"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "wall_finish_zones": {
+        "description": "Zones de revêtement mural (S03.9), pour rétablir un niveau supprimé.",
+        "items": {
+          "$ref": "#/$defs/WallFinishZone"
         },
         "type": [
           "array",

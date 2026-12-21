@@ -44,6 +44,7 @@ fn sample() -> Project {
         sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
+        wall_finish_zones: Vec::new(),
         drop_ceilings: Vec::new(),
         boxings: Vec::new(),
         electrical_devices: Vec::new(),
@@ -71,6 +72,7 @@ fn sample() -> Project {
         sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
+        wall_finish_zones: Vec::new(),
         drop_ceilings: Vec::new(),
         boxings: Vec::new(),
         electrical_devices: Vec::new(),
@@ -196,6 +198,7 @@ fn req05_aller_retour_par_proprietes() {
                 sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
+                wall_finish_zones: Vec::new(),
                 drop_ceilings: Vec::new(),
                 boxings: Vec::new(),
                 electrical_devices: Vec::new(),
@@ -2260,4 +2263,32 @@ fn s20_3_plan_de_masse_v54() {
     let v: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(v["site"]["features"][0]["kind"], "water");
     assert_eq!(v["site"]["plans"][0]["setbacks"], true);
+}
+
+/// S03.9 : zones de revêtement mural, champ de niveau facultatif ; un fichier v56 n'a rien à
+/// réécrire.
+#[test]
+fn s03_9_revetements_muraux_v57() {
+    let v56 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v56_to_v57(v56.clone()).unwrap(), v56);
+    let mut p = sample();
+    assert!(serde_json::to_value(&p).unwrap()["levels"][0]
+        .get("wall_finish_zones")
+        .is_none());
+    p.levels[0]
+        .wall_finish_zones
+        .push(plancraft_model::WallFinishZone {
+            id: id(80),
+            segments: vec![plancraft_model::ZoneSegment {
+                wall_id: id(81),
+                side: plancraft_model::WallSide::Left,
+                start: 0.0,
+                end: 2400.0,
+            }],
+            bottom: 900.0,
+            top: 1500.0,
+            material_id: "wall_tile_white".into(),
+        });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
 }

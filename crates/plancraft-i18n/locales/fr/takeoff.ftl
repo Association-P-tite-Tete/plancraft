@@ -22,6 +22,7 @@ takeoff-category-window = Fenêtre
 takeoff-category-stair = Escalier
 takeoff-category-electrical = Appareil électrique
 takeoff-category-finish = Finition
+takeoff-category-finish-zone = Revêtement mural
 takeoff-category-partial-demolition = Démolition partielle de mur
 takeoff-category-infill = Rebouchage de baie
 takeoff-category-roofing = Couverture
