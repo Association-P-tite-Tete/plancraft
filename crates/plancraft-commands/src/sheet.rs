@@ -89,6 +89,8 @@ pub enum PlacedView<'a> {
     Section(&'a Section),
     /// Schéma unifilaire d'un tableau électrique (S08.3), dessiné à l'échelle 1:1.
     Diagram(&'a plancraft_model::ElecPanel),
+    /// Plan de masse (S20.3).
+    SitePlan(&'a plancraft_model::SitePlan),
 }
 
 impl PlacedView<'_> {
@@ -99,6 +101,7 @@ impl PlacedView<'_> {
             Self::Elevation(e) => e.scale,
             Self::Section(s) => s.scale,
             Self::Diagram(_) => 1,
+            Self::SitePlan(s) => s.scale,
         }
     }
 
@@ -108,6 +111,7 @@ impl PlacedView<'_> {
             Self::Elevation(e) => &e.name,
             Self::Section(s) => &s.name,
             Self::Diagram(d) => &d.name,
+            Self::SitePlan(s) => &s.name,
         }
     }
 
@@ -117,6 +121,7 @@ impl PlacedView<'_> {
             Self::Elevation(_) => PlacedKind::Elevation,
             Self::Section(_) => PlacedKind::Section,
             Self::Diagram(_) => PlacedKind::Diagram,
+            Self::SitePlan(_) => PlacedKind::SitePlan,
         }
     }
 }
@@ -130,6 +135,8 @@ pub enum PlacedKind {
     Section,
     /// Schéma unifilaire d'un tableau électrique (S08.3).
     Diagram,
+    /// Plan de masse (S20.3).
+    SitePlan,
     /// La vue posée n'existe plus (élévation ou coupe supprimée) : cadre vide.
     Missing,
 }
@@ -144,6 +151,9 @@ pub fn placed_view(p: &Project, id: ProjectId) -> Option<PlacedView<'_>> {
     }
     if let Some(s) = p.sections.iter().find(|s| s.id == id) {
         return Some(PlacedView::Section(s));
+    }
+    if let Some(s) = p.site.plans.iter().find(|s| s.id == id) {
+        return Some(PlacedView::SitePlan(s));
     }
     p.electrical_panels
         .iter()
@@ -206,6 +216,15 @@ pub fn view_extent(p: &Project, v: PlacedView<'_>) -> Option<[f64; 4]> {
             .ok()
             .and_then(|d| union(None, d.bbox)),
         PlacedView::Diagram(x) => union(None, crate::elec_circuit::diagram(p, x).bbox),
+        // Parcelle, et à sa droite la place de la flèche nord (environ 25 mm sur le papier).
+        PlacedView::SitePlan(sp) => {
+            let parcel = p.site.parcel.as_ref()?;
+            let b = parcel
+                .polygon
+                .iter()
+                .fold(None, |acc, q| union(acc, [q[0], q[1], q[0], q[1]]))?;
+            Some([b[0], b[1], b[2] + 25.0 * f64::from(sp.scale), b[3]])
+        }
     }
 }
 
@@ -1032,7 +1051,75 @@ impl Mutation<Workspace> for ViewportDelete {
     }
 }
 
+// --- sheet.table.move --------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TableMoveInput {
+    /// Document visé.
+    pub doc: String,
+    /// Tableau posé sur une feuille (`schedule.place`).
+    pub table_id: ProjectId,
+    /// Nouveau coin haut gauche du tableau, en mm sur la feuille ; arrondi au 0,1 mm.
+    pub position: [f64; 2],
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct TableMoveOutput {
+    pub table_id: ProjectId,
+    pub position: [f64; 2],
+}
+
+/// `sheet.table.move` (S24.11/REQ-10, REQ-16) : déplace un tableau posé sur sa feuille.
+pub struct SheetTableMove;
+impl CommandInfo for SheetTableMove {
+    type Input = TableMoveInput;
+    type Output = TableMoveOutput;
+    const NAME: &'static str = "sheet.table.move";
+    const SUMMARY_KEY: &'static str = "sheet-table-move-summary";
+    const ERRORS: &'static [&'static str] = &["doc_not_found", "table_not_found", "invalid_input"];
+}
+impl Mutation<Workspace> for SheetTableMove {
+    fn run(
+        &self,
+        input: TableMoveInput,
+        ws: &mut Workspace,
+    ) -> Result<Done<TableMoveOutput>, CommandError> {
+        let p = &mut ws.doc_mut(&input.doc)?.project;
+        let found = p.sheets.iter().enumerate().find_map(|(i, s)| {
+            s.tables
+                .iter()
+                .position(|t| t.id == input.table_id)
+                .map(|j| (i, j))
+        });
+        let Some((i, j)) = found else {
+            return Err(CommandError::new("table_not_found")
+                .param("table_id", input.table_id.to_string())
+                .at("/table_id"));
+        };
+        let round = |v: f64| (v * 10.0).round() / 10.0;
+        let position = [round(input.position[0]), round(input.position[1])];
+        let [w, h] = p.sheets[i].size();
+        let inside = position.iter().all(|v| v.is_finite())
+            && (0.0..=w).contains(&position[0])
+            && (0.0..=h).contains(&position[1]);
+        if !inside {
+            return Err(invalid(Self::NAME, "/position", "outside_sheet"));
+        }
+        let before = p.sheets.clone();
+        p.sheets[i].tables[j].position_mm = position;
+        Ok(Done {
+            output: TableMoveOutput {
+                table_id: input.table_id,
+                position,
+            },
+            inverse: restore(&input.doc, before),
+        })
+    }
+}
+
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
+    reg.register_mutation(SheetTableMove)?;
     reg.register_mutation(SheetCreate)?;
     reg.register_mutation(SheetUpdate)?;
     reg.register_mutation(SheetDelete)?;

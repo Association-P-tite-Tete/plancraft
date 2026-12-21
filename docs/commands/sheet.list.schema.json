@@ -285,6 +285,11 @@
             "type": "string"
           },
           {
+            "const": "site_plan",
+            "description": "Plan de masse (S20.3).",
+            "type": "string"
+          },
+          {
             "const": "missing",
             "description": "La vue posée n'existe plus (élévation ou coupe supprimée) : cadre vide.",
             "type": "string"

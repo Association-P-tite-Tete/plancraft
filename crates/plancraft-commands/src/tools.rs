@@ -41,6 +41,82 @@ pub fn trade_icon(trade: &str) -> Option<&'static str> {
     })
 }
 
+/// Geste de la souris qui remplit l'entrée de la commande d'un outil (S24.1/REQ-01).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Gesture {
+    /// Un clic : le point cliqué (`point`, `center` ou `origin`).
+    Point,
+    /// Un clic sur un objet hôte : `<hôte>_id` et `offset`, position le long de l'hôte (mm).
+    Host,
+    /// Deux points : `line`, `points`, `start` et `end`, ou `origin` et `direction_deg`.
+    Segment,
+    /// Une suite de points terminée par Entrée ou double-clic : `points`.
+    Polyline,
+    /// Un contour fermé en recliquant le premier point : `polygon` ou `points`.
+    Polygon,
+    /// Deux coins opposés : les 4 sommets dans `polygon` ou `points`.
+    Rectangle,
+    /// Exécution sur la sélection ou l'objet visé, sans point (outil d'application).
+    Apply,
+}
+
+impl Gesture {
+    pub fn name(self) -> &'static str {
+        match self {
+            Gesture::Point => "point",
+            Gesture::Host => "host",
+            Gesture::Segment => "segment",
+            Gesture::Polyline => "polyline",
+            Gesture::Polygon => "polygon",
+            Gesture::Rectangle => "rectangle",
+            Gesture::Apply => "apply",
+        }
+    }
+
+    /// Le geste pose des points dans la vue (tous sauf `host` et `apply`).
+    pub fn draws(self) -> bool {
+        !matches!(self, Gesture::Host | Gesture::Apply)
+    }
+}
+
+/// Champs d'entrée remplis par le geste, lus dans le schéma d'entrée de la commande, jamais
+/// dans une table par outil (S24.1/REQ-02). `Err` : le schéma n'a pas les champs du geste.
+pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec<String>, String> {
+    let props = schema["properties"].as_object();
+    let has = |f: &str| props.is_some_and(|p| p.contains_key(f));
+    let first = |cands: &[&[&str]]| {
+        cands
+            .iter()
+            .find(|fs| fs.iter().all(|f| has(f)))
+            .map(|fs| fs.iter().map(|f| (*f).to_owned()).collect::<Vec<_>>())
+    };
+    let found = match gesture {
+        Gesture::Apply => return Ok(Vec::new()),
+        Gesture::Point => first(&[&["point"], &["center"], &["origin"]]),
+        Gesture::Host => {
+            let id = format!("{}_id", host.ok_or("host")?);
+            // Position le long de l'hôte facultative : une élévation ne prend que le mur.
+            has(&id).then(|| {
+                let mut v = vec![id];
+                if has("offset") {
+                    v.push("offset".to_owned());
+                }
+                v
+            })
+        }
+        Gesture::Segment => first(&[
+            &["line"],
+            &["points"],
+            &["start", "end"],
+            &["origin", "direction_deg"],
+        ]),
+        Gesture::Polyline => first(&[&["points"]]),
+        Gesture::Polygon | Gesture::Rectangle => first(&[&["polygon"], &["points"]]),
+    };
+    found.ok_or_else(|| gesture.name().to_owned())
+}
+
 /// Déclaration d'un outil, en code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ToolSpec {
@@ -59,6 +135,10 @@ pub struct ToolSpec {
     pub shortcut: Option<&'static str>,
     /// Valeurs passées à la commande par l'outil (objet JSON, vide : aucune).
     pub defaults: &'static str,
+    /// Geste qui remplit l'entrée de la commande (S24.1).
+    pub gesture: Gesture,
+    /// Catégorie de l'objet hôte du geste `host` (`wall`).
+    pub host: Option<&'static str>,
 }
 
 const fn tool(
@@ -78,7 +158,20 @@ const fn tool(
         level,
         shortcut: None,
         defaults: "",
+        gesture: Gesture::Apply,
+        host: None,
     }
+}
+
+const fn by(mut t: ToolSpec, gesture: Gesture) -> ToolSpec {
+    t.gesture = gesture;
+    t
+}
+
+const fn on(mut t: ToolSpec, host: &'static str) -> ToolSpec {
+    t.gesture = Gesture::Host;
+    t.host = Some(host);
+    t
 }
 
 const fn key(mut t: ToolSpec, shortcut: &'static str) -> ToolSpec {
@@ -91,23 +184,30 @@ const fn with(mut t: ToolSpec, defaults: &'static str) -> ToolSpec {
     t
 }
 
+use Gesture::{Point, Polygon, Polyline, Segment};
 use Mode::{Advanced, Simple};
 
-/// Outils déclarés (REQ-01).
+/// Outils déclarés (S14.9/REQ-01), avec leur geste (S24.1/REQ-01).
 pub const TOOLS: &[ToolSpec] = &[
     // Structure
     key(
-        tool("wall", "wall.create", "structure", "wall", 10, Simple),
+        by(
+            tool("wall", "wall.create", "structure", "wall", 10, Simple),
+            Polyline,
+        ),
         "M",
     ),
     key(
-        tool(
-            "partition",
-            "partition.create",
-            "structure",
-            "partition",
-            20,
-            Simple,
+        by(
+            tool(
+                "partition",
+                "partition.create",
+                "structure",
+                "partition",
+                20,
+                Simple,
+            ),
+            Polyline,
         ),
         "C",
     ),
@@ -119,67 +219,109 @@ pub const TOOLS: &[ToolSpec] = &[
         30,
         Advanced,
     ),
-    tool("slab", "slab.create", "structure", "slab", 40, Advanced),
-    tool(
-        "shaft",
-        "slab_opening.create",
-        "structure",
-        "shaft",
-        50,
-        Advanced,
+    by(
+        tool("slab", "slab.create", "structure", "slab", 40, Advanced),
+        Polygon,
     ),
-    tool("stair", "stair.create", "structure", "stair", 60, Simple),
+    with(
+        by(
+            tool(
+                "shaft",
+                "slab_opening.create",
+                "structure",
+                "shaft",
+                50,
+                Advanced,
+            ),
+            Polygon,
+        ),
+        r#"{"usage": "shaft"}"#,
+    ),
+    with(
+        by(
+            tool("stair", "stair.create", "structure", "stair", 60, Simple),
+            Segment,
+        ),
+        r#"{"shape": "straight", "width": 900.0}"#,
+    ),
     with(
         tool("roof", "roof.generate", "structure", "roof", 70, Simple),
         r#"{"shape": "gable"}"#,
     ),
     // Ouvertures
     key(
-        tool("door", "door.place", "openings", "door", 10, Simple),
+        with(
+            on(
+                tool("door", "door.place", "openings", "door", 10, Simple),
+                "wall",
+            ),
+            r#"{"kind": "swing", "width": 830.0, "height": 2040.0}"#,
+        ),
         "P",
     ),
     key(
         with(
-            tool("window", "window.place", "openings", "window", 20, Simple),
-            r#"{"kind": "double"}"#,
+            on(
+                tool("window", "window.place", "openings", "window", 20, Simple),
+                "wall",
+            ),
+            r#"{"kind": "double", "width": 1000.0, "height": 1150.0}"#,
         ),
         "F",
     ),
     with(
-        tool(
-            "frenchdoor",
-            "window.place",
-            "openings",
-            "frenchdoor",
-            30,
-            Simple,
+        on(
+            tool(
+                "frenchdoor",
+                "window.place",
+                "openings",
+                "frenchdoor",
+                30,
+                Simple,
+            ),
+            "wall",
         ),
-        r#"{"kind": "french_door"}"#,
+        r#"{"kind": "french_door", "width": 1200.0, "height": 2150.0}"#,
     ),
     // Pièces et surfaces
     tool("rooms", "room.detect", "rooms", "rooms", 10, Simple),
-    tool("text", "annotation.text", "rooms", "text", 20, Simple),
+    by(
+        tool("text", "annotation.text", "rooms", "text", 20, Simple),
+        Point,
+    ),
     tool("table", "schedule.create", "rooms", "table", 30, Advanced),
     // Électricité
     with(
-        tool("outlet", "elec.place", "electricity", "outlet", 10, Simple),
+        by(
+            tool("outlet", "elec.place", "electricity", "outlet", 10, Simple),
+            Point,
+        ),
         r#"{"kind": "socket"}"#,
     ),
     with(
-        tool("switch", "elec.place", "electricity", "switch", 20, Simple),
+        by(
+            tool("switch", "elec.place", "electricity", "switch", 20, Simple),
+            Point,
+        ),
         r#"{"kind": "switch"}"#,
     ),
     with(
-        tool("light", "elec.place", "electricity", "light", 30, Simple),
+        by(
+            tool("light", "elec.place", "electricity", "light", 30, Simple),
+            Point,
+        ),
         r#"{"kind": "ceiling_light"}"#,
     ),
-    tool(
-        "panel",
-        "elec.panel.create",
-        "electricity",
-        "panel",
-        40,
-        Advanced,
+    by(
+        tool(
+            "panel",
+            "elec.panel.create",
+            "electricity",
+            "panel",
+            40,
+            Advanced,
+        ),
+        Point,
     ),
     tool(
         "circuit",
@@ -191,40 +333,61 @@ pub const TOOLS: &[ToolSpec] = &[
     ),
     // Eau
     with(
-        tool("drop", "plumb.pipe.create", "water", "drop", 10, Advanced),
+        by(
+            tool("drop", "plumb.pipe.create", "water", "drop", 10, Advanced),
+            Polyline,
+        ),
         r#"{"network": "cold"}"#,
     ),
     with(
-        tool("drain", "plumb.pipe.create", "water", "drain", 20, Advanced),
+        by(
+            tool("drain", "plumb.pipe.create", "water", "drain", 20, Advanced),
+            Polyline,
+        ),
         r#"{"network": "waste"}"#,
     ),
     with(
-        tool("sink", "plumb.fixture.place", "water", "sink", 30, Simple),
+        by(
+            tool("sink", "plumb.fixture.place", "water", "sink", 30, Simple),
+            Point,
+        ),
         r#"{"kind": "washbasin"}"#,
     ),
     with(
-        tool("wc", "plumb.fixture.place", "water", "wc", 40, Simple),
+        by(
+            tool("wc", "plumb.fixture.place", "water", "wc", 40, Simple),
+            Point,
+        ),
         r#"{"kind": "wc"}"#,
     ),
     with(
-        tool(
-            "shower",
-            "plumb.fixture.place",
-            "water",
-            "shower",
-            50,
-            Simple,
+        by(
+            tool(
+                "shower",
+                "plumb.fixture.place",
+                "water",
+                "shower",
+                50,
+                Simple,
+            ),
+            Point,
         ),
         r#"{"kind": "shower"}"#,
     ),
     // Cuisine et bains
-    tool(
-        "cabinet",
-        "kitchen.cabinet.place",
-        "kitchen_bath",
-        "cabinet",
-        10,
-        Simple,
+    with(
+        by(
+            tool(
+                "cabinet",
+                "kitchen.cabinet.place",
+                "kitchen_bath",
+                "cabinet",
+                10,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "base", "width_mm": 600.0}"#,
     ),
     tool(
         "worktop",
@@ -235,13 +398,16 @@ pub const TOOLS: &[ToolSpec] = &[
         Simple,
     ),
     with(
-        tool(
-            "cutout",
-            "kitchen.cutout.add",
-            "kitchen_bath",
-            "cutout",
-            24,
-            Simple,
+        by(
+            tool(
+                "cutout",
+                "kitchen.cutout.add",
+                "kitchen_bath",
+                "cutout",
+                24,
+                Simple,
+            ),
+            Point,
         ),
         r#"{"kind": "sink", "width": 800.0, "depth": 450.0}"#,
     ),
@@ -253,13 +419,19 @@ pub const TOOLS: &[ToolSpec] = &[
         26,
         Simple,
     ),
-    tool(
-        "kitchen",
-        "kitchen.appliance.place",
-        "kitchen_bath",
-        "kitchen",
-        30,
-        Simple,
+    with(
+        by(
+            tool(
+                "kitchen",
+                "kitchen.appliance.place",
+                "kitchen_bath",
+                "kitchen",
+                30,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "hob"}"#,
     ),
     // Cotation et vues
     key(
@@ -281,21 +453,34 @@ pub const TOOLS: &[ToolSpec] = &[
         20,
         Simple,
     ),
-    tool(
-        "section",
-        "section.create",
-        "dimensions",
-        "section",
-        30,
-        Advanced,
+    with(
+        by(
+            tool(
+                "section",
+                "section.create",
+                "dimensions",
+                "section",
+                30,
+                Advanced,
+            ),
+            Segment,
+        ),
+        r#"{"look": "left"}"#,
     ),
-    tool(
-        "elevation",
-        "elevation.create",
-        "dimensions",
-        "elevation",
-        40,
-        Advanced,
+    // Élévation intérieure du mur cliqué (S24.3/REQ-10).
+    with(
+        on(
+            tool(
+                "elevation",
+                "elevation.create",
+                "dimensions",
+                "elevation",
+                40,
+                Advanced,
+            ),
+            "wall",
+        ),
+        r#"{"kind": "interior", "side": "left"}"#,
     ),
     // Mise en page
     tool("sheet", "sheet.create", "layout", "sheet", 10, Advanced),
@@ -315,6 +500,14 @@ pub struct Tool {
     /// Valeurs passées à la commande par l'outil.
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     pub defaults: Map<String, Value>,
+    /// Geste de la souris (S24.1/REQ-02).
+    pub gesture: Gesture,
+    /// Catégorie de l'objet hôte du geste `host`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
+    /// Champs d'entrée remplis par le geste, lus dans le schéma de la commande.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fills: Vec<String>,
 }
 
 impl ToolSpec {
@@ -332,6 +525,9 @@ impl ToolSpec {
                 serde_json::from_str(self.defaults)
                     .unwrap_or_else(|e| panic!("valeurs de l'outil {} invalides : {e}", self.id))
             },
+            gesture: self.gesture,
+            host: self.host.map(str::to_owned),
+            fills: Vec::new(),
         }
     }
 }

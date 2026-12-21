@@ -1,0 +1,42 @@
+{
+  "$comment": "Étapes de la visite guidée (S25.6) : cible = zone de l'interface marquée data-tour, textes dans locales/<langue>/tour.ftl.",
+  "version": 1,
+  "steps": [
+    {
+      "id": "rail",
+      "target": "area:rail",
+      "title_key": "tour-rail-title",
+      "body_key": "tour-rail-body"
+    },
+    {
+      "id": "view",
+      "target": "area:view",
+      "title_key": "tour-view-title",
+      "body_key": "tour-view-body"
+    },
+    {
+      "id": "command_bar",
+      "target": "area:command_bar",
+      "title_key": "tour-command-bar-title",
+      "body_key": "tour-command-bar-body"
+    },
+    {
+      "id": "inspector",
+      "target": "area:inspector",
+      "title_key": "tour-inspector-title",
+      "body_key": "tour-inspector-body"
+    },
+    {
+      "id": "journal",
+      "target": "area:journal",
+      "title_key": "tour-journal-title",
+      "body_key": "tour-journal-body"
+    },
+    {
+      "id": "export",
+      "target": "area:export",
+      "title_key": "tour-export-title",
+      "body_key": "tour-export-body"
+    }
+  ]
+}
