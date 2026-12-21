@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Convertit les blocs d'esquisse en murs extérieurs, cloisons et pièces nommées, en gardant leurs dimensions intérieures.",
+  "errors": [
+    "block_not_found",
+    "blocks_overlap",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_polygon",
+    "level_not_found",
+    "wall_too_short",
+    "walltype_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "block_ids": {
+        "description": "Blocs à convertir ; par défaut tous ceux du niveau.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "exterior_type_id": {
+        "description": "Type des murs extérieurs ; par défaut des murs de l'épaisseur des préférences du projet.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau des blocs.",
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "partition_type_id": {
+        "description": "Type des cloisons ; par défaut la cloison 72/48.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "wall_ids": {
+        "description": "Identifiants imposés des murs créés, dans l'ordre de la sortie (rejeu).",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id"
+    ],
+    "title": "ConvertInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "rooms": {
+        "description": "Pièces des blocs, dans l'ordre des blocs convertis.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "walls": {
+        "description": "Murs créés : murs extérieurs puis cloisons.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "walls",
+      "rooms"
+    ],
+    "title": "ConvertOutput",
+    "type": "object"
+  },
+  "title": "sketch.convert"
+}

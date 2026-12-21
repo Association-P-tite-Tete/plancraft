@@ -474,6 +474,37 @@ pub fn styles() -> Vec<Style> {
             ("section_marker", solid(0.6, BLACK, None)),
             // Cadre des feuilles de mise en page (S11.1).
             ("sheet_frame", solid(0.5, BLACK, None)),
+            // Plan de masse (S20.3) : bâti projeté en aplat gris, bâti existant et tracés de
+            // raccordement en tirets, symboles du terrain en trait fin.
+            (
+                "siteplan_building",
+                solid(0.5, BLACK, Some([150, 150, 150, 255])),
+            ),
+            (
+                "site_building",
+                CategoryStyle {
+                    stroke_mm: 0.25,
+                    color: BLACK,
+                    dash: Dash::Dashed {
+                        on_mm: 2.0,
+                        off_mm: 1.0,
+                    },
+                    fill: None,
+                },
+            ),
+            (
+                "site_network",
+                CategoryStyle {
+                    stroke_mm: 0.25,
+                    color: BLACK,
+                    dash: Dash::Dashed {
+                        on_mm: 4.0,
+                        off_mm: 1.5,
+                    },
+                    fill: None,
+                },
+            ),
+            ("site_feature", solid(0.25, BLACK, None)),
             ("text", solid(0.18, BLACK, None)),
             // Cotes (S07.1) : lignes fines, extrémités plus marquées.
             ("dimension", solid(0.18, BLACK, None)),

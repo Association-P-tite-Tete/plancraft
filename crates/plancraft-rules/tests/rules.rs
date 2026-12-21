@@ -241,6 +241,17 @@ fn req10_tous_les_fichiers_de_regles_sont_valides_et_embarques() {
     let root = rules_dir();
     let mut all = Vec::new();
     files(&root, &mut all);
+    // Gabarit et exemple (S23.10) : contrôlés par tests/packs.rs et tests/country_guide.rs.
+    all.retain(|p| {
+        let rel = p.strip_prefix(&root).unwrap();
+        let top = rel
+            .components()
+            .next()
+            .unwrap()
+            .as_os_str()
+            .to_string_lossy();
+        !plancraft_rules::NOT_SHIPPED.contains(&top.as_ref())
+    });
     assert!(!all.is_empty());
     for path in &all {
         let rel = path

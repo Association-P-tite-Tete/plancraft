@@ -158,7 +158,7 @@ fn legend_symbol(p: &Project, e: &LegendEntry, center: Point, side: f64) -> Vec<
     let Ok(kind) = serde_json::from_value(serde_json::Value::String(e.symbol.clone())) else {
         return Vec::new();
     };
-    let prims = plancraft_commands::elec::symbol(&p.country, kind);
+    let prims = plancraft_commands::elec::symbol(&plancraft_commands::elec::convention(p), kind);
     let (strokes, _) = crate::elec::primitive_strokes(prims, |q| q);
     let pts = strokes.iter().flatten();
     let b = crate::scene::bbox(pts);

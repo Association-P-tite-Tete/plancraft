@@ -167,6 +167,10 @@ impl CommandInfo for DefectRestore {
     type Input = RestoreInput;
     type Output = crate::file::Nothing;
     const NAME: &'static str = "defect.restore";
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1", "defects": [], "assets": {}}"#,
+        output: r#"{}"#,
+    }];
     const SUMMARY_KEY: &'static str = "defect-restore-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found"];
 }
@@ -232,6 +236,10 @@ impl CommandInfo for DefectAdd {
     type Input = AddInput;
     type Output = AddOutput;
     const NAME: &'static str = "defect.add";
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1", "level_id": "01a24f84-4c00-7000-8000-000000000002", "position": [1000, 1000], "kind": "crack", "severity": 2}"#,
+        output: r#"{"defect_id": "01a24f84-4c00-7000-8000-000000000003", "number": 1, "photos": []}"#,
+    }];
     const SUMMARY_KEY: &'static str = "defect-add-summary";
     const ERRORS: &'static [&'static str] = &[
         "doc_not_found",
@@ -511,6 +519,10 @@ impl CommandInfo for DefectList {
     type Input = ListInput;
     type Output = ListOutput;
     const NAME: &'static str = "defect.list";
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{"defects": []}"#,
+    }];
     const SUMMARY_KEY: &'static str = "defect-list-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found"];
 }
