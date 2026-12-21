@@ -2347,3 +2347,17 @@ fn s11_8_revisions_v58() {
     assert_eq!(RevisionScheme::Numbers.index(0), "01");
     assert_eq!(RevisionScheme::Numbers.index(99), "100");
 }
+
+/// S11.9 : références cadastrales de la fiche du projet (format v59), relues à l'identique ;
+/// migration v58 → v59 sans réécriture.
+#[test]
+fn s11_9_references_cadastrales_v59() {
+    let v58 = json!({"info": {}});
+    assert_eq!(plancraft_model::v58_to_v59(v58.clone()).unwrap(), v58);
+    let mut p = sample();
+    p.info.cadastral_refs = vec!["AB 123".into(), "AB 124".into()];
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["info"]["cadastral_refs"][1], "AB 124");
+}

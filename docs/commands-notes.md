@@ -76,6 +76,7 @@ Les commandes sur un projet ouvert reçoivent son identifiant de document `doc`,
 
 - En bref : fiche du projet ; entrée `{doc, client?, designer?, site_address?, active_phase?}`, chaque partie remplacée en entier, `null` l'efface, absente reste inchangée ; client `{name?, address?, phone?, email?}`, concepteur `{company_name?, address?, company_id?, phone?, email?, logo_asset_id?}`, adresse `{lines?, postal_code?, city?, country?}` ; logo = ressource ajoutée par `asset.add` ; en France, `company_id` est un SIRET (14 chiffres, clé de Luhn) ; sortie `{}` ; annulation : fiche précédente
 - `active_phase` (S16.2) : phase de création donnée aux objets créés ensuite, `existing` ou `new` (`null` : neuf).
+- `cadastral_refs` (S11.9) : références cadastrales du bien (« AB 123 »…), liste entière remplacée, vide = effacées ; données personnelles, retirées des gabarits et des exports anonymisés.
 - Erreurs : `doc_not_found`, `invalid_input` (courriel, SIRET), `asset_not_found`
 - Story : S01.6
 
@@ -2501,6 +2502,14 @@ de PDF y est rasterisée à la finesse du zoom.
 - Erreurs : `sheet_not_found`, `invalid_input`
 - Story : S11.8
 
+## export.anonymize_preview
+
+- En bref : entrée `{doc}` ; sortie `{fields: [{key, value_preview, replacement}], free_text_hits: [{object_id?, path, text, keys}]}` ; lecture seule
+- Champs personnels (marqués `x-plancraft-personal` dans le schéma du projet) : `client_name`, `client_address`, `phone`, `email`, `site_address`, `cadastral_refs` ; une adresse donne une ligne par partie
+- `value_preview` ne montre que le début de la valeur ; `replacement` = libellé neutre écrit à sa place
+- `free_text_hits` : textes hors fiche du projet (notes, noms de feuilles, de pièces…) qui citent une valeur entière, ou un mot du nom ou d'une adresse du client ; `path` = chemin JSON dans `project.json`, `object_id` = objet qui le porte. Seules les reprises exactes sont remplacées à l'export : relire les autres
+- Story : S11.9
+
 ## export.pdf
 
 - En bref : entrée `{doc, path, sheet_ids?, image_dpi?, layers?, pdfa?}` ; sortie `{path, pages, bytes}` ; sans annulation (fichier écrit)
@@ -2513,6 +2522,7 @@ de PDF y est rasterisée à la finesse du zoom.
 - Commande longue : servie en tâche aux clients MCP qui le demandent
 - Erreurs : `sheet_not_found` (chemin `/sheet_ids/<i>`), `invalid_input` (aucune feuille), `io_error`
 - Story : S11.3
+- `anonymize: true` (S11.9) : le fichier est produit depuis une copie du projet où nom, adresse et coordonnées du client, adresse du chantier et références cadastrales sont remplacés par des libellés neutres dans la langue du projet ; les reprises exactes de ces valeurs dans les textes libres sont remplacées aussi ; métadonnées sans titre, sujet ni auteur ; la sortie ajoute `removed_fields` ; le projet n'est pas modifié
 
 ## annotation.text
 

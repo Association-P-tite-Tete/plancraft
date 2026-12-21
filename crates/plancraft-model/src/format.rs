@@ -6,7 +6,13 @@ use crate::Project;
 
 /// Version courante du schéma de `project.json`. Tout champ ajouté l'incrémente, avec une
 /// migration testée dans [`MIGRATIONS`] (INV-9).
-pub const SCHEMA_VERSION: u32 = 58;
+pub const SCHEMA_VERSION: u32 = 59;
+
+/// Version 58 → 59 (S11.9) : références cadastrales du projet (`info.cadastral_refs`), champ
+/// facultatif ; un fichier v58 n'a rien à réécrire.
+pub fn v58_to_v59(value: Value) -> Result<Value, FormatError> {
+    Ok(value)
+}
 
 /// Version 57 → 58 (S11.8) : auteur des indices (`author`), suite des indices
 /// (`revision_scheme`) et tables des révisions posées (`revision_tables`) des feuilles ; champs
@@ -404,6 +410,7 @@ pub const MIGRATIONS: &[Migration] = &[
     v34_to_v35, v35_to_v36, v36_to_v37, v37_to_v38, v38_to_v39, v39_to_v40, v40_to_v41, v41_to_v42,
     v42_to_v43, v43_to_v44, v44_to_v45, v45_to_v46, v46_to_v47, v47_to_v48, v48_to_v49, v49_to_v50,
     v50_to_v51, v51_to_v52, v52_to_v53, v53_to_v54, v54_to_v55, v55_to_v56, v56_to_v57, v57_to_v58,
+    v58_to_v59,
 ];
 
 /// Version 1 → 2 (S01.4) : chaque niveau reçoit un type et une épaisseur de plancher, et

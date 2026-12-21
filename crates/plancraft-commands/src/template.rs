@@ -285,6 +285,7 @@ pub fn as_template(p: &Project, include_objects: bool) -> Project {
     let mut t = p.clone();
     t.info.client = None;
     t.info.site_address = None;
+    t.info.cadastral_refs.clear();
     t.site = Default::default();
     if !include_objects {
         for level in &mut t.levels {
@@ -406,6 +407,9 @@ pub struct SetInfoInput {
     )]
     #[schemars(with = "Option<plancraft_model::CreatedPhase>")]
     pub active_phase: Option<Option<plancraft_model::CreatedPhase>>,
+    /// Références cadastrales (S11.9) ; liste vide : effacées ; absentes : inchangées.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cadastral_refs: Option<Vec<String>>,
 }
 
 /// Champ présent, même `null` : `Some(None)` (efface) ; absent : `None` (inchangé).
@@ -505,6 +509,13 @@ impl Mutation<Workspace> for ProjectSetInfo {
         if let Some(a) = input.active_phase {
             p.info.active_phase = a;
         }
+        if let Some(r) = input.cadastral_refs {
+            p.info.cadastral_refs = r
+                .into_iter()
+                .map(|s| s.trim().to_owned())
+                .filter(|s| !s.is_empty())
+                .collect();
+        }
         Ok(Done {
             output: Nothing {},
             inverse: Inverse::new(
@@ -515,6 +526,7 @@ impl Mutation<Workspace> for ProjectSetInfo {
                     designer: Some(before.designer),
                     site_address: Some(before.site_address),
                     active_phase: Some(before.active_phase),
+                    cadastral_refs: Some(before.cadastral_refs),
                 },
             ),
         })

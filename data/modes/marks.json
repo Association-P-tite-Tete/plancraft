@@ -83,6 +83,7 @@
     "elevation.update": "simple",
     "estimate.build": "simple",
     "estimate.export": "simple",
+    "export.anonymize_preview": "simple",
     "export.dxf": "advanced",
     "export.gltf": "simple",
     "export.ifc": "advanced",

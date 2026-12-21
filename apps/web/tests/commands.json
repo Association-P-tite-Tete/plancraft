@@ -83,6 +83,7 @@
     "elevation.update",
     "estimate.build",
     "estimate.export",
+    "export.anonymize_preview",
     "export.gltf",
     "export.ifc",
     "export.obj",

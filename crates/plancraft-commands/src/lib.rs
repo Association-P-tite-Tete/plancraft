@@ -36,6 +36,7 @@
 
 pub mod active_tool;
 pub mod annotation;
+pub mod anonymize;
 pub mod appliance;
 pub mod audit;
 pub mod autosave;

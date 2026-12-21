@@ -59,7 +59,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Électricité (`elec.*`) | [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
-| Exports (`export.*`) | [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf), [`export.print3d`](#exportprint3d), [`export.usdz`](#exportusdz) |
+| Exports (`export.*`) | [`export.anonymize_preview`](#exportanonymize_preview), [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf), [`export.print3d`](#exportprint3d), [`export.usdz`](#exportusdz) |
 | Fichiers (`file.*`) | [`file.open_any`](#fileopen_any) |
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Charpente (`framing.*`) | [`framing.bom`](#framingbom), [`framing.delete`](#framingdelete), [`framing.generate`](#framinggenerate), [`framing.update`](#framingupdate) |
@@ -2781,6 +2781,7 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `export.anonymize_preview` | read | Liste les données personnelles du client qu'un export anonymisé retirera et les textes libres du plan qui les citent. |
 | `export.dxf` | read | Exporte une vue (en mm réels) ou une feuille (en mm papier) en DXF R2013 : calques nommés, textes, cotes et hachures ; DWG par l'outil externe. |
 | `export.gltf` | read | Exporte la maison en 3D au format glTF 2.0 binaire (.glb) : nœuds par niveau et par catégorie, en mètres, matériaux PBR et textures. |
 | `export.ifc` | read | Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces). |
@@ -2788,6 +2789,48 @@ projet et n'entre pas dans l'historique ; il écrit le fichier d'un seul coup (j
 | `export.pdf` | read | Exporte des feuilles en PDF vectoriel, une page par feuille, à l'échelle exacte (polices intégrées, PDF/A-2b en option). |
 | `export.print3d` | read | Exporte une maquette imprimable de la maison en STL binaire ou en 3MF, à l'échelle choisie : un objet fermé par niveau et par toiture, parois trop fines épaissies et signalées. |
 | `export.usdz` | read | Exporte la maison en 3D au format USDZ pour la réalité augmentée des téléphones : grandeur réelle ou échelle de maquette, matériaux PBR et textures réduites pour tenir sous la taille maximale (25 Mo par défaut). |
+
+### `export.anonymize_preview`
+
+**read** : Liste les données personnelles du client qu'un export anonymisé retirera et les textes libres du plan qui les citent.
+
+- En bref : entrée `{doc}` ; sortie `{fields: [{key, value_preview, replacement}], free_text_hits: [{object_id?, path, text, keys}]}` ; lecture seule
+- Champs personnels (marqués `x-plancraft-personal` dans le schéma du projet) : `client_name`, `client_address`, `phone`, `email`, `site_address`, `cadastral_refs` ; une adresse donne une ligne par partie
+- `value_preview` ne montre que le début de la valeur ; `replacement` = libellé neutre écrit à sa place
+- `free_text_hits` : textes hors fiche du projet (notes, noms de feuilles, de pièces…) qui citent une valeur entière, ou un mot du nom ou d'une adresse du client ; `path` = chemin JSON dans `project.json`, `object_id` = objet qui le porte. Seules les reprises exactes sont remplacées à l'export : relire les autres
+- Story : S11.9
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `fields` | tableau de PreviewField | oui | Champs retirés par un export anonymisé. |
+| `free_text_hits` | tableau de FreeTextHit | oui | Textes libres qui citent une donnée personnelle, à relire avant d'exporter. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command export.anonymize_preview '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "fields": [],
+  "free_text_hits": []
+}
+```
+
+Schéma : [`commands/export.anonymize_preview.schema.json`](commands/export.anonymize_preview.schema.json)
 
 ### `export.dxf`
 
@@ -2942,11 +2985,13 @@ Schéma : [`commands/export.obj.schema.json`](commands/export.obj.schema.json)
 - Commande longue : servie en tâche aux clients MCP qui le demandent
 - Erreurs : `sheet_not_found` (chemin `/sheet_ids/<i>`), `invalid_input` (aucune feuille), `io_error`
 - Story : S11.3
+- `anonymize: true` (S11.9) : le fichier est produit depuis une copie du projet où nom, adresse et coordonnées du client, adresse du chantier et références cadastrales sont remplacés par des libellés neutres dans la langue du projet ; les reprises exactes de ces valeurs dans les textes libres sont remplacées aussi ; métadonnées sans titre, sujet ni auteur ; la sortie ajoute `removed_fields` ; le projet n'est pas modifié
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `anonymize` | booléen ou `null` | non | Export anonymisé (S11.9) : nom, adresses, téléphone, courriel et références cadastrales du client remplacés par des libellés neutres ; métadonnées sans titre, sujet ni auteur. |
 | `doc` | texte | oui | Document visé. |
 | `image_dpi` | entier ou `null` (min 72, max 1200) | non | Résolution des images intégrées (logo), en points par pouce ; 300 par défaut. |
 | `layers` | booléen ou `null` | non | Catégories d'objets en calques PDF masquables. |
@@ -2961,6 +3006,7 @@ Sortie :
 | `bytes` | entier (min 0) | oui |  |
 | `pages` | entier (min 0) | oui | Nombre de pages : une par feuille, plus les pages d'attributions des objets sous une licence à attribution (S14.4/REQ-11). |
 | `path` | texte | oui |  |
+| `removed_fields` | tableau de texte ou `null` | non | Export anonymisé : champs personnels retirés (`export.anonymize_preview`). |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `io_error`, `sheet_not_found`.
 
@@ -8053,6 +8099,7 @@ Schéma : [`commands/project.save.schema.json`](commands/project.save.schema.jso
 
 - En bref : fiche du projet ; entrée `{doc, client?, designer?, site_address?, active_phase?}`, chaque partie remplacée en entier, `null` l'efface, absente reste inchangée ; client `{name?, address?, phone?, email?}`, concepteur `{company_name?, address?, company_id?, phone?, email?, logo_asset_id?}`, adresse `{lines?, postal_code?, city?, country?}` ; logo = ressource ajoutée par `asset.add` ; en France, `company_id` est un SIRET (14 chiffres, clé de Luhn) ; sortie `{}` ; annulation : fiche précédente
 - `active_phase` (S16.2) : phase de création donnée aux objets créés ensuite, `existing` ou `new` (`null` : neuf).
+- `cadastral_refs` (S11.9) : références cadastrales du bien (« AB 123 »…), liste entière remplacée, vide = effacées ; données personnelles, retirées des gabarits et des exports anonymisés.
 - Erreurs : `doc_not_found`, `invalid_input` (courriel, SIRET), `asset_not_found`
 - Story : S01.6
 
@@ -8061,6 +8108,7 @@ Entrée :
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
 | `active_phase` | `existing`, `new` ou `null` | non | Phase donnée aux objets créés (S16.2/REQ-02) : `existing` ou `new` ; `null` : neuf. |
+| `cadastral_refs` | tableau de texte ou `null` | non | Références cadastrales (S11.9) ; liste vide : effacées ; absentes : inchangées. |
 | `client` | Client ou `null` | non | Fiche client (REQ-05) ; `null` l'efface ; absente : inchangée. |
 | `designer` | Designer ou `null` | non | Fiche concepteur (REQ-06) ; `null` l'efface ; absente : inchangée. |
 | `doc` | texte | oui | Document visé. |

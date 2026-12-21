@@ -716,6 +716,8 @@ pub fn registry() -> Registry<Workspace> {
         .expect("view.plan.pick valide");
     reg.register_query(crate::pdf::ExportPdf)
         .expect("export.pdf valide");
+    reg.register_query(plancraft_commands::anonymize::ExportAnonymizePreview)
+        .expect("export.anonymize_preview valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
         .expect("view.export valide");
     reg.register_query(crate::hd::RenderImage::new(Adapter::Auto))
@@ -751,6 +753,8 @@ pub fn registry() -> Registry<Workspace> {
 pub fn registry() -> Registry<Workspace> {
     let mut reg = plancraft_commands::registry();
     reg.register_query(View3dPick).expect("view.3d.pick valide");
+    reg.register_query(plancraft_commands::anonymize::ExportAnonymizePreview)
+        .expect("export.anonymize_preview valide");
     reg.register_query(crate::export3d::ExportGltf)
         .expect("export.gltf valide");
     reg.register_query(crate::export3d::ExportObj)
