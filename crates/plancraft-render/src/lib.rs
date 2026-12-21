@@ -9,6 +9,8 @@
 #![cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
 
 pub mod annotation;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod app;
 pub mod command;
 pub mod dimension;
 #[cfg(not(target_arch = "wasm32"))]
@@ -20,7 +22,10 @@ pub mod export;
 pub mod export3d;
 pub mod gpu;
 pub mod gpu3d;
+pub mod grid;
 pub mod hatch;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod hd;
 pub mod index;
 pub mod interactive;
 pub mod kitchen;
@@ -33,6 +38,8 @@ pub mod object;
 pub mod pdf;
 pub mod phase;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod print3d;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod proposal;
 pub mod room_label;
 pub mod scene;
@@ -40,6 +47,8 @@ pub mod schedule;
 pub mod section;
 pub mod sheet;
 pub mod site;
+pub mod siteplan;
+pub mod snap;
 pub mod svg;
 pub mod takeoff;
 pub mod text;
@@ -209,6 +218,15 @@ pub struct PlanRenderer {
 }
 
 impl PlanRenderer {
+    /// Oublie les pavages en cache (plan, niveau fantôme, 3D) : la prochaine image les refait,
+    /// par exemple après un changement de langue de l'interface (S22.2), dont dépendent les
+    /// textes du plan.
+    pub fn invalidate(&mut self) {
+        self.cache = None;
+        self.ghost_cache = None;
+        self.cache3d = None;
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     pub fn new(adapter: Adapter) -> Result<Self, RenderError> {
         Ok(Self {

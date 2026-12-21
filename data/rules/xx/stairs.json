@@ -1,0 +1,42 @@
+{
+  "comment": "Exemple (S23.10) : règle de l'art fictive.",
+  "rules": [
+    {
+      "id": "xx.stairs.riser_height",
+      "country": "XX",
+      "domain": "stairs",
+      "summary": {
+        "fr": "Exemple : hauteur de marche maximale conseillée.",
+        "en": "Example: recommended maximum riser height."
+      },
+      "nature": "practice",
+      "versions": [
+        {
+          "valid_from": "2024-01-01",
+          "parameters": {
+            "max_riser": {
+              "value": 190,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Code fictif de la construction du pays XX (exemple)",
+            "article": "ST-4",
+            "version": "2024-01-01",
+            "url": "https://example.org/xx/building-code"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "version en vigueur",
+          "date": "2026-12-19",
+          "parameters": {
+            "max_riser": 190
+          }
+        }
+      ]
+    }
+  ]
+}

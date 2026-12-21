@@ -1,0 +1,152 @@
+{
+  "comment": "Pack sans pays, domaine ergonomie (S23.3) : conseils d'usage, sévérité advice, sans valeur réglementaire.",
+  "rules": [
+    {
+      "id": "zz.ergonomics.door_clear_width",
+      "country": "ZZ",
+      "domain": "ergonomics",
+      "summary": {
+        "fr": "Conseil : un passage libre de porte d'au moins la largeur indiquée laisse passer un fauteuil roulant, une poussette ou un meuble.",
+        "en": "Advice: a door clear opening at least this wide lets a wheelchair, a pushchair or furniture through."
+      },
+      "nature": "practice",
+      "check": {
+        "evaluator": "min",
+        "object": "door",
+        "property": "clear_width",
+        "parameter": "min_clear_width",
+        "severity": "advice"
+      },
+      "versions": [
+        {
+          "valid_from": "1900-01-01",
+          "parameters": {
+            "min_clear_width": {
+              "value": 800,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Recommandation du projet PlanCraft (ergonomie des passages)",
+            "article": "passage libre des portes",
+            "version": "2026-12-18",
+            "project_recommendation": true
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "porte de 73 cm",
+          "date": "2026-12-18",
+          "parameters": {
+            "min_clear_width": 800
+          },
+          "measure": 730,
+          "finding": true
+        },
+        {
+          "name": "porte de 83 cm",
+          "date": "2026-12-18",
+          "parameters": {
+            "min_clear_width": 800
+          },
+          "measure": 830,
+          "finding": false
+        }
+      ]
+    },
+    {
+      "id": "zz.ergonomics.door_height",
+      "country": "ZZ",
+      "domain": "ergonomics",
+      "summary": {
+        "fr": "Conseil : une porte d'au moins la hauteur indiquée évite de baisser la tête.",
+        "en": "Advice: a door at least this high avoids ducking."
+      },
+      "nature": "practice",
+      "check": {
+        "evaluator": "min",
+        "object": "door",
+        "property": "height",
+        "parameter": "min_height",
+        "severity": "advice"
+      },
+      "versions": [
+        {
+          "valid_from": "1900-01-01",
+          "parameters": {
+            "min_height": {
+              "value": 2000,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Recommandation du projet PlanCraft (ergonomie des passages)",
+            "article": "hauteur des portes",
+            "version": "2026-12-18",
+            "project_recommendation": true
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "porte basse",
+          "date": "2026-12-18",
+          "parameters": {
+            "min_height": 2000
+          },
+          "measure": 1900,
+          "finding": true
+        },
+        {
+          "name": "porte courante",
+          "date": "2026-12-18",
+          "parameters": {
+            "min_height": 2000
+          },
+          "measure": 2040,
+          "finding": false
+        }
+      ]
+    },
+    {
+      "id": "zz.ergonomics.corridor_width",
+      "country": "ZZ",
+      "domain": "ergonomics",
+      "summary": {
+        "fr": "Conseil : un couloir d'au moins la largeur indiquée permet de circuler en portant un objet.",
+        "en": "Advice: a corridor at least this wide lets people walk while carrying something."
+      },
+      "nature": "practice",
+      "versions": [
+        {
+          "valid_from": "1900-01-01",
+          "parameters": {
+            "min_width": {
+              "value": 900,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Recommandation du projet PlanCraft (ergonomie des circulations)",
+            "article": "largeur des couloirs",
+            "version": "2026-12-18",
+            "project_recommendation": true
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "couloir",
+          "date": "2026-12-18",
+          "parameters": {
+            "min_width": 900
+          }
+        }
+      ]
+    }
+  ]
+}

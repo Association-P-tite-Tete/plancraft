@@ -633,3 +633,78 @@ fn req11_pdfa() {
         .into_iter()
         .any(|o| matches!(o, Object::Dict(d) if d.get::<Name<'_>>(b"S".as_slice()).is_some_and(|n| n.as_ref() == b"GTS_PDFA1"))));
 }
+
+/// Texte extrait par poppler (`pdftotext`) ; aucun si l'outil manque (le job CI `pdf` l'a).
+fn pdf_text(bytes: &[u8]) -> Option<String> {
+    let dir = std::env::temp_dir().join(format!("plancraft-s11-9-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).ok()?;
+    let f = dir.join(format!("{}.pdf", bytes.len()));
+    std::fs::write(&f, bytes).ok()?;
+    // UTF-8 imposé : la sortie par défaut suit la page de codes du système (Windows).
+    let out = std::process::Command::new("pdftotext")
+        .args(["-enc", "UTF-8"])
+        .arg(&f)
+        .arg("-")
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).to_string())
+}
+
+/// S11.9/REQ-01, REQ-03, REQ-04 : export anonymisé : ni nom, ni adresse, ni téléphone du client
+/// dans le texte ; « Client » à la place du nom ; métadonnées sans titre ni auteur ; le projet
+/// n'est pas modifié.
+#[test]
+fn s11_9_export_anonymise() {
+    let mut t = T::new();
+    t.ok(
+        "project.set_info",
+        json!({
+            "client": {"name": "Mme Durand-Lefebvre", "phone": "06 12 34 56 78", "email": "durand@example.org"},
+            "designer": {"company_name": "Atelier Exemple"},
+            "site_address": {"lines": ["12 rue des Tilleuls"], "postal_code": "21000", "city": "Dijon"},
+            "cadastral_refs": ["AB 123"]
+        }),
+    );
+    let a = t.sheet("Plans", "A3", "landscape");
+    t.ok(
+        "titleblock.apply",
+        json!({"titleblock_id": "compact", "sheet_ids": [a]}),
+    );
+    let (plain_out, plain) = t.export(json!({}));
+    assert!(plain_out.get("removed_fields").is_none());
+    let before = t.ws.docs[&t.doc].project.clone();
+    let (out, bytes) = t.export(json!({"anonymize": true}));
+    assert_eq!(
+        out["removed_fields"],
+        json!([
+            "client_name",
+            "phone",
+            "email",
+            "site_address",
+            "cadastral_refs"
+        ])
+    );
+    assert_eq!(t.ws.docs[&t.doc].project, before, "projet inchangé");
+    let pdf = Pdf::new(bytes.clone()).unwrap();
+    let m = pdf.metadata();
+    assert!(m.title.as_deref().unwrap_or(b"").is_empty());
+    assert!(m.author.as_deref().unwrap_or(b"").is_empty());
+    assert!(m.subject.as_deref().unwrap_or(b"").is_empty());
+    let raw = String::from_utf8_lossy(&bytes);
+    for secret in ["Durand", "Tilleuls", "Maison Martin", "Atelier Exemple"] {
+        assert!(!raw.contains(secret), "{secret} dans le fichier brut");
+    }
+    if let (Some(text), Some(plain)) = (pdf_text(&bytes), pdf_text(&plain)) {
+        assert!(plain.contains("Durand"), "témoin : {plain}");
+        for secret in ["Durand", "Lefebvre", "Tilleuls", "06 12", "durand@"] {
+            assert!(!text.contains(secret), "{secret} : {text}");
+        }
+        assert!(text.contains("Client"), "{text}");
+        assert!(
+            text.contains("Adresse du chantier non communiquée"),
+            "{text}"
+        );
+    }
+}

@@ -8,7 +8,9 @@ import { setBackend } from "../../desktop/ui/src/lib/api.js";
 import { webBackend } from "./backend.js";
 import { pageFiles } from "./files.js";
 import * as storage from "./storage.js";
+import * as prefsStore from "./prefs.js";
 import Shell from "./Shell.svelte";
+import tokens from "../../../design/tokens.json";
 
 async function start() {
   await init();
@@ -26,15 +28,30 @@ async function start() {
       }
     });
   };
-  const props = $state({ backend: null, strings: {}, gpu: null, files: null, projects: [], onopenstored: null });
+  const props = $state({ backend: null, strings: {}, gpu: null, files: null, projects: [], onopenstored: null, ondropfiles: null });
   const files = pageFiles(app, () => props.backend, storage, async () => {
     props.projects = await storage.list();
   });
   props.backend = webBackend(app, { redraw, file: files.run });
   props.files = files.run;
   props.onopenstored = (name) => files.openStored(name).then(() => props.backend.changed());
+  // S25.9/REQ-07, REQ-10 : fichiers déposés, un `file.open_any` chacun.
+  props.ondropfiles = (list) =>
+    files.drop(list).then((results) => {
+      props.backend.changed();
+      return results;
+    });
   setBackend(props.backend);
+  // Préférences gardées dans le stockage local du navigateur (S25.2/REQ-12), relues avant le
+  // premier affichage (REQ-04).
+  const saved = prefsStore.load();
+  if (saved) props.backend.raw("web_load_preferences", { json: saved });
   props.strings = props.backend.raw("ui_state").strings;
+  // Langue changée à chaud (S22.2/REQ-02) : textes de la page repris après chaque changement.
+  props.backend.listen("refresh", () => {
+    props.strings = props.backend.raw("ui_state").strings;
+    prefsStore.save(props.backend.raw("web_preferences"));
+  });
   props.projects = await storage.list().catch(() => []);
 
   shell = mount(Shell, { target: document.getElementById("app"), props });
@@ -54,6 +71,11 @@ async function start() {
   // Accès des essais (Playwright) et de la console : le document affiché.
   const doc = () => JSON.parse(app.call("web_document", "{}"));
   window.plancraft = { app, backend: props.backend, storage, doc };
+  // Polices chargées dès le départ : un panneau monté plus tard (S24.2, import paresseux) ne
+  // déclenche plus de requête après le chargement (REQ-04) et elles restent en cache (REQ-08).
+  await Promise.all(
+    Object.values(tokens.font).map((f) => document.fonts?.load(`12px "${f.family}"`).catch(() => null)),
+  );
   document.documentElement.dataset.ready = "true";
 }
 

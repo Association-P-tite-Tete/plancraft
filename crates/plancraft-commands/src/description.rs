@@ -470,6 +470,10 @@ impl CommandInfo for DescriptionRestore {
     type Input = RestoreInput;
     type Output = crate::file::Nothing;
     const NAME: &'static str = "description.restore";
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{}"#,
+    }];
     const SUMMARY_KEY: &'static str = "description-restore-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found"];
 }
@@ -518,6 +522,10 @@ impl CommandInfo for DescriptionGenerate {
     type Input = GenerateInput;
     type Output = GenerateOutput;
     const NAME: &'static str = "description.generate";
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{"sections": [], "stale": []}"#,
+    }];
     const SUMMARY_KEY: &'static str = "description-generate-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "invalid_input"];
 }

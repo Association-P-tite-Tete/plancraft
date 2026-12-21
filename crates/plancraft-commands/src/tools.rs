@@ -1,0 +1,558 @@
+//! Outils de l'interface déclarés au registre (S14.9) : métier, icône, rang, niveau simple ou
+//! avancé, raccourci et valeurs par défaut de chaque outil, rattachés à sa commande.
+//!
+//! Le rail des métiers et les palettes d'outils sont générés depuis ces déclarations : un outil
+//! existe parce qu'une commande le déclare, jamais parce que l'interface le code (INV-2). Une
+//! commande peut servir plusieurs outils (prises, interrupteurs et points lumineux appellent
+//! `elec.place` avec une sorte différente).
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::mode::Mode;
+use crate::CommandError;
+
+/// Métiers, dans l'ordre des jetons de design (`trade.*` de `design/tokens.json`) : ordre du
+/// rail.
+pub const TRADES: &[&str] = &[
+    "structure",
+    "openings",
+    "rooms",
+    "electricity",
+    "water",
+    "kitchen_bath",
+    "dimensions",
+    "layout",
+];
+
+/// Pastille du métier `trade` dans le rail : icône du manifeste (style pastille).
+pub fn trade_icon(trade: &str) -> Option<&'static str> {
+    Some(match trade {
+        "structure" => "metier-structure",
+        "openings" => "metier-door",
+        "rooms" => "metier-rooms",
+        "electricity" => "metier-outlet",
+        "water" => "metier-drop",
+        "kitchen_bath" => "metier-kitchen",
+        "dimensions" => "metier-dims",
+        "layout" => "metier-sheet",
+        _ => return None,
+    })
+}
+
+/// Geste de la souris qui remplit l'entrée de la commande d'un outil (S24.1/REQ-01).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Gesture {
+    /// Un clic : le point cliqué (`point`, `center` ou `origin`).
+    Point,
+    /// Un clic sur un objet hôte : `<hôte>_id` et `offset`, position le long de l'hôte (mm).
+    Host,
+    /// Deux points : `line`, `points`, `start` et `end`, ou `origin` et `direction_deg`.
+    Segment,
+    /// Une suite de points terminée par Entrée ou double-clic : `points`.
+    Polyline,
+    /// Un contour fermé en recliquant le premier point : `polygon` ou `points`.
+    Polygon,
+    /// Deux coins opposés : les 4 sommets dans `polygon` ou `points`.
+    Rectangle,
+    /// Exécution sur la sélection ou l'objet visé, sans point (outil d'application).
+    Apply,
+}
+
+impl Gesture {
+    pub fn name(self) -> &'static str {
+        match self {
+            Gesture::Point => "point",
+            Gesture::Host => "host",
+            Gesture::Segment => "segment",
+            Gesture::Polyline => "polyline",
+            Gesture::Polygon => "polygon",
+            Gesture::Rectangle => "rectangle",
+            Gesture::Apply => "apply",
+        }
+    }
+
+    /// Le geste pose des points dans la vue (tous sauf `host` et `apply`).
+    pub fn draws(self) -> bool {
+        !matches!(self, Gesture::Host | Gesture::Apply)
+    }
+}
+
+/// Champs d'entrée remplis par le geste, lus dans le schéma d'entrée de la commande, jamais
+/// dans une table par outil (S24.1/REQ-02). `Err` : le schéma n'a pas les champs du geste.
+pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec<String>, String> {
+    let props = schema["properties"].as_object();
+    let has = |f: &str| props.is_some_and(|p| p.contains_key(f));
+    let first = |cands: &[&[&str]]| {
+        cands
+            .iter()
+            .find(|fs| fs.iter().all(|f| has(f)))
+            .map(|fs| fs.iter().map(|f| (*f).to_owned()).collect::<Vec<_>>())
+    };
+    let found = match gesture {
+        Gesture::Apply => return Ok(Vec::new()),
+        Gesture::Point => first(&[&["point"], &["center"], &["origin"]]),
+        Gesture::Host => {
+            let id = format!("{}_id", host.ok_or("host")?);
+            // Position le long de l'hôte facultative : une élévation ne prend que le mur.
+            has(&id).then(|| {
+                let mut v = vec![id];
+                if has("offset") {
+                    v.push("offset".to_owned());
+                }
+                v
+            })
+        }
+        Gesture::Segment => first(&[
+            &["line"],
+            &["points"],
+            &["start", "end"],
+            &["origin", "direction_deg"],
+        ]),
+        Gesture::Polyline => first(&[&["points"]]),
+        Gesture::Polygon | Gesture::Rectangle => first(&[&["polygon"], &["points"]]),
+    };
+    found.ok_or_else(|| gesture.name().to_owned())
+}
+
+/// Déclaration d'un outil, en code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ToolSpec {
+    /// Identifiant de l'outil (unique) ; nom traduit : clé `tool-<id>`.
+    pub id: &'static str,
+    /// Commande exécutée par l'outil.
+    pub command: &'static str,
+    /// Métier : un identifiant de [`TRADES`].
+    pub trade: &'static str,
+    /// Icône : identifiant du manifeste `assets/icons/manifest.json`.
+    pub icon: &'static str,
+    /// Rang dans la palette du métier (croissant).
+    pub rank: u32,
+    pub level: Mode,
+    /// Raccourci clavier.
+    pub shortcut: Option<&'static str>,
+    /// Valeurs passées à la commande par l'outil (objet JSON, vide : aucune).
+    pub defaults: &'static str,
+    /// Geste qui remplit l'entrée de la commande (S24.1).
+    pub gesture: Gesture,
+    /// Catégorie de l'objet hôte du geste `host` (`wall`).
+    pub host: Option<&'static str>,
+}
+
+const fn tool(
+    id: &'static str,
+    command: &'static str,
+    trade: &'static str,
+    icon: &'static str,
+    rank: u32,
+    level: Mode,
+) -> ToolSpec {
+    ToolSpec {
+        id,
+        command,
+        trade,
+        icon,
+        rank,
+        level,
+        shortcut: None,
+        defaults: "",
+        gesture: Gesture::Apply,
+        host: None,
+    }
+}
+
+const fn by(mut t: ToolSpec, gesture: Gesture) -> ToolSpec {
+    t.gesture = gesture;
+    t
+}
+
+const fn on(mut t: ToolSpec, host: &'static str) -> ToolSpec {
+    t.gesture = Gesture::Host;
+    t.host = Some(host);
+    t
+}
+
+const fn key(mut t: ToolSpec, shortcut: &'static str) -> ToolSpec {
+    t.shortcut = Some(shortcut);
+    t
+}
+
+const fn with(mut t: ToolSpec, defaults: &'static str) -> ToolSpec {
+    t.defaults = defaults;
+    t
+}
+
+use Gesture::{Point, Polygon, Polyline, Segment};
+use Mode::{Advanced, Simple};
+
+/// Outils déclarés (S14.9/REQ-01), avec leur geste (S24.1/REQ-01).
+pub const TOOLS: &[ToolSpec] = &[
+    // Structure
+    key(
+        by(
+            tool("wall", "wall.create", "structure", "wall", 10, Simple),
+            Polyline,
+        ),
+        "M",
+    ),
+    key(
+        by(
+            tool(
+                "partition",
+                "partition.create",
+                "structure",
+                "partition",
+                20,
+                Simple,
+            ),
+            Polyline,
+        ),
+        "C",
+    ),
+    tool(
+        "lining",
+        "lining.create",
+        "structure",
+        "lining",
+        30,
+        Advanced,
+    ),
+    by(
+        tool("slab", "slab.create", "structure", "slab", 40, Advanced),
+        Polygon,
+    ),
+    with(
+        by(
+            tool(
+                "shaft",
+                "slab_opening.create",
+                "structure",
+                "shaft",
+                50,
+                Advanced,
+            ),
+            Polygon,
+        ),
+        r#"{"usage": "shaft"}"#,
+    ),
+    with(
+        by(
+            tool("stair", "stair.create", "structure", "stair", 60, Simple),
+            Segment,
+        ),
+        r#"{"shape": "straight", "width": 900.0}"#,
+    ),
+    with(
+        tool("roof", "roof.generate", "structure", "roof", 70, Simple),
+        r#"{"shape": "gable"}"#,
+    ),
+    // Ouvertures
+    key(
+        with(
+            on(
+                tool("door", "door.place", "openings", "door", 10, Simple),
+                "wall",
+            ),
+            r#"{"kind": "swing", "width": 830.0, "height": 2040.0}"#,
+        ),
+        "P",
+    ),
+    key(
+        with(
+            on(
+                tool("window", "window.place", "openings", "window", 20, Simple),
+                "wall",
+            ),
+            r#"{"kind": "double", "width": 1000.0, "height": 1150.0}"#,
+        ),
+        "F",
+    ),
+    with(
+        on(
+            tool(
+                "frenchdoor",
+                "window.place",
+                "openings",
+                "frenchdoor",
+                30,
+                Simple,
+            ),
+            "wall",
+        ),
+        r#"{"kind": "french_door", "width": 1200.0, "height": 2150.0}"#,
+    ),
+    // Pièces et surfaces
+    tool("rooms", "room.detect", "rooms", "rooms", 10, Simple),
+    by(
+        tool("text", "annotation.text", "rooms", "text", 20, Simple),
+        Point,
+    ),
+    tool("table", "schedule.create", "rooms", "table", 30, Advanced),
+    // Électricité
+    with(
+        by(
+            tool("outlet", "elec.place", "electricity", "outlet", 10, Simple),
+            Point,
+        ),
+        r#"{"kind": "socket"}"#,
+    ),
+    with(
+        by(
+            tool("switch", "elec.place", "electricity", "switch", 20, Simple),
+            Point,
+        ),
+        r#"{"kind": "switch"}"#,
+    ),
+    with(
+        by(
+            tool("light", "elec.place", "electricity", "light", 30, Simple),
+            Point,
+        ),
+        r#"{"kind": "ceiling_light"}"#,
+    ),
+    by(
+        tool(
+            "panel",
+            "elec.panel.create",
+            "electricity",
+            "panel",
+            40,
+            Advanced,
+        ),
+        Point,
+    ),
+    tool(
+        "circuit",
+        "elec.circuit.create",
+        "electricity",
+        "circuit",
+        50,
+        Advanced,
+    ),
+    // Eau
+    with(
+        by(
+            tool("drop", "plumb.pipe.create", "water", "drop", 10, Advanced),
+            Polyline,
+        ),
+        r#"{"network": "cold"}"#,
+    ),
+    with(
+        by(
+            tool("drain", "plumb.pipe.create", "water", "drain", 20, Advanced),
+            Polyline,
+        ),
+        r#"{"network": "waste"}"#,
+    ),
+    with(
+        by(
+            tool("sink", "plumb.fixture.place", "water", "sink", 30, Simple),
+            Point,
+        ),
+        r#"{"kind": "washbasin"}"#,
+    ),
+    with(
+        by(
+            tool("wc", "plumb.fixture.place", "water", "wc", 40, Simple),
+            Point,
+        ),
+        r#"{"kind": "wc"}"#,
+    ),
+    with(
+        by(
+            tool(
+                "shower",
+                "plumb.fixture.place",
+                "water",
+                "shower",
+                50,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "shower"}"#,
+    ),
+    // Cuisine et bains
+    with(
+        by(
+            tool(
+                "cabinet",
+                "kitchen.cabinet.place",
+                "kitchen_bath",
+                "cabinet",
+                10,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "base", "width_mm": 600.0}"#,
+    ),
+    tool(
+        "worktop",
+        "kitchen.worktop.create",
+        "kitchen_bath",
+        "worktop",
+        20,
+        Simple,
+    ),
+    with(
+        by(
+            tool(
+                "cutout",
+                "kitchen.cutout.add",
+                "kitchen_bath",
+                "cutout",
+                24,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "sink", "width": 800.0, "depth": 450.0}"#,
+    ),
+    tool(
+        "backsplash",
+        "kitchen.backsplash.create",
+        "kitchen_bath",
+        "backsplash",
+        26,
+        Simple,
+    ),
+    with(
+        by(
+            tool(
+                "kitchen",
+                "kitchen.appliance.place",
+                "kitchen_bath",
+                "kitchen",
+                30,
+                Simple,
+            ),
+            Point,
+        ),
+        r#"{"kind": "hob"}"#,
+    ),
+    // Cotation et vues
+    key(
+        tool(
+            "dimension",
+            "dimension.create",
+            "dimensions",
+            "dims",
+            10,
+            Advanced,
+        ),
+        "D",
+    ),
+    tool(
+        "measure",
+        "dimension.temporary",
+        "dimensions",
+        "measure",
+        20,
+        Simple,
+    ),
+    with(
+        by(
+            tool(
+                "section",
+                "section.create",
+                "dimensions",
+                "section",
+                30,
+                Advanced,
+            ),
+            Segment,
+        ),
+        r#"{"look": "left"}"#,
+    ),
+    // Élévation intérieure du mur cliqué (S24.3/REQ-10).
+    with(
+        on(
+            tool(
+                "elevation",
+                "elevation.create",
+                "dimensions",
+                "elevation",
+                40,
+                Advanced,
+            ),
+            "wall",
+        ),
+        r#"{"kind": "interior", "side": "left"}"#,
+    ),
+    // Mise en page
+    tool("sheet", "sheet.create", "layout", "sheet", 10, Advanced),
+];
+
+/// Bloc `tool` d'une commande, tel que `command.list` le rend (REQ-02).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Tool {
+    pub id: String,
+    pub trade: String,
+    pub icon: String,
+    pub rank: u32,
+    /// `simple` ou `advanced` : le mode simple masque les outils avancés (REQ-05).
+    pub level: Mode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shortcut: Option<String>,
+    /// Valeurs passées à la commande par l'outil.
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub defaults: Map<String, Value>,
+    /// Geste de la souris (S24.1/REQ-02).
+    pub gesture: Gesture,
+    /// Catégorie de l'objet hôte du geste `host`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
+    /// Champs d'entrée remplis par le geste, lus dans le schéma de la commande.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fills: Vec<String>,
+}
+
+impl ToolSpec {
+    pub fn to_tool(&self) -> Tool {
+        Tool {
+            id: self.id.to_owned(),
+            trade: self.trade.to_owned(),
+            icon: self.icon.to_owned(),
+            rank: self.rank,
+            level: self.level,
+            shortcut: self.shortcut.map(str::to_owned),
+            defaults: if self.defaults.is_empty() {
+                Map::new()
+            } else {
+                serde_json::from_str(self.defaults)
+                    .unwrap_or_else(|e| panic!("valeurs de l'outil {} invalides : {e}", self.id))
+            },
+            gesture: self.gesture,
+            host: self.host.map(str::to_owned),
+            fills: Vec::new(),
+        }
+    }
+}
+
+/// Contrôle d'une déclaration d'outil (REQ-07) : métier connu, icône du manifeste, identifiant
+/// unique ; l'erreur nomme la commande.
+pub fn check(specs: &[ToolSpec]) -> Result<(), CommandError> {
+    let icons = crate::icon::icons();
+    let mut seen = std::collections::BTreeSet::new();
+    for t in specs {
+        let fail = |code: &str, field: &str, value: &str| {
+            Err(CommandError::new(code)
+                .param("command", t.command)
+                .param("tool", t.id)
+                .param(field, value.to_owned()))
+        };
+        if !TRADES.contains(&t.trade) {
+            return fail("unknown_trade", "trade", t.trade);
+        }
+        if !icons.iter().any(|i| i.id == t.icon) {
+            return fail("unknown_icon", "icon", t.icon);
+        }
+        if !seen.insert(t.id) {
+            return fail("tool_duplicate", "id", t.id);
+        }
+    }
+    Ok(())
+}

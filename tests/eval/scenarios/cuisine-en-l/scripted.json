@@ -1,0 +1,19 @@
+{
+  "steps": [
+    {
+      "propose": "Meubles bas en L",
+      "steps": [
+        { "command": "kitchen.run.create", "input": { "wall_id": "${uuid:k-nord}", "side": "left", "from": 700, "to": 3700, "kind": "base" } },
+        { "command": "kitchen.run.create", "input": { "wall_id": "${uuid:k-ouest}", "side": "left", "from": 700, "to": 2500, "kind": "base" } }
+      ],
+      "save": { "meubles": "results.*.cabinet_ids.*" }
+    },
+    {
+      "propose": "Plan de travail et évier",
+      "steps": [
+        { "command": "kitchen.worktop.create", "input": { "cabinet_ids": "${meubles}", "worktop_id": "${uuid:k-plan}" } },
+        { "command": "kitchen.appliance.place", "input": { "kind": "sink", "worktop_id": "${uuid:k-plan}", "point": [1900, 2800] } }
+      ]
+    }
+  ]
+}
