@@ -570,6 +570,16 @@ fn parse_gltf(bytes: &[u8]) -> Result<gltf::Gltf, MeshError> {
             }
         }
     }
+    // `Image::source` déballe `uri` (image sans `bufferView`) ou `mimeType` (image dans un
+    // `bufferView`) sans que le validateur les ait exigés : une image sans l'un ni l'autre fait
+    // paniquer la lecture (trouvé par le fuzzing nocturne).
+    let image_ok = |i: &gltf::json::Image| match i.buffer_view {
+        Some(_) => i.mime_type.is_some(),
+        None => i.uri.is_some(),
+    };
+    if !json.images.iter().all(image_ok) {
+        return Err(MeshError::Invalid("image_source".into()));
+    }
     let document = gltf::Document::from_json(json).map_err(invalid)?;
     Ok(gltf::Gltf {
         document,
