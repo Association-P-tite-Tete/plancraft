@@ -12583,6 +12583,16 @@ Sortie de la commande :
         "view.list"
       ],
       "slot": "right"
+    },
+    {
+      "component": "diagnostics",
+      "icon": "alert",
+      "id": "diagnostics",
+      "name": "Diagnostics",
+      "refresh": [
+        "diagnostic.list"
+      ],
+      "slot": "right"
     }
   ]
 }
