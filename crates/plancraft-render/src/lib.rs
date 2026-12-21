@@ -12,6 +12,7 @@ pub mod annotation;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod app;
 pub mod command;
+pub mod defect;
 pub mod dimension;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod dxf;
@@ -58,6 +59,7 @@ pub mod underlay;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod variant;
 pub mod view3d;
+pub mod visit;
 
 use plancraft_commands::view::{ghost_style, grid_step, style, PlanView, Style, GRID_MIN_PX};
 use plancraft_model::ProjectId;

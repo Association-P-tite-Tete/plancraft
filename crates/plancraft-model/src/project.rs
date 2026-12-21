@@ -243,6 +243,9 @@ pub struct Project {
     /// le reste du projet est la variante courante.
     #[serde(default, skip_serializing_if = "crate::variant::Variants::is_empty")]
     pub variants: crate::variant::Variants,
+    /// Désordres constatés en visite (S21.3), repérés sur le plan des niveaux.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub defects: Vec<crate::Defect>,
     /// Descriptif des travaux (S11.5) ; absent : jamais généré.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<crate::Description>,
@@ -2681,6 +2684,7 @@ impl Project {
             imported_items: Vec::new(),
             issues: Vec::new(),
             variants: crate::variant::Variants::default(),
+            defects: Vec::new(),
             description: None,
             snap: Default::default(),
             assets: BTreeMap::new(),

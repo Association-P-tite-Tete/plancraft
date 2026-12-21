@@ -18,6 +18,7 @@ pdf-layer-hidden = Arêtes cachées
 pdf-layer-parcel = Parcelle
 pdf-layer-north-arrow = Nord
 pdf-layer-annotation = Annotations
+pdf-layer-defect = Désordres
 pdf-layer-takeoff = Métrés
 pdf-layer-schedule = Nomenclatures
 

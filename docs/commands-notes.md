@@ -3428,6 +3428,57 @@ la grille `0 0 32 32`, l'absence de texte et les couleurs (valeurs de `design/to
 - Erreur : `invalid_input` (style ou famille inconnus)
 - Story : S14.8
 
+# Domaine defect : Désordres de visite
+
+Désordres constatés lors d'une visite (S21.3) : repères numérotés posés sur le plan d'un niveau,
+avec type, gravité (1 à 3), commentaire, photos et direction de prise de vue. Les photos sont
+rangées telles quelles dans le paquet du projet (ressources, empreinte SHA-256) ; seuls les
+exports en retirent les métadonnées. Repères dessinés en rouge dans toutes les vues en plan et
+les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
+
+## defect.add
+
+- En bref : entrée `{doc, level_id, position: [x, y], kind, severity: 1|2|3, comment?, photos?: [chemin], asset_ids?: [ressource], view_dir_deg?, defect_id?}` ; sortie `{defect_id, number, photos}`
+- `kind` : `crack`, `damp`, `alignment`, `mould`, `wood`, `equipment`, `other` ; numéro = plus grand du projet + 1
+- Photos PNG, JPEG, WebP ou TIFF ; le rejeu désigne les photos par leur ressource (`asset_ids`), sans relire les fichiers
+- `view_dir_deg` : degrés, sens trigonométrique depuis l'axe +X, ramenés dans `[0, 360)` ; flèche dessinée depuis le repère
+- Erreurs : `unsupported_image` (`/photos/i`), `level_not_found`, `asset_not_found`, `asset_too_large`, `file_not_found`, `invalid_input` (gravité hors 1 à 3)
+- Annulation : `defect.restore`
+- Story : S21.3
+
+## defect.update
+
+- En bref : entrée `{doc, defect_id, position?, kind?, severity?, comment?, add_photos?, asset_ids?, remove_photos?, view_dir_deg?}` ; sortie `{defect_id, photos}`
+- `comment` vide efface le commentaire, `view_dir_deg: null` efface la direction ; le numéro ne change pas
+- Erreurs : `defect_not_found`, `unsupported_image`, `invalid_input`
+- Story : S21.3
+
+## defect.delete
+
+- En bref : entrée `{doc, defect_id}` ; sortie `{}` ; les photos restent dans le paquet (`asset.remove` les retire une fois plus aucun désordre ne s'en sert)
+- Erreur : `defect_not_found`
+- Story : S21.3
+
+## defect.list
+
+- En bref : entrée `{doc, level_id?}` ; sortie `{defects: [{defect_id, number, level_id, position, kind, kind_label, severity, comment?, photos: [{asset_id, media_type, name?}], view_dir_deg?}]}` par numéro ; ce que l'interface montre au clic d'un repère
+- Story : S21.3
+
+## defect.restore
+
+- En bref : annulation des commandes `defect.*` (désordres et ressources du projet remis)
+- Story : S21.3
+
+# Domaine visit : Rapport de visite
+
+## visit.report
+
+- En bref : entrée `{doc, path, keep_gps?}` ; sortie `{path, pages}` ; tâche longue par MCP
+- PDF : une page A4 paysage par niveau repéré (plan à la plus grande échelle qui le fait tenir), puis une fiche A4 portrait par désordre (type, gravité, direction, commentaire, photos deux par ligne, pages de suite si besoin)
+- Les photos ne sont reprises que par leurs pixels : métadonnées EXIF et position GPS absentes du PDF ; `keep_gps: true` écrit la position lue dans chaque photo sur la fiche
+- Erreur : `write_failed`
+- Story : S21.3
+
 # Domaine render : Rendus haute définition
 
 Images du moteur 3D seul (S06.5) : ombres portées, lumière ambiante et lissage des bords par
