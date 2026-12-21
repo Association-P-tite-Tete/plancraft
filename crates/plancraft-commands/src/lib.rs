@@ -48,6 +48,7 @@ mod command;
 pub mod confirm;
 pub mod describe;
 pub mod description;
+pub mod diagnostic;
 pub mod dimension;
 pub mod dropceiling;
 pub mod dxf;

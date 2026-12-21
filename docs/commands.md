@@ -53,6 +53,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Registre (`command.*`) | [`command.audit`](#commandaudit), [`command.describe`](#commanddescribe), [`command.list`](#commandlist), [`command.sequence`](#commandsequence) |
 | Rapports d'incident (`crash.*`) | [`crash.report`](#crashreport) |
 | Description (`description.*`) | [`description.edit`](#descriptionedit), [`description.export`](#descriptionexport), [`description.generate`](#descriptiongenerate), [`description.restore`](#descriptionrestore) |
+| Diagnostic (`diagnostic.*`) | [`diagnostic.add`](#diagnosticadd), [`diagnostic.delete`](#diagnosticdelete), [`diagnostic.list`](#diagnosticlist), [`diagnostic.restore`](#diagnosticrestore), [`diagnostic.update`](#diagnosticupdate) |
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Lucarnes (`dormer.*`) | [`dormer.create`](#dormercreate), [`dormer.delete`](#dormerdelete), [`dormer.update`](#dormerupdate) |
@@ -1424,6 +1425,208 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/description.restore.schema.json`](commands/description.restore.schema.json)
+
+## Diagnostic (`diagnostic.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `diagnostic.add` | write | Rattache au projet un diagnostic (type, date, usage, résultat, lot, rapport joint) et rend sa fin de validité. |
+| `diagnostic.delete` | write | Retire un diagnostic du projet. |
+| `diagnostic.list` | read | Liste les diagnostics avec leur fin de validité, leur statut et les alertes d'expiration. |
+| `diagnostic.restore` | write | Remet les diagnostics et les ressources du projet (annulation). |
+| `diagnostic.update` | write | Modifie un diagnostic : type, date, usage, résultat, lot ou rapport joint. |
+
+### `diagnostic.add`
+
+**write** : Rattache au projet un diagnostic (type, date, usage, résultat, lot, rapport joint) et rend sa fin de validité.
+
+- En bref : entrée `{doc, type, date, usage?: "sale"|"rental", result?, below_threshold?, lot_id?, file_path?, asset_id?}` ; sortie `{diagnostic_id, valid_until?, file?}` ; inverse : `diagnostic.restore` (diagnostics et ressources précédents)
+- 9 types : `asbestos` (amiante), `lead` (plomb), `termites`, `electrical`, `gas`, `dpe`, `risks` (état des risques), `sanitation` (assainissement), `measurement` (mesurage) ; usage par défaut : vente
+- Fin de validité calculée à la lecture avec la règle `<pays>.diagnostics.<type>` du référentiel (S18.14), jamais enregistrée : version en vigueur à la date du diagnostic, sinon celle du jour (anciens DPE). Fin **exclue** (le diagnostic n'est plus valable ce jour-là), en mois calendaires
+- Plomb `below_threshold` : sans limite de durée ; amiante en vente fait avant la date du référentiel : à refaire ; amiante et mesurage : sans terme ; termites et assainissement en location : non exigés ; âge de l'installation (électricité, gaz) non contrôlé
+- Rapport joint (PDF, PNG, JPEG, WebP) rangé dans les ressources du paquet sous son empreinte SHA-256 ; le rejeu le désigne par `asset_id` sans relire le fichier
+- Erreurs : `unknown_diagnostic_type`, `lot_not_found`, `unsupported_media_type`, `asset_too_large`, `file_not_found`, `invalid_input` (date illisible)
+- Story : S21.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte ou `null` | non | Rapport déjà dans le projet (`asset.add`), à la place de `file_path`. |
+| `below_threshold` | booléen | non | Aucune valeur au-dessus des seuils (plomb : validité sans limite de durée). |
+| `date` | texte | oui | Date de réalisation `AAAA-MM-JJ`. |
+| `diagnostic_id` | texte ou `null` | non | Identifiant imposé (rejeu). |
+| `doc` | texte | oui | Document visé. |
+| `file_path` | texte ou `null` | non | Rapport à joindre : fichier de l'hôte (PDF, PNG, JPEG, WebP). |
+| `lot_id` | texte ou `null` | non | Lot concerné ; absent : tout le bien. |
+| `result` | texte ou `null` | non | Résultat résumé, en texte libre. |
+| `type` | texte | oui | Type de diagnostic : `asbestos`, `lead`, `termites`, `electrical`, `gas`, `dpe`, `risks`, `sanitation` ou `measurement` ; un autre type est refusé (`unknown_diagnostic_type`). |
+| `usage` | `sale`, `rental` | non | Usage ; absent : vente. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `diagnostic_id` | texte | oui |  |
+| `file` | texte ou `null` | non | Rapport joint (ressource du projet). |
+| `valid_until` | texte ou `null` | non | Fin de validité (exclue) à la date du jour ; absente : sans limite de durée, non exigé pour cet usage ou sans règle pour ce pays. |
+
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `lot_not_found`, `unknown_diagnostic_type`, `unsupported_media_type`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command diagnostic.add '{"date":"2025-01-10","type":"electrical","usage":"sale"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "diagnostic_id": "01a24f84-4c00-7000-8000-000000000003",
+  "valid_until": "2028-01-10"
+}
+```
+
+Schéma : [`commands/diagnostic.add.schema.json`](commands/diagnostic.add.schema.json)
+
+### `diagnostic.delete`
+
+**write** : Retire un diagnostic du projet.
+
+- En bref : entrée `{doc, diagnostic_id}` ; sortie `{}` ; inverse : `diagnostic.restore`
+- Erreurs : `diagnostic_not_found`
+- Story : S21.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `diagnostic_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `diagnostic_not_found`, `doc_not_found`, `invalid_input`.
+
+Schéma : [`commands/diagnostic.delete.schema.json`](commands/diagnostic.delete.schema.json)
+
+### `diagnostic.list`
+
+**read** : Liste les diagnostics avec leur fin de validité, leur statut et les alertes d'expiration.
+
+- En bref : entrée `{doc, lot_id?}` ; sortie `{today, diagnostics: [{id, type, date, usage, valid_until, status, days_left?, note?, rule_id?, result?, lot_id?, file?}], alerts: [{diagnostic_id, type, status, valid_until}]}` ; lecture seule
+- Statuts à la date de l'horloge : `valid`, `expiring_soon` (fin dans moins de 30 jours), `expired` (à partir du jour de la fin), `not_required`, `unknown` (pas de règle pour ce pays)
+- `alerts` : diagnostics `expiring_soon` ou `expired` ; `lot_id` : ce lot et les diagnostics de tout le bien
+- Story : S21.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lot_id` | texte ou `null` | non | Seulement les diagnostics de ce lot et ceux de tout le bien. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `alerts` | tableau de Alert | oui | Diagnostics expirés ou dont la fin est dans moins de 30 jours. |
+| `diagnostics` | tableau de ListEntry | oui | Diagnostics par type puis par date. |
+| `today` | texte | oui | Date du jour utilisée pour les statuts. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command diagnostic.list '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "alerts": [],
+  "diagnostics": [],
+  "today": "2026-12-07"
+}
+```
+
+Schéma : [`commands/diagnostic.list.schema.json`](commands/diagnostic.list.schema.json)
+
+### `diagnostic.restore`
+
+**write** : Remet les diagnostics et les ressources du projet (annulation).
+
+- En bref : entrée `{doc, diagnostics, assets}` ; sortie `{}` ; remet les diagnostics et les ressources (annulation des commandes `diagnostic.*`)
+- Story : S21.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `assets` | objet | oui | Ressources du projet à remettre. |
+| `diagnostics` | tableau de Diagnostic | oui |  |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+Aucun champ.
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command diagnostic.restore '{"assets":{},"diagnostics":[]}'
+```
+
+Sortie de la commande :
+
+```json
+{}
+```
+
+Schéma : [`commands/diagnostic.restore.schema.json`](commands/diagnostic.restore.schema.json)
+
+### `diagnostic.update`
+
+**write** : Modifie un diagnostic : type, date, usage, résultat, lot ou rapport joint.
+
+- En bref : entrée `{doc, diagnostic_id, type?, date?, usage?, result?, below_threshold?, lot_id?, file_path?, asset_id?, remove_file?}` ; sortie `{diagnostic_id, file?}` ; inverse : `diagnostic.restore`
+- `result` vide : effacé ; `lot_id: null` : tout le bien
+- Erreurs : `diagnostic_not_found`, `unknown_diagnostic_type`, `lot_not_found`, `unsupported_media_type`
+- Story : S21.1
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `asset_id` | texte ou `null` | non | Nouveau rapport, déjà dans le projet. |
+| `below_threshold` | booléen ou `null` | non |  |
+| `date` | texte ou `null` | non |  |
+| `diagnostic_id` | texte | oui |  |
+| `doc` | texte | oui | Document visé. |
+| `file_path` | texte ou `null` | non | Nouveau rapport : fichier de l'hôte. |
+| `lot_id` | texte ou `null` | non | Lot ; `null` : tout le bien. |
+| `remove_file` | booléen | non | Retire le rapport joint. |
+| `result` | texte ou `null` | non | Résultat résumé ; vide : effacé. |
+| `type` | texte ou `null` | non | Type de diagnostic (voir `diagnostic.add`). |
+| `usage` | `sale`, `rental` ou `null` | non |  |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `diagnostic_id` | texte | oui |  |
+| `file` | texte ou `null` | non | Rapport joint après modification (ressource du projet). |
+
+Erreurs : `asset_not_found`, `asset_too_large`, `command_not_found`, `diagnostic_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `lot_not_found`, `unknown_diagnostic_type`, `unsupported_media_type`.
+
+Schéma : [`commands/diagnostic.update.schema.json`](commands/diagnostic.update.schema.json)
 
 ## Cotes (`dimension.*`)
 

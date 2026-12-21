@@ -2394,3 +2394,36 @@ fn s11_5_descriptif_v60() {
     bad["description"]["paragraphs"][0]["source"] = json!("xyz");
     assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
 }
+
+/// S21.1 : diagnostics immobiliers, champ facultatif ; un fichier v60 n'a rien à réécrire.
+#[test]
+fn s21_1_diagnostics_v61() {
+    let v60 = json!({"levels": []});
+    assert_eq!(plancraft_model::v60_to_v61(v60.clone()).unwrap(), v60);
+    let mut p = sample();
+    assert!(
+        serde_json::to_value(&p)
+            .unwrap()
+            .get("diagnostics")
+            .is_none(),
+        "vide omis"
+    );
+    p.diagnostics.push(plancraft_model::Diagnostic {
+        id: id(81),
+        kind: plancraft_model::DiagnosticKind::Dpe,
+        date: "2025-03-15".into(),
+        usage: plancraft_model::DiagnosticUsage::Rental,
+        result: Some("Classe D".into()),
+        below_threshold: false,
+        lot_id: None,
+        file: Some("cd".repeat(32)),
+    });
+    let v = serde_json::to_value(&p).unwrap();
+    assert_eq!(v["diagnostics"][0]["type"], "dpe");
+    assert_eq!(v["diagnostics"][0]["usage"], "rental");
+    let back: Project = serde_json::from_value(v.clone()).unwrap();
+    assert_eq!(back, p);
+    let mut bad = v;
+    bad["diagnostics"][0]["type"] = json!("radon");
+    assert!(read_project(&serde_json::to_vec(&bad).unwrap()).is_err());
+}

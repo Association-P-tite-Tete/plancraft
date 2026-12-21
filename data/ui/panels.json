@@ -45,6 +45,15 @@
       "mode": "simple",
       "open": false,
       "refresh": ["sheet.list", "view.list"]
+    },
+    {
+      "id": "diagnostics",
+      "component": "diagnostics",
+      "icon": "alert",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["diagnostic.list"]
     }
   ]
 }
