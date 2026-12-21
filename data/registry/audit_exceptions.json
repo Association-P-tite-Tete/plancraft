@@ -1364,6 +1364,12 @@
       "story": "S06.5"
     },
     {
+      "name": "revision_table.place",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans feuille : aucun appel réussi à montrer sans créer d'abord une feuille (voir tests/revision.rs).",
+      "story": "S11.8"
+    },
+    {
       "name": "roof.delete",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
@@ -1632,6 +1638,12 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S11.2"
+    },
+    {
+      "name": "sheet.revision.list",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans feuille : aucun appel réussi à montrer sans créer d'abord une feuille (voir tests/revision.rs).",
+      "story": "S11.8"
     },
     {
       "name": "sheet.table.move",

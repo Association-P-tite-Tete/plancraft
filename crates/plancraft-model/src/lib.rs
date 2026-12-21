@@ -32,7 +32,8 @@ pub use format::{
     v32_to_v33, v33_to_v34, v34_to_v35, v35_to_v36, v36_to_v37, v37_to_v38, v38_to_v39, v39_to_v40,
     v3_to_v4, v40_to_v41, v41_to_v42, v42_to_v43, v43_to_v44, v44_to_v45, v45_to_v46, v46_to_v47,
     v47_to_v48, v48_to_v49, v49_to_v50, v4_to_v5, v50_to_v51, v51_to_v52, v52_to_v53, v53_to_v54,
-    v54_to_v55, v55_to_v56, v56_to_v57, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
+    v54_to_v55, v55_to_v56, v56_to_v57, v57_to_v58, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
+    v9_to_v10,
 };
 pub use locale::{
     jurisdiction_country, primary_language, LocaleDefaults, LocaleField, LocaleProfile, PaperSize,
@@ -68,6 +69,7 @@ pub use schedule::{
     Schedule, ScheduleCategory, ScheduleColumn, ScheduleNumbering, ScheduleSort, SheetTable,
 };
 pub use sheet::{
-    Orientation, PaperFormat, Revision, Sheet, SheetTitleblock, Viewport, DEFAULT_SHEET_MARGIN,
+    Orientation, PaperFormat, Revision, RevisionScheme, RevisionTable, Sheet, SheetTitleblock,
+    Viewport, DEFAULT_SHEET_MARGIN,
 };
 pub use time::format_utc_millis;

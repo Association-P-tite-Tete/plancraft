@@ -85,17 +85,79 @@ fn push_text(out: &mut Vec<Item>, sheet: ProjectId, s: &str, at: Point, h: f64) 
     ));
 }
 
-/// Éléments du cartouche et du tableau des indices de la feuille de rang `index` ; aucun sans
-/// cartouche.
-pub fn items(p: &Project, index: usize) -> Vec<Item> {
-    let Some((t, resolved)) = resolve(p, index) else {
-        return Vec::new();
-    };
-    let sheet = &p.sheets[index];
-    let (o, k) = origin(sheet, t);
-    let mut out = Vec::new();
+/// Largeur d'une table des révisions posée (S11.8/REQ-04), en mm papier.
+pub const REVISION_TABLE_WIDTH: f64 = 130.0;
+/// Largeur de la colonne auteur du tableau des indices, en mm papier.
+const REVISION_AUTHOR: f64 = 25.0;
+
+/// Dessine le tableau des indices de `sheet`, coin bas gauche en `o`, de largeur `w`, réduit
+/// par `k` : en-tête en haut, puis du plus récent au plus ancien. La colonne auteur n'apparaît
+/// que si un indice a un auteur.
+fn revision_rows(out: &mut Vec<Item>, p: &Project, sheet: &Sheet, o: Point, w: f64, k: f64) {
     let tr =
         |key: &str| plancraft_commands::i18n::translate(&p.language, key, &serde_json::Map::new());
+    let row = REVISION_ROW * k;
+    let h = REVISION_TEXT * k;
+    let with_author = sheet.revisions.iter().any(|r| r.author.is_some());
+    let mut cols = vec![
+        o[0],
+        o[0] + REVISION_COLUMNS[0] * k,
+        o[0] + (REVISION_COLUMNS[0] + REVISION_COLUMNS[1]) * k,
+    ];
+    let mut header = vec![
+        tr("titleblock-revisions-index"),
+        tr("titleblock-revisions-date"),
+    ];
+    if with_author {
+        cols.push(o[0] + (REVISION_COLUMNS[0] + REVISION_COLUMNS[1] + REVISION_AUTHOR) * k);
+        header.push(tr("revision-table-author"));
+    }
+    header.push(tr("titleblock-revisions-description"));
+    let rows: Vec<Vec<String>> = sheet
+        .revisions
+        .iter()
+        .map(|r| {
+            let mut cells = vec![r.index.clone(), r.date.clone()];
+            if with_author {
+                cells.push(r.author.clone().unwrap_or_default());
+            }
+            cells.push(r.description.clone());
+            cells
+        })
+        .chain(std::iter::once(header))
+        .collect();
+    for (i, cells) in rows.iter().enumerate() {
+        let y = o[1] + i as f64 * row;
+        out.push(item(sheet.id, FRAME_CATEGORY, rect_ring([o[0], y, w, row])));
+        for (c, cell) in cells.iter().enumerate() {
+            let x = cols[c];
+            let right = cols.get(c + 1).copied().unwrap_or(o[0] + w);
+            if c > 0 {
+                out.push(item(sheet.id, FRAME_CATEGORY, vec![[x, y], [x, y + row]]));
+            }
+            let (s, sh) = fit(cell, h, right - x - 2.0 * INSET * k);
+            push_text(out, sheet.id, &s, [x + INSET * k, y + (row - sh) / 2.0], sh);
+        }
+    }
+}
+
+/// Éléments du cartouche et du tableau des indices de la feuille de rang `index`. Le tableau se
+/// dessine sur chaque table des révisions posée (S11.8/REQ-04) ; sans table posée, au-dessus
+/// du cartouche (S11.2/REQ-06).
+pub fn items(p: &Project, index: usize) -> Vec<Item> {
+    let mut out = Vec::new();
+    let Some(sheet) = p.sheets.get(index) else {
+        return out;
+    };
+    for t in &sheet.revision_tables {
+        let h = (sheet.revisions.len() + 1) as f64 * REVISION_ROW;
+        let [x, y] = t.position_mm;
+        revision_rows(&mut out, p, sheet, [x, y - h], REVISION_TABLE_WIDTH, 1.0);
+    }
+    let Some((t, resolved)) = resolve(p, index) else {
+        return out;
+    };
+    let (o, k) = origin(sheet, t);
     // Contour du cartouche, puis chaque zone.
     out.push(item(
         sheet.id,
@@ -127,47 +189,10 @@ pub fn items(p: &Project, index: usize) -> Vec<Item> {
     // Haut de ce qui est déjà posé : cartouche, puis tableau des indices s'il existe.
     let mut top = o[1] + t.size_mm[1] * k;
     // Tableau des indices au-dessus du cartouche, le plus récent en haut (REQ-06).
-    if !sheet.revisions.is_empty() {
+    if sheet.revision_tables.is_empty() && !sheet.revisions.is_empty() {
         top += (sheet.revisions.len() + 1) as f64 * REVISION_ROW * k;
-        let w = t.size_mm[0] * k;
-        let row = REVISION_ROW * k;
-        let h = REVISION_TEXT * k;
-        let cols = [
-            o[0],
-            o[0] + REVISION_COLUMNS[0] * k,
-            o[0] + (REVISION_COLUMNS[0] + REVISION_COLUMNS[1]) * k,
-        ];
-        let base = o[1] + t.size_mm[1] * k;
-        let header = [
-            tr("titleblock-revisions-index"),
-            tr("titleblock-revisions-date"),
-            tr("titleblock-revisions-description"),
-        ];
-        let rows: Vec<[String; 3]> = sheet
-            .revisions
-            .iter()
-            .map(|r| [r.index.clone(), r.date.clone(), r.description.clone()])
-            .chain(std::iter::once(header))
-            .collect();
-        for (i, cells) in rows.iter().enumerate() {
-            let y = base + i as f64 * row;
-            out.push(item(sheet.id, FRAME_CATEGORY, rect_ring([o[0], y, w, row])));
-            for (c, cell) in cells.iter().enumerate() {
-                let x = cols[c];
-                let right = cols.get(c + 1).copied().unwrap_or(o[0] + w);
-                if c > 0 {
-                    out.push(item(sheet.id, FRAME_CATEGORY, vec![[x, y], [x, y + row]]));
-                }
-                let (s, sh) = fit(cell, h, right - x - 2.0 * INSET * k);
-                push_text(
-                    &mut out,
-                    sheet.id,
-                    &s,
-                    [x + INSET * k, y + (row - sh) / 2.0],
-                    sh,
-                );
-            }
-        }
+        let base = [o[0], o[1] + t.size_mm[1] * k];
+        revision_rows(&mut out, p, sheet, base, t.size_mm[0] * k, k);
     }
     // Mention d'un projet sans pays au-dessus de l'ensemble (S23.3/REQ-04).
     if let Some(notice) = &resolved.notice {

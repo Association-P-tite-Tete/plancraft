@@ -49,7 +49,7 @@
   const setScale = (value) => call("viewport.update", { viewport_id: viewport.viewport_id, scale: Number(value) });
   const setField = (name, value) => call("titleblock.set_fields", { sheet_id: open.sheet_id, fields: { [name]: value } });
   async function addRevision() {
-    await call("sheet.revision.add", { sheet_id: open.sheet_id, description: revision.trim() });
+    await call("sheet.revision.add", { sheet_ids: [open.sheet_id], description: revision.trim() });
     revision = "";
   }
 </script>

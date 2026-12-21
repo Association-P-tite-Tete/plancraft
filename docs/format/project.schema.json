@@ -4165,20 +4165,27 @@
     },
     "Revision": {
       "additionalProperties": false,
-      "description": "Indice de révision d'une feuille (S11.2/REQ-06).",
+      "description": "Indice de révision d'une feuille (S11.2/REQ-06, S11.8).",
       "properties": {
+        "author": {
+          "description": "Auteur de la modification (S11.8/REQ-01).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "date": {
           "description": "Date `AAAA-MM-JJ`.",
           "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
           "type": "string"
         },
         "description": {
-          "description": "Description de la modification.",
+          "description": "Objet de la modification.",
           "type": "string"
         },
         "index": {
-          "description": "Indice : `A`, `B`… `Z`, puis `AA`.",
-          "pattern": "^[A-Z]+$",
+          "description": "Indice : `A`, `B`… `Z`, puis `AA` ; ou `01`, `02`… selon la suite de la feuille.",
+          "pattern": "^([A-Z]+|[0-9]{2,})$",
           "type": "string"
         }
       },
@@ -4186,6 +4193,47 @@
         "index",
         "date",
         "description"
+      ],
+      "type": "object"
+    },
+    "RevisionScheme": {
+      "description": "Suite des indices de révision d'une feuille (S11.8/REQ-02).",
+      "oneOf": [
+        {
+          "const": "letters",
+          "description": "`A`, `B`… `Z`, `AA`…",
+          "type": "string"
+        },
+        {
+          "const": "numbers",
+          "description": "`01`, `02`… `99`, `100`…",
+          "type": "string"
+        }
+      ]
+    },
+    "RevisionTable": {
+      "additionalProperties": false,
+      "description": "Table des révisions posée sur une feuille (S11.8/REQ-04), redessinée depuis les indices à\nchaque lecture.",
+      "properties": {
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "position_mm": {
+          "description": "Coin haut gauche de la table sur la feuille, en mm.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "position_mm"
       ],
       "type": "object"
     },
@@ -4914,6 +4962,17 @@
         "orientation": {
           "$ref": "#/$defs/Orientation",
           "description": "Orientation."
+        },
+        "revision_scheme": {
+          "$ref": "#/$defs/RevisionScheme",
+          "description": "Suite des indices (S11.8/REQ-02) : lettres par défaut."
+        },
+        "revision_tables": {
+          "description": "Tables des révisions posées (S11.8/REQ-04). Sans table posée, le tableau des indices se\ndessine au-dessus du cartouche (S11.2).",
+          "items": {
+            "$ref": "#/$defs/RevisionTable"
+          },
+          "type": "array"
         },
         "revisions": {
           "description": "Tableau des indices (S11.2/REQ-06), du plus ancien au plus récent.",

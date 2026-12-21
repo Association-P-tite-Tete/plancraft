@@ -549,6 +549,8 @@ impl Mutation<Workspace> for SheetCreate {
             viewports: Vec::new(),
             titleblock: None,
             revisions: Vec::new(),
+            revision_scheme: Default::default(),
+            revision_tables: Vec::new(),
             tables: Vec::new(),
         };
         check_sheet(Self::NAME, &sheet)?;

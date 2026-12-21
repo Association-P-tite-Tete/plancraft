@@ -95,6 +95,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Propositions (`proposal.*`) | [`proposal.apply`](#proposalapply), [`proposal.create`](#proposalcreate), [`proposal.discard`](#proposaldiscard), [`proposal.preview`](#proposalpreview) |
 | Reprise après plantage (`recovery.*`) | [`recovery.discard`](#recoverydiscard), [`recovery.list`](#recoverylist), [`recovery.open`](#recoveryopen) |
 | Rendus haute définition (`render.*`) | [`render.image`](#renderimage), [`render.panorama`](#renderpanorama) |
+| Revision_table (`revision_table.*`) | [`revision_table.place`](#revision_tableplace) |
 | Toitures (`roof.*`) | [`roof.delete`](#roofdelete), [`roof.edge.set`](#roofedgeset), [`roof.generate`](#roofgenerate), [`roof.handles`](#roofhandles), [`roof.list`](#rooflist), [`roof.pick`](#roofpick), [`roof.plane.update`](#roofplaneupdate), [`roof.restore`](#roofrestore), [`roof.update`](#roofupdate) |
 | Fenêtres de toit (`roof_window.*`) | [`roof_window.delete`](#roof_windowdelete), [`roof_window.place`](#roof_windowplace) |
 | Pièces (`room.*`) | [`room.detect`](#roomdetect), [`room.list`](#roomlist), [`room.restore`](#roomrestore), [`room.update`](#roomupdate) |
@@ -104,7 +105,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Schedule (`schedule.*`) | [`schedule.categories`](#schedulecategories), [`schedule.compute`](#schedulecompute), [`schedule.create`](#schedulecreate), [`schedule.delete`](#scheduledelete), [`schedule.place`](#scheduleplace), [`schedule.renumber`](#schedulerenumber), [`schedule.restore`](#schedulerestore), [`schedule.unplace`](#scheduleunplace), [`schedule.update`](#scheduleupdate) |
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Sélection partagée (`selection.*`) | [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
-| Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.table.move`](#sheettablemove), [`sheet.update`](#sheetupdate) |
+| Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.revision.list`](#sheetrevisionlist), [`sheet.table.move`](#sheettablemove), [`sheet.update`](#sheetupdate) |
 | Terrain (`site.*`) | [`site.feature.delete`](#sitefeaturedelete), [`site.feature.place`](#sitefeatureplace), [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
 | Plan de masse (`siteplan.*`) | [`siteplan.create`](#siteplancreate), [`siteplan.delete`](#siteplandelete), [`siteplan.setback_dims`](#siteplansetback_dims) |
 | Esquisse par blocs de pièces (`sketch.*`) | [`sketch.convert`](#sketchconvert), [`sketch.create`](#sketchcreate), [`sketch.delete`](#sketchdelete), [`sketch.list`](#sketchlist), [`sketch.restore`](#sketchrestore), [`sketch.update`](#sketchupdate) |
@@ -8404,6 +8405,42 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_foun
 
 Schéma : [`commands/render.panorama.schema.json`](commands/render.panorama.schema.json)
 
+## Revision_table (`revision_table.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `revision_table.place` | write | Pose sur une feuille la table des révisions (indice, date, auteur, objet), du plus récent au plus ancien. |
+
+### `revision_table.place`
+
+**write** : Pose sur une feuille la table des révisions (indice, date, auteur, objet), du plus récent au plus ancien.
+
+- En bref : entrée `{doc, sheet_id, position: [x, y], table_id?}` ; sortie `{table_id}` ; inverse : `sheet.restore` (retire la table)
+- `position` = coin haut gauche de la table, en mm papier ; la table fait 130 mm de large, une ligne de 6 mm par indice plus l'en-tête
+- En-tête puis indices du plus récent au plus ancien ; colonne auteur dès qu'un indice a un auteur ; redessinée depuis les indices à chaque lecture
+- Une feuille qui porte une table posée ne dessine plus le tableau au-dessus du cartouche
+- Erreurs : `sheet_not_found`, `invalid_input`
+- Story : S11.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `position` | tableau de nombre | oui | Coin haut gauche de la table sur la feuille, en mm. |
+| `sheet_id` | texte | oui | Feuille visée. |
+| `table_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `table_id` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `sheet_not_found`.
+
+Schéma : [`commands/revision_table.place.schema.json`](commands/revision_table.place.schema.json)
+
 ## Toitures (`roof.*`)
 
 Toitures simples à deux ou quatre pans posées sur les murs extérieurs (hors cloisons) d'un niveau.
@@ -9782,7 +9819,8 @@ cartouche : S11.2.
 | `sheet.delete` | write | Supprime une feuille et ses fenêtres de vue. |
 | `sheet.list` | read | Liste les feuilles dans l'ordre de leur numéro, avec format, cadre et fenêtres de vue (échelle, centre, partie visible, rognage). |
 | `sheet.restore` | write | Remet les feuilles du projet (annulation des commandes de feuilles et de fenêtres de vue). |
-| `sheet.revision.add` | write | Ajoute un indice (A, B, C…) avec sa date et sa description au tableau des indices d'une feuille. |
+| `sheet.revision.add` | write | Ajoute à une ou plusieurs feuilles un indice de révision (A, B, C… ou 01, 02…) avec sa date, son auteur et l'objet de la modification. |
+| `sheet.revision.list` | read | Donne l'historique des indices de révision d'une feuille, du plus ancien au plus récent, et l'indice en cours. |
 | `sheet.table.move` | write | Déplace un tableau posé sur une feuille (coin haut gauche, en mm papier). |
 | `sheet.update` | write | Modifie le nom, le format, l'orientation, les marges ou le numéro d'une feuille. |
 
@@ -9903,19 +9941,51 @@ Schéma : [`commands/sheet.restore.schema.json`](commands/sheet.restore.schema.j
 
 ### `sheet.revision.add`
 
-**write** : Ajoute un indice (A, B, C…) avec sa date et sa description au tableau des indices d'une feuille.
+**write** : Ajoute à une ou plusieurs feuilles un indice de révision (A, B, C… ou 01, 02…) avec sa date, son auteur et l'objet de la modification.
 
-- En bref : entrée `{doc, sheet_id, description, date?}` ; sortie `{revision, date}` ; inverse : `sheet.restore` (retire l'indice)
-- Indices `A`, `B`… `Z`, puis `AA` ; date `AAAA-MM-JJ`, aujourd'hui par défaut (figée pour le rejeu)
+- En bref : entrée `{doc, sheet_ids, description, author?, date?, scheme?}` ; sortie `{revisions: [{sheet_id, index}], date}` ; inverse : `sheet.restore` (retire les indices de toutes les feuilles)
+- Le même indice (objet, auteur, date) est ajouté à chaque feuille de `sheet_ids` en une commande ; chaque feuille suit sa propre suite, donc les indices peuvent différer
+- Suites : `letters` (`A`, `B`… `Z`, puis `AA`, par défaut) ou `numbers` (`01`, `02`…) ; `scheme` n'est retenu que pour une feuille sans indice
+- Date `AAAA-MM-JJ`, aujourd'hui par défaut (figée pour le rejeu)
 - Le cartouche affiche le dernier indice et sa date
-- Story : S11.2
+- Erreurs : `revision_description_required` (objet vide), `revision_scheme_locked` (feuille déjà indicée dans l'autre suite), `sheet_not_found` (chemin `/sheet_ids/<i>`), `invalid_input` (date)
+- Stories : S11.2, S11.8
 
 Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
+| `author` | texte ou `null` | non | Auteur de la modification. |
 | `date` | texte ou `null` | non | Date `AAAA-MM-JJ` ; par défaut aujourd'hui. |
-| `description` | texte | oui | Description de la modification. |
+| `description` | texte | oui | Objet de la modification ; vide : `revision_description_required`. |
+| `doc` | texte | oui | Document visé. |
+| `scheme` | `letters`, `numbers` ou `null` | non | Suite des indices (`letters` : A, B… ; `numbers` : 01, 02…), retenue pour les feuilles qui n'ont encore aucun indice (S11.8/REQ-02). |
+| `sheet_ids` | tableau de texte | oui | Feuilles qui reçoivent l'indice (S11.8/REQ-05). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `date` | texte | oui | Date des indices. |
+| `revisions` | tableau de AddedRevision | oui | Indice ajouté à chaque feuille, dans l'ordre de `sheet_ids`. |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `revision_description_required`, `revision_scheme_locked`, `sheet_not_found`.
+
+Schéma : [`commands/sheet.revision.add.schema.json`](commands/sheet.revision.add.schema.json)
+
+### `sheet.revision.list`
+
+**read** : Donne l'historique des indices de révision d'une feuille, du plus ancien au plus récent, et l'indice en cours.
+
+- En bref : entrée `{doc, sheet_id}` ; sortie `{revisions, scheme, current?}` ; lecture seule
+- Indices du plus ancien au plus récent, avec date, auteur et objet ; `current` = dernier indice
+- Erreurs : `sheet_not_found`
+- Story : S11.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
 | `doc` | texte | oui | Document visé. |
 | `sheet_id` | texte | oui | Feuille visée. |
 
@@ -9923,12 +9993,13 @@ Sortie :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `date` | texte | oui | Date de l'indice. |
-| `revision` | texte | oui | Indice ajouté (`A`, `B`…). |
+| `current` | texte ou `null` | non | Dernier indice, affiché par le cartouche ; aucun sans révision. |
+| `revisions` | tableau de Revision | oui | Indices du plus ancien au plus récent. |
+| `scheme` | `letters`, `numbers` | oui | Suite des indices de la feuille. |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `sheet_not_found`.
 
-Schéma : [`commands/sheet.revision.add.schema.json`](commands/sheet.revision.add.schema.json)
+Schéma : [`commands/sheet.revision.list.schema.json`](commands/sheet.revision.list.schema.json)
 
 ### `sheet.table.move`
 
