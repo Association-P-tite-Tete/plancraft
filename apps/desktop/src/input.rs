@@ -103,11 +103,6 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
         };
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         match event {
-            TaoEvent::ModifiersChanged(m) => {
-                // S24.5 : Maj+clic reprend le contour d'une pièce.
-                drop(st);
-                self.shell.desktop().set_shift(m.shift_key());
-            }
             TaoEvent::CursorMoved { position, .. } => {
                 let p = [position.x, position.y];
                 st.cursor = p;
@@ -185,6 +180,9 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
             }
             TaoEvent::ModifiersChanged(m) => {
                 st.ctrl = m.control_key() || m.super_key();
+                // S24.5 : Maj+clic reprend le contour d'une pièce ou le bord d'une trémie.
+                drop(st);
+                self.shell.desktop().set_shift(m.shift_key());
             }
             TaoEvent::KeyboardInput { event: k, .. } if k.state == ElementState::Pressed => {
                 let ctrl = st.ctrl;
