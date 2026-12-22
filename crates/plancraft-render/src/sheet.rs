@@ -23,14 +23,14 @@ const LEGEND_INSET: f64 = 3.0;
 /// Catégorie des titres de vue (style et calque des textes et légendes).
 const TITLE_CATEGORY: &str = crate::annotation::CATEGORY;
 /// Hauteur des capitales du titre et de l'échelle d'une vue, en mm papier.
-const TITLE_MM: f64 = 4.0;
-const TITLE_SCALE_MM: f64 = 2.5;
+const TITLE_MM: f64 = 5.0;
+const TITLE_SCALE_MM: f64 = 3.0;
 /// Lignes de base du titre et de l'échelle, depuis le bas du cadre de la fenêtre.
-const TITLE_BASE_MM: f64 = 6.0;
+const TITLE_BASE_MM: f64 = 6.5;
 const TITLE_SCALE_BASE_MM: f64 = 1.5;
 
 /// Styles des plans de métier.
-const TRADE_STYLES: [&str; 2] = ["electricite", "plomberie"];
+const TRADE_STYLES: [&str; 3] = ["electricite", "plomberie", "toiture"];
 
 /// Dessin d'une vue posée, dans le repère de la vue, et niveau de scène à retenir.
 fn view_scene(

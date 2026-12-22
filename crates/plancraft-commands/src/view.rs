@@ -321,7 +321,7 @@ pub struct Style {
 impl Style {
     /// Apparence d'une catégorie. Une famille d'appareils électriques absente de la table
     /// (`electrical_socket`…) prend l'apparence de `electrical`. `style/catégorie` désigne la
-    /// catégorie d'un autre style fourni : sur une feuille, chaque vue garde le sien (#519).
+    /// catégorie d'un autre style fourni : sur une feuille, chaque vue garde le sien.
     pub fn category(&self, category: &str) -> CategoryStyle {
         let (style, category) = self.resolve(category);
         style
