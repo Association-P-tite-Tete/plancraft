@@ -413,3 +413,33 @@ fn propriete_somme_des_pieces() {
         assert!((sum - expected).abs() < 1e-3, "{sum} ≠ {expected}");
     }
 }
+
+/// Murs tracés à la souris : coordonnées non rondes (bruit de conversion pixel → mm, un
+/// dix-millième de mm) et murs très légèrement de biais. Ni pièce fantôme autour de la maison,
+/// ni cloison qui laisse passer une pièce d'un côté à l'autre (trouvé par l'essai S26.3).
+#[test]
+fn coordonnees_tracees_a_la_souris() {
+    let mut t = T::new();
+    let l0 = t.l0.clone();
+    t.run(
+        "wall.create",
+        json!({"level_id": l0, "closed": true, "points": [
+            [-0.00015154601215, -0.00015154601215],
+            [9999.999848453988, -0.00015154601215],
+            [10000.000606184036, 7999.999848453952],
+            [0.00060618403586, 7999.999962113489]]}),
+    );
+    let rooms = t.run("room.list", json!({}))["rooms"].clone();
+    assert_eq!(rooms.as_array().unwrap().len(), 1, "{rooms}");
+    assert_eq!(rooms[0]["polygon"].as_array().unwrap().len(), 1);
+    assert!((region_area(&rooms[0]["polygon"]) - 9800.0 * 7800.0).abs() < 1.0);
+    // Cloison accrochée aux axes des murs, comme l'outil Cloison la pose.
+    t.run(
+        "partition.create",
+        json!({"level_id": l0, "points": [
+            [5999.999696907977, -0.00015154601214817376],
+            [5999.999696907977, 7999.9999621134975]]}),
+    );
+    let rooms = t.run("room.list", json!({}))["rooms"].clone();
+    assert_eq!(rooms.as_array().unwrap().len(), 2, "{rooms}");
+}
