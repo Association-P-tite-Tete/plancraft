@@ -37,6 +37,7 @@ pub mod slabs;
 pub mod stairs;
 pub mod sun;
 pub mod temporary;
+pub mod transform;
 pub mod view3d;
 
 use i_overlay::core::fill_rule::FillRule;
