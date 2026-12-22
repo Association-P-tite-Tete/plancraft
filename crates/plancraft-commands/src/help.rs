@@ -20,16 +20,29 @@ pub const ONLINE: &str = "https://plancraft.ptitetete.org";
 /// Langue des pages quand la langue demandée n'a pas la page (REQ-03).
 pub const FALLBACK_LANG: &str = "fr";
 
-/// Page d'aide d'un panneau de l'application (REQ-05). Les panneaux déclarés par S24.2 s'y
-/// ajouteront avec leur déclaration.
+/// Page d'aide des zones fixes de la fenêtre (REQ-05). Les panneaux déclarés de S24.2
+/// (`data/ui/panels.json`) portent la leur dans leur déclaration (`help_id`).
 pub const PANEL_HELP: &[(&str, &str)] = &[
     ("toolbar", "guide.start"),
     ("rail", "guide.start"),
     ("side", "guide.walls"),
     ("status", "guide.start"),
     ("compare", "guide.export"),
-    ("help", "guide.index"),
 ];
+
+/// Page d'aide d'un panneau : zone fixe, sinon panneau déclaré.
+pub fn panel_help_id(panel: &str) -> Option<&str> {
+    PANEL_HELP
+        .iter()
+        .find(|(p, _)| *p == panel)
+        .map(|(_, h)| *h)
+        .or_else(|| {
+            crate::ui_layout::declared()
+                .iter()
+                .find(|p| p.id == panel)
+                .map(|p| p.help_id.as_str())
+        })
+}
 
 /// Page d'aide d'un outil : celle de son métier, sauf exceptions (REQ-05).
 pub fn tool_help_id(t: &ToolSpec) -> &'static str {
@@ -113,10 +126,8 @@ pub fn resolve(id: &str) -> Option<&'static str> {
         return TOOLS.iter().find(|t| t.id == tool).map(tool_help_id);
     }
     if let Some(panel) = id.strip_prefix("panel:") {
-        return PANEL_HELP
-            .iter()
-            .find(|(p, _)| *p == panel)
-            .map(|(_, h)| *h);
+        let h = panel_help_id(panel)?;
+        return pages().find(|p| p.help_id == h).map(|p| p.help_id);
     }
     if let Some(command) = id.strip_prefix("command:") {
         // Première page, dans l'ordre du sommaire, qui cite la commande.
@@ -365,14 +376,91 @@ impl Query<Workspace> for HelpTopic {
                 .at("/id")
         };
         let help_id = resolve(&input.id).ok_or_else(not_found)?;
-        let lang = language(input.language.as_deref());
-        let p = page(help_id, lang).ok_or_else(not_found)?;
-        Ok(TopicOutput {
-            help_id: p.help_id.to_owned(),
-            title: p.title.to_owned(),
-            html: render(&p, lang),
-            url: url(&p),
-            language: p.lang.to_owned(),
+        topic(help_id, input.language.as_deref()).ok_or_else(not_found)
+    }
+}
+
+/// Page `help_id` rendue dans la langue demandée, sinon en français.
+fn topic(help_id: &str, language_tag: Option<&str>) -> Option<TopicOutput> {
+    let lang = language(language_tag);
+    let p = page(help_id, lang)?;
+    Some(TopicOutput {
+        help_id: p.help_id.to_owned(),
+        title: p.title.to_owned(),
+        html: render(&p, lang),
+        url: url(&p),
+        language: p.lang.to_owned(),
+    })
+}
+
+// --- help.context -----------------------------------------------------------------------------
+
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ContextInput {
+    /// Panneau qui a le focus (identifiant déclaré ou zone fixe), s'il y en a un.
+    #[serde(default)]
+    pub panel: Option<String>,
+    /// Langue de l'interface (`fr` par défaut).
+    #[serde(default)]
+    pub language: Option<String>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ContextOutput {
+    /// Sujet retenu : `tool:<outil>`, `panel:<panneau>` ou `guide.index`.
+    pub topic: String,
+    #[serde(flatten)]
+    pub page: TopicOutput,
+}
+
+/// `help.context` (REQ-02, F1) : aide de l'outil actif, sinon du panneau qui a le focus, sinon
+/// le sommaire.
+pub struct HelpContext;
+impl CommandInfo for HelpContext {
+    type Input = ContextInput;
+    type Output = ContextOutput;
+    const NAME: &'static str = "help.context";
+    const SUMMARY_KEY: &'static str = "help-context-summary";
+    const ERRORS: &'static [&'static str] = &["help_not_found"];
+    const EXAMPLES: &'static [Example] = &[Example {
+        input: r#"{"panel": "help"}"#,
+        output: r##"{"help_id": "guide.index", "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n", "language": "fr", "title": "Guide utilisateur", "topic": "panel:help", "url": "https://plancraft.ptitetete.org/guide/"}"##,
+    }];
+}
+
+/// Sujet de l'aide contextuelle : outil actif (hors sélection), panneau, sommaire.
+pub fn context_topic(ws: &Workspace, panel: Option<&str>) -> String {
+    if let Some(t) = ws
+        .active_tool
+        .as_ref()
+        .filter(|t| t.tool != crate::active_tool::SELECT)
+    {
+        if resolve(&format!("tool:{}", t.tool)).is_some() {
+            return format!("tool:{}", t.tool);
+        }
+    }
+    if let Some(p) = panel.filter(|p| resolve(&format!("panel:{p}")).is_some()) {
+        return format!("panel:{p}");
+    }
+    INDEX.to_owned()
+}
+
+/// Page d'accueil du guide (sommaire).
+pub const INDEX: &str = "guide.index";
+
+impl Query<Workspace> for HelpContext {
+    fn run(&self, input: ContextInput, ws: &Workspace) -> Result<ContextOutput, CommandError> {
+        let topic_id = context_topic(ws, input.panel.as_deref());
+        let help_id = resolve(&topic_id).unwrap_or(INDEX);
+        let page = topic(help_id, input.language.as_deref()).ok_or_else(|| {
+            CommandError::new("help_not_found")
+                .param("id", topic_id.clone())
+                .at("/panel")
+        })?;
+        Ok(ContextOutput {
+            topic: topic_id,
+            page,
         })
     }
 }
@@ -463,7 +551,8 @@ impl Query<Workspace> for HelpSearch {
 
 pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(HelpTopic)?;
-    reg.register_query(HelpSearch)
+    reg.register_query(HelpSearch)?;
+    reg.register_query(HelpContext)
 }
 
 /// `help_id` des pages, par langue (contrôle de correspondance, REQ-05).

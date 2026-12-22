@@ -94,6 +94,58 @@ fn req05_correspondance_complete() {
             assert!(list.contains(id), "panneau {panel} : {id} absent ({lang})");
         }
     }
+    // Panneaux déclarés (S24.2) : leur `help_id` existe dans chaque langue.
+    for p in plancraft_commands::ui_layout::declared() {
+        for (lang, list) in &ids {
+            assert!(
+                list.contains(&p.help_id.as_str()),
+                "panneau déclaré {} : {} absent ({lang})",
+                p.id,
+                p.help_id
+            );
+        }
+        let out = run("help.topic", json!({"id": format!("panel:{}", p.id)})).unwrap();
+        assert_eq!(out["help_id"], p.help_id.as_str());
+    }
+}
+
+/// REQ-02 : F1 ouvre l'aide de l'outil actif, sinon du panneau qui a le focus, sinon le
+/// sommaire (`help.context`).
+#[test]
+fn req02_aide_du_contexte() {
+    let reg = registry();
+    let mut ws = Workspace::new(Arc::new(TestEnv));
+    let ctx =
+        |ws: &mut Workspace, input: Value| reg.execute("help.context", input, ws).unwrap().output;
+
+    // Rien d'actif : sommaire, même avec un panneau inconnu.
+    let out = ctx(&mut ws, json!({}));
+    assert_eq!(out["topic"], "guide.index");
+    assert_eq!(out["help_id"], "guide.index");
+    assert_eq!(
+        ctx(&mut ws, json!({"panel": "absent"}))["topic"],
+        "guide.index"
+    );
+
+    // Panneau qui a le focus.
+    let out = ctx(&mut ws, json!({"panel": "sheets"}));
+    assert_eq!(out["topic"], "panel:sheets");
+    assert_eq!(out["help_id"], "guide.sheets");
+
+    // L'outil actif passe avant le panneau ; la sélection ne compte pas.
+    reg.execute("tool.set", json!({"tool": "select"}), &mut ws)
+        .unwrap();
+    assert_eq!(
+        ctx(&mut ws, json!({"panel": "sheets"}))["topic"],
+        "panel:sheets"
+    );
+    reg.execute("tool.set", json!({"tool": "wall"}), &mut ws)
+        .unwrap();
+    let out = ctx(&mut ws, json!({"panel": "sheets", "language": "en"}));
+    assert_eq!(out["topic"], "tool:wall");
+    assert_eq!(out["help_id"], "guide.walls");
+    assert_eq!(out["language"], "en");
+    assert!(out["html"].as_str().unwrap().contains("<h2>"));
 }
 
 /// REQ-06 : la recherche « cote » met la page de cotation en tête, avec un extrait.

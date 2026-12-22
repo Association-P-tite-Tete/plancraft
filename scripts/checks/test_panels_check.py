@@ -27,6 +27,8 @@ class Repo:
         for lang in panels_check.LOCALES:
             for f in (ROOT / "crates/plancraft-i18n/locales" / lang).glob("*.ftl"):
                 self.copy(str(f.relative_to(ROOT)))
+            for f in (ROOT / panels_check.GUIDE / lang).glob("*.md"):
+                self.copy(str(f.relative_to(ROOT)))
 
     def copy(self, rel):
         (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -56,7 +58,7 @@ class PanelsCheck(unittest.TestCase):
     def test_req03_composant_absent(self):
         self.repo.edit(
             lambda d: d["panels"].append(
-                {"id": "foo", "component": "foo", "icon": "plus", "slot": "right", "mode": "simple", "refresh": []}
+                {"id": "foo", "component": "foo", "icon": "plus", "slot": "right", "mode": "simple", "refresh": [], "help_id": "guide.index"}
             )
         )
         errors = panels_check.check(self.repo.root)
@@ -76,6 +78,22 @@ class PanelsCheck(unittest.TestCase):
         self.assertTrue(any("champ `extra` inconnu" in e for e in errors), errors)
         self.assertTrue(any("en double" in e for e in errors), errors)
 
+
+    def test_s25_4_help_id_absent_du_guide(self):
+        def change(d):
+            d["panels"][0]["help_id"] = "guide.absent"
+
+        self.repo.edit(change)
+        errors = panels_check.check(self.repo.root)
+        self.assertTrue(any("help_id `guide.absent`" in e for e in errors), errors)
+
+    def test_s25_4_help_id_obligatoire(self):
+        def change(d):
+            del d["panels"][0]["help_id"]
+
+        self.repo.edit(change)
+        errors = panels_check.check(self.repo.root)
+        self.assertTrue(any("help_id" in e for e in errors), errors)
 
 if __name__ == "__main__":
     unittest.main()

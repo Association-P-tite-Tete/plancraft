@@ -118,6 +118,7 @@
     "guide.restore": "simple",
     "history.begin_group": "simple",
     "history.end_group": "simple",
+    "help.context": "simple",
     "help.search": "simple",
     "help.topic": "simple",
     "history.list": "simple",

@@ -3553,6 +3553,13 @@ HTML à la construction : l'aide s'affiche sans réseau et un agent peut la lire
 - Erreurs : `invalid_input` (texte vide, limite hors 1..20)
 - Story : S25.4
 
+## help.context
+
+- En bref : entrée `{panel?, language?}` ; sortie `{topic, help_id, title, html, url, language}` : la page de `help.topic` et le sujet retenu
+- Ordre (touche F1) : outil actif (`tool.get`, hors `select`), sinon le panneau qui a le focus (zone fixe ou panneau déclaré de `data/ui/panels.json`, champ `help_id`), sinon le sommaire `guide.index`
+- Un panneau inconnu ne fait pas d'erreur : le sommaire est rendu
+- Story : S25.4
+
 # Domaine sample : Projet d'exemple
 
 Le projet d'exemple (`assets/samples/maison-plain-pied.plancraft`) est une maison de plain-pied

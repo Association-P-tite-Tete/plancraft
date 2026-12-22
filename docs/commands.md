@@ -67,7 +67,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Types de planchers (`floortype.*`) | [`floortype.create`](#floortypecreate), [`floortype.delete`](#floortypedelete), [`floortype.list`](#floortypelist) |
 | Charpente (`framing.*`) | [`framing.bom`](#framingbom), [`framing.delete`](#framingdelete), [`framing.generate`](#framinggenerate), [`framing.update`](#framingupdate) |
 | Repères de construction (`guide.*`) | [`guide.create`](#guidecreate), [`guide.delete`](#guidedelete), [`guide.list`](#guidelist), [`guide.restore`](#guiderestore) |
-| Aide (`help.*`) | [`help.search`](#helpsearch), [`help.topic`](#helptopic) |
+| Aide (`help.*`) | [`help.context`](#helpcontext), [`help.search`](#helpsearch), [`help.topic`](#helptopic) |
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
@@ -3973,8 +3973,59 @@ HTML à la construction : l'aide s'affiche sans réseau et un agent peut la lire
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `help.context` | read | Renvoie la page d'aide du contexte (touche F1) : celle de l'outil actif, sinon du panneau qui a le focus, sinon le sommaire du guide. |
 | `help.search` | read | Cherche dans le guide embarqué et renvoie au plus 20 pages classées, avec un extrait. |
 | `help.topic` | read | Renvoie en HTML la page du guide d'un outil, d'un panneau, d'une commande ou d'un identifiant d'aide, dans la langue de l'interface (sinon en français). |
+
+### `help.context`
+
+**read** : Renvoie la page d'aide du contexte (touche F1) : celle de l'outil actif, sinon du panneau qui a le focus, sinon le sommaire du guide.
+
+- En bref : entrée `{panel?, language?}` ; sortie `{topic, help_id, title, html, url, language}` : la page de `help.topic` et le sujet retenu
+- Ordre (touche F1) : outil actif (`tool.get`, hors `select`), sinon le panneau qui a le focus (zone fixe ou panneau déclaré de `data/ui/panels.json`, champ `help_id`), sinon le sommaire `guide.index`
+- Un panneau inconnu ne fait pas d'erreur : le sommaire est rendu
+- Story : S25.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `language` | texte ou `null` | non | Langue de l'interface (`fr` par défaut). |
+| `panel` | texte ou `null` | non | Panneau qui a le focus (identifiant déclaré ou zone fixe), s'il y en a un. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `help_id` | texte | oui |  |
+| `html` | texte | oui | Page en HTML, sans script, captures intégrées. |
+| `language` | texte | oui | Langue de la page renvoyée. |
+| `title` | texte | oui |  |
+| `topic` | texte | oui | Sujet retenu : `tool:<outil>`, `panel:<panneau>` ou `guide.index`. |
+| `url` | texte | oui | Même page dans le guide en ligne. |
+
+Erreurs : `command_not_found`, `help_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --command help.context '{"panel":"help"}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "help_id": "guide.index",
+  "html": "<p>Le guide suit les tâches d'un projet, de la création à l'export. Chaque page cite les commandes utilisées : elles sont aussi accessibles en ligne de commande et à un assistant IA.</p>\n<ol>\n<li><a href=\"help:guide.start\">Démarrer</a></li>\n<li><a href=\"help:guide.walls\">Tracer des murs</a></li>\n<li><a href=\"help:guide.openings\">Portes et fenêtres</a></li>\n<li><a href=\"help:guide.rooms\">Pièces et surfaces</a></li>\n<li><a href=\"help:guide.dimensions\">Coter le plan</a></li>\n<li><a href=\"help:guide.levels\">Niveaux</a></li>\n<li><a href=\"help:guide.electrical\">Électricité</a></li>\n<li><a href=\"help:guide.plumbing\">Plomberie</a></li>\n<li><a href=\"help:guide.kitchen\">Cuisine</a></li>\n<li><a href=\"help:guide.sheets\">Mettre en page</a></li>\n<li><a href=\"help:guide.export\">Exporter</a></li>\n<li><a href=\"help:guide.assistant\">Assistant IA</a></li>\n</ol>\n<p class=\"help-online\"><a href=\"https://plancraft.ptitetete.org/guide/\">Lire cette page en ligne</a></p>\n",
+  "language": "fr",
+  "title": "Guide utilisateur",
+  "topic": "panel:help",
+  "url": "https://plancraft.ptitetete.org/guide/"
+}
+```
+
+Schéma : [`commands/help.context.schema.json`](commands/help.context.schema.json)
 
 ### `help.search`
 
@@ -12802,6 +12853,14 @@ Sortie de la commande :
         "sheet.list",
         "view.list"
       ],
+      "slot": "right"
+    },
+    {
+      "component": "help",
+      "icon": "search",
+      "id": "help",
+      "name": "Aide",
+      "refresh": [],
       "slot": "right"
     }
   ]

@@ -10,6 +10,7 @@
 pub mod commandbar;
 pub mod gesture;
 pub mod handles;
+pub mod help;
 pub mod inspector;
 pub mod journal;
 pub mod lang;
@@ -274,6 +275,8 @@ pub struct Desktop {
     hover: Vec<ProjectId>,
     /// Fichiers survolés pendant un glisser-déposer (S25.9) : clé du texte de la zone de dépôt.
     dropping: Option<&'static str>,
+    /// Page demandée au panneau Aide par F1 (S25.4).
+    help: help::HelpRequest,
 }
 
 /// Tracés par-dessus la vue du navigateur (S14.2), en pixels du canevas.
@@ -330,6 +333,7 @@ impl Desktop {
             summaries,
             hover: Vec::new(),
             dropping: None,
+            help: Default::default(),
             lang,
             doc: None,
             log: Arc::default(),
