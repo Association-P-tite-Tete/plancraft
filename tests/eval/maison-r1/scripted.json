@@ -316,6 +316,34 @@
        "verge_overhang": 200,
        "roof_id": "${uuid:toit}"
       }
+     },
+     {
+      "command": "material.create",
+      "input": {
+       "material_id": "tuile_terre_cuite",
+       "name": "Tuile terre cuite",
+       "family": "tile",
+       "color": "#b4593c"
+      }
+     },
+     {
+      "command": "material.create",
+      "input": {
+       "material_id": "porte_peinte",
+       "name": "Porte bois peinte",
+       "family": "wood",
+       "color": "#4f6b5c"
+      }
+     },
+     {
+      "command": "material.apply",
+      "input": {
+       "target": {
+        "kind": "object",
+        "id": "${uuid:toit}"
+       },
+       "material_id": "tuile_terre_cuite"
+      }
      }
     ]
    },
@@ -446,7 +474,8 @@
        "offset": 1200,
        "width": 900,
        "height": 2150,
-       "kind": "swing"
+       "kind": "swing",
+       "opening_id": "${uuid:porte-entree}"
       }
      },
      {
@@ -564,6 +593,16 @@
        "height": 1250,
        "sill": 900,
        "kind": "single"
+      }
+     },
+     {
+      "command": "material.apply",
+      "input": {
+       "target": {
+        "kind": "object",
+        "id": "${uuid:porte-entree}"
+       },
+       "material_id": "porte_peinte"
       }
      }
     ]
@@ -2907,11 +2946,11 @@
        "line": [
         [
          3500,
-         -2400
+         -1550
         ],
         [
          3500,
-         8900
+         8050
         ]
        ],
        "look": "left",
@@ -2927,11 +2966,11 @@
        "line": [
         [
          6300,
-         -2400
+         -1550
         ],
         [
          6300,
-         8900
+         8050
         ]
        ],
        "look": "right",
@@ -2985,7 +3024,7 @@
       "command": "sheet.create",
       "input": {
        "name": "Plan coté Cave",
-       "format": "A3",
+       "format": "A2",
        "orientation": "landscape",
        "sheet_id": "${uuid:f-cave}"
       }
@@ -2996,10 +3035,10 @@
        "sheet_id": "${uuid:f-cave}",
        "view_id": "${uuid:v-cave}",
        "rect_mm": [
-        15,
-        62,
-        390,
-        225
+        101,
+        75,
+        392,
+        330
        ],
        "scale": "1:50"
       }
@@ -3027,7 +3066,7 @@
       "command": "sheet.create",
       "input": {
        "name": "Plan coté RDC",
-       "format": "A3",
+       "format": "A2",
        "orientation": "landscape",
        "sheet_id": "${uuid:f-rdc}"
       }
@@ -3038,10 +3077,10 @@
        "sheet_id": "${uuid:f-rdc}",
        "view_id": "${uuid:v-rdc}",
        "rect_mm": [
-        15,
-        62,
-        390,
-        225
+        101,
+        75,
+        392,
+        330
        ],
        "scale": "1:50"
       }
@@ -3069,7 +3108,7 @@
       "command": "sheet.create",
       "input": {
        "name": "Plan coté R+1",
-       "format": "A3",
+       "format": "A2",
        "orientation": "landscape",
        "sheet_id": "${uuid:f-r1}"
       }
@@ -3080,10 +3119,10 @@
        "sheet_id": "${uuid:f-r1}",
        "view_id": "${uuid:v-r1}",
        "rect_mm": [
-        15,
-        62,
-        390,
-        225
+        101,
+        75,
+        392,
+        330
        ],
        "scale": "1:50"
       }
@@ -3469,6 +3508,20 @@
       }
      },
      {
+      "command": "legend.create",
+      "input": {
+       "view_id": "${uuid:f-fac}",
+       "categories": [
+        "materials"
+       ],
+       "point": [
+        410,
+        200
+       ],
+       "size_mm": 2.5
+      }
+     },
+     {
       "command": "sheet.create",
       "input": {
        "name": "Coupes",
@@ -3796,6 +3849,20 @@
       }
      },
      {
+      "command": "legend.create",
+      "input": {
+       "view_id": "${uuid:f-a0}",
+       "categories": [
+        "materials"
+       ],
+       "point": [
+        1040,
+        280
+       ],
+       "size_mm": 2.5
+      }
+     },
+     {
       "command": "schedule.create",
       "input": {
        "category": "rooms",
@@ -3808,7 +3875,10 @@
       "input": {
        "category": "doors",
        "schedule_id": "${uuid:nom-doors}",
-       "name": "Portes"
+       "name": "Portes",
+       "numbering": {
+        "pattern": "P{level}{n:02}"
+       }
       }
      },
      {
@@ -3816,7 +3886,10 @@
       "input": {
        "category": "windows",
        "schedule_id": "${uuid:nom-windows}",
-       "name": "Fenêtres"
+       "name": "Fenêtres",
+       "numbering": {
+        "pattern": "F{level}{n:02}"
+       }
       }
      },
      {
@@ -4065,14 +4138,14 @@
        "view_id": "${uuid:p-r1}",
        "rect_mm": [
         860,
-        345,
+        335,
         145,
-        145
+        155
        ],
        "scale": "1:20",
        "center": [
         6750,
-        1150
+        700
        ]
       }
      },
@@ -4083,14 +4156,14 @@
        "view_id": "${uuid:p-rdc}",
        "rect_mm": [
         1015,
-        345,
+        335,
         155,
-        145
+        155
        ],
        "scale": "1:20",
        "center": [
         6900,
-        1150
+        700
        ]
       }
      },
@@ -4241,6 +4314,69 @@
       "${uuid:f-a0}",
       "${uuid:f-a0b}"
      ]
+    }
+   },
+   {
+    "tool": "render.image",
+    "input": {
+     "path": "${out}/vue-3d-avant.png",
+     "width_px": 2400,
+     "height_px": 1500,
+     "watermark": true,
+     "camera": {
+      "position": [
+       -7000,
+       -11000,
+       6500
+      ],
+      "target": [
+       4000,
+       3000,
+       2200
+      ],
+      "fov_deg": 45
+     }
+    }
+   },
+   {
+    "tool": "render.image",
+    "input": {
+     "path": "${out}/vue-3d-arriere.png",
+     "width_px": 2400,
+     "height_px": 1500,
+     "watermark": true,
+     "camera": {
+      "position": [
+       16000,
+       17500,
+       7500
+      ],
+      "target": [
+       4000,
+       3500,
+       2200
+      ],
+      "fov_deg": 45
+     }
+    }
+   },
+   {
+    "propose": "Notice descriptive",
+    "steps": [
+     {
+      "command": "description.generate",
+      "input": {
+       "phase": "projected",
+       "language": "fr"
+      }
+     }
+    ]
+   },
+   {
+    "tool": "description.export",
+    "input": {
+     "path": "${out}/notice-descriptive.docx",
+     "format": "docx"
     }
    },
    {

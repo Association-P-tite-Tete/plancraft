@@ -54,5 +54,6 @@ Mets les vues en page avec un cartouche et exporte les fichiers du tableau « Do
 cahier des charges dans `${out}`, avec ces noms exacts. Titres des feuilles : « Plan coté Cave »,
 « Plan coté RDC », « Plan coté R+1 », « Plan électrique », « Schéma unifilaire », « Plan de
 plomberie », « Élévations de cuisine », « Façades », « Coupes », « Plan de masse »,
-« Dossier 1 : architecture » et « Dossier 2 : réseaux ». Pose les légendes d'électricité et d'eau,
-et montre les réseaux sur les plans et les coupes techniques.
+« Dossier 1 : architecture » et « Dossier 2 : réseaux ». Pose les légendes d'électricité, d'eau et de
+matériaux, numérote les portes et les fenêtres, et montre les réseaux sur les plans et les coupes
+techniques.

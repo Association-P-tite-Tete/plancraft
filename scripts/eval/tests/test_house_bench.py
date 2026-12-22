@@ -60,7 +60,7 @@ class Donnees(unittest.TestCase):
             ids,
             {
                 "plan-cave", "plan-rdc", "plan-etage", "electricite", "schema", "plomberie", "cuisine",
-                "facades", "coupes", "masse", "a0", "ifc",
+                "facades", "coupes", "masse", "a0", "vue-avant", "vue-arriere", "descriptif", "ifc",
             },
         )
         commands = {c["command"] for c in case["criteres"]}
@@ -124,6 +124,11 @@ class Mesures(unittest.TestCase):
             self.assertFalse(bench.deliverable(spec, out)["passed"])
             (out / "m.ifc").write_text("ISO-10303-21;\n")
             self.assertTrue(bench.deliverable(spec, out)["passed"])
+            image = {"id": "vue", "label": "Vue", "fichier": "v.png"}
+            (out / "v.png").write_text("rien")
+            self.assertFalse(bench.deliverable(image, out)["passed"])
+            (out / "v.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+            self.assertTrue(bench.deliverable(image, out)["passed"])
 
 
 @unittest.skipUnless(READY, "plancraft-cli, poppler-utils ou validateurs IFC absents")

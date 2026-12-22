@@ -217,6 +217,10 @@ def page_size_mm(path):
     return [round(float(v) / PT_PER_MM, 1) for v in m.groups()]
 
 
+# Premiers octets des livrables ni PDF ni IFC.
+SIGNATURES = {".png": b"\x89PNG\r\n\x1a\n", ".docx": b"PK\x03\x04"}
+
+
 def deliverable(spec, out):
     """Présence, format et texte d'un livrable (REQ-04)."""
     path = out / spec["fichier"]
@@ -233,6 +237,9 @@ def deliverable(spec, out):
             lost = [t for t in spec.get("textes", []) if t not in text]
             if lost:
                 return {**row, "error": "texte absent : " + ", ".join(lost)}
+        elif path.suffix in SIGNATURES:
+            if not path.read_bytes().startswith(SIGNATURES[path.suffix]):
+                return {**row, "error": f"fichier {path.suffix} illisible"}
         elif not path.read_text(encoding="utf-8", errors="replace").startswith("ISO-10303-21;"):
             return {**row, "error": "en-tête STEP absent"}
     except Exception as e:  # fichier illisible : livrable non conforme
