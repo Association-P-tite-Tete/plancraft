@@ -23,7 +23,7 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 | Maquette imprimable (STL, 3MF) (`print3d`) | STL binaire ; 3MF Core 1.3 | écriture | partiel | .stl .3mf | manifold3d (booléens) ; écrivains du projet | MIT OR Apache-2.0 | S12.17 |
 | Projet au format ouvert SH3D (`sh3d`) | format ouvert (archive ZIP et Home.xml) | lecture | partiel | .sh3d | zip, quick-xml | MIT | S12.6 |
 | Nuage de points E57 (`e57`) | ASTM E2807 | lecture | prévu | .e57 | e57 | MIT | S12.7 |
-| Exigences d'information IDS (`ids`) | IDS 1.0 | lecture | prévu | .ids | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.12 |
+| Exigences d'information IDS (`ids`) | IDS 1.0 | lecture | complet | .ids | quick-xml, regex | MIT | S12.12 |
 | USDZ (réalité augmentée) (`usdz`) | USDZ (USDA texte, UsdPreviewSurface) | écriture | partiel | .usdz | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.14 |
 
 ## Manques des formats partiels

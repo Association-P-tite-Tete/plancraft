@@ -1495,5 +1495,6 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(ElecCircuitAssign)?;
     reg.register_mutation(ElecCircuitUnassign)?;
     reg.register_query(ElecCircuitList)?;
+    crate::elec_bom::register(reg)?;
     Ok(())
 }

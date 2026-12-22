@@ -686,6 +686,12 @@
       "story": "S22.1"
     },
     {
+      "name": "ifc.validate",
+      "check": "example",
+      "reason": "Lit un fichier IDS : les exemples sont rejoués sans système de fichiers.",
+      "story": "S12.12"
+    },
+    {
       "name": "import.dxf",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
