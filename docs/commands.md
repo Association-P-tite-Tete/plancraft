@@ -4467,7 +4467,7 @@ Sortie de la commande :
     {
       "excerpt": "Ajouter un niveau Un projet commence avec un rez-de-chaussée. Ajoutez un étage ou un sous-sol avec level.create : hauteur d'étage et épaisseur de plancher se règlent…",
       "help_id": "guide.levels",
-      "score": 10,
+      "score": 11,
       "title": "Niveaux"
     }
   ]
@@ -6187,7 +6187,7 @@ Schéma : [`commands/level.create.schema.json`](commands/level.create.schema.jso
 **write** : Supprime un niveau et, avec force, les objets qu'il contient.
 
 - En bref : entrée `{doc, level_id, force?}` ; sortie `{}` ; inverse : `level.create` avec le même identifiant
-- Erreurs : `doc_not_found`, `level_not_found`, `level_not_empty` (murs, planchers, trémies, escaliers ou appareils électriques posés sur le niveau, sauf `force`)
+- Erreurs : `doc_not_found`, `level_not_found`, `level_not_empty` (murs, planchers, trémies, escaliers ou appareils électriques posés sur le niveau, sauf `force`), `last_level` (seul niveau du projet, S24.6)
 - Story : S01.4
 
 Entrée :
@@ -6202,7 +6202,7 @@ Sortie :
 
 Aucun champ.
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_empty`, `level_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `last_level`, `level_not_empty`, `level_not_found`.
 
 Schéma : [`commands/level.delete.schema.json`](commands/level.delete.schema.json)
 
@@ -13453,6 +13453,17 @@ Sortie de la commande :
       "name": "Journal",
       "refresh": [
         "history.list"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "levels",
+      "icon": "levels",
+      "id": "levels",
+      "name": "Niveaux et calques",
+      "refresh": [
+        "level.list",
+        "layer.list"
       ],
       "slot": "right"
     },

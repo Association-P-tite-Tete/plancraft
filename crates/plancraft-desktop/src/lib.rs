@@ -65,6 +65,8 @@ pub const UI_PREFIXES: &[&str] = &[
     "status-",
     "log-",
     "panel-",
+    "levels-",
+    "layers-",
     "views-",
     "sheet-editor-",
     "mode-",
