@@ -255,9 +255,10 @@ pub(crate) fn layer_key(category: &str) -> &str {
         "section_cut" | "section_marker" | "section_thin" => "section",
         "slab_opening" => "slab",
         "annotation_mark" => "annotation",
+        "defect_mark" => "defect",
         "takeoff_area" | "takeoff_length" | "takeoff_label" => "takeoff",
         "height_threshold" => "room",
-        "site_building" => "parcel",
+        "site_building" | "siteplan_building" | "site_feature" | "site_network" => "parcel",
         other => other,
     }
 }
@@ -389,6 +390,65 @@ fn page(
     Ok(runs.order)
 }
 
+/// Page de texte et d'images ajoutée après les feuilles (rapport de visite, S21.3).
+pub struct ExtraPage<'a> {
+    /// Format `[largeur, hauteur]` en mm.
+    pub size: [f64; 2],
+    /// Marge droite : une ligne plus longue que la largeur utile rapetisse.
+    pub margin: f64,
+    /// Lignes `(texte, x, y de la ligne de base, hauteur des capitales)` en mm, y vers le haut.
+    pub lines: Vec<(String, f64, f64, f64)>,
+    /// Images `(octets encodés, [x, y, largeur, hauteur])` en mm : seuls leurs pixels sont
+    /// intégrés, sans leurs métadonnées (EXIF, GPS).
+    pub images: Vec<(&'a [u8], [f64; 4])>,
+}
+
+/// Une page de texte (traits doublés du texte sélectionnable) et d'images.
+fn text_page(doc: &mut Document, sh: &Shared<'_>, extra: &ExtraPage<'_>) -> Result<(), PdfError> {
+    let [w, h] = extra.size;
+    let settings = PageSettings::from_wh((w * PT_PER_MM) as f32, (h * PT_PER_MM) as f32)
+        .ok_or_else(|| PdfError(format!("format de page invalide : {w} × {h} mm")))?;
+    let mut page = doc.start_page_with(settings);
+    let mut surface = page.surface();
+    let k = PT_PER_MM as f32;
+    surface.push_transform(&Transform::from_row(
+        k,
+        0.0,
+        0.0,
+        -k,
+        0.0,
+        (h * PT_PER_MM) as f32,
+    ));
+    for (bytes, rect) in &extra.images {
+        draw_logo(&mut surface, bytes, *rect, sh.dpi);
+    }
+    let mut lines = extra.lines.clone();
+    // Une ligne trop longue rapetisse pour tenir dans la largeur utile.
+    for (text, x, _, size) in &mut lines {
+        let room = w - extra.margin - *x;
+        let natural = crate::text::width(text, *size);
+        if natural > room && room > 0.0 {
+            *size *= room / natural;
+        }
+    }
+    let mut painter = PdfPainter {
+        surface: &mut surface,
+    };
+    for (text, x, y, size) in &lines {
+        for stroke in crate::text::strokes(text, [*x, *y], *size, crate::text::Align::Left) {
+            painter.stroke(&stroke, false, 0.18, [0, 0, 0, 255]);
+        }
+    }
+    for (text, x, y, size) in &lines {
+        let anchor = crate::text::anchor_points(text, [*x, *y], *size, crate::text::Align::Left);
+        draw_text(&mut surface, &sh.font, &sh.face, text, &anchor);
+    }
+    surface.pop();
+    surface.finish();
+    page.finish();
+    Ok(())
+}
+
 /// Format des pages d'attributions (A4 portrait), en mm.
 const ATTRIBUTION_PAGE: [f64; 2] = [210.0, 297.0];
 /// Marge des pages d'attributions, en mm.
@@ -426,22 +486,9 @@ fn attribution_pages(
     let none = serde_json::Map::new();
     let title = plancraft_commands::i18n::translate(language, "pdf-attributions-title", &none);
     let intro = plancraft_commands::i18n::translate(language, "pdf-attributions-intro", &none);
-    let [w, h] = ATTRIBUTION_PAGE;
+    let h = ATTRIBUTION_PAGE[1];
     let mut pages = 0;
     for chunk in credits.chunks(ATTRIBUTIONS_PER_PAGE) {
-        let settings = PageSettings::from_wh((w * PT_PER_MM) as f32, (h * PT_PER_MM) as f32)
-            .ok_or_else(|| PdfError(format!("format de page invalide : {w} × {h} mm")))?;
-        let mut page = doc.start_page_with(settings);
-        let mut surface = page.surface();
-        let k = PT_PER_MM as f32;
-        surface.push_transform(&Transform::from_row(
-            k,
-            0.0,
-            0.0,
-            -k,
-            0.0,
-            (h * PT_PER_MM) as f32,
-        ));
         let mut lines: Vec<(String, f64, f64, f64)> = Vec::new();
         let mut y = h - ATTRIBUTION_MARGIN - ATTRIBUTION_TITLE_MM;
         lines.push((title.clone(), ATTRIBUTION_MARGIN, y, ATTRIBUTION_TITLE_MM));
@@ -455,30 +502,16 @@ fn attribution_pages(
             lines.push((second, ATTRIBUTION_MARGIN + 5.0, y, ATTRIBUTION_TEXT_MM));
             y -= 3.0 * ATTRIBUTION_TEXT_MM;
         }
-        // Une ligne trop longue (source) rapetisse pour tenir dans la largeur utile.
-        for (text, x, _, size) in &mut lines {
-            let room = w - ATTRIBUTION_MARGIN - *x;
-            let natural = crate::text::width(text, *size);
-            if natural > room {
-                *size *= room / natural;
-            }
-        }
-        let mut painter = PdfPainter {
-            surface: &mut surface,
-        };
-        for (text, x, y, size) in &lines {
-            for stroke in crate::text::strokes(text, [*x, *y], *size, crate::text::Align::Left) {
-                painter.stroke(&stroke, false, 0.18, [0, 0, 0, 255]);
-            }
-        }
-        for (text, x, y, size) in &lines {
-            let anchor =
-                crate::text::anchor_points(text, [*x, *y], *size, crate::text::Align::Left);
-            draw_text(&mut surface, &sh.font, &sh.face, text, &anchor);
-        }
-        surface.pop();
-        surface.finish();
-        page.finish();
+        text_page(
+            doc,
+            sh,
+            &ExtraPage {
+                size: ATTRIBUTION_PAGE,
+                margin: ATTRIBUTION_MARGIN,
+                lines,
+                images: Vec::new(),
+            },
+        )?;
         pages += 1;
     }
     Ok(pages)
@@ -493,6 +526,18 @@ pub fn write(
     options: &PdfOptions,
     progress: &mut dyn FnMut(usize) -> Result<(), PdfError>,
 ) -> Result<Vec<u8>, PdfError> {
+    write_with(p, sheets, logo, options, &[], progress)
+}
+
+/// Comme [`write`], avec les pages `extra` après les feuilles (avant les attributions).
+pub fn write_with(
+    p: &Project,
+    sheets: &[&Sheet],
+    logo: Option<&[u8]>,
+    options: &PdfOptions,
+    extra: &[ExtraPage<'_>],
+    progress: &mut dyn FnMut(usize) -> Result<(), PdfError>,
+) -> Result<Vec<u8>, PdfError> {
     let mut settings = SerializeSettings::default();
     if options.pdfa {
         settings.configuration = ConfigurationBuilder::new()
@@ -502,9 +547,15 @@ pub fn write(
     }
     let mut doc = Document::new_with(settings);
     let [y, mo, d, hh, mi, ss] = options.date;
-    let mut meta = Metadata::new()
-        .title(options.title.clone())
-        .description(options.subject.clone())
+    let mut meta = Metadata::new();
+    // Export anonymisé (S11.9/REQ-04) : ni titre ni sujet.
+    if !options.title.is_empty() {
+        meta = meta.title(options.title.clone());
+    }
+    if !options.subject.is_empty() {
+        meta = meta.description(options.subject.clone());
+    }
+    meta = meta
         .creator("PlanCraft".into())
         .producer("PlanCraft".into())
         .language(options.language.clone())
@@ -537,6 +588,10 @@ pub fn write(
         let layers = options.layers.then_some(&mut keys);
         groups.push(page(&mut doc, p, sheet, &shared, layers)?);
         progress(i + 1)?;
+    }
+    for page in extra {
+        text_page(&mut doc, &shared, page)?;
+        groups.push(Vec::new());
     }
     for _ in 0..attribution_pages(&mut doc, p, &shared, &options.language)? {
         groups.push(Vec::new());
@@ -772,6 +827,10 @@ pub struct ExportPdfInput {
     /// PDF/A-2b (archivage).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pdfa: Option<bool>,
+    /// Export anonymisé (S11.9) : nom, adresses, téléphone, courriel et références cadastrales
+    /// du client remplacés par des libellés neutres ; métadonnées sans titre, sujet ni auteur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anonymize: Option<bool>,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -781,6 +840,9 @@ pub struct ExportPdfOutput {
     /// licence à attribution (S14.4/REQ-11).
     pub pages: usize,
     pub bytes: u64,
+    /// Export anonymisé : champs personnels retirés (`export.anonymize_preview`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub removed_fields: Option<Vec<String>>,
 }
 
 fn invalid(path: &str, detail: &str) -> CommandError {
@@ -792,7 +854,7 @@ fn invalid(path: &str, detail: &str) -> CommandError {
 }
 
 /// Date `[année, mois, jour, heure, minute, seconde]` d'un horodatage ISO 8601.
-fn date_parts(ts: &str) -> [u16; 6] {
+pub(crate) fn date_parts(ts: &str) -> [u16; 6] {
     let n = |a: usize, b: usize, d: u16| ts.get(a..b).and_then(|s| s.parse().ok()).unwrap_or(d);
     [
         n(0, 4, 2026),
@@ -824,7 +886,9 @@ impl CommandInfo for ExportPdf {
 impl Query<Workspace> for ExportPdf {
     fn run(&self, input: ExportPdfInput, ws: &Workspace) -> Result<ExportPdfOutput, CommandError> {
         let d = ws.doc(&input.doc)?;
-        let p = &d.project;
+        let anonymize = input.anonymize.unwrap_or(false);
+        let anonymized = anonymize.then(|| plancraft_commands::anonymize::anonymize(&d.project));
+        let p = anonymized.as_ref().map_or(&d.project, |(q, _)| q);
         let sheets: Vec<&Sheet> = match &input.sheet_ids {
             Some(ids) => ids
                 .iter()
@@ -849,13 +913,22 @@ impl Query<Workspace> for ExportPdf {
         let options = PdfOptions {
             image_dpi: input.image_dpi.unwrap_or(DEFAULT_IMAGE_DPI),
             pdfa: input.pdfa.unwrap_or(false),
-            title: p.name.clone(),
+            title: if anonymize {
+                String::new()
+            } else {
+                p.name.clone()
+            },
             author: p
                 .info
                 .designer
                 .as_ref()
-                .and_then(|d| d.company_name.clone()),
-            subject: tr("export-pdf-subject", &p.name),
+                .and_then(|d| d.company_name.clone())
+                .filter(|_| !anonymize),
+            subject: if anonymize {
+                String::new()
+            } else {
+                tr("export-pdf-subject", &p.name)
+            },
             language: p.language.clone(),
             date: date_parts(&ws.now().0),
             layers: input.layers.unwrap_or(false),
@@ -894,6 +967,7 @@ impl Query<Workspace> for ExportPdf {
             path: input.path,
             pages: total + attribution_page_count(p, &options.language),
             bytes: bytes.len() as u64,
+            removed_fields: anonymized.map(|(_, r)| r),
         })
     }
 }

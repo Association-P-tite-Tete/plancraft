@@ -545,6 +545,98 @@ fn apply(m: &Mat4, p: [f32; 3]) -> [f32; 3] {
     out
 }
 
+/// Analyse et valide un glTF. Le validateur de `gltf-json` 1.4.1 lit l'accesseur `POSITION` d'une
+/// primitive avant d'avoir contrôlé son indice et panique s'il est hors limites (trouvé par le
+/// fuzzing, S26.2) : les indices d'accesseurs des primitives sont contrôlés ici avant lui.
+fn parse_gltf(bytes: &[u8]) -> Result<gltf::Gltf, MeshError> {
+    let invalid = |e: gltf::Error| MeshError::Invalid(e.to_string());
+    let g = gltf::Gltf::from_slice_without_validation(bytes).map_err(invalid)?;
+    let json = g.document.into_json();
+    let n = json.accessors.len();
+    for mesh in &json.meshes {
+        for prim in &mesh.primitives {
+            let out_of_range = prim
+                .attributes
+                .values()
+                .chain(prim.targets.iter().flatten().flat_map(|t| {
+                    [&t.positions, &t.normals, &t.tangents]
+                        .into_iter()
+                        .flatten()
+                }))
+                .chain(prim.indices.iter())
+                .any(|i| i.value() >= n);
+            if out_of_range {
+                return Err(MeshError::Invalid("accessor_out_of_range".into()));
+            }
+        }
+    }
+    // `Image::source` déballe `uri` (image sans `bufferView`) ou `mimeType` (image dans un
+    // `bufferView`) sans que le validateur les ait exigés : une image sans l'un ni l'autre fait
+    // paniquer la lecture (trouvé par le fuzzing nocturne).
+    let image_ok = |i: &gltf::json::Image| match i.buffer_view {
+        Some(_) => i.mime_type.is_some(),
+        None => i.uri.is_some(),
+    };
+    if !json.images.iter().all(image_ok) {
+        return Err(MeshError::Invalid("image_source".into()));
+    }
+    let document = gltf::Document::from_json(json).map_err(invalid)?;
+    Ok(gltf::Gltf {
+        document,
+        blob: g.blob,
+    })
+}
+
+/// Refuse les types d'accesseurs que les lecteurs de `gltf` ne savent pas lire : ils
+/// paniquent (`unreachable!`) sur un type d'index ou de coordonnées de texture invalide.
+fn check_reader_types(p: &gltf::Primitive<'_>) -> Result<(), MeshError> {
+    use gltf::accessor::{DataType, Dimensions};
+    let bad = |what: &str| Err(MeshError::Invalid(format!("{what}_accessor_type")));
+    // Pas plus petit qu'un élément, ou accesseur vide : les itérateurs de `gltf` paniquent
+    // (`split_at`, `count - 1`).
+    let layout_ok = |a: &gltf::Accessor<'_>| {
+        let elem = a.size();
+        let stride_ok = |v: Option<gltf::buffer::View<'_>>, size: usize| {
+            v.and_then(|v| v.stride()).is_none_or(|s| s >= size)
+        };
+        a.count() > 0
+            && stride_ok(a.view(), elem)
+            && a.sparse().is_none_or(|sp| {
+                sp.count() > 0
+                    && stride_ok(Some(sp.values().view()), elem)
+                    && stride_ok(Some(sp.indices().view()), sp.indices().index_type().size())
+            })
+    };
+    for (_, a) in p.attributes() {
+        if !layout_ok(&a) {
+            return Err(MeshError::Invalid("accessor_layout".into()));
+        }
+    }
+    if p.indices().is_some_and(|a| !layout_ok(&a)) {
+        return Err(MeshError::Invalid("accessor_layout".into()));
+    }
+    if let Some(a) = p.indices() {
+        if a.dimensions() != Dimensions::Scalar
+            || !matches!(a.data_type(), DataType::U8 | DataType::U16 | DataType::U32)
+        {
+            return bad("indices");
+        }
+    }
+    if let Some(a) = p.get(&gltf::Semantic::Positions) {
+        if a.dimensions() != Dimensions::Vec3 || a.data_type() != DataType::F32 {
+            return bad("position");
+        }
+    }
+    if let Some(a) = p.get(&gltf::Semantic::TexCoords(0)) {
+        if a.dimensions() != Dimensions::Vec2
+            || !matches!(a.data_type(), DataType::U8 | DataType::U16 | DataType::F32)
+        {
+            return bad("texcoord");
+        }
+    }
+    Ok(())
+}
+
 /// Lit un glTF (.glb, ou .gltf JSON) ; `resolve` lit un fichier voisin (tampon, image) par son
 /// URI relative. Les maillages des nœuds de la scène par défaut sont mis à plat dans leur repère
 /// monde : un nœud par instance de maillage.
@@ -552,7 +644,7 @@ pub fn read_gltf(
     bytes: &[u8],
     resolve: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Result<Model3, MeshError> {
-    let g = gltf::Gltf::from_slice(bytes).map_err(|e| MeshError::Invalid(e.to_string()))?;
+    let g = parse_gltf(bytes)?;
     let mut buffers: Vec<Vec<u8>> = Vec::new();
     for b in g.buffers() {
         let data = match b.source() {
@@ -656,6 +748,7 @@ pub fn read_gltf(
                 if p.mode() != gltf::mesh::Mode::Triangles {
                     continue;
                 }
+                check_reader_types(&p)?;
                 let reader = p.reader(|b| buffers.get(b.index()).map(Vec::as_slice));
                 let Some(pos) = reader.read_positions() else {
                     continue;

@@ -339,7 +339,53 @@ fn cut_parts(p: &Project, a: Point, b: Point, frame: &Frame, stairs: &[StairSoli
     for level in &p.levels {
         roofs(p, level, a, b, frame, &mut cut);
     }
+    for level in &p.levels {
+        drop_ceilings(p, level, a, b, &span, &mut cut);
+    }
     cut
+}
+
+/// Faux plafonds et coffrages coupés (S04.6/REQ-05) : bandes de leur épaisseur ou de leur
+/// section, en plaque de plâtre (ou matériau du faux plafond).
+fn drop_ceilings(
+    p: &Project,
+    level: &Level,
+    a: Point,
+    b: Point,
+    span: &dyn Fn([f64; 2]) -> [f64; 2],
+    out: &mut Cut,
+) {
+    use crate::dropceiling::{boxing_bands, boxing_z, polygon_of};
+    for d in &level.drop_ceilings {
+        let z0 = level.elevation + d.height;
+        let material = d
+            .type_id
+            .clone()
+            .unwrap_or_else(|| "plasterboard".to_owned());
+        for iv in inside_intervals(a, b, polygon_of(level, d)) {
+            let u = span(iv);
+            if u[1] - u[0] < MIN_PART {
+                continue;
+            }
+            let r = [u[0], z0, u[1], z0 + d.thickness];
+            rect_lines(r, d.id, &mut out.lines);
+            out.part(r, Some(material.clone()), d.id);
+        }
+    }
+    for bx in &level.boxings {
+        let [z0, z1] = boxing_z(p, level, bx);
+        for band in boxing_bands(bx) {
+            for iv in inside_intervals(a, b, std::slice::from_ref(&band)) {
+                let u = span(iv);
+                if u[1] - u[0] < MIN_PART {
+                    continue;
+                }
+                let r = [u[0], level.elevation + z0, u[1], level.elevation + z1];
+                rect_lines(r, bx.id, &mut out.lines);
+                out.part(r, Some("plasterboard".to_owned()), bx.id);
+            }
+        }
+    }
 }
 
 /// Toitures coupées d'un niveau (S15.4/REQ-09) : chaque pan traversé donne une bande inclinée
