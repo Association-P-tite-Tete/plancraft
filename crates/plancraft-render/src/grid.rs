@@ -26,7 +26,52 @@ fn blend(img: &mut Image, x: i64, y: i64, rgba: [u8; 4], alpha: f64) {
     }
 }
 
+/// Accroche visée par un outil de cote (S24.10/REQ-02).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnchorMark {
+    /// Extrémité ou coin : carré.
+    End,
+    /// Milieu : triangle.
+    Middle,
+    /// Centre d'un objet : cercle.
+    Center,
+    /// Point libre : croix.
+    Free,
+}
+
+impl AnchorMark {
+    /// Tracé du symbole autour du pixel `c`.
+    pub fn lines(self, c: [f64; 2]) -> Vec<Vec<[f64; 2]>> {
+        let r = 6.0;
+        let at = |dx: f64, dy: f64| [c[0] + dx, c[1] + dy];
+        match self {
+            AnchorMark::End => vec![vec![at(-r, -r), at(r, -r), at(r, r), at(-r, r), at(-r, -r)]],
+            AnchorMark::Middle => vec![vec![at(0.0, -r), at(r, r), at(-r, r), at(0.0, -r)]],
+            AnchorMark::Center => vec![(0..=24)
+                .map(|i| {
+                    let a = f64::from(i) * std::f64::consts::TAU / 24.0;
+                    at(r * a.cos(), r * a.sin())
+                })
+                .collect()],
+            AnchorMark::Free => vec![vec![at(-r, 0.0), at(r, 0.0)], vec![at(0.0, -r), at(0.0, r)]],
+        }
+    }
+}
+
+/// Couleur des marques d'accroche : celle du métier Cotation.
+pub fn anchor_rgba() -> [u8; 4] {
+    token("trade.dimensions")
+}
+
 impl PlanFrame {
+    /// Marque de l'accroche visée au point `p` (S24.10/REQ-02).
+    pub fn draw_anchor_mark(&mut self, mark: AnchorMark, p: Point) {
+        let c = self.to_screen(p);
+        for l in mark.lines(c) {
+            draw_polyline(&mut self.image, &l, 1.5, anchor_rgba());
+        }
+    }
+
     /// Grille au pas `step_mm`, traits trop serrés masqués : le pas affiché est multiplié par
     /// 10 jusqu'à `GRID_MIN_PX` pixels d'écart (REQ-06). Rend le pas dessiné.
     pub fn draw_grid(&mut self, step_mm: f64) -> Option<f64> {

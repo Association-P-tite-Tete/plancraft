@@ -180,6 +180,12 @@ impl Desktop {
             self.sheet_pointer(&pane, local, click)?;
             return Ok(true);
         }
+        if matches!(pane.tab.kind, ViewKind::Section | ViewKind::Elevation)
+            && matches!(self.tool(), crate::Tool::Annotate(_))
+        {
+            self.annotate_elsewhere(&pane, px, click)?;
+            return Ok(true);
+        }
         if click && pane.tab.kind == ViewKind::View3d {
             let doc = self.doc_or_err()?;
             let hit = self.execute(

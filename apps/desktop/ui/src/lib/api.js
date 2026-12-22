@@ -21,6 +21,9 @@ export const api = {
   setTool: (name) => backend.call("ui_set_tool", { name }),
   setToolParam: (name, value) => backend.call("ui_set_tool_param", { name, value }),
   typeLength: (text) => backend.call("ui_type_length", { text }),
+  /** Champ de texte en place (S24.10) : texte validé, ou abandon. */
+  annotationText: (text) => backend.call("ui_annotation_text", { text }),
+  cancelText: () => backend.call("ui_cancel_text"),
   applyTool: () => backend.call("ui_apply_tool"),
   setMode: (mode) => backend.call("ui_set_mode", { mode }),
   setLevel: (levelId) => backend.call("ui_set_level", { levelId }),

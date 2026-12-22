@@ -6,9 +6,12 @@
   import ContextMenu from "../../shared/ui/context/ContextMenu.svelte";
   import App from "../../desktop/ui/src/App.svelte";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
+  import InlineText from "../../shared/ui/annotate/InlineText.svelte";
   import { focusedPanel } from "../../shared/ui/help/help.js";
 
-  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles } = $props();
+  let { backend, strings, gpu, files, projects = [], onopenstored, ondropfiles, status = null } = $props();
+  /** Champ de texte en place (S24.10) : posé au point cliqué de la vue. */
+  let inline = $derived(status?.inline_text);
   let t = $derived(translator(strings));
 
   let host = $state();
@@ -29,10 +32,11 @@
   const dpr = () => window.devicePixelRatio || 1;
   const at = (e) => [e.offsetX * dpr(), e.offsetY * dpr()];
 
-  function act(name, args) {
+  async function act(name, args) {
     try {
-      error = null;
-      backend.call(name, args);
+      // Un simple survol n'efface pas le message d'un clic refusé (S24.10/REQ-08).
+      if (args?.kind !== "move") error = null;
+      await backend.call(name, args);
     } catch (e) {
       error = e?.message ?? String(e);
     }
@@ -84,6 +88,16 @@
 
   function closeMenu() {
     menu = null;
+    canvas.focus();
+  }
+  // Double-clic (S24.10/REQ-12) : texte visé ouvert en édition.
+  function dblclick(e) {
+    if (e.button !== 0) return;
+    const p = at(e);
+    act("web_double_click", { x: p[0], y: p[1] });
+  }
+  function closeText(name, args) {
+    act(name, args);
     canvas.focus();
   }
   function wheel(e) {
@@ -139,6 +153,11 @@
       return;
     }
     if (mod || e.altKey || typing(document.activeElement)) return;
+    // Tab pendant la pose d'une cote linéaire : orientation (S24.10/REQ-06), pas le focus.
+    if (e.key === "Tab") {
+      if (document.activeElement !== canvas || status?.command_bar?.hint !== "dimension-hint-tab") return;
+      e.preventDefault();
+    }
     act("web_key", { key: e.key });
   }
 
@@ -278,9 +297,22 @@
       onpointerup={pointerup}
       onpointercancel={() => act("web_pointer", { kind: "cancel", x: 0, y: 0 })}
       onwheel={wheel}
+      ondblclick={dblclick}
       oncontextmenu={(e) => e.preventDefault()}
     ></canvas>
     <canvas bind:this={overlay} class="overlay" aria-hidden="true"></canvas>
+    {#if inline}
+      {#key inline.text}
+        <div class="inline" style:left="{inline.at[0] / dpr()}px" style:top="{inline.at[1] / dpr()}px">
+          <InlineText
+            value={inline.text}
+            {t}
+            submit={(text) => closeText("ui_annotation_text", { text })}
+            cancel={() => closeText("ui_cancel_text")}
+          />
+        </div>
+      {/key}
+    {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if dropping}<div class="dropzone" data-dropzone>{dropping}</div>{/if}
     {#if dropErrors.length}
@@ -332,6 +364,7 @@
   .view { grid-area: view; position: relative; overflow: hidden; min-width: 0; min-height: 0; }
   .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
   .overlay { pointer-events: none; }
+  .inline { position: absolute; z-index: 2; transform: translateY(-50%); }
   .nogpu { position: absolute; inset: auto 0 auto 0; top: 40%; text-align: center; z-index: 1; color: var(--warn); font-weight: 600; }
   .side { grid-area: side; min-height: 0; overflow: hidden; }
   .status { grid-area: status; }

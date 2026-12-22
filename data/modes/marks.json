@@ -50,6 +50,7 @@
     "diagnostic.list": "simple",
     "diagnostic.restore": "simple",
     "diagnostic.update": "simple",
+    "dimension.anchor_at": "simple",
     "dimension.auto": "simple",
     "dimension.auto_style": "simple",
     "dimension.create": "advanced",
