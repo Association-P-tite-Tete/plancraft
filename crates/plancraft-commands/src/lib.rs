@@ -126,6 +126,7 @@ pub mod slab_opening;
 pub mod snap;
 pub mod spreadsheet;
 pub mod stair;
+pub mod sun;
 pub mod surface;
 pub mod table_export;
 pub mod takeoff;

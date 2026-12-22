@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Place le projet sur la carte : latitude, longitude et fuseau horaire (déduit du lieu si absent).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_location"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "lat": {
+        "description": "Latitude en degrés, de -90 à 90 (nord positif).",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "lon": {
+        "description": "Longitude en degrés, de -180 à 180 (est positif).",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "timezone": {
+        "description": "Fuseau horaire IANA (`Europe/Paris`) ; par défaut celui du lieu (France et outre-mer),\nsinon le fuseau théorique de la longitude.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "lat",
+      "lon"
+    ],
+    "title": "LocationInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "lat": {
+        "format": "double",
+        "type": "number"
+      },
+      "lon": {
+        "format": "double",
+        "type": "number"
+      },
+      "timezone": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "lat",
+      "lon",
+      "timezone"
+    ],
+    "title": "LocationOutput",
+    "type": "object"
+  },
+  "title": "site.set_location"
+}

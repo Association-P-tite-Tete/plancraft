@@ -726,6 +726,8 @@ pub fn registry() -> Registry<Workspace> {
         .expect("export.anonymize_preview valide");
     reg.register_query(crate::export::ViewExport::new(Adapter::Auto))
         .expect("view.export valide");
+    reg.register_query(crate::sun_study::SunStudy::new(Adapter::Auto))
+        .expect("sun.study valide");
     reg.register_query(crate::hd::RenderImage::new(Adapter::Auto))
         .expect("render.image valide");
     reg.register_query(crate::hd::RenderPanorama::new(Adapter::Auto))
@@ -781,6 +783,7 @@ pub const DESKTOP_ONLY: &[&str] = &[
     "visit.report",
     "render.image",
     "render.panorama",
+    "sun.study",
     "variant.compare",
     "view.app",
     "view.export",
