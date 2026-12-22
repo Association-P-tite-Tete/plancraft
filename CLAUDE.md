@@ -23,6 +23,7 @@ Lire d'abord : `README.md`, `CONTRIBUTING.md` (règles clean-room), `docs/prd.md
 - Application navigateur : `cd apps/web && npm ci && npm run wasm && npm run build && npx playwright test` (wasm-bindgen-cli à la version du Cargo.lock)
 - Version de Rust fixée dans `rust-toolchain.toml` (installée automatiquement par rustup)
 - `cargo bench -p plancraft-bench` (banc de performance : ouverture de la maison de référence, trames plan et 3D de l'immeuble R+8, budgets ; job CI « Banc de performance »)
+- `cargo bench -p plancraft-bench --bench immeuble` (immeuble de 20 logements : édition, annulation, surfaces, métrés, contrôles, export PDF ; seuils dans `crates/plancraft-bench/seuils.toml`)
 - `cargo run -p plancraft-cli -- --help`
 - `cargo run -p plancraft-cli -- mcp` (serveur MCP local)
 
