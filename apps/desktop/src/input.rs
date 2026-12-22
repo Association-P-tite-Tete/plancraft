@@ -168,6 +168,7 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                         if let Some(v) = layout.pointer_in_view(p) {
                             st.left_down = true;
                             drop(st);
+                            focus_view(&self.app);
                             let r = self.shell.desktop().press(v);
                             self.report(r);
                             self.shell.refresh();
@@ -234,6 +235,10 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                 st.shift = m.shift_key();
             }
             TaoEvent::KeyboardInput { event: k, .. } if k.state == ElementState::Pressed => {
+                // Un panneau a le focus : la touche est la sienne (S14.14).
+                if panel_has_focus(&self.app) {
+                    return false;
+                }
                 let (ctrl, shift) = (st.ctrl, st.shift);
                 drop(st);
                 let edit = match &k.logical_key {
@@ -311,6 +316,37 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
         false
     }
 }
+
+/// Un panneau a le focus du clavier. Sous Linux, GTK donne aussi chaque touche à la fenêtre : sans
+/// ce contrôle, une flèche du relais clavier compterait deux fois et une lettre tapée dans un
+/// champ choisirait un outil. Ailleurs, la fenêtre ne reçoit que ses propres touches.
+#[cfg(target_os = "linux")]
+fn panel_has_focus(app: &AppHandle) -> bool {
+    use gtk::prelude::*;
+    app.get_window(crate::MAIN)
+        .and_then(|w| w.gtk_window().ok())
+        .is_some_and(|w| w.focused_widget().is_some())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn panel_has_focus(_: &AppHandle) -> bool {
+    false
+}
+
+/// Un clic dans la vue reprend le clavier aux panneaux.
+#[cfg(target_os = "linux")]
+fn focus_view(app: &AppHandle) {
+    use gtk::prelude::*;
+    if let Some(w) = app
+        .get_window(crate::MAIN)
+        .and_then(|w| w.gtk_window().ok())
+    {
+        w.set_focus(None::<&gtk::Widget>);
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn focus_view(_: &AppHandle) {}
 
 /// Fichiers déposés sur un panneau ou sur la fenêtre.
 pub fn dropped(app: &AppHandle, ev: &DragDropEvent) {
