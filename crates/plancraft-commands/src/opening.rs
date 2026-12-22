@@ -43,7 +43,7 @@ pub(crate) fn find(p: &Project, id: ProjectId) -> Option<(usize, usize, usize)> 
 }
 
 /// Intervalle occupé le long du mur : tableau et, pour une porte à galandage, son logement.
-fn footprint(o: &Opening) -> [f64; 2] {
+pub(crate) fn footprint(o: &Opening) -> [f64; 2] {
     let [a, b] = o.span();
     match plancraft_geom::pocket_span(o) {
         Some([c, d]) => [a.min(c), b.max(d)],

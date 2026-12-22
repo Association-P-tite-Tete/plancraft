@@ -170,7 +170,11 @@
       "tool-underlay-lock": "Lock underlay",
       "tool-underlay-opacity": "Opacity",
       "tool-wall": "Wall",
+      "tool-wall-extend": "Extend",
       "tool-wall-hint": "Click the wall points; Enter or Esc to finish, type a length to fix it.",
+      "tool-wall-join": "Join",
+      "tool-wall-offset": "Offset",
+      "tool-wall-split": "Split",
       "tool-wc": "WC",
       "tool-window": "Window",
       "tool-worktop": "Worktop"
@@ -347,7 +351,11 @@
       "tool-underlay-lock": "Verrouiller le fond de plan",
       "tool-underlay-opacity": "Opacité",
       "tool-wall": "Mur",
+      "tool-wall-extend": "Prolonger",
       "tool-wall-hint": "Cliquez les points du mur ; Entrée ou Échap pour finir, une longueur au clavier pour la fixer.",
+      "tool-wall-join": "Joindre",
+      "tool-wall-offset": "Décaler",
+      "tool-wall-split": "Scinder",
       "tool-wc": "WC",
       "tool-window": "Fenêtre",
       "tool-worktop": "Plan de travail"

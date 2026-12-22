@@ -40,6 +40,7 @@ pub mod sun;
 pub mod temporary;
 pub mod transform;
 pub mod view3d;
+pub mod wall_edit;
 
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::core::overlay_rule::OverlayRule;

@@ -85,7 +85,7 @@ describe("barre de commande (S14.10)", () => {
     const t = translator({ ...appState().strings, ...generated.fr.strings });
     const found = search(palettes.advanced, t, "por");
     expect(found.map((f) => f.command)).toContain("door.place");
-    expect(search(palettes.advanced, t, "wall.").map((f) => f.tool)).toEqual(["wall"]);
+    expect(search(palettes.advanced, t, "wall.").map((f) => f.tool)).toEqual(["wall", "wall-split", "wall-join", "wall-extend", "wall-offset"]);
     expect(search(palettes.advanced, t, "")).toEqual([]);
 
     const { container, backend } = mount();
