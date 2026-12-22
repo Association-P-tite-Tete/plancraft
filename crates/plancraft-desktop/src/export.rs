@@ -423,12 +423,13 @@ impl Desktop {
                         f.choices
                             .iter()
                             // Façade et coupe : choisies par leur nom (`view_id`) ; pas de vue 3D
-                            // en dessin vectoriel.
+                            // en dessin vectoriel, ni dans le navigateur (S14.22).
                             .filter(|c| {
                                 f.name != "view"
                                     || !matches!(c.value.as_str(), Some("elevation" | "section"))
                                         && (c.value != "3d"
-                                            || fixed.get("format") != Some(&json!("svg")))
+                                            || !cfg!(target_arch = "wasm32")
+                                                && fixed.get("format") != Some(&json!("svg")))
                             })
                             .map(|c| {
                                 let v = c
