@@ -97,6 +97,13 @@ pub struct Sheet {
     /// Tableau des indices (S11.2/REQ-06), du plus ancien au plus récent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub revisions: Vec<Revision>,
+    /// Suite des indices (S11.8/REQ-02) : lettres par défaut.
+    #[serde(default, skip_serializing_if = "RevisionScheme::is_default")]
+    pub revision_scheme: RevisionScheme,
+    /// Tables des révisions posées (S11.8/REQ-04). Sans table posée, le tableau des indices se
+    /// dessine au-dessus du cartouche (S11.2).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub revision_tables: Vec<RevisionTable>,
     /// Nomenclatures posées (S17.3/REQ-08), dans l'ordre de dessin.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tables: Vec<crate::SheetTable>,
@@ -116,18 +123,67 @@ pub struct SheetTitleblock {
     pub fields: BTreeMap<String, String>,
 }
 
-/// Indice de révision d'une feuille (S11.2/REQ-06).
+/// Indice de révision d'une feuille (S11.2/REQ-06, S11.8).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Revision {
-    /// Indice : `A`, `B`… `Z`, puis `AA`.
-    #[schemars(regex(pattern = r"^[A-Z]+$"))]
+    /// Indice : `A`, `B`… `Z`, puis `AA` ; ou `01`, `02`… selon la suite de la feuille.
+    #[schemars(regex(pattern = r"^([A-Z]+|[0-9]{2,})$"))]
     pub index: String,
     /// Date `AAAA-MM-JJ`.
     #[schemars(regex(pattern = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))]
     pub date: String,
-    /// Description de la modification.
+    /// Objet de la modification.
     pub description: String,
+    /// Auteur de la modification (S11.8/REQ-01).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+}
+
+/// Suite des indices de révision d'une feuille (S11.8/REQ-02).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RevisionScheme {
+    /// `A`, `B`… `Z`, `AA`…
+    #[default]
+    Letters,
+    /// `01`, `02`… `99`, `100`…
+    Numbers,
+}
+
+impl RevisionScheme {
+    pub fn is_default(&self) -> bool {
+        *self == Self::Letters
+    }
+
+    /// Indice de rang `n` (à partir de 0).
+    pub fn index(self, n: usize) -> String {
+        match self {
+            Self::Numbers => format!("{:02}", n + 1),
+            Self::Letters => {
+                let mut n = n + 1;
+                let mut out = Vec::new();
+                while n > 0 {
+                    n -= 1;
+                    out.push(b'A' + (n % 26) as u8);
+                    n /= 26;
+                }
+                out.reverse();
+                String::from_utf8(out).expect("lettres ASCII")
+            }
+        }
+    }
+}
+
+/// Table des révisions posée sur une feuille (S11.8/REQ-04), redessinée depuis les indices à
+/// chaque lecture.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RevisionTable {
+    /// Identifiant stable (UUID v7).
+    pub id: ProjectId,
+    /// Coin haut gauche de la table sur la feuille, en mm.
+    pub position_mm: [f64; 2],
 }
 
 impl Sheet {

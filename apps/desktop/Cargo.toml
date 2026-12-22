@@ -30,6 +30,8 @@ plancraft-render = { path = "../../crates/plancraft-render" }
 tauri = { version = "=2.13.0", features = ["unstable"] }
 tauri-runtime-wry = "=2.13.0"
 tauri-plugin-dialog = "=2.9.0"
+# Instance unique : un second lancement passe ses fichiers au premier (S25.9).
+tauri-plugin-single-instance = "=2.5.5"
 wgpu = "30.0.2"
 pollster = "1.0.3"
 serde = { version = "1.0.230", features = ["derive"] }

@@ -140,7 +140,15 @@ fn req04_grille_et_fond_transparent() {
 
 #[test]
 fn req08_liste_du_bureau_complete_dans_le_navigateur() {
-    assert_eq!(DESKTOP_ONLY, ["render.image", "render.panorama"]);
+    assert_eq!(
+        DESKTOP_ONLY,
+        [
+            "export.print3d",
+            "render.image",
+            "render.panorama",
+            "sun.study"
+        ]
+    );
     let names = registry().names();
     for n in [
         "export.pdf",
@@ -149,6 +157,10 @@ fn req08_liste_du_bureau_complete_dans_le_navigateur() {
         "view.render",
         "proposal.preview",
         "variant.compare",
+        "visit.report",
+        "dossier.generate",
+        "view.app",
+        "view.plan.pick",
     ] {
         assert!(names.contains(&n), "{n}");
     }

@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Compose le descriptif des travaux depuis le modèle, par niveau et par pièce (finitions, équipements, travaux), en gardant les paragraphes corrigés et en signalant ceux dont la source a changé.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "DescriptionPhase": {
+        "description": "Phase décrite.",
+        "oneOf": [
+          {
+            "const": "existing",
+            "description": "État avant travaux : objets existants, sans rubrique travaux.",
+            "type": "string"
+          },
+          {
+            "const": "projected",
+            "description": "État projeté, avec les travaux (démolitions, ouvrages neufs).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "language": {
+        "description": "Langue des phrases (`fr`, `en`) ; par défaut celle du descriptif, sinon du projet.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "phase": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DescriptionPhase"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "`projected` (par défaut, avec les travaux) ou `existing` (état avant travaux).",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "GenerateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "DescriptionRubric": {
+        "description": "Rubrique d'un paragraphe.",
+        "oneOf": [
+          {
+            "enum": [
+              "floor",
+              "walls",
+              "ceiling",
+              "equipment",
+              "works"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "empty",
+            "description": "Pièce sans finition ni travaux (REQ-07).",
+            "type": "string"
+          }
+        ]
+      },
+      "LevelSection": {
+        "properties": {
+          "level_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/$defs/RoomSection"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "level_id",
+          "name",
+          "rooms"
+        ],
+        "type": "object"
+      },
+      "ListedParagraph": {
+        "properties": {
+          "edited": {
+            "type": "boolean"
+          },
+          "paragraph_id": {
+            "type": "string"
+          },
+          "rubric": {
+            "$ref": "#/$defs/DescriptionRubric"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "paragraph_id",
+          "rubric",
+          "text",
+          "edited",
+          "stale"
+        ],
+        "type": "object"
+      },
+      "RoomSection": {
+        "properties": {
+          "name": {
+            "description": "Nom de la pièce ; pièce disparue : libellé neutre.",
+            "type": "string"
+          },
+          "paragraphs": {
+            "items": {
+              "$ref": "#/$defs/ListedParagraph"
+            },
+            "type": "array"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id",
+          "name",
+          "paragraphs"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "sections": {
+        "description": "Paragraphes par niveau et par pièce.",
+        "items": {
+          "$ref": "#/$defs/LevelSection"
+        },
+        "type": "array"
+      },
+      "stale": {
+        "description": "Paragraphes corrigés dont la source a changé : à relire (REQ-05).",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "sections",
+      "stale"
+    ],
+    "title": "GenerateOutput",
+    "type": "object"
+  },
+  "title": "description.generate"
+}

@@ -25,6 +25,7 @@ export const api = {
   setMode: (mode) => backend.call("ui_set_mode", { mode }),
   setLevel: (levelId) => backend.call("ui_set_level", { levelId }),
   setViewPhase: (phase) => backend.call("ui_set_view_phase", { phase }),
+  sheetPlace: (kind, id) => backend.call("ui_sheet_place", { kind, id }),
   setProperty: (field, value) => backend.call("ui_set_property", { field, value }),
   logRows: (from, to) => backend.call("ui_log_rows", { from, to }),
   journalRows: (from, to) => backend.call("ui_journal_rows", { from, to }),
@@ -39,5 +40,27 @@ export const api = {
   compareVariants: (variantIds, width, height) =>
     backend.call("ui_compare_variants", { variantIds, width, height }),
   replaceAll: (target, scope) => backend.call("ui_replace_all", { target, scope }),
+  prefs: () => backend.call("ui_prefs"),
+  setPref: (key, value) => backend.call("ui_set_pref", { key, value }),
+  resetPrefs: (keys) => backend.call("ui_reset_prefs", { keys }),
+  /** Appel générique d'un panneau (S24.2) : une commande du registre, sa sortie JSON. */
+  call: (command, args = {}) => backend.call("ui_call", { command, args }),
+  /** F1 (S25.4) : panneau Aide ouvert sur l'aide du contexte ; `panel` a le focus. */
+  help: (panel) => backend.call("ui_help", { panel: panel ?? null }),
+  /** Lien vers le guide publié en ligne (S25.4/REQ-08). */
+  openUrl: (url) => backend.call("ui_open_url", { url }),
   onRefresh: (handler) => backend.listen(REFRESH, handler),
+};
+
+/**
+ * Dialogue Exporter et imprimer (S24.16) : la coquille choisit le chemin (dialogue
+ * d'enregistrement du système, ou téléchargement dans le navigateur) et imprime.
+ */
+export const exporter = {
+  dialog: () => backend.call("ui_export_dialog"),
+  start: (request) => backend.call("ui_export", { request }),
+  status: () => backend.call("ui_export_status"),
+  cancel: () => backend.call("ui_export_cancel"),
+  print: (sheetIds) => backend.call("ui_print", { sheetIds }),
+  close: () => backend.call("ui_close_dialog"),
 };

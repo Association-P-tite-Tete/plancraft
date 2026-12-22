@@ -132,10 +132,10 @@ fn trace_d_un_mur_a_la_souris() {
     assert!(v.is_null());
 }
 
-/// S14.22/REQ-02, REQ-03, REQ-09 : export depuis la page, fichier écrit en mémoire du cœur pour
-/// le téléchargement, octets du bureau.
+/// S14.22/REQ-01 à REQ-03 : les commandes d'export sont dans le navigateur ; le fichier s'écrit
+/// en mémoire du cœur, où la page le lit pour le télécharger (dialogue S24.16).
 #[test]
-fn s14_22_export_depuis_la_page() {
+fn s14_22_exports_dans_le_navigateur() {
     let mut app = App::new("fr");
     app.call("ui_action", &json!({ "name": "new" })).unwrap();
     let doc = app.desktop().doc().unwrap().to_owned();
@@ -147,26 +147,153 @@ fn s14_22_export_depuis_la_page() {
             "thickness": 200 } }),
     )
     .unwrap();
-    let out = app.call("web_export", &json!({ "format": "dxf" })).unwrap();
-    assert_eq!(out["name"], "Nouveau_projet.dxf");
-    let dxf = app.file(out["path"].as_str().unwrap()).expect("DXF écrit");
-    // Même fichier que la commande du bureau.
-    app.call(
-        "web_execute",
-        &json!({ "name": "export.dxf", "input": { "doc": doc, "path": "/bureau.dxf" } }),
+    let mut export = |name: &str, input: Value| {
+        app.call("web_execute", &json!({ "name": name, "input": input }))
+            .map(|_| app.file(input["path"].as_str().unwrap()).expect("écrit"))
+    };
+    let dxf = export("export.dxf", json!({ "doc": doc, "path": "/plan.dxf" })).unwrap();
+    assert!(String::from_utf8_lossy(&dxf).contains("SECTION"));
+    let svg = export(
+        "view.export",
+        json!({ "doc": doc, "view": "plan", "format": "svg", "path": "/plan.svg" }),
     )
     .unwrap();
-    assert_eq!(dxf, app.file("/bureau.dxf").unwrap());
-    let out = app.call("web_export", &json!({ "format": "svg" })).unwrap();
-    let svg = app.file(out["path"].as_str().unwrap()).expect("SVG écrit");
     assert!(svg.starts_with(b"<?xml"));
-    let e = app
-        .call("web_export", &json!({ "format": "doc" }))
-        .unwrap_err();
-    assert_eq!(e.code, "invalid_input");
     // Projet sans feuille : le PDF est refusé par la commande, avec son code.
-    let e = app
-        .call("web_export", &json!({ "format": "pdf" }))
-        .unwrap_err();
+    let e = export("export.pdf", json!({ "doc": doc, "path": "/plan.pdf" })).unwrap_err();
     assert_eq!(e.code, "invalid_input");
+    // Le dialogue de S24.16 propose désormais ces formats.
+    let dialog = app.call("ui_export_dialog", &json!({})).unwrap().to_string();
+    for f in ["export.pdf", "export.dxf", "view.export"] {
+        assert!(dialog.contains(f), "{f} absent du dialogue");
+    }
+}
+
+/// S24.2/REQ-05 : `ui_call` du navigateur rend les mêmes sorties et les mêmes erreurs que celui
+/// du bureau, et l'état donne les panneaux déclarés et leur disposition.
+#[test]
+fn s24_2_req05_meme_appel_generique() {
+    use std::sync::Arc;
+    let mut app = App::new("fr-FR");
+    app.call("ui_action", &json!({ "name": "new" })).unwrap();
+    let web = app
+        .call("ui_call", &json!({ "command": "level.list", "args": {} }))
+        .unwrap();
+    let doc = app.call("web_document", &json!({})).unwrap();
+    let direct = app
+        .call(
+            "web_execute",
+            &json!({ "name": "level.list", "input": { "doc": doc } }),
+        )
+        .unwrap();
+    assert_eq!(web, direct);
+
+    let mut desktop = plancraft_desktop::Desktop::with_adapter(
+        Arc::new(plancraft_commands::SystemEnv::default()),
+        "fr",
+        plancraft_render::gpu::Adapter::Software,
+    );
+    desktop.new_project("Nouveau projet").unwrap();
+    let names = |v: &Value| -> Vec<String> {
+        v["levels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(
+        names(&desktop.ui_call("level.list", json!({})).unwrap()),
+        names(&web)
+    );
+
+    let args = json!({ "wall_id": "00000000-0000-0000-0000-000000000000" });
+    let e = app
+        .call(
+            "ui_call",
+            &json!({ "command": "wall.delete", "args": args }),
+        )
+        .unwrap_err();
+    let d = desktop.ui_call("wall.delete", args).unwrap_err();
+    assert_eq!((e.code, e.message), (d.code, d.message));
+
+    assert_eq!(
+        app.call("web_writes", &json!({ "command": "wall.create" }))
+            .unwrap(),
+        true
+    );
+    assert_eq!(
+        app.call("web_writes", &json!({ "command": "level.list" }))
+            .unwrap(),
+        false
+    );
+    let state = app.call("ui_state", &json!({})).unwrap();
+    assert_eq!(state["panels"][0]["id"], "inspector");
+    assert_eq!(state["layout"]["active"]["right"], "inspector");
+}
+
+/// S25.9/REQ-10 : le dépôt de fichiers du navigateur suit le parcours `file.open_any`.
+#[test]
+fn s25_9_depot_par_file_open_any() {
+    let corpus = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus");
+    let mut app = App::new("fr");
+    app.put_file(
+        "/appartement.plancraft",
+        std::fs::read(corpus.join("reference/appartement.plancraft")).unwrap(),
+    );
+    let out = app
+        .call("web_open_any", &json!({ "path": "/appartement.plancraft" }))
+        .unwrap();
+    assert_eq!(out["action"], "opened");
+    let doc = app.desktop().doc().unwrap().to_owned();
+    assert_eq!(out["doc"], doc.as_str());
+    app.put_file(
+        "/plan.png",
+        std::fs::read(corpus.join("pdf_underlay/imagemagick-plan.png")).unwrap(),
+    );
+    let out = app
+        .call("web_open_any", &json!({ "path": "/plan.png" }))
+        .unwrap();
+    assert_eq!(out["action"], "imported");
+    assert_eq!(out["command"], "underlay.import");
+    assert_eq!(app.desktop().doc(), Some(doc.as_str()));
+    app.put_file("/bruit.bin", vec![0, 200, 13, 7, 255, 1, 0, 9]);
+    let e = app
+        .call("web_open_any", &json!({ "path": "/bruit.bin" }))
+        .unwrap_err();
+    assert_eq!(e.code, "format_unknown");
+}
+
+/// S24.16/REQ-01, REQ-05 : le dialogue Exporter du navigateur liste les formats de ses
+/// commandes et écrit le fichier dans le cœur, que la page télécharge.
+#[test]
+fn s24_16_exporter_dans_le_navigateur() {
+    let mut app = App::new("fr");
+    app.call("ui_action", &json!({ "name": "new" })).unwrap();
+    let dialog = app.call("ui_export_dialog", &json!({})).unwrap();
+    let ids: Vec<&str> = dialog["formats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f["id"].as_str())
+        .collect();
+    assert!(ids.contains(&"gltf"), "{ids:?}");
+    let path = "/export/projet.glb";
+    let status = app
+        .call(
+            "ui_export_start",
+            &json!({ "request": { "format": "gltf", "path": path, "options": {} } }),
+        )
+        .unwrap();
+    // Dans le navigateur l'export se fait tout de suite ; hors navigateur (cet essai), en tâche.
+    let mut state = status["state"].clone();
+    for _ in 0..600 {
+        if state != "running" {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        state = app.call("ui_export_status", &json!({})).unwrap()["state"].clone();
+    }
+    assert_eq!(state, "done");
+    assert!(app.file(path).is_some_and(|b| b.starts_with(b"glTF")));
 }

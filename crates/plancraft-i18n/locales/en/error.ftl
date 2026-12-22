@@ -30,6 +30,8 @@ error-rule-not-found = Rule "{ $id }" does not exist.
 error-rule-missing-for-country = No rule "{ $id }" for country { $country } on { $date }.
 error-unsupported-schema = Unsupported schema: only IFC4 is written.
 error-lot-not-found = Lot "{ $lot_id }" does not exist.
+error-diagnostic-not-found = Diagnostic "{ $diagnostic_id }" does not exist.
+error-unknown-diagnostic-type = Diagnostic type "{ $type }" does not exist (asbestos, lead, termites, electrical, gas, dpe, risks, sanitation, measurement).
 error-shape-not-found = Takeoff shape "{ $shape_id }" does not exist.
 error-lot-number-taken = Lot number "{ $number }" is already taken.
 error-point-outside-room = The point is outside room "{ $room_id }".
@@ -43,11 +45,12 @@ error-layer-not-found = Layer "{ $layer_id }" does not exist.
 error-layer-protected = Layer "{ $layer }" is the default layer of a category: it cannot be deleted.
 error-layer-locked = Layer "{ $layer }" is locked: its objects cannot be modified.
 error-unknown-jurisdiction = No rule pack is loaded for jurisdiction "{ $jurisdiction }" (loaded packs: { $loaded }).
-error-unknown-language = Language "{ $language }" is not available for documents (languages: { $allowed }).
+error-unknown-language = Language "{ $language }" is not available (languages: { $allowed }).
 error-invalid-profile = Unknown regulatory profile: "{ $profile }". Allowed profiles: { $allowed }.
 error-invalid-date = Invalid date: "{ $date }". Expected format: YYYY-MM-DD.
 error-template-name-taken = A template named "{ $name }" already exists.
 error-template-not-found = Template "{ $template_id }" does not exist.
+error-sample-unavailable = The sample project is not available ({ $detail }).
 error-cancelled = The command was stopped on request.
 error-input-required = The user must confirm before the command is applied.
 error-confirmation-declined = The proposal was declined: the project is unchanged.
@@ -59,6 +62,10 @@ error-parcel-not-found = { $source ->
     [cadastre] No cadastral parcel matches “{ $query }”.
    *[other] The project has no parcel.
 }
+error-parcel-missing = The project has no parcel: draw it or import it from the cadastre before the site plan.
+error-invalid-location = Invalid location ({ $field }): latitude from -90 to 90°, longitude from -180 to 180°, known IANA time zone (for example Europe/Paris).
+error-location-missing = The project is not placed on the map: give its latitude and longitude before setting the sun.
+error-feature-not-found = Site element “{ $feature_id }” does not exist.
 error-cadastre-unreachable = The cadastre service ({ $service }) is not responding: check the Internet connection, then try again.
 error-invalid-length = Cannot read “{ $text }”: type a positive length or a simple calculation, such as 350-7 or 120/2.
 error-phase-not-applicable = Object "{ $object_id }" has no phase here: a room follows its walls, and a floor tied to a level or a room cannot be deleted.
@@ -127,6 +134,7 @@ error-edge-not-found = The roof has no side number { $edge_index }.
 error-dormer-not-found = Dormer "{ $dormer_id }" does not exist.
 error-dormer-out-of-plane = Dormer "{ $dormer_id }" goes beyond its roof plane.
 error-opening-out-of-plane = Roof window "{ $opening_id }" goes beyond its roof plane.
+error-framing-not-found = Framing "{ $framing_id }" does not exist.
 error-worktop-not-found = Worktop "{ $worktop_id }" does not exist.
 error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
 error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
@@ -163,9 +171,55 @@ error-invalid-value = Value "{ $value }" cannot be read: expected a number, an I
 error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was undone.
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
+error-invalid-thickness = Impossible wall thickness ({ $thickness } mm): each end must keep a positive thickness, at the foot and at the top once the batters are taken off.
+error-invalid-format = Invalid layout format: the piece dimensions must be positive ({ $w } × { $h } mm) and the joint zero or more ({ $joint } mm).
+error-layout-not-found = Room "{ $room_id }" has no floor layout.
+error-defect-not-found = Defect "{ $defect_id }" does not exist.
+error-unsupported-image = The file "{ $path }" is not a recognised image (PNG, JPEG, WebP, TIFF).
+error-paragraph-not-found = Paragraph "{ $paragraph_id }" does not exist in the description.
+error-revision-description-required = The revision description is empty: describe the change.
+error-revision-scheme-locked = Sheet "{ $sheet_id }" already has revisions in another scheme.
+error-zone-out-of-wall = The zone goes beyond the face of wall "{ $wall_id }" (length { $length } mm, height { $height } mm).
+error-walls-not-contiguous = Wall "{ $wall_id }" does not touch the previous one: a zone only continues across adjoining walls.
+error-zone-not-found = Wall covering zone "{ $zone_id }" does not exist.
+error-above-structural-ceiling = The suspended ceiling ({ $height } mm, { $thickness } mm thick) is above the structural ceiling ({ $structural } mm).
+error-ceiling-not-found = Suspended ceiling "{ $ceiling_id }" not found.
+error-boxing-not-found = Boxing "{ $boxing_id }" not found.
+error-invalid-path = Invalid path: at least two points, no zero-length segment.
 error-render-too-large = Render too large: { $width } × { $height } pixels requested, at most { $max_width } × { $max_height }.
 error-unknown-trade = Tool “{ $tool }” of command “{ $command }” declares an unknown trade: “{ $trade }”.
 error-unknown-icon = Tool “{ $tool }” of command “{ $command }” declares an icon missing from the manifest: “{ $icon }”.
 error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $command }”).
 error-tool-not-found = No tool “{ $tool }” in the registry.
+error-tool-gesture-invalid = The “{ $gesture }” gesture of tool “{ $tool }” does not find its fields in command “{ $command }”.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+error-last-level = Level "{ $name }" is the only one in the project: it cannot be deleted.
+error-help-not-found = No help page for “{ $id }”.
+
+error-export-too-large = The file would exceed { $max_bytes } bytes ({ $bytes } bytes), even with textures reduced to the smallest size.
+error-issue-not-found = Issue “{ $issue_id }” does not exist.
+error-viewpoint-not-found = Viewpoint “{ $viewpoint_id }” does not exist in this issue.
+error-invalid-bcf = Unreadable BCF file: { $detail }
+error-tab-not-found = The tab "{ $tab_id }" is not open.
+error-tab-not-closable = The plan tab cannot be closed.
+error-invalid-sh3d = Unreadable .sh3d file: { $detail }
+error-unknown-method = Method "{ $method }" does not exist in the project's pack (methods: { $allowed }).
+
+error-anchor-not-found = Dimension anchor “{ $field }” points to no object of the view.
+error-dimension-not-found = Dimension “{ $dimension_id }” does not exist.
+error-unsupported-view = View “{ $view }” cannot be exported as { $format }.
+
+# S25.10
+error-recovery-not-found = No recovery for project "{ $project_id }".
+error-recovery-unreadable = The project recovery cannot be read; it is kept in the folder "{ $folder }".
+
+# S25.9
+error-format-unknown = Unrecognized format for "{ $name }": this file can be neither opened nor imported.
+error-format-not-supported = "{ $name }" is in the { $format_id } format, which PlanCraft cannot read yet.
+
+# S25.2
+error-storage-failed = The preferences cannot be saved to "{ $path }".
+
+# S12.12
+error-invalid-ids = The IDS file does not conform to the IDS 1.0 schema ({ $detail }).
+error-invalid-ifc = The IFC file cannot be read at line { $line } ({ $detail }).

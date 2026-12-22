@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie une charpente : système, entraxe, portée des chevrons, sections.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "framing_not_found",
+    "invalid_input",
+    "no_exterior_walls"
+  ],
+  "input": {
+    "$defs": {
+      "FramingSystem": {
+        "description": "Système de charpente (S15.2).",
+        "oneOf": [
+          {
+            "const": "traditional",
+            "description": "Traditionnelle : sablières, faîtière, pannes intermédiaires, chevrons.",
+            "type": "string"
+          },
+          {
+            "const": "trusses",
+            "description": "Fermettes industrielles en W.",
+            "type": "string"
+          }
+        ]
+      },
+      "SectionInput": {
+        "additionalProperties": false,
+        "description": "Section saisie `{w_mm, h_mm}`.",
+        "properties": {
+          "h_mm": {
+            "format": "double",
+            "type": "number"
+          },
+          "w_mm": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "w_mm",
+          "h_mm"
+        ],
+        "type": "object"
+      },
+      "SectionsInput": {
+        "additionalProperties": false,
+        "description": "Sections saisies par type de pièce ; un type absent garde sa section.",
+        "properties": {
+          "bottom_chord": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hip": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "purlin": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rafter": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ridge": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top_chord": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trimmer": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "valley": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wall_plate": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "web": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "framing_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "purlin_span_mm": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "sections": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SectionsInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Sections à changer ; les autres sont gardées.",
+        "x-plancraft-mode": "simple"
+      },
+      "spacing_mm": {
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "system": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/FramingSystem"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "framing_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Résultat de création et de modification.",
+    "properties": {
+      "framing_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "members": {
+        "description": "Nombre de pièces calculées.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "warnings": {
+        "description": "`framing_not_sized` toujours (sections à faire valider par un professionnel) ;\n`framing_partial` si des travées n'ont pas reçu de fermette.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "framing_id",
+      "members",
+      "warnings"
+    ],
+    "title": "FramingOutput",
+    "type": "object"
+  },
+  "title": "framing.update"
+}

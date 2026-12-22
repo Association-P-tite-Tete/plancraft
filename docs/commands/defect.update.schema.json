@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Modifie un désordre : position, type, gravité, commentaire, photos ou direction de prise de vue.",
+  "errors": [
+    "asset_not_found",
+    "asset_too_large",
+    "command_not_found",
+    "defect_not_found",
+    "doc_not_found",
+    "file_not_found",
+    "invalid_input",
+    "io_error",
+    "unsupported_image"
+  ],
+  "input": {
+    "$defs": {
+      "DefectKind": {
+        "description": "Type de désordre.",
+        "oneOf": [
+          {
+            "const": "crack",
+            "description": "Fissure.",
+            "type": "string"
+          },
+          {
+            "const": "damp",
+            "description": "Humidité, infiltration, condensation.",
+            "type": "string"
+          },
+          {
+            "const": "alignment",
+            "description": "Défaut d'aplomb, de niveau ou de planéité.",
+            "type": "string"
+          },
+          {
+            "const": "mould",
+            "description": "Moisissures, champignons.",
+            "type": "string"
+          },
+          {
+            "const": "wood",
+            "description": "Insectes xylophages, pourriture du bois.",
+            "type": "string"
+          },
+          {
+            "const": "equipment",
+            "description": "Équipement défectueux (électricité, plomberie, chauffage).",
+            "type": "string"
+          },
+          {
+            "const": "other",
+            "description": "Autre.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "add_photos": {
+        "description": "Photos à ajouter : fichiers de l'hôte.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "asset_ids": {
+        "description": "Photos à ajouter, déjà dans le projet.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "comment": {
+        "description": "Commentaire ; vide : effacé.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "defect_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "kind": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DefectKind"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "position": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "remove_photos": {
+        "description": "Photos à retirer du repère (ressources).",
+        "items": {
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "severity": {
+        "format": "uint8",
+        "maximum": 255,
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "view_dir_deg": {
+        "description": "Direction de prise de vue ; `null` l'efface.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "defect_id"
+    ],
+    "title": "UpdateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "defect_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "photos": {
+        "description": "Photos du repère après modification (ressources).",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "defect_id",
+      "photos"
+    ],
+    "title": "DefectOutput",
+    "type": "object"
+  },
+  "title": "defect.update"
+}

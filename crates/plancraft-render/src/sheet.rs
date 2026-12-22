@@ -51,6 +51,8 @@ fn view_scene(
             scene
                 .items
                 .extend(crate::annotation::plan_items(p, scale, &hidden));
+            // Désordres de visite (S21.3).
+            scene.items.extend(crate::defect::plan_items(p, scale));
             // Repères des objets numérotés (S17.3/REQ-06).
             scene
                 .items
@@ -66,6 +68,14 @@ fn view_scene(
             let s = plancraft_model::Section { scale, ..s.clone() };
             let (scene, _) = crate::section::section_scene(p, &s)?;
             Ok((scene, Some(s.id)))
+        }
+        PlacedView::SitePlan(sp) => {
+            let sp = plancraft_model::SitePlan {
+                scale,
+                ..sp.clone()
+            };
+            let (scene, _) = crate::siteplan::siteplan_scene(p, &sp)?;
+            Ok((scene, Some(sp.id)))
         }
         PlacedView::Diagram(x) => {
             let (scene, _) = crate::elec::diagram_scene(p, x);

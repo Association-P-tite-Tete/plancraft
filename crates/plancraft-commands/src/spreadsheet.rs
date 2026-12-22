@@ -210,7 +210,7 @@ fn num(v: f64) -> String {
     }
 }
 
-fn xml(s: &str) -> String {
+pub(crate) fn xml(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
     for c in s.chars() {
         match c {
@@ -350,7 +350,7 @@ pub fn eval(wb: &Workbook, sheet: usize, e: &Expr) -> f64 {
 
 // --- ZIP -------------------------------------------------------------------------------------
 
-fn archive(entries: &[(&str, Vec<u8>, CompressionMethod)]) -> Vec<u8> {
+pub(crate) fn archive(entries: &[(&str, Vec<u8>, CompressionMethod)]) -> Vec<u8> {
     let mut z = ZipWriter::new(Cursor::new(Vec::new()));
     for (name, bytes, method) in entries {
         let opts = SimpleFileOptions::default()
