@@ -193,7 +193,7 @@ Entrée :
 | `target` | TargetInput | oui |  |
 | `text` | texte | oui |  |
 | `text_point` | tableau de nombre | oui | Point du texte, en mm de la vue. |
-| `view_id` | texte | oui | Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe. |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif), identifiant d'élévation, de coupe ou de feuille (points en mm papier, origine en bas à gauche). |
 
 Sortie :
 
@@ -279,7 +279,7 @@ Entrée :
 | `rotation_deg` | nombre ou `null` | non | Rotation en degrés, sens trigonométrique. |
 | `size_mm` | nombre ou `null` | non | Hauteur des capitales en mm papier (2,5 par défaut). |
 | `text` | texte | oui | Texte, plusieurs lignes séparées par `\n` ; champs `{project.name}`, `{level.name}`, `{date}`. |
-| `view_id` | texte | oui | Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe. |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif), identifiant d'élévation, de coupe ou de feuille (points en mm papier, origine en bas à gauche). |
 
 Sortie :
 
@@ -6218,8 +6218,9 @@ Schéma : [`commands/layer.update.schema.json`](commands/layer.update.schema.jso
 
 - En bref : entrée `{doc, view_id, point, count?, categories?, size_mm?, legend_id?}` ; sortie `{legend_id, entries}` ; inverse : `annotation.restore` (supprime)
 - Légende vivante : une ligne par type de symbole présent dans la vue (symbole, libellé dans la langue du projet, nombre si `count`), recalculée à chaque rendu ; rien de dessiné sans symbole
-- Catégories : `electrical` (appareils électriques du niveau) ; d'autres viendront avec leurs symboles
-- `point` : coin haut gauche du cadre
+- Catégories : `electrical` (appareils électriques du niveau), `plumbing` (réseaux d'eau et d'évacuation présents, trait de leur couleur)
+- `view_id` peut être une feuille : la légende réunit alors les plans posés sur elle
+- `point` : coin haut gauche du cadre, en mm de la vue, ou en mm papier sur une feuille
 - Erreurs : `view_not_found`, `invalid_input` (catégorie inconnue)
 - Story : S07.3
 
@@ -6227,13 +6228,13 @@ Entrée :
 
 | Champ | Type | Obligatoire | Description |
 | --- | --- | --- | --- |
-| `categories` | tableau de texte ou `null` | non | Catégories de symboles retenues (`electrical`) ; absentes : toutes. |
+| `categories` | tableau de texte ou `null` | non | Catégories retenues (`electrical`, `plumbing`) ; absentes : toutes. |
 | `count` | booléen | non | Nombre d'occurrences de chaque symbole. |
 | `doc` | texte | oui | Document visé. |
 | `legend_id` | texte ou `null` | non | Identifiant imposé (rejeu) ; par défaut un nouveau. |
 | `point` | tableau de nombre | oui | Coin haut gauche de la légende, en mm de la vue. |
 | `size_mm` | nombre ou `null` | non | Hauteur des capitales en mm papier (2,5 par défaut). |
-| `view_id` | texte | oui | Vue : vue plan (son niveau actif), identifiant d'élévation ou de coupe. |
+| `view_id` | texte | oui | Vue : vue plan (son niveau actif), identifiant d'élévation, de coupe ou de feuille (points en mm papier, origine en bas à gauche). |
 
 Sortie :
 
@@ -15013,6 +15014,7 @@ arrivera avec S06.2.
 
 - En bref : entrée `{doc, sheet_id, view_id, rect_mm: [x, y, largeur, hauteur], scale?: "1:50"|50, center?: [x, y], viewport_id?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
 - Cadre vide ou hors de la feuille : `invalid_input`.
+- La vue garde son style ; son nom et son échelle s'écrivent centrés en bas du cadre. Un plan de métier (`electricite`, `plomberie`, `toiture`) laisse de côté les repères de coupe et d'élévation.
 - Story : S11.1
 
 Entrée :

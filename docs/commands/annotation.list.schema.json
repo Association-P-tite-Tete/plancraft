@@ -39,7 +39,7 @@
         "description": "Entrée d'une légende : un type de symbole présent dans la vue.",
         "properties": {
           "category": {
-            "description": "Catégorie du symbole (`electrical`).",
+            "description": "Catégorie du symbole (`electrical`, `plumbing`).",
             "type": "string"
           },
           "count": {
@@ -53,7 +53,7 @@
             "type": "string"
           },
           "symbol": {
-            "description": "Type du symbole (`socket`, `switch`…).",
+            "description": "Type du symbole (`socket`, `switch`…) ou réseau (`cold`, `hot`, `waste`).",
             "type": "string"
           }
         },
