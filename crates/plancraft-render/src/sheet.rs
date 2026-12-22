@@ -308,8 +308,19 @@ fn title_items(
             tr("sheet-title-section", "name", s.name.clone())
         }
         PlacedView::Elevation(e) if e.name.chars().count() <= 2 => {
-            tr("sheet-title-elevation", "name", e.name.clone())
+            let title = tr("sheet-title-elevation", "name", e.name.clone());
+            // La pièce regardée se lit dans le titre : « Élévation intérieure C, Cuisine ».
+            let room = plancraft_geom::elevation::interior_view(p, e)
+                .ok()
+                .and_then(|v| v.room_id)
+                .and_then(|id| p.levels.iter().flat_map(|l| &l.rooms).find(|r| r.id == id))
+                .map(|r| r.name.clone());
+            match room {
+                Some(room) => format!("{title}, {room}"),
+                None => title,
+            }
         }
+        PlacedView::Diagram(x) => tr("sheet-title-diagram", "name", x.name.clone()),
         _ => v.name().to_owned(),
     };
     let r = vp.rect_mm;

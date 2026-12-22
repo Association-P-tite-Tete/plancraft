@@ -23,4 +23,5 @@ sheet-editor-cancel = Cancel
 # Title under each placed view
 sheet-title-section = Section { $name }
 sheet-title-elevation = Interior elevation { $name }
+sheet-title-diagram = Single-line diagram: { $name }
 sheet-title-scale = Scale 1:{ $scale }

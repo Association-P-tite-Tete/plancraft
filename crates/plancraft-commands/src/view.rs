@@ -350,6 +350,8 @@ impl Style {
 
 const BLACK: [u8; 4] = [0, 0, 0, 255];
 const LIGHT_GREY: [u8; 4] = [190, 190, 190, 255];
+/// Noms des pièces et altitudes sur les plans de métier.
+const ROOM_GREY: [u8; 4] = [95, 95, 95, 255];
 const WHITE: [u8; 4] = [255, 255, 255, 255];
 /// Couleur du niveau fantôme (S01.8).
 pub const GHOST: [u8; 4] = [140, 165, 205, 255];
@@ -615,6 +617,8 @@ pub fn styles() -> Vec<Style> {
             ("label_background", solid(0.0, WHITE, Some(WHITE))),
             ("dimension", solid(0.18, BLACK, None)),
             ("dimension_mark", solid(0.25, BLACK, Some(BLACK))),
+            // Noms des pièces lisibles sur le fond grisé.
+            ("text", solid(0.18, ROOM_GREY, None)),
             // Textes, repères et légendes (S07.3) : noirs dans tous les styles.
             ("annotation", solid(0.18, BLACK, None)),
             ("annotation_mark", solid(0.18, BLACK, Some(BLACK))),
