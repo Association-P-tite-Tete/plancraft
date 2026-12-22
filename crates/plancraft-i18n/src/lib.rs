@@ -11,6 +11,8 @@
 //! - Clé absente dans la langue demandée : texte français (langue source), clé journalisée
 //!   (REQ-05, [`missing_keys`]).
 
+pub mod format;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, OnceLock};
 
@@ -217,13 +219,68 @@ pub fn messages(lang: &str) -> Option<BTreeMap<String, String>> {
     )
 }
 
-/// Part des clés de la langue source traduites dans `lang`, entre 0 et 1.
+/// Préfixe des clés réservées aux commandes et aux tests internes (domaine `test`), jamais
+/// livrées à l'utilisateur : elles ne comptent pas dans la complétude.
+pub const TEST_PREFIX: &str = "test-";
+
+/// Part des clés livrées de la langue source traduites dans `lang`, entre 0 et 1 (S22.2/REQ-04 :
+/// l'anglais doit être à 1). Les clés du domaine `test` ne comptent pas.
 pub fn completeness(lang: &str) -> Option<f64> {
     let own = catalog(lang)?;
     let source = catalog(DEFAULT_LANG)?;
-    if source.keys.is_empty() {
+    let shipped: Vec<&String> = source
+        .keys
+        .iter()
+        .filter(|k| !k.starts_with(TEST_PREFIX))
+        .collect();
+    if shipped.is_empty() {
         return Some(1.0);
     }
-    let done = source.keys.intersection(&own.keys).count();
-    Some(done as f64 / source.keys.len() as f64)
+    let done = shipped.iter().filter(|k| own.keys.contains(**k)).count();
+    Some(done as f64 / shipped.len() as f64)
+}
+
+/// Clés livrées de la langue source absentes de `lang` (S22.2/REQ-04), triées.
+pub fn untranslated(lang: &str) -> Vec<&'static str> {
+    let (Some(own), Some(source)) = (catalog(lang), catalog(DEFAULT_LANG)) else {
+        return Vec::new();
+    };
+    source
+        .keys
+        .iter()
+        .filter(|k| !k.starts_with(TEST_PREFIX) && !own.keys.contains(*k))
+        .map(String::as_str)
+        .collect()
+}
+
+/// Langue livrée la plus proche des langues demandées, dans l'ordre de préférence (S22.2/REQ-01) :
+/// négociation `fluent-langneg` (`en-GB` → `en`), sinon le français. Accepte les formes système
+/// `en_GB.UTF-8` ou `fr_CH@euro`.
+pub fn negotiate(requested: &[&str]) -> &'static str {
+    use fluent_langneg::{negotiate_languages, NegotiationStrategy};
+    use unic_langid::LanguageIdentifier;
+    let requested: Vec<LanguageIdentifier> = requested
+        .iter()
+        .filter_map(|r| {
+            let tag = r
+                .split(['.', '@'])
+                .next()
+                .unwrap_or_default()
+                .replace('_', "-");
+            tag.parse().ok()
+        })
+        .collect();
+    let available: Vec<LanguageIdentifier> = languages().filter_map(|l| l.parse().ok()).collect();
+    let default: LanguageIdentifier = DEFAULT_LANG.parse().expect("langue source valide");
+    let chosen = negotiate_languages(
+        &requested,
+        &available,
+        Some(&default),
+        NegotiationStrategy::Lookup,
+    );
+    let tag = chosen
+        .first()
+        .map(|l| l.to_string())
+        .unwrap_or_else(|| DEFAULT_LANG.to_owned());
+    languages().find(|l| *l == tag).unwrap_or(DEFAULT_LANG)
 }

@@ -11,7 +11,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "component", "icon", "slot", "mode", "refresh"],
+        "required": ["id", "component", "icon", "slot", "mode", "refresh", "help_id"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "Identifiant ; nom traduit par la clé panel-<id>-name." },
@@ -20,7 +20,8 @@
           "slot": { "enum": ["left", "right", "bottom"], "description": "Emplacement par défaut." },
           "mode": { "enum": ["simple", "advanced"], "description": "Mode à partir duquel le panneau est montré." },
           "open": { "type": "boolean", "default": false, "description": "Ouvert dans la disposition par défaut." },
-          "refresh": { "type": "array", "items": { "type": "string" }, "description": "Commandes de lecture qui rafraîchissent le panneau." }
+          "refresh": { "type": "array", "items": { "type": "string" }, "description": "Commandes de lecture qui rafraîchissent le panneau." },
+          "help_id": { "type": "string", "pattern": "^guide\\.[a-z_]+$", "description": "Page du guide utilisateur ouverte par F1 quand le panneau a le focus (S25.4)." }
         }
       }
     }

@@ -1,0 +1,42 @@
+{
+  "comment": "Gabarit (S23.10) : une règle à remplacer. Résumé reformulé dans chaque langue du pack, jamais recopié d'une norme payante ; source complète ; au moins un cas de test.",
+  "rules": [
+    {
+      "id": "xy.surface.min_height",
+      "country": "XY",
+      "domain": "surface",
+      "summary": {
+        "fr": "À remplacer : hauteur sous plafond minimale prise en compte dans la surface.",
+        "en": "To replace: minimum ceiling height counted in the area."
+      },
+      "nature": "regulation",
+      "versions": [
+        {
+          "valid_from": "2020-01-01",
+          "parameters": {
+            "min_height": {
+              "value": 1800,
+              "unit": "mm"
+            }
+          },
+          "source": {
+            "text": "Nom officiel du texte (à remplacer)",
+            "article": "numéro d'article",
+            "version": "version ou date de publication",
+            "url": "https://example.org/texte-officiel"
+          },
+          "status": "unverified"
+        }
+      ],
+      "cases": [
+        {
+          "name": "valeur en vigueur",
+          "date": "2026-12-19",
+          "parameters": {
+            "min_height": 1800
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne les réglages d'accrochage du projet : modes actifs, pas de grille et d'angle, grille affichée.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "GetInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "SnapModes": {
+        "additionalProperties": false,
+        "description": "Modes d'accrochage actifs (REQ-01) ; par défaut tous sauf la grille.",
+        "properties": {
+          "angle": {
+            "default": true,
+            "type": "boolean"
+          },
+          "endpoint": {
+            "default": true,
+            "type": "boolean"
+          },
+          "ghost": {
+            "default": true,
+            "type": "boolean"
+          },
+          "grid": {
+            "default": false,
+            "type": "boolean"
+          },
+          "guide": {
+            "default": true,
+            "type": "boolean"
+          },
+          "intersection": {
+            "default": true,
+            "type": "boolean"
+          },
+          "midpoint": {
+            "default": true,
+            "type": "boolean"
+          },
+          "perpendicular": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Réglages d'accrochage du projet (REQ-02, REQ-12).",
+    "properties": {
+      "angle_deg": {
+        "default": 15.0,
+        "description": "Pas des angles contraints, en degrés (1 à 90).",
+        "format": "double",
+        "maximum": 90.0,
+        "minimum": 1.0,
+        "type": "number"
+      },
+      "grid_mm": {
+        "default": 100.0,
+        "description": "Pas de la grille, en millimètres (au moins 1 mm).",
+        "format": "double",
+        "minimum": 1.0,
+        "type": "number"
+      },
+      "grid_visible": {
+        "default": false,
+        "description": "La vue dessine la grille.",
+        "type": "boolean"
+      },
+      "modes": {
+        "$ref": "#/$defs/SnapModes",
+        "default": {
+          "angle": true,
+          "endpoint": true,
+          "ghost": true,
+          "grid": false,
+          "guide": true,
+          "intersection": true,
+          "midpoint": true,
+          "perpendicular": true
+        }
+      }
+    },
+    "title": "SnapSettings",
+    "type": "object"
+  },
+  "title": "snap.get"
+}

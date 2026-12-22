@@ -8,8 +8,10 @@
 //! par [`GestureTool::done`] ; si la commande échoue, le geste reste en cours (REQ-16).
 
 use plancraft_commands::tools::Gesture;
+use plancraft_model::snap::SnapSettings;
 use plancraft_model::{LengthUnit, ProjectId};
 use plancraft_render::scene::Point;
+use plancraft_render::snap::{GuideLine, SnapInput, SnapKind};
 use plancraft_render::tools::{parse_length, snap, SnapTarget};
 use serde_json::{json, Map, Value};
 
@@ -67,6 +69,14 @@ pub struct GestureTool {
     pub dims: usize,
     pub snap_targets: Vec<SnapTarget>,
     pub snap_tolerance: f64,
+    /// Réglages d'accrochage du projet (S24.18) ; `None` : accrochage historique.
+    pub snap_settings: Option<SnapSettings>,
+    /// Repères de construction du niveau (S24.18).
+    pub guides: Vec<GuideLine>,
+    /// Alt maintenu : accrochages suspendus (S24.18/REQ-07).
+    pub suspended: bool,
+    /// Mode d'accroche du dernier point (S24.18/REQ-04).
+    snapped: Option<SnapKind>,
     /// Distance (mm) sous laquelle un clic sur le premier point ferme un contour, ou un clic sur
     /// le dernier point termine une polyligne (double-clic).
     pub close_tolerance: f64,
@@ -98,6 +108,10 @@ impl GestureTool {
             dims: 2,
             snap_targets: Vec::new(),
             snap_tolerance: 50.0,
+            snap_settings: None,
+            guides: Vec::new(),
+            suspended: false,
+            snapped: None,
             close_tolerance: 50.0,
             typed_field: None,
             points: Vec::new(),
@@ -163,6 +177,42 @@ impl GestureTool {
         Some(dist(last, next))
     }
 
+    /// Mode d'accroche du curseur (S24.18/REQ-04).
+    pub fn snapped(&self) -> Option<SnapKind> {
+        self.snapped
+    }
+
+    /// Curseur accroché.
+    pub fn cursor(&self) -> Point {
+        self.cursor
+    }
+
+    /// Accroche `p` : moteur réglable (S24.18) si le projet a fourni ses réglages, sinon
+    /// accrochage historique.
+    fn snap(&mut self, p: Point) -> Point {
+        let Some(settings) = &self.snap_settings else {
+            if self.suspended {
+                self.snapped = None;
+                return p;
+            }
+            self.snapped = None;
+            return snap(p, &self.snap_targets, self.snap_tolerance);
+        };
+        let out = plancraft_render::snap::snap(
+            p,
+            &SnapInput {
+                settings,
+                targets: &self.snap_targets,
+                guides: &self.guides,
+                tolerance: self.snap_tolerance,
+                origin: self.points.last().copied(),
+                suspended: self.suspended,
+            },
+        );
+        self.snapped = out.kind;
+        out.point
+    }
+
     /// Traite un évènement.
     pub fn handle(&mut self, input: Input) -> Step {
         if self.pending {
@@ -171,11 +221,11 @@ impl GestureTool {
         }
         match input {
             Input::Move(p) => {
-                self.cursor = snap(p, &self.snap_targets, self.snap_tolerance);
+                self.cursor = self.snap(p);
                 Step::Pending
             }
             Input::Click(p, host) => {
-                let p = snap(p, &self.snap_targets, self.snap_tolerance);
+                let p = self.snap(p);
                 self.cursor = p;
                 let typed = std::mem::take(&mut self.typed);
                 let step = self.click(p, host);
@@ -324,6 +374,11 @@ pub fn fill(
     let mut out = Map::new();
     let names: Vec<&str> = fills.iter().map(String::as_str).collect();
     match (gesture, names.as_slice()) {
+        (Gesture::Host, [id]) => {
+            if let Some(h) = host {
+                out.insert((*id).to_owned(), json!(h.id));
+            }
+        }
         (Gesture::Host, [id, offset]) => {
             if let Some(h) = host {
                 out.insert((*id).to_owned(), json!(h.id));

@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie en HTML la page du guide d'un outil, d'un panneau, d'une commande ou d'un identifiant d'aide, dans la langue de l'interface (sinon en français).",
+  "errors": [
+    "command_not_found",
+    "help_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "description": "`tool:<outil>`, `panel:<panneau>`, `command:<commande>`, `help_id` du guide ou nom de\npage.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "language": {
+        "default": null,
+        "description": "Langue de l'interface (`fr`, `en`) ; page absente dans cette langue : français.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "title": "TopicInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "help_id": {
+        "type": "string"
+      },
+      "html": {
+        "description": "Page en HTML, sans script, captures intégrées.",
+        "type": "string"
+      },
+      "language": {
+        "description": "Langue de la page renvoyée.",
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      },
+      "url": {
+        "description": "Même page dans le guide en ligne.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "help_id",
+      "title",
+      "html",
+      "url",
+      "language"
+    ],
+    "title": "TopicOutput",
+    "type": "object"
+  },
+  "title": "help.topic"
+}

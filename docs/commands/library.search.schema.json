@@ -9,8 +9,24 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
+      "category": {
+        "description": "Catégorie à laquelle limiter la recherche.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "lang": {
+        "description": "Langue des noms rendus (celle de l'interface) ; absente : le français. Ne restreint pas\nla recherche (S22.9).",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
       "language": {
-        "description": "Langue où chercher ; absente : toutes les langues du catalogue (noms rendus en français).",
+        "description": "Ancien nom de `lang` (S14.4), gardé pour les appelants existants.",
         "type": [
           "string",
           "null"
@@ -18,7 +34,7 @@
         "x-plancraft-mode": "simple"
       },
       "query": {
-        "description": "Texte cherché dans les noms et mots-clés traduits (sans tenir compte des majuscules ni\ndes accents) ; tous les mots doivent y être.",
+        "description": "Texte cherché dans les noms et mots-clés de toutes les langues livrées (sans tenir compte\ndes majuscules ni des accents) ; tous les mots doivent y être (S22.9/REQ-03, REQ-04).",
         "type": "string",
         "x-plancraft-mode": "simple"
       }
@@ -33,13 +49,17 @@
   "kind": "read",
   "output": {
     "$defs": {
-      "ListedItem": {
-        "description": "Objet du catalogue rendu par `library.list` et `library.search`.",
+      "FoundItem": {
+        "description": "Objet trouvé.",
         "properties": {
           "author": {
             "type": "string"
           },
           "category": {
+            "type": "string"
+          },
+          "description": {
+            "description": "Description dans la langue demandée (S22.9) ; vide pour un objet importé.",
             "type": "string"
           },
           "item_id": {
@@ -49,6 +69,10 @@
             "$ref": "#/$defs/ObjectLayer"
           },
           "license": {
+            "type": "string"
+          },
+          "matched_lang": {
+            "description": "Langue dont le nom ou les mots-clés correspondent (la langue demandée d'abord).",
             "type": "string"
           },
           "mounting": {
@@ -87,6 +111,7 @@
           "item_id",
           "name_key",
           "name",
+          "description",
           "category",
           "subcategory",
           "layer",
@@ -95,7 +120,8 @@
           "license",
           "author",
           "source",
-          "thumbnail"
+          "thumbnail",
+          "matched_lang"
         ],
         "type": "object"
       },
@@ -132,7 +158,7 @@
     "properties": {
       "items": {
         "items": {
-          "$ref": "#/$defs/ListedItem"
+          "$ref": "#/$defs/FoundItem"
         },
         "type": "array"
       }
