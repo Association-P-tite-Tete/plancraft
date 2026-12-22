@@ -96,6 +96,7 @@ fn project(profile: Option<RegulatoryProfile>, reference_date: Option<&str>) -> 
             arch: None,
             lintel: None,
         }],
+        shape: None,
         niches: Vec::new(),
     });
     p

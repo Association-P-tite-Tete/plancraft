@@ -369,6 +369,69 @@
       ],
       "type": "object"
     },
+    "Boxing": {
+      "additionalProperties": false,
+      "description": "Coffrage ou retombée de plafond (S04.6/REQ-03, REQ-04) : section rectangulaire `width` ×\n`height` filée le long d'un tracé, sous le plafond porteur.",
+      "properties": {
+        "against": {
+          "$ref": "#/$defs/BoxingAgainst"
+        },
+        "height": {
+          "description": "Hauteur de la section en mm (retombée sous le plafond).",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "points": {
+          "description": "Tracé en mm dans le repère du niveau (au moins deux points).",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "minItems": 2,
+          "type": "array"
+        },
+        "width": {
+          "description": "Largeur de la section en mm (en plan).",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "points",
+        "width",
+        "height",
+        "against"
+      ],
+      "type": "object"
+    },
+    "BoxingAgainst": {
+      "description": "Appui d'un coffrage (S04.6).",
+      "oneOf": [
+        {
+          "const": "wall",
+          "description": "Dans l'angle d'un mur et du plafond : le tracé suit la face du mur, le coffrage est à sa\ngauche ; deux faces vues (dessous et côté).",
+          "type": "string"
+        },
+        {
+          "const": "ceiling",
+          "description": "Sous le plafond, centré sur le tracé (retombée) ; trois faces vues.",
+          "type": "string"
+        }
+      ]
+    },
     "BuiltinView": {
       "description": "Vue fournie à la création d'un projet (S06.6/REQ-03) ; `lots` : pièces colorées selon leur\nlot (S05.5/REQ-10).",
       "oneOf": [
@@ -657,25 +720,29 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "x-plancraft-personal": "client_address"
         },
         "email": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "x-plancraft-personal": "email"
         },
         "name": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "x-plancraft-personal": "client_name"
         },
         "phone": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "x-plancraft-personal": "phone"
         }
       },
       "type": "object"
@@ -771,6 +838,233 @@
       ],
       "type": "string"
     },
+    "Defect": {
+      "additionalProperties": false,
+      "description": "Désordre repéré sur un niveau.",
+      "properties": {
+        "comment": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/DefectKind"
+        },
+        "level_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "number": {
+          "description": "Numéro du repère, à partir de 1 : le plus grand du projet plus un.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "photos": {
+          "description": "Photos : ressources du projet (empreintes SHA-256), dans l'ordre.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "position": {
+          "description": "Position en plan, en mm.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "severity": {
+          "description": "Gravité : 1 (mineure), 2 (moyenne), 3 (grave).",
+          "format": "uint8",
+          "maximum": 3,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "view_dir_deg": {
+          "description": "Direction de prise de vue en plan, en degrés dans `[0, 360)`, sens trigonométrique depuis\nl'axe +X du plan.",
+          "format": "double",
+          "maximum": 360.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "level_id",
+        "position",
+        "kind",
+        "severity"
+      ],
+      "type": "object"
+    },
+    "DefectKind": {
+      "description": "Type de désordre.",
+      "oneOf": [
+        {
+          "const": "crack",
+          "description": "Fissure.",
+          "type": "string"
+        },
+        {
+          "const": "damp",
+          "description": "Humidité, infiltration, condensation.",
+          "type": "string"
+        },
+        {
+          "const": "alignment",
+          "description": "Défaut d'aplomb, de niveau ou de planéité.",
+          "type": "string"
+        },
+        {
+          "const": "mould",
+          "description": "Moisissures, champignons.",
+          "type": "string"
+        },
+        {
+          "const": "wood",
+          "description": "Insectes xylophages, pourriture du bois.",
+          "type": "string"
+        },
+        {
+          "const": "equipment",
+          "description": "Équipement défectueux (électricité, plomberie, chauffage).",
+          "type": "string"
+        },
+        {
+          "const": "other",
+          "description": "Autre.",
+          "type": "string"
+        }
+      ]
+    },
+    "Description": {
+      "additionalProperties": false,
+      "description": "Descriptif du projet (S11.5).",
+      "properties": {
+        "language": {
+          "description": "Langue des phrases générées (`fr`, `en`).",
+          "minLength": 2,
+          "type": "string"
+        },
+        "paragraphs": {
+          "description": "Paragraphes dans l'ordre des niveaux, des pièces, puis des rubriques.",
+          "items": {
+            "$ref": "#/$defs/DescriptionParagraph"
+          },
+          "type": "array"
+        },
+        "phase": {
+          "$ref": "#/$defs/DescriptionPhase"
+        }
+      },
+      "required": [
+        "language",
+        "phase"
+      ],
+      "type": "object"
+    },
+    "DescriptionParagraph": {
+      "additionalProperties": false,
+      "description": "Paragraphe du descriptif.",
+      "properties": {
+        "edited": {
+          "description": "Corrigé par l'utilisateur (REQ-04).",
+          "type": "boolean"
+        },
+        "generated": {
+          "description": "Dernier texte généré.",
+          "type": "string"
+        },
+        "level_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "paragraph_id": {
+          "description": "Identifiant stable : `<pièce>/<rubrique>`.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "room_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "rubric": {
+          "$ref": "#/$defs/DescriptionRubric"
+        },
+        "source": {
+          "description": "Empreinte de la source au dernier passage (hexadécimal).",
+          "pattern": "^[0-9a-f]{16}$",
+          "type": "string"
+        },
+        "stale": {
+          "description": "Corrigé, mais sa source a changé depuis (REQ-05) : à relire.",
+          "type": "boolean"
+        },
+        "text": {
+          "description": "Texte affiché (corrigé ou généré).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "paragraph_id",
+        "level_id",
+        "room_id",
+        "rubric",
+        "text",
+        "generated",
+        "source"
+      ],
+      "type": "object"
+    },
+    "DescriptionPhase": {
+      "description": "Phase décrite.",
+      "oneOf": [
+        {
+          "const": "existing",
+          "description": "État avant travaux : objets existants, sans rubrique travaux.",
+          "type": "string"
+        },
+        {
+          "const": "projected",
+          "description": "État projeté, avec les travaux (démolitions, ouvrages neufs).",
+          "type": "string"
+        }
+      ]
+    },
+    "DescriptionRubric": {
+      "description": "Rubrique d'un paragraphe.",
+      "oneOf": [
+        {
+          "enum": [
+            "floor",
+            "walls",
+            "ceiling",
+            "equipment",
+            "works"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "empty",
+          "description": "Pièce sans finition ni travaux (REQ-07).",
+          "type": "string"
+        }
+      ]
+    },
     "Designer": {
       "additionalProperties": false,
       "description": "Concepteur du projet (S01.6/REQ-06).",
@@ -820,6 +1114,126 @@
         }
       },
       "type": "object"
+    },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "description": "Diagnostic rattaché au projet.",
+      "properties": {
+        "below_threshold": {
+          "description": "Aucune valeur au-dessus des seuils (plomb : réutilisable sans limite de durée).",
+          "type": "boolean"
+        },
+        "date": {
+          "description": "Date de réalisation `AAAA-MM-JJ`.",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": "string"
+        },
+        "file": {
+          "description": "Rapport joint : ressource du projet (empreinte SHA-256).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "lot_id": {
+          "description": "Lot concerné (S05.5) ; absent : tout le bien.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "result": {
+          "description": "Résultat résumé, en texte libre.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": {
+          "$ref": "#/$defs/DiagnosticKind"
+        },
+        "usage": {
+          "$ref": "#/$defs/DiagnosticUsage",
+          "description": "Usage ; absent : vente."
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "date"
+      ],
+      "type": "object"
+    },
+    "DiagnosticKind": {
+      "description": "Type de diagnostic (S21.1/REQ-02).",
+      "oneOf": [
+        {
+          "const": "asbestos",
+          "description": "Amiante.",
+          "type": "string"
+        },
+        {
+          "const": "lead",
+          "description": "Plomb (constat de risque d'exposition).",
+          "type": "string"
+        },
+        {
+          "const": "termites",
+          "description": "Termites.",
+          "type": "string"
+        },
+        {
+          "const": "electrical",
+          "description": "Installation intérieure d'électricité.",
+          "type": "string"
+        },
+        {
+          "const": "gas",
+          "description": "Installation intérieure de gaz.",
+          "type": "string"
+        },
+        {
+          "const": "dpe",
+          "description": "Performance énergétique.",
+          "type": "string"
+        },
+        {
+          "const": "risks",
+          "description": "État des risques.",
+          "type": "string"
+        },
+        {
+          "const": "sanitation",
+          "description": "Assainissement non collectif.",
+          "type": "string"
+        },
+        {
+          "const": "measurement",
+          "description": "Mesurage (surface privative ou habitable).",
+          "type": "string"
+        }
+      ]
+    },
+    "DiagnosticUsage": {
+      "description": "Usage pour lequel le diagnostic est produit : les durées diffèrent.",
+      "oneOf": [
+        {
+          "const": "sale",
+          "description": "Vente.",
+          "type": "string"
+        },
+        {
+          "const": "rental",
+          "description": "Location.",
+          "type": "string"
+        }
+      ]
     },
     "DimensionArrow": {
       "description": "Extrémité d'une ligne de cote.",
@@ -1046,6 +1460,67 @@
       "required": [
         "id",
         "name"
+      ],
+      "type": "object"
+    },
+    "DropCeiling": {
+      "additionalProperties": false,
+      "description": "Faux plafond (S04.6/REQ-01) : surface horizontale suspendue à `height` au-dessus du plancher\nfini, sur une pièce (contour suivi) ou un contour libre.",
+      "properties": {
+        "height": {
+          "description": "Hauteur de la sous-face en mm depuis le plancher fini (hauteur sous plafond de la zone).",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "polygon": {
+          "description": "Contour couvert (anneaux remplis pair-impair), en mm dans le repère du niveau ; pour une\npièce, copie de son contour à la dernière modification.",
+          "items": {
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "room_id": {
+          "description": "Pièce couverte : le contour suit la pièce tant qu'elle existe.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "thickness": {
+          "description": "Épaisseur en mm (plaque et ossature).",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "type_id": {
+          "description": "Matériau de la sous-face (liste des matériaux) ; absent : plaque de plâtre.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "polygon",
+        "height",
+        "thickness"
       ],
       "type": "object"
     },
@@ -1630,6 +2105,88 @@
       },
       "type": "object"
     },
+    "FloorLayout": {
+      "additionalProperties": false,
+      "description": "Calepinage du sol d'une pièce (S04.5) : format et joint, motif, origine et angle de pose.",
+      "properties": {
+        "angle_deg": {
+          "description": "Angle de pose en degrés, sens trigonométrique.",
+          "format": "double",
+          "type": "number"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "joint": {
+          "description": "Largeur du joint en mm.",
+          "format": "double",
+          "type": "number"
+        },
+        "material_id": {
+          "description": "Matériau posé (carrelage, parquet).",
+          "type": "string"
+        },
+        "min_cut": {
+          "description": "Largeur sous laquelle une coupe est signalée, en mm (50 par défaut).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "offset_ratio": {
+          "description": "Décalage des rangées en fraction de la longueur (pose décalée), 0,5 par défaut.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "origin": {
+          "description": "Coin d'un élément, en mm dans le repère du niveau ; absent : un élément centré sur la\npièce.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "pattern": {
+          "$ref": "#/$defs/LayoutPattern"
+        },
+        "reuse_offcuts": {
+          "description": "Réemploi des chutes pour les coupes suivantes.",
+          "type": "boolean"
+        },
+        "room_id": {
+          "description": "Pièce calepinée.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "tile": {
+          "description": "Longueur et largeur d'un élément en mm.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "room_id",
+        "material_id",
+        "tile"
+      ],
+      "type": "object"
+    },
     "FloorType": {
       "additionalProperties": false,
       "description": "Type de plancher : couches du haut vers le bas (S04.1), revêtement en premier.",
@@ -1666,6 +2223,176 @@
         "layers"
       ],
       "type": "object"
+    },
+    "Framing": {
+      "additionalProperties": false,
+      "description": "Charpente d'une toiture (S15.2). Aucune section n'est dimensionnée par le logiciel : elles\ndoivent être validées par un professionnel.",
+      "properties": {
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "purlin_span": {
+          "description": "Portée horizontale maximale des chevrons entre deux appuis (sablière, pannes, faîtière),\nen mm ; absente : 3 000.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sections": {
+          "$ref": "#/$defs/FramingSections",
+          "default": {}
+        },
+        "spacing": {
+          "description": "Entraxe des chevrons ou des fermettes, en mm.",
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "system": {
+          "$ref": "#/$defs/FramingSystem"
+        }
+      },
+      "required": [
+        "id",
+        "system",
+        "spacing"
+      ],
+      "type": "object"
+    },
+    "FramingSections": {
+      "additionalProperties": false,
+      "description": "Sections saisies par type de pièce (S15.2) ; absente : section par défaut du logiciel (non\ndimensionnée).",
+      "properties": {
+        "bottom_chord": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Entrait de fermette."
+        },
+        "hip": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Arêtier."
+        },
+        "purlin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Panne intermédiaire."
+        },
+        "rafter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Chevron."
+        },
+        "ridge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Faîtière."
+        },
+        "top_chord": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Arbalétrier de fermette."
+        },
+        "trimmer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Chevêtre."
+        },
+        "valley": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Noue."
+        },
+        "wall_plate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Sablière."
+        },
+        "web": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimberSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Diagonale de fermette."
+        }
+      },
+      "type": "object"
+    },
+    "FramingSystem": {
+      "description": "Système de charpente (S15.2).",
+      "oneOf": [
+        {
+          "const": "traditional",
+          "description": "Traditionnelle : sablières, faîtière, pannes intermédiaires, chevrons.",
+          "type": "string"
+        },
+        {
+          "const": "trusses",
+          "description": "Fermettes industrielles en W.",
+          "type": "string"
+        }
+      ]
     },
     "FrontKind": {
       "description": "Type d'une façade de meuble (S10.1).",
@@ -1734,6 +2461,42 @@
       "required": [
         "sides",
         "height"
+      ],
+      "type": "object"
+    },
+    "Guide": {
+      "additionalProperties": false,
+      "description": "Repère de construction (REQ-08) : droite infinie passant par `from`, de direction unitaire\n`direction`. Jamais imprimé ni exporté (REQ-09).",
+      "properties": {
+        "direction": {
+          "description": "Direction unitaire `[dx, dy]`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "from": {
+          "description": "Point de passage `[x, y]`, en millimètres dans le repère du niveau.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "from",
+        "direction"
       ],
       "type": "object"
     },
@@ -1819,6 +2582,226 @@
         "triangles",
         "outline",
         "license"
+      ],
+      "type": "object"
+    },
+    "Issue": {
+      "description": "Remarque liée aux objets (S12.11) : sujet BCF 3.0 avec ses commentaires et points de vue.",
+      "properties": {
+        "assigned_to": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "author": {
+          "type": "string"
+        },
+        "comments": {
+          "items": {
+            "$ref": "#/$defs/IssueComment"
+          },
+          "type": "array"
+        },
+        "created_at": {
+          "description": "Date de création (date et heure ISO 8601, telle qu'écrite par l'auteur).",
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Identifiant stable, aussi GUID du sujet BCF.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "modified_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "modified_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "priority": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "description": "Statut (`Open`, `Closed`… : texte libre du BCF).",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "topic_type": {
+          "description": "Type du sujet (`Issue`, `Request`, `Comment`… : texte libre du BCF).",
+          "type": "string"
+        },
+        "viewpoints": {
+          "items": {
+            "$ref": "#/$defs/IssueViewpoint"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "topic_type",
+        "status",
+        "created_at",
+        "author"
+      ],
+      "type": "object"
+    },
+    "IssueCamera": {
+      "description": "Caméra d'un point de vue, dans le repère du projet (mm, z altitude absolue).",
+      "properties": {
+        "aspect_ratio": {
+          "description": "Rapport largeur / hauteur de l'image.",
+          "format": "double",
+          "type": "number"
+        },
+        "direction": {
+          "description": "Direction de visée (vecteur unitaire).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "fov_deg": {
+          "description": "Angle de champ vertical en degrés ; absent : caméra orthogonale.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "position": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "up": {
+          "description": "Haut de l'image (vecteur unitaire).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "view_height": {
+          "description": "Caméra orthogonale : hauteur de la vue en mm.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "position",
+        "direction",
+        "up",
+        "aspect_ratio"
+      ],
+      "type": "object"
+    },
+    "IssueComment": {
+      "description": "Commentaire d'une remarque.",
+      "properties": {
+        "author": {
+          "type": "string"
+        },
+        "date": {
+          "description": "Date et heure ISO 8601.",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "viewpoint_id": {
+          "description": "Point de vue de la remarque auquel le commentaire renvoie.",
+          "format": "uuid",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "date",
+        "author"
+      ],
+      "type": "object"
+    },
+    "IssueViewpoint": {
+      "description": "Point de vue d'une remarque : caméra, objets sélectionnés, capture.",
+      "properties": {
+        "camera": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IssueCamera"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "ifc_guids": {
+          "description": "Objets sélectionnés, par GlobalId IFC (22 caractères) : ceux du projet sont ses objets\nexportés en IFC, les autres sont gardés tels quels.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "snapshot_asset_id": {
+          "description": "Capture : ressource du projet (PNG ou JPEG).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
       ],
       "type": "object"
     },
@@ -1917,6 +2900,31 @@
         {
           "const": "air",
           "description": "Lame d'air.",
+          "type": "string"
+        }
+      ]
+    },
+    "LayoutPattern": {
+      "description": "Motif de pose d'un calepinage (S04.5).",
+      "oneOf": [
+        {
+          "const": "straight",
+          "description": "Pose droite, joints alignés.",
+          "type": "string"
+        },
+        {
+          "const": "offset",
+          "description": "Rangées décalées d'une fraction de la longueur du carreau (`offset_ratio`).",
+          "type": "string"
+        },
+        {
+          "const": "diagonal",
+          "description": "Pose droite tournée de 45° en plus de l'angle de pose.",
+          "type": "string"
+        },
+        {
+          "const": "herringbone",
+          "description": "Chevrons à angle droit : lames alternées dans les deux sens.",
           "type": "string"
         }
       ]
@@ -2077,10 +3085,24 @@
           },
           "type": "array"
         },
+        "boxings": {
+          "description": "Coffrages et retombées du niveau (S04.6).",
+          "items": {
+            "$ref": "#/$defs/Boxing"
+          },
+          "type": "array"
+        },
         "cabinets": {
           "description": "Meubles de cuisine du niveau (S10.1) : caissons paramétriques et fileurs.",
           "items": {
             "$ref": "#/$defs/Cabinet"
+          },
+          "type": "array"
+        },
+        "drop_ceilings": {
+          "description": "Faux plafonds du niveau (S04.6).",
+          "items": {
+            "$ref": "#/$defs/DropCeiling"
           },
           "type": "array"
         },
@@ -2096,11 +3118,25 @@
           "format": "double",
           "type": "number"
         },
+        "floor_layouts": {
+          "description": "Calepinages des sols (S04.5), un par pièce : paramètres seuls, les carreaux sont\nrecalculés depuis le contour de la pièce à chaque lecture.",
+          "items": {
+            "$ref": "#/$defs/FloorLayout"
+          },
+          "type": "array"
+        },
         "floor_thickness": {
           "description": "Épaisseur du plancher de ce niveau, en millimètres.",
           "format": "double",
           "minimum": 0.0,
           "type": "number"
+        },
+        "guides": {
+          "description": "Repères de construction (S24.18) : droites d'aide au dessin, jamais imprimées.",
+          "items": {
+            "$ref": "#/$defs/Guide"
+          },
+          "type": "array"
         },
         "id": {
           "description": "Identifiant stable du niveau (UUID v7).",
@@ -2202,6 +3238,13 @@
           "description": "Calques de fond (décalque, S12.1) : images ou pages de PDF calées à l'échelle, dessinées\nsous les objets du niveau, dans l'ordre (le premier tout en dessous).",
           "items": {
             "$ref": "#/$defs/Underlay"
+          },
+          "type": "array"
+        },
+        "wall_finish_zones": {
+          "description": "Zones de revêtement mural (S03.9) : faïence, crédence, soubassement.",
+          "items": {
+            "$ref": "#/$defs/WallFinishZone"
           },
           "type": "array"
         },
@@ -3392,6 +4435,14 @@
           ],
           "description": "Phase de création donnée aux objets créés (S16.2/REQ-02) ; absente : neuf."
         },
+        "cadastral_refs": {
+          "description": "Références cadastrales du bien (« AB 123 »…). Donnée personnelle (S11.9).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-plancraft-personal": "cadastral_refs"
+        },
         "client": {
           "anyOf": [
             {
@@ -3425,7 +4476,8 @@
               "type": "null"
             }
           ],
-          "description": "Adresse du chantier, distincte de celle du client (REQ-07)."
+          "description": "Adresse du chantier, distincte de celle du client (REQ-07). Donnée personnelle\n(S11.9).",
+          "x-plancraft-personal": "site_address"
         }
       },
       "type": "object"
@@ -3594,20 +4646,27 @@
     },
     "Revision": {
       "additionalProperties": false,
-      "description": "Indice de révision d'une feuille (S11.2/REQ-06).",
+      "description": "Indice de révision d'une feuille (S11.2/REQ-06, S11.8).",
       "properties": {
+        "author": {
+          "description": "Auteur de la modification (S11.8/REQ-01).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "date": {
           "description": "Date `AAAA-MM-JJ`.",
           "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
           "type": "string"
         },
         "description": {
-          "description": "Description de la modification.",
+          "description": "Objet de la modification.",
           "type": "string"
         },
         "index": {
-          "description": "Indice : `A`, `B`… `Z`, puis `AA`.",
-          "pattern": "^[A-Z]+$",
+          "description": "Indice : `A`, `B`… `Z`, puis `AA` ; ou `01`, `02`… selon la suite de la feuille.",
+          "pattern": "^([A-Z]+|[0-9]{2,})$",
           "type": "string"
         }
       },
@@ -3615,6 +4674,47 @@
         "index",
         "date",
         "description"
+      ],
+      "type": "object"
+    },
+    "RevisionScheme": {
+      "description": "Suite des indices de révision d'une feuille (S11.8/REQ-02).",
+      "oneOf": [
+        {
+          "const": "letters",
+          "description": "`A`, `B`… `Z`, `AA`…",
+          "type": "string"
+        },
+        {
+          "const": "numbers",
+          "description": "`01`, `02`… `99`, `100`…",
+          "type": "string"
+        }
+      ]
+    },
+    "RevisionTable": {
+      "additionalProperties": false,
+      "description": "Table des révisions posée sur une feuille (S11.8/REQ-04), redessinée depuis les indices à\nchaque lecture.",
+      "properties": {
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "position_mm": {
+          "description": "Coin haut gauche de la table sur la feuille, en mm.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "position_mm"
       ],
       "type": "object"
     },
@@ -3649,6 +4749,17 @@
             "$ref": "#/$defs/RoofEdge"
           },
           "type": "array"
+        },
+        "framing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Framing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Charpente (S15.2) : paramètres seuls, pièces calculées à la lecture."
         },
         "id": {
           "description": "Identifiant stable (UUID v7).",
@@ -4353,6 +5464,17 @@
           "$ref": "#/$defs/Orientation",
           "description": "Orientation."
         },
+        "revision_scheme": {
+          "$ref": "#/$defs/RevisionScheme",
+          "description": "Suite des indices (S11.8/REQ-02) : lettres par défaut."
+        },
+        "revision_tables": {
+          "description": "Tables des révisions posées (S11.8/REQ-04). Sans table posée, le tableau des indices se\ndessine au-dessus du cartouche (S11.2).",
+          "items": {
+            "$ref": "#/$defs/RevisionTable"
+          },
+          "type": "array"
+        },
         "revisions": {
           "description": "Tableau des indices (S11.2/REQ-06), du plus ancien au plus récent.",
           "items": {
@@ -4522,6 +5644,13 @@
       "additionalProperties": false,
       "description": "Terrain du projet (S20.1). Altitudes en mm dans le système de nivellement NGF (INV-8),\narrondies au millimètre.",
       "properties": {
+        "features": {
+          "description": "Éléments du terrain : accès, stationnement, clôtures, arbres, raccordements (S20.3).",
+          "items": {
+            "$ref": "#/$defs/SiteFeature"
+          },
+          "type": "array"
+        },
         "geo": {
           "anyOf": [
             {
@@ -4570,6 +5699,13 @@
           ],
           "description": "Parcelle ; une seule par projet (REQ-07)."
         },
+        "plans": {
+          "description": "Vues de plan de masse (S20.3).",
+          "items": {
+            "$ref": "#/$defs/SitePlan"
+          },
+          "type": "array"
+        },
         "reference_buildings": {
           "description": "Emprises des bâtiments existants importées comme contours de référence (S20.2).",
           "items": {
@@ -4578,6 +5714,145 @@
           "type": "array"
         }
       },
+      "type": "object"
+    },
+    "SiteFeature": {
+      "additionalProperties": false,
+      "description": "Élément du terrain (S20.3/REQ-04), dans le repère du plan.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/SiteFeatureKind"
+        },
+        "label": {
+          "description": "Texte affiché à côté du symbole.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "points": {
+          "description": "Un point (position) ou plusieurs (tracé, contour), en mm.",
+          "items": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "rotation_deg": {
+          "description": "Orientation en degrés, sens trigonométrique depuis +X (accès, stationnement posé).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "size_mm": {
+          "description": "Taille en mm (diamètre d'un arbre).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "points"
+      ],
+      "type": "object"
+    },
+    "SiteFeatureKind": {
+      "description": "Nature d'un élément du terrain (S20.3/REQ-04).",
+      "oneOf": [
+        {
+          "const": "access",
+          "description": "Accès au terrain depuis la voie : flèche au point donné, orientée par `rotation_deg`.",
+          "type": "string"
+        },
+        {
+          "const": "parking",
+          "description": "Place de stationnement : rectangle de 2,5 × 5 m au point donné, ou contour dessiné.",
+          "type": "string"
+        },
+        {
+          "const": "fence",
+          "description": "Clôture : ligne brisée.",
+          "type": "string"
+        },
+        {
+          "const": "tree",
+          "description": "Arbre : cercle de `size_mm` de diamètre (4 m par défaut).",
+          "type": "string"
+        },
+        {
+          "const": "water",
+          "description": "Raccordement à l'eau potable : point de branchement, ou tracé depuis le réseau.",
+          "type": "string"
+        },
+        {
+          "const": "electricity",
+          "description": "Raccordement à l'électricité.",
+          "type": "string"
+        },
+        {
+          "const": "sewer",
+          "description": "Raccordement à l'assainissement.",
+          "type": "string"
+        },
+        {
+          "const": "telecom",
+          "description": "Raccordement aux télécommunications.",
+          "type": "string"
+        },
+        {
+          "const": "gas",
+          "description": "Raccordement au gaz.",
+          "type": "string"
+        }
+      ]
+    },
+    "SitePlan": {
+      "additionalProperties": false,
+      "description": "Vue de plan de masse (S20.3) : parcelle, bâti projeté et existant, éléments du terrain,\naltitudes, nord ; retraits cotés sur demande.",
+      "properties": {
+        "id": {
+          "description": "Identifiant stable (sert d'identifiant de vue).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "name": {
+          "description": "Nom affiché.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "scale": {
+          "description": "Dénominateur de l'échelle (200 pour 1:200).",
+          "format": "uint32",
+          "maximum": 100000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "setbacks": {
+          "description": "Retraits aux limites cotés (`siteplan.setback_dims`), calculés à la lecture.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "scale"
+      ],
       "type": "object"
     },
     "SketchBlock": {
@@ -4793,6 +6068,85 @@
           "type": "string"
         }
       ]
+    },
+    "SnapModes": {
+      "additionalProperties": false,
+      "description": "Modes d'accrochage actifs (REQ-01) ; par défaut tous sauf la grille.",
+      "properties": {
+        "angle": {
+          "default": true,
+          "type": "boolean"
+        },
+        "endpoint": {
+          "default": true,
+          "type": "boolean"
+        },
+        "ghost": {
+          "default": true,
+          "type": "boolean"
+        },
+        "grid": {
+          "default": false,
+          "type": "boolean"
+        },
+        "guide": {
+          "default": true,
+          "type": "boolean"
+        },
+        "intersection": {
+          "default": true,
+          "type": "boolean"
+        },
+        "midpoint": {
+          "default": true,
+          "type": "boolean"
+        },
+        "perpendicular": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "SnapSettings": {
+      "additionalProperties": false,
+      "description": "Réglages d'accrochage du projet (REQ-02, REQ-12).",
+      "properties": {
+        "angle_deg": {
+          "default": 15.0,
+          "description": "Pas des angles contraints, en degrés (1 à 90).",
+          "format": "double",
+          "maximum": 90.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "grid_mm": {
+          "default": 100.0,
+          "description": "Pas de la grille, en millimètres (au moins 1 mm).",
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "grid_visible": {
+          "default": false,
+          "description": "La vue dessine la grille.",
+          "type": "boolean"
+        },
+        "modes": {
+          "$ref": "#/$defs/SnapModes",
+          "default": {
+            "angle": true,
+            "endpoint": true,
+            "ghost": true,
+            "grid": false,
+            "guide": true,
+            "intersection": true,
+            "midpoint": true,
+            "perpendicular": true
+          }
+        }
+      },
+      "type": "object"
     },
     "Stair": {
       "additionalProperties": false,
@@ -5034,6 +6388,27 @@
         "point",
         "text",
         "size_mm"
+      ],
+      "type": "object"
+    },
+    "TimberSection": {
+      "additionalProperties": false,
+      "description": "Section d'une pièce de bois, en mm : largeur (épaisseur vue de dessus) et hauteur.",
+      "properties": {
+        "height": {
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "width": {
+          "format": "double",
+          "minimum": 1.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height"
       ],
       "type": "object"
     },
@@ -5520,6 +6895,17 @@
           ],
           "description": "Ligne de référence sur la partie porteuse du type (S03.2/REQ-08) ; prime sur `alignment`."
         },
+        "shape": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WallShape"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Forme d'un mur ancien (S03.7) : épaisseur variable, faux aplombs ; absente : mur droit\nd'épaisseur constante."
+        },
         "start": {
           "description": "Début de la ligne tracée `[x, y]`, en millimètres dans le repère du niveau.",
           "items": {
@@ -5590,6 +6976,72 @@
           "type": "string"
         }
       ]
+    },
+    "WallFinishZone": {
+      "additionalProperties": false,
+      "description": "Zone de revêtement mural (S03.9) : un matériau posé par-dessus la finition du mur, entre deux\nhauteurs, sur un ou plusieurs murs contigus.",
+      "properties": {
+        "bottom": {
+          "description": "Hauteur basse en mm depuis le plancher fini.",
+          "format": "double",
+          "type": "number"
+        },
+        "id": {
+          "description": "Identifiant stable (UUID v7).",
+          "format": "uuid",
+          "type": "string"
+        },
+        "material_id": {
+          "description": "Matériau posé (liste des matériaux).",
+          "type": "string"
+        },
+        "segments": {
+          "items": {
+            "$ref": "#/$defs/ZoneSegment"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "top": {
+          "description": "Hauteur haute en mm depuis le plancher fini.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "segments",
+        "bottom",
+        "top",
+        "material_id"
+      ],
+      "type": "object"
+    },
+    "WallShape": {
+      "additionalProperties": false,
+      "description": "Forme irrégulière d'un mur existant (S03.7).",
+      "properties": {
+        "batter_left": {
+          "description": "Fruit de la face gauche : retrait horizontal de la face en tête de mur, en mm (positif :\nla face penche vers l'intérieur du mur).",
+          "format": "double",
+          "type": "number"
+        },
+        "batter_right": {
+          "description": "Fruit de la face droite.",
+          "format": "double",
+          "type": "number"
+        },
+        "thickness_end": {
+          "description": "Épaisseur à l'extrémité de fin, en mm (mur simple) : l'épaisseur varie linéairement\ndepuis `thickness` au départ ; absente : constante.",
+          "format": "double",
+          "minimum": 0.001,
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
     },
     "WallSide": {
       "description": "Face d'un mur, dans le sens du tracé.",
@@ -5745,6 +7197,36 @@
         "thickness"
       ],
       "type": "object"
+    },
+    "ZoneSegment": {
+      "additionalProperties": false,
+      "description": "Morceau d'une zone de revêtement sur une face de mur (S03.9/REQ-02).",
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "side": {
+          "$ref": "#/$defs/WallSide",
+          "description": "Face revêtue, dans le sens du tracé."
+        },
+        "start": {
+          "description": "Début et fin en mm le long de la ligne tracée du mur, depuis son départ (hors face :\n`zone_out_of_wall`).",
+          "format": "double",
+          "type": "number"
+        },
+        "wall_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "wall_id",
+        "side",
+        "start",
+        "end"
+      ],
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5773,6 +7255,31 @@
     "created_at": {
       "$ref": "#/$defs/Timestamp",
       "description": "Date de création (UTC)."
+    },
+    "defects": {
+      "description": "Désordres constatés en visite (S21.3), repérés sur le plan des niveaux.",
+      "items": {
+        "$ref": "#/$defs/Defect"
+      },
+      "type": "array"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Description"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Descriptif des travaux (S11.5) ; absent : jamais généré."
+    },
+    "diagnostics": {
+      "description": "Diagnostics immobiliers (S21.1).",
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      },
+      "type": "array"
     },
     "dimensions": {
       "additionalProperties": {
@@ -5837,6 +7344,13 @@
     "info": {
       "$ref": "#/$defs/ProjectInfo",
       "description": "Fiche du projet (S01.6) : client, concepteur, adresse du chantier."
+    },
+    "issues": {
+      "description": "Remarques liées aux objets (S12.11), échangées en BCF 3.0.",
+      "items": {
+        "$ref": "#/$defs/Issue"
+      },
+      "type": "array"
     },
     "language": {
       "description": "Langue des documents produits, étiquette BCP 47 (ex. `fr-FR`).",
@@ -5970,6 +7484,10 @@
     "site": {
       "$ref": "#/$defs/Site",
       "description": "Terrain du projet (S20.1) : contour de la parcelle, nord, altitudes NGF ; absent : aucun\nterrain saisi."
+    },
+    "snap": {
+      "$ref": "#/$defs/SnapSettings",
+      "description": "Réglages d'accrochage (S24.18) : modes actifs, pas de grille et d'angle."
     },
     "variants": {
       "$ref": "#/$defs/Variants",

@@ -40,6 +40,25 @@ crates/plancraft-commands/src/library.rs | {} : taille nulle
 crates/plancraft-commands/src/library.rs | {} : vignette absente
 crates/plancraft-commands/src/library.rs | {} : « {key} » absent en {lang}
 
+# Identifiants et noms internes des styles d'un document DOCX/ODT (S11.5) : fixés par les
+# formats, reconnus par les traitements de texte, jamais affichés tels quels.
+crates/plancraft-commands/src/text_document.rs | Title
+crates/plancraft-commands/src/text_document.rs | Heading1
+crates/plancraft-commands/src/text_document.rs | Heading2
+crates/plancraft-commands/src/text_document.rs | Text body
+
+# Contrôle de complétude du registre (S26.5) : diagnostics pour les contributeurs qui ajoutent
+# des commandes (CI, `plancraft docs audit`, mode avancé), jamais montrés dans l'interface.
+crates/plancraft-commands/src/audit.rs
+crates/plancraft-cli/src/main.rs | {} commandes contrôlées, {failing} manque(s) hors exceptions, {excepted} admis par les exceptions
+crates/plancraft-cli/src/main.rs | 0 manque hors exceptions
+
+# Diagnostics du pack sans pays (S23.3) : détail technique de `invalid_pack` pour les auteurs
+# de packs de règles, comme les autres contrôles de `check_rule`, montré par les tests.
+crates/plancraft-rules/src/lib.rs | le pack sans pays ne contient que des règles de l'art (nature practice)
+crates/plancraft-rules/src/lib.rs | contrôle du pack sans pays : sévérité advice seulement
+crates/plancraft-rules/src/lib.rs | version du {} : source publique (url) ou project_recommendation attendue
+
 # Cadastre ouvert (S20.2) : requêtes CQL envoyées au service WFS, mots lus dans ses réponses
 # (édition, nature des bâtiments) et noms propres de la provenance enregistrée avec la parcelle.
 crates/plancraft-commands/src/cadastre.rs | idu IN ({})

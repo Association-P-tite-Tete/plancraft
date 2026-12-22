@@ -199,3 +199,36 @@ fn req06_hors_toit() {
         .unwrap_err();
     assert_eq!(e.code, "wall_not_found");
 }
+
+/// REQ-05 et S03.7/REQ-06 : la face d'un mur attaché dont un côté a du fruit compte le contour
+/// découpé par la toiture, à sa hauteur inclinée réelle.
+#[test]
+fn req05_face_inclinee_sous_toiture() {
+    use plancraft_commands::material::{face_area, faces, Holder};
+    let mut t = T::new();
+    let south = t.walls[0].clone();
+    t.run(
+        "wall.update",
+        json!({"wall_id": south, "height": 3000, "batter": {"left": 60}}),
+    );
+    t.run("wall.attach_to_roof", json!({"wall_ids": [south]}));
+    let p = &t.ws.docs[&t.doc].project;
+    let area = |side: &str| {
+        faces(p)
+            .iter()
+            .find(|r| {
+                r.face == side
+                    && matches!(r.holder, Holder::Wall(_, w) if w.id.to_string() == south)
+            })
+            .map(|r| face_area(p, r))
+            .unwrap()
+    };
+    let cut = 9800.0 * 2600.0 / 1e6;
+    let slope = 3000.0f64.hypot(60.0) / 3000.0;
+    assert!((area("right") - cut).abs() < 1e-6, "{}", area("right"));
+    assert!(
+        (area("left") - cut * slope).abs() < 1e-6,
+        "{}",
+        area("left")
+    );
+}

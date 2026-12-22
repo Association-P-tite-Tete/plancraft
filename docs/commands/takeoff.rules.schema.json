@@ -48,6 +48,14 @@
               "null"
             ]
           },
+          "downpipe_every_m": {
+            "description": "Zinguerie (S15.3) : une descente d'eaux pluviales par tranche commencée de cette longueur\nd'égout, en m.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "trade": {
             "description": "Lot de travaux (`structure`, `drywall`, `joinery`, `flooring`, `electrical`,\n`finishes`…).",
             "type": "string"
@@ -55,6 +63,14 @@
           "unit": {
             "description": "`m2`, `ml`, `m3` ou `u`.",
             "type": "string"
+          },
+          "units_per_m2": {
+            "description": "Couverture (S15.3) : éléments (tuiles, ardoises) par m² du produit choisi ; absent : pas\nde conversion en nombre d'éléments.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
           }
         },
         "required": [

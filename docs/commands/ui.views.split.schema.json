@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Partage la zone de dessin en deux vues côte à côte, part de gauche entre 20 et 80 %.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "ratio": {
+        "description": "Part de la moitié gauche, ramenée entre 0,2 et 0,8.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "split": {
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "split"
+    ],
+    "title": "SplitInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "ratio": {
+        "format": "double",
+        "type": "number"
+      },
+      "split": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "split",
+      "ratio"
+    ],
+    "title": "SplitOutput",
+    "type": "object"
+  },
+  "title": "ui.views.split"
+}

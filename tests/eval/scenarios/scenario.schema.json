@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://plancraft.ptitetete.org/schemas/eval-scenario.json",
+  "title": "Scénario du banc d'évaluation du pilotage IA (S13.7)",
+  "description": "Consigne, projet de départ et critères chiffrés. Chaque critère est calculé par une commande de lecture du registre : aucune expression libre (REQ-02).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "instructions",
+    "start",
+    "criteria"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "instructions": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Consigne donnée à l'agent ; ${doc}, ${level} et les variables du départ y sont remplacés."
+    },
+    "requests_change": {
+      "type": "boolean",
+      "description": "Le scénario demande une modification : proposal.create puis proposal.apply attendus au journal (REQ-06)."
+    },
+    "tools": {
+      "type": "array",
+      "description": "Commandes de lecture données à l'agent Claude en plus des outils de base.",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)+$"
+      },
+      "uniqueItems": true
+    },
+    "start": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Projet de départ : projet vide (project.new), puis étapes jouées par le banc avant l'agent.",
+      "properties": {
+        "project": {
+          "type": "object",
+          "description": "Champs de project.new (country, template_id…).",
+          "additionalProperties": false,
+          "properties": {
+            "country": {
+              "type": "string"
+            },
+            "language": {
+              "type": "string"
+            },
+            "template_id": {
+              "type": "string"
+            }
+          }
+        },
+        "setup": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_tool_calls": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "max_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 900
+        }
+      }
+    },
+    "criteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/criterion"
+      }
+    }
+  },
+  "$defs": {
+    "command": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)+$"
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command"
+      ],
+      "properties": {
+        "command": {
+          "$ref": "#/$defs/command"
+        },
+        "input": {
+          "type": "object"
+        },
+        "save": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "measure": {
+      "type": "object",
+      "required": [
+        "command",
+        "op"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "command": {
+          "$ref": "#/$defs/command",
+          "description": "Commande de lecture qui fournit la valeur."
+        },
+        "input": {
+          "type": "object"
+        },
+        "foreach": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "command",
+            "select"
+          ],
+          "description": "Appelle la commande pour chaque élément rendu par une autre lecture (filtré par where, champ id), lié à ${item}.",
+          "properties": {
+            "command": {
+              "$ref": "#/$defs/command"
+            },
+            "input": {
+              "type": "object"
+            },
+            "select": {
+              "type": "string"
+            },
+            "as": {
+              "type": "string",
+              "pattern": "^[a-z0-9_]+$"
+            },
+            "where": {
+              "$ref": "#/$defs/where"
+            },
+            "id": {
+              "type": "string",
+              "description": "Champ identifiant de chaque élément retenu."
+            }
+          }
+        },
+        "select": {
+          "type": "string",
+          "description": "Chemin pointé dans la sortie ; * aplatit une liste."
+        },
+        "where": {
+          "$ref": "#/$defs/where"
+        },
+        "transform": {
+          "enum": [
+            "pdf_text"
+          ]
+        },
+        "agg": {
+          "type": "string",
+          "pattern": "^(count|distinct|sum|min|max)(:[a-z0-9_.*]+)?$"
+        },
+        "op": {
+          "$ref": "#/$defs/op"
+        },
+        "value": {},
+        "tolerance": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "criterion": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/measure"
+        }
+      ],
+      "required": [
+        "id",
+        "label",
+        "command",
+        "op"
+      ],
+      "unevaluatedProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_-]+$"
+        },
+        "fallback": {
+          "$ref": "#/$defs/measure",
+          "unevaluatedProperties": false,
+          "description": "Mesure de repli quand la commande n'est pas publiée par le serveur (command.list)."
+        }
+      }
+    },
+    "op": {
+      "enum": [
+        "eq",
+        "ne",
+        "lt",
+        "le",
+        "gt",
+        "ge",
+        "between",
+        "approx",
+        "contains",
+        "exists"
+      ]
+    },
+    "where": {
+      "type": "object",
+      "description": "Filtre d'une liste : champ = valeur, liste de valeurs admises ou {op, value, tolerance}.",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "op"
+            ],
+            "properties": {
+              "op": {
+                "$ref": "#/$defs/op"
+              },
+              "value": {},
+              "tolerance": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "not": {
+              "type": "object"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

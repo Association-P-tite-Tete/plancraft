@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Crée un coffrage ou une retombée de section donnée le long d'un tracé, contre un mur ou sous le plafond.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "invalid_path",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "BoxingAgainst": {
+        "description": "Appui d'un coffrage (S04.6).",
+        "oneOf": [
+          {
+            "const": "wall",
+            "description": "Dans l'angle d'un mur et du plafond : le tracé suit la face du mur, le coffrage est à sa\ngauche ; deux faces vues (dessous et côté).",
+            "type": "string"
+          },
+          {
+            "const": "ceiling",
+            "description": "Sous le plafond, centré sur le tracé (retombée) ; trois faces vues.",
+            "type": "string"
+          }
+        ]
+      },
+      "Section": {
+        "additionalProperties": false,
+        "description": "Section d'un coffrage, en mm.",
+        "properties": {
+          "height": {
+            "description": "Hauteur (retombée sous le plafond).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "width": {
+            "description": "Largeur (en plan).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "width",
+          "height"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "against": {
+        "$ref": "#/$defs/BoxingAgainst",
+        "description": "`wall` : dans l'angle mur-plafond, à gauche du tracé ; `ceiling` : centré sous le plafond.",
+        "x-plancraft-mode": "simple"
+      },
+      "boxing_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "points": {
+        "description": "Tracé `[[x, y], …]` en mm (au moins deux points).",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "section": {
+        "$ref": "#/$defs/Section",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "points",
+      "section",
+      "against"
+    ],
+    "title": "BoxingCreateInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "boxing_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "boxing_id"
+    ],
+    "title": "BoxingOutput",
+    "type": "object"
+  },
+  "title": "boxing.create"
+}

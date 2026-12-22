@@ -178,6 +178,7 @@ fn project_with(openings: Vec<Opening>) -> Project {
         category: Default::default(),
         linings: Vec::new(),
         openings,
+        shape: None,
         niches: Vec::new(),
     });
     p

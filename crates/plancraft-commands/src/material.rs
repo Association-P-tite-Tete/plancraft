@@ -387,8 +387,15 @@ pub fn face_area(p: &Project, f: &FaceRef<'_>) -> f64 {
                     o.width * h
                 })
                 .sum();
-            // Contour suivant la toiture pour un mur attaché (S03.10/REQ-05).
-            (crate::wall_roof::face_area(p, l, w) - holes).max(0.0)
+            // Contour suivant la toiture pour un mur attaché (S03.10/REQ-05), ramené à la face
+            // réelle (S03.7/REQ-06) : oblique d'un mur d'épaisseur variable, inclinée d'un faux
+            // aplomb.
+            let ratio = |real: f64, plain: f64| if plain > 0.0 { real / plain } else { 1.0 };
+            let k = side(f.face).map_or(1.0, |s| {
+                ratio(w.face_length(&p.wall_types, s), w.length())
+                    * ratio(w.face_height(s), w.height)
+            });
+            (crate::wall_roof::face_area(p, l, w) * k - holes).max(0.0)
         }
         Holder::Room(l, id) => l
             .rooms
