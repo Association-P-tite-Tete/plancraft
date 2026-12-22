@@ -1148,6 +1148,12 @@
       "story": "S03.6"
     },
     {
+      "name": "opening.handles",
+      "check": "example",
+      "reason": "Vise une ouverture existante : les exemples sont rejoués sur un projet vide, sans mur ni ouverture.",
+      "story": "S24.4"
+    },
+    {
       "name": "opening.list",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",

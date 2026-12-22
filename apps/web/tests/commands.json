@@ -214,6 +214,7 @@
     "object.update",
     "opening.delete",
     "opening.free.place",
+    "opening.handles",
     "opening.list",
     "opening.restore",
     "opening.update",

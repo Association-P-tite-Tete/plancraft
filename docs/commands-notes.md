@@ -493,6 +493,12 @@ reste dans sa famille : une porte ne devient pas une fenêtre, ni une ouverture 
 - En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{openings: [{opening_id, host_wall_id, level_id, kind, offset, width, height, hinge_side, opens_to, frame, clear_width, leaf_width, pocket?, sill, head_height, visible_height, shutter?, setting?, window_outline?, arch?, lintel?, lintel_length?, area_m2}]}` ; `lintel_length` = largeur de baie plus les deux appuis, `area_m2` = surface de baie ; `width` et `height` = cotes de tableau, `clear_width` = passage libre, `leaf_width` = largeur d'un vantail (rayon du débattement), `pocket` = contour du logement d'un galandage, `head_height` = allège + hauteur (linteau), `visible_height` = hauteur moins un coffre intérieur, `window_outline` = menuiserie en plan à sa position dans le mur
 - Story : S03.4
 
+## opening.handles
+
+- En bref : entrée `{doc, opening_id}` ; sortie `{handles: [{kind: "slide" | "toggle", role: "slide" | "width_start" | "width_end" | "swing" | "hinge", point, axis?, command: "opening.update", field, base?, value?, also?, step?, input}]}` ; contrat du moteur de poignées de S24.1 : un glissement envoie `base` + déplacement le long de `axis` dans `field` (et `also.base + also.factor × déplacement` dans `also.field`, pour la largeur côté départ dont le bord opposé ne bouge pas), une bascule envoie `value` ; sens (`swing`) pour toute menuiserie sauf châssis fixe, main (`hinge`) pour une menuiserie à un vantail ; lecture seule
+- Erreurs : `doc_not_found`, `opening_not_found`
+- Story : S24.4
+
 ## opening.restore
 
 - En bref : entrée `{doc, wall_id, index?, opening}` (ouverture complète) ; remplace l'ouverture de même identifiant, ou la remet au rang `index` ; sert d'annulation à `opening.update` et `opening.delete` ; sortie `{}` ; inverse : `opening.restore` ou `opening.delete`

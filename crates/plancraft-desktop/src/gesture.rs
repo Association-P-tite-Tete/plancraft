@@ -222,7 +222,10 @@ impl GestureTool {
                 self.click(p, host)
             }
             Input::Char(c) => {
-                if !self.points.is_empty() && self.gesture.draws() {
+                // Geste `host` : distance tapée le long de l'hôte (S24.4/REQ-04).
+                if self.gesture == Gesture::Host
+                    || (!self.points.is_empty() && self.gesture.draws())
+                {
                     self.typed.push(c);
                 }
                 Step::Pending
