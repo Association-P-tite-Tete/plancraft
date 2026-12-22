@@ -722,6 +722,12 @@
       "story": "S22.1"
     },
     {
+      "name": "ifc.validate",
+      "check": "example",
+      "reason": "Lit un fichier IDS : les exemples sont rejoués sans système de fichiers.",
+      "story": "S12.12"
+    },
+    {
       "name": "import.dxf",
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
@@ -1176,6 +1182,12 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S03.6"
+    },
+    {
+      "name": "opening.handles",
+      "check": "example",
+      "reason": "Vise une ouverture existante : les exemples sont rejoués sur un projet vide, sans mur ni ouverture.",
+      "story": "S24.4"
     },
     {
       "name": "opening.list",
@@ -1944,6 +1956,18 @@
       "check": "example",
       "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
       "story": "S04.3"
+    },
+    {
+      "name": "sun.set",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf, sans position géographique : aucun appel réussi à montrer sans poser d'abord site.set_location (voir tests/sun.rs et crates/plancraft-render/tests/sun_render.rs).",
+      "story": "S06.8"
+    },
+    {
+      "name": "sun.study",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf, sans position géographique : aucun appel réussi à montrer sans poser d'abord site.set_location (voir tests/sun.rs et crates/plancraft-render/tests/sun_render.rs).",
+      "story": "S06.8"
     },
     {
       "name": "surface.methods.list",

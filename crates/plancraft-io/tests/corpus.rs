@@ -318,6 +318,22 @@ fn summary(format: &str, path: &Path) -> Value {
             }),
             Err(e) => json!({"error": format!("{e:?}")}),
         },
+        "ids" => match plancraft_io::ids::read(&bytes) {
+            Ok(i) => {
+                let mut facets = std::collections::BTreeMap::<&str, usize>::new();
+                for s in &i.specifications {
+                    for f in s
+                        .applicability
+                        .iter()
+                        .chain(s.requirements.iter().map(|(f, _)| f))
+                    {
+                        *facets.entry(f.kind()).or_default() += 1;
+                    }
+                }
+                json!({"title": i.title, "specifications": i.specifications.len(), "facets": facets})
+            }
+            Err(e) => json!({"error": e.0}),
+        },
         "pdf_underlay" => match underlay::sniff(&bytes) {
             Some(underlay::Kind::Pdf) => {
                 let pages = underlay::pdf_page_count(&bytes).unwrap();
