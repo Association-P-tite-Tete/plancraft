@@ -191,6 +191,8 @@
       g.stroke();
     };
     for (const l of o.selection) line(l, 3, rgba(o.selection_rgba));
+    // Aperçu coté d'une ouverture (S24.4).
+    for (const l of o.opening ?? []) line(l, 2, rgba(o.opening_rgba));
     line(o.preview, 2, rgba(o.preview_rgba));
     g.fillStyle = rgba(o.preview_rgba);
     for (const p of o.preview) {

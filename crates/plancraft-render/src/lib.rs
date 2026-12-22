@@ -35,6 +35,7 @@ pub mod mesh;
 pub mod model;
 pub mod model3d;
 pub mod object;
+pub mod opening_preview;
 pub mod pdf;
 pub mod phase;
 #[cfg(not(target_arch = "wasm32"))]

@@ -448,6 +448,9 @@ pub struct Workspace {
     rules: Option<Arc<plancraft_rules::Referential>>,
     /// Mode de validation et réponses de la commande en cours (S02.7).
     confirmation: crate::confirm::Confirmation,
+    /// Presse-papiers de session (S01.9) : dernier extrait copié par `edit.copy`, jamais
+    /// enregistré.
+    pub clipboard: Option<crate::edit::Extract>,
     /// Rendu des aperçus de validation, branché par l'appelant qui sait rendre (S02.7/REQ-02).
     previewer: Option<crate::confirm::Previewer>,
 }
@@ -473,6 +476,7 @@ impl Workspace {
             progress: None,
             rules: None,
             confirmation: crate::confirm::Confirmation::default(),
+            clipboard: None,
             previewer: None,
         }
     }
@@ -549,6 +553,11 @@ impl Workspace {
     /// Environnement de l'hôte (horloge, aléa, fichiers).
     pub fn env(&self) -> &dyn Env {
         self.env.as_ref()
+    }
+
+    /// Espace de travail vide sur le même environnement : appels à blanc (S24.4/REQ-05).
+    pub fn scratch(&self) -> Workspace {
+        Workspace::new(self.env.clone())
     }
 
     /// Ajoute un document et renvoie son identifiant (`doc-1`, `doc-2`…).
@@ -805,6 +814,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::variant::register(reg)?;
     crate::dxf::register(reg)?;
     crate::selection::register(reg)?;
+    crate::edit::register(reg)?;
     crate::active_tool::register(reg)?;
     crate::history::register(reg)?;
     crate::audit::register(reg)?;
