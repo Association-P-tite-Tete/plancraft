@@ -74,6 +74,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
+| Ifc (`ifc.*`) | [`ifc.validate`](#ifcvalidate) |
 | Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.ifc`](#importifc), [`import.ifc.restore`](#importifcrestore), [`import.model`](#importmodel), [`import.sh3d`](#importsh3d) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
 | Issue (`issue.*`) | [`issue.create`](#issuecreate), [`issue.list`](#issuelist), [`issue.open`](#issueopen), [`issue.restore`](#issuerestore) |
@@ -113,13 +114,14 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Sélection partagée (`selection.*`) | [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
 | Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.revision.list`](#sheetrevisionlist), [`sheet.table.move`](#sheettablemove), [`sheet.update`](#sheetupdate) |
-| Terrain (`site.*`) | [`site.feature.delete`](#sitefeaturedelete), [`site.feature.place`](#sitefeatureplace), [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
+| Terrain (`site.*`) | [`site.feature.delete`](#sitefeaturedelete), [`site.feature.place`](#sitefeatureplace), [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_location`](#siteset_location), [`site.set_north`](#siteset_north) |
 | Plan de masse (`siteplan.*`) | [`siteplan.create`](#siteplancreate), [`siteplan.delete`](#siteplandelete), [`siteplan.setback_dims`](#siteplansetback_dims) |
 | Esquisse par blocs de pièces (`sketch.*`) | [`sketch.convert`](#sketchconvert), [`sketch.create`](#sketchcreate), [`sketch.delete`](#sketchdelete), [`sketch.list`](#sketchlist), [`sketch.restore`](#sketchrestore), [`sketch.update`](#sketchupdate) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Accrochages (`snap.*`) | [`snap.get`](#snapget), [`snap.restore`](#snaprestore), [`snap.set`](#snapset) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
+| Ensoleillement (`sun.*`) | [`sun.set`](#sunset), [`sun.study`](#sunstudy) |
 | Surfaces (`surface.*`) | [`surface.methods.list`](#surfacemethodslist), [`surface.report`](#surfacereport) |
 | Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
@@ -4702,6 +4704,46 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/icon.list.schema.json`](commands/icon.list.schema.json)
+
+## Ifc (`ifc.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `ifc.validate` | read | Contrôle le projet exporté en IFC, ou un fichier IFC, avec un fichier IDS 1.0 : objets conformes et non conformes par spécification, avec la facette en défaut. |
+
+### `ifc.validate`
+
+**read** : Contrôle le projet exporté en IFC, ou un fichier IFC, avec un fichier IDS 1.0 : objets conformes et non conformes par spécification, avec la facette en défaut.
+
+- En bref : entrée `{doc?, ifc_path?, ids_path}` (exactement un de `doc` et `ifc_path`) ; sortie `{ifc_schema, passed, specifications: [{name, passed, other_version, applicable, conforming: [guid], failed: [{guid, entity, facet, expected, found}]}]}` ; lecture seule
+- Contrôle IDS 1.0 (buildingSMART) : `doc` est exporté en IFC4 en mémoire (comme `export.ifc`), `ifc_path` est lu tel quel (IFC2X3, IFC4, IFC4X3)
+- Six facettes : entité (et type prédéfini, repris du type d'objet ; table de correspondance IFC2X3), attribut, classification (héritée du type, références parentes), propriété (jeux du type remplacés par ceux de l'objet, quantités, valeurs converties en unités SI), matériau (nom ou catégorie, couches, profils, constituants), partie de (agrégation, groupe, contenance, imbrication, réservation)
+- Restrictions XML Schema : énumération, motif (ancré, classes `\i` `\c`), bornes, longueurs ; réels comparés à 1e-6 près
+- Applicabilité : `minOccurs` ≥ 1 exige au moins un objet concerné, `maxOccurs` 0 interdit tout objet concerné
+- Une spécification qui ne vise pas la version IFC du fichier est contrôlée quand même (`other_version: true`)
+- Erreurs : `invalid_ids` (avec `detail`, hors schéma IDS 1.0), `invalid_ifc` (avec `line`), `unsupported_schema`, `invalid_input` (`doc_or_ifc_path`)
+- Validation : la CI passe les 334 cas publics de buildingSMART (`scripts/ci/fetch_ids_suite.sh`, taux publié dans le résumé du job `ifc`)
+- Story : S12.12
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte ou `null` | non | Document contrôlé (exporté en IFC4 en mémoire). Exclusif de `ifc_path`. |
+| `ids_path` | texte | oui | Fichier IDS 1.0. |
+| `ifc_path` | texte ou `null` | non | Fichier IFC contrôlé à la place du projet (REQ-04). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ifc_schema` | texte | oui |  |
+| `passed` | booléen | oui |  |
+| `specifications` | tableau de SpecReport | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_ids`, `invalid_ifc`, `invalid_input`, `io_error`, `unsupported_schema`.
+
+Schéma : [`commands/ifc.validate.schema.json`](commands/ifc.validate.schema.json)
 
 ## Imports (`import.*`)
 
@@ -11107,6 +11149,7 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 | `site.parcel.update` | write | Déplace un sommet de la parcelle. |
 | `site.restore` | write | Remet le terrain du projet (annulation des commandes de terrain). |
 | `site.set_altitude` | write | Règle l'altitude NGF du terrain naturel et celle du niveau 0 de la maison (mètres). |
+| `site.set_location` | write | Place le projet sur la carte : latitude, longitude et fuseau horaire (déduit du lieu si absent). |
 | `site.set_north` | write | Règle la direction du nord en plan (degrés, sens horaire depuis le haut de la feuille). |
 
 ### `site.feature.delete`
@@ -11181,9 +11224,11 @@ Sortie :
 | `features` | tableau de SiteFeature | oui | Éléments du terrain (S20.3). |
 | `ground_ngf_m` | nombre ou `null` | non | Altitude du terrain naturel en mètres NGF, ou `null`. |
 | `level0_ngf_m` | nombre ou `null` | non | Altitude NGF du niveau 0, en mètres, ou `null`. |
+| `location` | Location ou `null` | non | Position géographique (S06.8). |
 | `north_deg` | nombre ou `null` | non | Direction du nord en degrés (sens horaire depuis le haut de la feuille), ou `null`. |
 | `parcel` | ParcelOutput ou `null` | non | Parcelle, ou `null`. |
 | `plans` | tableau de SitePlan | oui | Vues de plan de masse (S20.3). |
+| `sun` | SunSetting ou `null` | non | Instant d'ensoleillement montré en 3D (S06.8). |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
@@ -11361,6 +11406,51 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/site.set_altitude.schema.json`](commands/site.set_altitude.schema.json)
+
+### `site.set_location`
+
+**write** : Place le projet sur la carte : latitude, longitude et fuseau horaire (déduit du lieu si absent).
+
+- En bref : entrée `{doc, lat, lon, timezone?}` ; sortie `{lat, lon, timezone}` ; inverse : `site.restore`
+- Position arrondie au millionième de degré. Fuseau IANA ; absent : déduit du lieu pour la France métropolitaine et l'outre-mer, sinon fuseau théorique de la longitude (`Etc/GMT±n`, sans heure d'été) : donner le fuseau réel hors de France. Latitude hors de -90 à 90, longitude hors de -180 à 180 ou fuseau inconnu : `invalid_location`. Le nord du projet ne change pas.
+- Story : S06.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lat` | nombre | oui | Latitude en degrés, de -90 à 90 (nord positif). |
+| `lon` | nombre | oui | Longitude en degrés, de -180 à 180 (est positif). |
+| `timezone` | texte ou `null` | non | Fuseau horaire IANA (`Europe/Paris`) ; par défaut celui du lieu (France et outre-mer), sinon le fuseau théorique de la longitude. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lat` | nombre | oui |  |
+| `lon` | nombre | oui |  |
+| `timezone` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_location`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command site.set_location '{"lat":47.32,"lon":5.04}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "lat": 47.32,
+  "lon": 5.04,
+  "timezone": "Europe/Paris"
+}
+```
+
+Schéma : [`commands/site.set_location.schema.json`](commands/site.set_location.schema.json)
 
 ### `site.set_north`
 
@@ -12360,6 +12450,81 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_found`, `rule_missing_for_country`, `stair_not_found`.
 
 Schéma : [`commands/stair.update.schema.json`](commands/stair.update.schema.json)
+
+## Ensoleillement (`sun.*`)
+
+Soleil du projet (S06.8) : position calculée par l'algorithme public de la NOAA (d'après
+J. Meeus), à moins de 0,5° de l'algorithme SPA du NREL, réfraction comprise, pour la position
+réglée par `site.set_location`. Azimut compté depuis le nord géographique dans le sens horaire ;
+sur le plan, le nord du projet (`site.set_north`) s'y ajoute. Sans position : `location_missing`.
+Hors périmètre : masques lointains (relief, immeubles voisins), apports solaires.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `sun.set` | write | Règle la date et l'heure locales dont le soleil éclaire la vue 3D (azimut, hauteur, ombres). |
+| `sun.study` | read | Écrit une série d'images de la vue 3D au fil d'une journée, à intervalle donné. |
+
+### `sun.set`
+
+**write** : Règle la date et l'heure locales dont le soleil éclaire la vue 3D (azimut, hauteur, ombres).
+
+- En bref : entrée `{doc, datetime}` ; sortie `{datetime, azimuth_deg, elevation_deg, plan_bearing_deg, warnings}` ; inverse : `site.restore`
+- `datetime` : heure locale du fuseau du projet `AAAA-MM-JJTHH:MM[:SS]`, ou avec décalage (`…Z`, `…+02:00`) convertie en heure locale ; une heure sautée au passage à l'heure d'été est prise une heure plus tard. La vue 3D prend alors la lumière et les ombres du soleil à cet instant ; ombres longues comprises quand il est bas.
+- Soleil sous l'horizon : avertissement `sun_below_horizon` et éclairage de nuit (ambiant seul, sans ombre).
+- Story : S06.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `datetime` | texte | oui | Date et heure locales au fuseau du projet, `AAAA-MM-JJTHH:MM[:SS]` ; avec un décalage (`…+02:00`, `…Z`), convertie en heure locale. |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `azimuth_deg` | nombre | oui | Azimut du soleil, degrés depuis le nord géographique dans le sens horaire. |
+| `datetime` | texte | oui | Heure locale enregistrée, `AAAA-MM-JJTHH:MM:SS`. |
+| `elevation_deg` | nombre | oui | Hauteur du soleil au-dessus de l'horizon, degrés (réfraction comprise). |
+| `plan_bearing_deg` | nombre | oui | Azimut du soleil sur le plan, degrés dans le sens horaire depuis le haut de la feuille (nord du projet pris en compte). |
+| `warnings` | tableau de SunWarning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `location_missing`.
+
+Schéma : [`commands/sun.set.schema.json`](commands/sun.set.schema.json)
+
+### `sun.study`
+
+**read** : Écrit une série d'images de la vue 3D au fil d'une journée, à intervalle donné.
+
+- En bref : entrée `{doc, date, from, to, step_min, camera?, dir, width_px?, height_px?}` ; sortie `{images: [{time, path, azimuth_deg, elevation_deg}]}` ; lecture seule, tâche longue
+- Une image PNG par pas de `from` à `to` compris (heures locales `HH:MM`), vue par la caméra de la vue 3D `camera` (`3d` par défaut), 1280 × 720 pixels par défaut ; 200 images au plus. Fichiers `sun-AAAA-MM-JJ-HHMM.png` dans le dossier `dir`, qui doit exister (sinon `write_failed`). Le réglage de `sun.set` n'est pas modifié.
+- Story : S06.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `camera` | texte ou `null` | non | Vue 3D dont la caméra est prise (`3d` par défaut). |
+| `date` | texte | oui | Jour étudié, `AAAA-MM-JJ`. |
+| `dir` | texte | oui | Dossier existant où écrire les images. |
+| `doc` | texte | oui | Document visé. |
+| `from` | texte | oui | Heure locale de la première image, `HH:MM`. |
+| `height_px` | entier ou `null` (min 16, max 4096) | non | Hauteur des images en pixels (720 par défaut). |
+| `step_min` | entier (min 1, max 1440) | oui | Pas entre deux images, en minutes. |
+| `to` | texte | oui | Heure locale de la dernière image au plus, `HH:MM`. |
+| `width_px` | entier ou `null` (min 16, max 4096) | non | Largeur des images en pixels (1280 par défaut). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `images` | tableau de StudyImage | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `location_missing`, `render_unavailable`, `view_not_found`, `write_failed`.
+
+Schéma : [`commands/sun.study.schema.json`](commands/sun.study.schema.json)
 
 ## Surfaces (`surface.*`)
 

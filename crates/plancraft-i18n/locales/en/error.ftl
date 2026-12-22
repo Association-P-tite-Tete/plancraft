@@ -63,6 +63,8 @@ error-parcel-not-found = { $source ->
    *[other] The project has no parcel.
 }
 error-parcel-missing = The project has no parcel: draw it or import it from the cadastre before the site plan.
+error-invalid-location = Invalid location ({ $field }): latitude from -90 to 90°, longitude from -180 to 180°, known IANA time zone (for example Europe/Paris).
+error-location-missing = The project is not placed on the map: give its latitude and longitude before setting the sun.
 error-feature-not-found = Site element “{ $feature_id }” does not exist.
 error-cadastre-unreachable = The cadastre service ({ $service }) is not responding: check the Internet connection, then try again.
 error-invalid-length = Cannot read “{ $text }”: type a positive length or a simple calculation, such as 350-7 or 120/2.
@@ -217,3 +219,7 @@ error-format-not-supported = "{ $name }" is in the { $format_id } format, which 
 # S25.2
 error-storage-failed = The preferences cannot be saved to "{ $path }".
 error-nothing-to-freeze = Nothing to freeze: no code in use has a price in your library.
+
+# S12.12
+error-invalid-ids = The IDS file does not conform to the IDS 1.0 schema ({ $detail }).
+error-invalid-ifc = The IFC file cannot be read at line { $line } ({ $detail }).

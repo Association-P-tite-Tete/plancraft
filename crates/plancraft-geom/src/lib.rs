@@ -35,6 +35,7 @@ pub mod siteplan;
 pub mod sketch;
 pub mod slabs;
 pub mod stairs;
+pub mod sun;
 pub mod temporary;
 pub mod view3d;
 
