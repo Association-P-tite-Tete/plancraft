@@ -294,6 +294,122 @@ fn etiquettes_des_pieces_sur_la_feuille() {
     }
 }
 
+/// Chaque vue posée garde son style, porte son titre et son échelle ; un plan de métier laisse
+/// de côté les repères de coupe et d'élévation.
+#[test]
+fn vue_posee_avec_son_style_et_son_titre() {
+    let mut t = T::new();
+    let l = t.level.clone();
+    t.wall(json!([[0, 0], [8000, 0], [8000, 6000], [0, 6000], [0, 0]]));
+    t.ok(
+        "plumb.pipe.create",
+        json!({"level_id": l, "network": "cold", "points": [[1000, 1000, 200], [4000, 1000, 200]]}),
+    );
+    let section = T::id(
+        &t.ok(
+            "section.create",
+            json!({"level_id": l, "line": [[4000, -1000], [4000, 7000]], "look": "left", "name": "A"}),
+        )["view_id"],
+    );
+    let a1 = t.sheet("A1", "landscape");
+    for (k, (name, style)) in [("Plan", "standard"), ("Eau", "plomberie")]
+        .iter()
+        .enumerate()
+    {
+        let view = t.ok(
+            "view.save",
+            json!({"name": name, "level_id": l, "scale": "1:50", "style_id": style}),
+        )["view_id"]
+            .clone();
+        t.ok(
+            "viewport.add",
+            json!({"sheet_id": a1, "view_id": view, "rect_mm": [20 + 260 * k, 250, 250, 250]}),
+        );
+    }
+    t.ok(
+        "viewport.add",
+        json!({"sheet_id": a1, "view_id": section, "rect_mm": [540, 250, 250, 250]}),
+    );
+    let scene = t.scene(&a1);
+    let has = |c: &str| scene.items.iter().any(|it| it.category == c);
+    assert!(has("pipe_cold") && has("plomberie/pipe_cold"));
+    let texts: Vec<_> = scene
+        .items
+        .iter()
+        .filter_map(|it| it.text.as_deref())
+        .collect();
+    for title in ["Plan", "Eau", "Coupe A"] {
+        assert_eq!(texts.iter().filter(|x| **x == title).count(), 1, "{title}");
+    }
+    assert_eq!(texts.iter().filter(|x| **x == "Échelle 1:50").count(), 3);
+    // Le repère de la coupe est sur le plan d'architecte seul.
+    assert!(has("section_marker") && !has("plomberie/section_marker"));
+    // Même couleur qu'à l'écran : celle du style plomberie.
+    let standard = plancraft_commands::view::style("standard").unwrap();
+    let plumbing = plancraft_commands::view::style("plomberie").unwrap();
+    assert_eq!(
+        standard.category("plomberie/pipe_cold"),
+        plumbing.category("pipe_cold")
+    );
+}
+
+/// Les hachures d'un mur percé d'une porte vont avec son dernier morceau : aucun fond ne les
+/// recouvre.
+#[test]
+fn hachures_apres_tous_les_morceaux_du_mur() {
+    let mut t = T::new();
+    let wall = t.wall(json!([[0, 0], [6000, 0]]))[0];
+    let layers = json!([{"material_id": "concrete_block", "thickness": 200, "function": "structure", "load_bearing": true}]);
+    let kind =
+        t.ok("walltype.create", json!({"name": "Bloc", "layers": layers}))["walltype_id"].clone();
+    t.ok(
+        "wall.set_type",
+        json!({"wall_ids": [wall], "walltype_id": kind}),
+    );
+    t.ok(
+        "door.place",
+        json!({"wall_id": wall, "offset": 2000, "width": 900, "height": 2100, "kind": "swing"}),
+    );
+    let p = &t.ws.docs[&t.doc].project;
+    let scene = plancraft_render::plan_scene(p);
+    let pieces: Vec<_> = scene
+        .items
+        .iter()
+        .filter(|it| it.object_id == wall && it.category == "wall")
+        .collect();
+    assert_eq!(pieces.len(), 2);
+    assert!(pieces[0].layers.is_empty() && !pieces[1].layers.is_empty());
+}
+
+/// Légende posée sur une feuille : elle réunit les vues posées, conduites comprises.
+#[test]
+fn legende_de_feuille() {
+    let mut t = T::new();
+    let l = t.level.clone();
+    t.ok(
+        "plumb.pipe.create",
+        json!({"level_id": l, "network": "hot", "points": [[1000, 1000, 200], [4000, 1000, 200]]}),
+    );
+    let a3 = t.sheet("A3", "landscape");
+    t.ok(
+        "legend.create",
+        json!({"view_id": a3, "categories": ["plumbing"], "point": [30, 250]}),
+    );
+    let hot = |t: &T| {
+        t.scene(&a3)
+            .items
+            .iter()
+            .any(|it| it.text.as_deref() == Some("Eau chaude"))
+    };
+    assert!(!hot(&t), "aucune vue posée");
+    let view = t.plan_view("1:50");
+    t.ok(
+        "viewport.add",
+        json!({"sheet_id": a3, "view_id": view, "rect_mm": [100, 60, 250, 200]}),
+    );
+    assert!(hot(&t));
+}
+
 /// REQ-09 : plan de 15 m au 1:50 sur A4 : rien ne sort du cadre de la fenêtre.
 #[test]
 fn req09_dessin_rogne_au_cadre() {
