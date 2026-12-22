@@ -3,9 +3,9 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: ["site/**", "crates/plancraft-mcp/cimd/**", ".github/workflows/site.yml"]
+    paths: ["site/**", "docs/user/**", "crates/plancraft-i18n/locales/**", "crates/plancraft-mcp/cimd/**", ".github/workflows/site.yml"]
   pull_request:
-    paths: ["site/**", "crates/plancraft-mcp/cimd/**", ".github/workflows/site.yml"]
+    paths: ["site/**", "docs/user/**", "crates/plancraft-i18n/locales/**", "crates/plancraft-mcp/cimd/**", ".github/workflows/site.yml"]
 
 permissions:
   contents: read
@@ -32,5 +32,7 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - run: npm ci
       - run: npm run build
+      # Guide utilisateur (S25.5/REQ-05) : publié sous /guide/ et /en/guide/.
+      - run: test -f dist/guide/index.html && test -f dist/en/guide/index.html
       - name: Le fichier client MCP est dans la sortie
         run: cmp ../crates/plancraft-mcp/cimd/plancraft.json dist/.well-known/oauth-client/plancraft.json

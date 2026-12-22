@@ -195,6 +195,8 @@ error-element-not-found = L'élément « { $id } » n'existe pas dans ce documen
 error-clipboard-empty = Le presse-papiers est vide : copiez d'abord des éléments.
 error-array-too-large = Réseau de { $count } exemplaires refusé : { $max } au plus.
 error-degenerate-axis = L'axe de symétrie doit passer par deux points distincts.
+error-help-not-found = Aucune page d'aide pour « { $id } ».
+
 error-issue-not-found = La remarque « { $issue_id } » n'existe pas.
 error-viewpoint-not-found = Le point de vue « { $viewpoint_id } » n'existe pas dans cette remarque.
 error-invalid-bcf = Fichier BCF illisible : { $detail }

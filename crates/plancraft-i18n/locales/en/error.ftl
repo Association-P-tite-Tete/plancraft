@@ -195,6 +195,8 @@ error-element-not-found = Element "{ $id }" does not exist in this document.
 error-clipboard-empty = The clipboard is empty: copy some elements first.
 error-array-too-large = Array of { $count } copies refused: { $max } at most.
 error-degenerate-axis = The mirror axis must go through two distinct points.
+error-help-not-found = No help page for “{ $id }”.
+
 error-export-too-large = The file would exceed { $max_bytes } bytes ({ $bytes } bytes), even with textures reduced to the smallest size.
 error-issue-not-found = Issue “{ $issue_id }” does not exist.
 error-viewpoint-not-found = Viewpoint “{ $viewpoint_id }” does not exist in this issue.
