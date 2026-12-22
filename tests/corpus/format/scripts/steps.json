@@ -777,7 +777,8 @@
     "sheet_id": "$ref:sh.sheet_id",
     "description": "Première diffusion",
     "date": "2026-06-01"
-   }
+   },
+   "until": 57
   },
   {
    "since": 31,
@@ -1266,6 +1267,279 @@
     "doc": "$ref:p.doc",
     "parcel_id": "21617000BE0312",
     "buildings": true
+   }
+  },
+  {
+   "since": 52,
+   "id": "dc",
+   "command": "dropceiling.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "points": [
+     [
+      5000,
+      4000
+     ],
+     [
+      7500,
+      4000
+     ],
+     [
+      7500,
+      5700
+     ],
+     [
+      5000,
+      5700
+     ]
+    ],
+    "height": 2300
+   }
+  },
+  {
+   "since": 52,
+   "id": "box",
+   "command": "boxing.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "points": [
+     [
+      4100,
+      5800
+     ],
+     [
+      7800,
+      5800
+     ]
+    ],
+    "section": {
+     "width": 200,
+     "height": 200
+    },
+    "against": "ceiling"
+   }
+  },
+  {
+   "since": 53,
+   "id": "fra",
+   "command": "framing.generate",
+   "input": {
+    "doc": "$ref:p.doc",
+    "roof_id": "$ref:roof.roof_id",
+    "system": "traditional",
+    "spacing_mm": 600
+   }
+  },
+  {
+   "since": 54,
+   "id": "tree",
+   "command": "site.feature.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "kind": "tree",
+    "position": [
+     -3000,
+     -3000
+    ],
+    "props": {
+     "label": "Tilleul",
+     "size_mm": 4000
+    }
+   }
+  },
+  {
+   "since": 54,
+   "id": "mas",
+   "command": "siteplan.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "scale": 200,
+    "name": "Plan de masse témoin"
+   }
+  },
+  {
+   "since": 55,
+   "id": "iss",
+   "command": "issue.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "title": "Linteau à vérifier",
+    "comment": "Portée à confirmer.",
+    "object_ids": [
+     "$ref:w.wall_ids.0"
+    ]
+   }
+  },
+  {
+   "since": 56,
+   "id": "gui",
+   "command": "guide.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "from": [
+     0,
+     1200
+    ],
+    "angle_deg": 0
+   }
+  },
+  {
+   "since": 56,
+   "id": "snp",
+   "command": "snap.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "grid_mm": 250,
+    "modes": {
+     "grid": true
+    }
+   }
+  },
+  {
+   "since": 57,
+   "id": "zon",
+   "command": "wall.finish_zone.create",
+   "input": {
+    "doc": "$ref:p.doc",
+    "segments": [
+     {
+      "wall_id": "$ref:w.wall_ids.1",
+      "side": "left",
+      "start": 500,
+      "end": 2500
+     }
+    ],
+    "bottom": 0,
+    "top": 2000,
+    "material_id": "wall_tile_white"
+   }
+  },
+  {
+   "since": 58,
+   "id": "rev",
+   "command": "sheet.revision.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_ids": [
+     "$ref:sh.sheet_id"
+    ],
+    "description": "Cloison déplacée",
+    "author": "CT",
+    "date": "2026-01-15",
+    "scheme": "numbers"
+   }
+  },
+  {
+   "since": 58,
+   "id": "rvt",
+   "command": "revision_table.place",
+   "input": {
+    "doc": "$ref:p.doc",
+    "sheet_id": "$ref:sh.sheet_id",
+    "position": [
+     20,
+     200
+    ]
+   }
+  },
+  {
+   "since": 59,
+   "id": "cadr",
+   "command": "project.set_info",
+   "input": {
+    "doc": "$ref:p.doc",
+    "cadastral_refs": [
+     "BE 312"
+    ]
+   }
+  },
+  {
+   "since": 60,
+   "id": "desc",
+   "command": "description.generate",
+   "input": {
+    "doc": "$ref:p.doc"
+   }
+  },
+  {
+   "since": 61,
+   "id": "def",
+   "command": "defect.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "level_id": "$ref:l0.level_id",
+    "position": [
+     1000,
+     1000
+    ],
+    "kind": "crack",
+    "severity": 2,
+    "comment": "Fissure en escalier",
+    "asset_ids": [
+     "$ref:a.asset_id"
+    ],
+    "view_dir_deg": 90
+   }
+  },
+  {
+   "since": 62,
+   "id": "lay",
+   "command": "floor.layout.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "room_id": "$ref:r.updated.0",
+    "material_id": "tile",
+    "tile": {
+     "w": 600,
+     "h": 600
+    },
+    "joint": 3,
+    "pattern": "offset",
+    "offset_ratio": 0.5
+   }
+  },
+  {
+   "since": 63,
+   "id": "dia",
+   "command": "diagnostic.add",
+   "input": {
+    "doc": "$ref:p.doc",
+    "type": "electrical",
+    "date": "2025-01-10",
+    "usage": "sale",
+    "result": "Anomalies signalées"
+   }
+  },
+  {
+   "since": 64,
+   "id": "wsh",
+   "command": "wall.update",
+   "input": {
+    "doc": "$ref:p.doc",
+    "wall_id": "$ref:w.wall_ids.2",
+    "thickness_end": 260
+   }
+  },
+  {
+   "since": 65,
+   "id": "pos",
+   "command": "site.set_location",
+   "input": {
+    "doc": "$ref:p.doc",
+    "lat": 47.32,
+    "lon": 5.04
+   }
+  },
+  {
+   "since": 65,
+   "id": "sun",
+   "command": "sun.set",
+   "input": {
+    "doc": "$ref:p.doc",
+    "datetime": "2026-06-21T14:00:00"
    }
   }
  ]

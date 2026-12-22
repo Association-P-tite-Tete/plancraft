@@ -40,14 +40,19 @@ def version_at(commit):
 
 
 def last_commits():
-    """Dernier commit de chaque version, par version."""
+    """Dernier commit de chaque version : sur origin/main pour les versions que main a dépassées,
+    sinon sur HEAD (même règle que `dev corpus-format`)."""
     found = {}
-    for c in git("rev-list", "--first-parent", "HEAD").split():
-        v = version_at(c)
-        if v is not None and v not in found:
-            found[v] = c
-        if v == 1:
-            break
+    main = version_at("origin/main")
+    for ref, keep in (("origin/main", lambda v: v < main), ("HEAD", lambda v: True)):
+        if main is None and ref != "HEAD":
+            continue
+        for c in git("rev-list", "--first-parent", ref).split():
+            v = version_at(c)
+            if v is not None and keep(v) and v not in found:
+                found[v] = c
+            if v == 1:
+                break
     return found
 
 

@@ -87,12 +87,17 @@ fn req01_req02_manifeste_france_valide_et_complet() {
     assert_eq!(m.published_on.len(), 10);
     assert!(m.languages.iter().any(|l| l == "fr"));
     for d in [
+        "construction",
         "decence",
+        "diagnostics",
+        "dpe",
         "electrical",
         "plumbing",
         "safety",
         "stairs",
         "surface",
+        "tax",
+        "waste",
     ] {
         assert!(m.domains.iter().any(|x| x == d), "{d}");
     }
@@ -208,13 +213,33 @@ fn req06_migration_france_identifiants_inchanges() {
     assert_eq!(got.version.status, Status::Verified);
     let ids: Vec<&str> = r.rules().map(|r| r.id.as_str()).collect();
     for id in [
+        "fr.construction.dtu_editions",
+        "fr.construction.guardrail_gaps",
         "fr.decence.main_room",
+        "fr.dpe.class_thresholds",
+        "fr.dpe.input_data",
+        "fr.dpe.primary_energy_factor",
         "fr.electrical.circuits",
+        "fr.electrical.dedicated",
+        "fr.electrical.installation",
+        "fr.electrical.rooms",
         "fr.plumbing.waste_diameter",
         "fr.plumbing.waste_slope",
+        "fr.diagnostics.asbestos",
+        "fr.diagnostics.dpe",
+        "fr.diagnostics.electrical",
+        "fr.diagnostics.gas",
+        "fr.diagnostics.lead",
+        "fr.diagnostics.measurement",
+        "fr.diagnostics.risks",
+        "fr.diagnostics.sanitation",
+        "fr.diagnostics.termites",
         "fr.safety.guardrail_height",
+        "fr.safety.smoke_detector",
+        "fr.safety.window_guard",
         "fr.stairs.blondel",
         "fr.stairs.headroom",
+        "fr.stairs.new_dwelling",
         "fr.stairs.riser_height",
         "fr.surface.carrez",
         "fr.surface.carrez_tolerance",
@@ -222,10 +247,30 @@ fn req06_migration_france_identifiants_inchanges() {
         "fr.surface.footprint",
         "fr.surface.habitable",
         "fr.surface.habitable_minimum",
+        "fr.tax.client_statement",
+        "fr.tax.energy_renovation_rate",
+        "fr.tax.renovation_rate",
+        "fr.tax.standard_rate",
+        "fr.ventilation.extract_rates",
+        "fr.ventilation.gas_appliance_air",
+        "fr.ventilation.principles",
+        "fr.ventilation.reduced_h2_h3",
+        "fr.ventilation.reduced_rates",
+        "fr.waste.deposit_slip",
+        "fr.waste.hazardous_tracking",
+        "fr.waste.quote_content",
+        "fr.waste.register",
+        "fr.waste.sorting_exemptions",
+        "fr.waste.sorting_streams",
+        "fr.thermal_new.application_dates",
+        "fr.thermal_new.extension_regime",
+        "fr.thermal.climate_zone",
+        "fr.thermal.glazing",
+        "fr.thermal.opaque_min_r",
     ] {
         assert!(ids.contains(&id), "{id}");
     }
-    assert_eq!(ids.len(), 14);
+    assert_eq!(ids.iter().filter(|i| i.starts_with("fr.")).count(), 54);
 }
 
 #[test]
@@ -381,8 +426,136 @@ fn req09_packs_livres_valides_embarques_et_testes() {
 #[test]
 fn req10_nombre_de_regles_verifiees() {
     let fr = Referential::builtin().pack("FR").unwrap();
-    assert_eq!(fr.rules().len(), 14);
+    assert_eq!(fr.rules().len(), 54);
     let verified = fr.verified("2026-12-12");
-    assert!((1..14).contains(&verified), "{verified}");
+    assert!((1..54).contains(&verified), "{verified}");
     assert_eq!(test_pack("xx").verified("2026-12-12"), 0);
+}
+
+/// S18.10 : aération, gaz et détecteur de fumée saisis, sourcés et datés, au moins trois cas.
+#[test]
+fn s18_10_ventilation_gaz_detecteur() {
+    let r = Referential::builtin();
+    let fr = r.pack("FR").unwrap();
+    for id in [
+        "fr.ventilation.principles",
+        "fr.ventilation.extract_rates",
+        "fr.ventilation.reduced_rates",
+        "fr.ventilation.reduced_h2_h3",
+        "fr.ventilation.gas_appliance_air",
+        "fr.safety.smoke_detector",
+    ] {
+        let rule = fr.rule(id).unwrap_or_else(|| panic!("{id}"));
+        assert!(rule.cases.len() >= 3, "{id}");
+        for v in &rule.versions {
+            assert!(v.source.url.is_some(), "{id}");
+            assert_eq!(v.source.consulted_on.as_deref(), Some("2026-12-19"), "{id}");
+            assert_eq!(v.status, Status::Verified, "{id}");
+        }
+    }
+    let t3 = r.get("fr.ventilation.extract_rates", "2026-12-19").unwrap();
+    assert_eq!(t3.number("kitchen_3"), Some(105.0));
+    assert_eq!(t3.number("bathroom_3"), Some(30.0));
+    let red = r.get("fr.ventilation.reduced_rates", "2026-12-19").unwrap();
+    assert_eq!(red.number("total_min_4"), Some(90.0));
+    assert!(r.get("fr.safety.smoke_detector", "2015-03-07").is_err());
+    let sd = r.get("fr.safety.smoke_detector", "2021-07-01").unwrap();
+    assert_eq!(sd.version.source.article, "R142-2");
+}
+
+/// S18.13 : régime RE2020 des extensions et dates d'application, sourcés, datés, au moins trois
+/// cas dont un au seuil exact ; RT 2012 en 2022, régimes alternatifs à partir de 2023 (REQ-01, REQ-02).
+#[test]
+fn s18_13_seuils_re2020_extensions() {
+    let r = Referential::builtin();
+    let fr = r.pack("FR").unwrap();
+    for id in [
+        "fr.thermal_new.extension_regime",
+        "fr.thermal_new.application_dates",
+    ] {
+        let rule = fr.rule(id).unwrap_or_else(|| panic!("{id}"));
+        assert!(rule.cases.len() >= 3, "{id}");
+        for v in &rule.versions {
+            assert!(v.source.url.is_some(), "{id}");
+            assert!(!v.source.version.is_empty(), "{id}");
+            assert_eq!(v.source.consulted_on.as_deref(), Some("2026-12-19"), "{id}");
+        }
+    }
+    let now = r
+        .get("fr.thermal_new.extension_regime", "2026-12-19")
+        .unwrap();
+    assert_eq!(now.number("small_max_m2"), Some(50.0));
+    assert_eq!(now.number("house_intermediate_max_m2"), Some(80.0));
+    assert_eq!(now.number("other_light_max_m2"), Some(150.0));
+    assert_eq!(now.number("other_light_max_share"), Some(0.3));
+    let s = |res: &plancraft_rules::Resolved, k: &str| {
+        res.version.parameters[k].value.as_str().unwrap().to_owned()
+    };
+    assert_eq!(s(&now, "regime_house_mid"), "intermediate");
+    assert_eq!(s(&now, "raise_regime_mid_high_share"), "intermediate");
+    let y2022 = r
+        .get("fr.thermal_new.extension_regime", "2022-12-31")
+        .unwrap();
+    assert_eq!(s(&y2022, "regime_small"), "rt2012");
+    assert_eq!(s(&y2022, "regime_house_large"), "rt2012_code_only");
+    assert_eq!(
+        now.version.parameters["bounds_strict"].value.as_bool(),
+        Some(true)
+    );
+    assert_eq!(s(&now, "regime_at_small_max"), "complete");
+    let y2023 = r
+        .get("fr.thermal_new.extension_regime", "2023-01-01")
+        .unwrap();
+    assert!(!y2023.version.parameters.contains_key("raise_light_max_m2"));
+    assert!(r
+        .get("fr.thermal_new.extension_regime", "2021-12-31")
+        .is_err());
+}
+
+/// S18.11 : exigences thermiques par élément, menuiseries et zones climatiques, sourcées, datées,
+/// au moins trois cas ; tous les départements métropolitains ont une zone (REQ-03).
+#[test]
+fn s18_11_thermique_existant() {
+    let r = Referential::builtin();
+    let fr = r.pack("FR").unwrap();
+    for id in [
+        "fr.thermal.opaque_min_r",
+        "fr.thermal.glazing",
+        "fr.thermal.climate_zone",
+    ] {
+        let rule = fr.rule(id).unwrap_or_else(|| panic!("{id}"));
+        assert!(rule.cases.len() >= 3, "{id}");
+        for v in &rule.versions {
+            assert!(v.source.url.is_some(), "{id}");
+            assert_eq!(v.source.consulted_on.as_deref(), Some("2026-12-19"), "{id}");
+        }
+    }
+    let z = r.get("fr.thermal.climate_zone", "2026-12-19").unwrap();
+    let mut depts: Vec<String> = (1..=95)
+        .filter(|n| *n != 20)
+        .map(|n| format!("{n:02}"))
+        .collect();
+    depts.extend(["2A".into(), "2B".into()]);
+    assert_eq!(depts.len(), 96);
+    for d in depts {
+        let v = z.version.parameters[&format!("dept_{d}")]
+            .value
+            .as_str()
+            .unwrap();
+        assert!(
+            ["H1a", "H1b", "H1c", "H2a", "H2b", "H2c", "H2d", "H3"].contains(&v),
+            "{d} : {v}"
+        );
+    }
+    let w = r.get("fr.thermal.opaque_min_r", "2026-12-19").unwrap();
+    assert_eq!(w.number("wall_ext_h1"), Some(3.2));
+    let old = r.get("fr.thermal.opaque_min_r", "2022-12-31").unwrap();
+    assert_eq!(old.number("wall_ext_h1"), Some(2.9));
+    let v2007 = r.get("fr.thermal.opaque_min_r", "2017-12-31").unwrap();
+    assert_eq!(v2007.number("wall_ext_h1"), Some(2.3));
+    assert_eq!(v2007.number("roof_flat_h1"), Some(2.5));
+    assert!(r.get("fr.thermal.opaque_min_r", "2007-10-31").is_err());
+    let g = r.get("fr.thermal.glazing", "2026-12-19").unwrap();
+    assert!(!g.version.parameters.contains_key("solar_sw_max_north"));
+    assert_eq!(g.number("nonres_window_sw_max"), Some(0.35));
 }

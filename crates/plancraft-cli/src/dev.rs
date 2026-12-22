@@ -143,9 +143,21 @@ fn version_at(repo: &Path, commit: &str) -> Option<u32> {
     parse_schema_version(&out)
 }
 
-/// Dernier commit (premiers parents depuis HEAD) dont le format vaut `version`.
+/// Branche où chercher `version` : `origin/main` pour une version que main a déjà dépassée (une
+/// branche qui a intégré main d'un coup n'en a pas les versions intermédiaires), sinon `HEAD`.
+fn branch_for(repo: &Path, version: u32) -> &'static str {
+    match version_at(repo, "origin/main") {
+        Some(main) if version < main => "origin/main",
+        _ => "HEAD",
+    }
+}
+
+/// Dernier commit (premiers parents) dont le format vaut `version`.
 pub fn commit_for(repo: &Path, version: u32) -> Result<String, String> {
-    let list = git(repo, &["rev-list", "--first-parent", "HEAD"])?;
+    let list = git(
+        repo,
+        &["rev-list", "--first-parent", branch_for(repo, version)],
+    )?;
     for c in list.lines() {
         match version_at(repo, c) {
             Some(v) if v == version => return Ok(c.to_owned()),

@@ -216,9 +216,36 @@ pub fn global_id(bytes: [u8; 16]) -> String {
     out
 }
 
+/// Identifiant de 128 bits d'un GlobalId IFC ; `None` si la chaîne n'en est pas un.
+pub fn parse_global_id(s: &str) -> Option<[u8; 16]> {
+    let b = s.as_bytes();
+    if b.len() != 22 {
+        return None;
+    }
+    let digit = |c: u8| ALPHABET.iter().position(|a| *a == c).map(|i| i as u128);
+    let first = digit(b[0])?;
+    if first > 3 {
+        return None;
+    }
+    let mut n = first;
+    for c in &b[1..] {
+        n = (n << 6) | digit(*c)?;
+    }
+    Some(n.to_be_bytes())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn global_id_aller_retour() {
+        for b in [[0u8; 16], [0xff; 16], *b"0123456789abcdef"] {
+            assert_eq!(parse_global_id(&global_id(b)), Some(b));
+        }
+        assert_eq!(parse_global_id("4000000000000000000000"), None);
+        assert_eq!(parse_global_id("abc"), None);
+    }
 
     #[test]
     fn reels_et_chaines() {

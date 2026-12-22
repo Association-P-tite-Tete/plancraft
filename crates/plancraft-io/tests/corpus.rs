@@ -22,6 +22,7 @@ use serde_json::{json, Value};
 fn folder(format: &str) -> &str {
     match format {
         "plancraft" => "reference",
+        "ifc4_import" => "ifc",
         f => f,
     }
 }
@@ -224,6 +225,17 @@ fn summary(format: &str, path: &Path) -> Value {
                 Err(e) => json!({"error": e.code}),
             }
         }
+        "bcf" => match plancraft_io::bcf::read(&bytes) {
+            Ok(a) => json!({
+                "topics": a.issues.len(),
+                "comments": a.issues.iter().map(|i| i.comments.len()).sum::<usize>(),
+                "viewpoints": a.issues.iter().map(|i| i.viewpoints.len()).sum::<usize>(),
+                "cameras": a.issues.iter().flat_map(|i| &i.viewpoints).filter(|v| v.camera.is_some()).count(),
+                "ifc_guids": a.issues.iter().flat_map(|i| &i.viewpoints).map(|v| v.ifc_guids.len()).sum::<usize>(),
+                "snapshots": a.snapshots.len(),
+            }),
+            Err(e) => json!({"error": format!("{e:?}")}),
+        },
         "dxf" => match dxf::read(&bytes, None) {
             Ok(c) => {
                 let mut bb = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
@@ -252,6 +264,17 @@ fn summary(format: &str, path: &Path) -> Value {
                 })
             }
             Err(e) => json!({"error": e.reason()}),
+        },
+        "sh3d" => match plancraft_io::sh3d::read(&bytes) {
+            Ok(h) => json!({
+                "levels": h.levels.len(),
+                "walls": h.walls.len(),
+                "rooms": h.rooms.len(),
+                "doors_windows": h.pieces.iter().filter(|p| p.door_or_window).count(),
+                "furniture": h.pieces.iter().filter(|p| !p.door_or_window).count(),
+                "ignored": h.ignored,
+            }),
+            Err(e) => json!({"error": e.0}),
         },
         "gltf" | "obj" => match mesh::read(
             &bytes,
@@ -282,6 +305,38 @@ fn summary(format: &str, path: &Path) -> Value {
                 })
             }
             Err(e) => json!({"error": format!("{e:?}")}),
+        },
+        "ifc4_import" => match plancraft_io::ifc::read::read(&bytes, &mut |_, _| {}) {
+            Ok(i) => json!({
+                "schema": i.schema,
+                "mm_per_unit": i.mm_per_unit,
+                "storeys": i.storeys.iter().map(|s| json!({
+                    "elevation": round(s.elevation),
+                    "walls": s.walls.len(),
+                    "openings": s.walls.iter().map(|w| w.openings.len()).sum::<usize>(),
+                    "slabs": s.slabs.len(),
+                    "spaces": s.spaces.len(),
+                    "meshes": s.meshes.len(),
+                })).collect::<Vec<_>>(),
+                "by_class": i.report,
+            }),
+            Err(e) => json!({"error": format!("{e:?}")}),
+        },
+        "ids" => match plancraft_io::ids::read(&bytes) {
+            Ok(i) => {
+                let mut facets = std::collections::BTreeMap::<&str, usize>::new();
+                for s in &i.specifications {
+                    for f in s
+                        .applicability
+                        .iter()
+                        .chain(s.requirements.iter().map(|(f, _)| f))
+                    {
+                        *facets.entry(f.kind()).or_default() += 1;
+                    }
+                }
+                json!({"title": i.title, "specifications": i.specifications.len(), "facets": facets})
+            }
+            Err(e) => json!({"error": e.0}),
         },
         "pdf_underlay" => match underlay::sniff(&bytes) {
             Some(underlay::Kind::Pdf) => {
@@ -450,6 +505,10 @@ fn generate() {
         r.ok("export.obj", json!({"path": "/plancraft-maison-plain-pied.obj"}));
         write("obj/plancraft-maison-plain-pied.obj", &r.written("/plancraft-maison-plain-pied.obj"));
         write("obj/plancraft-maison-plain-pied.mtl", &r.written("/plancraft-maison-plain-pied.mtl"));
+        // IFC : projet de référence à trois niveaux.
+        let mut c = reference::build("maison-r1-cave");
+        c.ok("export.ifc", json!({"path": "/m.ifc"}));
+        write("ifc/plancraft-maison-r1-cave.ifc", &c.written("/m.ifc"));
         r.ok(
             "view.export",
             json!({"view": "plan", "level_id": l, "format": "svg", "path": "/plan.svg", "scale": "1:50"}),
