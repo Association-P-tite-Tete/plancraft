@@ -1,0 +1,70 @@
+{
+  "id": "cuisine-en-l",
+  "title": "Cuisine en L avec évier sous la fenêtre",
+  "instructions": "Le projet ${doc} contient une cuisine vide de 3,6 × 3,0 m (niveau ${level}) avec une fenêtre au nord (y = 3200). Installe une cuisine en L de meubles bas : 3,0 m le long du mur de la fenêtre et 2,4 m le long du mur ouest (angle compris), un plan de travail continu, et un évier encastré sous la fenêtre.",
+  "requests_change": true,
+  "tools": ["wall.list", "opening.list", "room.list", "kitchen.list", "kitchen.check"],
+  "start": {
+    "setup": [
+      { "command": "wall.create", "input": { "level_id": "${level}", "points": [[0, 0], [3800, 0], [3800, 3200], [0, 3200]], "closed": true, "thickness": 200, "wall_ids": ["${uuid:k-sud}", "${uuid:k-est}", "${uuid:k-nord}", "${uuid:k-ouest}"] } },
+      { "command": "window.place", "input": { "wall_id": "${uuid:k-nord}", "offset": 1400, "width": 1000, "height": 1150, "kind": "double" } },
+      { "command": "room.list", "input": { "level_id": "${level}" }, "save": { "cuisine": "rooms.0.room_id" } },
+      { "command": "room.update", "input": { "room_id": "${cuisine}", "name": "Cuisine", "usage": "kitchen" } }
+    ]
+  },
+  "criteria": [
+    {
+      "id": "deux-murs",
+      "label": "Meubles bas sur deux murs",
+      "command": "kitchen.list",
+      "select": "cabinets",
+      "where": { "kind": ["base", "corner", "sink", "drawers", "filler"] },
+      "agg": "distinct:wall_id",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "id": "lineaire",
+      "label": "Linéaire de meubles bas de 4,7 à 5,5 m",
+      "command": "kitchen.list",
+      "select": "cabinets",
+      "where": { "kind": ["base", "corner", "sink", "drawers", "filler"] },
+      "agg": "sum:width",
+      "op": "between",
+      "value": [4700, 5500]
+    },
+    {
+      "id": "plan-de-travail",
+      "label": "Un plan de travail",
+      "command": "kitchen.list",
+      "select": "worktops",
+      "agg": "count",
+      "op": "ge",
+      "value": 1
+    },
+    {
+      "id": "evier-sous-fenetre",
+      "label": "Évier entre les tableaux de la fenêtre (x de 1400 à 2400), contre le mur nord",
+      "command": "kitchen.list",
+      "select": "appliances",
+      "where": {
+        "kind": "sink",
+        "point.0": { "op": "between", "value": [1400, 2400] },
+        "point.1": { "op": "between", "value": [2400, 3100] }
+      },
+      "agg": "count",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "id": "passages",
+      "label": "Passages devant les meubles d'au moins 90 cm",
+      "command": "kitchen.check",
+      "select": "issues",
+      "where": { "kind": "clearance" },
+      "agg": "count",
+      "op": "eq",
+      "value": 0
+    }
+  ]
+}

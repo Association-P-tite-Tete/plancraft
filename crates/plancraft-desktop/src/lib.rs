@@ -66,11 +66,15 @@ pub const UI_PREFIXES: &[&str] = &[
     "layers-",
     "mode-",
     "theme-",
+    "prefs-",
     "commandbar-",
     "gesture-",
     "variant-",
     "replace_all-",
     "web-",
+    "recovery-",
+    "crash-",
+    "drop-",
 ];
 
 /// Commandes de navigation de la vue, non notées au journal (elles suivent chaque mouvement).
@@ -213,6 +217,9 @@ pub struct Status {
     /// État que portera l'objet créé par l'outil actif (S14.12/REQ-05) ; absent pour la
     /// sélection.
     pub tool_state: Option<&'static str>,
+    /// Glisser-déposer en cours (S25.9) : clé du texte de la zone de dépôt (`drop-open` ou
+    /// `drop-import`), absent hors survol.
+    pub dropping: Option<&'static str>,
 }
 
 /// L'application : espace de travail, document affiché, outil, journal, rendu.
@@ -248,6 +255,8 @@ pub struct Desktop {
     summaries: BTreeMap<String, String>,
     /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
     hover: Vec<ProjectId>,
+    /// Fichiers survolés pendant un glisser-déposer (S25.9) : clé du texte de la zone de dépôt.
+    dropping: Option<&'static str>,
 }
 
 /// Tracés par-dessus la vue du navigateur (S14.2), en pixels du canevas.
@@ -262,7 +271,9 @@ pub struct Overlay {
 }
 
 impl Desktop {
-    /// Application sur un espace de travail neuf, interface dans la langue `lang`.
+    /// Application sur un espace de travail neuf. `lang` : langue du système (`en-GB`,
+    /// `fr_FR.UTF-8`) ; l'interface prend la langue choisie par l'utilisateur s'il en a gardé
+    /// une, sinon la langue livrée la plus proche de `lang`, sinon le français (S22.2/REQ-01).
     pub fn new(env: Arc<dyn Env>, lang: &str) -> Self {
         Self::with_adapter(env, lang, Adapter::Auto)
     }
@@ -289,14 +300,18 @@ impl Desktop {
         };
         let kinds = field("kind");
         let summaries = field("summary_key");
+        let mut workspace = Workspace::new(env.clone());
+        workspace.system_languages = vec![lang.to_owned()];
+        let lang = plancraft_commands::language::current(&workspace);
         Self {
             registry: Arc::new(registry),
-            workspace: Arc::new(Mutex::new(Workspace::new(env.clone()))),
+            workspace: Arc::new(Mutex::new(workspace)),
             env,
             kinds,
             summaries,
             hover: Vec::new(),
-            lang: lang.to_owned(),
+            dropping: None,
+            lang,
             doc: None,
             log: Arc::default(),
             generation: Arc::default(),
@@ -318,8 +333,32 @@ impl Desktop {
         self.workspace.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Langue de l'interface (S22.2).
     pub fn lang(&self) -> &str {
         &self.lang
+    }
+
+    /// Relit la langue de l'interface (changée par `app.language.set`, depuis l'interface ou
+    /// par l'assistant) ; vrai si elle a changé : textes, menus et étiquettes sont à refaire
+    /// (S22.2/REQ-02).
+    pub fn sync_language(&mut self) -> bool {
+        let lang = plancraft_commands::language::current(&self.ws());
+        if lang == self.lang {
+            return false;
+        }
+        self.lang = lang;
+        // Étiquettes du plan mises en cache dans la langue précédente.
+        if let Some(r) = self.renderer.as_mut() {
+            r.invalidate();
+        }
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        true
+    }
+
+    /// Change la langue de l'interface par `app.language.set`, sans redémarrer (S22.2/REQ-02).
+    pub fn set_language(&mut self, lang: &str) -> Result<(), UiError> {
+        self.execute("app.language.set", json!({ "lang": lang }))
+            .map(|_| ())
     }
 
     /// Document affiché.
@@ -361,6 +400,9 @@ impl Desktop {
                 .unwrap_or_else(|e| e.into_inner())
                 .push(name, LogOrigin::Ui, error);
         }
+        if name == "app.language.set" && result.is_ok() {
+            self.sync_language();
+        }
         result.map_err(|e| self.error(&e))
     }
 
@@ -383,6 +425,81 @@ impl Desktop {
     pub fn open(&mut self, path: &str) -> Result<String, UiError> {
         let out = self.execute("project.open", json!({ "path": path }))?;
         self.show(out["doc"].as_str().unwrap_or_default())
+    }
+
+    /// Démarrage de l'application (S25.10/REQ-02) : pose la marque de session ; rend `true`
+    /// si la session précédente ne s'est pas terminée normalement.
+    pub fn begin_session(&mut self) -> bool {
+        plancraft_commands::recovery::begin_session(&mut self.ws())
+    }
+
+    /// Fermeture normale de l'application : retire la marque de session.
+    pub fn end_session(&self) {
+        plancraft_commands::recovery::end_session(&self.ws());
+    }
+
+    /// Récupérations à proposer au démarrage (REQ-01, REQ-03) : plus récentes que leur fichier,
+    /// ou illisibles (REQ-10).
+    pub fn recoveries(&mut self) -> Result<Vec<Value>, UiError> {
+        let out = self.execute("recovery.list", json!({}))?;
+        Ok(out["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|i| i["newer_than_file"] == true || i["unreadable"] == true)
+            .cloned()
+            .collect())
+    }
+
+    /// Restaurer (REQ-04) : la récupération devient le projet affiché, modifié, lié à son
+    /// fichier d'origine.
+    pub fn restore_recovery(&mut self, project_id: &str) -> Result<String, UiError> {
+        let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
+        self.show(out["doc"].as_str().unwrap_or_default())
+    }
+
+    /// Comparer à l'enregistré (REQ-03) : écart entre la récupération et son fichier
+    /// (`model.compare`), sans rien ouvrir ni retirer. `None` sans fichier d'origine.
+    pub fn compare_recovery(&mut self, project_id: &str) -> Result<Option<Value>, UiError> {
+        let out = self.execute("recovery.open", json!({ "project_id": project_id }))?;
+        let doc = out["doc"].as_str().unwrap_or_default().to_owned();
+        let path = self.ws().doc(&doc).ok().and_then(|d| d.path.clone());
+        let result = match path {
+            Some(p) => self
+                .execute("model.compare", json!({ "doc": doc, "reference_path": p }))
+                .map(Some),
+            None => Ok(None),
+        };
+        // Document de comparaison retiré sans `project.close`, qui effacerait la récupération.
+        self.ws().docs.remove(&doc);
+        result
+    }
+
+    /// Abandonner (REQ-05) : la récupération va dans les archives datées.
+    pub fn discard_recovery(&mut self, project_id: &str) -> Result<Value, UiError> {
+        self.execute("recovery.discard", json!({ "project_id": project_id }))
+    }
+
+    /// Format reconnu d'un fichier (S25.9/REQ-06), pour savoir avant `open_any` si le projet
+    /// affiché sera remplacé (`plancraft`) ou recevra un import.
+    pub fn detect(&self, path: &str) -> Result<&'static str, UiError> {
+        plancraft_commands::open_any::detect_path(&self.ws(), path).map_err(|e| self.error(&e))
+    }
+
+    /// Ouvre ou importe un fichier par `file.open_any` (S25.9/REQ-05, REQ-07, REQ-08) : un
+    /// projet est affiché (le même s'il l'est déjà, REQ-04), un import va dans le projet
+    /// affiché, ou dans un projet créé pour lui.
+    pub fn open_any(&mut self, path: &str) -> Result<Value, UiError> {
+        let mut input = json!({ "path": path });
+        if let Some(doc) = &self.doc {
+            input["doc"] = doc.clone().into();
+        }
+        let out = self.execute("file.open_any", input)?;
+        let doc = out["doc"].as_str().unwrap_or_default().to_owned();
+        if self.doc.as_deref() != Some(doc.as_str()) {
+            self.show(&doc)?;
+        }
+        Ok(out)
     }
 
     fn show(&mut self, doc: &str) -> Result<String, UiError> {
@@ -2026,7 +2143,28 @@ impl Desktop {
             command_bar,
             phases,
             tool_state,
+            dropping: self.dropping,
         }
+    }
+
+    /// Survol de fichiers pendant un glisser-déposer (S25.9) : `Some(chemins)` au survol, `None`
+    /// à la sortie ou au dépôt. Texte « Importer dans le projet » quand un projet est affiché
+    /// et que tous les fichiers s'y importent, « Ouvrir » sinon.
+    pub fn set_dropping(&mut self, paths: Option<&[String]>) {
+        self.dropping = paths.map(|paths| {
+            let imports = self.doc.is_some()
+                && !paths.is_empty()
+                && paths.iter().all(|p| {
+                    self.detect(p).is_ok_and(|f| {
+                        plancraft_commands::open_any::command_for(f).is_some() && f != "plancraft"
+                    })
+                });
+            if imports {
+                "drop-import"
+            } else {
+                "drop-open"
+            }
+        });
     }
 
     /// Change de thème par `theme.set`, sans recharger le projet (S14.7/REQ-06).
