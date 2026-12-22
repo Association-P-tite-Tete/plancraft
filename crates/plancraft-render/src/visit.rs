@@ -19,7 +19,7 @@ use crate::pdf::{ExtraPage, PdfError, PdfOptions, DEFAULT_IMAGE_DPI};
 /// niveau et ses repères).
 const PLAN_PAGE: [f64; 2] = [297.0, 210.0];
 const PLAN_MARGIN: f64 = 15.0;
-const SCALES: [u32; 8] = [20, 50, 100, 200, 500, 1000, 2000, 5000];
+pub(crate) const SCALES: [u32; 8] = [20, 50, 100, 200, 500, 1000, 2000, 5000];
 /// Fiches : A4 portrait.
 const SHEET_PAGE: [f64; 2] = [210.0, 297.0];
 const MARGIN: f64 = 20.0;
@@ -61,7 +61,7 @@ fn tr(lang: &str, key: &str, params: Value) -> String {
 }
 
 /// Coupe un texte en lignes d'au plus `width` caractères, aux espaces.
-fn wrap(text: &str, width: usize) -> Vec<String> {
+pub(crate) fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut out = Vec::new();
     for para in text.lines() {
         let mut line = String::new();
@@ -82,7 +82,7 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
 }
 
 /// Rectangle englobant `[xmin, ymin, xmax, ymax]` du dessin d'un niveau et de ses repères.
-fn level_bbox(p: &Project, level: ProjectId, defects: &[&Defect]) -> [f64; 4] {
+pub(crate) fn level_bbox(p: &Project, level: ProjectId, defects: &[&Defect]) -> [f64; 4] {
     let scene = crate::plan_scene(p);
     let mut b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
     let mut grow = |pt: [f64; 2]| {

@@ -3502,6 +3502,24 @@ les feuilles (catégories `defect`, `defect_mark`, calque PDF « Désordres »).
 - Erreur : `write_failed`
 - Story : S21.3
 
+# Domaine dossier : Dossier acquéreur
+
+Dossier de vente d'un bien rénové (S11.4) : un PDF qui assemble, dans l'ordre, la page de garde,
+le sommaire, les plans de chaque niveau, les surfaces par lot, le descriptif des travaux, les
+visuels et les diagnostics. Lecture seule : le projet n'est pas modifié.
+
+## dossier.generate
+
+- En bref : entrée `{doc, path, template_id?, sections?, renders?, lot_ids?, language?}` ; sortie `{path, pages, missing_sections, warnings}` ; tâche longue par MCP
+- Sections : `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` (toutes par défaut) ; une section sans donnée est omise et listée dans `missing_sections`
+- Plans : une feuille A4 paysage par niveau, existant puis projeté quand le projet a des phases, légendée au-dessus du cadre ; signets PDF pour chaque partie
+- Surfaces : habitable et Carrez par lot (ou pour l'ensemble du bien), méthode et règle citées sous le tableau ; une règle non vérifiée donne l'avertissement `rule_unverified`
+- Visuels : images PNG ou JPEG lues sur le disque ; une image marquée comme produite par IA porte une mention visible et donne `ai_generated_render`
+- Diagnostics : validité appréciée au jour de génération ; un diagnostic expiré est signalé dans le PDF et donne `diagnostic_expired`
+- Gabarit : `standard` seul pour l'instant
+- Erreurs : `doc_not_found`, `template_not_found`, `write_failed`, `file_not_found`, `unsupported_image`, `io_error`
+- Story : S11.4
+
 # Domaine render : Rendus haute définition
 
 Images du moteur 3D seul (S06.5) : ombres portées, lumière ambiante et lissage des bords par

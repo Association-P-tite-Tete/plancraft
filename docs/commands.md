@@ -58,6 +58,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cotes (`dimension.*`) | [`dimension.auto`](#dimensionauto), [`dimension.auto_style`](#dimensionauto_style), [`dimension.create`](#dimensioncreate), [`dimension.delete`](#dimensiondelete), [`dimension.list`](#dimensionlist), [`dimension.restore`](#dimensionrestore), [`dimension.temporary`](#dimensiontemporary), [`dimension.update`](#dimensionupdate) |
 | Portes (`door.*`) | [`door.place`](#doorplace) |
 | Lucarnes (`dormer.*`) | [`dormer.create`](#dormercreate), [`dormer.delete`](#dormerdelete), [`dormer.update`](#dormerupdate) |
+| Dossier acquéreur (`dossier.*`) | [`dossier.generate`](#dossiergenerate) |
 | Faux plafonds (`dropceiling.*`) | [`dropceiling.create`](#dropceilingcreate), [`dropceiling.delete`](#dropceilingdelete), [`dropceiling.list`](#dropceilinglist), [`dropceiling.restore`](#dropceilingrestore), [`dropceiling.update`](#dropceilingupdate) |
 | Électricité (`elec.*`) | [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
@@ -2225,6 +2226,55 @@ Sortie :
 Erreurs : `command_not_found`, `doc_not_found`, `dormer_not_found`, `dormer_out_of_plane`, `invalid_input`, `invalid_slope`, `no_exterior_walls`.
 
 Schéma : [`commands/dormer.update.schema.json`](commands/dormer.update.schema.json)
+
+## Dossier acquéreur (`dossier.*`)
+
+Dossier de vente d'un bien rénové (S11.4) : un PDF qui assemble, dans l'ordre, la page de garde,
+le sommaire, les plans de chaque niveau, les surfaces par lot, le descriptif des travaux, les
+visuels et les diagnostics. Lecture seule : le projet n'est pas modifié.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `dossier.generate` | read | Assemble le dossier acquéreur en un PDF : page de garde, sommaire, plans existant et projeté, surfaces par lot, descriptif, visuels et diagnostics. |
+
+### `dossier.generate`
+
+**read** : Assemble le dossier acquéreur en un PDF : page de garde, sommaire, plans existant et projeté, surfaces par lot, descriptif, visuels et diagnostics.
+
+- En bref : entrée `{doc, path, template_id?, sections?, renders?, lot_ids?, language?}` ; sortie `{path, pages, missing_sections, warnings}` ; tâche longue par MCP
+- Sections : `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` (toutes par défaut) ; une section sans donnée est omise et listée dans `missing_sections`
+- Plans : une feuille A4 paysage par niveau, existant puis projeté quand le projet a des phases, légendée au-dessus du cadre ; signets PDF pour chaque partie
+- Surfaces : habitable et Carrez par lot (ou pour l'ensemble du bien), méthode et règle citées sous le tableau ; une règle non vérifiée donne l'avertissement `rule_unverified`
+- Visuels : images PNG ou JPEG lues sur le disque ; une image marquée comme produite par IA porte une mention visible et donne `ai_generated_render`
+- Diagnostics : validité appréciée au jour de génération ; un diagnostic expiré est signalé dans le PDF et donne `diagnostic_expired`
+- Gabarit : `standard` seul pour l'instant
+- Erreurs : `doc_not_found`, `template_not_found`, `write_failed`, `file_not_found`, `unsupported_image`, `io_error`
+- Story : S11.4
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `language` | texte ou `null` | non | Langue du dossier (`fr`, `en`) ; absente : celle du projet. |
+| `lot_ids` | tableau de texte ou `null` | non | Lots du tableau des surfaces ; absents : tous. |
+| `path` | texte | oui | Fichier `.pdf` écrit. |
+| `renders` | tableau de texte | non | Visuels à joindre (fichiers PNG, JPEG ou WebP de l'hôte) ; le premier sert de visuel principal de la page de garde. |
+| `sections` | tableau de `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` ou `null` | non | Sections voulues, dans l'ordre du modèle ; absentes : toutes. |
+| `template_id` | texte ou `null` | non | Modèle de dossier ; absent : `standard`. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `missing_sections` | tableau de `cover`, `plans`, `surfaces`, `description`, `renders`, `diagnostics` | oui | Sections demandées omises faute de données (REQ-09). |
+| `pages` | entier (min 0) | oui | Pages du PDF, attributions comprises. |
+| `path` | texte | oui |  |
+| `warnings` | tableau de DossierWarning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_input`, `io_error`, `template_not_found`, `unsupported_image`, `write_failed`.
+
+Schéma : [`commands/dossier.generate.schema.json`](commands/dossier.generate.schema.json)
 
 ## Faux plafonds (`dropceiling.*`)
 
@@ -12909,6 +12959,16 @@ Sortie de la commande :
       "name": "Diagnostics",
       "refresh": [
         "diagnostic.list"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "dossier",
+      "icon": "export",
+      "id": "dossier",
+      "name": "Dossier acquéreur",
+      "refresh": [
+        "lot.report"
       ],
       "slot": "right"
     }

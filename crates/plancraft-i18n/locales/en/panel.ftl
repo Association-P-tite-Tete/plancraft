@@ -55,3 +55,20 @@ panel-diagnostics-date = Date performed
 panel-diagnostics-usage = Use
 panel-diagnostics-path = Report path (PDF), optional
 panel-diagnostics-alerts = { $count } diagnostic(s) expired or expiring soon.
+
+# Buyer's pack panel (S11.4)
+panel-dossier-name = Buyer's pack
+panel-dossier-hint = One PDF: cover, contents, plans, areas per unit, works description, visuals and diagnostics.
+panel-dossier-lots = Units
+panel-dossier-no-lots = No unit: areas cover the whole property.
+panel-dossier-renders = Visuals
+panel-dossier-renders-hint = One image path (PNG, JPEG) per line; the first one illustrates the cover.
+panel-dossier-path = PDF file
+panel-dossier-path-hint = /path/buyers-pack.pdf
+panel-dossier-generate = Generate the pack
+panel-dossier-busy = Generating…
+panel-dossier-done = { $pages } pages written to { $path }.
+panel-dossier-missing = Sections left out for lack of data:
+panel-dossier-warning-rule-unverified = Area computed with an unverified rule
+panel-dossier-warning-ai-render = AI-generated visual, notice added
+panel-dossier-warning-diagnostic-expired = Expired diagnostic, to redo before signing
