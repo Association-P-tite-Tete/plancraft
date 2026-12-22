@@ -1496,6 +1496,12 @@
       "story": "S06.5"
     },
     {
+      "name": "render.realistic",
+      "check": "example",
+      "reason": "Écrit une image sur le disque après un calcul long, comme dossier.generate : pas d'exemple rejoué dans le catalogue (voir crates/plancraft-render/tests/realistic.rs).",
+      "story": "S06.11"
+    },
+    {
       "name": "revision_table.place",
       "check": "example",
       "reason": "Un exemple part d'un projet neuf sans feuille : aucun appel réussi à montrer sans créer d'abord une feuille (voir tests/revision.rs).",

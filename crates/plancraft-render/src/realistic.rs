@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use plancraft_commands::view3d::{view3d, View3d, DEFAULT_VIEW_3D};
-use plancraft_commands::{CommandError, CommandInfo, Example, Query, Workspace};
+use plancraft_commands::{CommandError, CommandInfo, Query, Workspace};
 use plancraft_geom::slabs::{difference, ring_region, union};
 use plancraft_geom::sun::SunPosition;
 use plancraft_geom::view3d::{self as v3g, P3};
@@ -456,9 +456,12 @@ fn metres(q: P3) -> V3 {
     )
 }
 
+/// Sommets, triangles, normales et coordonnées de texture.
+type Smoothed = (Vec<V3>, Vec<[u32; 3]>, Vec<V3>, Vec<[f32; 2]>);
+
 /// Normales lissées des formes rondes (pieds, abat-jour, vasques) : moyenne des faces voisines
 /// qui se suivent sous un faible angle. Rend un maillage à sommets propres à chaque face.
-fn smoothed(part: &Part) -> (Vec<V3>, Vec<[u32; 3]>, Vec<V3>, Vec<[f32; 2]>) {
+fn smoothed(part: &Part) -> Smoothed {
     let key = |q: P3| q.map(|x| (x * 10.0).round() as i64);
     let mut faces: HashMap<[i64; 3], Vec<P3>> = HashMap::new();
     let normal = |k: usize| {
@@ -762,10 +765,6 @@ impl CommandInfo for RenderRealistic {
         "write_failed",
     ];
     const LONG_RUNNING: bool = true;
-    const EXAMPLES: &'static [Example] = &[Example {
-        input: r#"{"doc": "doc-1", "camera": {"eye": [800, 800, 1500], "target": [5000, 4000, 1200], "fov_deg": 55}, "width_px": 1600, "height_px": 1067, "path": "sejour.png"}"#,
-        output: r#"{"path": "sejour.png", "width_px": 1600, "height_px": 1067, "samples": 96, "ai_generated": false}"#,
-    }];
 }
 
 impl Query<Workspace> for RenderRealistic {

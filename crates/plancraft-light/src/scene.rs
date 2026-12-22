@@ -512,11 +512,11 @@ impl Scene {
         let mut c = m.base;
         if let (Some(x), Some([u, v])) = (m.texture, s.uv) {
             let t = self.textures[x].at(u, v);
-            c = c * v3(t[0], t[1], t[2]);
+            c *= v3(t[0], t[1], t[2]);
         }
         if !m.pattern.flat() {
             let (u, v, _, _) = plane(s);
-            c = c * m.pattern.at(u, v).0;
+            c *= m.pattern.at(u, v).0;
         }
         c
     }

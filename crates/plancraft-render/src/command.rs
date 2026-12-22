@@ -802,6 +802,7 @@ pub fn registry() -> Registry<Workspace> {
 
 /// Requêtes du bureau absentes du navigateur (S14.2/REQ-02) : elles relisent une image du GPU,
 /// ou désignent un pixel d'une telle image (`view.plan.pick`, S02.8, pour la vue du client IA).
+/// `render.realistic` (S06.11) occupe tous les cœurs plusieurs minutes : il figerait l'onglet.
 pub const DESKTOP_ONLY: &[&str] = &[
     "dossier.generate",
     "export.dxf",
@@ -811,6 +812,7 @@ pub const DESKTOP_ONLY: &[&str] = &[
     "visit.report",
     "render.image",
     "render.panorama",
+    "render.realistic",
     "sun.study",
     "variant.compare",
     "view.app",

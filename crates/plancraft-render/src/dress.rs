@@ -286,6 +286,9 @@ fn key(q: P3) -> Key {
     q.map(|x| x.round() as i64)
 }
 
+/// Arête d'un pan : extrémités, normales des triangles voisins, troisième sommet.
+type Edge = (P3, P3, Vec<P3>, P3);
+
 /// Rives et sous-faces peintes, gouttières au bas des pans, tuiles faîtières sur les arêtes.
 fn roofs(parts: &mut [Part], added: &mut Vec<Part>) {
     for part in parts.iter_mut().filter(|x| x.category == "roof") {
@@ -295,8 +298,7 @@ fn roofs(parts: &mut [Part], added: &mut Vec<Part>) {
         let mut ridge = new("ridge");
         ridge.rgba = part.rgba;
         ridge.material = part.material.clone();
-        // Arêtes des pans : extrémités, normales des triangles voisins, troisième sommet.
-        let mut edges: HashMap<(Key, Key), (P3, P3, Vec<P3>, P3)> = HashMap::new();
+        let mut edges: HashMap<(Key, Key), Edge> = HashMap::new();
         for t in std::mem::take(&mut part.triangles) {
             let q = t.map(|i| part.positions[i as usize]);
             let n = normal(q);

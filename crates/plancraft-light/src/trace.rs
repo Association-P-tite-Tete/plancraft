@@ -261,7 +261,7 @@ impl Scene {
                             let back = self.radiance(q, r, rng, left, true, weights);
                             add(back.color * f, &mut out);
                         }
-                        gain = gain * (1.0 - f);
+                        gain *= 1.0 - f;
                     }
                     o = s.at - s.ng * lift(s.at);
                     continue;

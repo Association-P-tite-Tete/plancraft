@@ -10,6 +10,7 @@ Niveaux : **complet** (tout ce que le format porte et que le modèle connaît), 
 | Bloc de la bibliothèque utilisateur (`plancraft_block`) | bloc 1 | lecture et écriture | complet | .plancraft-block | zip (archive ZIP) | MIT | S14.5 |
 | Modèle du projet (JSON) (`project_json`) | 65 | lecture et écriture | complet | .json | serde_json | MIT OR Apache-2.0 | S01.1 |
 | Image PNG d'une vue (`png_view`) | PNG 1.2 | écriture | complet | .png | png | MIT OR Apache-2.0 | S02.4 |
+| Image réaliste (PNG) (`png_realistic`) | PNG 1.2 | écriture | complet | .png | png | MIT OR Apache-2.0 | S06.11 |
 | SVG des vues (`svg`) | SVG 1.1 | écriture | complet | .svg | PlanCraft (code du projet) | MIT OR Apache-2.0 | S12.10 |
 | PDF vectoriel des planches (`pdf`) | PDF 1.7, PDF/A-2b | écriture | complet | .pdf | krilla | MIT OR Apache-2.0 | S11.3 |
 | PDF ou image en calque de décalque (`pdf_underlay`) | PDF 1.7 (une page) ; PNG, JPEG, TIFF, WebP | lecture | partiel | .pdf .png .jpg .jpeg .tif .tiff .webp | hayro (PDF) ; image (images) | MIT OR Apache-2.0 | S12.1 |
