@@ -17,9 +17,11 @@ pub mod journal;
 pub mod lang;
 pub mod layout;
 pub mod log;
+pub mod openings;
 pub mod palette;
 pub mod phase;
 pub mod replace;
+pub mod selection;
 pub mod sheet_editor;
 pub mod views;
 
@@ -75,6 +77,9 @@ pub const UI_PREFIXES: &[&str] = &[
     "prefs-",
     "commandbar-",
     "gesture-",
+    "opening-hint-",
+    "opening-handle-",
+    "edit-hint-",
     "variant-",
     "replace_all-",
     "web-",
@@ -279,12 +284,20 @@ pub struct Desktop {
     shared_seen: Option<ActiveTool>,
     /// Poignée en cours de glissement (S24.1/REQ-19).
     drag: Option<handles::Drag>,
+    /// Bouton gauche enfoncé (S24.17).
+    press: Option<selection::Press>,
+    /// Rectangle de sélection en cours (S24.17).
+    marquee: Option<plancraft_render::selection_box::SelectionBox>,
+    /// Contours de la sélection au début du glissement d'une poignée (S24.17/REQ-09).
+    ghost: Strokes,
     /// Alt maintenu : accrochages suspendus (S24.18/REQ-07).
     snap_suspended: bool,
     /// Clé du résumé de chaque commande (journal, S14.11).
     summaries: BTreeMap<String, String>,
     /// Objets de l'opération survolée dans le journal, surlignés dans la vue (S14.11/REQ-06).
     hover: Vec<ProjectId>,
+    /// Aperçu coté de l'ouverture proposée par un outil du métier Ouvertures (S24.4).
+    opening_preview: Option<openings::Preview>,
     /// Fichiers survolés pendant un glisser-déposer (S25.9) : clé du texte de la zone de dépôt.
     dropping: Option<&'static str>,
     /// Page demandée au panneau Aide par F1 (S25.4).
@@ -292,6 +305,9 @@ pub struct Desktop {
     /// Export en cours ou dernier export du dialogue Exporter (S24.16).
     export: Arc<export::ExportJob>,
 }
+
+/// Traits dessinés par-dessus la vue (lignes brisées).
+pub type Strokes = Vec<Vec<[f64; 2]>>;
 
 /// Tracés par-dessus la vue du navigateur (S14.2), en pixels du canevas.
 #[derive(Debug, Clone, Serialize)]
@@ -302,6 +318,19 @@ pub struct Overlay {
     pub preview: Vec<[f64; 2]>,
     pub selection_rgba: [u8; 4],
     pub preview_rgba: [u8; 4],
+    /// Aperçu coté d'une ouverture (S24.4) : traits et couleur.
+    pub opening: Vec<Vec<[f64; 2]>>,
+    pub opening_rgba: [u8; 4],
+    /// Sélection en cours (S24.17) : aperçu d'un glissement, rectangle, poignées.
+    pub marks: Vec<Mark>,
+}
+
+/// Ligne brisée tracée par-dessus la vue du navigateur, en pixels du canevas.
+#[derive(Debug, Clone, Serialize)]
+pub struct Mark {
+    pub points: Vec<[f64; 2]>,
+    pub width: f64,
+    pub rgba: [u8; 4],
 }
 
 impl Desktop {
@@ -346,6 +375,7 @@ impl Desktop {
             kinds,
             summaries,
             hover: Vec::new(),
+            opening_preview: None,
             dropping: None,
             help: Default::default(),
             export: Arc::default(),
@@ -370,6 +400,9 @@ impl Desktop {
             frame: None,
             shared_seen: None,
             drag: None,
+            press: None,
+            marquee: None,
+            ghost: Vec::new(),
             snap_suspended: false,
         }
     }
@@ -819,6 +852,7 @@ impl Desktop {
 
     /// Choisit l'outil : `select`, `wall` ou `place:<objet>` (objet de la bibliothèque).
     pub fn set_tool(&mut self, name: &str) -> Result<(), UiError> {
+        self.opening_preview = None;
         let key = if name.starts_with("place:") {
             "place"
         } else {
@@ -938,7 +972,7 @@ impl Desktop {
         let Some((id, command, gesture, host)) = palette::gesture_tool(name) else {
             return Ok(None);
         };
-        let doc = self.doc_or_err()?;
+        self.doc_or_err()?;
         let fills = palette::tool(&self.registry, name)
             .map(|(_, t)| t.fills.clone())
             .unwrap_or_default();
@@ -960,10 +994,19 @@ impl Desktop {
         t.host = host;
         t.params = self.shared_params(name);
         t.unit = self.length_unit();
+        self.aim(&mut t);
+        Ok(Some(t))
+    }
+
+    /// Accrochages d'un outil conduit par son geste : murs, réglages et repères du niveau actif.
+    pub(crate) fn aim(&self, t: &mut gesture::GestureTool) {
         let k = self.view().map(|v| v.px_per_mm()).unwrap_or(1.0);
         t.snap_tolerance = SNAP_PX / k;
         t.close_tolerance = SNAP_PX / k;
-        if let (Some(level), Ok(d)) = (self.active_level(), self.ws().doc(&doc)) {
+        if let (Some(level), Ok(d)) = (
+            self.active_level(),
+            self.ws().doc(&self.doc.clone().unwrap_or_default()),
+        ) {
             t.snap_targets = wall_snap_targets(&d.project, level);
             // S24.18 : réglages d'accrochage du projet et repères du niveau.
             t.snap_settings = Some(d.project.snap.clone());
@@ -984,7 +1027,6 @@ impl Desktop {
                 .unwrap_or_default();
         }
         t.suspended = self.snap_suspended;
-        Ok(Some(t))
     }
 
     /// Hôte de la catégorie `host` sous le pixel `px` : identifiant et position le long de son
@@ -1014,6 +1056,156 @@ impl Desktop {
             id,
             offset: t.clamp(0.0, len),
         })
+    }
+
+    /// Commande de pose d'ouverture de l'outil actif, s'il en est une (S24.4).
+    fn opening_command(&self) -> Option<&'static str> {
+        match &self.tool {
+            Tool::Gesture(t) if openings::is_opening(t.command) => Some(t.command),
+            _ => None,
+        }
+    }
+
+    /// Aperçu de l'ouverture proposée (S24.4/REQ-02, REQ-05).
+    pub fn opening_preview(&self) -> Option<&openings::Preview> {
+        self.opening_preview.as_ref()
+    }
+
+    /// Recalcule l'aperçu de l'ouverture pour le curseur au pixel `px` (point `world`) : mur
+    /// visé, entrée de la commande, appel à blanc ; `None` hors d'un mur.
+    fn update_opening_preview(&mut self, px: Option<[f64; 2]>, world: [f64; 2]) {
+        let Some(command) = self.opening_command() else {
+            self.opening_preview = None;
+            return;
+        };
+        let wall = match px {
+            Some(px) => self.host_hit(px, world, "wall").map(|h| h.id),
+            // Touche : même mur que l'aperçu en cours.
+            None => self.opening_preview.as_ref().map(|p| p.target.wall_id),
+        };
+        let (Some(wall), Some(doc)) = (wall, self.doc.clone()) else {
+            self.opening_preview = None;
+            return;
+        };
+        let target = {
+            let ws = self.ws();
+            ws.doc(&doc)
+                .ok()
+                .and_then(|d| openings::Target::of(&d.project, wall, world))
+        };
+        let Some(target) = target else {
+            self.opening_preview = None;
+            return;
+        };
+        let Tool::Gesture(t) = &self.tool else {
+            return;
+        };
+        let typed = (!t.typed().is_empty())
+            .then(|| plancraft_render::tools::parse_length(t.typed(), t.unit))
+            .flatten();
+        let mut params = t.params.clone();
+        params.extend(target.fills(command, &t.params, typed));
+        let call = ApplyTool {
+            id: t.id,
+            command,
+            params,
+        };
+        let input = match self.apply_input(&call, None, Some(wall)) {
+            Ok(v) => v,
+            Err(_) => {
+                self.opening_preview = None;
+                return;
+            }
+        };
+        let error = {
+            let ws = self.ws();
+            plancraft_commands::opening_handles::try_place(&ws, command, &input).err()
+        };
+        let drawing = openings::drawing(command, &target, &input, error.is_some());
+        self.opening_preview = Some(openings::Preview {
+            target,
+            drawing,
+            input,
+            error,
+        });
+    }
+
+    /// Traits de l'aperçu d'ouverture (mm) et leur couleur, textes de cote à 12 px pour une
+    /// vue de `px_per_mm` pixels par mm (S24.4/REQ-02).
+    pub fn opening_strokes(&self, px_per_mm: f64) -> Option<(Strokes, [u8; 4])> {
+        let p = self.opening_preview.as_ref()?;
+        let unit = self.length_unit();
+        let [a, b] = p.drawing.distances();
+        let labels = [
+            plancraft_commands::view::format_length(a, unit, &self.lang),
+            plancraft_commands::view::format_length(b, unit, &self.lang),
+        ];
+        let h = 12.0 / px_per_mm.max(1e-9);
+        Some((
+            p.drawing.strokes(&labels, h),
+            plancraft_render::opening_preview::rgba(p.drawing.error),
+        ))
+    }
+
+    /// Pose l'ouverture de l'aperçu (S24.4/REQ-03) : refus traduit sans appel si elle ne tient
+    /// pas (REQ-05) ; l'outil reste actif pour la suivante (REQ-12).
+    fn place_opening(&mut self) -> Result<(), UiError> {
+        let Some(command) = self.opening_command() else {
+            return Ok(());
+        };
+        let Some(preview) = self.opening_preview.clone() else {
+            return Err(self.ui_error("gesture_host_missing", "gesture-host-missing", json!({})));
+        };
+        if let Some(e) = &preview.error {
+            return Err(self.error(e));
+        }
+        self.execute(command, preview.input.clone())?;
+        if let Tool::Gesture(t) = &mut self.tool {
+            t.done();
+        }
+        self.update_opening_preview(None, preview.target.cursor);
+        self.publish_gesture();
+        Ok(())
+    }
+
+    /// Touche pendant la pose d'une ouverture : F, G, distance tapée puis Entrée (REQ-04,
+    /// REQ-06, REQ-07). `true` si la touche a servi.
+    fn opening_key(&mut self, key: &str) -> Result<bool, UiError> {
+        let Some(command) = self.opening_command() else {
+            return Ok(false);
+        };
+        let typed = matches!(&self.tool, Tool::Gesture(t) if !t.typed().is_empty());
+        if key == "Enter" && typed {
+            let r = self.place_opening();
+            if let Tool::Gesture(t) = &mut self.tool {
+                t.done();
+            }
+            r?;
+            return Ok(true);
+        }
+        let used = match &mut self.tool {
+            Tool::Gesture(t) => match key {
+                "Backspace" if typed => {
+                    t.handle(gesture::Input::Backspace);
+                    true
+                }
+                k if openings::key(command, &mut t.params, k) => true,
+                k => match (k.chars().next(), k.chars().count()) {
+                    (Some(c), 1) if !c.is_control() => {
+                        t.handle(gesture::Input::Char(c));
+                        true
+                    }
+                    _ => false,
+                },
+            },
+            _ => false,
+        };
+        if used {
+            if let Some(cursor) = self.opening_preview.as_ref().map(|p| p.target.cursor) {
+                self.update_opening_preview(None, cursor);
+            }
+        }
+        Ok(used)
     }
 
     /// Passe un évènement à l'outil du geste ; exécute la commande quand le geste aboutit
@@ -1049,6 +1241,12 @@ impl Desktop {
                     self.open_created(command, &v);
                     if let Tool::Gesture(t) = &mut self.tool {
                         t.done();
+                    }
+                    if selection::is_edit_tool(id) {
+                        // Symétrie ou réseau du menu contextuel (S24.17) : un seul appel.
+                        self.select_tool();
+                        let doc = self.doc_or_err()?;
+                        return self.select_created(&doc, &v);
                     }
                     // Nouveaux objets : nouvelles cibles d'accrochage.
                     if let Ok(Some(fresh)) = self.gesture_tool(id) {
@@ -1219,6 +1417,20 @@ impl Desktop {
             Tool::Select | Tool::Place(_) | Tool::Apply(_) => (false, String::new()),
         };
         let hint = match &self.tool {
+            Tool::Gesture(t) if selection::is_edit_tool(t.id) => Some(format!(
+                "{}-{}",
+                t.id.replacen("edit-", "edit-hint-", 1),
+                t.points().len()
+            )),
+            // S24.4 : la barre rappelle les touches F et G des menuiseries.
+            Tool::Gesture(t) if openings::is_opening(t.command) => Some(
+                if openings::has_leaf(t.command) {
+                    "opening-hint-keys"
+                } else {
+                    "opening-hint-place"
+                }
+                .to_owned(),
+            ),
             Tool::Gesture(t) => Some(t.hint().to_owned()),
             _ => None,
         };
@@ -1339,8 +1551,15 @@ impl Desktop {
                     .collect();
                 (!ids.is_empty()).then(|| json!(ids))
             } else if let Some(cat) = name.strip_suffix("_id") {
-                hit.filter(|_| hit_category == Some(cat))
-                    .or_else(|| selection.iter().find(|o| o.category == cat).map(|o| o.id))
+                // L'objet cliqué déjà rempli par le geste (`to_wall_id`) ne sert pas deux fois.
+                let taken = |id: &ProjectId| input.values().any(|v| *v == json!(id));
+                hit.filter(|id| hit_category == Some(cat) && !taken(id))
+                    .or_else(|| {
+                        selection
+                            .iter()
+                            .find(|o| o.category == cat && !taken(&o.id))
+                            .map(|o| o.id)
+                    })
                     .map(|id| json!(id))
             } else if name == "center" || name == "point" {
                 at.map(|p| json!(p))
@@ -1466,11 +1685,39 @@ impl Desktop {
     /// Saisit la poignée `handle` au pixel `px` (S24.1/REQ-19) : le pointeur la glisse, un
     /// clic ou Entrée la relâche, Échap l'abandonne.
     pub fn begin_handle(&mut self, handle: handles::Handle, px: [f64; 2]) -> Result<(), UiError> {
+        if handle.kind == handles::HandleKind::Toggle {
+            // Bascule (S24.4/REQ-10) : un clic, un appel.
+            let (command, input) =
+                handles::Drag::begin(handle, [0.0, 0.0], self.length_unit()).release();
+            return self.execute(&command, input).map(|_| ());
+        }
         let world = self
             .to_world(px)
             .ok_or_else(|| self.ui_error("no_view", "app-no-project", json!({})))?;
         self.drag = Some(handles::Drag::begin(handle, world, self.length_unit()));
         Ok(())
+    }
+
+    /// Poignées de la sélection : celles de l'ouverture choisie seule (S24.4/REQ-08), sinon
+    /// celles de l'ensemble (S24.17 : déplacer, tourner, étirer un mur).
+    pub fn selection_handles(&self) -> Vec<handles::Handle> {
+        let group = self.edit_handles();
+        if !group.is_empty() {
+            return group;
+        }
+        let ids = self.selected_ids();
+        let (Some(doc), [id]) = (self.doc.clone(), ids.as_slice()) else {
+            return Vec::new();
+        };
+        let input = json!({ "doc": doc, "opening_id": id });
+        let out = self
+            .registry
+            .execute("opening.handles", input, &mut self.ws());
+        out.ok()
+            .and_then(|o| {
+                serde_json::from_value::<Vec<handles::Handle>>(o.output["handles"].clone()).ok()
+            })
+            .unwrap_or_default()
     }
 
     /// Bascule la grille (`grid`) ou l'accrochage d'angle, par `snap.set` (annulable).
@@ -1520,6 +1767,11 @@ impl Desktop {
         let Some(drag) = self.drag.take() else {
             return Err(self.ui_error("no_handle", "app-no-project", json!({})));
         };
+        self.ghost.clear();
+        if drag.is_idle() {
+            // Poignée relâchée sans rien changer (S24.17) : pas d'opération.
+            return Ok(Value::Null);
+        }
         let (command, input) = drag.release();
         let out = self.execute(&command, input)?;
         // Valeur hors des bornes (S15.5/REQ-11) : la borne est gardée, l'erreur est signalée.
@@ -1542,6 +1794,10 @@ impl Desktop {
             return Ok(());
         };
         self.cursor = Some(world);
+        if matches!(event, Pointer::Move(_)) && self.drag_marquee(px, world) {
+            return Ok(());
+        }
+        let world = self.drag_point(world);
         if let Some(drag) = &mut self.drag {
             return match event {
                 Pointer::Move(_) => {
@@ -1554,10 +1810,13 @@ impl Desktop {
                 }
             };
         }
+        if matches!(event, Pointer::Click(_)) && self.opening_command().is_some() {
+            self.update_opening_preview(Some(px), world);
+            return self.place_opening();
+        }
         match (&mut self.tool, event) {
             (Tool::Select, Pointer::Click(_)) => {
-                let hit = self.pick(px);
-                let hit = self.roof_or(world, hit);
+                let hit = self.pick_unlocked(px);
                 let doc = self.doc_or_err()?;
                 let ids: Vec<ProjectId> = hit.into_iter().collect();
                 self.execute(
@@ -1591,6 +1850,9 @@ impl Desktop {
             }
             (Tool::Gesture(_), Pointer::Move(_)) => {
                 self.gesture_input(gesture::Input::Move(world), None)?;
+                if self.opening_command().is_some() {
+                    self.update_opening_preview(Some(px), world);
+                }
             }
             (Tool::Gesture(t), Pointer::Click(_)) => {
                 let host = t.host;
@@ -1669,8 +1931,7 @@ impl Desktop {
             .collect()
     }
 
-    /// Manipulation au clavier des objets sélectionnés (S14.4/REQ-07) : `Delete` (ou retour
-    /// arrière) les supprime, `r` les tourne d'un quart de tour, les flèches les déplacent de
+    /// Manipulation au clavier des objets sélectionnés (S14.4/REQ-07) : `r` les tourne d'un quart de tour, les flèches les déplacent de
     /// [`NUDGE_MM`]. Rend faux si la touche ne les concerne pas.
     fn object_key(&mut self, key: &str) -> Result<bool, UiError> {
         let ids = self.selected_objects();
@@ -1679,10 +1940,6 @@ impl Desktop {
         }
         let doc = self.doc_or_err()?;
         let (dx, dy) = match key {
-            "Delete" | "Backspace" => {
-                self.execute("object.delete", json!({ "doc": doc, "object_ids": ids }))?;
-                return Ok(true);
-            }
             "r" | "R" => {
                 let angle = if key == "r" {
                     ROTATE_STEP_DEG
@@ -1798,7 +2055,10 @@ impl Desktop {
         if let Some(drag) = &mut self.drag {
             match key {
                 "Enter" => return self.end_handle().map(|_| ()),
-                "Escape" => self.drag = None,
+                "Escape" => {
+                    self.drag = None;
+                    self.ghost.clear();
+                }
                 "Backspace" => drag.key(None),
                 k => {
                     if let (Some(c), 1) = (k.chars().next(), k.chars().count()) {
@@ -1827,6 +2087,9 @@ impl Desktop {
                 _ => Ok(()),
             };
         }
+        if self.opening_key(key)? {
+            return Ok(());
+        }
         if let Tool::Gesture(t) = &self.tool {
             if key == "Escape" && t.points().is_empty() && t.typed().is_empty() {
                 self.select_tool();
@@ -1843,7 +2106,13 @@ impl Desktop {
             };
             return self.gesture_input(input, None);
         }
-        if matches!(self.tool, Tool::Select) && self.object_key(key)? {
+        if key == "Escape" && self.marquee.is_some() {
+            self.cancel_press();
+            return Ok(());
+        }
+        if matches!(self.tool, Tool::Select)
+            && (self.selection_key(key)? || self.object_key(key)?)
+        {
             return Ok(());
         }
         let ev = match key {
@@ -2051,6 +2320,12 @@ impl Desktop {
         if preview.len() >= 2 {
             frame.draw_preview(&preview);
         }
+        if let Some((strokes, rgba)) = self.opening_strokes(frame.view.px_per_mm()) {
+            frame.draw_strokes(&strokes, 2.0, rgba);
+        }
+        for o in self.selection_overlay(frame.view.px_per_mm()) {
+            frame.draw_strokes(&o.strokes, o.width, o.rgba);
+        }
         if let Some((kind, p)) = self.snapped() {
             frame.draw_snap_marker(kind, p);
         }
@@ -2104,6 +2379,10 @@ impl Desktop {
         drop(ws);
         self.canvas = Some(canvas);
         let frame = result?;
+        let opening = self
+            .opening_strokes(frame.view.px_per_mm())
+            .unwrap_or_else(|| (Vec::new(), [0; 4]));
+        let marks = self.selection_overlay(frame.view.px_per_mm());
         let screen = |pts: &[[f64; 2]]| pts.iter().map(|p| frame.to_screen(*p)).collect();
         let mut outlines: Vec<Vec<[f64; 2]>> = frame
             .outlines(&selection)
@@ -2120,6 +2399,18 @@ impl Desktop {
             },
             selection_rgba: interactive::selection_rgba(),
             preview_rgba: interactive::preview_rgba(),
+            opening: opening.0.iter().map(|l| screen(l)).collect(),
+            opening_rgba: opening.1,
+            marks: marks
+                .iter()
+                .flat_map(|o| {
+                    o.strokes.iter().map(|l| Mark {
+                        points: screen(l),
+                        width: o.width,
+                        rgba: o.rgba,
+                    })
+                })
+                .collect(),
         };
         self.frame = Some(frame);
         Ok(Some(overlay))

@@ -248,7 +248,8 @@ struct Shared<'a> {
 /// les catégories annexes rangées avec leur catégorie principale (repères de cotes avec les
 /// cotes, repères et étiquettes avec les textes…).
 pub(crate) fn layer_key(category: &str) -> &str {
-    match category.split('@').next().unwrap_or(category) {
+    match crate::scene::plain_category(category) {
+        c if c.starts_with(plancraft_commands::view::ELEC_FAMILY_PREFIX) => "electrical",
         "dimension_mark" | "level_mark" | "temporary" | "temporary_mark" => "dimension",
         "label" | "label_background" => "text",
         "elevation_cut" | "elevation_marker" => "elevation",

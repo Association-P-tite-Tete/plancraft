@@ -129,6 +129,11 @@ pub fn run(app: &AppHandle, name: &str) {
                 }
             }
         }
+        // Copier, coller, dupliquer, menu contextuel (S24.17).
+        n if n.starts_with("edit:") => {
+            let r = s.desktop().edit_action(&n["edit:".len()..]);
+            report(app, r);
+        }
         n if n.starts_with("language:") => {
             let r = s.desktop().set_language(&n["language:".len()..]);
             s.sync_language();

@@ -4,7 +4,7 @@
 //! (S08.2/REQ-02) sont des traits courbes de la commande vers chaque point commandé.
 
 use plancraft_commands::elec::{placement, symbol, Primitive};
-use plancraft_model::{ElecDevice, Level, Project, ProjectId};
+use plancraft_model::{ElecDevice, ElecKind, Level, Project, ProjectId};
 
 use crate::model::fingerprint;
 use crate::scene::{Item, Point, Scene, Shape};
@@ -42,8 +42,45 @@ pub fn link_curve(from: Point, to: Point) -> Vec<Point> {
         .collect()
 }
 
+/// Catégorie de dessin d'un appareil : sa famille, que le style électricité met en couleur (les
+/// autres styles la dessinent comme `electrical`).
+pub fn family(kind: ElecKind) -> &'static str {
+    use ElecKind as K;
+    match kind {
+        K::Switch
+        | K::TwoWaySwitch
+        | K::DoubleSwitch
+        | K::IntermediateSwitch
+        | K::PilotLightSwitch
+        | K::PushButton
+        | K::Dimmer
+        | K::ShutterControl
+        | K::CeilingLight
+        | K::WallLight
+        | K::Spotlight
+        | K::BattenLight
+        | K::WaterproofLight => "electrical_light",
+        K::Socket | K::SwitchedSocket | K::WaterproofSocket | K::UsbSocket => "electrical_socket",
+        K::Rj45 | K::TvSocket | K::CommunicationBox => "electrical_network",
+        K::DistributionBoard | K::JunctionBox | K::EarthElectrode | K::SmokeDetector => {
+            "electrical_board"
+        }
+        K::Socket32a
+        | K::CableOutlet
+        | K::Hob
+        | K::Oven
+        | K::WashingMachine
+        | K::Dishwasher
+        | K::Dryer
+        | K::WaterHeater
+        | K::EvCharger
+        | K::HeatingOutlet
+        | K::Ventilation => "electrical_special",
+    }
+}
+
 /// Éléments de scène des appareils électriques d'un niveau et de leurs liaisons, catégorie
-/// `electrical`. Une liaison n'est dessinée que si ses deux appareils sont sur ce niveau.
+/// de leur famille ([`family`]). Une liaison n'est dessinée que si ses deux appareils sont sur ce niveau.
 pub fn items(p: &Project, level: &Level) -> Vec<Item> {
     let mut out = Vec::new();
     let on_level = |id| level.electrical_devices.iter().find(|d| d.id == id);
@@ -58,7 +95,7 @@ pub fn items(p: &Project, level: &Level) -> Vec<Item> {
             text: None,
             object_id: k.id,
             level_id: level.id,
-            category: "electrical".into(),
+            category: "electrical_light".into(),
             version: fingerprint(&curve),
             shape: Shape::Polyline(curve),
             layers: Vec::new(),
@@ -71,7 +108,7 @@ pub fn items(p: &Project, level: &Level) -> Vec<Item> {
                 text: None,
                 object_id: d.id,
                 level_id: level.id,
-                category: "electrical".into(),
+                category: family(d.kind).into(),
                 version: fingerprint(&stroke),
                 shape: Shape::Polyline(stroke),
                 layers: Vec::new(),

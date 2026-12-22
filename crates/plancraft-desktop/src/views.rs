@@ -154,6 +154,14 @@ impl Desktop {
         }
     }
 
+    /// Le pixel `px` est sur une moitié qui ne montre pas le plan (S24.17).
+    pub(crate) fn elsewhere(&self, px: [f64; 2]) -> bool {
+        !cfg!(target_arch = "wasm32")
+            && self
+                .pane_at(px)
+                .is_some_and(|p| p.tab.kind != ViewKind::Plan)
+    }
+
     /// Pointeur sur une moitié qui ne montre pas le plan : un clic dans la 3D sélectionne
     /// l'objet touché (sélection partagée, REQ-08). `true` si l'évènement est traité.
     pub(crate) fn pointer_elsewhere(&mut self, px: [f64; 2], click: bool) -> Result<bool, UiError> {

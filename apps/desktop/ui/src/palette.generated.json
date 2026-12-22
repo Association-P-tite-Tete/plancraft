@@ -28,6 +28,46 @@
         },
         {
           "available": true,
+          "command": "wall.split",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-split",
+          "id": "wall-split",
+          "level": "simple",
+          "rank": 22
+        },
+        {
+          "available": true,
+          "command": "wall.join",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-join",
+          "id": "wall-join",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "wall.extend",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-extend",
+          "id": "wall-extend",
+          "level": "simple",
+          "rank": 26
+        },
+        {
+          "available": true,
+          "command": "wall.offset",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-offset",
+          "id": "wall-offset",
+          "level": "simple",
+          "rank": 28
+        },
+        {
+          "available": true,
           "command": "lining.create",
           "help": "Choisissez l'outil Mur.",
           "help_id": "guide.walls",
@@ -113,6 +153,26 @@
           "id": "frenchdoor",
           "level": "simple",
           "rank": 30
+        },
+        {
+          "available": true,
+          "command": "opening.free.place",
+          "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
+          "help_id": "guide.openings",
+          "icon": "opening-free",
+          "id": "opening-free",
+          "level": "advanced",
+          "rank": 40
+        },
+        {
+          "available": true,
+          "command": "niche.place",
+          "help": "Une porte ou une fenêtre se pose dans un mur : choisissez le modèle dans la Bibliothèque, puis cliquez sur le mur.",
+          "help_id": "guide.openings",
+          "icon": "niche",
+          "id": "niche",
+          "level": "advanced",
+          "rank": 50
         }
       ]
     },
@@ -410,6 +470,46 @@
           "level": "simple",
           "rank": 20,
           "shortcut": "C"
+        },
+        {
+          "available": true,
+          "command": "wall.split",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-split",
+          "id": "wall-split",
+          "level": "simple",
+          "rank": 22
+        },
+        {
+          "available": true,
+          "command": "wall.join",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-join",
+          "id": "wall-join",
+          "level": "simple",
+          "rank": 24
+        },
+        {
+          "available": true,
+          "command": "wall.extend",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-extend",
+          "id": "wall-extend",
+          "level": "simple",
+          "rank": 26
+        },
+        {
+          "available": true,
+          "command": "wall.offset",
+          "help": "Choisissez l'outil Mur.",
+          "help_id": "guide.walls",
+          "icon": "wall-offset",
+          "id": "wall-offset",
+          "level": "simple",
+          "rank": 28
         },
         {
           "available": true,

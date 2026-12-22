@@ -68,6 +68,7 @@ pub fn plan_scene(p: &Project) -> Scene {
             let hatched = hatched_layers(layers);
             // Empreinte des couches : un type modifié refait le pavage même à contour égal.
             let layers_fp = layers_fingerprint(&hatched);
+            let last = pieces.len().saturating_sub(1);
             for (k, piece) in pieces.iter().enumerate() {
                 items.push(Item {
                     text: None,
@@ -76,8 +77,12 @@ pub fn plan_scene(p: &Project) -> Scene {
                     category: "wall".into(),
                     version: fingerprint(piece) ^ layers_fp,
                     shape: Shape::Polygon(piece.clone()),
-                    // Les couches vont avec le premier morceau (elles couvrent tous les morceaux).
-                    layers: if k == 0 { hatched.clone() } else { Vec::new() },
+                    // Les couches (elles couvrent tous les morceaux) vont avec le dernier : le fond des suivants couvrirait les hachures.
+                    layers: if k == last {
+                        hatched.clone()
+                    } else {
+                        Vec::new()
+                    },
                     stroke: false,
                 });
             }
@@ -88,6 +93,7 @@ pub fn plan_scene(p: &Project) -> Scene {
                 let lining = &level.walls[s.wall].linings[s.lining];
                 let hatched = hatched_layers(&s.layers);
                 let layers_fp = layers_fingerprint(&hatched);
+                let last = s.polygons.len().saturating_sub(1);
                 for (k, piece) in s.polygons.iter().enumerate() {
                     items.push(Item {
                         text: None,
@@ -96,7 +102,12 @@ pub fn plan_scene(p: &Project) -> Scene {
                         category: "lining".into(),
                         version: fingerprint(piece) ^ layers_fp,
                         shape: Shape::Polygon(piece.clone()),
-                        layers: if k == 0 { hatched.clone() } else { Vec::new() },
+                        // Avec le dernier morceau : le fond des suivants couvrirait les hachures.
+                        layers: if k == last {
+                            hatched.clone()
+                        } else {
+                            Vec::new()
+                        },
                         stroke: true,
                     });
                 }
