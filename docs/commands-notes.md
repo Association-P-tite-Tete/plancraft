@@ -493,6 +493,12 @@ reste dans sa famille : une porte ne devient pas une fenêtre, ni une ouverture 
 - En bref : entrée `{doc, level_id?, wall_id?}` ; sortie `{openings: [{opening_id, host_wall_id, level_id, kind, offset, width, height, hinge_side, opens_to, frame, clear_width, leaf_width, pocket?, sill, head_height, visible_height, shutter?, setting?, window_outline?, arch?, lintel?, lintel_length?, area_m2}]}` ; `lintel_length` = largeur de baie plus les deux appuis, `area_m2` = surface de baie ; `width` et `height` = cotes de tableau, `clear_width` = passage libre, `leaf_width` = largeur d'un vantail (rayon du débattement), `pocket` = contour du logement d'un galandage, `head_height` = allège + hauteur (linteau), `visible_height` = hauteur moins un coffre intérieur, `window_outline` = menuiserie en plan à sa position dans le mur
 - Story : S03.4
 
+## opening.handles
+
+- En bref : entrée `{doc, opening_id}` ; sortie `{handles: [{kind: "slide" | "toggle", role: "slide" | "width_start" | "width_end" | "swing" | "hinge", point, axis?, command: "opening.update", field, base?, value?, also?, step?, input}]}` ; contrat du moteur de poignées de S24.1 : un glissement envoie `base` + déplacement le long de `axis` dans `field` (et `also.base + also.factor × déplacement` dans `also.field`, pour la largeur côté départ dont le bord opposé ne bouge pas), une bascule envoie `value` ; sens (`swing`) pour toute menuiserie sauf châssis fixe, main (`hinge`) pour une menuiserie à un vantail ; lecture seule
+- Erreurs : `doc_not_found`, `opening_not_found`
+- Story : S24.4
+
 ## opening.restore
 
 - En bref : entrée `{doc, wall_id, index?, opening}` (ouverture complète) ; remplace l'ouverture de même identifiant, ou la remet au rang `index` ; sert d'annulation à `opening.update` et `opening.delete` ; sortie `{}` ; inverse : `opening.restore` ou `opening.delete`
@@ -3043,7 +3049,7 @@ Contrôles qui portent sur le modèle entier.
 
 ## selection.set
 
-- En bref : entrée `{doc, object_ids, mode?}` (`mode` : `replace` par défaut, `add`, `remove`) ; sortie `{object_ids, selection: [{id, category, level_id, update_command?}]}`
+- En bref : entrée `{doc, object_ids, mode?}` (`mode` : `replace` par défaut, `add`, `remove`, `toggle` : ajoute ou retire selon le cas, comme Maj+clic) ; sortie `{object_ids, selection: [{id, category, level_id, update_command?}]}`
 - Sélection du document tenue par la session (hors historique) : l'interface, la CLI et un client MCP connecté voient la même
 - `update_command` : commande `*.update` dont le schéma construit l'inspecteur de l'objet (absente pour une catégorie sans modification)
 - Erreur : `object_not_found` (pointeur `/object_ids/<i>`, rien n'est changé)
@@ -3478,6 +3484,75 @@ la grille `0 0 32 32`, l'absence de texte et les couleurs (valeurs de `design/to
 - Erreur : `invalid_input` (style ou famille inconnus)
 - Story : S14.8
 
+# Domaine edit : Copier, coller, symétrie, réseau
+
+Les commandes d'édition travaillent sur une sélection d'identifiants d'un même niveau : murs (avec
+leurs baies, niches et doublages), objets posés et appareils électriques. Une baie, une niche ou
+un doublage ne se copie qu'avec son mur. Les éléments accrochés à un mur copié suivent la copie ;
+ceux dont le mur n'est pas copié deviennent libres et sont listés dans `detached`. Les liaisons
+électriques internes à la sélection sont copiées, pas l'affectation aux circuits. Les pièces se
+redétectent : les pièces des copies reprennent le nom, l'usage et la couleur de la pièce copiée.
+Le presse-papiers vit dans la session (pas dans le document) ; il porte aussi les types de murs,
+matériaux et calques utilisés, ajoutés au document cible s'il ne les a pas. Toutes les commandes
+d'écriture s'annulent par `edit.restore` et se rejouent sans presse-papiers (l'extrait et les
+nouveaux identifiants sont enregistrés dans l'historique).
+
+## edit.copy
+
+- En bref : entrée `{doc, ids}` ; remplit le presse-papiers de session ; sortie `{count, kinds}`
+- Erreurs : `doc_not_found`, `element_not_found`, `invalid_input` (niveaux différents, baie sans son mur)
+- Story : S01.9
+
+## edit.clipboard
+
+- En bref : sortie `{empty, count?, kinds?, source_doc?}` : contenu du presse-papiers de session
+- Story : S01.9
+
+## edit.paste
+
+- En bref : entrée `{doc, level_id?, offset: [dx, dy]}` ; sans `level_id`, niveau d'origine s'il existe dans le document, sinon premier niveau ; sortie `{created, detached}`
+- Erreurs : `doc_not_found`, `clipboard_empty`, `level_not_found`, `layer_locked`
+- Story : S01.9
+
+## edit.duplicate
+
+- En bref : entrée `{doc, ids, offset}` ; copie et colle sans toucher au presse-papiers ; sortie `{created, detached}`
+- Story : S01.9
+
+## edit.mirror
+
+- En bref : entrée `{doc, ids, axis: [[x, y], [x, y]], copy?}` ; sur place (défaut) ou en copie ; les murs gardent leur côté extérieur, les portes changent de côté de charnière ; sortie `{created, changed, detached}`
+- Erreurs : `degenerate_axis` (deux points confondus)
+- Story : S01.9
+
+## edit.array
+
+- En bref : entrée `{doc, ids, kind: "linear"|"polar", count, step?, center?, angle?}` ; `count` compte l'original (2 à 500) ; linéaire : décalage `step` entre deux exemplaires ; polaire : rotation `angle` (degrés) autour de `center` ; sortie `{created, detached}`
+- Erreurs : `array_too_large` (plus de 500 exemplaires)
+- Story : S01.9
+
+## edit.move
+
+- En bref : entrée `{doc, ids, vector: [dx, dy], level_id?}` (mm) ; déplace un ensemble en une seule opération ; sortie `{moved, detached}` ; un mur emporte ses baies, ses niches et ses doublages, et ce qui lui est accroché ; une baie ou une niche seule glisse le long de son mur ; un élément accroché garde son accroche s'il glisse le long du mur, sinon il est détaché (`detached`) ; `level_id` change de niveau les murs, objets et appareils
+- Erreurs : `object_not_found`, `layer_locked`, `opening_out_of_wall` (baie sortie de son mur), `invalid_input` (pièce, toiture, plan de travail ou dalle du niveau, qui ne se déplacent pas seuls)
+- Story : S24.17
+
+## edit.rotate
+
+- En bref : entrée `{doc, ids, center: [x, y], angle_deg}` (sens trigonométrique) ; tourne un ensemble en une seule opération ; sortie `{rotated, detached}`
+- Erreurs : `object_not_found`, `layer_locked`, `invalid_input` (élément qui ne tourne pas seul : baie, niche, pièce)
+- Story : S24.17
+
+## edit.delete
+
+- En bref : entrée `{doc, ids}` ; supprime un ensemble en une seule opération par la commande de suppression de chaque élément ; sortie `{deleted}` ; un mur porteur demande confirmation, comme `wall.delete` ; les pièces se suppriment avec leurs murs (`invalid_input`)
+- Erreurs : `object_not_found`, `layer_locked`, `invalid_input`
+- Story : S24.17
+
+## edit.restore
+
+- En bref : remet le niveau touché (murs, pièces, objets, appareils, meubles), les liaisons, les calques, les finitions, les types de murs et matériaux ; inverse des commandes d'édition
+- Story : S01.9
 # Domaine defect : Désordres de visite
 
 Désordres constatés lors d'une visite (S21.3) : repères numérotés posés sur le plan d'un niveau,

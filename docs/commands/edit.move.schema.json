@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Déplace un ensemble d'éléments d'un niveau en une seule opération, sur place ou vers un autre niveau.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "layer_locked",
+    "level_not_found",
+    "object_not_found",
+    "opening_out_of_wall",
+    "opening_overlap"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "ids": {
+        "description": "Éléments d'un même niveau : murs, baies et niches, objets, appareils, meubles, escaliers,\nplanchers libres, trémies, tronçons.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau d'arrivée, si les éléments changent de niveau : murs, objets et appareils\nseulement.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "vector": {
+        "description": "Déplacement en plan, en mm. Une baie choisie sans son mur glisse le long du mur.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "ids",
+      "vector"
+    ],
+    "title": "MoveInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "detached": {
+        "description": "Éléments décrochés d'un mur qui n'a pas bougé, posés libres.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "moved": {
+        "description": "Éléments déplacés, dans l'ordre demandé.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "moved",
+      "detached"
+    ],
+    "title": "MoveOutput",
+    "type": "object"
+  },
+  "title": "edit.move"
+}

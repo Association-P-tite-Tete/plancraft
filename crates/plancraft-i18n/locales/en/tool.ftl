@@ -38,6 +38,8 @@ tool-roof = Roof
 tool-door = Door
 tool-window = Window
 tool-frenchdoor = French door
+tool-opening-free = Free opening
+tool-niche = Niche
 tool-rooms = Detect rooms
 tool-text = Label
 tool-table = Area schedule
@@ -65,3 +67,7 @@ tool-sheet = Sheet
 ## Active tool (S14.10)
 tool-set-summary = Activates an application tool with its parameters, checked against its command's schema; shared by the interface, the command line and the assistant.
 tool-get-summary = The application's active tool, its command and its parameters.
+
+# Context menu tools (S24.17)
+tool-edit-mirror = Mirror
+tool-edit-array = Array

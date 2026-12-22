@@ -62,11 +62,24 @@ impl PlanFrame {
             .collect()
     }
 
+    /// Objets choisis par un rectangle de sélection, au niveau montré (S24.17).
+    pub fn pick_box(&self, area: &crate::selection_box::SelectionBox) -> Vec<ProjectId> {
+        area.pick(&self.scene, self.level)
+    }
+
     /// Trace les objets sélectionnés par-dessus l'image.
     pub fn draw_selection(&mut self, ids: &[ProjectId]) {
         for line in self.outlines(ids) {
             let px: Vec<[f64; 2]> = line.iter().map(|p| self.view.to_screen(*p)).collect();
             draw_polyline(&mut self.image, &px, 3.0, selection_rgba());
+        }
+    }
+
+    /// Trace des traits (mm) par-dessus l'image, d'une couleur et d'une épaisseur en pixels.
+    pub fn draw_strokes(&mut self, strokes: &[Vec<Point>], width: f64, rgba: [u8; 4]) {
+        for line in strokes {
+            let px: Vec<[f64; 2]> = line.iter().map(|p| self.view.to_screen(*p)).collect();
+            draw_polyline(&mut self.image, &px, width, rgba);
         }
     }
 
