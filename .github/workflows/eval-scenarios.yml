@@ -1,0 +1,80 @@
+name: Banc des scénarios IA
+# Banc d'évaluation du pilotage IA (S13.7) : dix parcours métier de bout en bout par le serveur
+# MCP, chaque nuit et à la demande. L'agent témoin (sans IA) tourne toujours et doit noter les
+# dix scénarios à 100 ; l'agent Claude seulement si le secret ANTHROPIC_API_KEY existe (appels de
+# modèle payants) et sa note ne fait jamais échouer le job. Chaque rapport est comparé à celui de
+# la nuit précédente (REQ-09).
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Modèle de l'agent Claude
+        default: claude-opus-5-5
+      scenario:
+        description: Un seul scénario (vide pour les dix)
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: eval-scenarios
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      CARGO_TERM_COLOR: always
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ONLY: ${{ inputs.scenario && format('--scenario {0}', inputs.scenario) || '' }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release -p plancraft-cli
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install anthropic jsonschema pytest
+      - name: pdftotext (lecture du PDF du scénario feuille-a3)
+        run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
+      - name: Rapport de la nuit précédente
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow eval-scenarios.yml --branch main \
+            --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          if [ -n "$id" ]; then
+            gh run download "$id" --repo "$GITHUB_REPOSITORY" -n eval-scenarios -D previous
+          else
+            echo "Pas encore de rapport précédent."
+          fi
+      - name: Tests du banc
+        run: python3 -m pytest -q scripts/eval/tests
+      - name: Agent témoin
+        run: >
+          python3 scripts/eval/scenario_bench.py --agent scripted $ONLY
+          --previous previous/scripted/rapport.json
+          --out target/eval-scenarios/scripted
+      - name: Agent Claude
+        if: env.ANTHROPIC_API_KEY != ''
+        run: >
+          python3 scripts/eval/scenario_bench.py --agent claude $ONLY
+          --model "${{ inputs.model || 'claude-opus-5-5' }}"
+          --previous previous/claude/rapport.json
+          --out target/eval-scenarios/claude
+      - name: Résumé
+        if: always()
+        run: cat target/eval-scenarios/*/rapport.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-scenarios
+          path: target/eval-scenarios/
+          retention-days: 30

@@ -125,15 +125,31 @@ fn replay(name: &str) -> HashMap<i64, Value> {
     responses
 }
 
+/// Commandes du registre qui ont un outil MCP : toutes sauf celles réservées à l'interface
+/// (S25.10).
+fn published(commands: &Value) -> Vec<Value> {
+    commands
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| {
+            let name = c["name"].as_str().unwrap_or_default();
+            !plancraft_commands::recovery::INTERFACE_ONLY.contains(&name)
+                && !plancraft_commands::prefs::INTERFACE_ONLY.contains(&name)
+        })
+        .cloned()
+        .collect()
+}
+
 #[test]
 fn req01_un_outil_par_commande_avec_ses_schemas() {
     let mut c = Client::start("req01");
     let tools = c.call("tools/list", json!({}))["result"]["tools"].clone();
     let tools = tools.as_array().expect("liste d'outils");
     let commands = c.ok("command.list", json!({}))["commands"].clone();
-    let commands = commands.as_array().unwrap();
+    let commands = published(&commands);
     assert_eq!(tools.len(), commands.len());
-    for (tool, command) in tools.iter().zip(commands) {
+    for (tool, command) in tools.iter().zip(&commands) {
         assert_eq!(tool["name"], command["name"]);
         let d = c.ok("command.describe", json!({ "name": command["name"] }));
         // Une commande à validation (S02.7) ajoute l'argument `confirm`, retiré avant le registre.
@@ -295,7 +311,9 @@ fn ressources_catalogue_et_schema() {
             "plancraft://commands",
             "plancraft://schema/project",
             "plancraft://instructions",
-            "plancraft://guides/trace-from-plan"
+            "plancraft://guides/trace-from-plan",
+            // Vue du projet, extension MCP Apps (S02.8).
+            "ui://plancraft/view"
         ]
     );
 
@@ -375,7 +393,7 @@ fn s23_1_packs_de_regles() {
         .expect("pack FR listé")
         .clone();
     assert!(fr["version"].as_str().is_some_and(|v| !v.is_empty()));
-    assert_eq!(fr["rules"], 18);
+    assert_eq!(fr["rules"], 54);
     assert!(fr["verified"].as_u64().unwrap() >= 1);
     let xx = concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -479,7 +497,7 @@ fn s14_3_req08_toutes_les_commandes_en_mode_simple() {
     let tools = c.call("tools/list", json!({}))["result"]["tools"].clone();
     let tools = tools.as_array().unwrap();
     let commands = c.ok("command.list", json!({}))["commands"].clone();
-    assert_eq!(tools.len(), commands.as_array().unwrap().len());
+    assert_eq!(tools.len(), published(&commands).len());
     let section = tools
         .iter()
         .find(|t| t["name"] == "section.create")

@@ -1,0 +1,2363 @@
+{
+  "comment": "Exceptions du contrôle de complétude du registre (S26.5, command.audit). Chaque exception : commande, contrôle, raison, story de suivi. Une commande ajoutée ne doit pas y entrer : elle arrive complète.",
+  "exceptions": [
+    {
+      "name": "annotation.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.3"
+    },
+    {
+      "name": "annotation.leader",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.3"
+    },
+    {
+      "name": "annotation.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.3"
+    },
+    {
+      "name": "annotation.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.3"
+    },
+    {
+      "name": "annotation.text",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.3"
+    },
+    {
+      "name": "annotation.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.3"
+    },
+    {
+      "name": "archive.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.7"
+    },
+    {
+      "name": "archive.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.7"
+    },
+    {
+      "name": "asset.add",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.2"
+    },
+    {
+      "name": "asset.remove",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.2"
+    },
+    {
+      "name": "autosave.configure",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.7"
+    },
+    {
+      "name": "autosave.tick",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.7"
+    },
+    {
+      "name": "bcf.export",
+      "check": "example",
+      "reason": "Lit ou écrit un fichier : les exemples sont rejoués sans système de fichiers.",
+      "story": "S12.11"
+    },
+    {
+      "name": "bcf.import",
+      "check": "example",
+      "reason": "Lit ou écrit un fichier : les exemples sont rejoués sans système de fichiers.",
+      "story": "S12.11"
+    },
+    {
+      "name": "block.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.5"
+    },
+    {
+      "name": "block.export",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.5"
+    },
+    {
+      "name": "block.import",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.5"
+    },
+    {
+      "name": "block.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.5"
+    },
+    {
+      "name": "block.place",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.5"
+    },
+    {
+      "name": "block.save",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.5"
+    },
+    {
+      "name": "boxing.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "boxing.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "boxing.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "boxing.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "boxing.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "cadastre.search",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S20.2"
+    },
+    {
+      "name": "ceiling.below",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.4"
+    },
+    {
+      "name": "ceiling.height_at",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.4"
+    },
+    {
+      "name": "ceiling.set",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.4"
+    },
+    {
+      "name": "command.describe",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S02.1"
+    },
+    {
+      "name": "command.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S02.1"
+    },
+    {
+      "name": "command.sequence",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.1"
+    },
+    {
+      "name": "crash.report",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S25.10"
+    },
+    {
+      "name": "defect.delete",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans désordre : aucun appel réussi à montrer sans poser d'abord un repère (voir crates/plancraft-render/tests/defect.rs).",
+      "story": "S21.3"
+    },
+    {
+      "name": "defect.update",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans désordre : aucun appel réussi à montrer sans poser d'abord un repère (voir crates/plancraft-render/tests/defect.rs).",
+      "story": "S21.3"
+    },
+    {
+      "name": "description.edit",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans pièce : le descriptif n'a aucun paragraphe à corriger (voir tests/description.rs).",
+      "story": "S11.5"
+    },
+    {
+      "name": "description.export",
+      "check": "example",
+      "reason": "Écrit un fichier DOCX, ODT ou Markdown sur le disque, comme estimate.export : pas d'exemple rejoué dans le catalogue (voir tests/description.rs).",
+      "story": "S11.5"
+    },
+    {
+      "name": "diagnostic.delete",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans diagnostic : rien à modifier ni à retirer (voir crates/plancraft-commands/tests/diagnostic.rs).",
+      "story": "S21.1"
+    },
+    {
+      "name": "diagnostic.update",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans diagnostic : rien à modifier ni à retirer (voir crates/plancraft-commands/tests/diagnostic.rs).",
+      "story": "S21.1"
+    },
+    {
+      "name": "dimension.auto",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.1"
+    },
+    {
+      "name": "dimension.auto_style",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.1"
+    },
+    {
+      "name": "dimension.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.2"
+    },
+    {
+      "name": "dimension.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.2"
+    },
+    {
+      "name": "dimension.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.1"
+    },
+    {
+      "name": "dimension.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.1"
+    },
+    {
+      "name": "dimension.temporary",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.4"
+    },
+    {
+      "name": "dimension.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.2"
+    },
+    {
+      "name": "door.place",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.4"
+    },
+    {
+      "name": "dormer.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.1"
+    },
+    {
+      "name": "dormer.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.1"
+    },
+    {
+      "name": "dormer.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.1"
+    },
+    {
+      "name": "dossier.generate",
+      "check": "example",
+      "reason": "Écrit le dossier acquéreur PDF sur le disque, comme export.pdf : pas d'exemple rejoué dans le catalogue (voir crates/plancraft-render/tests/dossier.rs).",
+      "story": "S11.4"
+    },
+    {
+      "name": "dropceiling.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "dropceiling.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "dropceiling.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "dropceiling.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "dropceiling.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.6"
+    },
+    {
+      "name": "elec.circuit.assign",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.3"
+    },
+    {
+      "name": "elec.circuit.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.3"
+    },
+    {
+      "name": "elec.circuit.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.3"
+    },
+    {
+      "name": "elec.circuit.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.3"
+    },
+    {
+      "name": "elec.circuit.unassign",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.3"
+    },
+    {
+      "name": "elec.circuit.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.3"
+    },
+    {
+      "name": "elec.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.1"
+    },
+    {
+      "name": "elec.link",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.2"
+    },
+    {
+      "name": "elec.link_restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.2"
+    },
+    {
+      "name": "elec.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.1"
+    },
+    {
+      "name": "elec.panel.add_device",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.3"
+    },
+    {
+      "name": "elec.panel.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.3"
+    },
+    {
+      "name": "elec.panel.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.3"
+    },
+    {
+      "name": "elec.panel.diagram",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.3"
+    },
+    {
+      "name": "elec.panel.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.3"
+    },
+    {
+      "name": "elec.panel.remove_device",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.3"
+    },
+    {
+      "name": "elec.panel.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.3"
+    },
+    {
+      "name": "elec.panel.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.3"
+    },
+    {
+      "name": "elec.place",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.1"
+    },
+    {
+      "name": "elec.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.1"
+    },
+    {
+      "name": "elec.unlink",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.2"
+    },
+    {
+      "name": "elec.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S08.1"
+    },
+    {
+      "name": "elevation.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.3"
+    },
+    {
+      "name": "elevation.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.3"
+    },
+    {
+      "name": "elevation.drawing",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.3"
+    },
+    {
+      "name": "elevation.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.3"
+    },
+    {
+      "name": "elevation.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.3"
+    },
+    {
+      "name": "elevation.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.3"
+    },
+    {
+      "name": "estimate.build",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.4"
+    },
+    {
+      "name": "estimate.export",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.6"
+    },
+    {
+      "name": "export.dxf",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.4"
+    },
+    {
+      "name": "export.gltf",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.5"
+    },
+    {
+      "name": "export.ifc",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.2"
+    },
+    {
+      "name": "export.obj",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.5"
+    },
+    {
+      "name": "export.pdf",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S11.3"
+    },
+    {
+      "name": "export.print3d",
+      "check": "example",
+      "reason": "Écrit un fichier : les exemples sont rejoués sans système de fichiers.",
+      "story": "S12.17"
+    },
+    {
+      "name": "export.usdz",
+      "check": "example",
+      "reason": "Écrit un fichier : les exemples sont rejoués sans système de fichiers.",
+      "story": "S12.14"
+    },
+    {
+      "name": "file.open_any",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S25.9"
+    },
+    {
+      "name": "floor.layout.clear",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.5"
+    },
+    {
+      "name": "floor.layout.report",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.5"
+    },
+    {
+      "name": "floor.layout.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.5"
+    },
+    {
+      "name": "floor.layout.set",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.5"
+    },
+    {
+      "name": "floortype.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.1"
+    },
+    {
+      "name": "floortype.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.1"
+    },
+    {
+      "name": "floortype.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.1"
+    },
+    {
+      "name": "framing.bom",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.2"
+    },
+    {
+      "name": "framing.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.2"
+    },
+    {
+      "name": "framing.generate",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.2"
+    },
+    {
+      "name": "framing.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.2"
+    },
+    {
+      "name": "guide.delete",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf, sans repère : aucun appel réussi à montrer sans créer d'abord un repère (voir les tests de S24.18).",
+      "story": "S24.18"
+    },
+    {
+      "name": "history.begin_group",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.3"
+    },
+    {
+      "name": "history.end_group",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.3"
+    },
+    {
+      "name": "history.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.3"
+    },
+    {
+      "name": "history.redo",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.3"
+    },
+    {
+      "name": "history.replay",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.3"
+    },
+    {
+      "name": "history.undo",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.3"
+    },
+    {
+      "name": "i18n.catalog",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S22.1"
+    },
+    {
+      "name": "ifc.validate",
+      "check": "example",
+      "reason": "Lit un fichier IDS : les exemples sont rejoués sans système de fichiers.",
+      "story": "S12.12"
+    },
+    {
+      "name": "import.dxf",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.4"
+    },
+    {
+      "name": "import.ifc",
+      "check": "error_key",
+      "reason": "Code d'erreur invalid_ifc déclaré sans message traduit (fr, en) : texte à écrire.",
+      "story": "S12.3"
+    },
+    {
+      "name": "import.ifc",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.3"
+    },
+    {
+      "name": "import.ifc.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.3"
+    },
+    {
+      "name": "import.model",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.5"
+    },
+    {
+      "name": "import.sh3d",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.6"
+    },
+    {
+      "name": "io.dwg.convert",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.4"
+    },
+    {
+      "name": "io.formats.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.8"
+    },
+    {
+      "name": "issue.open",
+      "check": "example",
+      "reason": "Demande une remarque existante : les exemples sont rejoués sur un projet neuf.",
+      "story": "S12.11"
+    },
+    {
+      "name": "kitchen.appliance.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.3"
+    },
+    {
+      "name": "kitchen.appliance.place",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.3"
+    },
+    {
+      "name": "kitchen.appliance.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.3"
+    },
+    {
+      "name": "kitchen.backsplash.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.2"
+    },
+    {
+      "name": "kitchen.backsplash.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.2"
+    },
+    {
+      "name": "kitchen.cabinet.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.1"
+    },
+    {
+      "name": "kitchen.cabinet.place",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.1"
+    },
+    {
+      "name": "kitchen.cabinet.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.1"
+    },
+    {
+      "name": "kitchen.check",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.3"
+    },
+    {
+      "name": "kitchen.cutout.add",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.2"
+    },
+    {
+      "name": "kitchen.cutout.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.2"
+    },
+    {
+      "name": "kitchen.elevations",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.4"
+    },
+    {
+      "name": "kitchen.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.1"
+    },
+    {
+      "name": "kitchen.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.1"
+    },
+    {
+      "name": "kitchen.run.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.1"
+    },
+    {
+      "name": "kitchen.services.sync",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.4"
+    },
+    {
+      "name": "kitchen.worktop.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.2"
+    },
+    {
+      "name": "kitchen.worktop.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.2"
+    },
+    {
+      "name": "kitchen.worktop.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.2"
+    },
+    {
+      "name": "kitchen.worktop.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S10.2"
+    },
+    {
+      "name": "layer.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.5"
+    },
+    {
+      "name": "layer.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.5"
+    },
+    {
+      "name": "layer.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.5"
+    },
+    {
+      "name": "layer.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.5"
+    },
+    {
+      "name": "layer.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.5"
+    },
+    {
+      "name": "legend.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.3"
+    },
+    {
+      "name": "level.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.4"
+    },
+    {
+      "name": "level.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.4"
+    },
+    {
+      "name": "level_mark.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S07.2"
+    },
+    {
+      "name": "library.imported.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.5"
+    },
+    {
+      "name": "library.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.4"
+    },
+    {
+      "name": "library.place",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.4"
+    },
+    {
+      "name": "library.search",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.4"
+    },
+    {
+      "name": "library.thumbnail",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.21"
+    },
+    {
+      "name": "lining.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.3"
+    },
+    {
+      "name": "lining.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.3"
+    },
+    {
+      "name": "lining.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.3"
+    },
+    {
+      "name": "lot.assign_rooms",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.5"
+    },
+    {
+      "name": "lot.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.5"
+    },
+    {
+      "name": "lot.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.5"
+    },
+    {
+      "name": "lot.report",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.5"
+    },
+    {
+      "name": "lot.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.5"
+    },
+    {
+      "name": "lot.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.5"
+    },
+    {
+      "name": "material.apply",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.7"
+    },
+    {
+      "name": "material.areas",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.7"
+    },
+    {
+      "name": "material.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.7"
+    },
+    {
+      "name": "material.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.7"
+    },
+    {
+      "name": "material.pick",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.7"
+    },
+    {
+      "name": "material.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.7"
+    },
+    {
+      "name": "mode.get",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.3"
+    },
+    {
+      "name": "model.compare",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.1"
+    },
+    {
+      "name": "niche.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.6"
+    },
+    {
+      "name": "niche.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.6"
+    },
+    {
+      "name": "niche.place",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.6"
+    },
+    {
+      "name": "niche.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.6"
+    },
+    {
+      "name": "niche.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.6"
+    },
+    {
+      "name": "object.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.4"
+    },
+    {
+      "name": "object.get",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S02.4"
+    },
+    {
+      "name": "object.move",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.4"
+    },
+    {
+      "name": "object.replace_all",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.6"
+    },
+    {
+      "name": "object.resize",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.4"
+    },
+    {
+      "name": "object.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.4"
+    },
+    {
+      "name": "object.rotate",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.4"
+    },
+    {
+      "name": "object.set_layer",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.5"
+    },
+    {
+      "name": "object.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.4"
+    },
+    {
+      "name": "opening.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.4"
+    },
+    {
+      "name": "opening.free.place",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.6"
+    },
+    {
+      "name": "opening.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.4"
+    },
+    {
+      "name": "opening.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.5"
+    },
+    {
+      "name": "opening.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.4"
+    },
+    {
+      "name": "phase.demolish",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S16.2"
+    },
+    {
+      "name": "phase.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S16.2"
+    },
+    {
+      "name": "phase.replace",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S16.2"
+    },
+    {
+      "name": "phase.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S16.2"
+    },
+    {
+      "name": "phase.rollback",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S16.2"
+    },
+    {
+      "name": "phase.set",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S16.2"
+    },
+    {
+      "name": "phase.style",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S16.1"
+    },
+    {
+      "name": "phase.view",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S16.1"
+    },
+    {
+      "name": "planning_area.report",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.7"
+    },
+    {
+      "name": "plumb.check",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S09.2"
+    },
+    {
+      "name": "plumb.fixture.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S09.1"
+    },
+    {
+      "name": "plumb.fixture.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S09.1"
+    },
+    {
+      "name": "plumb.fixture.place",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S09.1"
+    },
+    {
+      "name": "plumb.fixture.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S09.1"
+    },
+    {
+      "name": "plumb.pipe.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S09.2"
+    },
+    {
+      "name": "plumb.pipe.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S09.2"
+    },
+    {
+      "name": "plumb.pipe.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S09.2"
+    },
+    {
+      "name": "plumb.pipe.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S09.2"
+    },
+    {
+      "name": "plumb.pipe.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S09.2"
+    },
+    {
+      "name": "prefs.reset",
+      "check": "example",
+      "reason": "Réponse liée au stockage des préférences de l'hôte, absent de l'environnement des exemples : un exemple ne peut pas s'exécuter.",
+      "story": "S25.2"
+    },
+    {
+      "name": "prefs.set",
+      "check": "example",
+      "reason": "Réponse liée au stockage des préférences de l'hôte, absent de l'environnement des exemples : un exemple ne peut pas s'exécuter.",
+      "story": "S25.2"
+    },
+    {
+      "name": "pricebook.import",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.4"
+    },
+    {
+      "name": "pricebook.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.4"
+    },
+    {
+      "name": "pricebook.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.4"
+    },
+    {
+      "name": "pricebook.set",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.4"
+    },
+    {
+      "name": "project.close",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.2"
+    },
+    {
+      "name": "project.describe",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S02.4"
+    },
+    {
+      "name": "project.describe_schema",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.1"
+    },
+    {
+      "name": "project.get_locale",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S23.2"
+    },
+    {
+      "name": "project.open",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.2"
+    },
+    {
+      "name": "project.regulatory.get",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S18.9"
+    },
+    {
+      "name": "project.regulatory.set",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S18.9"
+    },
+    {
+      "name": "project.restore_locale",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S23.2"
+    },
+    {
+      "name": "project.save",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.2"
+    },
+    {
+      "name": "project.set_info",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.6"
+    },
+    {
+      "name": "project.set_locale",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S23.2"
+    },
+    {
+      "name": "proposal.apply",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.2"
+    },
+    {
+      "name": "proposal.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.2"
+    },
+    {
+      "name": "proposal.discard",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.2"
+    },
+    {
+      "name": "proposal.preview",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.2"
+    },
+    {
+      "name": "railing.delete",
+      "check": "example",
+      "reason": "Demande un garde-corps déjà posé, absent du projet des exemples ; testée dans crates/plancraft-commands/tests/railing.rs.",
+      "story": "S03.8"
+    },
+    {
+      "name": "railing.update",
+      "check": "example",
+      "reason": "Demande un garde-corps déjà posé, absent du projet des exemples ; testée dans crates/plancraft-commands/tests/railing.rs.",
+      "story": "S03.8"
+    },
+    {
+      "name": "recovery.discard",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S25.10"
+    },
+    {
+      "name": "recovery.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S25.10"
+    },
+    {
+      "name": "recovery.open",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S25.10"
+    },
+    {
+      "name": "render.image",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.5"
+    },
+    {
+      "name": "render.panorama",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.5"
+    },
+    {
+      "name": "revision_table.place",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans feuille : aucun appel réussi à montrer sans créer d'abord une feuille (voir tests/revision.rs).",
+      "story": "S11.8"
+    },
+    {
+      "name": "roof.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.4"
+    },
+    {
+      "name": "roof.edge.set",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.1"
+    },
+    {
+      "name": "roof.generate",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.4"
+    },
+    {
+      "name": "roof.handles",
+      "check": "example",
+      "reason": "Vise une toiture existante : les exemples sont rejoués sur un projet vide, sans toiture.",
+      "story": "S15.5"
+    },
+    {
+      "name": "roof.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.4"
+    },
+    {
+      "name": "roof.plane.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.1"
+    },
+    {
+      "name": "roof.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.4"
+    },
+    {
+      "name": "roof.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.4"
+    },
+    {
+      "name": "roof_window.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.1"
+    },
+    {
+      "name": "roof_window.place",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S15.1"
+    },
+    {
+      "name": "room.detect",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.1"
+    },
+    {
+      "name": "room.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.1"
+    },
+    {
+      "name": "room.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.1"
+    },
+    {
+      "name": "room.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.1"
+    },
+    {
+      "name": "room_label.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.3"
+    },
+    {
+      "name": "room_label.move",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.3"
+    },
+    {
+      "name": "room_label.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.3"
+    },
+    {
+      "name": "room_label.style",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.3"
+    },
+    {
+      "name": "rules.check",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S18.1"
+    },
+    {
+      "name": "rules.explain",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S18.1"
+    },
+    {
+      "name": "rules.get",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S18.1"
+    },
+    {
+      "name": "rules.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S18.1"
+    },
+    {
+      "name": "rules.packs.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S23.1"
+    },
+    {
+      "name": "rules.packs.load",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S23.1"
+    },
+    {
+      "name": "schedule.categories",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.3"
+    },
+    {
+      "name": "schedule.compute",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.3"
+    },
+    {
+      "name": "schedule.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.3"
+    },
+    {
+      "name": "schedule.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.3"
+    },
+    {
+      "name": "schedule.place",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.3"
+    },
+    {
+      "name": "schedule.renumber",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.3"
+    },
+    {
+      "name": "schedule.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.3"
+    },
+    {
+      "name": "schedule.unplace",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.3"
+    },
+    {
+      "name": "schedule.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.3"
+    },
+    {
+      "name": "section.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.4"
+    },
+    {
+      "name": "section.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.4"
+    },
+    {
+      "name": "section.drawing",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.4"
+    },
+    {
+      "name": "section.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.4"
+    },
+    {
+      "name": "section.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.4"
+    },
+    {
+      "name": "section.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.4"
+    },
+    {
+      "name": "selection.get",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.1"
+    },
+    {
+      "name": "selection.set",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.1"
+    },
+    {
+      "name": "sheet.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S11.1"
+    },
+    {
+      "name": "sheet.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S11.1"
+    },
+    {
+      "name": "sheet.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S11.1"
+    },
+    {
+      "name": "sheet.revision.add",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S11.2"
+    },
+    {
+      "name": "sheet.revision.list",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans feuille : aucun appel réussi à montrer sans créer d'abord une feuille (voir tests/revision.rs).",
+      "story": "S11.8"
+    },
+    {
+      "name": "sheet.table.move",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf sans feuille ni tableau posé : aucun appel réussi à montrer sans poser d'abord une nomenclature (voir tests/sheet_table.rs).",
+      "story": "S24.11"
+    },
+    {
+      "name": "sheet.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S11.1"
+    },
+    {
+      "name": "site.feature.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S20.3"
+    },
+    {
+      "name": "site.feature.place",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S20.3"
+    },
+    {
+      "name": "site.get",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S20.1"
+    },
+    {
+      "name": "site.parcel.import_cadastre",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S20.2"
+    },
+    {
+      "name": "site.parcel.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S20.1"
+    },
+    {
+      "name": "site.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S20.1"
+    },
+    {
+      "name": "siteplan.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S20.3"
+    },
+    {
+      "name": "siteplan.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S20.3"
+    },
+    {
+      "name": "siteplan.setback_dims",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S20.3"
+    },
+    {
+      "name": "sketch.convert",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.6"
+    },
+    {
+      "name": "sketch.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.6"
+    },
+    {
+      "name": "sketch.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.6"
+    },
+    {
+      "name": "sketch.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.6"
+    },
+    {
+      "name": "sketch.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.6"
+    },
+    {
+      "name": "sketch.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.6"
+    },
+    {
+      "name": "slab.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.1"
+    },
+    {
+      "name": "slab.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.1"
+    },
+    {
+      "name": "slab.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.1"
+    },
+    {
+      "name": "slab.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.1"
+    },
+    {
+      "name": "slab.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.1"
+    },
+    {
+      "name": "slab_opening.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.2"
+    },
+    {
+      "name": "slab_opening.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.2"
+    },
+    {
+      "name": "slab_opening.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.2"
+    },
+    {
+      "name": "slab_opening.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.2"
+    },
+    {
+      "name": "slab_opening.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.2"
+    },
+    {
+      "name": "stair.check",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.3"
+    },
+    {
+      "name": "stair.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.3"
+    },
+    {
+      "name": "stair.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.3"
+    },
+    {
+      "name": "stair.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.3"
+    },
+    {
+      "name": "stair.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.3"
+    },
+    {
+      "name": "stair.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S04.3"
+    },
+    {
+      "name": "sun.set",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf, sans position géographique : aucun appel réussi à montrer sans poser d'abord site.set_location (voir tests/sun.rs et crates/plancraft-render/tests/sun_render.rs).",
+      "story": "S06.8"
+    },
+    {
+      "name": "sun.study",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf, sans position géographique : aucun appel réussi à montrer sans poser d'abord site.set_location (voir tests/sun.rs et crates/plancraft-render/tests/sun_render.rs).",
+      "story": "S06.8"
+    },
+    {
+      "name": "surface.methods.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S23.4"
+    },
+    {
+      "name": "surface.report",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S05.2"
+    },
+    {
+      "name": "takeoff.compute",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.1"
+    },
+    {
+      "name": "takeoff.export",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.6"
+    },
+    {
+      "name": "takeoff.rules",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.1"
+    },
+    {
+      "name": "takeoff.shape.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.2"
+    },
+    {
+      "name": "takeoff.shape.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.2"
+    },
+    {
+      "name": "takeoff.shape.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.2"
+    },
+    {
+      "name": "takeoff.shape.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S17.2"
+    },
+    {
+      "name": "template.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.6"
+    },
+    {
+      "name": "template.save",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.6"
+    },
+    {
+      "name": "theme.get",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.7"
+    },
+    {
+      "name": "titleblock.apply",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S11.2"
+    },
+    {
+      "name": "titleblock.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S11.2"
+    },
+    {
+      "name": "titleblock.set_fields",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S11.2"
+    },
+    {
+      "name": "tool.get",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.10"
+    },
+    {
+      "name": "tool.set",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S14.10"
+    },
+    {
+      "name": "tour.status",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S25.6"
+    },
+    {
+      "name": "ui.layout.get",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S24.2"
+    },
+    {
+      "name": "ui.views.close",
+      "check": "example",
+      "reason": "Un exemple part d'un projet neuf où seul l'onglet Plan est ouvert, et le Plan ne se ferme pas : aucun appel réussi à montrer sans ouvrir d'abord un onglet (voir les tests de S24.3).",
+      "story": "S24.3"
+    },
+    {
+      "name": "underlay.calibrate",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.1"
+    },
+    {
+      "name": "underlay.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.1"
+    },
+    {
+      "name": "underlay.detect_lines",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.1"
+    },
+    {
+      "name": "underlay.import",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.1"
+    },
+    {
+      "name": "underlay.read_dimensions",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.1"
+    },
+    {
+      "name": "underlay.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.1"
+    },
+    {
+      "name": "variant.compare",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.3"
+    },
+    {
+      "name": "variant.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.3"
+    },
+    {
+      "name": "variant.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.3"
+    },
+    {
+      "name": "variant.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.3"
+    },
+    {
+      "name": "variant.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.3"
+    },
+    {
+      "name": "variant.switch",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S13.3"
+    },
+    {
+      "name": "view.3d.get",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.2"
+    },
+    {
+      "name": "view.3d.mode",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.2"
+    },
+    {
+      "name": "view.3d.orbit",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.2"
+    },
+    {
+      "name": "view.3d.pick",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.2"
+    },
+    {
+      "name": "view.3d.walk",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.2"
+    },
+    {
+      "name": "view.apply",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.6"
+    },
+    {
+      "name": "view.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.6"
+    },
+    {
+      "name": "view.export",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S12.10"
+    },
+    {
+      "name": "view.fit",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.1"
+    },
+    {
+      "name": "view.get",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.1"
+    },
+    {
+      "name": "view.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.6"
+    },
+    {
+      "name": "view.pan",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.1"
+    },
+    {
+      "name": "view.plan.set",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.1"
+    },
+    {
+      "name": "view.render",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S02.4"
+    },
+    {
+      "name": "view.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.6"
+    },
+    {
+      "name": "view.save",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.6"
+    },
+    {
+      "name": "view.set_ghost_level",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S01.8"
+    },
+    {
+      "name": "view.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S06.6"
+    },
+    {
+      "name": "viewport.add",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S11.1"
+    },
+    {
+      "name": "viewport.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S11.1"
+    },
+    {
+      "name": "viewport.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S11.1"
+    },
+    {
+      "name": "visit.report",
+      "check": "example",
+      "reason": "Écrit un compte rendu PDF sur le disque, comme export.pdf : pas d'exemple rejoué dans le catalogue (voir crates/plancraft-render/tests/defect.rs).",
+      "story": "S21.3"
+    },
+    {
+      "name": "wall.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.1"
+    },
+    {
+      "name": "wall.finish_zone.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.9"
+    },
+    {
+      "name": "wall.finish_zone.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.9"
+    },
+    {
+      "name": "wall.finish_zone.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.9"
+    },
+    {
+      "name": "wall.finish_zone.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.9"
+    },
+    {
+      "name": "wall.finish_zone.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.9"
+    },
+    {
+      "name": "wall.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.1"
+    },
+    {
+      "name": "wall.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.1"
+    },
+    {
+      "name": "wall.set_type",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.2"
+    },
+    {
+      "name": "wall.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.1"
+    },
+    {
+      "name": "walltype.create",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.2"
+    },
+    {
+      "name": "walltype.delete",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.2"
+    },
+    {
+      "name": "walltype.list",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.2"
+    },
+    {
+      "name": "walltype.restore",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.2"
+    },
+    {
+      "name": "walltype.update",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.2"
+    },
+    {
+      "name": "window.place",
+      "check": "example",
+      "reason": "Commande antérieure au contrôle de complétude : exemple d'appel à écrire.",
+      "story": "S03.5"
+    }
+  ]
+}

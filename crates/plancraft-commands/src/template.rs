@@ -60,6 +60,7 @@ fn house(base: Project) -> Project {
         electrical_devices: Vec::new(),
         objects: Vec::new(),
         underlays: Vec::new(),
+        guides: Vec::new(),
         takeoff_shapes: Vec::new(),
         pipes: Vec::new(),
         cabinets: Vec::new(),
@@ -68,6 +69,10 @@ fn house(base: Project) -> Project {
         sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
+        floor_layouts: Vec::new(),
+        wall_finish_zones: Vec::new(),
+        drop_ceilings: Vec::new(),
+        boxings: Vec::new(),
     };
     p.levels.push(level);
     p
@@ -174,6 +179,8 @@ pub(crate) fn instantiate(
         phase_styles: t.phase_styles,
         // Lots du gabarit (S05.5) : ses pièces y restent rattachées.
         lots: t.lots,
+        // Diagnostics (S21.1) : propres au bien, jamais repris dans un gabarit.
+        diagnostics: Vec::new(),
         electrical_links: t.electrical_links,
         // Tableaux du gabarit (S08.3) : leurs circuits visent ses appareils.
         electrical_panels: t.electrical_panels,
@@ -185,6 +192,12 @@ pub(crate) fn instantiate(
         imported_items: t.imported_items,
         // Variantes (S13.3) : le nouveau projet part de la variante courante du gabarit.
         variants: Default::default(),
+        // Désordres (S21.3) : constatés sur un bien, jamais repris dans un gabarit.
+        defects: Vec::new(),
+        // Descriptif (S11.5) : propre à chaque projet.
+        description: None,
+        snap: Default::default(),
+        issues: Vec::new(),
         assets: t.assets,
         extensions: t.extensions,
     };
@@ -280,6 +293,7 @@ pub fn as_template(p: &Project, include_objects: bool) -> Project {
     let mut t = p.clone();
     t.info.client = None;
     t.info.site_address = None;
+    t.info.cadastral_refs.clear();
     t.site = Default::default();
     if !include_objects {
         for level in &mut t.levels {
@@ -401,6 +415,9 @@ pub struct SetInfoInput {
     )]
     #[schemars(with = "Option<plancraft_model::CreatedPhase>")]
     pub active_phase: Option<Option<plancraft_model::CreatedPhase>>,
+    /// Références cadastrales (S11.9) ; liste vide : effacées ; absentes : inchangées.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cadastral_refs: Option<Vec<String>>,
 }
 
 /// Champ présent, même `null` : `Some(None)` (efface) ; absent : `None` (inchangé).
@@ -500,6 +517,13 @@ impl Mutation<Workspace> for ProjectSetInfo {
         if let Some(a) = input.active_phase {
             p.info.active_phase = a;
         }
+        if let Some(r) = input.cadastral_refs {
+            p.info.cadastral_refs = r
+                .into_iter()
+                .map(|s| s.trim().to_owned())
+                .filter(|s| !s.is_empty())
+                .collect();
+        }
         Ok(Done {
             output: Nothing {},
             inverse: Inverse::new(
@@ -510,6 +534,7 @@ impl Mutation<Workspace> for ProjectSetInfo {
                     designer: Some(before.designer),
                     site_address: Some(before.site_address),
                     active_phase: Some(before.active_phase),
+                    cadastral_refs: Some(before.cadastral_refs),
                 },
             ),
         })

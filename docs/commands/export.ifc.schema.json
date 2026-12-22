@@ -3,7 +3,7 @@
   "description": "Exporte le projet en IFC4 (murs, dalles, ouvertures, espaces).",
   "errors": [
     "command_not_found",
-    "document_not_found",
+    "doc_not_found",
     "invalid_input",
     "io_error",
     "unsupported_schema"

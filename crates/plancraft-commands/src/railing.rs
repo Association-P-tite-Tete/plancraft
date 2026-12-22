@@ -287,6 +287,10 @@ impl CommandInfo for RailingCreate {
         "conflicting_infill",
         "invalid_input",
     ];
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1", "level_id": "01a24f84-4c00-7000-8000-000000000002", "points": [[0, 0], [3000, 0]], "kind": "guard", "height_mm": 1000, "infill": {"type": "balusters", "count": 2}}"#,
+        output: r#"{"layout": {"base": [[0.0, 0.0, 0.0], [3000.0, 0.0, 0.0]], "gap": 980.0, "handrail": [[0.0, 0.0, 1000.0], [3000.0, 0.0, 1000.0]], "infill": [[1000.0, 0.0], [2000.0, 0.0]], "length": 3000.0, "posts": [[0.0, 0.0], [3000.0, 0.0]], "spacing": 1000.0}, "railing_id": "01a24f84-4c00-7000-8000-000000000003"}"#,
+    }];
 }
 
 impl Mutation<Workspace> for RailingCreate {
@@ -489,6 +493,10 @@ impl CommandInfo for RailingRestore {
     const NAME: &'static str = "railing.restore";
     const SUMMARY_KEY: &'static str = "railing-restore-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found", "invalid_input"];
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1", "level_id": "01a24f84-4c00-7000-8000-000000000002", "railing": {"id": "01a24f84-4c00-7000-8000-0000000000aa", "points": [[0, 0], [3000, 0]], "kind": "guard", "height": 1000, "infill": {"type": "balusters", "spacing": 110}}}"#,
+        output: r#"{}"#,
+    }];
 }
 
 impl Mutation<Workspace> for RailingRestore {
@@ -568,6 +576,10 @@ impl CommandInfo for RailingList {
     const NAME: &'static str = "railing.list";
     const SUMMARY_KEY: &'static str = "railing-list-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "level_not_found"];
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{"railings": []}"#,
+    }];
 }
 
 impl Query<Workspace> for RailingList {
@@ -614,6 +626,10 @@ impl CommandInfo for RailingCheck {
     const NAME: &'static str = "railing.check";
     const SUMMARY_KEY: &'static str = "railing-check-summary";
     const ERRORS: &'static [&'static str] = &["doc_not_found", "railing_not_found"];
+    const EXAMPLES: &'static [crate::Example] = &[crate::Example {
+        input: r#"{"doc": "doc-1"}"#,
+        output: r#"{"findings": [], "warnings": []}"#,
+    }];
 }
 
 impl Query<Workspace> for RailingCheck {

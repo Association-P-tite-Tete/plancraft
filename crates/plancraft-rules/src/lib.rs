@@ -55,6 +55,14 @@ pub const BUILTIN_FILES: &[(&str, &str)] = &[
         include_str!("../../../data/rules/fr/decence.json"),
     ),
     (
+        "fr/diagnostics.json",
+        include_str!("../../../data/rules/fr/diagnostics.json"),
+    ),
+    (
+        "fr/dpe.json",
+        include_str!("../../../data/rules/fr/dpe.json"),
+    ),
+    (
         "fr/electrical.json",
         include_str!("../../../data/rules/fr/electrical.json"),
     ),
@@ -74,7 +82,66 @@ pub const BUILTIN_FILES: &[(&str, &str)] = &[
         "fr/surface.json",
         include_str!("../../../data/rules/fr/surface.json"),
     ),
+    (
+        "fr/thermal.json",
+        include_str!("../../../data/rules/fr/thermal.json"),
+    ),
+    (
+        "fr/thermal_new.json",
+        include_str!("../../../data/rules/fr/thermal_new.json"),
+    ),
+    (
+        "fr/waste.json",
+        include_str!("../../../data/rules/fr/waste.json"),
+    ),
+    (
+        "fr/ventilation.json",
+        include_str!("../../../data/rules/fr/ventilation.json"),
+    ),
+    (
+        "fr/tax.json",
+        include_str!("../../../data/rules/fr/tax.json"),
+    ),
+    (
+        "zz/pack.json",
+        include_str!("../../../data/rules/zz/pack.json"),
+    ),
+    (
+        "zz/ergonomics.json",
+        include_str!("../../../data/rules/zz/ergonomics.json"),
+    ),
+    (
+        "zz/stairs.json",
+        include_str!("../../../data/rules/zz/stairs.json"),
+    ),
 ];
+
+/// Juridiction du pack « sans pays » (S23.3) : `ZZ`, code CLDR de la région inconnue, réservé
+/// à l'usage privé par ISO 3166-1. Ce pack ne contient que des recommandations d'ergonomie.
+pub const NO_JURISDICTION: &str = "ZZ";
+
+/// Nom du pack « sans pays » accepté partout où une juridiction est demandée (S23.3) :
+/// `none` désigne [`NO_JURISDICTION`].
+pub const NO_JURISDICTION_ALIAS: &str = "none";
+
+/// Juridiction désignée par `code` : `none` donne [`NO_JURISDICTION`], tout autre code est
+/// rendu tel quel.
+pub fn canonical_jurisdiction(code: &str) -> &str {
+    if code == NO_JURISDICTION_ALIAS {
+        NO_JURISDICTION
+    } else {
+        code
+    }
+}
+
+/// Avertissement de tout rapport de contrôle d'un projet sans pays (S23.3/REQ-03) : aucune
+/// règle réglementaire n'a été vérifiée, seulement des conseils.
+pub const NO_REGULATORY_CHECK: &str = "no_regulatory_check";
+
+/// `true` si `jurisdiction` est celle du pack « sans pays ».
+pub fn is_no_jurisdiction(jurisdiction: &str) -> bool {
+    country_of(jurisdiction) == NO_JURISDICTION
+}
 
 /// Code de juridiction valide : ISO 3166-1 alpha-2 pour un pays (`BE`), ISO 3166-2 pour une
 /// région (`BE-BRU`, `CH-VD`, `CA-QC` : pays, tiret, 1 à 3 lettres ou chiffres).
@@ -154,6 +221,9 @@ pub struct Source {
     /// Comment le texte a été lu, quand ce n'est pas sur le texte officiel lui-même.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub consulted_via: Option<String>,
+    /// Recommandation propre au projet PlanCraft, sans texte public qui l'impose (S23.3/REQ-05).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub project_recommendation: bool,
 }
 
 /// Version datée d'une règle.
@@ -207,6 +277,8 @@ pub enum Severity {
     Error,
     Warning,
     Info,
+    /// Conseil sans valeur réglementaire : seule sévérité du pack « sans pays » (S23.3/REQ-02).
+    Advice,
 }
 
 /// Contrôle évalué par `rules.check`.
@@ -449,6 +521,26 @@ pub struct Manifest {
     /// papier, monnaie, TVA, conventions graphiques ; un champ absent vient du pack parent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub defaults: Option<plancraft_model::LocaleDefaults>,
+    /// Méthodes de calcul des surfaces de la juridiction (S23.4) ; vide : celles du parent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub surface_methods: Vec<SurfaceMethod>,
+}
+
+/// Méthode de calcul des surfaces d'un pack (S23.4) : une règle du domaine `surface` dont les
+/// paramètres la décrivent (hauteur minimale, éléments déduits, usages exclus), sans code propre
+/// au pays (REQ-05).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SurfaceMethod {
+    /// Identifiant stable `<pays>.<méthode>` (`fr.habitable`, `ch.sia416`).
+    pub id: String,
+    /// Nom de la règle du domaine `surface` qui porte les paramètres (`habitable`, `sia416`).
+    pub rule: String,
+    /// Référence du texte, écrite telle quelle en tête des tableaux (`CCH, art. R156-1`).
+    pub reference: String,
+    /// Méthode utilisée quand aucune n'est demandée (une au plus ; sinon la première).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub default: bool,
 }
 
 impl Manifest {
@@ -528,6 +620,30 @@ impl Pack {
                 ));
             }
         }
+        let mut method_ids = std::collections::BTreeSet::new();
+        for (i, m) in manifest.surface_methods.iter().enumerate() {
+            if !method_ids.insert(m.id.as_str()) {
+                return Err(bad(
+                    &mfile,
+                    &format!("/surface_methods/{i}/id"),
+                    // Détail technique (code), le message vient de `invalid_pack`.
+                    format!("duplicate_surface_method:{}", m.id),
+                ));
+            }
+        }
+        if manifest
+            .surface_methods
+            .iter()
+            .filter(|m| m.default)
+            .count()
+            > 1
+        {
+            return Err(bad(
+                &mfile,
+                "/surface_methods",
+                "multiple_default_surface_methods".into(),
+            ));
+        }
         let origin = origin_language(&country);
         if !manifest.languages.iter().any(|l| l == origin) {
             return Err(bad(
@@ -566,6 +682,11 @@ impl Pack {
                 }
                 if let Err(d) = check_rule(&r) {
                     return fail(&at, d);
+                }
+                if is_no_jurisdiction(&j) {
+                    if let Err(d) = check_advice(&r) {
+                        return fail(&at, d);
+                    }
                 }
                 if rules.iter().any(|o| o.id == r.id) {
                     return fail(&at, "identifiant en double dans le pack".into());
@@ -710,6 +831,7 @@ impl Referential {
                         .collect::<BTreeSet<_>>()
                         .into_iter()
                         .collect(),
+                    surface_methods: Vec::new(),
                     defaults: None,
                 },
                 rules,
@@ -798,6 +920,16 @@ impl Referential {
             }
         }
         Err(RuleError::new(RuleError::RULE_NOT_FOUND).param("id", id))
+    }
+
+    /// Méthodes de calcul des surfaces d'une juridiction (S23.4) : celles de son pack, sinon
+    /// celles du premier parent qui en déclare.
+    pub fn surface_methods(&self, jurisdiction: &str) -> &[SurfaceMethod] {
+        self.chain(jurisdiction)
+            .into_iter()
+            .map(|p| p.manifest.surface_methods.as_slice())
+            .find(|m| !m.is_empty())
+            .unwrap_or(&[])
     }
 
     /// Règle `id` dans sa version en vigueur à `date`, pour le pays de son préfixe (S18.1/REQ-04).
@@ -906,6 +1038,31 @@ fn check_rule(r: &Rule) -> Result<(), String> {
     Ok(())
 }
 
+/// Règle du pack « sans pays » (S23.3) : règle de l'art (REQ-01), contrôle de sévérité
+/// `advice` (REQ-02), source publique (lien) ou recommandation du projet (REQ-05).
+fn check_advice(r: &Rule) -> Result<(), String> {
+    if r.nature != Nature::Practice {
+        return Err(
+            "le pack sans pays ne contient que des règles de l'art (nature practice)".into(),
+        );
+    }
+    if r.check
+        .as_ref()
+        .is_some_and(|c| c.severity != Severity::Advice)
+    {
+        return Err("contrôle du pack sans pays : sévérité advice seulement".into());
+    }
+    for v in &r.versions {
+        if v.source.url.is_none() && !v.source.project_recommendation {
+            return Err(format!(
+                "version du {} : source publique (url) ou project_recommendation attendue",
+                v.valid_from
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Écart relevé par un contrôle (REQ-07).
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Finding {
@@ -965,6 +1122,14 @@ fn objects(p: &Project, kind: ObjectKind, property: &str) -> Vec<(ProjectId, f64
 /// Avertissement d'un contrôle fait sans profil réglementaire (S18.9/REQ-05) : toutes les règles
 /// ont été appliquées. Ne vise aucune règle (`rule_id` vide).
 pub const PROFILE_MISSING: &str = "profile_missing";
+
+/// `no_regulatory_check` si le projet est sans pays (S23.3/REQ-03).
+pub fn no_regulatory_warning(project: &Project) -> Option<RuleWarning> {
+    is_no_jurisdiction(&project.locale.jurisdiction).then(|| RuleWarning {
+        code: NO_REGULATORY_CHECK.to_owned(),
+        rule_id: String::new(),
+    })
+}
 
 /// `profile_missing` si le projet n'a pas de profil réglementaire (S18.9/REQ-05).
 pub fn profile_warning(project: &Project) -> Option<RuleWarning> {
@@ -1029,5 +1194,6 @@ pub fn check(
             report.warnings.extend(r.warning());
         }
     }
+    report.warnings.extend(no_regulatory_warning(project));
     report
 }

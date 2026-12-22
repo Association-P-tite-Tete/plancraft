@@ -8,6 +8,9 @@
 #   empreinte ;
 # - extrait quelques DXF du jeu d'essai d'ezdxf (MIT) de son archive source PyPI, empreinte
 #   vérifiée ;
+# - télécharge deux maquettes IFC d'exemple de buildingSMART (CC-BY-4.0), empreinte vérifiée,
+#   et vide dans leur en-tête les champs qui nomment le logiciel d'origine (adaptation notée
+#   dans LICENSES.md) ;
 # - convertit le plan SVG exporté par PlanCraft (tools/plan-maison-plain-pied.svg) avec des
 #   outils indépendants : LibreOffice (PDF, image) puis ImageMagick (PNG, JPEG, TIFF, WebP).
 # Puis relancer le test Rust ci-dessus pour mettre à jour expected.json, et compléter
@@ -53,6 +56,22 @@ cp "$D/small_r14.dxf" dxf/ezdxf-small-r14.dxf
 cp "$D/Leica_Disto_S910.dxf" dxf/ezdxf-telemetre-disto-s910.dxf
 cp "$D/cc_dxflib.dxf" dxf/ezdxf-dxflib.dxf
 
+# --- IFC : maquettes d'exemple de buildingSMART (CC-BY-4.0) -----------------------------------
+# En-tête : logiciel d'origine (FILE_NAME, IFCAPPLICATION) remplacé par un libellé neutre.
+neutral() { # entrée sortie
+  sed -e "s/^FILE_NAME(\('[^']*','[^']*',(''),(''),\)'[^']*','[^']*','[^']*');/FILE_NAME(\1'','','');/" \
+      -e "s/^#5=IFCAPPLICATION(#6,'\([^']*\)','[^']*','[^']*');/#5=IFCAPPLICATION(#6,'\1','IFC exporter','ifc-exporter');/" \
+      "$1" > "$2"
+}
+B="https://raw.githubusercontent.com/buildingSMART/Sample-Test-Files/main"
+mkdir -p ifc
+fetch "$B/IFC%204.0.2.1%20(IFC%204%20ADD2%20TC1)/Simple-Scene/Building-Architecture.ifc" "$tmp/ifc4.ifc" \
+  8790a1e193e82b8e7e7f337ec2633cd40f2120590317a1443503a25b079e2e80
+fetch "$B/IFC%204.3.2.0%20(IFC%204.3%20ADD2)/Simple-Scene/Building-Architecture.ifc" "$tmp/ifc4x3.ifc" \
+  96e7103812b15b65eb1fd7802d36b9962833485dce5ead4f440bbf529530881d
+neutral "$tmp/ifc4.ifc" ifc/buildingsmart-simple-scene-ifc4.ifc
+neutral "$tmp/ifc4x3.ifc" ifc/buildingsmart-simple-scene-ifc4x3.ifc
+
 # --- Décalque : plan SVG de PlanCraft converti par des outils indépendants ----------------------
 mkdir -p pdf_underlay
 soffice --headless --convert-to pdf --outdir "$tmp" tools/plan-maison-plain-pied.svg >/dev/null
@@ -63,4 +82,6 @@ convert "$tmp/plan.png" -strip pdf_underlay/imagemagick-plan.png
 convert "$tmp/plan.png" -strip -quality 85 pdf_underlay/imagemagick-plan.jpg
 convert "$tmp/plan.png" -strip -compress lzw pdf_underlay/imagemagick-plan.tif
 convert "$tmp/plan.png" -strip -quality 80 pdf_underlay/imagemagick-plan.webp
+# Projets .sh3d écrits par l'équipe (S12.6).
+python3 tools/make_sh3d.py sh3d
 echo "Corpus mis à jour : relancer le test Rust avec PLANCRAFT_UPDATE_CORPUS=1."

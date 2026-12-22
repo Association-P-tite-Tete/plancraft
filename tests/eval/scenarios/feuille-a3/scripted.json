@@ -1,0 +1,47 @@
+{
+  "steps": [
+    {
+      "propose": "Feuille A3 du plan RDC",
+      "steps": [
+        {
+          "command": "sheet.create",
+          "input": {
+            "name": "Plan RDC",
+            "format": "A3",
+            "orientation": "landscape",
+            "sheet_id": "${uuid:feuille}"
+          }
+        },
+        {
+          "command": "viewport.add",
+          "input": {
+            "sheet_id": "${uuid:feuille}",
+            "view_id": "${vue}",
+            "rect_mm": [
+              20,
+              20,
+              300,
+              240
+            ],
+            "scale": "1:50"
+          }
+        },
+        {
+          "command": "titleblock.apply",
+          "input": {
+            "sheet_ids": [
+              "${uuid:feuille}"
+            ],
+            "titleblock_id": "compact"
+          }
+        }
+      ]
+    },
+    {
+      "tool": "export.pdf",
+      "input": {
+        "path": "${tmp}/feuille.pdf"
+      }
+    }
+  ]
+}
