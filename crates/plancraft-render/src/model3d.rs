@@ -1072,7 +1072,20 @@ fn finish_rgba(p: &Project, h: Holder<'_>, face: &str) -> Option<([u8; 4], Look)
 /// Toitures (S15.4/REQ-09) : chaque pan en dalle inclinée de l'épaisseur du complexe ; murs
 /// pignons prolongés jusqu'au rampant (morceaux du mur, REQ-07).
 fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
-    for g in plancraft_geom::roof::level_roofs(p, level) {
+    for r in &level.roofs {
+        let Ok(g) = plancraft_geom::roof::compute(p, level, r) else {
+            continue;
+        };
+        // Charpente (S15.2) : une poutre par pièce, sous la couverture.
+        if let Some(f) = &r.framing {
+            let mut part = Part::new(f.id, level.id, "framing", None);
+            for m in plancraft_geom::framing::compute(&g, f).members {
+                for face in beam(m.a, m.b, m.section.width, m.section.height) {
+                    polygon(&mut part, &face);
+                }
+            }
+            parts.push(part);
+        }
         let mut part = Part::new(g.roof_id, level.id, "roof", None);
         for (_, face) in g.faces() {
             polygon(&mut part, &face);
@@ -1120,6 +1133,44 @@ fn roofs(p: &Project, level: &Level, parts: &mut Vec<Part>) {
     }
 }
 
+/// Faces d'une poutre d'axe `a → b`, de largeur horizontale `w` et de hauteur `h`, sommets dans
+/// le sens trigonométrique vus de l'extérieur.
+fn beam(a: P3, b: P3, w: f64, h: f64) -> Vec<Vec<P3>> {
+    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-9);
+    let u = [d[0] / l, d[1] / l, d[2] / l];
+    // Largeur horizontale, perpendiculaire à l'axe ; hauteur perpendiculaire aux deux.
+    let hl = u[0].hypot(u[1]);
+    let s = if hl < 1e-9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [u[1] / hl, -u[0] / hl, 0.0]
+    };
+    let t = [
+        s[1] * u[2] - s[2] * u[1],
+        s[2] * u[0] - s[0] * u[2],
+        s[0] * u[1] - s[1] * u[0],
+    ];
+    let c = |p: P3, i: f64, j: f64| {
+        [
+            p[0] + s[0] * i * w / 2.0 + t[0] * j * h / 2.0,
+            p[1] + s[1] * i * w / 2.0 + t[1] * j * h / 2.0,
+            p[2] + s[2] * i * w / 2.0 + t[2] * j * h / 2.0,
+        ]
+    };
+    let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
+    let ring = |p: P3| corners.map(|(i, j)| c(p, i, j));
+    let (ra, rb) = (ring(a), ring(b));
+    // `s × t = u` : l'anneau de `b` est trigonométrique vu de `b` (dehors), celui de `a` à
+    // rebours.
+    let mut out = vec![rb.to_vec(), ra.iter().rev().copied().collect()];
+    for k in 0..4 {
+        let n = (k + 1) % 4;
+        out.push(vec![ra[k], ra[n], rb[n], rb[k]]);
+    }
+    out
+}
+
 /// Polygone plan convexe en éventail, dans l'ordre de ses sommets.
 fn polygon(part: &mut Part, pts: &[P3]) {
     for k in 1..pts.len().saturating_sub(1) {
@@ -1152,6 +1203,7 @@ pub fn color(part: &Part) -> [f32; 4] {
         "door" => [0.78, 0.66, 0.50],
         "guardrail" => [0.40, 0.40, 0.42],
         "roof" => [0.62, 0.33, 0.24],
+        "framing" => [0.80, 0.64, 0.42],
         "ground" => [0.69, 0.76, 0.60],
         _ => [0.8, 0.8, 0.8],
     };
