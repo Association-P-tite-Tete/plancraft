@@ -201,8 +201,8 @@
   .params {
     display: flex;
     gap: 6px;
-    flex: 1 1 auto;
-    min-width: 0;
+    /* Ne rétrécit pas : la barre défile au lieu de superposer les réglages. */
+    flex: 1 0 auto;
   }
   .key { color: var(--muted); }
   .param input[type="text"] { width: 7em; }

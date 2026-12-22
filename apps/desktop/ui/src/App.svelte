@@ -54,10 +54,18 @@
     }
     await refresh();
   }
+  // Bandes (barres d'outils, de commande, d'état, onglets) : la molette les fait défiler en
+  // largeur quand leur contenu dépasse (S14.14/REQ-06).
+  const BAND = ".panel.toolbar, .panel.status, .commandbar, .views";
+  function wheel(e) {
+    const band = e.target.closest?.(BAND);
+    if (!band || e.deltaX || e.ctrlKey || band.scrollWidth <= band.clientWidth) return;
+    band.scrollLeft += e.deltaY;
+  }
 </script>
 
 {#if state}
-  <div class="panel {panel}" data-panel={panel} lang={state.lang}>
+  <div class="panel {panel}" onwheel={wheel} data-panel={panel} lang={state.lang}>
     {#if panel === "toolbar"}
       <Toolbar {state} {t} {run} />
     {:else if panel === "views"}

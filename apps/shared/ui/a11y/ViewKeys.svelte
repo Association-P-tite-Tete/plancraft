@@ -30,7 +30,7 @@
 </div>
 
 <style>
-  .viewkeys { position: absolute; inset: 0; pointer-events: none; display: flex; justify-content: flex-end; align-items: center; }
-  .viewkeys span { visibility: hidden; padding: 2px 8px; background: var(--paper); color: var(--ink); white-space: nowrap; }
+  .viewkeys { position: absolute; inset: 0; pointer-events: none; display: flex; align-items: center; }
+  .viewkeys span { visibility: hidden; margin-left: auto; padding: 2px 8px; background: var(--paper); color: var(--ink); white-space: nowrap; }
   .viewkeys:focus span { visibility: visible; }
 </style>

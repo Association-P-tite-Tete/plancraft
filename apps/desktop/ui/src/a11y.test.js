@@ -64,6 +64,20 @@ describe("touches et zones (REQ-01)", () => {
   });
 });
 
+describe("texte agrandi (REQ-06)", () => {
+  it("la molette fait défiler en largeur une barre qui dépasse", async () => {
+    setBackend(fakeBackend(appState()));
+    const { container } = render(App, { panel: "toolbar" });
+    await waitFor(() => expect(container.querySelector(".panel.toolbar button")).toBeTruthy());
+    const band = container.querySelector(".panel.toolbar");
+    await fireEvent.wheel(band.querySelector("button"), { deltaY: 40 });
+    expect(band.scrollLeft).toBe(0);
+    Object.defineProperties(band, { scrollWidth: { value: 900 }, clientWidth: { value: 400 } });
+    await fireEvent.wheel(band.querySelector("button"), { deltaY: 40 });
+    expect(band.scrollLeft).toBe(40);
+  });
+});
+
 describe("liste des objets (REQ-08)", () => {
   it("libellé, catégories et déplacement", () => {
     expect(objectLabel(t, { category: "wall", props: { length: 4200.4 } }, "fr").replace(/\s/g, " ")).toBe("Mur · 4 200 mm");
