@@ -42,6 +42,16 @@
       "help_id": "guide.start"
     },
     {
+      "id": "levels",
+      "component": "levels",
+      "icon": "levels",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["level.list", "layer.list"],
+      "help_id": "guide.levels"
+    },
+    {
       "id": "sheets",
       "component": "sheets",
       "icon": "sheet",
