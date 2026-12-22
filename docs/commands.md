@@ -4318,7 +4318,7 @@ Sortie de la commande :
     {
       "excerpt": "Ajouter un niveau Un projet commence avec un rez-de-chaussée. Ajoutez un étage ou un sous-sol avec level.create : hauteur d'étage et épaisseur de plancher se règlent…",
       "help_id": "guide.levels",
-      "score": 10,
+      "score": 11,
       "title": "Niveaux"
     }
   ]
