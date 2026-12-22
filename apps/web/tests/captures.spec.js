@@ -54,9 +54,8 @@ for (const [lang, locale] of Object.entries(LANGS)) {
       const text = await page.locator("body").innerText();
       expect(text).not.toMatch(new RegExp(`\\b${other}\\b`));
       mkdirSync(new URL(`${lang}/`, OUT), { recursive: true });
-      // Images stables d'une exécution à l'autre : sans focus (curseur clignotant du champ de
-      // recherche de la bibliothèque) ni animation, sinon la CI recommiterait des captures à
-      // chaque poussée.
+      // Images aussi stables que possible : sans focus ni animation. Le bruit de rendu restant
+      // (quelques pixels d'une unité) est ignoré par la CI (scripts/ci/same_png.py).
       await page.evaluate(() => document.activeElement?.blur?.());
       for (const name of PAGES) {
         await page.screenshot({ path: new URL(`${lang}/${name}.png`, OUT).pathname, animations: "disabled", caret: "hide" });

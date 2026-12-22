@@ -361,6 +361,12 @@ jobs:
           mkdir -p /tmp/pr/site/public/guide
           cp -r site/public/guide/captures /tmp/pr/site/public/guide/captures
           cd /tmp/pr
+          # Bruit de rendu (quelques pixels d'une unité) : capture gardée telle quelle, sinon
+          # chaque poussée recommiterait les captures et laisserait la PR sans contrôles.
+          git diff --name-only -- site/public/guide/captures | while read -r f; do
+            git show "HEAD:$f" > /tmp/old.png
+            if python3 "$GITHUB_WORKSPACE/scripts/ci/same_png.py" /tmp/old.png "$f"; then git checkout -- "$f"; fi
+          done
           git add -A site/public/guide/captures
           if git diff --cached --quiet; then echo "Captures à jour"; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
