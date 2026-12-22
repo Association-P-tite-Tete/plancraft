@@ -13650,6 +13650,17 @@ Sortie de la commande :
       "slot": "right"
     },
     {
+      "component": "outline",
+      "icon": "layers",
+      "id": "outline",
+      "name": "Objets",
+      "refresh": [
+        "project.describe",
+        "selection.get"
+      ],
+      "slot": "right"
+    },
+    {
       "component": "help",
       "icon": "search",
       "id": "help",
