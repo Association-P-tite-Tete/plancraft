@@ -212,3 +212,41 @@ fn requete_de_navigateur_refusee() {
     );
     assert_eq!(status, 403);
 }
+
+/// S02.9/REQ-09 : sans `--auth`, une écoute hors de la boucle locale est refusée.
+#[test]
+fn ecoute_reseau_sans_autorisation_refusee() {
+    let dir = TempDir::new("http-reseau");
+    let out = Command::new(env!("CARGO_BIN_EXE_plancraft-cli"))
+        .args(["mcp", "--http", "0.0.0.0:0"])
+        .env("PLANCRAFT_DATA_DIR", dir.0.join("donnees"))
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("--auth"), "{err}");
+}
+
+/// S02.9 : émetteur en HTTP hors de la boucle locale : refusé avant d'écouter.
+#[test]
+fn emetteur_non_https_refuse() {
+    let dir = TempDir::new("http-emetteur");
+    let out = Command::new(env!("CARGO_BIN_EXE_plancraft-cli"))
+        .args([
+            "mcp",
+            "--http",
+            "127.0.0.1:0",
+            "--auth",
+            "http://auth.example.org",
+            "--resource",
+            "https://plans.example.org/mcp",
+        ])
+        .env("PLANCRAFT_DATA_DIR", dir.0.join("donnees"))
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("insecure_url"), "{err}");
+}

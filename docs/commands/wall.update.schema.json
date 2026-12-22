@@ -5,6 +5,7 @@
     "command_not_found",
     "doc_not_found",
     "invalid_input",
+    "invalid_thickness",
     "niche_too_deep",
     "opening_out_of_wall",
     "opening_too_high",
@@ -14,6 +15,29 @@
   ],
   "input": {
     "$defs": {
+      "BatterInput": {
+        "additionalProperties": false,
+        "description": "Fruits des faces d'un mur (S03.7/REQ-04).",
+        "properties": {
+          "left": {
+            "description": "Fruit de la face gauche en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "right": {
+            "description": "Fruit de la face droite en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "WallAlignment": {
         "description": "Position du corps d'un mur par rapport à la ligne tracée (S03.1/REQ-06).",
         "oneOf": [
@@ -33,6 +57,32 @@
             "type": "string"
           }
         ]
+      },
+      "WallShape": {
+        "additionalProperties": false,
+        "description": "Forme irrégulière d'un mur existant (S03.7).",
+        "properties": {
+          "batter_left": {
+            "description": "Fruit de la face gauche : retrait horizontal de la face en tête de mur, en mm (positif :\nla face penche vers l'intérieur du mur).",
+            "format": "double",
+            "type": "number"
+          },
+          "batter_right": {
+            "description": "Fruit de la face droite.",
+            "format": "double",
+            "type": "number"
+          },
+          "thickness_end": {
+            "description": "Épaisseur à l'extrémité de fin, en mm (mur simple) : l'épaisseur varie linéairement\ndepuis `thickness` au départ ; absente : constante.",
+            "format": "double",
+            "minimum": 0.001,
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -48,6 +98,18 @@
           }
         ],
         "x-plancraft-mode": "advanced"
+      },
+      "batter": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/BatterInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Fruit de chaque face en mm (retrait horizontal en tête, positif vers l'intérieur).",
+        "x-plancraft-mode": "simple"
       },
       "doc": {
         "description": "Document visé.",
@@ -78,6 +140,18 @@
         ],
         "x-plancraft-mode": "simple"
       },
+      "shape": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/WallShape"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Forme complète (remplace `thickness_end` et `batter`) ; `{}` rend le mur droit\nd'épaisseur constante. Sert surtout d'annulation.",
+        "x-plancraft-mode": "simple"
+      },
       "start": {
         "description": "Nouveau début `[x, y]` en mm.",
         "items": {
@@ -95,6 +169,15 @@
       "thickness": {
         "description": "Épaisseur en mm.",
         "exclusiveMinimum": 0,
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "thickness_end": {
+        "description": "Épaisseur à l'extrémité de fin en mm (mur ancien, S03.7) : l'épaisseur varie depuis\n`thickness` au départ ; mur simple seulement.",
         "format": "double",
         "type": [
           "number",

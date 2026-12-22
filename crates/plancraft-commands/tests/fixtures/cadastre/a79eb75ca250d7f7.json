@@ -1,0 +1,315 @@
+{
+  "crs": {
+    "properties": {
+      "name": "urn:ogc:def:crs:EPSG::4326"
+    },
+    "type": "name"
+  },
+  "features": [
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              [
+                5.00443428,
+                47.33585032
+              ],
+              [
+                5.00444192,
+                47.33604443
+              ],
+              [
+                5.00446798,
+                47.33604344
+              ],
+              [
+                5.00453796,
+                47.33604079
+              ],
+              [
+                5.00464115,
+                47.3360373
+              ],
+              [
+                5.00465492,
+                47.33603688
+              ],
+              [
+                5.00465689,
+                47.33583432
+              ],
+              [
+                5.00452815,
+                47.33584194
+              ],
+              [
+                5.00446134,
+                47.33584796
+              ],
+              [
+                5.00443428,
+                47.33585032
+              ]
+            ]
+          ]
+        ],
+        "type": "MultiPolygon"
+      },
+      "geometry_name": "geom",
+      "id": "parcelle.43737839",
+      "properties": {
+        "code_arr": "000",
+        "code_com": "617",
+        "code_dep": "21",
+        "code_insee": "21617",
+        "com_abs": "000",
+        "contenance": 375,
+        "feuille": 1,
+        "gid": 42158706,
+        "idu": "21617000BE0285",
+        "nom_com": "Talant",
+        "numero": "0285",
+        "section": "BE"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              [
+                5.0044919,
+                47.33568003
+              ],
+              [
+                5.00449699,
+                47.33570993
+              ],
+              [
+                5.00463046,
+                47.33569781
+              ],
+              [
+                5.00462461,
+                47.33566882
+              ],
+              [
+                5.0044919,
+                47.33568003
+              ]
+            ]
+          ]
+        ],
+        "type": "MultiPolygon"
+      },
+      "geometry_name": "geom",
+      "id": "parcelle.44046984",
+      "properties": {
+        "code_arr": "000",
+        "code_com": "617",
+        "code_dep": "21",
+        "code_insee": "21617",
+        "com_abs": "000",
+        "contenance": 37,
+        "feuille": 1,
+        "gid": 42477991,
+        "idu": "21617000BE0288",
+        "nom_com": "Talant",
+        "numero": "0288",
+        "section": "BE"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              [
+                5.00507893,
+                47.33577408
+              ],
+              [
+                5.0049461,
+                47.335768
+              ],
+              [
+                5.00494722,
+                47.33579788
+              ],
+              [
+                5.00475485,
+                47.33578301
+              ],
+              [
+                5.00475589,
+                47.33581802
+              ],
+              [
+                5.00494136,
+                47.33583247
+              ],
+              [
+                5.00499667,
+                47.33583782
+              ],
+              [
+                5.00506327,
+                47.33584414
+              ],
+              [
+                5.00507358,
+                47.3357975
+              ],
+              [
+                5.00507893,
+                47.33577408
+              ]
+            ]
+          ]
+        ],
+        "type": "MultiPolygon"
+      },
+      "geometry_name": "geom",
+      "id": "parcelle.47641280",
+      "properties": {
+        "code_arr": "000",
+        "code_com": "617",
+        "code_dep": "21",
+        "code_insee": "21617",
+        "com_abs": "000",
+        "contenance": 127,
+        "feuille": 1,
+        "gid": 46209588,
+        "idu": "21617000BE0313",
+        "nom_com": "Talant",
+        "numero": "0313",
+        "section": "BE"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              [
+                5.00450824,
+                47.33577709
+              ],
+              [
+                5.0044453,
+                47.33578367
+              ],
+              [
+                5.00446134,
+                47.33584796
+              ],
+              [
+                5.00452815,
+                47.33584194
+              ],
+              [
+                5.00452181,
+                47.33577515
+              ],
+              [
+                5.00450824,
+                47.33577709
+              ]
+            ]
+          ]
+        ],
+        "type": "MultiPolygon"
+      },
+      "geometry_name": "geom",
+      "id": "parcelle.61392174",
+      "properties": {
+        "code_arr": "000",
+        "code_com": "617",
+        "code_dep": "21",
+        "code_insee": "21617",
+        "com_abs": "000",
+        "contenance": 41,
+        "feuille": 1,
+        "gid": 60453939,
+        "idu": "21617000BE0444",
+        "nom_com": "Talant",
+        "numero": "0444",
+        "section": "BE"
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              [
+                5.00449699,
+                47.33570993
+              ],
+              [
+                5.00450824,
+                47.33577709
+              ],
+              [
+                5.00452181,
+                47.33577515
+              ],
+              [
+                5.00452815,
+                47.33584194
+              ],
+              [
+                5.00465689,
+                47.33583432
+              ],
+              [
+                5.0046597,
+                47.33576412
+              ],
+              [
+                5.00464733,
+                47.33569544
+              ],
+              [
+                5.00463046,
+                47.33569781
+              ],
+              [
+                5.00449699,
+                47.33570993
+              ]
+            ]
+          ]
+        ],
+        "type": "MultiPolygon"
+      },
+      "geometry_name": "geom",
+      "id": "parcelle.61453875",
+      "properties": {
+        "code_arr": "000",
+        "code_com": "617",
+        "code_dep": "21",
+        "code_insee": "21617",
+        "com_abs": "000",
+        "contenance": 164,
+        "feuille": 1,
+        "gid": 60517500,
+        "idu": "21617000BE0445",
+        "nom_com": "Talant",
+        "numero": "0445",
+        "section": "BE"
+      },
+      "type": "Feature"
+    }
+  ],
+  "numberMatched": 5,
+  "numberReturned": 5,
+  "timeStamp": "2026-12-19T09:17:02.942Z",
+  "totalFeatures": 5,
+  "type": "FeatureCollection"
+}

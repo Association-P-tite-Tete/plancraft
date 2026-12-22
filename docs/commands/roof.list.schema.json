@@ -36,6 +36,36 @@
   "kind": "read",
   "output": {
     "$defs": {
+      "ArcKind": {
+        "description": "Nature d'une ligne de toiture.",
+        "oneOf": [
+          {
+            "const": "ridge",
+            "description": "Faîtage (horizontal, rencontre de deux pans opposés).",
+            "type": "string"
+          },
+          {
+            "const": "hip",
+            "description": "Arêtier (angle saillant).",
+            "type": "string"
+          },
+          {
+            "const": "valley",
+            "description": "Noue (angle rentrant).",
+            "type": "string"
+          },
+          {
+            "const": "rake",
+            "description": "Rive : bord du toit le long d'un côté vertical (pignon).",
+            "type": "string"
+          },
+          {
+            "const": "eave",
+            "description": "Égout : bord bas d'un pan.",
+            "type": "string"
+          }
+        ]
+      },
       "CeilingPlane": {
         "additionalProperties": false,
         "description": "Pan de plafond incliné (S04.4) : plan qui part d'une ligne basse et monte, avec sa pente, du\ncôté gauche de la ligne (de son premier vers son second point).",
@@ -76,6 +106,326 @@
         ],
         "type": "object"
       },
+      "Dormer": {
+        "additionalProperties": false,
+        "description": "Lucarne (S15.1) : façade verticale parallèle à l'égout du pan, posée sur le pan.",
+        "properties": {
+          "height": {
+            "description": "Hauteur de la façade au-dessus du pan, en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/DormerKind"
+          },
+          "plane": {
+            "description": "Pan percé : rang du côté de la toiture qui le porte.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "position": {
+            "description": "Milieu du pied de la façade, en plan `[x, y]` (mm).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "slope_deg": {
+            "description": "Pente du toit de la lucarne, en degrés ; absente : 45° (jacobine), un tiers de celle du\npan (rampante), 15° (chien-assis).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "width": {
+            "description": "Largeur de la façade, en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "plane",
+          "kind",
+          "position",
+          "width",
+          "height"
+        ],
+        "type": "object"
+      },
+      "DormerKind": {
+        "description": "Forme d'une lucarne (S15.1).",
+        "oneOf": [
+          {
+            "const": "gable",
+            "description": "Jacobine : toit à deux pans, faîtage perpendiculaire à l'égout, pignon en façade.",
+            "type": "string"
+          },
+          {
+            "const": "shed",
+            "description": "Rampante : toit à un pan dans le sens du pan, moins pentu.",
+            "type": "string"
+          },
+          {
+            "const": "reverse",
+            "description": "Chien-assis : toit à un pan en pente inverse de celle du toit.",
+            "type": "string"
+          }
+        ]
+      },
+      "Framing": {
+        "additionalProperties": false,
+        "description": "Charpente d'une toiture (S15.2). Aucune section n'est dimensionnée par le logiciel : elles\ndoivent être validées par un professionnel.",
+        "properties": {
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "purlin_span": {
+            "description": "Portée horizontale maximale des chevrons entre deux appuis (sablière, pannes, faîtière),\nen mm ; absente : 3 000.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sections": {
+            "$ref": "#/$defs/FramingSections",
+            "default": {}
+          },
+          "spacing": {
+            "description": "Entraxe des chevrons ou des fermettes, en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "system": {
+            "$ref": "#/$defs/FramingSystem"
+          }
+        },
+        "required": [
+          "id",
+          "system",
+          "spacing"
+        ],
+        "type": "object"
+      },
+      "FramingSections": {
+        "additionalProperties": false,
+        "description": "Sections saisies par type de pièce (S15.2) ; absente : section par défaut du logiciel (non\ndimensionnée).",
+        "properties": {
+          "bottom_chord": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Entrait de fermette."
+          },
+          "hip": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Arêtier."
+          },
+          "purlin": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Panne intermédiaire."
+          },
+          "rafter": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chevron."
+          },
+          "ridge": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Faîtière."
+          },
+          "top_chord": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Arbalétrier de fermette."
+          },
+          "trimmer": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chevêtre."
+          },
+          "valley": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Noue."
+          },
+          "wall_plate": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sablière."
+          },
+          "web": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TimberSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Diagonale de fermette."
+          }
+        },
+        "type": "object"
+      },
+      "FramingSystem": {
+        "description": "Système de charpente (S15.2).",
+        "oneOf": [
+          {
+            "const": "traditional",
+            "description": "Traditionnelle : sablières, faîtière, pannes intermédiaires, chevrons.",
+            "type": "string"
+          },
+          {
+            "const": "trusses",
+            "description": "Fermettes industrielles en W.",
+            "type": "string"
+          }
+        ]
+      },
+      "ListedEdge": {
+        "description": "Côté du contour.",
+        "properties": {
+          "eave_overhang": {
+            "format": "double",
+            "type": "number"
+          },
+          "kind": {
+            "$ref": "#/$defs/RoofEdgeKind"
+          },
+          "segment": {
+            "description": "Segment sur la face extérieure des murs `[[x, y], [x, y]]`.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "slope_deg": {
+            "description": "Pente du pan porté (sans objet pour un pignon), en degrés.",
+            "format": "double",
+            "type": "number"
+          },
+          "verge_overhang": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "segment",
+          "kind",
+          "slope_deg",
+          "eave_overhang",
+          "verge_overhang"
+        ],
+        "type": "object"
+      },
+      "ListedFraming": {
+        "description": "Charpente calculée.",
+        "properties": {
+          "framing_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/$defs/ListedMember"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "description": "`framing_not_sized` (toujours), `framing_partial`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "framing_id",
+          "members",
+          "warnings"
+        ],
+        "type": "object"
+      },
       "ListedGable": {
         "description": "Mur pignon prolongé.",
         "properties": {
@@ -101,8 +451,144 @@
         ],
         "type": "object"
       },
+      "ListedLine": {
+        "description": "Ligne de toiture sur le dessus.",
+        "properties": {
+          "a": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "b": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/$defs/ArcKind",
+            "description": "`ridge`, `hip`, `valley`, `rake` ou `eave`."
+          }
+        },
+        "required": [
+          "kind",
+          "a",
+          "b"
+        ],
+        "type": "object"
+      },
+      "ListedMember": {
+        "description": "Pièce de charpente calculée.",
+        "properties": {
+          "a": {
+            "description": "Axe `[x, y, z]`, en mm.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "b": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "h_mm": {
+            "format": "double",
+            "type": "number"
+          },
+          "length_mm": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": {
+            "$ref": "#/$defs/MemberKind"
+          },
+          "w_mm": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "a",
+          "b",
+          "w_mm",
+          "h_mm",
+          "length_mm"
+        ],
+        "type": "object"
+      },
+      "ListedOpening": {
+        "description": "Lucarne ou fenêtre de toit calculée.",
+        "properties": {
+          "footprint": {
+            "description": "Emprise percée dans le pan, en plan.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "footprint"
+        ],
+        "type": "object"
+      },
       "ListedPan": {
         "description": "Pan calculé.",
+        "properties": {
+          "pieces": {
+            "description": "Morceaux du dessus, avant percement.",
+            "items": {
+              "$ref": "#/$defs/ListedPiece"
+            },
+            "type": "array"
+          },
+          "plane_id": {
+            "description": "Numéro du côté qui porte le pan (`plane_id`).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "slope_deg": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "plane_id",
+          "slope_deg",
+          "pieces"
+        ],
+        "type": "object"
+      },
+      "ListedPiece": {
+        "description": "Morceau plan du dessus d'un pan.",
         "properties": {
           "heights": {
             "description": "Altitudes du dessus aux sommets du contour, en mm.",
@@ -113,7 +599,7 @@
             "type": "array"
           },
           "outline": {
-            "description": "Contour du dessus en plan `[[x, y]…]`, sens trigonométrique.",
+            "description": "Contour en plan `[[x, y]…]`, sens trigonométrique.",
             "items": {
               "items": {
                 "format": "double",
@@ -172,6 +658,61 @@
         ],
         "type": "object"
       },
+      "MemberKind": {
+        "description": "Type de pièce de charpente.",
+        "oneOf": [
+          {
+            "const": "wall_plate",
+            "description": "Sablière.",
+            "type": "string"
+          },
+          {
+            "const": "ridge",
+            "description": "Faîtière.",
+            "type": "string"
+          },
+          {
+            "const": "purlin",
+            "description": "Panne intermédiaire.",
+            "type": "string"
+          },
+          {
+            "const": "rafter",
+            "description": "Chevron.",
+            "type": "string"
+          },
+          {
+            "const": "hip",
+            "description": "Arêtier.",
+            "type": "string"
+          },
+          {
+            "const": "valley",
+            "description": "Noue.",
+            "type": "string"
+          },
+          {
+            "const": "trimmer",
+            "description": "Chevêtre.",
+            "type": "string"
+          },
+          {
+            "const": "top_chord",
+            "description": "Arbalétrier de fermette.",
+            "type": "string"
+          },
+          {
+            "const": "bottom_chord",
+            "description": "Entrait de fermette.",
+            "type": "string"
+          },
+          {
+            "const": "web",
+            "description": "Diagonale de fermette.",
+            "type": "string"
+          }
+        ]
+      },
       "Roof": {
         "additionalProperties": false,
         "description": "Toiture simple d'un niveau (S15.4) : elle couvre le contour extérieur des murs du niveau\n(ou son rectangle englobant orienté s'il n'est pas rectangulaire). Longueurs en mm.",
@@ -184,11 +725,36 @@
               "null"
             ]
           },
+          "dormers": {
+            "description": "Lucarnes (S15.1).",
+            "items": {
+              "$ref": "#/$defs/Dormer"
+            },
+            "type": "array"
+          },
           "eave_overhang": {
             "description": "Débord d'égout : avancée des pans au-delà de la face extérieure des murs, à l'horizontale.",
             "format": "double",
             "minimum": 0.0,
             "type": "number"
+          },
+          "edges": {
+            "description": "Réglages par côté (S15.1) : présents, la toiture suit le vrai contour des murs (plan en L,\nen T…) au lieu de son rectangle englobant, un côté par entrée, dans l'ordre du contour\n(sens trigonométrique, depuis le sommet le plus bas puis le plus à gauche).",
+            "items": {
+              "$ref": "#/$defs/RoofEdge"
+            },
+            "type": "array"
+          },
+          "framing": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Framing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Charpente (S15.2) : paramètres seuls, pièces calculées à la lecture."
           },
           "id": {
             "description": "Identifiant stable (UUID v7).",
@@ -224,6 +790,13 @@
             "format": "double",
             "minimum": 0.0,
             "type": "number"
+          },
+          "windows": {
+            "description": "Fenêtres de toit (S15.1).",
+            "items": {
+              "$ref": "#/$defs/RoofWindow"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -246,14 +819,46 @@
             },
             "type": "array"
           },
+          "dormers": {
+            "description": "Lucarnes calculées (une lucarne hors de son pan est absente et signalée).",
+            "items": {
+              "$ref": "#/$defs/ListedOpening"
+            },
+            "type": "array"
+          },
           "eave_z": {
             "description": "Altitude de la sous-face au droit de la face extérieure des murs, en mm.",
             "format": "double",
             "type": "number"
           },
+          "edges": {
+            "description": "Côtés du contour porteur, numérotés comme `edge_index` et `plane_id`.",
+            "items": {
+              "$ref": "#/$defs/ListedEdge"
+            },
+            "type": "array"
+          },
+          "framing": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ListedFraming"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Charpente calculée (S15.2), si la toiture en a une."
+          },
           "gables": {
             "items": {
               "$ref": "#/$defs/ListedGable"
+            },
+            "type": "array"
+          },
+          "lines": {
+            "description": "Faîtages, arêtiers, noues, rives et égouts.",
+            "items": {
+              "$ref": "#/$defs/ListedLine"
             },
             "type": "array"
           },
@@ -297,16 +902,27 @@
             "type": "number"
           },
           "warnings": {
-            "description": "`roof_simplified`.",
+            "description": "`roof_simplified`, `dormer_out_of_plane`, `opening_out_of_plane`.",
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "windows": {
+            "description": "Fenêtres de toit calculées.",
+            "items": {
+              "$ref": "#/$defs/ListedOpening"
             },
             "type": "array"
           }
         },
         "required": [
           "rectangle",
+          "edges",
           "pans",
+          "lines",
+          "dormers",
+          "windows",
           "ridge",
           "eave_z",
           "vertical_thickness",
@@ -315,6 +931,63 @@
           "warnings"
         ],
         "type": "object"
+      },
+      "RoofEdge": {
+        "additionalProperties": false,
+        "description": "Réglages d'un côté de toiture et de son pan (S15.1) ; absent : valeur de la toiture.",
+        "properties": {
+          "eave_overhang": {
+            "description": "Débord d'égout du pan, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/$defs/RoofEdgeKind"
+          },
+          "slope_deg": {
+            "description": "Pente du pan, en degrés.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verge_overhang": {
+            "description": "Débord de rive du pan au-delà des pignons voisins, en mm.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "RoofEdgeKind": {
+        "description": "Type d'un côté de toiture (S15.1).",
+        "oneOf": [
+          {
+            "const": "eave",
+            "description": "Égout : le pan monte depuis ce côté.",
+            "type": "string"
+          },
+          {
+            "const": "gable",
+            "description": "Pignon : le mur monte jusqu'au rampant, pas de pan.",
+            "type": "string"
+          },
+          {
+            "const": "hip",
+            "description": "Croupe : pan d'about, comme un égout sur un petit côté.",
+            "type": "string"
+          }
+        ]
       },
       "RoofShape": {
         "description": "Forme d'une toiture simple (S15.4).",
@@ -330,6 +1003,73 @@
             "type": "string"
           }
         ]
+      },
+      "RoofWindow": {
+        "additionalProperties": false,
+        "description": "Fenêtre de toit (S15.1) : châssis dans le plan du pan.",
+        "properties": {
+          "height": {
+            "description": "Hauteur dans la pente, en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "plane": {
+            "description": "Pan percé : rang du côté de la toiture qui le porte.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "position": {
+            "description": "Centre de la fenêtre, en plan `[x, y]` (mm).",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "width": {
+            "description": "Largeur le long de l'égout, en mm.",
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "plane",
+          "position",
+          "width",
+          "height"
+        ],
+        "type": "object"
+      },
+      "TimberSection": {
+        "additionalProperties": false,
+        "description": "Section d'une pièce de bois, en mm : largeur (épaisseur vue de dessus) et hauteur.",
+        "properties": {
+          "height": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          },
+          "width": {
+            "format": "double",
+            "minimum": 1.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "width",
+          "height"
+        ],
+        "type": "object"
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Ouvre la vue plan ou 3D interactive du projet dans le client IA (MCP Apps), ou en donne l'image PNG et un résumé.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "image_too_large",
+    "invalid_input",
+    "level_not_found",
+    "render_unavailable"
+  ],
+  "input": {
+    "$defs": {
+      "AppMode": {
+        "description": "Mode d'affichage de la vue.",
+        "oneOf": [
+          {
+            "const": "plan",
+            "description": "Vue plan du niveau.",
+            "type": "string"
+          },
+          {
+            "const": "3d",
+            "description": "Vue 3D en orbite (REQ-04).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "height": {
+        "description": "Hauteur de l'image en pixels (768 par défaut, 4096 au plus).",
+        "format": "uint32",
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "image": {
+        "default": true,
+        "description": "Rendre l'image PNG de la vue (par défaut). Le serveur MCP passe `false` quand le client\naffiche la ressource d'interface, qui demande elle-même ses images.",
+        "type": "boolean",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "description": "Niveau montré ; par défaut celui de la vue.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "mode": {
+        "$ref": "#/$defs/AppMode",
+        "default": "plan",
+        "description": "`plan` (par défaut) ou `3d`.",
+        "x-plancraft-mode": "simple"
+      },
+      "width": {
+        "description": "Largeur de l'image en pixels (1024 par défaut, 4096 au plus).",
+        "format": "uint32",
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "AppInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "AppMode": {
+        "description": "Mode d'affichage de la vue.",
+        "oneOf": [
+          {
+            "const": "plan",
+            "description": "Vue plan du niveau.",
+            "type": "string"
+          },
+          {
+            "const": "3d",
+            "description": "Vue 3D en orbite (REQ-04).",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "doc": {
+        "description": "Document visé, repris pour la vue.",
+        "type": "string"
+      },
+      "image_png": {
+        "description": "Image PNG de la vue, encodée en base64 (absente si `image` vaut `false`).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "level_id": {
+        "description": "Niveau demandé.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "mode": {
+        "$ref": "#/$defs/AppMode",
+        "description": "Mode affiché."
+      },
+      "resource_uri": {
+        "description": "Ressource d'interface à afficher (`ui://plancraft/view`).",
+        "type": "string"
+      },
+      "summary": {
+        "description": "Résumé du projet dans sa langue.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "resource_uri",
+      "doc",
+      "mode",
+      "summary"
+    ],
+    "title": "AppOutput",
+    "type": "object"
+  },
+  "title": "view.app"
+}
