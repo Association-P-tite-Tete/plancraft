@@ -1421,6 +1421,19 @@ projet en a plusieurs (`2.C3`).
 - Erreurs : `doc_not_found`, `panel_not_found`
 - Story : S08.3
 
+## elec.route.list
+
+- En bref : entrée `{doc, panel_id?, circuit_id?}` ; sortie `{indicative: true, routes: [{family, panel_id, circuit_id?, device_id?, points: [[x, y, z]…], length_mm}], total_mm}` ; `family` parmi `supply` (arrivée), `lighting`, `sockets`, `special` ; `z` = altitude absolue en mm
+- Tracé de principe calculé à la lecture : du raccordement électrique du terrain (`site.feature.place`) au tableau, puis du tableau au plafond du niveau de chaque appareil, le long des axes du mur du tableau, et à la verticale de l'appareil. Sans raccordement, pas de tracé d'arrivée. Ni obstacles, ni regroupements : il ne remplace pas l'étude d'un électricien
+- Erreurs : `doc_not_found`, `panel_not_found`, `circuit_not_found`
+- Story : S08.7
+
+## elec.bom
+
+- En bref : entrée `{doc, group_by?: "room"|"circuit"|"project", cable_factor?}` (défaut `project`, 1,3) ; lecture seule ; sortie `{devices: [{type, range?, qty, group?: {room_id?, circuit_id?, circuit_number?}, device_ids}], protections: [{kind, rating_a?, rcd_type?, sensitivity_ma?, qty}], cables: [{section_mm2, length_mm}], circuit_cables: [{circuit_id, panel_id, number, section_mm2, length_mm}], cable_factor}` ; `qty` compte les postes (un bloc de N prises compte N) ; `protections` = disjoncteurs des circuits par calibre et équipements des tableaux (`rcd` par type, sensibilité et calibre) ; câble d'un circuit = chaînage tableau puis appareils dans l'ordre du circuit, distance de Manhattan en plan plus l'écart d'altitude des niveaux, majorée de `cable_factor`, arrondie au mm ; `range` (gamme) absente tant que le modèle n'en porte pas
+- Erreurs : `doc_not_found`, `invalid_input` (`cable_factor` inférieur à 1)
+- Story : S08.5
+
 # Domaine object : Objets
 
 Accès à un objet quelconque du projet par son identifiant, quelle que soit sa catégorie ;
@@ -1978,14 +1991,16 @@ arrivera avec S06.2.
 
 ## viewport.add
 
-- En bref : entrée `{doc, sheet_id, view_id, rect_mm: [x, y, largeur, hauteur], scale?: "1:50"|50, center?: [x, y], viewport_id?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
+- En bref : entrée `{doc, sheet_id, view_id, rect_mm: [x, y, largeur, hauteur], scale?: "1:50"|50, center?: [x, y], networks?: ["electrical"|"plumbing"], viewport_id?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
 - Cadre vide ou hors de la feuille : `invalid_input`.
+- `networks` (S08.7) : réseaux dessinés par-dessus la vue, le bâtiment en gris. Sur une coupe ou une élévation, `plumbing` ajoute les conduites et `electrical` le cheminement de principe (`elec.route.list`), à leur altitude ; sur un plan, `electrical` ajoute le cheminement du niveau. Une mention sous l'échelle nomme chaque réseau.
+- La vue garde son style ; son nom et son échelle s'écrivent centrés en bas du cadre. Un plan de métier (`electricite`, `plomberie`, `toiture`) laisse de côté les repères de coupe et d'élévation.
 - Story : S11.1
 
 ## viewport.update
 
-- En bref : entrée `{doc, viewport_id, rect_mm?, scale?: "1:50"|50|null, center?: [x, y]|null}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
-- `null` rend l'échelle de la vue ou le centrage automatique.
+- En bref : entrée `{doc, viewport_id, rect_mm?, scale?: "1:50"|50|null, center?: [x, y]|null, networks?}` ; sortie `{viewport_id, warnings}` ; inverse : `sheet.restore`
+- `null` rend l'échelle de la vue ou le centrage automatique ; `networks` vide : aucun réseau.
 - Story : S11.1
 
 ## viewport.delete
@@ -2427,6 +2442,18 @@ Fichiers d'autres logiciels posés dans le projet ouvert.
 - Erreurs : `invalid_dxf` (`reason` : `binary_dxf`, `unreadable_group_codes`, `no_entities_section`, `too_large` : plus de 10 millions de points ou 5 millions d'entités une fois les blocs développés, S26.2), `dwg_converter_missing`, `dwg_conversion_failed`, `level_not_found`, `asset_too_large`
 - Story : S12.4
 
+## ifc.validate
+
+- En bref : entrée `{doc?, ifc_path?, ids_path}` (exactement un de `doc` et `ifc_path`) ; sortie `{ifc_schema, passed, specifications: [{name, passed, other_version, applicable, conforming: [guid], failed: [{guid, entity, facet, expected, found}]}]}` ; lecture seule
+- Contrôle IDS 1.0 (buildingSMART) : `doc` est exporté en IFC4 en mémoire (comme `export.ifc`), `ifc_path` est lu tel quel (IFC2X3, IFC4, IFC4X3)
+- Six facettes : entité (et type prédéfini, repris du type d'objet ; table de correspondance IFC2X3), attribut, classification (héritée du type, références parentes), propriété (jeux du type remplacés par ceux de l'objet, quantités, valeurs converties en unités SI), matériau (nom ou catégorie, couches, profils, constituants), partie de (agrégation, groupe, contenance, imbrication, réservation)
+- Restrictions XML Schema : énumération, motif (ancré, classes `\i` `\c`), bornes, longueurs ; réels comparés à 1e-6 près
+- Applicabilité : `minOccurs` ≥ 1 exige au moins un objet concerné, `maxOccurs` 0 interdit tout objet concerné
+- Une spécification qui ne vise pas la version IFC du fichier est contrôlée quand même (`other_version: true`)
+- Erreurs : `invalid_ids` (avec `detail`, hors schéma IDS 1.0), `invalid_ifc` (avec `line`), `unsupported_schema`, `invalid_input` (`doc_or_ifc_path`)
+- Validation : la CI passe les 334 cas publics de buildingSMART (`scripts/ci/fetch_ids_suite.sh`, taux publié dans le résumé du job `ifc`)
+- Story : S12.12
+
 ## import.ifc
 
 - En bref : entrée `{path, mode: new|merge, doc?, level_map?, name?, import_id?}` ; sortie `{doc, import_id, report: {schema, mm_per_unit, by_class: {classe: {read, rebuilt, meshed, skipped}}, levels, walls, slabs, openings, rooms, meshed_objects}}` ; inverse : `project.close` (mode `new`), `import.ifc.restore` (mode `merge`)
@@ -2663,8 +2690,9 @@ de PDF y est rasterisée à la finesse du zoom.
 
 - En bref : entrée `{doc, view_id, point, count?, categories?, size_mm?, legend_id?}` ; sortie `{legend_id, entries}` ; inverse : `annotation.restore` (supprime)
 - Légende vivante : une ligne par type de symbole présent dans la vue (symbole, libellé dans la langue du projet, nombre si `count`), recalculée à chaque rendu ; rien de dessiné sans symbole
-- Catégories : `electrical` (appareils électriques du niveau) ; d'autres viendront avec leurs symboles
-- `point` : coin haut gauche du cadre
+- Catégories : `electrical` (appareils électriques du niveau), `plumbing` (réseaux d'eau et d'évacuation présents, trait de leur couleur)
+- `view_id` peut être une feuille : la légende réunit alors les plans posés sur elle
+- `point` : coin haut gauche du cadre, en mm de la vue, ou en mm papier sur une feuille
 - Erreurs : `view_not_found`, `invalid_input` (catégorie inconnue)
 - Story : S07.3
 

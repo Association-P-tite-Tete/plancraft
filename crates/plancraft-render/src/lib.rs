@@ -37,6 +37,7 @@ pub mod material;
 pub mod mesh;
 pub mod model;
 pub mod model3d;
+pub mod network;
 pub mod object;
 pub mod pdf;
 pub mod phase;

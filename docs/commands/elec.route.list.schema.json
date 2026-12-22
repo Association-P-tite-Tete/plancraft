@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Donne le cheminement électrique de principe : de l'arrivée au tableau, puis du tableau à chaque appareil de circuit, avec les longueurs.",
+  "errors": [
+    "circuit_not_found",
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "panel_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "circuit_id": {
+        "description": "Un seul circuit ; par défaut tous, arrivées comprises.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "panel_id": {
+        "description": "Un seul tableau ; par défaut tous.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "ListInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "Route": {
+        "description": "Tracé de principe.",
+        "properties": {
+          "circuit_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_id": {
+            "description": "Appareil desservi ; absent pour l'arrivée.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "family": {
+            "$ref": "#/$defs/RouteFamily"
+          },
+          "length_mm": {
+            "description": "Longueur du tracé, en mm.",
+            "format": "double",
+            "type": "number"
+          },
+          "panel_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "points": {
+            "description": "Points `[x, y, z]` en mm, `z` altitude absolue.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "family",
+          "panel_id",
+          "points",
+          "length_mm"
+        ],
+        "type": "object"
+      },
+      "RouteFamily": {
+        "description": "Famille d'un tronçon : elle donne sa couleur au dessin.",
+        "oneOf": [
+          {
+            "enum": [
+              "lighting",
+              "sockets"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "supply",
+            "description": "Arrivée : du réseau au tableau.",
+            "type": "string"
+          },
+          {
+            "const": "special",
+            "description": "Circuits spécialisés.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "indicative": {
+        "description": "Toujours vrai : tracé de principe calculé, sans obstacles ni regroupements ; il ne\nremplace pas l'étude d'un électricien.",
+        "type": "boolean"
+      },
+      "routes": {
+        "items": {
+          "$ref": "#/$defs/Route"
+        },
+        "type": "array"
+      },
+      "total_mm": {
+        "description": "Longueur cumulée des tracés listés, en mm.",
+        "format": "double",
+        "type": "number"
+      }
+    },
+    "required": [
+      "indicative",
+      "routes",
+      "total_mm"
+    ],
+    "title": "ListOutput",
+    "type": "object"
+  },
+  "title": "elec.route.list"
+}

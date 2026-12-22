@@ -408,6 +408,21 @@
         ],
         "type": "object"
       },
+      "ViewNetwork": {
+        "description": "Réseau dessiné sur une vue posée (S08.7).",
+        "oneOf": [
+          {
+            "const": "electrical",
+            "description": "Cheminement électrique de principe : arrivée, tableau, appareils des circuits.",
+            "type": "string"
+          },
+          {
+            "const": "plumbing",
+            "description": "Conduites d'eau et d'évacuation.",
+            "type": "string"
+          }
+        ]
+      },
       "Viewport": {
         "additionalProperties": false,
         "description": "Fenêtre de vue (S11.1) : une vue posée dans un cadre de la feuille.",
@@ -429,6 +444,13 @@
             "description": "Identifiant stable (UUID v7).",
             "format": "uuid",
             "type": "string"
+          },
+          "networks": {
+            "description": "Réseaux dessinés par-dessus la vue (S08.7), le reste en gris ; vide : aucun.",
+            "items": {
+              "$ref": "#/$defs/ViewNetwork"
+            },
+            "type": "array"
           },
           "rect_mm": {
             "description": "Cadre `[x, y, largeur, hauteur]` en mm sur la feuille, coin bas gauche en `x, y`.",
