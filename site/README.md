@@ -24,6 +24,17 @@ npm run build    # génère dist/
 | Pages françaises | `src/pages/*.astro` |
 | Pages anglaises | `src/pages/en/` |
 | Maquettes de l'interface | `public/apercu/*.svg` |
+| Guide utilisateur (S25.5) | `../docs/user/<langue>/*.md`, sommaire `../docs/user/sommaire.yaml` |
+
+Le guide utilisateur est publié par [Starlight](https://starlight.astro.build) sous `/guide/`
+(français) et `/en/guide/` (anglais), depuis `docs/user/` du dépôt (le site lit donc le dépôt
+entier, pas seulement `site/`). Une balise `{{t:clé}}` devient le libellé de l'interface lu dans
+`crates/plancraft-i18n/locales/` ; un lien `page.md` devient l'adresse de la page dans la même
+langue ; une clé ou une page absente fait échouer la construction. Les captures
+(`public/guide/captures/<langue>/`) sont versionnées, car Hostinger construit le site depuis main :
+la CI les produit (`cd apps/web && npx playwright test --project=captures`) et les commite sur la
+branche de la PR quand elles changent. Ne pas les retoucher à la main.
+Contrôle : `python3 scripts/checks/user_guide.py`.
 
 Ajouter une langue : un bloc dans `src/i18n/ui.ts`, la langue dans `astro.config.mjs`, et un dossier
 `src/pages/<code>/`.

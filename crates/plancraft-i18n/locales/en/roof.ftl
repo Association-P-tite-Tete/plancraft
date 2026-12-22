@@ -17,3 +17,5 @@ roof-window-delete-summary = Removes a roof window; the plane is no longer cut.
 roof-edge-eave = Eave
 roof-edge-gable = Gable
 roof-edge-hip = Hip
+roof-pick-summary = Returns the roof and the roof plane under a point of a level plan.
+roof-handles-summary = Returns the roof's plan-view handles: slope of each plane, overhang of each side and ridge direction, with the command and field each one sets.

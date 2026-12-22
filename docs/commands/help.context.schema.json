@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Renvoie la page d'aide du contexte (touche F1) : celle de l'outil actif, sinon du panneau qui a le focus, sinon le sommaire du guide.",
+  "errors": [
+    "command_not_found",
+    "help_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "language": {
+        "default": null,
+        "description": "Langue de l'interface (`fr` par défaut).",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "panel": {
+        "default": null,
+        "description": "Panneau qui a le focus (identifiant déclaré ou zone fixe), s'il y en a un.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "title": "ContextInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "help_id": {
+        "type": "string"
+      },
+      "html": {
+        "description": "Page en HTML, sans script, captures intégrées.",
+        "type": "string"
+      },
+      "language": {
+        "description": "Langue de la page renvoyée.",
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      },
+      "topic": {
+        "description": "Sujet retenu : `tool:<outil>`, `panel:<panneau>` ou `guide.index`.",
+        "type": "string"
+      },
+      "url": {
+        "description": "Même page dans le guide en ligne.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "topic",
+      "help_id",
+      "title",
+      "html",
+      "url",
+      "language"
+    ],
+    "title": "ContextOutput",
+    "type": "object"
+  },
+  "title": "help.context"
+}

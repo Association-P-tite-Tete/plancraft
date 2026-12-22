@@ -278,11 +278,11 @@ pub async fn guard(
     }
 }
 
-/// Corps lu au plus avant un refus : une requête refusée sans lire son corps fait fermer la
-/// connexion avec des données non lues, ce que Windows signale au client par une connexion
-/// interrompue (RST) au lieu de la réponse 401.
-const DRAIN_LIMIT: usize = 1 << 20;
+/// Taille lue au plus d'un corps refusé.
+const DRAIN_LIMIT: usize = 64 * 1024;
 
+/// Lit le corps d'une requête refusée avant de répondre : fermer la connexion avec des octets non
+/// lus fait envoyer un RST par Windows, et le client perd la réponse 401 (erreur 10053).
 async fn drain(req: Request<Body>) {
     let _ = axum::body::to_bytes(req.into_body(), DRAIN_LIMIT).await;
 }

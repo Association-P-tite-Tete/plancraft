@@ -1,0 +1,159 @@
+name: Fuzzing
+# Fuzzing des lecteurs de fichiers (S26.2) :
+# - chaque nuit à 03 h 00 UTC, chaque cible 10 minutes, corpus enrichi gardé en cache (REQ-06) ;
+# - sur une PR qui touche un lecteur, sa cible 60 secondes (REQ-09) ;
+# - à la demande, une cible au choix (dont `crash_test`, pour éprouver le signalement, REQ-07).
+# Un plantage n'est JAMAIS montré dans le journal public (dépôt public) : la nuit, il part dans
+# un avis de sécurité privé brouillon (secret FUZZ_ADVISORY_TOKEN, jeton à grain fin avec
+# « Repository security advisories : write ») ; sans ce secret, ou en PR, le job échoue en
+# donnant seulement la cible et l'empreinte de l'entrée.
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  pull_request:
+    paths:
+      - "fuzz/**"
+      - "crates/plancraft-io/src/dxf.rs"
+      - "crates/plancraft-io/src/mesh.rs"
+      - "crates/plancraft-io/src/underlay.rs"
+      - "crates/plancraft-model/src/archive.rs"
+      - "crates/plancraft-model/src/format.rs"
+      - "crates/plancraft-model/src/migrations/**"
+      - "crates/plancraft-commands/src/block.rs"
+      - ".github/workflows/fuzz.yml"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Cible (archive, project_json, dxf, gltf, obj, underlay, block, crash_test)"
+        required: true
+        default: dxf
+      seconds:
+        description: "Durée en secondes"
+        required: true
+        default: "60"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      targets: ${{ steps.plan.outputs.targets }}
+      seconds: ${{ steps.plan.outputs.seconds }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_TARGET: ${{ inputs.target }}
+          INPUT_SECONDS: ${{ inputs.seconds }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          all='["archive","project_json","dxf","gltf","obj","underlay","block"]'
+          case "$EVENT" in
+            schedule) echo "targets=$all" >> "$GITHUB_OUTPUT"; echo "seconds=600" >> "$GITHUB_OUTPUT" ;;
+            workflow_dispatch)
+              case "$INPUT_TARGET" in
+                archive|project_json|dxf|gltf|obj|underlay|block|crash_test) ;;
+                *) echo "::error::cible inconnue : $INPUT_TARGET"; exit 1 ;;
+              esac
+              case "$INPUT_SECONDS" in ''|*[!0-9]*) echo "::error::durée invalide"; exit 1 ;; esac
+              echo "targets=[\"$INPUT_TARGET\"]" >> "$GITHUB_OUTPUT"; echo "seconds=$INPUT_SECONDS" >> "$GITHUB_OUTPUT" ;;
+            *)
+              files=$(git diff --name-only "$BASE" HEAD)
+              python3 fuzz/targets_for.py $files >> "$GITHUB_OUTPUT"
+              echo "seconds=60" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+  fuzz:
+    needs: plan
+    if: needs.plan.outputs.targets != '[]'
+    name: fuzz (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal
+      - name: cargo-fuzz
+        run: cargo install cargo-fuzz --locked --version 0.13.2
+      - name: Corpus en cache
+        uses: actions/cache/restore@v4
+        with:
+          path: fuzz/corpus/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: fuzz-corpus-${{ matrix.target }}-
+      - name: Corpus de départ (tests/corpus, régressions)
+        run: fuzz/seed.sh ${{ matrix.target }}
+      - name: Construction
+        working-directory: fuzz
+        run: cargo +nightly fuzz build -O ${{ matrix.target }}
+      - name: Fuzzing
+        id: run
+        working-directory: fuzz
+        env:
+          TARGET: ${{ matrix.target }}
+          SECONDS_: ${{ needs.plan.outputs.seconds }}
+        run: |
+          # Journal gardé hors de la sortie publique : il peut contenir l'entrée fautive.
+          set +e
+          cargo +nightly fuzz run -O "$TARGET" "corpus/$TARGET" -- \
+            -max_total_time="$SECONDS_" -timeout=10 -rss_limit_mb=2048 > "$RUNNER_TEMP/fuzz.log" 2>&1
+          rc=$?
+          set -e
+          crash=$(ls -1 "artifacts/$TARGET" 2>/dev/null | head -n 1 || true)
+          if [ "$rc" -ne 0 ] || [ -n "$crash" ]; then
+            echo "crash=artifacts/$TARGET/$crash" >> "$GITHUB_OUTPUT"
+            echo "Plantage trouvé par la cible $TARGET (détails dans l'avis privé)."
+          else
+            echo "Cible $TARGET : ${SECONDS_} s sans plantage."
+          fi
+      - name: Garder le corpus enrichi
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: fuzz/corpus/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+      - name: Minimiser l'entrée
+        if: steps.run.outputs.crash != ''
+        working-directory: fuzz
+        env:
+          TARGET: ${{ matrix.target }}
+          CRASH: ${{ steps.run.outputs.crash }}
+        run: |
+          cargo +nightly fuzz tmin -O "$TARGET" "$CRASH" -- -runs=2000 > "$RUNNER_TEMP/tmin.log" 2>&1 || true
+          min=$(ls -1S "artifacts/$TARGET"/minimized-* 2>/dev/null | tail -n 1 || true)
+          echo "MIN=${min:-$CRASH}" >> "$GITHUB_ENV"
+      - name: Avis de sécurité privé brouillon
+        if: steps.run.outputs.crash != '' && github.event_name != 'pull_request'
+        working-directory: fuzz
+        env:
+          GH_TOKEN: ${{ secrets.FUZZ_ADVISORY_TOKEN }}
+          TARGET: ${{ matrix.target }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::secret FUZZ_ADVISORY_TOKEN absent : avis non créé (procédure de SECURITY.md)"
+            exit 0
+          fi
+          python3 ../fuzz/advisory.py "$TARGET" "$MIN" "$RUNNER_TEMP/fuzz.log" "$RUN_URL" > "$RUNNER_TEMP/advisory.json"
+          gh api -X POST "repos/$REPO/security-advisories" --input "$RUNNER_TEMP/advisory.json" --jq .html_url > /dev/null
+          echo "Avis privé brouillon créé."
+      - name: Échec sur plantage
+        if: steps.run.outputs.crash != ''
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          echo "::error::plantage de la cible $TARGET, entrée $(sha256sum "fuzz/$MIN" | cut -c1-16)"
+          exit 1

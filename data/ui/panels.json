@@ -1,0 +1,85 @@
+{
+  "$schema": "./panels.schema.json",
+  "panels": [
+    {
+      "id": "inspector",
+      "component": "inspector",
+      "icon": "sliders",
+      "slot": "right",
+      "mode": "simple",
+      "open": true,
+      "refresh": ["selection.get"],
+      "help_id": "guide.start"
+    },
+    {
+      "id": "library",
+      "component": "library",
+      "icon": "metier-furniture",
+      "slot": "right",
+      "mode": "simple",
+      "open": true,
+      "refresh": ["library.search", "block.list"],
+      "help_id": "guide.start"
+    },
+    {
+      "id": "journal",
+      "component": "journal",
+      "icon": "history",
+      "slot": "right",
+      "mode": "simple",
+      "open": true,
+      "refresh": ["history.list"],
+      "help_id": "guide.start"
+    },
+    {
+      "id": "phases",
+      "component": "phases",
+      "icon": "ph-proj",
+      "slot": "right",
+      "mode": "advanced",
+      "open": false,
+      "refresh": ["phase.list"],
+      "help_id": "guide.start"
+    },
+    {
+      "id": "sheets",
+      "component": "sheets",
+      "icon": "sheet",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["sheet.list", "view.list"],
+      "help_id": "guide.sheets"
+    },
+    {
+      "id": "diagnostics",
+      "component": "diagnostics",
+      "icon": "alert",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["diagnostic.list"],
+      "help_id": "guide.start"
+    },
+    {
+      "id": "dossier",
+      "component": "dossier",
+      "icon": "export",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": ["lot.report"],
+      "help_id": "guide.export"
+    },
+    {
+      "id": "help",
+      "component": "help",
+      "icon": "search",
+      "slot": "right",
+      "mode": "simple",
+      "open": false,
+      "refresh": [],
+      "help_id": "guide.index"
+    }
+  ]
+}

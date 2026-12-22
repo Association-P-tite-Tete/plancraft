@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Importe une maquette IFC4 ou IFC 4.3 (nouveau projet ou fusion) : niveaux, murs, dalles, portes, fenêtres et pièces éditables, autres objets en maillages, avec un rapport par classe IFC.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "file_not_found",
+    "invalid_ifc",
+    "invalid_input",
+    "io_error",
+    "level_not_found",
+    "unsupported_schema"
+  ],
+  "input": {
+    "$defs": {
+      "ImportMode": {
+        "description": "Nouveau projet ou fusion dans le projet ouvert.",
+        "enum": [
+          "new",
+          "merge"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document où fusionner (mode `merge`) ; absent en mode `new`.",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "import_id": {
+        "description": "Graine des identifiants créés ; notée par l'historique pour le rejeu.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "level_map": {
+        "additionalProperties": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "description": "Étage IFC (GlobalId ou nom) → niveau existant où le fusionner. Sans correspondance, un\nétage rejoint le niveau existant de même altitude, sinon un nouveau niveau.",
+        "type": [
+          "object",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "mode": {
+        "$ref": "#/$defs/ImportMode",
+        "x-plancraft-mode": "simple"
+      },
+      "name": {
+        "description": "Nom du nouveau projet (mode `new`) ; défaut : nom du projet IFC, sinon du fichier.",
+        "minLength": 1,
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "path": {
+        "description": "Fichier `.ifc` (STEP) lu.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "path",
+      "mode"
+    ],
+    "title": "ImportInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$defs": {
+      "ClassCount": {
+        "description": "Comptes d'une classe IFC (REQ-09).",
+        "properties": {
+          "meshed": {
+            "description": "Importés en objets maillés non éditables.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "read": {
+            "description": "Objets lus.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rebuilt": {
+            "description": "Reconstruits en objets éditables.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "Ignorés : sans géométrie lisible.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "read",
+          "rebuilt",
+          "meshed",
+          "skipped"
+        ],
+        "type": "object"
+      },
+      "ImportReport": {
+        "description": "Rapport d'import (REQ-09).",
+        "properties": {
+          "by_class": {
+            "additionalProperties": {
+              "$ref": "#/$defs/ClassCount"
+            },
+            "description": "Objets lus, reconstruits, maillés et ignorés, par classe IFC.",
+            "type": "object"
+          },
+          "levels": {
+            "description": "Niveaux qui ont reçu l'import (créés ou complétés), par altitude.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "meshed_objects": {
+            "description": "Objets maillés posés.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mm_per_unit": {
+            "description": "Millimètres par unité de longueur du fichier (REQ-08).",
+            "format": "double",
+            "type": "number"
+          },
+          "openings": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rooms": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "schema": {
+            "description": "Schéma du fichier (`IFC4`, `IFC4X3_ADD2`…).",
+            "type": "string"
+          },
+          "slabs": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "walls": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema",
+          "mm_per_unit",
+          "by_class",
+          "levels",
+          "walls",
+          "slabs",
+          "openings",
+          "rooms",
+          "meshed_objects"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "doc": {
+        "description": "Document qui a reçu l'import (nouveau en mode `new`).",
+        "type": "string"
+      },
+      "import_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "report": {
+        "$ref": "#/$defs/ImportReport"
+      }
+    },
+    "required": [
+      "doc",
+      "import_id",
+      "report"
+    ],
+    "title": "ImportOutput",
+    "type": "object"
+  },
+  "title": "import.ifc"
+}

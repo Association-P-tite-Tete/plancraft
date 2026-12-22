@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Génère la charpente d'une toiture, traditionnelle (sablières, faîtière, pannes, chevrons) ou en fermettes en W, à l'entraxe et aux sections saisis.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "no_exterior_walls",
+    "roof_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "FramingSystem": {
+        "description": "Système de charpente (S15.2).",
+        "oneOf": [
+          {
+            "const": "traditional",
+            "description": "Traditionnelle : sablières, faîtière, pannes intermédiaires, chevrons.",
+            "type": "string"
+          },
+          {
+            "const": "trusses",
+            "description": "Fermettes industrielles en W.",
+            "type": "string"
+          }
+        ]
+      },
+      "SectionInput": {
+        "additionalProperties": false,
+        "description": "Section saisie `{w_mm, h_mm}`.",
+        "properties": {
+          "h_mm": {
+            "format": "double",
+            "type": "number"
+          },
+          "w_mm": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "w_mm",
+          "h_mm"
+        ],
+        "type": "object"
+      },
+      "SectionsInput": {
+        "additionalProperties": false,
+        "description": "Sections saisies par type de pièce ; un type absent garde sa section.",
+        "properties": {
+          "bottom_chord": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hip": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "purlin": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rafter": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ridge": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top_chord": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trimmer": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "valley": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wall_plate": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "web": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SectionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "framing_id": {
+        "description": "Identifiant imposé (rejeu) ; par défaut un nouveau.",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "purlin_span_mm": {
+        "description": "Portée horizontale maximale des chevrons entre appuis, en mm (3 000 par défaut).",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "roof_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "sections": {
+        "$ref": "#/$defs/SectionsInput",
+        "default": {},
+        "description": "Sections par type de pièce ; absentes : sections par défaut (non dimensionnées).",
+        "x-plancraft-mode": "simple"
+      },
+      "spacing_mm": {
+        "description": "Entraxe des chevrons ou des fermettes, en mm (200 à 1 500).",
+        "format": "double",
+        "type": "number",
+        "x-plancraft-mode": "simple"
+      },
+      "system": {
+        "$ref": "#/$defs/FramingSystem",
+        "description": "`traditional` (pannes et chevrons) ou `trusses` (fermettes en W).",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "roof_id",
+      "system",
+      "spacing_mm"
+    ],
+    "title": "GenerateInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Résultat de création et de modification.",
+    "properties": {
+      "framing_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "members": {
+        "description": "Nombre de pièces calculées.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "warnings": {
+        "description": "`framing_not_sized` toujours (sections à faire valider par un professionnel) ;\n`framing_partial` si des travées n'ont pas reçu de fermette.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "framing_id",
+      "members",
+      "warnings"
+    ],
+    "title": "FramingOutput",
+    "type": "object"
+  },
+  "title": "framing.generate"
+}
