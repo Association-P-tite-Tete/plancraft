@@ -89,6 +89,7 @@
     "elec.panel.update": "advanced",
     "elec.place": "simple",
     "elec.restore": "simple",
+    "elec.route.list": "simple",
     "elec.unlink": "advanced",
     "elec.update": "simple",
     "elevation.create": "simple",
