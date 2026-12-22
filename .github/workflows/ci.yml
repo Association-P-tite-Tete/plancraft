@@ -47,6 +47,11 @@ jobs:
       # Installe la version, les composants et les cibles de rust-toolchain.toml (REQ-02).
       - run: rustup toolchain install
       - run: rustc --version
+      # Image et outils Apple visibles en annotation : macos-latest change de version sans commit.
+      - name: Versions macOS et Xcode
+        if: runner.os == 'macOS'
+        run: |
+          echo "::notice title=Outils Apple::macOS $(sw_vers -productVersion), image ${ImageOS:-?} ${ImageVersion:-?}, $(xcodebuild -version | tr '\n' ' '), SDK $(xcrun --show-sdk-version), présents : $(ls -d /Applications/Xcode*.app | xargs -n1 basename | tr '\n' ' ')"
       # Cache des dépendances et de target/ entre exécutions (REQ-08).
       - uses: Swatinem/rust-cache@v2
       # Rendu logiciel Vulkan (lavapipe) pour les tests de rendu sans GPU (S06.1/REQ-12) : sous
