@@ -7,7 +7,7 @@ panel-lots-name = Nom
 panel-lots-kind = Nature
 panel-lots-rooms = Pièces
 panel-lots-unassigned = Pièces sans lot
-panel-lots-drop-hint = Glisse des pièces ici pour les rattacher au lot.
+panel-lots-drop-hint = Glissez des pièces ici pour les rattacher au lot.
 panel-estimate-title = Estimation
 panel-estimate-margin = Marge
 panel-estimate-total-ht = Total HT
@@ -30,6 +30,7 @@ panel-inspector-name = Inspecteur
 panel-library-name = Bibliothèque
 panel-journal-name = Journal
 panel-phases-name = Phases
+panel-help-name = Aide
 panel-empty = Aucun projet ouvert
 panel-close = Fermer le panneau
 

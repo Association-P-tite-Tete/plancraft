@@ -104,7 +104,8 @@ fn req09_req10_disposition_gardee() {
             "sheets",
             "diagnostics",
             "dossier",
-            "rooms"
+            "rooms",
+            "help"
         ]
     );
     d.ui_call(

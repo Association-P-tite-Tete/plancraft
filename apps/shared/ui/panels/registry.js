@@ -11,6 +11,7 @@ export const PANELS = {
   diagnostics: () => import("./diagnostics/DiagnosticsPanel.svelte"),
   dossier: () => import("./dossier/DossierPanel.svelte"),
   rooms: () => import("../../../desktop/ui/src/panels/RoomsPanel.svelte"),
+  help: () => import("../help/HelpPanel.svelte"),
 };
 
 /** Chargeur du composant `component`, ou `null` s'il n'est pas enregistré. */
