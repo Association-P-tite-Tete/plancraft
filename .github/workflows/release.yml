@@ -167,6 +167,9 @@ jobs:
           APPLE_API_KEY: ${{ runner.os == 'macOS' && env.HAS_APPLE_NOTARY == 'true' && secrets.APPLE_API_KEY || '' }}
           APPLE_API_ISSUER: ${{ runner.os == 'macOS' && env.HAS_APPLE_NOTARY == 'true' && secrets.APPLE_API_ISSUER || '' }}
         run: |
+          # Image universelle : la bibliothèque C++ manifold (CMake) serait compilée pour le seul
+          # processeur de la machine ; CMake lit cette variable et produit les deux architectures.
+          if [ "$RUNNER_OS" = macOS ]; then export CMAKE_OSX_ARCHITECTURES="arm64;x86_64"; fi
           # Variables vides = pas de signature : Tauri les ignore seulement si elles sont absentes.
           for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_API_KEY APPLE_API_ISSUER; do
             [ -n "${!v}" ] || unset "$v"
