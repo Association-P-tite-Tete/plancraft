@@ -200,6 +200,11 @@ error-walls-differ = The two walls do not share type, thickness, height and cate
 error-walls-not-touching = The two walls do not meet end to end.
 error-no-intersection = The wall's extension does not meet the target wall's line.
 error-walls-not-chained = The walls do not form a single chain connected end to end.
+error-element-not-found = Element "{ $id }" does not exist in this document.
+error-clipboard-empty = The clipboard is empty: copy some elements first.
+error-array-too-large = Array of { $count } copies refused: { $max } at most.
+error-degenerate-axis = The mirror axis must go through two distinct points.
+error-last-level = Level "{ $name }" is the only one in the project: it cannot be deleted.
 error-help-not-found = No help page for “{ $id }”.
 
 error-export-too-large = The file would exceed { $max_bytes } bytes ({ $bytes } bytes), even with textures reduced to the smallest size.

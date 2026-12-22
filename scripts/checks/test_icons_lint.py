@@ -45,7 +45,7 @@ class IconsLint(unittest.TestCase):
     def test_depot_conforme(self):
         errors, count = icons_lint.run()
         self.assertEqual(errors, [])
-        self.assertEqual(count, 98)
+        self.assertEqual(count, 100)
 
     def test_req03_entree_sans_fichier(self):
         with Repo() as r:

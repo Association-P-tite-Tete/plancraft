@@ -34,4 +34,5 @@ schedule-column-sill = Sill
 schedule-column-head-height = Head
 schedule-column-shutter = Shutter
 schedule-column-quantity = Gangs
+schedule-column-circuit = Circuit
 schedule-quantity = Quantity

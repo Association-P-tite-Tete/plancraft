@@ -170,6 +170,46 @@ test("S25.9 REQ-07, REQ-08, REQ-10 : dépôt d'un projet, puis d'un plan et d'un
   expect(ops.map((o) => o.command)).toContain("underlay.import");
 });
 
+/** Nombre d'éléments choisis dans le document affiché. */
+const selected = (page) =>
+  page.evaluate(() => {
+    const p = window.plancraft;
+    return JSON.parse(p.app.call("web_execute", JSON.stringify({ name: "selection.get", input: { doc: p.doc() } }))).object_ids.length;
+  });
+
+test("S24.17 REQ-01, REQ-10, REQ-11, REQ-14 : rectangle, menu contextuel, copie et suppression", async ({ page }) => {
+  await start(page);
+  const doc = await page.evaluate(() => window.plancraft.doc());
+  const { levels } = await call(page, "ui_state");
+  for (const y of [0, 1500]) {
+    await call(page, "web_execute", {
+      name: "wall.create",
+      input: { doc, level_id: levels.active, points: [[0, y], [3000, y]], thickness: 200 },
+    });
+  }
+  await call(page, "ui_action", { name: "fit" });
+  const box = await page.locator("canvas").first().boundingBox();
+  // Rectangle de gauche à droite autour des deux murs, depuis les coins de la vue.
+  await page.mouse.move(box.x + 6, box.y + 6);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.move(box.x + box.width - 6, box.y + box.height - 6, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => selected(page)).toBe(2);
+  // Clic droit : le menu propose les cinq entrées ; Dupliquer ajoute deux murs.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+  const menu = page.locator("[data-context-menu]");
+  await expect(menu.locator("[data-entry]")).toHaveCount(5);
+  await menu.locator("[data-entry=duplicate]").click();
+  await expect(menu).toHaveCount(0);
+  await expect.poll(() => walls(page)).toBe(4);
+  // Suppr retire la sélection (les copies) en une opération, Ctrl+Z la rend.
+  await page.keyboard.press("Delete");
+  await expect.poll(() => walls(page)).toBe(2);
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => walls(page)).toBe(4);
+});
+
 test("S25.4 REQ-02, REQ-04 : F1 ouvre le panneau Aide, page lue sans réseau", async ({ page, context, browserName }) => {
   test.skip(browserName === "webkit", "service worker non pris en charge par WebKit sous Playwright");
   await start(page);

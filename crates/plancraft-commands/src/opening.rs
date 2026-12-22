@@ -24,14 +24,14 @@ fn wall_not_found(id: ProjectId) -> CommandError {
         .at("/wall_id")
 }
 
-fn opening_not_found(id: ProjectId) -> CommandError {
+pub(crate) fn opening_not_found(id: ProjectId) -> CommandError {
     CommandError::new("opening_not_found")
         .param("opening_id", id.to_string())
         .at("/opening_id")
 }
 
 /// Niveau, mur et rang de l'ouverture `id`.
-fn find(p: &Project, id: ProjectId) -> Option<(usize, usize, usize)> {
+pub(crate) fn find(p: &Project, id: ProjectId) -> Option<(usize, usize, usize)> {
     p.levels.iter().enumerate().find_map(|(li, l)| {
         l.walls.iter().enumerate().find_map(|(wi, w)| {
             w.openings
@@ -1000,5 +1000,6 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_mutation(OpeningDelete)?;
     reg.register_mutation(OpeningRestore)?;
     reg.register_query(OpeningList)?;
+    crate::opening_handles::register(reg)?;
     crate::niche::register(reg)
 }
