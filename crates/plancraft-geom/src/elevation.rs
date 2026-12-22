@@ -231,6 +231,8 @@ pub struct InteriorView {
     /// Niveau du mur regardé.
     pub level_id: ProjectId,
     pub wall_id: ProjectId,
+    /// Pièce d'où le mur est regardé.
+    pub room_id: Option<ProjectId>,
     /// Droite de l'observateur (unitaire, horizontale).
     pub right: Point,
     /// Direction du regard, vers le mur (unitaire, horizontale).
@@ -323,6 +325,7 @@ pub fn interior_view(p: &Project, e: &Elevation) -> Result<InteriorView, Elevati
     Ok(InteriorView {
         level_id: level.id,
         wall_id,
+        room_id: room.map(|r| r.id),
         right: frame.r,
         look: frame.d,
         u0: u_range[0],
