@@ -24,3 +24,53 @@ panel-library-blocks-title = Mes blocs
 panel-library-blocks-name = Nom du bloc
 panel-library-blocks-save = Enregistrer la sélection
 panel-library-blocks-empty = Aucun bloc enregistré.
+
+# Panneaux déclarés (S24.2)
+panel-inspector-name = Inspecteur
+panel-library-name = Bibliothèque
+panel-journal-name = Journal
+panel-phases-name = Phases
+panel-levels-name = Niveaux et calques
+panel-help-name = Aide
+panel-empty = Aucun projet ouvert
+panel-close = Fermer le panneau
+
+# Panneau Feuilles (S24.11)
+panel-sheets-name = Feuilles
+panel-sheets-new = Nouvelle feuille
+panel-sheets-new-name = Feuille
+panel-sheets-up = Monter la feuille
+panel-sheets-down = Descendre la feuille
+panel-sheets-viewports = { $count } vue(s)
+panel-sheets-place = Poser sur la feuille
+
+# Panneau Diagnostics (S21.1)
+panel-diagnostics-name = Diagnostics
+panel-diagnostics-empty = Aucun diagnostic rattaché au projet.
+panel-diagnostics-until = valable jusqu'au { $date } (exclu)
+panel-diagnostics-unlimited = sans limite de durée
+panel-diagnostics-file = rapport joint
+panel-diagnostics-delete = Retirer le diagnostic
+panel-diagnostics-add = Ajouter un diagnostic
+panel-diagnostics-type = Type de diagnostic
+panel-diagnostics-date = Date de réalisation
+panel-diagnostics-usage = Usage
+panel-diagnostics-path = Chemin du rapport (PDF), facultatif
+panel-diagnostics-alerts = { $count } diagnostic(s) expiré(s) ou bientôt expiré(s).
+
+# Panneau Dossier acquéreur (S11.4)
+panel-dossier-name = Dossier acquéreur
+panel-dossier-hint = Un PDF : page de garde, sommaire, plans, surfaces par lot, descriptif, visuels et diagnostics.
+panel-dossier-lots = Lots
+panel-dossier-no-lots = Aucun lot : les surfaces portent sur l'ensemble du bien.
+panel-dossier-renders = Visuels
+panel-dossier-renders-hint = Un chemin d'image (PNG, JPEG) par ligne ; le premier illustre la page de garde.
+panel-dossier-path = Fichier PDF
+panel-dossier-path-hint = /chemin/dossier-acquereur.pdf
+panel-dossier-generate = Générer le dossier
+panel-dossier-busy = Génération en cours…
+panel-dossier-done = { $pages } pages écrites dans { $path }.
+panel-dossier-missing = Sections omises faute de données :
+panel-dossier-warning-rule-unverified = Surface calculée avec une règle non vérifiée
+panel-dossier-warning-ai-render = Visuel généré par IA, mention ajoutée
+panel-dossier-warning-diagnostic-expired = Diagnostic expiré, à refaire avant la signature

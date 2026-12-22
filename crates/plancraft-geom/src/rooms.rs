@@ -66,13 +66,13 @@ pub fn room_regions(walls: &[Wall], types: &[WallType]) -> Vec<Region> {
         .unwrap_or_else(|_| frame.overlay(&all, OverlayRule::Difference, FillRule::NonZero));
     let mut regions: Vec<Region> = shapes
         .into_iter()
-        // Le calcul arrondit les sommets sur sa propre grille : le bord du cadre se reconnaît à
-        // une demi-unité près, pas à l'égalité (murs tracés à la souris, coordonnées non rondes).
         .filter(|shape| {
             let outer = &shape[0];
+            // Tolérance large : le calcul booléen arrondit les coordonnées à sa grille, qui
+            // dépasse le micromètre quand l'emprise n'a pas de cotes rondes (S03.7).
             !outer
                 .iter()
-                .any(|p| (p[0] - (x0 - m)).abs() < 0.5 || (p[1] - (y0 - m)).abs() < 0.5)
+                .any(|p| (p[0] - (x0 - m)).abs() < 1.0 || (p[1] - (y0 - m)).abs() < 1.0)
         })
         .map(|shape| {
             shape

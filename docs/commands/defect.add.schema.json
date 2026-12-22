@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose sur le plan un repère de désordre numéroté (type, gravité, commentaire, photos, direction de prise de vue).",
+  "errors": [
+    "asset_not_found",
+    "asset_too_large",
+    "command_not_found",
+    "doc_not_found",
+    "file_not_found",
+    "invalid_input",
+    "io_error",
+    "level_not_found",
+    "unsupported_image"
+  ],
+  "input": {
+    "$defs": {
+      "DefectKind": {
+        "description": "Type de désordre.",
+        "oneOf": [
+          {
+            "const": "crack",
+            "description": "Fissure.",
+            "type": "string"
+          },
+          {
+            "const": "damp",
+            "description": "Humidité, infiltration, condensation.",
+            "type": "string"
+          },
+          {
+            "const": "alignment",
+            "description": "Défaut d'aplomb, de niveau ou de planéité.",
+            "type": "string"
+          },
+          {
+            "const": "mould",
+            "description": "Moisissures, champignons.",
+            "type": "string"
+          },
+          {
+            "const": "wood",
+            "description": "Insectes xylophages, pourriture du bois.",
+            "type": "string"
+          },
+          {
+            "const": "equipment",
+            "description": "Équipement défectueux (électricité, plomberie, chauffage).",
+            "type": "string"
+          },
+          {
+            "const": "other",
+            "description": "Autre.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "asset_ids": {
+        "description": "Photos déjà dans le projet (`asset.add`), jointes avant celles de `photos`.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "comment": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "defect_id": {
+        "description": "Identifiant imposé (rejeu).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "kind": {
+        "$ref": "#/$defs/DefectKind",
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "photos": {
+        "description": "Photos à joindre : fichiers de l'hôte (PNG, JPEG, WebP, TIFF).",
+        "items": {
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "position": {
+        "description": "Position en plan `[x, y]`, en mm.",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      },
+      "severity": {
+        "description": "Gravité : 1 (mineure), 2 (moyenne), 3 (grave).",
+        "format": "uint8",
+        "maximum": 255,
+        "minimum": 0,
+        "type": "integer",
+        "x-plancraft-mode": "simple"
+      },
+      "view_dir_deg": {
+        "description": "Direction de prise de vue en plan, en degrés, sens trigonométrique depuis l'axe +X.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "position",
+      "kind",
+      "severity"
+    ],
+    "title": "AddInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "defect_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "number": {
+        "description": "Numéro du repère.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "photos": {
+        "description": "Photos jointes (ressources du projet).",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "defect_id",
+      "number",
+      "photos"
+    ],
+    "title": "AddOutput",
+    "type": "object"
+  },
+  "title": "defect.add"
+}

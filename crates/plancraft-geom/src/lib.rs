@@ -17,20 +17,27 @@
 //! Longueurs en millimètres (INV-8). Sans dépendance au système : compile pour le navigateur.
 
 pub mod annotation;
+pub mod batter;
 pub mod ceiling;
 pub mod dimension;
+pub mod dropceiling;
 pub mod elevation;
+pub mod framing;
 pub mod geo;
 pub mod label;
+pub mod layout;
 pub mod roof;
 pub mod roof_skeleton;
 pub mod rooms;
 pub mod section;
 pub mod site;
+pub mod siteplan;
 pub mod sketch;
 pub mod slabs;
 pub mod stairs;
+pub mod sun;
 pub mod temporary;
+pub mod transform;
 pub mod view3d;
 
 use i_overlay::core::fill_rule::FillRule;
@@ -121,6 +128,7 @@ fn walls_joined(walls: &[Wall], types: &[WallType], cut_openings: bool) -> Level
                 v
             })
             .collect(),
+        scale: walls.iter().map(|w| w.end_scale(types)).collect(),
     };
     let mut polygons: Vec<Vec<Point>> = Vec::with_capacity(walls.len());
     let mut layer_polys: Vec<Vec<Vec<Point>>> = Vec::with_capacity(walls.len());
@@ -336,12 +344,15 @@ impl WallFrame {
     pub fn of(w: &Wall, types: &[WallType]) -> Self {
         let g = Geo::of(w);
         let bands = w.bands(types);
+        // Mur d'épaisseur variable (S03.7) : enveloppe des deux extrémités.
+        let k = w.end_scale(types);
+        let (lo, hi) = (bands[0].lo, bands[bands.len() - 1].hi);
         Self {
             origin: w.start,
             d: g.d,
             n: g.n,
-            lo: bands[0].lo,
-            hi: bands[bands.len() - 1].hi,
+            lo: lo.min(lo * k),
+            hi: hi.max(hi * k),
         }
     }
 
@@ -550,10 +561,18 @@ struct Line {
     d: Point,
 }
 
-fn face(w: &Wall, g: &Geo, off: f64) -> Line {
+/// Face au décalage `off` au départ, `off × scale` à la fin (mur d'épaisseur variable, S03.7).
+fn face(w: &Wall, g: &Geo, off: f64, scale: f64) -> Line {
+    let p = g.at(w.start, off);
+    if (scale - 1.0).abs() < 1e-12 {
+        return Line { p, d: g.d };
+    }
+    let q = g.at(w.end, off * scale);
+    let v = sub(q, p);
+    let len = v[0].hypot(v[1]).max(f64::MIN_POSITIVE);
     Line {
-        p: g.at(w.start, off),
-        d: g.d,
+        p,
+        d: [v[0] / len, v[1] / len],
     }
 }
 
@@ -595,7 +614,9 @@ fn intersect(a: Line, b: Line) -> Point {
 struct Ctx<'a> {
     walls: &'a [Wall],
     geo: Vec<Geo>,
+    /// Limites de couches au départ ; à la fin, multipliées par `scale` (S03.7).
     bounds: Vec<Vec<f64>>,
+    scale: Vec<f64>,
 }
 
 /// Bras d'un mur au départ d'un nœud : direction sortante et passage décalage → distance à la
@@ -614,7 +635,15 @@ impl Ctx<'_> {
     }
 
     fn line(&self, i: usize, off: f64) -> Line {
-        face(&self.walls[i], &self.geo[i], off)
+        face(&self.walls[i], &self.geo[i], off, self.scale[i])
+    }
+
+    /// Facteur des décalages à l'extrémité `end` du mur `i`.
+    fn sc(&self, i: usize, end: End) -> f64 {
+        match end {
+            End::Start => 1.0,
+            End::End => self.scale[i],
+        }
     }
 
     fn arm(&self, (wall, end): (usize, End)) -> Arm {
@@ -628,21 +657,23 @@ impl Ctx<'_> {
 
     /// Décalage de la ligne du bras à la distance `s` de sa face gauche (sens sortant).
     fn offset_from_left(&self, a: Arm, s: f64) -> f64 {
-        let [lo, hi] = self.faces(a.wall);
+        let k = self.sc(a.wall, a.end);
+        let [lo, hi] = self.faces(a.wall).map(|o| o * k);
         let s = s.clamp(0.0, hi - lo);
         match a.end {
             End::Start => hi - s,
-            End::End => lo + s,
+            End::End => (lo + s) / k,
         }
     }
 
     /// Décalage de la ligne du bras à la distance `s` de sa face droite (sens sortant).
     fn offset_from_right(&self, a: Arm, s: f64) -> f64 {
-        let [lo, hi] = self.faces(a.wall);
+        let k = self.sc(a.wall, a.end);
+        let [lo, hi] = self.faces(a.wall).map(|o| o * k);
         let s = s.clamp(0.0, hi - lo);
         match a.end {
             End::Start => lo + s,
-            End::End => hi - s,
+            End::End => (hi - s) / k,
         }
     }
 
@@ -652,8 +683,9 @@ impl Ctx<'_> {
         let g = &self.geo[i];
         let p = point(w, end);
         let bounds = &self.bounds[i];
+        let k = self.sc(i, end);
         let square = Cap {
-            points: bounds.iter().map(|&o| g.at(p, o)).collect(),
+            points: bounds.iter().map(|&o| g.at(p, o * k)).collect(),
             center: None,
         };
         // Extrémités des autres murs au même endroit (nœud).
@@ -686,7 +718,8 @@ impl Ctx<'_> {
             let hg = &self.geo[j];
             let rel = sub(p, host.start);
             let (t, s) = (dot(rel, hg.d), dot(rel, hg.n));
-            let [hlo, hhi] = self.faces(j);
+            let f = 1.0 + (self.scale[j] - 1.0) * (t / host.length().max(f64::MIN_POSITIVE));
+            let [hlo, hhi] = self.faces(j).map(|o| o * f.clamp(0.0, f64::MAX));
             let inside = t >= -TOLERANCE
                 && t <= host.length() + TOLERANCE
                 && s >= hlo - TOLERANCE
@@ -697,7 +730,8 @@ impl Ctx<'_> {
             // Face du mur touché tournée vers le reste du mur qui s'y arrête : toutes les couches
             // s'y arrêtent.
             let side = dot(sub(other_end, host.start), hg.n);
-            let off = if side >= (hlo + hhi) / 2.0 { hhi } else { hlo };
+            let [flo, fhi] = self.faces(j);
+            let off = if side >= (hlo + hhi) / 2.0 { fhi } else { flo };
             let target = self.line(j, off);
             return Cap {
                 points: bounds
@@ -729,7 +763,8 @@ impl Ctx<'_> {
         let next = arms[(k + 1) % m].1;
         let prev = arms[(k + m - 1) % m].1;
         let i = me.wall;
-        let [lo, hi] = self.faces(i);
+        let k = self.sc(i, me.end);
+        let [lo, hi] = self.faces(i).map(|o| o * k);
         let total = hi - lo;
         let points = self.bounds[i]
             .iter()
@@ -738,7 +773,7 @@ impl Ctx<'_> {
                 // Distance à la face gauche du bras.
                 let s = match me.end {
                     End::Start => hi - o,
-                    End::End => o - lo,
+                    End::End => o * k - lo,
                 };
                 // Moitié gauche : avec le voisin suivant ; moitié droite : avec le précédent.
                 if s <= total / 2.0 {

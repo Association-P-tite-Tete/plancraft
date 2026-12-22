@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Pose un élément du terrain : accès, stationnement, clôture, arbre ou raccordement (eau, électricité, assainissement, télécoms, gaz).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$defs": {
+      "FeatureProps": {
+        "additionalProperties": false,
+        "description": "Réglages facultatifs d'un élément.",
+        "properties": {
+          "label": {
+            "description": "Texte affiché à côté du symbole.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rotation_deg": {
+            "description": "Orientation en degrés, sens trigonométrique depuis +X (accès : sens de la flèche ;\nstationnement posé : sens de la longueur).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "size_mm": {
+            "description": "Diamètre d'un arbre, en mm (4 000 par défaut).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SiteFeatureKind": {
+        "description": "Nature d'un élément du terrain (S20.3/REQ-04).",
+        "oneOf": [
+          {
+            "const": "access",
+            "description": "Accès au terrain depuis la voie : flèche au point donné, orientée par `rotation_deg`.",
+            "type": "string"
+          },
+          {
+            "const": "parking",
+            "description": "Place de stationnement : rectangle de 2,5 × 5 m au point donné, ou contour dessiné.",
+            "type": "string"
+          },
+          {
+            "const": "fence",
+            "description": "Clôture : ligne brisée.",
+            "type": "string"
+          },
+          {
+            "const": "tree",
+            "description": "Arbre : cercle de `size_mm` de diamètre (4 m par défaut).",
+            "type": "string"
+          },
+          {
+            "const": "water",
+            "description": "Raccordement à l'eau potable : point de branchement, ou tracé depuis le réseau.",
+            "type": "string"
+          },
+          {
+            "const": "electricity",
+            "description": "Raccordement à l'électricité.",
+            "type": "string"
+          },
+          {
+            "const": "sewer",
+            "description": "Raccordement à l'assainissement.",
+            "type": "string"
+          },
+          {
+            "const": "telecom",
+            "description": "Raccordement aux télécommunications.",
+            "type": "string"
+          },
+          {
+            "const": "gas",
+            "description": "Raccordement au gaz.",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "feature_id": {
+        "description": "Identifiant imposé (rejeu).",
+        "format": "uuid",
+        "type": [
+          "string",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "kind": {
+        "$ref": "#/$defs/SiteFeatureKind",
+        "x-plancraft-mode": "simple"
+      },
+      "points": {
+        "description": "Tracé en mm : clôture, tracé de raccordement depuis le réseau (2 points ou plus),\ncontour d'un stationnement (3 points ou plus).",
+        "items": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "position": {
+        "description": "Position en mm (accès, arbre, stationnement de 2,5 × 5 m, point de raccordement).",
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": [
+          "array",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "props": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/FeatureProps"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "kind"
+    ],
+    "title": "FeaturePlaceInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "feature_id": {
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "required": [
+      "feature_id"
+    ],
+    "title": "FeaturePlaceOutput",
+    "type": "object"
+  },
+  "title": "site.feature.place"
+}

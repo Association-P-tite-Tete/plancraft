@@ -1,0 +1,362 @@
+//! S24.1 : gestes génériques des outils déclarés au registre, pilotés comme le fait la coquille
+//! (pointeur en pixels, clavier).
+
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use plancraft_commands::SystemEnv;
+use plancraft_desktop::gesture::{GestureTool, Input, Step};
+use plancraft_desktop::{Desktop, Pointer};
+use plancraft_render::gpu::Adapter;
+use serde_json::{json, Value};
+
+fn gpu() -> MutexGuard<'static, ()> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+struct Dir(std::path::PathBuf);
+impl Dir {
+    fn new(name: &str) -> Self {
+        let d = std::env::temp_dir().join(format!("plancraft-geste-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        Self(d)
+    }
+}
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Application avec un projet ouvert, mode avancé (tous les outils), vue dessinée une fois.
+fn app(dir: &Dir) -> (Desktop, String, Value) {
+    let env = Arc::new(SystemEnv::with_data_dir(dir.0.join("donnees")));
+    let mut d = Desktop::with_adapter(env, "fr", Adapter::Software);
+    d.resize(800, 600);
+    d.new_project("Gestes").unwrap();
+    d.set_mode("advanced").unwrap();
+    let doc = d.doc().unwrap().to_owned();
+    let level = d.levels().unwrap()["active"].clone();
+    (d, doc, level)
+}
+
+fn draw(d: &mut Desktop) {
+    if let Err(e) = d.frame() {
+        assert!(
+            e.code == "render_unavailable" && std::env::var_os("PLANCRAFT_REQUIRE_GPU").is_none(),
+            "rendu : {e:?}"
+        );
+    }
+}
+
+/// Clic au point `world` du projet (mm).
+fn click(d: &mut Desktop, world: [f64; 2]) {
+    let px = d.to_screen(world).unwrap();
+    d.pointer(Pointer::Move(px)).unwrap();
+    d.pointer(Pointer::Click(px)).unwrap();
+}
+
+fn try_click(d: &mut Desktop, world: [f64; 2]) -> Result<(), plancraft_desktop::UiError> {
+    let px = d.to_screen(world).unwrap();
+    d.pointer(Pointer::Move(px))?;
+    d.pointer(Pointer::Click(px))
+}
+
+fn close(a: &Value, b: [f64; 2]) -> bool {
+    (a[0].as_f64().unwrap() - b[0]).abs() < 1.0 && (a[1].as_f64().unwrap() - b[1]).abs() < 1.0
+}
+
+/// REQ-03 : un clic avec l'outil Prise appelle `elec.place` avec le point cliqué, en mm.
+#[test]
+fn req03_point() {
+    let _g = gpu();
+    let dir = Dir::new("point");
+    let (mut d, doc, level) = app(&dir);
+    d.set_tool("outlet").unwrap();
+    assert_eq!(
+        d.execute("tool.get", json!({})).unwrap()["gesture"],
+        "point"
+    );
+    click(&mut d, [1000.0, 2000.0]);
+    let out = d
+        .execute("elec.list", json!({ "doc": doc, "level_id": level }))
+        .unwrap();
+    let devices = out["devices"].as_array().unwrap();
+    assert_eq!(devices.len(), 1);
+    assert_eq!(devices[0]["kind"], "socket");
+    assert!(close(&devices[0]["point"], [1000.0, 2000.0]), "{out}");
+    assert_eq!(
+        d.status().tool,
+        "outlet",
+        "outil gardé pour la pose suivante"
+    );
+}
+
+/// REQ-04, REQ-05 : un clic sur un mur pose la porte à la position cliquée le long du mur ; un
+/// clic dans le vide affiche `gesture-host-missing` sans rien changer.
+#[test]
+fn req04_req05_hote() {
+    let _g = gpu();
+    let dir = Dir::new("hote");
+    let (mut d, doc, level) = app(&dir);
+    d.execute(
+        "wall.create",
+        json!({ "doc": doc, "level_id": level, "points": [[0.0, 0.0], [4000.0, 0.0]] }),
+    )
+    .unwrap();
+    d.execute("view.fit", json!({ "doc": doc })).ok();
+    draw(&mut d);
+    d.set_tool("door").unwrap();
+    let before = d.history_len();
+    let e = try_click(&mut d, [2000.0, 2500.0]).unwrap_err();
+    assert_eq!(e.code, "gesture_host_missing");
+    assert_eq!(e.message, "Cliquer sur un objet hôte pour poser cet outil.");
+    assert_eq!(d.history_len(), before);
+
+    click(&mut d, [1500.0, 0.0]);
+    let out = d.execute("opening.list", json!({ "doc": doc })).unwrap();
+    let o = &out["openings"][0];
+    assert!(
+        // S24.4 : le curseur vise le milieu de la porte (830 mm), l'offset en est le bord.
+        (o["offset"].as_f64().unwrap() - (1500.0 - 415.0)).abs() < 5.0,
+        "{out}"
+    );
+    assert_eq!(d.history_len(), before + 1);
+}
+
+/// REQ-06 : deux clics avec l'outil Coupe, un seul `section.create`.
+#[test]
+fn req06_segment() {
+    let _g = gpu();
+    let dir = Dir::new("segment");
+    let (mut d, doc, _) = app(&dir);
+    d.set_tool("section").unwrap();
+    let before = d.history_len();
+    click(&mut d, [0.0, 1000.0]);
+    assert_eq!(d.history_len(), before);
+    click(&mut d, [3000.0, 1000.0]);
+    let out = d.execute("section.list", json!({ "doc": doc })).unwrap();
+    assert_eq!(out["sections"].as_array().unwrap().len(), 1, "{out}");
+    assert_eq!(d.history_len(), before + 1);
+}
+
+/// REQ-07, REQ-14, REQ-15 : polyligne de 4 points terminée par Entrée, un seul appel ; Retour
+/// arrière retire le dernier point.
+#[test]
+fn req07_req14_polyligne() {
+    let _g = gpu();
+    let dir = Dir::new("polyligne");
+    let (mut d, doc, _) = app(&dir);
+    d.set_tool("drop").unwrap();
+    let before = d.history_len();
+    for p in [
+        [0.0, 0.0],
+        [1000.0, 0.0],
+        [1000.0, 1000.0],
+        [2000.0, 1000.0],
+    ] {
+        click(&mut d, p);
+    }
+    click(&mut d, [3000.0, 3000.0]);
+    d.key("Backspace").unwrap();
+    assert_eq!(
+        d.execute("tool.get", json!({})).unwrap()["points"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    d.key("Enter").unwrap();
+    let out = d.execute("plumb.pipe.list", json!({ "doc": doc })).unwrap();
+    let pipes = out["pipes"].as_array().unwrap();
+    assert_eq!(pipes.len(), 1);
+    assert_eq!(pipes[0]["points"].as_array().unwrap().len(), 4, "{out}");
+    assert_eq!(d.history_len(), before + 1);
+}
+
+/// REQ-08, REQ-15 : contour de 4 sommets fermé en recliquant le premier point ; Ctrl+Z
+/// l'enlève en une fois.
+#[test]
+fn req08_req15_contour() {
+    let _g = gpu();
+    let dir = Dir::new("contour");
+    let (mut d, doc, _) = app(&dir);
+    d.set_tool("slab").unwrap();
+    let before = d.history_len();
+    // Sens horaire : le contour est rendu dans le sens trigonométrique.
+    for p in [
+        [0.0, 0.0],
+        [0.0, 3000.0],
+        [4000.0, 3000.0],
+        [4000.0, 0.0],
+        [0.0, 0.0],
+    ] {
+        click(&mut d, p);
+    }
+    let slabs = |d: &mut Desktop| {
+        d.execute("slab.list", json!({ "doc": doc })).unwrap()["slabs"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+    };
+    let count = slabs(&mut d).len();
+    assert!(count >= 1);
+    assert_eq!(d.history_len(), before + 1);
+    d.undo().unwrap();
+    assert_eq!(slabs(&mut d).len(), count - 1);
+}
+
+/// REQ-09, REQ-13 : contour refusé à 2 sommets ; Échap abandonne sans rien changer.
+#[test]
+fn req09_req13_contour_invalide_et_echap() {
+    let _g = gpu();
+    let dir = Dir::new("invalide");
+    let (mut d, _, _) = app(&dir);
+    d.set_tool("slab").unwrap();
+    let before = d.history_len();
+    click(&mut d, [0.0, 0.0]);
+    click(&mut d, [1000.0, 0.0]);
+    let e = try_click(&mut d, [0.0, 0.0]).unwrap_err();
+    assert_eq!(e.code, "gesture_polygon_invalid");
+    d.key("Escape").unwrap();
+    assert!(d
+        .execute("tool.get", json!({}))
+        .unwrap()
+        .get("points")
+        .is_none());
+    assert_eq!(d.history_len(), before);
+    assert_eq!(d.status().tool, "slab");
+    // Second Échap, geste vide : retour à la sélection.
+    d.key("Escape").unwrap();
+    assert_eq!(d.status().tool, "select");
+}
+
+/// REQ-11 : longueur tapée dans l'unité du projet, ou avec son unité, curseur vers l'est.
+#[test]
+fn req11_longueur_au_clavier() {
+    let _g = gpu();
+    let dir = Dir::new("longueur");
+    let (mut d, _, _) = app(&dir);
+    d.set_tool("drain").unwrap();
+    click(&mut d, [0.0, 0.0]);
+    let px = d.to_screen([1000.0, 0.0]).unwrap();
+    d.pointer(Pointer::Move(px)).unwrap();
+    d.type_length("2,5").unwrap();
+    let got = d.execute("tool.get", json!({})).unwrap();
+    let pts = got["points"].as_array().unwrap();
+    assert_eq!(pts.len(), 2);
+    let x = pts[1][0].as_f64().unwrap();
+    // Gabarit français : longueurs affichées en centimètres, « 2,5 » = 25 mm.
+    assert!((x - 25.0).abs() < 1e-6, "{got}");
+    // Avec l'unité : 2,5 m vers l'est depuis le 2e point.
+    d.type_length("2,5 m").unwrap();
+    let got = d.execute("tool.get", json!({})).unwrap();
+    let x3 = got["points"][2][0].as_f64().unwrap();
+    assert!((x3 - x - 2500.0).abs() < 1e-6, "{got}");
+}
+
+/// REQ-16 : la commande refuse l'appel ; le geste est gardé, le message traduit.
+#[test]
+fn req16_erreur_de_commande() {
+    let _g = gpu();
+    let dir = Dir::new("erreur");
+    let (mut d, _, _) = app(&dir);
+    d.set_tool("stair").unwrap();
+    // Escalier sur un seul niveau : pas de niveau d'arrivée, la commande refuse.
+    click(&mut d, [0.0, 0.0]);
+    let e = try_click(&mut d, [3000.0, 0.0]).unwrap_err();
+    assert!(!e.message.is_empty() && e.message != e.code, "{e:?}");
+    let got = d.execute("tool.get", json!({})).unwrap();
+    assert_eq!(
+        got["points"].as_array().unwrap().len(),
+        2,
+        "geste gardé : {got}"
+    );
+}
+
+/// REQ-10 et moteur seul : rectangle de coins (0,0) et (3 000, 2 000) donné dans l'ordre
+/// trigonométrique ; même appel quel que soit l'ordre des coins (REQ-17 : moteur pur, sans
+/// dépendance au rendu, compilé tel quel en wasm32).
+#[test]
+fn req10_rectangle() {
+    use plancraft_commands::tools::Gesture;
+    let mut t = GestureTool::new(
+        "zone",
+        "takeoff.shape.create",
+        Gesture::Rectangle,
+        vec!["points".into()],
+    );
+    t.snap_tolerance = 0.0;
+    t.handle(Input::Click([3000.0, 2000.0], None));
+    let Step::Call(m) = t.handle(Input::Click([0.0, 0.0], None)) else {
+        panic!("appel attendu")
+    };
+    assert_eq!(
+        m["points"],
+        json!([[0.0, 0.0], [3000.0, 0.0], [3000.0, 2000.0], [0.0, 2000.0]])
+    );
+}
+
+/// REQ-19, REQ-20 : une poignée glissée puis relâchée appelle une fois sa commande avec la
+/// valeur de son champ ; une longueur tapée remplace le pointeur.
+#[test]
+fn req19_req20_poignee_generique() {
+    use plancraft_desktop::handles::{Handle, HandleKind};
+    let _g = gpu();
+    let dir = Dir::new("poignee");
+    let (mut d, doc, level) = app(&dir);
+    let out = d
+        .execute(
+            "wall.create",
+            json!({ "doc": doc, "level_id": level, "points": [[0.0, 0.0], [4000.0, 0.0]] }),
+        )
+        .unwrap();
+    let wall = out["wall_ids"][0].clone();
+    let handle = Handle {
+        kind: HandleKind::Slide,
+        point: [2000.0, 0.0],
+        axis: Some([0.0, 1.0]),
+        command: "wall.update".into(),
+        field: "height".into(),
+        role: None,
+        value: None,
+        also: None,
+        step: None,
+        input: json!({ "doc": doc, "wall_id": wall })
+            .as_object()
+            .cloned()
+            .unwrap(),
+        center: None,
+        base: None,
+        scale: None,
+        range: None,
+        range_error: None,
+        unit: Default::default(),
+    };
+    let height = |d: &mut Desktop| {
+        d.execute("wall.list", json!({ "doc": doc })).unwrap()["walls"][0]["height"]
+            .as_f64()
+            .unwrap()
+    };
+    let before = d.history_len();
+    let at = d.to_screen([2000.0, 0.0]).unwrap();
+    d.begin_handle(handle.clone(), at).unwrap();
+    let to = d.to_screen([2000.0, 2500.0]).unwrap();
+    d.pointer(Pointer::Move(to)).unwrap();
+    assert_eq!(d.history_len(), before, "rien avant le relâchement");
+    d.pointer(Pointer::Click(to)).unwrap();
+    assert!((height(&mut d) - 2500.0).abs() < 1.0);
+    assert_eq!(d.history_len(), before + 1);
+    assert!(d.dragging().is_none());
+
+    // Saisie au clavier pendant le glissement : « 1,20 m ».
+    d.begin_handle(handle, at).unwrap();
+    d.pointer(Pointer::Move(to)).unwrap();
+    for k in ["1", ",", "2", "0", " ", "m"] {
+        d.key(k).unwrap();
+    }
+    d.key("Enter").unwrap();
+    assert!((height(&mut d) - 1200.0).abs() < 1e-6);
+    assert_eq!(d.history_len(), before + 2);
+}

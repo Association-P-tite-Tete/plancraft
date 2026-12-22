@@ -423,12 +423,22 @@ pub struct Workspace {
     pub ui_theme: Option<crate::theme::Theme>,
     /// Thème du système, fourni par l'hôte (sombre ou non) : résout le thème `system`.
     pub system_dark: bool,
+    /// Langue de l'interface choisie dans la session (S22.2) ; absente : préférence gardée.
+    pub ui_language: Option<String>,
+    /// Langues du système, fournies par l'hôte dans l'ordre de préférence (`en-GB`, `fr`) :
+    /// langue de l'interface quand aucune n'est choisie (S22.2/REQ-01).
+    pub system_languages: Vec<String>,
     /// Outil actif de l'application (S14.10), partagé par l'interface, la CLI et l'agent.
     pub active_tool: Option<crate::active_tool::ActiveTool>,
     /// Opérations d'historique gardées en mémoire par document (S01.3/REQ-12).
     pub history_limit: usize,
     /// Réglages de la sauvegarde automatique (S01.7).
     pub autosave: AutosaveSettings,
+    /// Onglets de vues de chaque document ouvert (S24.3), état de session.
+    pub ui_views: BTreeMap<String, crate::ui_views::ViewTabs>,
+    /// La session précédente de l'application ne s'est pas terminée normalement (S25.10),
+    /// posé par [`crate::recovery::begin_session`].
+    pub unclean_exit: bool,
     next_doc: u64,
     env: Arc<dyn Env>,
     /// Progression de la commande longue en cours, branchée par l'appelant (S02.6).
@@ -438,6 +448,9 @@ pub struct Workspace {
     rules: Option<Arc<plancraft_rules::Referential>>,
     /// Mode de validation et réponses de la commande en cours (S02.7).
     confirmation: crate::confirm::Confirmation,
+    /// Presse-papiers de session (S01.9) : dernier extrait copié par `edit.copy`, jamais
+    /// enregistré.
+    pub clipboard: Option<crate::edit::Extract>,
     /// Rendu des aperçus de validation, branché par l'appelant qui sait rendre (S02.7/REQ-02).
     previewer: Option<crate::confirm::Previewer>,
 }
@@ -451,14 +464,19 @@ impl Workspace {
             ui_mode: None,
             ui_theme: None,
             system_dark: false,
+            ui_language: None,
+            system_languages: Vec::new(),
             active_tool: None,
             history_limit: DEFAULT_HISTORY_LIMIT,
             autosave: AutosaveSettings::default(),
+            ui_views: BTreeMap::new(),
+            unclean_exit: false,
             next_doc: 1,
             env,
             progress: None,
             rules: None,
             confirmation: crate::confirm::Confirmation::default(),
+            clipboard: None,
             previewer: None,
         }
     }
@@ -535,6 +553,11 @@ impl Workspace {
     /// Environnement de l'hôte (horloge, aléa, fichiers).
     pub fn env(&self) -> &dyn Env {
         self.env.as_ref()
+    }
+
+    /// Espace de travail vide sur le même environnement : appels à blanc (S24.4/REQ-05).
+    pub fn scratch(&self) -> Workspace {
+        Workspace::new(self.env.clone())
     }
 
     /// Ajoute un document et renvoie son identifiant (`doc-1`, `doc-2`…).
@@ -711,6 +734,7 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     reg.register_query(ProjectDescribeSchema)?;
     crate::file::register(reg)?;
     crate::autosave::register(reg)?;
+    crate::recovery::register(reg)?;
 
     crate::level::register(reg)?;
     crate::view::register(reg)?;
@@ -729,6 +753,8 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::i18n_catalog::register(reg)?;
     crate::ceiling::register(reg)?;
     crate::io::register(reg)?;
+    crate::issue::register(reg)?;
+    crate::sh3d::register(reg)?;
     crate::surface::register(reg)?;
     crate::lot::register(reg)?;
     crate::planning_area::register(reg)?;
@@ -744,21 +770,33 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::pipe::register(reg)?;
     crate::kitchen::register(reg)?;
     crate::roof::register(reg)?;
+    crate::framing::register(reg)?;
     crate::imported::register_commands(reg)?;
     crate::mode::register(reg)?;
+    crate::ui_layout::register(reg)?;
+    crate::snap::register(reg)?;
+    crate::ui_views::register(reg)?;
     crate::theme::register(reg)?;
+    crate::language::register(reg)?;
+    crate::prefs::register(reg)?;
     crate::icon::register(reg)?;
     crate::block::register(reg)?;
     crate::describe::register(reg)?;
     crate::layer::register(reg)?;
     crate::template::register(reg)?;
+    crate::sample::register(reg)?;
     crate::regulatory::register(reg)?;
     crate::elevation::register(reg)?;
     crate::section::register(reg)?;
     crate::sheet::register(reg)?;
     crate::titleblock::register(reg)?;
+    crate::defect::register(reg)?;
+    crate::description::register(reg)?;
+    crate::diagnostic::register(reg)?;
     crate::site::register(reg)?;
     crate::cadastre::register(reg)?;
+    crate::siteplan::register(reg)?;
+    crate::sun::register(reg)?;
     crate::dimension::register(reg)?;
     crate::annotation::register(reg)?;
     crate::notes::register(reg)?;
@@ -776,8 +814,11 @@ pub fn register(reg: &mut Registry<Workspace>) -> Result<(), CommandError> {
     crate::variant::register(reg)?;
     crate::dxf::register(reg)?;
     crate::selection::register(reg)?;
+    crate::edit::register(reg)?;
     crate::active_tool::register(reg)?;
-    crate::history::register(reg)
+    crate::history::register(reg)?;
+    crate::audit::register(reg)?;
+    crate::help::register(reg)
 }
 
 /// Registre complet de PlanCraft : commandes intégrées et commandes métier.

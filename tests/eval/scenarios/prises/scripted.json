@@ -1,0 +1,179 @@
+{
+  "steps": [
+    {
+      "propose": "Prises, tableau et circuit de prises",
+      "steps": [
+        {
+          "command": "elec.place",
+          "input": {
+            "level_id": "${level}",
+            "kind": "socket",
+            "point": [
+              700,
+              150
+            ],
+            "device_id": "${uuid:prise-1}"
+          }
+        },
+        {
+          "command": "elec.place",
+          "input": {
+            "level_id": "${level}",
+            "kind": "socket",
+            "point": [
+              1600,
+              150
+            ],
+            "device_id": "${uuid:prise-2}"
+          }
+        },
+        {
+          "command": "elec.place",
+          "input": {
+            "level_id": "${level}",
+            "kind": "socket",
+            "point": [
+              2500,
+              150
+            ],
+            "device_id": "${uuid:prise-3}"
+          }
+        },
+        {
+          "command": "elec.place",
+          "input": {
+            "level_id": "${level}",
+            "kind": "socket",
+            "point": [
+              3535,
+              150
+            ],
+            "device_id": "${uuid:prise-4}"
+          }
+        },
+        {
+          "command": "elec.place",
+          "input": {
+            "level_id": "${level}",
+            "kind": "socket",
+            "point": [
+              4535,
+              150
+            ],
+            "device_id": "${uuid:prise-5}"
+          }
+        },
+        {
+          "command": "elec.place",
+          "input": {
+            "level_id": "${level}",
+            "kind": "socket",
+            "point": [
+              5535,
+              150
+            ],
+            "device_id": "${uuid:prise-6}"
+          }
+        },
+        {
+          "command": "elec.place",
+          "input": {
+            "level_id": "${level}",
+            "kind": "socket",
+            "point": [
+              6535,
+              150
+            ],
+            "device_id": "${uuid:prise-7}"
+          }
+        },
+        {
+          "command": "elec.place",
+          "input": {
+            "level_id": "${level}",
+            "kind": "socket",
+            "point": [
+              7535,
+              150
+            ],
+            "device_id": "${uuid:prise-8}"
+          }
+        },
+        {
+          "command": "elec.place",
+          "input": {
+            "level_id": "${level}",
+            "kind": "socket",
+            "point": [
+              8535,
+              150
+            ],
+            "device_id": "${uuid:prise-9}"
+          }
+        },
+        {
+          "command": "elec.place",
+          "input": {
+            "level_id": "${level}",
+            "kind": "socket",
+            "point": [
+              800,
+              3850
+            ],
+            "device_id": "${uuid:prise-10}"
+          }
+        },
+        {
+          "command": "elec.place",
+          "input": {
+            "level_id": "${level}",
+            "kind": "socket",
+            "point": [
+              2200,
+              3850
+            ],
+            "device_id": "${uuid:prise-11}"
+          }
+        },
+        {
+          "command": "elec.panel.create",
+          "input": {
+            "level_id": "${level}",
+            "point": [
+              300,
+              3800
+            ],
+            "panel_id": "${uuid:tableau}"
+          }
+        },
+        {
+          "command": "elec.circuit.create",
+          "input": {
+            "panel_id": "${uuid:tableau}",
+            "usage": "sockets",
+            "circuit_id": "${uuid:circuit-prises}"
+          }
+        },
+        {
+          "command": "elec.circuit.assign",
+          "input": {
+            "circuit_id": "${uuid:circuit-prises}",
+            "device_ids": [
+              "${uuid:prise-1}",
+              "${uuid:prise-2}",
+              "${uuid:prise-3}",
+              "${uuid:prise-4}",
+              "${uuid:prise-5}",
+              "${uuid:prise-6}",
+              "${uuid:prise-7}",
+              "${uuid:prise-8}",
+              "${uuid:prise-9}",
+              "${uuid:prise-10}",
+              "${uuid:prise-11}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
