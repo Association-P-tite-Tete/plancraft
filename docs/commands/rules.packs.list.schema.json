@@ -18,6 +18,13 @@
       "ListedPack": {
         "description": "Pack chargé.",
         "properties": {
+          "alias": {
+            "description": "Autre nom du pack : `none` pour le pack sans pays (S23.3).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "domains": {
             "items": {
               "type": "string"
@@ -25,7 +32,7 @@
             "type": "array"
           },
           "jurisdiction": {
-            "description": "ISO 3166-1 alpha-2 (pays) ou ISO 3166-2 (région).",
+            "description": "ISO 3166-1 alpha-2 (pays) ou ISO 3166-2 (région) ; `ZZ` pour le pack sans pays.",
             "type": "string"
           },
           "languages": {

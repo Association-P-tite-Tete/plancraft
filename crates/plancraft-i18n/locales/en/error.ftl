@@ -131,6 +131,7 @@ error-edge-not-found = The roof has no side number { $edge_index }.
 error-dormer-not-found = Dormer "{ $dormer_id }" does not exist.
 error-dormer-out-of-plane = Dormer "{ $dormer_id }" goes beyond its roof plane.
 error-opening-out-of-plane = Roof window "{ $opening_id }" goes beyond its roof plane.
+error-framing-not-found = Framing "{ $framing_id }" does not exist.
 error-worktop-not-found = Worktop "{ $worktop_id }" does not exist.
 error-cutout-not-found = Cutout "{ $cutout_id }" does not exist.
 error-cutout-outside-worktop = The cutout extends beyond worktop "{ $worktop_id }".
@@ -167,9 +168,21 @@ error-invalid-value = Value "{ $value }" cannot be read: expected a number, an I
 error-op-not-found = Operation "{ $op_id }" is not in the history: nothing was undone.
 error-host-too-small = The { $width } mm appliance does not fit in a { $host_width } mm cabinet.
 error-appliance-not-found = Appliance "{ $appliance_id }" does not exist.
+error-above-structural-ceiling = The suspended ceiling ({ $height } mm, { $thickness } mm thick) is above the structural ceiling ({ $structural } mm).
+error-ceiling-not-found = Suspended ceiling "{ $ceiling_id }" not found.
+error-boxing-not-found = Boxing "{ $boxing_id }" not found.
+error-invalid-path = Invalid path: at least two points, no zero-length segment.
 error-render-too-large = Render too large: { $width } × { $height } pixels requested, at most { $max_width } × { $max_height }.
 error-unknown-trade = Tool “{ $tool }” of command “{ $command }” declares an unknown trade: “{ $trade }”.
 error-unknown-icon = Tool “{ $tool }” of command “{ $command }” declares an icon missing from the manifest: “{ $icon }”.
 error-tool-duplicate = Tool “{ $id }” is declared twice (command “{ $command }”).
 error-tool-not-found = No tool “{ $tool }” in the registry.
 error-category-mismatch = Different categories: “{ $source }” cannot be replaced by “{ $target }”.
+
+# S25.10
+error-recovery-not-found = No recovery for project "{ $project_id }".
+error-recovery-unreadable = The project recovery cannot be read; it is kept in the folder "{ $folder }".
+
+# S25.9
+error-format-unknown = Unrecognized format for "{ $name }": this file can be neither opened nor imported.
+error-format-not-supported = "{ $name }" is in the { $format_id } format, which PlanCraft cannot read yet.
