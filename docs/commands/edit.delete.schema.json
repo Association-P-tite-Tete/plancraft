@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Supprime un ensemble d'éléments en une seule opération.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "layer_locked",
+    "object_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "ids": {
+        "description": "Éléments à supprimer, de tous les niveaux ; tous sauf les pièces, qui se redétectent.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "ids"
+    ],
+    "title": "DeleteInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "deleted": {
+        "description": "Éléments supprimés, dans l'ordre demandé.",
+        "items": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "deleted"
+    ],
+    "title": "DeleteOutput",
+    "type": "object"
+  },
+  "title": "edit.delete"
+}

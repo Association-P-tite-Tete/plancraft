@@ -58,6 +58,11 @@ fn layer_locked(layer: &DrawingLayer, object: ProjectId) -> CommandError {
         .param("object_id", object.to_string())
 }
 
+/// Vrai si l'objet `id` de catégorie `kind` est sur un calque verrouillé.
+pub fn is_locked(p: &Project, id: ProjectId, kind: &str) -> bool {
+    layer_of(p, id, kind).is_some_and(|l| l.locked)
+}
+
 /// Contrôle du verrou (S01.5/REQ-06), commun à toutes les commandes modifiantes : un objet d'un
 /// calque verrouillé ne peut être ni modifié, ni supprimé, ni créé. Les pièces et planchers
 /// recalculés à la suite d'une commande ne comptent pas (le contrôle passe avant).

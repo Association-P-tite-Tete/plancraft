@@ -100,12 +100,18 @@ pub fn fills(gesture: Gesture, host: Option<&str>, schema: &Value) -> Result<Vec
         Gesture::Apply => return Ok(Vec::new()),
         Gesture::Point => first(&[&["point"], &["center"], &["origin"]]),
         Gesture::Host => {
-            let id = format!("{}_id", host.ok_or("host")?);
+            let host = host.ok_or("host")?;
+            // Hôte visé par rapport à un autre objet, pris dans la sélection (`to_wall_id`).
+            let target = format!("to_{host}_id");
+            if has(&target) {
+                return Ok(vec![target]);
+            }
+            let id = format!("{host}_id");
             // Position le long de l'hôte facultative : une élévation ne prend que le mur.
             has(&id).then(|| {
                 let mut v = vec![id];
-                if has("offset") {
-                    v.push("offset".to_owned());
+                if let Some(f) = ["offset", "at"].into_iter().find(|f| has(f)) {
+                    v.push(f.to_owned());
                 }
                 v
             })
@@ -220,6 +226,49 @@ pub const TOOLS: &[ToolSpec] = &[
             Polyline,
         ),
         "C",
+    ),
+    // Édition des murs (S03.11) : clic au point de coupe ; sélection ; mur choisi puis clic sur
+    // la cible.
+    on(
+        tool(
+            "wall-split",
+            "wall.split",
+            "structure",
+            "wall-split",
+            22,
+            Simple,
+        ),
+        "wall",
+    ),
+    tool(
+        "wall-join",
+        "wall.join",
+        "structure",
+        "wall-join",
+        24,
+        Simple,
+    ),
+    on(
+        tool(
+            "wall-extend",
+            "wall.extend",
+            "structure",
+            "wall-extend",
+            26,
+            Simple,
+        ),
+        "wall",
+    ),
+    with(
+        tool(
+            "wall-offset",
+            "wall.offset",
+            "structure",
+            "wall-offset",
+            28,
+            Simple,
+        ),
+        r#"{"distance": 100.0}"#,
     ),
     tool(
         "lining",

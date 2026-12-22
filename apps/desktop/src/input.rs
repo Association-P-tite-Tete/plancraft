@@ -1,8 +1,11 @@
 //! Saisie de la vue plan (spike S00.7, condition 1) : Tauri ne transmet ni souris ni clavier de
 //! la fenêtre ; ils sont lus dans la boucle de tao par un greffon wry (API instable).
 //!
-//! - Clic gauche (sans glisser) : point de l'outil, ou sélection (REQ-04, REQ-07).
-//! - Glisser avec le bouton du milieu ou le bouton droit : déplace la vue.
+//! - Clic gauche (sans glisser) : point de l'outil, ou sélection (REQ-04, REQ-07) ; avec Maj, il
+//!   ajoute à la sélection ou en retire. Glisser : rectangle de sélection ou poignée (S24.17).
+//! - Glisser avec le bouton du milieu ou le bouton droit : déplace la vue ; clic droit : menu
+//!   contextuel de la sélection (S24.17).
+//! - Ctrl+C, Ctrl+V, Ctrl+D : copier, coller au curseur, dupliquer (S24.17).
 //! - Molette : zoom autour du pointeur.
 //! - Clavier : longueur tapée, Entrée, Échap, Retour arrière pour l'outil en cours ; objets
 //!   sélectionnés : Suppr, `r` (quart de tour) et flèches (S14.4).
@@ -34,8 +37,12 @@ const MOVE_REFRESH: Duration = Duration::from_millis(80);
 #[derive(Default)]
 struct State {
     cursor: [f64; 2],
-    left_down: Option<[f64; 2]>,
+    left_down: bool,
     pan_from: Option<[f64; 2]>,
+    /// Appui du bouton droit : relâché au même endroit, il ouvre le menu contextuel (S24.17).
+    right_down: Option<[f64; 2]>,
+    /// Touche Maj enfoncée (S24.17).
+    shift: bool,
     last_refresh: Option<Instant>,
     /// Dernier clic (instant, position), pour reconnaître un double-clic (S24.10/REQ-12).
     last_click: Option<(Instant, [f64; 2])>,
@@ -84,6 +91,31 @@ impl InputPlugin {
         if let Err(e) = r {
             crate::actions::show_error(&self.app, &e);
         }
+    }
+
+    /// Menu contextuel natif de la sélection (S24.17/REQ-11), sous le pointeur. Il s'ouvre après
+    /// l'évènement en cours : sa boucle modale (Windows) ne doit pas s'imbriquer dans celui-ci.
+    fn context_menu(&self, view: [f64; 2]) {
+        let entries = match self.shell.desktop().context_menu(view) {
+            Ok(entries) => entries,
+            Err(e) => return self.report(Err(e)),
+        };
+        self.shell.refresh();
+        if entries.is_empty() {
+            return;
+        }
+        let app = self.app.clone();
+        std::thread::spawn(move || {
+            let (Some(w), Ok(menu)) = (
+                app.get_window(crate::MAIN),
+                crate::menu::context(&app, &entries),
+            ) else {
+                return;
+            };
+            if let Err(e) = w.popup_menu(&menu) {
+                eprintln!("plancraft : menu contextuel : {e}");
+            }
+        });
     }
 }
 
@@ -136,44 +168,63 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
                 let p = st.cursor;
                 match (button, state) {
                     (MouseButton::Left, ElementState::Pressed) => {
-                        st.left_down = layout.pointer_in_view(p).map(|_| p);
+                        if let Some(v) = layout.pointer_in_view(p) {
+                            st.left_down = true;
+                            drop(st);
+                            let r = self.shell.desktop().press(v);
+                            self.report(r);
+                            self.shell.refresh();
+                        }
                     }
                     (MouseButton::Left, ElementState::Released) => {
-                        let down = st.left_down.take();
+                        let (down, shift) = (std::mem::take(&mut st.left_down), st.shift);
                         let now = Instant::now();
-                        let double = st.last_click.is_some_and(|(t, q)| {
-                            now.duration_since(t) <= DOUBLE_CLICK
-                                && (p[0] - q[0]).hypot(p[1] - q[1]) <= CLICK_SLOP
-                        });
+                        let double = down
+                            && st.last_click.is_some_and(|(t, q)| {
+                                now.duration_since(t) <= DOUBLE_CLICK
+                                    && (p[0] - q[0]).hypot(p[1] - q[1]) <= CLICK_SLOP
+                            });
                         // Un troisième clic ne compte pas comme un second double-clic.
-                        st.last_click = (!double).then_some((now, p));
+                        st.last_click = (down && !double).then_some((now, p));
                         drop(st);
-                        if let (Some(d), Some(v)) = (down, layout.pointer_in_view(p)) {
-                            if (p[0] - d[0]).hypot(p[1] - d[1]) <= CLICK_SLOP {
-                                let r = self.shell.desktop().pointer(Pointer::Click(v));
+                        if down {
+                            let r = match layout.pointer_in_view(p) {
+                                Some(v) => self.shell.desktop().release(v, shift),
+                                None => {
+                                    self.shell.desktop().cancel_press();
+                                    Ok(())
+                                }
+                            };
+                            self.report(r);
+                            if let Some(v) = layout.pointer_in_view(p).filter(|_| double) {
+                                let r = self.shell.desktop().double_click(v).map(|_| ());
                                 self.report(r);
-                                if double {
-                                    let r = self.shell.desktop().double_click(v).map(|_| ());
-                                    self.report(r);
-                                }
-                                // Champ de texte en place : le clavier passe à la barre de
-                                // commande, qui le montre.
-                                if self.shell.desktop().inline_text().is_some() {
-                                    if let Some(w) = self.app.get_webview("commandbar") {
-                                        let _ = w.set_focus();
-                                    }
-                                }
-                                self.shell.refresh();
                             }
+                            // Champ de texte en place : le clavier passe à la barre de commande,
+                            // qui le montre.
+                            if self.shell.desktop().inline_text().is_some() {
+                                if let Some(w) = self.app.get_webview("commandbar") {
+                                    let _ = w.set_focus();
+                                }
+                            }
+                            self.shell.refresh();
                         }
                     }
                     (MouseButton::Middle | MouseButton::Right, ElementState::Pressed) => {
                         if layout.pointer_in_view(p).is_some() {
                             st.pan_from = Some(p);
+                            st.right_down = (*button == MouseButton::Right).then_some(p);
                         }
                     }
                     (MouseButton::Middle | MouseButton::Right, ElementState::Released) => {
                         st.pan_from = None;
+                        let down = st.right_down.take();
+                        drop(st);
+                        let still =
+                            down.is_some_and(|d| (p[0] - d[0]).hypot(p[1] - d[1]) <= CLICK_SLOP);
+                        if let (true, Some(v)) = (still, layout.pointer_in_view(p)) {
+                            self.context_menu(v);
+                        }
                     }
                     _ => {}
                 }
@@ -202,10 +253,26 @@ impl tauri_runtime_wry::Plugin<T> for InputPlugin {
             }
             TaoEvent::ModifiersChanged(m) => {
                 st.ctrl = m.control_key() || m.super_key();
+                st.shift = m.shift_key();
             }
             TaoEvent::KeyboardInput { event: k, .. } if k.state == ElementState::Pressed => {
                 let ctrl = st.ctrl;
                 drop(st);
+                let edit = match &k.logical_key {
+                    Key::Character(c) if ctrl => match c.to_ascii_lowercase().as_str() {
+                        "c" => Some("copy"),
+                        "v" => Some("paste"),
+                        "d" => Some("duplicate"),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                if let Some(action) = edit {
+                    let r = self.shell.desktop().edit_action(action);
+                    self.report(r);
+                    self.shell.refresh();
+                    return false;
+                }
                 let shortcut = match &k.logical_key {
                     Key::Tab if ctrl => Some("next"),
                     Key::Character(c) if ctrl && c.eq_ignore_ascii_case("w") => Some("close"),

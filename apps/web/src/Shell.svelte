@@ -3,6 +3,7 @@
   // d'outils, rail des métiers, panneau latéral, barre d'état) autour de la vue plan dessinée
   // dans un canevas.
   import { onMount } from "svelte";
+  import ContextMenu from "../../shared/ui/context/ContextMenu.svelte";
   import App from "../../desktop/ui/src/App.svelte";
   import { translator } from "../../desktop/ui/src/lib/i18n.js";
   import InlineText from "../../shared/ui/annotate/InlineText.svelte";
@@ -41,12 +42,20 @@
     }
   }
 
-  let down = null;
+  // Le cœur décide de l'appui, du mouvement et du relâchement (S24.17) : clic, rectangle de
+  // sélection ou poignée. Clic droit sans glisser : menu contextuel de la sélection.
   let panFrom = null;
+  let rightDown = null;
+  /** Menu contextuel ouvert : `{ entries, x, y }`. */
+  let menu = $state(null);
   function pointerdown(e) {
     canvas.focus();
-    if (e.button === 0) down = [e.offsetX, e.offsetY];
-    else if (e.button === 1 || e.button === 2) panFrom = at(e);
+    const p = at(e);
+    if (e.button === 0) act("web_pointer", { kind: "down", x: p[0], y: p[1] });
+    else if (e.button === 1 || e.button === 2) {
+      panFrom = p;
+      rightDown = e.button === 2 ? [e.offsetX, e.offsetY] : null;
+    }
     canvas.setPointerCapture?.(e.pointerId);
   }
   function pointermove(e) {
@@ -59,12 +68,27 @@
     act("web_pointer", { kind: "move", x: p[0], y: p[1] });
   }
   function pointerup(e) {
-    if (e.button === 0 && down && Math.hypot(e.offsetX - down[0], e.offsetY - down[1]) <= CLICK_SLOP) {
-      const p = at(e);
-      act("web_pointer", { kind: "click", x: p[0], y: p[1] });
-    }
-    down = null;
+    const p = at(e);
+    if (e.button === 0) act("web_pointer", { kind: "up", x: p[0], y: p[1], shift: e.shiftKey });
     if (e.button === 1 || e.button === 2) panFrom = null;
+    if (e.button === 2 && rightDown && Math.hypot(e.offsetX - rightDown[0], e.offsetY - rightDown[1]) <= CLICK_SLOP) {
+      openMenu(p, e.clientX, e.clientY);
+    }
+    rightDown = null;
+  }
+
+  async function openMenu(p, x, y) {
+    try {
+      const entries = await backend.call("web_context_menu", { x: p[0], y: p[1] });
+      menu = entries.length ? { entries, x, y } : null;
+    } catch (e) {
+      error = e?.message ?? String(e);
+    }
+  }
+
+  function closeMenu() {
+    menu = null;
+    canvas.focus();
   }
   // Double-clic (S24.10/REQ-12) : texte visé ouvert en édition.
   function dblclick(e) {
@@ -119,6 +143,13 @@
       else if (k === "y") act("ui_action", { name: "redo" });
       else if (k === "s") files("save");
       else files("open");
+      return;
+    }
+    const edit = { c: "copy", v: "paste", d: "duplicate" }[e.key.toLowerCase()];
+    // Un texte choisi dans un panneau garde la copie du navigateur.
+    if (mod && edit && !typing(document.activeElement) && !String(window.getSelection() ?? "")) {
+      e.preventDefault();
+      act("ui_action", { name: `edit:${edit}` });
       return;
     }
     if (mod || e.altKey || typing(document.activeElement)) return;
@@ -204,8 +235,8 @@
     for (const l of o.selection) line(l, 3, rgba(o.selection_rgba));
     // Aperçu coté d'une ouverture (S24.4).
     for (const l of o.opening ?? []) line(l, 2, rgba(o.opening_rgba));
+    for (const m of o.marks ?? []) line(m.points, m.width, rgba(m.rgba));
     line(o.preview, 2, rgba(o.preview_rgba));
-    for (const l of o.marks ?? []) line(l, 1.5, rgba(o.marks_rgba));
     g.fillStyle = rgba(o.preview_rgba);
     for (const p of o.preview) {
       g.beginPath();
@@ -264,6 +295,7 @@
       onpointerdown={pointerdown}
       onpointermove={pointermove}
       onpointerup={pointerup}
+      onpointercancel={() => act("web_pointer", { kind: "cancel", x: 0, y: 0 })}
       onwheel={wheel}
       ondblclick={dblclick}
       oncontextmenu={(e) => e.preventDefault()}
@@ -294,6 +326,16 @@
       </ul>
     {/if}
   </main>
+  {#if menu}
+    <ContextMenu
+      entries={menu.entries}
+      x={menu.x}
+      y={menu.y}
+      label={t("inspector-title")}
+      onaction={(id) => act("ui_action", { name: `edit:${id}` })}
+      onclose={closeMenu}
+    />
+  {/if}
   <aside class="side"><App panel="side" /></aside>
   <footer class="status"><App panel="status" /></footer>
   {#if prefsOpen}

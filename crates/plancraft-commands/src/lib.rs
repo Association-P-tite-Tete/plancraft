@@ -55,6 +55,7 @@ pub mod dimension_pick;
 pub mod dropceiling;
 pub mod dxf;
 pub mod edit;
+pub mod edit_move;
 pub mod elec;
 pub mod elec_bom;
 pub mod elec_circuit;
@@ -152,6 +153,7 @@ pub mod variant;
 pub mod view;
 pub mod view3d;
 pub mod wall;
+pub mod wall_edit;
 pub mod walltype;
 pub mod worktop;
 

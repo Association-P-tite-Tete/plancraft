@@ -247,9 +247,23 @@ impl App {
             }
             "web_pointer" => {
                 let p = [number(args, "x")?, number(args, "y")?];
+                let shift = args.get("shift").and_then(Value::as_bool).unwrap_or(false);
                 let ev = match text(args, "kind")? {
                     "move" => Pointer::Move(p),
                     "click" => Pointer::Click(p),
+                    // Bouton gauche (S24.17) : rectangle de sélection, poignées, Maj+clic.
+                    "down" => {
+                        d.press(p)?;
+                        return Ok(Value::Null);
+                    }
+                    "up" => {
+                        d.release(p, shift)?;
+                        return Ok(Value::Null);
+                    }
+                    "cancel" => {
+                        d.cancel_press();
+                        return Ok(Value::Null);
+                    }
                     _ => return Err(invalid(BAD_ARGUMENT, "kind")),
                 };
                 d.pointer(ev)?;
@@ -275,6 +289,9 @@ impl App {
             "web_pan" => {
                 d.pan_px(number(args, "dx")?, number(args, "dy")?)?;
                 Value::Null
+            }
+            "web_context_menu" => {
+                json!(d.context_menu([number(args, "x")?, number(args, "y")?])?)
             }
             "web_snap_suspend" => {
                 d.set_snap_suspended(args.get("on").and_then(Value::as_bool).unwrap_or(false));
@@ -314,6 +331,8 @@ impl App {
             "fit" => d.fit()?,
             "zoom_in" => d.zoom_center(ZOOM_STEP)?,
             "zoom_out" => d.zoom_center(1.0 / ZOOM_STEP)?,
+            // Copier, coller, dupliquer, menu contextuel (S24.17).
+            n if n.starts_with("edit:") => d.edit_action(&n["edit:".len()..])?,
             n if n.starts_with("theme:") => d.set_theme(&n["theme:".len()..])?,
             other => return Err(invalid("web-error-call", other)),
         }

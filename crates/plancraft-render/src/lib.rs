@@ -49,6 +49,7 @@ pub mod room_label;
 pub mod scene;
 pub mod schedule;
 pub mod section;
+pub mod selection_box;
 pub mod sheet;
 pub mod site;
 pub mod siteplan;
