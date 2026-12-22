@@ -133,6 +133,7 @@ impl App {
                     "layout": d.layout().unwrap_or_default(),
                     "views": d.views_state(),
                     "sheet_edit": d.sheet_state(),
+                    "help": d.help_state(),
                 })
             }
             // Appel générique d'un panneau (S24.2/REQ-04, REQ-05) : même entrée, même sortie et
@@ -226,6 +227,7 @@ impl App {
                 Value::Null
             }
             "ui_action" => self.action(text(args, "name")?)?,
+            "ui_help" => serde_json::to_value(d.help(opt_text(args, "panel"))?).unwrap_or_default(),
             "web_document" => json!(d.doc()),
             "web_writes" => json!(d.writes(text(args, "command")?)),
             "web_execute" => d.execute(text(args, "name")?, arg(args, "input")?.clone())?,

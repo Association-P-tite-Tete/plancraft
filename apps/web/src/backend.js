@@ -6,6 +6,8 @@
 /** Appels sans effet sur l'état : ni rafraîchissement des panneaux, ni nouvelle image. */
 const READS = new Set(["ui_state", "ui_log_rows", "ui_journal_rows", "ui_library", "ui_blocks", "ui_prefs"]);
 
+import { isGuideUrl } from "../../shared/ui/help/help.js";
+
 /** Actions des boutons qui demandent un fichier : traitées par la page. */
 const FILE_ACTIONS = new Set(["open", "save", "save_as", "close"]);
 
@@ -42,6 +44,11 @@ export function webBackend(app, page) {
   }
 
   async function call(name, args) {
+    // Lien vers le guide en ligne (S25.4) : la page l'ouvre dans un nouvel onglet.
+    if (name === "ui_open_url") {
+      if (isGuideUrl(args?.url)) globalThis.open?.(args.url, "_blank", "noopener");
+      return null;
+    }
     if (name === "ui_action" && FILE_ACTIONS.has(args?.name)) {
       const out = await page.file(args.name);
       changed();

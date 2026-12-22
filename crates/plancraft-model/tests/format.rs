@@ -23,6 +23,7 @@ fn sample() -> Project {
         Timestamp(format_utc_millis(1_796_651_100_000)),
     );
     p.levels.push(Level {
+        roof_attachments: Vec::new(),
         id: id(3),
         name: "Étage".into(),
         elevation: 2700.0,
@@ -48,11 +49,11 @@ fn sample() -> Project {
         wall_finish_zones: Vec::new(),
         drop_ceilings: Vec::new(),
         boxings: Vec::new(),
-        roof_attachments: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
     p.levels.push(Level {
+        roof_attachments: Vec::new(),
         id: id(4),
         name: "Cave".into(),
         elevation: -2400.25,
@@ -78,7 +79,6 @@ fn sample() -> Project {
         wall_finish_zones: Vec::new(),
         drop_ceilings: Vec::new(),
         boxings: Vec::new(),
-        roof_attachments: Vec::new(),
         electrical_devices: Vec::new(),
         objects: Vec::new(),
     });
@@ -181,6 +181,7 @@ fn req05_aller_retour_par_proprietes() {
         for i in 0..(next() % 6) {
             let f = f64::from_bits(0x3ff0_0000_0000_0000 | (next() >> 12)) * 1000.0;
             p.levels.push(Level {
+                roof_attachments: Vec::new(),
                 id: id(u128::from(next())),
                 name: format!("N{i}"),
                 elevation: f - 3000.0,
@@ -206,7 +207,6 @@ fn req05_aller_retour_par_proprietes() {
                 wall_finish_zones: Vec::new(),
                 drop_ceilings: Vec::new(),
                 boxings: Vec::new(),
-                roof_attachments: Vec::new(),
                 electrical_devices: Vec::new(),
                 objects: Vec::new(),
             });
@@ -2528,12 +2528,32 @@ fn s03_7_murs_anciens_v64() {
     assert!((w.thickness_at(&[], 2500.0) - 450.0).abs() < 1e-9);
 }
 
-/// S03.10 : murs attachés à une toiture, champ de niveau facultatif ; un fichier v64 n'a rien à
+#[test]
+fn s06_8_ensoleillement_v65() {
+    let v64 = json!({"site": {}});
+    assert_eq!(plancraft_model::v64_to_v65(v64.clone()).unwrap(), v64);
+    let mut p = sample();
+    p.site.location = Some(plancraft_model::Location {
+        lat: 47.32,
+        lon: 5.04,
+        timezone: "Europe/Paris".into(),
+    });
+    p.site.sun = Some(plancraft_model::SunSetting {
+        datetime: "2026-06-21T14:00".into(),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["site"]["location"]["timezone"], "Europe/Paris");
+    assert_eq!(v["site"]["sun"]["datetime"], "2026-06-21T14:00");
+}
+
+/// S03.10 : murs attachés à une toiture, champ de niveau facultatif ; un fichier v65 n'a rien à
 /// réécrire.
 #[test]
-fn s03_10_murs_sous_toiture_v65() {
-    let v64 = json!({"levels": [{"walls": []}]});
-    assert_eq!(plancraft_model::v64_to_v65(v64.clone()).unwrap(), v64);
+fn s03_10_murs_sous_toiture_v66() {
+    let v65 = json!({"levels": [{"walls": []}]});
+    assert_eq!(plancraft_model::v65_to_v66(v65.clone()).unwrap(), v65);
     let mut p = sample();
     assert!(serde_json::to_value(&p).unwrap()["levels"][0]
         .get("roof_attachments")
