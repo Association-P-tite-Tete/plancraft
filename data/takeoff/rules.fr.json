@@ -5,6 +5,7 @@
     {"category": "partition", "unit": "m2", "trade": "drywall", "deduct_openings_over_m2": 0.5},
     {"category": "lining", "unit": "m2", "trade": "drywall", "deduct_openings_over_m2": 0.5},
     {"category": "floor_covering", "unit": "m2", "trade": "flooring"},
+    {"category": "floor_layout", "unit": "m2", "trade": "flooring"},
     {"category": "ceiling", "unit": "m2", "trade": "drywall"},
     {"category": "drop_ceiling", "unit": "m2", "trade": "drywall"},
     {"category": "boxing", "unit": "ml", "trade": "drywall"},

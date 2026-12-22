@@ -60,6 +60,7 @@ mod error;
 pub mod estimate;
 pub mod file;
 pub mod finish_zone;
+pub mod floor_layout;
 pub mod framing;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod fs;

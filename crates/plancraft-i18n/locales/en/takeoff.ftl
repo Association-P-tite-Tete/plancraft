@@ -11,6 +11,7 @@ takeoff-category-wall-layer = Wall layer
 takeoff-category-partition = Partition
 takeoff-category-lining = Lining
 takeoff-category-floor-covering = Floor covering
+takeoff-category-floor-layout = Floor layout (to order)
 takeoff-category-ceiling = Ceiling
 takeoff-category-drop-ceiling = Suspended ceiling
 takeoff-category-boxing = Boxing (length)

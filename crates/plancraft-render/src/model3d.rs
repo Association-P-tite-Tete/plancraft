@@ -759,6 +759,23 @@ fn floors(p: &Project, level: &Level, parts: &mut Vec<Part>) {
         part.surface(&room.polygon, |_| level.elevation + FINISH_GAP, false);
         parts.push(part);
     }
+    // Calepinages (S04.5/REQ-04) : éléments posés au-dessus de la finition du sol, joints vides.
+    for l in &level.floor_layouts {
+        let Some((l, room)) = plancraft_commands::floor_layout::of_room(level, l.room_id) else {
+            continue;
+        };
+        let mut part = Part::new(l.id, level.id, "floor_layout", None);
+        part.rgba = plancraft_commands::material::color(p, &l.material_id)
+            .as_deref()
+            .and_then(plancraft_commands::phase::parse_color);
+        part.look = Some(Look::Finish(l.material_id.clone()));
+        part.face = Some("floor");
+        part.one_sided = true;
+        for piece in plancraft_commands::floor_layout::pieces(l, room) {
+            part.surface(&piece.region, |_| level.elevation + 2.0 * FINISH_GAP, false);
+        }
+        parts.push(part);
+    }
 }
 
 /// Objets de bibliothèque (S14.4/REQ-04) : faces du modèle à l'échelle de l'objet, tournées et

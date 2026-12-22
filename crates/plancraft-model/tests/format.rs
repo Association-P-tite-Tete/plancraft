@@ -44,6 +44,7 @@ fn sample() -> Project {
         sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
+        floor_layouts: Vec::new(),
         wall_finish_zones: Vec::new(),
         drop_ceilings: Vec::new(),
         boxings: Vec::new(),
@@ -72,6 +73,7 @@ fn sample() -> Project {
         sketch_blocks: Vec::new(),
         worktops: Vec::new(),
         appliances: Vec::new(),
+        floor_layouts: Vec::new(),
         wall_finish_zones: Vec::new(),
         drop_ceilings: Vec::new(),
         boxings: Vec::new(),
@@ -198,6 +200,7 @@ fn req05_aller_retour_par_proprietes() {
                 sketch_blocks: Vec::new(),
                 worktops: Vec::new(),
                 appliances: Vec::new(),
+                floor_layouts: Vec::new(),
                 wall_finish_zones: Vec::new(),
                 drop_ceilings: Vec::new(),
                 boxings: Vec::new(),
@@ -2420,4 +2423,35 @@ fn s21_3_desordres_v61() {
     assert_eq!(v["defects"][0]["kind"], "crack");
     let back: Project = serde_json::from_value(v).unwrap();
     assert_eq!(back, p);
+}
+
+/// S04.5 : calepinages des sols, champ de niveau facultatif ; un fichier v61 n'a rien à
+/// réécrire.
+#[test]
+fn s04_5_calepinage_v62() {
+    let v61 = json!({"levels": [{"rooms": []}]});
+    assert_eq!(plancraft_model::v61_to_v62(v61.clone()).unwrap(), v61);
+    let mut p = sample();
+    assert!(serde_json::to_value(&p).unwrap()["levels"][0]
+        .get("floor_layouts")
+        .is_none());
+    p.levels[0]
+        .floor_layouts
+        .push(plancraft_model::FloorLayout {
+            id: id(90),
+            room_id: id(91),
+            material_id: "tile".into(),
+            tile: [600.0, 600.0],
+            joint: 3.0,
+            pattern: plancraft_model::LayoutPattern::Herringbone,
+            offset_ratio: None,
+            origin: Some([0.0, 0.0]),
+            angle_deg: 0.0,
+            reuse_offcuts: true,
+            min_cut: Some(40.0),
+        });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["levels"][0]["floor_layouts"][0]["pattern"], "herringbone");
 }
