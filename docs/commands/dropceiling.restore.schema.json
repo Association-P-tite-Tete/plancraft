@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Remet un faux plafond tel qu'il était (annulation).",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input",
+    "level_not_found"
+  ],
+  "input": {
+    "$defs": {
+      "DropCeiling": {
+        "additionalProperties": false,
+        "description": "Faux plafond (S04.6/REQ-01) : surface horizontale suspendue à `height` au-dessus du plancher\nfini, sur une pièce (contour suivi) ou un contour libre.",
+        "properties": {
+          "height": {
+            "description": "Hauteur de la sous-face en mm depuis le plancher fini (hauteur sous plafond de la zone).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "description": "Identifiant stable (UUID v7).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "polygon": {
+            "description": "Contour couvert (anneaux remplis pair-impair), en mm dans le repère du niveau ; pour une\npièce, copie de son contour à la dernière modification.",
+            "items": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "room_id": {
+            "description": "Pièce couverte : le contour suit la pièce tant qu'elle existe.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thickness": {
+            "description": "Épaisseur en mm (plaque et ossature).",
+            "exclusiveMinimum": 0,
+            "format": "double",
+            "type": "number"
+          },
+          "type_id": {
+            "description": "Matériau de la sous-face (liste des matériaux) ; absent : plaque de plâtre.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "polygon",
+          "height",
+          "thickness"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "ceiling": {
+        "$ref": "#/$defs/DropCeiling",
+        "description": "Faux plafond complet : remplace celui de même identifiant, ou est remis au rang donné.",
+        "x-plancraft-mode": "simple"
+      },
+      "doc": {
+        "description": "Document visé.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      },
+      "index": {
+        "description": "Rang parmi les faux plafonds du niveau ; par défaut à la fin.",
+        "format": "uint",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ],
+        "x-plancraft-mode": "simple"
+      },
+      "level_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc",
+      "level_id",
+      "ceiling"
+    ],
+    "title": "CeilingRestoreInput",
+    "type": "object",
+    "x-plancraft-mode": "advanced"
+  },
+  "kind": "write",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Sortie vide `{}`.",
+    "title": "Nothing",
+    "type": "object"
+  },
+  "title": "dropceiling.restore"
+}

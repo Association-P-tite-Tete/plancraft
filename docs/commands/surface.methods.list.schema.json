@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Liste les méthodes de calcul des surfaces du pack du projet (surface habitable, Carrez, surface de plancher…), avec leur référence et la méthode par défaut.",
+  "errors": [
+    "command_not_found",
+    "doc_not_found",
+    "invalid_input"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "doc": {
+        "description": "Document visé : les méthodes du pack de sa juridiction.",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "doc"
+    ],
+    "title": "MethodsInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "read",
+  "output": {
+    "$defs": {
+      "ListedMethod": {
+        "description": "Méthode de calcul déclarée par le pack.",
+        "properties": {
+          "default": {
+            "description": "Méthode utilisée par `surface.report` sans `method`.",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label_key": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label_key",
+          "reference",
+          "default"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "methods": {
+        "items": {
+          "$ref": "#/$defs/ListedMethod"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "methods"
+    ],
+    "title": "MethodsOutput",
+    "type": "object"
+  },
+  "title": "surface.methods.list"
+}

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Abandonne une récupération : elle est rangée dans les archives datées du projet.",
+  "errors": [
+    "command_not_found",
+    "invalid_input",
+    "io_error",
+    "recovery_not_found"
+  ],
+  "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "project_id": {
+        "format": "uuid",
+        "type": "string",
+        "x-plancraft-mode": "simple"
+      }
+    },
+    "required": [
+      "project_id"
+    ],
+    "title": "DiscardInput",
+    "type": "object",
+    "x-plancraft-mode": "simple"
+  },
+  "kind": "session",
+  "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "archived_as": {
+        "description": "Archive datée où la récupération a été rangée (`archive.restore` la rouvre).",
+        "type": "string"
+      }
+    },
+    "required": [
+      "archived_as"
+    ],
+    "title": "DiscardOutput",
+    "type": "object"
+  },
+  "title": "recovery.discard"
+}

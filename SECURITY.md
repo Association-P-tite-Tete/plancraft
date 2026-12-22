@@ -81,6 +81,23 @@ La CI refuse une dépendance à vulnérabilité connue (base RustSec) ou de lice
 MIT OR Apache-2.0 (`deny.toml`, workflows `securite.yml` et `pr-checks.yml`). Une exception est
 écrite dans `deny.toml` avec sa raison et une date de revue.
 
+## Fuzzing des lecteurs de fichiers
+
+Chaque lecteur de fichier reçu de l'extérieur (archive `.plancraft`, `project.json`, DXF, glTF,
+OBJ, calque PDF ou image, bloc `.plancraft-block`) a une cible de fuzzing dans `fuzz/`
+(`cargo +nightly fuzz run <cible>`). Le workflow `fuzz.yml` lance chaque cible 10 minutes chaque
+nuit (03 h 00 UTC) et 60 secondes sur une PR qui touche un lecteur.
+
+Un plantage trouvé la nuit ouvre un avis de sécurité privé brouillon, avec l'entrée minimisée,
+grâce au secret `FUZZ_ADVISORY_TOKEN` (jeton à grain fin limité à ce dépôt, permission
+« Repository security advisories : write »). Sans ce secret, le job échoue en ne donnant que la
+cible et l'empreinte de l'entrée : un responsable rejoue alors le fuzzing en local. Le journal
+public ne montre jamais l'entrée. Une fois corrigée, l'entrée entre dans `tests/fuzz-regressions/`
+et `cargo test` la relit.
+
+Les lecteurs refusent avant d'allouer une archive de plus de 1 Gio décompressé et un DXF qui
+dépasse 10 millions de points ou 5 millions d'entités une fois ses blocs développés.
+
 ## Règlement européen sur la cyber-résilience
 
 Évaluation : [docs/security/cra.md](docs/security/cra.md).
