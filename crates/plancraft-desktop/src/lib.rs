@@ -1930,10 +1930,10 @@ impl Desktop {
         let frame = self.frame.take()?;
         // Pixel de la zone de dessin → pixel de la vue plan (S24.3).
         let px = [px[0] - self.plan_offset[0], px[1] - self.plan_offset[1]];
-        let hit = self
-            .renderer()
-            .ok()
-            .and_then(|r| interactive::pick(r, &frame, px));
+        let hit = match self.renderer() {
+            Ok(r) => interactive::pick(r, &frame, px),
+            Err(_) => interactive::pick_scene(&frame, px),
+        };
         self.frame = Some(frame);
         hit
     }
@@ -2002,6 +2002,11 @@ impl Desktop {
         };
         let ws = self.workspace.clone();
         let ws = ws.lock().unwrap_or_else(|e| e.into_inner());
+        if let Err(e) = self.renderer() {
+            // Aucun adaptateur graphique : pas d'image, mais les clics trouvent encore les objets.
+            self.frame = interactive::plan_scene(&ws, &doc, PLAN_VIEW, viewport).ok();
+            return Err(e);
+        }
         let renderer = self.renderer()?;
         let mut frame =
             interactive::plan_frame(renderer, &ws, &doc, PLAN_VIEW, viewport).map_err(|e| {
