@@ -65,7 +65,11 @@ jobs:
           echo "PLANCRAFT_REQUIRE_GPU=1" >> "$GITHUB_ENV"
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      # --no-fail-fast : tous les tests en échec d'un coup, pas seulement ceux du premier binaire.
+      # Les échecs sortent en annotations et dans le résumé du job (scripts/ci/run_annotated.sh).
+      - name: Tests du workspace
+        shell: bash
+        run: bash scripts/ci/run_annotated.sh "Tests ${{ matrix.os }}" cargo test --workspace --no-fail-fast
       # Catalogue des commandes à jour et exemples vérifiés (S02.5/REQ-05, REQ-08).
       - run: cargo run -q -p plancraft-cli -- docs commands --check
       # Table des formats à jour (S12.8/REQ-04).
@@ -272,7 +276,7 @@ jobs:
         run: |
           args=(--bundles "${{ matrix.bundles }}")
           if [ -n "${{ matrix.target }}" ]; then args+=(--target "${{ matrix.target }}"); fi
-          ./ui/node_modules/.bin/tauri build "${args[@]}"
+          bash ../../scripts/ci/run_annotated.sh "Paquets ${{ matrix.os }}" ./ui/node_modules/.bin/tauri build --verbose "${args[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: plancraft-desktop-${{ runner.os }}
