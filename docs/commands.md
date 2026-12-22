@@ -61,7 +61,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Dossier acquéreur (`dossier.*`) | [`dossier.generate`](#dossiergenerate) |
 | Faux plafonds (`dropceiling.*`) | [`dropceiling.create`](#dropceilingcreate), [`dropceiling.delete`](#dropceilingdelete), [`dropceiling.list`](#dropceilinglist), [`dropceiling.restore`](#dropceilingrestore), [`dropceiling.update`](#dropceilingupdate) |
 | Copier, coller, symétrie, réseau (`edit.*`) | [`edit.array`](#editarray), [`edit.clipboard`](#editclipboard), [`edit.copy`](#editcopy), [`edit.delete`](#editdelete), [`edit.duplicate`](#editduplicate), [`edit.mirror`](#editmirror), [`edit.move`](#editmove), [`edit.paste`](#editpaste), [`edit.restore`](#editrestore), [`edit.rotate`](#editrotate) |
-| Électricité (`elec.*`) | [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
+| Électricité (`elec.*`) | [`elec.bom`](#elecbom), [`elec.circuit.assign`](#eleccircuitassign), [`elec.circuit.create`](#eleccircuitcreate), [`elec.circuit.delete`](#eleccircuitdelete), [`elec.circuit.list`](#eleccircuitlist), [`elec.circuit.unassign`](#eleccircuitunassign), [`elec.circuit.update`](#eleccircuitupdate), [`elec.delete`](#elecdelete), [`elec.link`](#eleclink), [`elec.link_restore`](#eleclink_restore), [`elec.list`](#eleclist), [`elec.panel.add_device`](#elecpaneladd_device), [`elec.panel.create`](#elecpanelcreate), [`elec.panel.delete`](#elecpaneldelete), [`elec.panel.diagram`](#elecpaneldiagram), [`elec.panel.list`](#elecpanellist), [`elec.panel.remove_device`](#elecpanelremove_device), [`elec.panel.restore`](#elecpanelrestore), [`elec.panel.update`](#elecpanelupdate), [`elec.place`](#elecplace), [`elec.restore`](#elecrestore), [`elec.unlink`](#elecunlink), [`elec.update`](#elecupdate) |
 | Élévations (`elevation.*`) | [`elevation.create`](#elevationcreate), [`elevation.delete`](#elevationdelete), [`elevation.drawing`](#elevationdrawing), [`elevation.list`](#elevationlist), [`elevation.restore`](#elevationrestore), [`elevation.update`](#elevationupdate) |
 | Estimate (`estimate.*`) | [`estimate.build`](#estimatebuild), [`estimate.export`](#estimateexport) |
 | Exports (`export.*`) | [`export.anonymize_preview`](#exportanonymize_preview), [`export.dxf`](#exportdxf), [`export.gltf`](#exportgltf), [`export.ifc`](#exportifc), [`export.obj`](#exportobj), [`export.pdf`](#exportpdf), [`export.print3d`](#exportprint3d), [`export.usdz`](#exportusdz) |
@@ -74,6 +74,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Historique (`history.*`) | [`history.begin_group`](#historybegin_group), [`history.end_group`](#historyend_group), [`history.list`](#historylist), [`history.redo`](#historyredo), [`history.replay`](#historyreplay), [`history.undo`](#historyundo) |
 | Textes traduits (`i18n.*`) | [`i18n.catalog`](#i18ncatalog) |
 | Jeu d'icônes (`icon.*`) | [`icon.list`](#iconlist) |
+| Ifc (`ifc.*`) | [`ifc.validate`](#ifcvalidate) |
 | Imports (`import.*`) | [`import.dxf`](#importdxf), [`import.ifc`](#importifc), [`import.ifc.restore`](#importifcrestore), [`import.model`](#importmodel), [`import.sh3d`](#importsh3d) |
 | Échanges (`io.*`) | [`io.dwg.convert`](#iodwgconvert), [`io.formats.list`](#ioformatslist) |
 | Issue (`issue.*`) | [`issue.create`](#issuecreate), [`issue.list`](#issuelist), [`issue.open`](#issueopen), [`issue.restore`](#issuerestore) |
@@ -95,7 +96,7 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Cloisons (`partition.*`) | [`partition.create`](#partitioncreate) |
 | Phases des objets (`phase.*`) | [`phase.demolish`](#phasedemolish), [`phase.list`](#phaselist), [`phase.replace`](#phasereplace), [`phase.restore`](#phaserestore), [`phase.rollback`](#phaserollback), [`phase.set`](#phaseset), [`phase.style`](#phasestyle), [`phase.view`](#phaseview) |
 | Surfaces d'urbanisme (`planning_area.*`) | [`planning_area.report`](#planning_areareport) |
-| Plomberie (`plumb.*`) | [`plumb.check`](#plumbcheck), [`plumb.fixture.delete`](#plumbfixturedelete), [`plumb.fixture.list`](#plumbfixturelist), [`plumb.fixture.place`](#plumbfixtureplace), [`plumb.fixture.update`](#plumbfixtureupdate), [`plumb.pipe.create`](#plumbpipecreate), [`plumb.pipe.delete`](#plumbpipedelete), [`plumb.pipe.list`](#plumbpipelist), [`plumb.pipe.restore`](#plumbpiperestore), [`plumb.pipe.update`](#plumbpipeupdate) |
+| Plomberie (`plumb.*`) | [`plumb.bom`](#plumbbom), [`plumb.check`](#plumbcheck), [`plumb.fixture.delete`](#plumbfixturedelete), [`plumb.fixture.list`](#plumbfixturelist), [`plumb.fixture.place`](#plumbfixtureplace), [`plumb.fixture.update`](#plumbfixtureupdate), [`plumb.pipe.create`](#plumbpipecreate), [`plumb.pipe.delete`](#plumbpipedelete), [`plumb.pipe.list`](#plumbpipelist), [`plumb.pipe.restore`](#plumbpiperestore), [`plumb.pipe.update`](#plumbpipeupdate) |
 | Préférences de l'application (`prefs.*`) | [`prefs.get`](#prefsget), [`prefs.reset`](#prefsreset), [`prefs.schema`](#prefsschema), [`prefs.set`](#prefsset) |
 | Pricebook (`pricebook.*`) | [`pricebook.import`](#pricebookimport), [`pricebook.list`](#pricebooklist), [`pricebook.restore`](#pricebookrestore), [`pricebook.set`](#pricebookset) |
 | Projet (`project.*`) | [`project.close`](#projectclose), [`project.describe`](#projectdescribe), [`project.describe_schema`](#projectdescribe_schema), [`project.get_locale`](#projectget_locale), [`project.new`](#projectnew), [`project.open`](#projectopen), [`project.regulatory.get`](#projectregulatoryget), [`project.regulatory.set`](#projectregulatoryset), [`project.restore_locale`](#projectrestore_locale), [`project.save`](#projectsave), [`project.set_info`](#projectset_info), [`project.set_locale`](#projectset_locale) |
@@ -113,13 +114,14 @@ viennent du registre. Schéma JSON de chaque commande : [`docs/commands/`](comma
 | Coupes (`section.*`) | [`section.create`](#sectioncreate), [`section.delete`](#sectiondelete), [`section.drawing`](#sectiondrawing), [`section.list`](#sectionlist), [`section.restore`](#sectionrestore), [`section.update`](#sectionupdate) |
 | Sélection partagée (`selection.*`) | [`selection.get`](#selectionget), [`selection.set`](#selectionset) |
 | Feuilles de mise en page (`sheet.*`) | [`sheet.create`](#sheetcreate), [`sheet.delete`](#sheetdelete), [`sheet.list`](#sheetlist), [`sheet.restore`](#sheetrestore), [`sheet.revision.add`](#sheetrevisionadd), [`sheet.revision.list`](#sheetrevisionlist), [`sheet.table.move`](#sheettablemove), [`sheet.update`](#sheetupdate) |
-| Terrain (`site.*`) | [`site.feature.delete`](#sitefeaturedelete), [`site.feature.place`](#sitefeatureplace), [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_north`](#siteset_north) |
+| Terrain (`site.*`) | [`site.feature.delete`](#sitefeaturedelete), [`site.feature.place`](#sitefeatureplace), [`site.get`](#siteget), [`site.parcel.import_cadastre`](#siteparcelimport_cadastre), [`site.parcel.set`](#siteparcelset), [`site.parcel.update`](#siteparcelupdate), [`site.restore`](#siterestore), [`site.set_altitude`](#siteset_altitude), [`site.set_location`](#siteset_location), [`site.set_north`](#siteset_north) |
 | Plan de masse (`siteplan.*`) | [`siteplan.create`](#siteplancreate), [`siteplan.delete`](#siteplandelete), [`siteplan.setback_dims`](#siteplansetback_dims) |
 | Esquisse par blocs de pièces (`sketch.*`) | [`sketch.convert`](#sketchconvert), [`sketch.create`](#sketchcreate), [`sketch.delete`](#sketchdelete), [`sketch.list`](#sketchlist), [`sketch.restore`](#sketchrestore), [`sketch.update`](#sketchupdate) |
 | Planchers (`slab.*`) | [`slab.create`](#slabcreate), [`slab.delete`](#slabdelete), [`slab.list`](#slablist), [`slab.restore`](#slabrestore), [`slab.update`](#slabupdate) |
 | Trémies (`slab_opening.*`) | [`slab_opening.create`](#slab_openingcreate), [`slab_opening.delete`](#slab_openingdelete), [`slab_opening.list`](#slab_openinglist), [`slab_opening.restore`](#slab_openingrestore), [`slab_opening.update`](#slab_openingupdate) |
 | Accrochages (`snap.*`) | [`snap.get`](#snapget), [`snap.restore`](#snaprestore), [`snap.set`](#snapset) |
 | Escaliers (`stair.*`) | [`stair.check`](#staircheck), [`stair.create`](#staircreate), [`stair.delete`](#stairdelete), [`stair.list`](#stairlist), [`stair.restore`](#stairrestore), [`stair.update`](#stairupdate) |
+| Ensoleillement (`sun.*`) | [`sun.set`](#sunset), [`sun.study`](#sunstudy) |
 | Surfaces (`surface.*`) | [`surface.methods.list`](#surfacemethodslist), [`surface.report`](#surfacereport) |
 | Takeoff (`takeoff.*`) | [`takeoff.compute`](#takeoffcompute), [`takeoff.export`](#takeoffexport), [`takeoff.rules`](#takeoffrules), [`takeoff.shape.create`](#takeoffshapecreate), [`takeoff.shape.delete`](#takeoffshapedelete), [`takeoff.shape.restore`](#takeoffshaperestore), [`takeoff.shape.update`](#takeoffshapeupdate) |
 | Gabarits (`template.*`) | [`template.list`](#templatelist), [`template.save`](#templatesave) |
@@ -2819,6 +2821,7 @@ projet en a plusieurs (`2.C3`).
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `elec.bom` | read | Nomenclature électrique : appareils par type, protections du tableau et longueurs de câble par section, pour le chiffrage. |
 | `elec.circuit.assign` | write | Rattache des appareils à un circuit ; un appareil déjà rattaché quitte son circuit. |
 | `elec.circuit.create` | write | Crée un circuit dans un tableau ; sans section ni calibre, ceux du référentiel pour l'usage du circuit. |
 | `elec.circuit.delete` | write | Supprime un circuit ; son numéro n'est pas redonné. |
@@ -2841,6 +2844,54 @@ projet en a plusieurs (`2.C3`).
 | `elec.restore` | write | Remet les appareils électriques d'un niveau tels qu'ils étaient (annulation). |
 | `elec.unlink` | write | Retire une liaison de commande. |
 | `elec.update` | write | Modifie le type, la position, la hauteur, la suspension ou la quantité d'un appareil électrique. |
+
+### `elec.bom`
+
+**read** : Nomenclature électrique : appareils par type, protections du tableau et longueurs de câble par section, pour le chiffrage.
+
+- En bref : entrée `{doc, group_by?: "room"|"circuit"|"project", cable_factor?}` (défaut `project`, 1,3) ; lecture seule ; sortie `{devices: [{type, range?, qty, group?: {room_id?, circuit_id?, circuit_number?}, device_ids}], protections: [{kind, rating_a?, rcd_type?, sensitivity_ma?, qty}], cables: [{section_mm2, length_mm}], circuit_cables: [{circuit_id, panel_id, number, section_mm2, length_mm}], cable_factor}` ; `qty` compte les postes (un bloc de N prises compte N) ; `protections` = disjoncteurs des circuits par calibre et équipements des tableaux (`rcd` par type, sensibilité et calibre) ; câble d'un circuit = chaînage tableau puis appareils dans l'ordre du circuit, distance de Manhattan en plan plus l'écart d'altitude des niveaux, majorée de `cable_factor`, arrondie au mm ; `range` (gamme) absente tant que le modèle n'en porte pas
+- Erreurs : `doc_not_found`, `invalid_input` (`cable_factor` inférieur à 1)
+- Story : S08.5
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cable_factor` | nombre ou `null` (min 1.0) | non | Majoration des longueurs de câble (défaut 1,3) : 1 = distance de Manhattan seule. |
+| `doc` | texte | oui |  |
+| `group_by` | `room`, `circuit`, `project` | non | `room`, `circuit` ou `project` (défaut). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `cable_factor` | nombre | oui |  |
+| `cables` | tableau de BomCable | oui | Par section, de la plus petite à la plus grande. |
+| `circuit_cables` | tableau de BomCircuitCable | oui | Détail par circuit, dans l'ordre des tableaux puis des numéros. |
+| `devices` | tableau de BomDevice | oui |  |
+| `protections` | tableau de BomProtection | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command elec.bom '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "cable_factor": 1.3,
+  "cables": [],
+  "circuit_cables": [],
+  "devices": [],
+  "protections": []
+}
+```
+
+Schéma : [`commands/elec.bom.schema.json`](commands/elec.bom.schema.json)
 
 ### `elec.circuit.assign`
 
@@ -4648,7 +4699,7 @@ Sortie de la commande :
     {
       "excerpt": "Ajouter un niveau Un projet commence avec un rez-de-chaussée. Ajoutez un étage ou un sous-sol avec level.create : hauteur d'étage et épaisseur de plancher se règlent…",
       "help_id": "guide.levels",
-      "score": 10,
+      "score": 11,
       "title": "Niveaux"
     }
   ]
@@ -4963,6 +5014,46 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/icon.list.schema.json`](commands/icon.list.schema.json)
+
+## Ifc (`ifc.*`)
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `ifc.validate` | read | Contrôle le projet exporté en IFC, ou un fichier IFC, avec un fichier IDS 1.0 : objets conformes et non conformes par spécification, avec la facette en défaut. |
+
+### `ifc.validate`
+
+**read** : Contrôle le projet exporté en IFC, ou un fichier IFC, avec un fichier IDS 1.0 : objets conformes et non conformes par spécification, avec la facette en défaut.
+
+- En bref : entrée `{doc?, ifc_path?, ids_path}` (exactement un de `doc` et `ifc_path`) ; sortie `{ifc_schema, passed, specifications: [{name, passed, other_version, applicable, conforming: [guid], failed: [{guid, entity, facet, expected, found}]}]}` ; lecture seule
+- Contrôle IDS 1.0 (buildingSMART) : `doc` est exporté en IFC4 en mémoire (comme `export.ifc`), `ifc_path` est lu tel quel (IFC2X3, IFC4, IFC4X3)
+- Six facettes : entité (et type prédéfini, repris du type d'objet ; table de correspondance IFC2X3), attribut, classification (héritée du type, références parentes), propriété (jeux du type remplacés par ceux de l'objet, quantités, valeurs converties en unités SI), matériau (nom ou catégorie, couches, profils, constituants), partie de (agrégation, groupe, contenance, imbrication, réservation)
+- Restrictions XML Schema : énumération, motif (ancré, classes `\i` `\c`), bornes, longueurs ; réels comparés à 1e-6 près
+- Applicabilité : `minOccurs` ≥ 1 exige au moins un objet concerné, `maxOccurs` 0 interdit tout objet concerné
+- Une spécification qui ne vise pas la version IFC du fichier est contrôlée quand même (`other_version: true`)
+- Erreurs : `invalid_ids` (avec `detail`, hors schéma IDS 1.0), `invalid_ifc` (avec `line`), `unsupported_schema`, `invalid_input` (`doc_or_ifc_path`)
+- Validation : la CI passe les 334 cas publics de buildingSMART (`scripts/ci/fetch_ids_suite.sh`, taux publié dans le résumé du job `ifc`)
+- Story : S12.12
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte ou `null` | non | Document contrôlé (exporté en IFC4 en mémoire). Exclusif de `ifc_path`. |
+| `ids_path` | texte | oui | Fichier IDS 1.0. |
+| `ifc_path` | texte ou `null` | non | Fichier IFC contrôlé à la place du projet (REQ-04). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `ifc_schema` | texte | oui |  |
+| `passed` | booléen | oui |  |
+| `specifications` | tableau de SpecReport | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `file_not_found`, `invalid_ids`, `invalid_ifc`, `invalid_input`, `io_error`, `unsupported_schema`.
+
+Schéma : [`commands/ifc.validate.schema.json`](commands/ifc.validate.schema.json)
 
 ## Imports (`import.*`)
 
@@ -6328,7 +6419,7 @@ Schéma : [`commands/level.create.schema.json`](commands/level.create.schema.jso
 **write** : Supprime un niveau et, avec force, les objets qu'il contient.
 
 - En bref : entrée `{doc, level_id, force?}` ; sortie `{}` ; inverse : `level.create` avec le même identifiant
-- Erreurs : `doc_not_found`, `level_not_found`, `level_not_empty` (murs, planchers, trémies, escaliers ou appareils électriques posés sur le niveau, sauf `force`)
+- Erreurs : `doc_not_found`, `level_not_found`, `level_not_empty` (murs, planchers, trémies, escaliers ou appareils électriques posés sur le niveau, sauf `force`), `last_level` (seul niveau du projet, S24.6)
 - Story : S01.4
 
 Entrée :
@@ -6343,7 +6434,7 @@ Sortie :
 
 Aucun champ.
 
-Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_empty`, `level_not_found`.
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `last_level`, `level_not_empty`, `level_not_found`.
 
 Schéma : [`commands/level.delete.schema.json`](commands/level.delete.schema.json)
 
@@ -8256,6 +8347,7 @@ entre de plus de 1 mm dans un mur est posé quand même, avec l'avertissement
 
 | Commande | Nature | Résumé |
 | --- | --- | --- |
+| `plumb.bom` | read | Nomenclature plomberie : longueurs de tube par réseau, matériau et diamètre, raccords et appareils sanitaires, pour le chiffrage. |
 | `plumb.check` | read | Contrôle les évacuations : pentes hors de la plage du référentiel, contre-pentes, diamètres trop petits. |
 | `plumb.fixture.delete` | write | Supprime un appareil sanitaire. |
 | `plumb.fixture.list` | read | Liste les appareils sanitaires avec leur type, leur pièce et leurs raccordements. |
@@ -8266,6 +8358,52 @@ entre de plus de 1 mm dans un mur est posé quand même, avec l'avertissement
 | `plumb.pipe.list` | read | Liste les tronçons de réseau avec leurs raccordements, leurs pentes et leurs traversées de murs et de planchers. |
 | `plumb.pipe.restore` | write | Rétablit les tronçons de réseau d'un niveau (annulation). |
 | `plumb.pipe.update` | write | Modifie un tronçon de réseau : tracé, diamètre, matériau. |
+
+### `plumb.bom`
+
+**read** : Nomenclature plomberie : longueurs de tube par réseau, matériau et diamètre, raccords et appareils sanitaires, pour le chiffrage.
+
+- En bref : entrée `{doc, group_by?: "room"|"project", waste_pct?}` (défaut `project`, 10 %) ; lecture seule ; sortie `{pipes: [{network, material?, dn?, length_mm, group?}], fittings: [{network, kind: "elbow"|"tee"|"reducer", dn?, dn_small?, qty, group?}], fixtures: [{type, qty, group?, fixture_ids}], waste_pct}` ; longueurs développées en 3D majorées de `waste_pct`, arrondies au mm ; par pièce, chaque segment compte dans la pièce de son milieu ; coude = changement de direction de plus de 10° (sommet d'un tronçon ou deux tronçons bout à bout), té = bout sur le milieu d'un autre tronçon ou trois bouts au même point, réduction = deux tronçons bout à bout de diamètres différents ; le raccord à un appareil ne compte pas
+- Erreurs : `doc_not_found`, `invalid_input` (`waste_pct` hors de 0 à 100)
+- Story : S09.3
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui |  |
+| `group_by` | `room`, `project` | non | `room` ou `project` (défaut). |
+| `waste_pct` | nombre ou `null` (min 0.0, max 100.0) | non | Coefficient de chute des tubes, en % (défaut 10). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `fittings` | tableau de BomFitting | oui |  |
+| `fixtures` | tableau de BomFixture | oui |  |
+| `pipes` | tableau de BomPipe | oui |  |
+| `waste_pct` | nombre | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command plumb.bom '{}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "fittings": [],
+  "fixtures": [],
+  "pipes": [],
+  "waste_pct": 10.0
+}
+```
+
+Schéma : [`commands/plumb.bom.schema.json`](commands/plumb.bom.schema.json)
 
 ### `plumb.check`
 
@@ -11363,6 +11501,7 @@ N, à droite du dessin. Toutes les commandes `site.*` s'annulent par `site.resto
 | `site.parcel.update` | write | Déplace un sommet de la parcelle. |
 | `site.restore` | write | Remet le terrain du projet (annulation des commandes de terrain). |
 | `site.set_altitude` | write | Règle l'altitude NGF du terrain naturel et celle du niveau 0 de la maison (mètres). |
+| `site.set_location` | write | Place le projet sur la carte : latitude, longitude et fuseau horaire (déduit du lieu si absent). |
 | `site.set_north` | write | Règle la direction du nord en plan (degrés, sens horaire depuis le haut de la feuille). |
 
 ### `site.feature.delete`
@@ -11437,9 +11576,11 @@ Sortie :
 | `features` | tableau de SiteFeature | oui | Éléments du terrain (S20.3). |
 | `ground_ngf_m` | nombre ou `null` | non | Altitude du terrain naturel en mètres NGF, ou `null`. |
 | `level0_ngf_m` | nombre ou `null` | non | Altitude NGF du niveau 0, en mètres, ou `null`. |
+| `location` | Location ou `null` | non | Position géographique (S06.8). |
 | `north_deg` | nombre ou `null` | non | Direction du nord en degrés (sens horaire depuis le haut de la feuille), ou `null`. |
 | `parcel` | ParcelOutput ou `null` | non | Parcelle, ou `null`. |
 | `plans` | tableau de SitePlan | oui | Vues de plan de masse (S20.3). |
+| `sun` | SunSetting ou `null` | non | Instant d'ensoleillement montré en 3D (S06.8). |
 
 Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`.
 
@@ -11617,6 +11758,51 @@ Sortie de la commande :
 ```
 
 Schéma : [`commands/site.set_altitude.schema.json`](commands/site.set_altitude.schema.json)
+
+### `site.set_location`
+
+**write** : Place le projet sur la carte : latitude, longitude et fuseau horaire (déduit du lieu si absent).
+
+- En bref : entrée `{doc, lat, lon, timezone?}` ; sortie `{lat, lon, timezone}` ; inverse : `site.restore`
+- Position arrondie au millionième de degré. Fuseau IANA ; absent : déduit du lieu pour la France métropolitaine et l'outre-mer, sinon fuseau théorique de la longitude (`Etc/GMT±n`, sans heure d'été) : donner le fuseau réel hors de France. Latitude hors de -90 à 90, longitude hors de -180 à 180 ou fuseau inconnu : `invalid_location`. Le nord du projet ne change pas.
+- Story : S06.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `doc` | texte | oui | Document visé. |
+| `lat` | nombre | oui | Latitude en degrés, de -90 à 90 (nord positif). |
+| `lon` | nombre | oui | Longitude en degrés, de -180 à 180 (est positif). |
+| `timezone` | texte ou `null` | non | Fuseau horaire IANA (`Europe/Paris`) ; par défaut celui du lieu (France et outre-mer), sinon le fuseau théorique de la longitude. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `lat` | nombre | oui |  |
+| `lon` | nombre | oui |  |
+| `timezone` | texte | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `invalid_location`.
+
+Exemple :
+
+```sh
+plancraft-cli run --project maison.plancraft --command site.set_location '{"lat":47.32,"lon":5.04}'
+```
+
+Sortie de la commande :
+
+```json
+{
+  "lat": 47.32,
+  "lon": 5.04,
+  "timezone": "Europe/Paris"
+}
+```
+
+Schéma : [`commands/site.set_location.schema.json`](commands/site.set_location.schema.json)
 
 ### `site.set_north`
 
@@ -12617,6 +12803,81 @@ Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `level_not_foun
 
 Schéma : [`commands/stair.update.schema.json`](commands/stair.update.schema.json)
 
+## Ensoleillement (`sun.*`)
+
+Soleil du projet (S06.8) : position calculée par l'algorithme public de la NOAA (d'après
+J. Meeus), à moins de 0,5° de l'algorithme SPA du NREL, réfraction comprise, pour la position
+réglée par `site.set_location`. Azimut compté depuis le nord géographique dans le sens horaire ;
+sur le plan, le nord du projet (`site.set_north`) s'y ajoute. Sans position : `location_missing`.
+Hors périmètre : masques lointains (relief, immeubles voisins), apports solaires.
+
+| Commande | Nature | Résumé |
+| --- | --- | --- |
+| `sun.set` | write | Règle la date et l'heure locales dont le soleil éclaire la vue 3D (azimut, hauteur, ombres). |
+| `sun.study` | read | Écrit une série d'images de la vue 3D au fil d'une journée, à intervalle donné. |
+
+### `sun.set`
+
+**write** : Règle la date et l'heure locales dont le soleil éclaire la vue 3D (azimut, hauteur, ombres).
+
+- En bref : entrée `{doc, datetime}` ; sortie `{datetime, azimuth_deg, elevation_deg, plan_bearing_deg, warnings}` ; inverse : `site.restore`
+- `datetime` : heure locale du fuseau du projet `AAAA-MM-JJTHH:MM[:SS]`, ou avec décalage (`…Z`, `…+02:00`) convertie en heure locale ; une heure sautée au passage à l'heure d'été est prise une heure plus tard. La vue 3D prend alors la lumière et les ombres du soleil à cet instant ; ombres longues comprises quand il est bas.
+- Soleil sous l'horizon : avertissement `sun_below_horizon` et éclairage de nuit (ambiant seul, sans ombre).
+- Story : S06.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `datetime` | texte | oui | Date et heure locales au fuseau du projet, `AAAA-MM-JJTHH:MM[:SS]` ; avec un décalage (`…+02:00`, `…Z`), convertie en heure locale. |
+| `doc` | texte | oui | Document visé. |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `azimuth_deg` | nombre | oui | Azimut du soleil, degrés depuis le nord géographique dans le sens horaire. |
+| `datetime` | texte | oui | Heure locale enregistrée, `AAAA-MM-JJTHH:MM:SS`. |
+| `elevation_deg` | nombre | oui | Hauteur du soleil au-dessus de l'horizon, degrés (réfraction comprise). |
+| `plan_bearing_deg` | nombre | oui | Azimut du soleil sur le plan, degrés dans le sens horaire depuis le haut de la feuille (nord du projet pris en compte). |
+| `warnings` | tableau de SunWarning | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `location_missing`.
+
+Schéma : [`commands/sun.set.schema.json`](commands/sun.set.schema.json)
+
+### `sun.study`
+
+**read** : Écrit une série d'images de la vue 3D au fil d'une journée, à intervalle donné.
+
+- En bref : entrée `{doc, date, from, to, step_min, camera?, dir, width_px?, height_px?}` ; sortie `{images: [{time, path, azimuth_deg, elevation_deg}]}` ; lecture seule, tâche longue
+- Une image PNG par pas de `from` à `to` compris (heures locales `HH:MM`), vue par la caméra de la vue 3D `camera` (`3d` par défaut), 1280 × 720 pixels par défaut ; 200 images au plus. Fichiers `sun-AAAA-MM-JJ-HHMM.png` dans le dossier `dir`, qui doit exister (sinon `write_failed`). Le réglage de `sun.set` n'est pas modifié.
+- Story : S06.8
+
+Entrée :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `camera` | texte ou `null` | non | Vue 3D dont la caméra est prise (`3d` par défaut). |
+| `date` | texte | oui | Jour étudié, `AAAA-MM-JJ`. |
+| `dir` | texte | oui | Dossier existant où écrire les images. |
+| `doc` | texte | oui | Document visé. |
+| `from` | texte | oui | Heure locale de la première image, `HH:MM`. |
+| `height_px` | entier ou `null` (min 16, max 4096) | non | Hauteur des images en pixels (720 par défaut). |
+| `step_min` | entier (min 1, max 1440) | oui | Pas entre deux images, en minutes. |
+| `to` | texte | oui | Heure locale de la dernière image au plus, `HH:MM`. |
+| `width_px` | entier ou `null` (min 16, max 4096) | non | Largeur des images en pixels (1280 par défaut). |
+
+Sortie :
+
+| Champ | Type | Obligatoire | Description |
+| --- | --- | --- | --- |
+| `images` | tableau de StudyImage | oui |  |
+
+Erreurs : `command_not_found`, `doc_not_found`, `invalid_input`, `location_missing`, `render_unavailable`, `view_not_found`, `write_failed`.
+
+Schéma : [`commands/sun.study.schema.json`](commands/sun.study.schema.json)
+
 ## Surfaces (`surface.*`)
 
 Surfaces au sol et habitable des pièces, calculées à la lecture (rien n'est rangé). La surface au
@@ -13450,6 +13711,17 @@ Sortie de la commande :
       "name": "Journal",
       "refresh": [
         "history.list"
+      ],
+      "slot": "right"
+    },
+    {
+      "component": "levels",
+      "icon": "levels",
+      "id": "levels",
+      "name": "Niveaux et calques",
+      "refresh": [
+        "level.list",
+        "layer.list"
       ],
       "slot": "right"
     },

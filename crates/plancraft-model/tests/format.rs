@@ -2524,3 +2524,23 @@ fn s03_7_murs_anciens_v64() {
     let w = &p.levels[0].walls[0];
     assert!((w.thickness_at(&[], 2500.0) - 450.0).abs() < 1e-9);
 }
+
+#[test]
+fn s06_8_ensoleillement_v65() {
+    let v64 = json!({"site": {}});
+    assert_eq!(plancraft_model::v64_to_v65(v64.clone()).unwrap(), v64);
+    let mut p = sample();
+    p.site.location = Some(plancraft_model::Location {
+        lat: 47.32,
+        lon: 5.04,
+        timezone: "Europe/Paris".into(),
+    });
+    p.site.sun = Some(plancraft_model::SunSetting {
+        datetime: "2026-06-21T14:00".into(),
+    });
+    let bytes = write_project(&p);
+    assert_eq!(read_project(&bytes).unwrap(), p);
+    let v: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(v["site"]["location"]["timezone"], "Europe/Paris");
+    assert_eq!(v["site"]["sun"]["datetime"], "2026-06-21T14:00");
+}
